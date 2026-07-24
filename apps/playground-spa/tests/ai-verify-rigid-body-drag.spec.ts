@@ -60,7 +60,12 @@ test("rigid body drag = lane 動くと接続 arrow endpoint 一緒に follow + �
   // DSL に posX1/Y1/X2/Y2 が書出されている verify
   const cmSrc = await page.evaluate(() => document.querySelector(".cm-content")?.textContent ?? "");
   const hasEdgePos = /posX1\s*:/.test(cmSrc) && /posY1\s*:/.test(cmSrc) && /posX2\s*:/.test(cmSrc) && /posY2\s*:/.test(cmSrc);
-  console.log(`[DEBUG] DSL に posX1/Y1/X2/Y2 書出し = ${hasEdgePos}, tail=${cmSrc.slice(-300)}`);
+  console.log(`[DEBUG] DSL に posX1/Y1/X2/Y2 書出し = ${hasEdgePos}`);
+  // 全 flow 行を print (Client -> API 経路も含む)
+  const flowLines = cmSrc.match(/-\s+[^\n]*->\s+[^\n]*/g) ?? [];
+  for (const fl of flowLines) {
+    console.log(`[DSL-FLOW] ${fl}`);
+  }
   expect(hasEdgePos).toBe(true);
 
   // 各 edge が follow したか not_follow か verify
