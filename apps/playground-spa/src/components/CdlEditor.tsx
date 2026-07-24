@@ -18,6 +18,8 @@ import {
   slugify as slugifyActorName,
   resolveClickPlacement,
   toWorldOrNull,
+  parseEdgeEndpoints,
+  updateEdgeEndpoints,
   type DragState,
   type ResizeCorner,
   type WorldRect,
@@ -1113,6 +1115,55 @@ export function CdlEditor(): React.JSX.Element {
       // 引きずられないよう「全 lane 座標 pinning」 する。 sequence preset で drag 対象 1 lane だけ
       // posX 設定すると残 lane の pitch 均一化で shift 発生する root cause の対策。
       const svgEl = previewRef.current?.querySelector("svg") as SVGSVGElement | null;
+      // rigid body drag = 対象 lane に接続する全 edge の d attribute から起点/終点座標を parse、
+      // lane drag delta (dx, dy) を該当端点に加算した新 endpoint を DSL に書出す。
+      // dragon parser で posX1/Y1/X2/Y2 を CdlEdge に伝播、 cdl layoutEdges が routing skip + 直線 path 描画。
+      // (decision-log 2026-07-24-dragon-editor-cdl-fork-rigid-body-drag、 commit a5e4312 の editor 側配線)
+      const edgeUpdates: Array<{ from: string; to: string; edgeIdx: number; x1: number; y1: number; x2: number; y2: number }> = [];
+      if (svgEl && diagram) {
+        const slug = slugifyActorName(st.targetName);
+        // 同 from/to の edge が複数ある場合の順序 index を track (diagram.edges 順)
+        const idxByFromTo = new Map<string, number>();
+        for (const edge of diagram.edges) {
+          const fromNode = diagram.nodes.find((n) => n.id === edge.from);
+          const toNode = diagram.nodes.find((n) => n.id === edge.to);
+          if (!fromNode || !toNode) continue;
+          const fromLane = fromNode.lane;
+          const toLane = toNode.lane;
+          const fromMatches = fromLane === slug || fromLane === st.targetName;
+          const toMatches = toLane === slug || toLane === st.targetName;
+          // 対象 lane に接続しない edge は skip (endpoint 変化なし)
+          if (!fromMatches && !toMatches) {
+            // 順序 index は全 edge で回す必要あり
+            const key = `${edge.from}::${edge.to}`;
+            idxByFromTo.set(key, (idxByFromTo.get(key) ?? 0) + 1);
+            continue;
+          }
+          // SVG DOM から edge の d attribute を取得 (CdlEdge type は compile 前で d を持たない、
+          // 描画済 SVG が唯一の source of truth)、 endpoints parse
+          const edgeEl = svgEl.querySelector(`[data-cdl-edge="${edge.id}"] path`) as SVGPathElement | null;
+          const d = edgeEl?.getAttribute("d");
+          if (!d) continue;
+          const ep = parseEdgeEndpoints(d);
+          if (!ep) continue;
+          // 対象 lane 側の endpoint に (dx, dy) 加算 (両端が対象 lane に接続する self-loop は両端 shift)
+          const newX1 = fromMatches ? ep.x1 + dx : ep.x1;
+          const newY1 = fromMatches ? ep.y1 + dy : ep.y1;
+          const newX2 = toMatches ? ep.x2 + dx : ep.x2;
+          const newY2 = toMatches ? ep.y2 + dy : ep.y2;
+          // DSL flow 行の from / to 名 (DSL 側の生 actor 名) を find
+          // edge の from/to は node id (slug 済 or actor 名)、 diagram.nodes.lane で lane 名を lookup
+          // diagram.lanes から lane.label (元 actor 名) 取得
+          const fromLaneEl = diagram.lanes.find((l) => l.id === fromLane);
+          const toLaneEl = diagram.lanes.find((l) => l.id === toLane);
+          const dslFrom = fromLaneEl?.label ?? fromLane;
+          const dslTo = toLaneEl?.label ?? toLane;
+          const key = `${edge.from}::${edge.to}`;
+          const edgeIdx = idxByFromTo.get(key) ?? 0;
+          idxByFromTo.set(key, edgeIdx + 1);
+          edgeUpdates.push({ from: dslFrom, to: dslTo, edgeIdx, x1: newX1, y1: newY1, x2: newX2, y2: newY2 });
+        }
+      }
       setSrc((prev) => {
         let next = updateActorPosition(prev, st.targetName, newX, newY, st.initPosW, st.initPosH);
         if (svgEl) {
@@ -1129,6 +1180,10 @@ export function CdlEditor(): React.JSX.Element {
               next = updateActorPosition(next, name, parseFloat(rx), parseFloat(ry));
             }
           }
+        }
+        // 対象 lane に接続する全 edge の endpoint を DSL に書出し (rigid body drag 実現)
+        for (const upd of edgeUpdates) {
+          next = updateEdgeEndpoints(next, upd.from, upd.to, upd.edgeIdx, upd.x1, upd.y1, upd.x2, upd.y2);
         }
         return next;
       });

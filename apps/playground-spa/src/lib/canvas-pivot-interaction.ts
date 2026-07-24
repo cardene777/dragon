@@ -638,3 +638,106 @@ export function extractActorPosition(src: string, targetName: string): { posX: n
   }
   return null;
 }
+
+/**
+ * canvas pivot rigid body drag = SVG path d string ("M x y L x y ..." or "M x y H x V y H x") から
+ * 起点/終点座標 (Point) を parse。 起点 = 最初の M command、 終点 = 最後の L/H/V/M command の end point。
+ * L 字 detour / Bézier path でも「最初の point = 起点、 最後の point = 終点」 の spec。 unparse なら null。
+ */
+export function parseEdgeEndpoints(d: string): { x1: number; y1: number; x2: number; y2: number } | null {
+  const trimmed = d.trim();
+  const startMatch = trimmed.match(/^M\s*(-?[\d.]+)[\s,]+(-?[\d.]+)/);
+  if (!startMatch) return null;
+  const x1 = parseFloat(startMatch[1]!);
+  const y1 = parseFloat(startMatch[2]!);
+  // 各 draw command を順に parse、 現座標を track、 最後の座標が終点
+  let curX = x1;
+  let curY = y1;
+  const commandRe = /([MLHVZmlhvz])\s*(-?[\d.]+(?:[\s,]+-?[\d.]+)*)?/g;
+  let match: RegExpExecArray | null;
+  while ((match = commandRe.exec(trimmed)) !== null) {
+    const cmd = match[1]!;
+    const args = (match[2] ?? "").trim().split(/[\s,]+/).filter(Boolean).map(parseFloat);
+    if (cmd === "M" || cmd === "L") {
+      if (args.length >= 2) {
+        curX = args[args.length - 2]!;
+        curY = args[args.length - 1]!;
+      }
+    } else if (cmd === "H") {
+      if (args.length >= 1) curX = args[args.length - 1]!;
+    } else if (cmd === "V") {
+      if (args.length >= 1) curY = args[args.length - 1]!;
+    }
+    // Z / 小文字 relative は無視 (rigid body drag では発生しない想定)
+  }
+  return { x1, y1, x2: curX, y2: curY };
+}
+
+/**
+ * canvas pivot rigid body drag = DSL flow 行の該当 edge (from/to 名で match) に inline map
+ * `{ posX1: N, posY1: N, posX2: N, posY2: N }` を書出す。 既存 inline map (labelOffsetX/Y 等) は保持、
+ * 4 field 既存分は上書き。 lane drag で「接続 edge の endpoint を rigid 反映」 する core helper。
+ *
+ * 対応 flow 行 pattern:
+ *   1. `- Client -> API: "ログイン要求"` (label のみ)
+ *   2. `- Client -> API: "ログイン要求" (success)` (tone / style tuple)
+ *   3. `- Client -> API: "ログイン要求" { labelOffsetY: -8 }` (既存 inline map)
+ *
+ * 書出し後 = `- Client -> API: "ログイン要求" { labelOffsetY: -8, posX1: 100, posY1: 200, posX2: 300, posY2: 200 }`
+ */
+export function updateEdgeEndpoints(
+  src: string,
+  fromName: string,
+  toName: string,
+  edgeIdx: number,
+  posX1: number,
+  posY1: number,
+  posX2: number,
+  posY2: number,
+): string {
+  const rx1 = Math.round(posX1);
+  const ry1 = Math.round(posY1);
+  const rx2 = Math.round(posX2);
+  const ry2 = Math.round(posY2);
+  const posFields: string[] = [
+    `posX1: ${rx1}`,
+    `posY1: ${ry1}`,
+    `posX2: ${rx2}`,
+    `posY2: ${ry2}`,
+  ];
+  const lines = src.split("\n");
+  const flowStart = lines.findIndex((l) => /^\s*flow\s*:\s*$/.test(l));
+  if (flowStart < 0) return src;
+  let matchIdx = 0;
+  const nextLines = lines.map((line, i) => {
+    if (i <= flowStart) return line;
+    // 別 top-level key が来たら flow block 終了
+    if (/^[a-zA-Z]/.test(line)) return line;
+    // edge 行 pattern = `  - {from} -> {to}: ...` (label 有 or 無、 inline map 有 or 無)
+    const edgeMatch = line.match(/^(\s*-\s*)("[^"]+"|\S+?)\s*->\s*("[^"]+"|\S+?)(\s*:.*)?$/);
+    if (!edgeMatch) return line;
+    const rawFrom = edgeMatch[2]!.replace(/^"(.+)"$/, "$1");
+    const rawTo = edgeMatch[3]!.replace(/^"(.+)"$/, "$1");
+    if (rawFrom !== fromName || rawTo !== toName) return line;
+    // 順序 index match (同 from/to の複数 edge 対応)
+    const currentIdx = matchIdx++;
+    if (currentIdx !== edgeIdx) return line;
+    // 既存 inline map (`{ ... }`) を末尾から抽出
+    const rest = edgeMatch[4] ?? "";
+    const mapMatch = rest.match(/^(.*?)\s*\{([^}]*)\}\s*$/);
+    if (mapMatch) {
+      // 既存 inline map の pos[XY][12] を除去、 新 4 field を末尾追加
+      const prefix = mapMatch[1] ?? "";
+      const existingInner = (mapMatch[2] ?? "").trim();
+      const kept = existingInner
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => s && !/^pos[XY][12]\s*:/.test(s));
+      const merged = [...kept, ...posFields].join(", ");
+      return `${edgeMatch[1]}${edgeMatch[2]} -> ${edgeMatch[3]}${prefix} { ${merged} }`;
+    }
+    // 既存 inline map 無し = rest 末尾に { posFields } 追加
+    return `${edgeMatch[1]}${edgeMatch[2]} -> ${edgeMatch[3]}${rest} { ${posFields.join(", ")} }`;
+  });
+  return nextLines.join("\n");
+}
