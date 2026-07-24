@@ -144,6 +144,16 @@ export type DslStep = {
   labelOffsetX?: number;
   labelOffsetY?: number;
   /**
+   * canvas pivot rigid body drag = edge endpoint 絶対座標 4 field。
+   * 4 field 全 set 済なら CDL layoutEdges が routing skip して直線 path (posX1, posY1) → (posX2, posY2)
+   * を最終 path として採用 (decision-log 2026-07-24-dragon-editor-cdl-fork-rigid-body-drag)。
+   * editor 側 lane drag で lane に接続する edge の endpoint を DSL に書出す用途。
+   */
+  posX1?: number;
+  posY1?: number;
+  posX2?: number;
+  posY2?: number;
+  /**
    * canvas pivot (CAR-1693 Phase 1) DSL 表面 `pos: {x, y}` 由来の layout offset。 step の edge
    * label 位置を auto layout compute から (dx, dy) shift する。 未指定は auto、 set 済は Phase 2 で適用。
    */

@@ -723,6 +723,11 @@ function parseFlowStep(line: Line, no: number): DslStep | null {
   let cardinality: string | undefined;
   let labelOffsetX: number | undefined;
   let labelOffsetY: number | undefined;
+  // canvas pivot rigid body drag = edge endpoint 絶対座標 4 field。
+  let posX1: number | undefined;
+  let posY1: number | undefined;
+  let posX2: number | undefined;
+  let posY2: number | undefined;
   // inline option (`{ ... }`) を末尾から抽出
   const mapMatch = rest.match(/\s*\{([^}]*)\}\s*$/);
   if (mapMatch) {
@@ -732,6 +737,10 @@ function parseFlowStep(line: Line, no: number): DslStep | null {
     cardinality = opts.cardinality;
     labelOffsetX = numberOrUndef(opts.labelOffsetX);
     labelOffsetY = numberOrUndef(opts.labelOffsetY);
+    posX1 = numberOrUndef(opts.posX1);
+    posY1 = numberOrUndef(opts.posY1);
+    posX2 = numberOrUndef(opts.posX2);
+    posY2 = numberOrUndef(opts.posY2);
     rest = rest.slice(0, mapMatch.index ?? 0).trim();
   }
   // tone / style 抽出 (末尾 `(...)`)
@@ -763,6 +772,10 @@ function parseFlowStep(line: Line, no: number): DslStep | null {
     cardinality,
     labelOffsetX,
     labelOffsetY,
+    posX1,
+    posY1,
+    posX2,
+    posY2,
     pos: { line: line.no },
   };
 }

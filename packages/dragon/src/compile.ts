@@ -616,6 +616,11 @@ function applyEdgeInlineOptions(diagram: CdlDiagram, doc: DslDocument): void {
     }
     if (s.labelOffsetX !== undefined) target.labelOffsetX = s.labelOffsetX;
     if (s.labelOffsetY !== undefined) target.labelOffsetY = s.labelOffsetY;
+    // canvas pivot rigid body drag = edge endpoint 絶対座標 4 field 伝播
+    if (s.posX1 !== undefined) target.posX1 = s.posX1;
+    if (s.posY1 !== undefined) target.posY1 = s.posY1;
+    if (s.posX2 !== undefined) target.posX2 = s.posX2;
+    if (s.posY2 !== undefined) target.posY2 = s.posY2;
   });
 }
 
