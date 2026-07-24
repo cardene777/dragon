@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, forwardRef } from "react";
-import type { LaidDiagram, NodeKind } from "@cardenelabs/cdl";
+import type { LaidDiagram, LaidEdge, NodeKind } from "@cardenelabs/cdl";
 import {
   updateActorPosition,
   updateActorNodePosition,
@@ -296,6 +296,22 @@ export const HtmlDivCanvasEditor = forwardRef<HtmlDivCanvasEditorHandle, HtmlDiv
     const lanes = useMemo(() => (laid && dslIndex ? buildLaneVisuals(laid, dslIndex) : []), [laid, dslIndex]);
     const nodes = useMemo(() => (laid && dslIndex ? buildNodeVisuals(laid, dslIndex) : []), [laid, dslIndex]);
 
+    // edges freeze = user 意図「lane 動かしても arrow 追従しない (Miro-like)」 の core 実装。
+    // laid.edges は cdl.compile が lane 中心座標基準で毎回 route 計算する = drag で lane 位置が
+    // 変わると edge.d も変わる。 signature (edge id list) が不変 = drag 由来 = 前 edges を維持、
+    // signature 変化 = 新 sample / edge 追加削除 = refresh、 の 2 分岐で「arrow 静止」 を実現。
+    const edgesFrozenRef = useRef<LaidEdge[]>([]);
+    const edgesSignatureRef = useRef<string>("");
+    const edges = useMemo<LaidEdge[]>(() => {
+      if (!laid) return [];
+      const sig = laid.edges.map((e) => e.id).join("|");
+      if (sig !== edgesSignatureRef.current) {
+        edgesSignatureRef.current = sig;
+        edgesFrozenRef.current = laid.edges;
+      }
+      return edgesFrozenRef.current;
+    }, [laid]);
+
     const viewportRef = useRef<HTMLDivElement>(null);
     const [viewportTransform, setViewportTransform] = useState({ tx: 0, ty: 0, scale: 1 });
     const viewportScaleRef = useRef(1);
@@ -566,6 +582,161 @@ export const HtmlDivCanvasEditor = forwardRef<HtmlDivCanvasEditorHandle, HtmlDiv
             willChange: "transform",
           }}
         >
+          {/*
+            topic label (図タイトル) = laid.topic を上端に描画、 v4 palette warm-brown。
+          */}
+          {laid.topic ? (
+            <div
+              className="html-canvas-topic"
+              style={{
+                position: "absolute",
+                top: 8,
+                left: vb.w / 2,
+                transform: "translateX(-50%)",
+                padding: "4px 12px",
+                background: "rgba(240, 184, 64, 0.15)",
+                border: "1px solid #b8862a",
+                borderRadius: 6,
+                fontFamily: "'JetBrains Mono', 'Noto Sans JP', monospace",
+                fontSize: 14,
+                fontWeight: 600,
+                color: "#1a1410",
+                pointerEvents: "none",
+                zIndex: 4,
+                whiteSpace: "nowrap",
+              }}
+            >
+              {laid.topic}
+            </div>
+          ) : null}
+          {/*
+            phase strip (下端の phase 進捗帯) = laid.phases を横並びで描画、 v4 palette。
+          */}
+          {laid.phases.length > 0 ? (
+            <div
+              className="html-canvas-phase-strip"
+              style={{
+                position: "absolute",
+                left: 0,
+                bottom: 8,
+                width: vb.w,
+                display: "flex",
+                justifyContent: "center",
+                gap: 6,
+                pointerEvents: "none",
+                zIndex: 4,
+              }}
+            >
+              {laid.phases.map((phase, i) => (
+                <div
+                  key={`phase-${phase.id}`}
+                  data-html-canvas-phase={phase.id}
+                  style={{
+                    padding: "3px 10px",
+                    background: i === 0 ? "rgba(240, 184, 64, 0.25)" : "rgba(184, 134, 42, 0.08)",
+                    border: `1px solid ${i === 0 ? "#b8862a" : "#e0d9c8"}`,
+                    borderRadius: 4,
+                    fontFamily: "'JetBrains Mono', 'Noto Sans JP', monospace",
+                    fontSize: 11,
+                    fontWeight: 500,
+                    color: "#1a1410",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {phase.title || phase.id}
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {/*
+            SVG overlay = laid.edges を SVG path で描画。 pointer-events: none で下 layer の
+            lane / node drag を通す。 lane / node が drag されても laid が更新されるまで arrow は
+            静止 = user 意図「lane 動かしても arrow は追従しない」 (Miro-like) と合致する副次効果。
+            arrow head は defs marker、 label は inline text (v4 palette warm-brown 系)。
+          */}
+          <svg
+            className="html-canvas-edges"
+            width={vb.w}
+            height={vb.h}
+            viewBox={`0 0 ${vb.w} ${vb.h}`}
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: vb.w,
+              height: vb.h,
+              pointerEvents: "none",
+              overflow: "visible",
+              zIndex: 3,
+            }}
+          >
+            <defs>
+              <marker
+                id="html-canvas-arrowhead"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#8a5a2a" />
+              </marker>
+              <marker
+                id="html-canvas-arrowhead-success"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#6ab080" />
+              </marker>
+            </defs>
+            {edges.map((edge) => {
+              const isSuccess = edge.tone === "success";
+              const isDashed = edge.style === "dotted-flow";
+              const stroke = isSuccess ? "#6ab080" : "#8a5a2a";
+              const markerEnd = isSuccess ? "url(#html-canvas-arrowhead-success)" : "url(#html-canvas-arrowhead)";
+              return (
+                <g key={`edge-${edge.id}`} className="html-canvas-edge" data-html-canvas-edge={edge.id}>
+                  <path
+                    d={edge.d}
+                    fill="none"
+                    stroke={stroke}
+                    strokeWidth={1.5}
+                    strokeDasharray={isDashed ? "4 3" : undefined}
+                    markerEnd={markerEnd}
+                  />
+                  {edge.label ? (
+                    <g>
+                      <rect
+                        x={edge.labelX - (edge.label.length * 3.5 + 8)}
+                        y={edge.labelY - 9}
+                        width={edge.label.length * 7 + 16}
+                        height={18}
+                        rx={4}
+                        fill="#fcf8ee"
+                        stroke="#e0d9c8"
+                        strokeWidth={0.75}
+                      />
+                      <text
+                        x={edge.labelX}
+                        y={edge.labelY + 4}
+                        textAnchor={edge.labelAnchor}
+                        fontFamily="'JetBrains Mono', 'Noto Sans JP', monospace"
+                        fontSize={11}
+                        fill="#1a1410"
+                      >
+                        {edge.label}
+                      </text>
+                    </g>
+                  ) : null}
+                </g>
+              );
+            })}
+          </svg>
           {lanes.map((lane) => (
             <div
               key={`lane-${lane.name}`}

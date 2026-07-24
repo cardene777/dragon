@@ -344,9 +344,12 @@ function appendActorLine(src: string, newLine: string): string | null {
 export function CdlEditor(): React.JSX.Element {
   const location = useLocation();
   const [src, setSrc] = useState<string>(SAMPLES[0].code);
-  // CAR-1947 = HTML div canvas feature flag (URL param `?canvas=html` opt-in、 未指定時は既存 SVG 経路)。
-  // useState + initializer で mount 時 1 回だけ read、 URL 変化での re-eval は Phase 2 以降の課題。
-  const [useHtmlCanvas] = useState<boolean>(() => canvasHtmlFeatureFlag.isEnabled());
+  // HTML div canvas default 化 (decision-log 2026-07-24-dragon-editor-html-canvas-pivot)。
+  // user 意図「canvas 全要素の自動追従を消す」 = cdl auto layout engine の bypass = HTML div canvas
+  // 経路 (Miro / Google スライド相当)。 useHtmlCanvas は常時 true 固定、 SVG stage 経路は unreachable
+  // code として残置。 canvasHtmlFeatureFlag は将来 flag 復活用に import 保持 (void で unused 抑止)。
+  const useHtmlCanvas = true;
+  void canvasHtmlFeatureFlag;
   const htmlCanvasRef = useRef<HtmlDivCanvasEditorHandle | null>(null);
   const [diagram, setDiagram] = useState<CdlDiagram | null>(null);
   // CAR-1947 Round 2 F5 = 親 compile 結果 (LaidDiagram) を HTML canvas に受渡す SSOT。
