@@ -1,5 +1,4 @@
 import { describe, it, expect } from "vitest";
-import { readFile } from "node:fs/promises";
 import {
   extractPartsFromSrc,
   splitTopLevelFields,
@@ -7,8 +6,6 @@ import {
   appendActorLine,
   placeParts,
   partWorldSize,
-  PART_RENDER_W,
-  PART_RENDER_H,
   type OverlayPartParsed,
 } from "./overlay-dsl";
 import { diagram } from "@cardenelabs/cdl";
@@ -522,17 +519,10 @@ describe("パーツの実寸", () => {
     } as CatalogItem,
   });
 
-  it("画面側の CSS と同じ値を持つ", async () => {
-    // 大きさは editor.css が決めている。 片方だけ変えると、 位置の計算と見た目がずれる
-    const css = await readFile(new URL("../styles/editor.css", import.meta.url), "utf8");
-    expect(css).toContain(`var(--cdl-svg-w, ${PART_RENDER_W}px)`);
-    expect(css).toContain(`var(--cdl-svg-h, ${PART_RENDER_H}px)`);
-  });
-
-  it("組み立て側とは大きさの出所が違う (Issue #937 で続く)", () => {
-    // 画面側は CSS の固定値、 組み立て側は catalog の図枠。 揃っていないことを記録しておく
+  it("組み立て側と同じ大きさを返す (#937)", () => {
+    // 別に求めていた頃は、 同じ本文でもパーツの中心が (400,1300) と (200,670) にずれていた。
     const part = partOf(400, 300);
-    expect(partWorldSize(part)).not.toEqual(partVisualSize(part.item.diagram));
+    expect(partWorldSize(part)).toEqual(partVisualSize(part.item.diagram));
   });
 
   it("拡大率を掛ける", () => {
@@ -655,5 +645,51 @@ flow:
     const r = extractPartsFromSrc(src, catalog, partsItems);
     expect(r.parts.map((p) => p.id)).toEqual(["実績"]);
     expect(r.baseSrc).toContain("  - 別: achievement");
+  });
+});
+
+/**
+ * 同じ本文が 2 経路で同じ位置になることを固定する (#937)。
+ *
+ * 画面側 (`placeParts`) と組み立て側 (`partsGridCenters` + `partVisualSize`) は別の場所に実装が
+ * ある。 揃っていない間は、 同じ本文でもパーツの中心が (400,1300) と (200,670) にずれていた。
+ *
+ * `placeParts` は pure function なので、 browser を通さずに座標そのものを突き合わせられる。
+ */
+describe("位置を書かないパーツが 2 経路で同じ位置になる (#937)", () => {
+  const part = (id: string, w: number, h: number) => ({
+    id, kind: "part", scale: 1, rotate: 0,
+    item: {
+      id, title: id,
+      diagram: diagram(id, { topic: id })
+        .lane("l", { width: w })
+        .node("box", { lane: "l", stack: 0, kind: "card", title: id, w, h })
+        .build(),
+    } as CatalogItem,
+  });
+
+  it.each([
+    ["同じ大きさ 2 個", [part("a", 400, 300), part("b", 400, 300)]],
+    ["大きさが違う 2 個", [part("a", 400, 300), part("b", 200, 500)]],
+    ["3 個", [part("a", 400, 300), part("b", 200, 500), part("c", 600, 200)]],
+  ])("%s", (_label, parts) => {
+    const BASE_NODES = 2;
+    // 画面側 = placeParts が返す左上から中心に戻す。
+    const placed = placeParts(parts, new Map(), partWorldSize, BASE_NODES, () => undefined);
+    const screen = placed.map((p) => {
+      const s = partWorldSize(p as never);
+      return { id: p.id, cx: p.posX + s.w / 2, cy: p.posY + s.h / 2 };
+    });
+
+    // 組み立て側 = partsGridCenters に同じ寸法を渡す。
+    const centers = partsGridCenters(BASE_NODES, parts.map((p) => ({
+      id: p.id, ...partVisualSize(p.item.diagram), dx: 0, dy: 0,
+    })));
+    const build = parts.map((p) => {
+      const c = centers.get(p.id)!;
+      return { id: p.id, cx: c.cx, cy: c.cy };
+    });
+
+    expect(screen).toEqual(build);
   });
 });

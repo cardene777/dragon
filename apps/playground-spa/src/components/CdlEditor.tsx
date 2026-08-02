@@ -1701,8 +1701,16 @@ animation:
                         position: "absolute",
                         // 図枠の起点を引いてから倍率を掛ける。 引かないと図の余白の分だけ
                         // パーツが図からずれる (実測 = 縦に 68 world ぶん上へ出た)
+                        //
+                        // 更に図枠の中心と箱の外接矩形の中心のずれを引く (#937)。 置き場所は
+                        // 箱で決まるのに描くのは図そのものなので、 引かないと余白の多い
+                        // パーツだけが右下へずれる。 組み立て側は `cx - e.dx` で同じことをする。
                         left: `${(p.posX - worldOrigin.x) * diagramK}px`,
                         top: `${(p.posY - worldOrigin.y) * diagramK}px`,
+                        // 描く大きさは図枠の実寸。 world 単位が 1:1 に写り、 箱が本来の大きさで
+                        // 描かれる。 CSS の fallback (800x600) に落ちると図枠と無関係になる。
+                        ["--cdl-svg-w" as string]: `${p.item.diagram.viewport?.width ?? partWorldSize(p).w}px`,
+                        ["--cdl-svg-h" as string]: `${p.item.diagram.viewport?.height ?? partWorldSize(p).h}px`,
                         transform: `rotate(${p.rotate}deg) scale(${p.scale * diagramK})`,
                         transformOrigin: "0 0",
                         userSelect: "none",
