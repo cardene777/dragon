@@ -54,9 +54,10 @@ function findPaintedShape(div: Element): SVGGraphicsElement | null {
   return best;
 }
 
-import { EDITOR_SAMPLES } from "@/data/editor-samples";
+import { EDITOR_SAMPLES, type EditorSample } from "@/data/editor-samples";
 import { stageSvgOf } from "@/lib/stage-svg";
 import { buildAutoFixOffsets, countFixableWarnings, FIXABLE_WARNING_AXES } from "@/lib/auto-fix-offsets";
+import { useLocale } from "@/lib/useLocale";
 import { yaml } from "@codemirror/lang-yaml";
 import { EditorView } from "@codemirror/view";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
@@ -184,7 +185,10 @@ const ZOOM_STEP = 0.2;
  * 未 register axis の default action guidance (SSOT 統一のため module-scope const 化)。
  * unfixableAxisHint / handleAutoFix message の 2 箇所で同一値を参照する。
  */
-const UNFIXABLE_AXIS_FALLBACK = "DSL 側で調整";
+const UNFIXABLE_AXIS_FALLBACK = { ja: "DSL 側で調整", en: "adjust in the DSL" } as const;
+
+/** 共有 URL から開いた時の識別子。 表示名は言語で切り替えるので、 識別には固定値を使う。 */
+const SHARED_URL_SAMPLE = "__shared_url__";
 
 /**
  * 非 auto-fix axis 向けの action guidance (hint text 生成用)。
@@ -193,11 +197,23 @@ const UNFIXABLE_AXIS_FALLBACK = "DSL 側で調整";
  * fan-origin-single-point 等 layout auto-fix 対象は別 Issue で解消予定、 現状は DSL 調整 or
  * layout engine 側 fix 待ち guidance を明示する。
  */
-const UNFIXABLE_AXIS_HINT: Record<string, string> = {
-  "text-readability": "title 短縮 or node w 明示指定",
-  "fan-origin-single-point": "同一 node fan の out edge Y を DSL で揃える (layout engine の auto-align 待ち)",
-  "marker-gradient-def-integrity": "edge tone を TONE_COLORS 定義済 value に修正",
-  "dom-complexity-budget": "diagram を分割 or 不要 node/edge 削減",
+const UNFIXABLE_AXIS_HINT: Record<string, { ja: string; en: string }> = {
+  "text-readability": {
+    ja: "title 短縮 or node w 明示指定",
+    en: "shorten the title or set node w explicitly",
+  },
+  "fan-origin-single-point": {
+    ja: "同一 node fan の out edge Y を DSL で揃える (layout engine の auto-align 待ち)",
+    en: "align the out-edge Y of the same node fan in the DSL (waiting on layout engine auto-align)",
+  },
+  "marker-gradient-def-integrity": {
+    ja: "edge tone を TONE_COLORS 定義済 value に修正",
+    en: "change the edge tone to a value defined in TONE_COLORS",
+  },
+  "dom-complexity-budget": {
+    ja: "diagram を分割 or 不要 node/edge 削減",
+    en: "split the diagram or remove unneeded nodes/edges",
+  },
 };
 
 /**
@@ -223,6 +239,18 @@ function collectActorNamesFromSrc(src: string): Set<string> {
 
 export function CdlEditor(): React.JSX.Element {
   const location = useLocation();
+  const [locale] = useLocale();
+  const isJa = locale === "ja";
+  /**
+   * 見本の表示名。 **識別には使わない** (`activeSample` の比較や `data-sample-label` は
+   * 日本語の `label` を identity として持ち続ける)。 表示だけ言語で切り替える (#386)。
+   */
+  const sampleLabel = (s: EditorSample): string => (isJa ? s.label : s.labelEn);
+  /** identity から表示名を引く。 parts / 共有 URL 等 見本以外の名前はそのまま返す。 */
+  const displayName = (name: string): string =>
+    SAMPLES.find((x) => x.label === name) ? sampleLabel(SAMPLES.find((x) => x.label === name)!)
+      : name === SHARED_URL_SAMPLE ? (isJa ? "共有URL" : "shared URL")
+      : name;
   const [src, setSrcRaw] = useState<string>(SAMPLES[0].code);
   // keydown handler から最新 src を同期的に読むための mirror
   const srcRef = useRef(src);
@@ -301,13 +329,13 @@ export function CdlEditor(): React.JSX.Element {
     const unfixableAxes = Array.from(
       new Set(warnings.filter((w) => !FIXABLE_WARNING_AXES.has(w.axis)).map((w) => w.axis)),
     );
-    if (unfixableAxes.length === 0) return "対応可 0 件";
+    if (unfixableAxes.length === 0) return isJa ? "対応可 0 件" : "0 fixable";
     const parts = unfixableAxes.map((ax) => {
-      const action = UNFIXABLE_AXIS_HINT[ax] ?? UNFIXABLE_AXIS_FALLBACK;
+      const action = (UNFIXABLE_AXIS_HINT[ax] ?? UNFIXABLE_AXIS_FALLBACK)[isJa ? "ja" : "en"];
       return `${ax} = ${action}`;
     });
-    return `対応可 0 件 (${parts.join("、 ")})`;
-  }, [warnings]);
+    return isJa ? `対応可 0 件 (${parts.join("、 ")})` : `0 fixable (${parts.join(", ")})`;
+  }, [warnings, isJa]);
   const [search, setSearch] = useState("");
   const [activeSample, setActiveSample] = useState(SAMPLES[0].label);
   const [isDark, setIsDark] = useState(false);
@@ -365,10 +393,12 @@ export function CdlEditor(): React.JSX.Element {
     const userEdited = src.trim() !== (lastLoadedSrcRef.current ?? "").trim();
     if (!userEdited) return true;
     const ok = window.confirm(
-      `編集中の内容が「${newSrcPreviewLabel}」 に置き換わります。 元に戻すには Cmd+Z で undo 可能。\n\n続けますか？`,
+      isJa
+        ? `編集中の内容が「${newSrcPreviewLabel}」 に置き換わります。 元に戻すには Cmd+Z で undo 可能。\n\n続けますか？`
+        : `Your current work will be replaced with "${newSrcPreviewLabel}". Cmd+Z undoes it.\n\nContinue?`,
     );
     return ok;
-  }, [src]);
+  }, [src, isJa]);
 
   // parts tab 切替時に 1 回だけ dynamic import で parts を load (CategoryPage と同経路、 CAR-1613)。
   // codex-review PR #413 MAJOR fix = partsLoadFailed で終了状態を保持、 失敗後は明示的な reset
@@ -385,10 +415,10 @@ export function CdlEditor(): React.JSX.Element {
         // 失敗しても editor 本体は動かす、 sidebar のみ空表示 + hint 出す + 失敗 flag を立てて再試行禁止
         console.error("[CdlEditor] parts load failed", e);
         setPartsLoadFailed(true);
-        setDropHintWithReset("parts の load に失敗しました。 samples tab に切替後 parts tab を再表示すると再試行します。", 8000);
+        setDropHintWithReset(isJa ? "parts の load に失敗しました。 samples tab に切替後 parts tab を再表示すると再試行します。" : "Failed to load parts. Switch to the samples tab and back to retry.", 8000);
       })
       .finally(() => setPartsLoading(false));
-  }, [sidebarTab, partsItems.length, partsLoading, partsLoadFailed, setDropHintWithReset]);
+  }, [sidebarTab, partsItems.length, partsLoading, partsLoadFailed, setDropHintWithReset, isJa]);
 
   // samples tab に切替時 = 次に parts tab に戻った時の再試行を許可する経路 (partsLoadFailed をリセット)
   useEffect(() => {
@@ -416,7 +446,8 @@ export function CdlEditor(): React.JSX.Element {
   const filteredSamples = useMemo(() => {
     if (!search.trim()) return SAMPLES;
     const q = search.toLowerCase();
-    return SAMPLES.filter((s) => s.label.toLowerCase().includes(q));
+    // 検索は表示名で見る。 英語で開いている時に日本語で打たせない。
+    return SAMPLES.filter((s) => sampleLabel(s).toLowerCase().includes(q));
   }, [search]);
 
   const categorize = (label: string): string => {
@@ -613,7 +644,9 @@ export function CdlEditor(): React.JSX.Element {
         // 対応 sample なし = user 通知 (silently default load を明示的に伝える)
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setAutoFixMessage(
-          `プリセット「${targetSlug}」 に対応する編集可能サンプルは未登録です。 default サンプル (${SAMPLES[0].label}) で開きます。`,
+          isJa
+            ? `プリセット「${targetSlug}」 に対応する編集可能サンプルは未登録です。 default サンプル (${SAMPLES[0].label}) で開きます。`
+            : `No editable sample is registered for preset "${targetSlug}". Opening the default sample (${SAMPLES[0].labelEn}).`,
         );
         window.setTimeout(() => setAutoFixMessage(null), 8000);
       }
@@ -627,7 +660,7 @@ export function CdlEditor(): React.JSX.Element {
       setSrc(restored);
       lastLoadedSrcRef.current = restored;
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setActiveSample("共有URL");
+      setActiveSample(SHARED_URL_SAMPLE);
     }
   }, [location.hash]);
 
@@ -657,16 +690,20 @@ export function CdlEditor(): React.JSX.Element {
         new Set(warnings.filter((w) => !FIXABLE_WARNING_AXES.has(w.axis)).map((w) => w.axis)),
       );
       const actions = unsupportedAxes.map((ax) => {
-        const action = UNFIXABLE_AXIS_HINT[ax] ?? UNFIXABLE_AXIS_FALLBACK;
+        const action = (UNFIXABLE_AXIS_HINT[ax] ?? UNFIXABLE_AXIS_FALLBACK)[isJa ? "ja" : "en"];
         return `${ax} = ${action}`;
       });
       const suffix = actions.length > 0 ? ` (${actions.join("、 ")})` : "";
-      setAutoFixMessage(`自動修正対応外です。 一括反映は edge-label offset (overlap / clearance / proximity) のみ、 他 axis は DSL 側対応が必要${suffix}。`);
+      setAutoFixMessage(isJa
+        ? `自動修正対応外です。 一括反映は edge-label offset (overlap / clearance / proximity) のみ、 他 axis は DSL 側対応が必要${suffix}。`
+        : `Not auto-fixable. Bulk apply only covers edge-label offsets (overlap / clearance / proximity); other axes need DSL changes${suffix}.`);
       window.setTimeout(() => setAutoFixMessage(null), 10000);
       return;
     }
     // 成功時も message
-    setAutoFixMessage(`${offsetByEdge.size} 件の edge-label offset を DSL に反映しました。`);
+    setAutoFixMessage(isJa
+      ? `${offsetByEdge.size} 件の edge-label offset を DSL に反映しました。`
+      : `Applied ${offsetByEdge.size} edge-label offset(s) to the DSL.`);
     window.setTimeout(() => setAutoFixMessage(null), 6000);
 
     // diagram.edges を「順番」 で DSL の flow 行と対応させる (id 直接検索は slugify で難しい)。
@@ -709,7 +746,7 @@ export function CdlEditor(): React.JSX.Element {
       }
     }
     if (changed) setSrc(allLines.join("\n"));
-  }, [warnings, diagram, src]);
+  }, [warnings, diagram, src, isJa]);
 
   // test 用 side channel = src の full text を window mirror に同期 (E2E で CodeMirror virtual
   // scrolling を bypass して full buffer 検証する経路、 CAR-1646、 production では読み手なし)
@@ -745,7 +782,9 @@ export function CdlEditor(): React.JSX.Element {
         if (isPartsMarker(src)) {
           const part = deserializePart(src);
           if (!part) {
-            setError(`${PARTS_MARKER} marker があるが JSON が invalid です。 marker を消して text DSL に戻すか、 JSON を修正してください。`);
+            setError(isJa
+              ? `${PARTS_MARKER} marker があるが JSON が invalid です。 marker を消して text DSL に戻すか、 JSON を修正してください。`
+              : `${PARTS_MARKER} marker is present but the JSON is invalid. Remove the marker to go back to text DSL, or fix the JSON.`);
             return;
           }
           // compile を先に通して、 組み立てに失敗する図を描画前に捕まえる (戻り値は使わない)。
@@ -784,7 +823,7 @@ export function CdlEditor(): React.JSX.Element {
                   actor: n.part,
                   line: 0,
                   message: n.message,
-                  hint: "actors: に書いた名前を基準にする",
+                  hint: isJa ? "actors: に書いた名前を基準にする" : "anchored to a name written under actors:",
                 });
               }),
         );
@@ -814,7 +853,7 @@ export function CdlEditor(): React.JSX.Element {
     // パーツ一覧は遅延して読み込まれる。 本文だけを見ていると、 読み込みが終わっても
     // 抽出をやり直さないため、 パーツが図の中の空の箱のまま残る (実測 = 共有 URL で
     // パーツ入りの本文を開くと、 一覧を開いた後も箱のままだった)
-  }, [src, partsCatalog, partsItems]);
+  }, [src, partsCatalog, partsItems, isJa]);
 
   /**
    * 図の world 座標の原点が、 画面上のどこに来るか。
@@ -873,13 +912,15 @@ export function CdlEditor(): React.JSX.Element {
     (name: string, cx: number, cy: number): void => {
       const next = writeActorPosition(src, name, cx, cy);
       if (next === null) {
-        setDropHintWithReset(`"${name}" の行が本文に見つかりませんでした。`, 4000);
+        setDropHintWithReset(isJa ? `"${name}" の行が本文に見つかりませんでした。` : `Could not find the line for "${name}".`, 4000);
         return;
       }
       setSrc(next);
-      setDropHintWithReset(`"${name}" に 位置: ${Math.round(cx)},${Math.round(cy)} を書きました。`, 4000);
+      setDropHintWithReset(isJa
+        ? `"${name}" に 位置: ${Math.round(cx)},${Math.round(cy)} を書きました。`
+        : `Wrote 位置: ${Math.round(cx)},${Math.round(cy)} on "${name}".`, 4000);
     },
-    [src, setSrc, setDropHintWithReset],
+    [src, setSrc, setDropHintWithReset, isJa],
   );
 
   // Fit handler ... preview 領域に SVG の bounding を合わせる。
@@ -1119,12 +1160,12 @@ export function CdlEditor(): React.JSX.Element {
     const url = `${window.location.origin}${window.location.pathname}#s=${encoded}`;
     void navigator.clipboard.writeText(url).catch(() => {
       // clipboard 失敗時 fallback ... URL を window.prompt で表示
-      window.prompt("共有 URL をコピーしてください:", url);
+      window.prompt(isJa ? "共有 URL をコピーしてください:" : "Copy the share URL:", url);
     });
     const button = document.getElementById("editor-share-btn");
     if (button) {
       const orig = button.textContent;
-      button.textContent = "コピーしました ✔";
+      button.textContent = isJa ? "コピーしました ✔" : "Copied ✔";
       setTimeout(() => {
         if (button) button.textContent = orig;
       }, 1500);
@@ -1221,9 +1262,9 @@ export function CdlEditor(): React.JSX.Element {
 
   const scaleDisplay = useMemo(() => `${Math.round(transform.scale * 100)}%`, [transform.scale]);
 
-  const handleSelectSample = (s: { label: string; code: string }): void => {
+  const handleSelectSample = (s: EditorSample): void => {
     // CAR-1657 = user 編集中は confirm、 SAMPLES click も REPLACE 経路の 1 種として同 guard 適用
-    if (!confirmReplaceIfDirty(s.label)) return;
+    if (!confirmReplaceIfDirty(sampleLabel(s))) return;
     setSrc(s.code);
     lastLoadedSrcRef.current = s.code;
     setActiveSample(s.label);
@@ -1244,7 +1285,7 @@ animation:
   - step: "step 1" 1.2s
     focus: [A, B]
 `;
-    if (!confirmReplaceIfDirty("新規ファイル")) return;
+    if (!confirmReplaceIfDirty(isJa ? "新規ファイル" : "new file")) return;
     setSrc(blank);
     lastLoadedSrcRef.current = blank;
     setActiveSample("new");
@@ -1260,7 +1301,7 @@ animation:
           onClick={handleNewFile}
         >
           <span className="v4-editor-side-new-plus">+</span>
-          <span>新規ファイル</span>
+          <span>{isJa ? "新規ファイル" : "New file"}</span>
         </button>
         <div className="v4-editor-side-tabs" role="tablist" aria-label="sidebar tabs">
           <button
@@ -1270,7 +1311,7 @@ animation:
             className={`v4-editor-side-tab ${sidebarTab === "samples" ? "active" : ""}`}
             onClick={() => setSidebarTab("samples")}
           >
-            サンプル
+            {isJa ? "サンプル" : "Samples"}
           </button>
           <button
             type="button"
@@ -1280,7 +1321,7 @@ animation:
             onClick={() => setSidebarTab("parts")}
             data-testid="editor-parts-tab"
           >
-            パーツ
+            {isJa ? "パーツ" : "Parts"}
           </button>
           <button
             type="button"
@@ -1290,7 +1331,7 @@ animation:
             onClick={() => setSidebarTab("syntax")}
             data-testid="editor-syntax-tab"
           >
-            記法
+            {isJa ? "記法" : "Syntax"}
           </button>
         </div>
         {sidebarTab === "syntax" && (
@@ -1306,7 +1347,7 @@ animation:
             <input
               className="v4-editor-search"
               type="text"
-              placeholder="🔍 検索…"
+              placeholder={isJa ? "🔍 検索…" : "🔍 Search…"}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -1323,7 +1364,7 @@ animation:
                       data-sample-label={s.label}
                       onClick={() => handleSelectSample(s)}
                     >
-                      {s.label.replace(/\s*\([^)]*\)\s*$/, "")}
+                      {sampleLabel(s).replace(/\s*\([^)]*\)\s*$/, "")}
                     </button>
                   ))}
                 </div>
@@ -1336,16 +1377,20 @@ animation:
             <input
               className="v4-editor-search"
               type="text"
-              placeholder="🔍 検索…"
+              placeholder={isJa ? "🔍 検索…" : "🔍 Search…"}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-            {partsLoading && <div className="v4-editor-side-loading">読み込み中… ({filteredParts.length} 件)</div>}
+            {partsLoading && (
+              <div className="v4-editor-side-loading">
+                {isJa ? `読み込み中… (${filteredParts.length} 件)` : `Loading… (${filteredParts.length})`}
+              </div>
+            )}
             {!partsLoading && filteredParts.length === 0 && (
               <div className="v4-editor-side-loading">
                 {partsItems.length === 0
-                  ? "初回 load 待ち…"
-                  : "検索条件に一致するパーツがありません。"}
+                  ? (isJa ? "初回 load 待ち…" : "Waiting for the first load…")
+                  : (isJa ? "検索条件に一致するパーツがありません。" : "No parts match the search.")}
               </div>
             )}
             <div className="v4-editor-side-list">
@@ -1394,7 +1439,9 @@ animation:
                     if (appended !== null) {
                       setSrc(appended);
                       lastLoadedSrcRef.current = appended;
-                      setDropHintWithReset(`actors: に "${alias}" (${kindValue}) を追加しました。`, 4000);
+                      setDropHintWithReset(isJa
+                        ? `actors: に "${alias}" (${kindValue}) を追加しました。`
+                        : `Added "${alias}" (${kindValue}) under actors:.`, 4000);
                     } else {
                       // REPLACE fallback with confirm
                       if (!confirmReplaceIfDirty(p.title)) return;
@@ -1402,7 +1449,9 @@ animation:
                       setSrc(replaceSrc);
                       lastLoadedSrcRef.current = replaceSrc;
                       setActiveSample(p.title);
-                      setDropHintWithReset(`parts "${p.title}" を新規 diagram として読み込みました。`, 4000);
+                      setDropHintWithReset(isJa
+                        ? `parts "${p.title}" を新規 diagram として読み込みました。`
+                        : `Loaded parts "${p.title}" as a new diagram.`, 4000);
                     }
                   }}
                 >
@@ -1411,7 +1460,9 @@ animation:
               ))}
             </div>
             <div className="v4-editor-side-hint">
-              クリックで actors: に 1 行追加します。 位置は自動で決まるので、 変えたい時は DSL に posX / posY を書きます。
+              {isJa
+                ? "クリックで actors: に 1 行追加します。 位置は自動で決まるので、 変えたい時は DSL に posX / posY を書きます。"
+                : "Click to add one line under actors:. The position is decided automatically; write posX / posY in the DSL to change it."}
             </div>
           </div>
         )}
@@ -1420,27 +1471,27 @@ animation:
       {/* ── 中央 DSL editor (CodeMirror) ── */}
       <section className="v4-editor-code">
         <header className="v4-editor-bar">
-          <span className="v4-editor-bar-file">▲ {activeSample}.dragon</span>
+          <span className="v4-editor-bar-file">▲ {displayName(activeSample)}.dragon</span>
           <span className="v4-editor-bar-gap" />
           <button type="button" className="v4-editor-bar-btn" onClick={handleShare}>
-            共有URL
+            {isJa ? "共有URL" : "Share URL"}
           </button>
           <div className="v4-editor-export">
             <button type="button" className="v4-editor-bar-btn v4-editor-bar-btn-primary" disabled={!diagram}>
-              エクスポート ↓
+              {isJa ? "エクスポート ↓" : "Export ↓"}
             </button>
             <div className="v4-editor-export-menu">
               <button type="button" onClick={handleExportAnimatedSvg} disabled={!diagram}>
-                <strong>アニメーション SVG</strong>
-                <span>単一ファイルで動く / GitHub README / Notion</span>
+                <strong>{isJa ? "アニメーション SVG" : "Animated SVG"}</strong>
+                <span>{isJa ? "単一ファイルで動く / GitHub README / Notion" : "Moves in a single file / GitHub README / Notion"}</span>
               </button>
               <button type="button" onClick={handleExportStaticSvg} disabled={!diagram}>
-                <strong>静止 SVG</strong>
-                <span>現 phase の静止 1 frame / Keynote / PDF</span>
+                <strong>{isJa ? "静止 SVG" : "Static SVG"}</strong>
+                <span>{isJa ? "現 phase の静止 1 frame / Keynote / PDF" : "One still frame of the current phase / Keynote / PDF"}</span>
               </button>
               <button type="button" onClick={() => void handleExportPng()} disabled={!diagram}>
                 <strong>PNG</strong>
-                <span>ラスター 2x DPR / Slack / Twitter</span>
+                <span>{isJa ? "ラスター 2x DPR / Slack / Twitter" : "Raster at 2x DPR / Slack / Twitter"}</span>
               </button>
             </div>
           </div>
@@ -1483,12 +1534,12 @@ animation:
             <div className="v4-editor-warnings-head">
               <span className="v4-editor-warnings-badge">
                 {warnings.filter((w) => w.severity === "error").length > 0
-                  ? "位置関係NG"
-                  : `位置関係の警告 ${warnings.length}件`}
+                  ? (isJa ? "位置関係NG" : "Layout issues")
+                  : (isJa ? `位置関係の警告 ${warnings.length}件` : `${warnings.length} layout warning(s)`)}
               </span>
               <span className="v4-editor-warnings-hint">
                 {fixableWarningCount > 0
-                  ? `DSLの labelOffsetX/Y でnodeとの位置を調整できます (対応可 ${fixableWarningCount} 件)`
+                  ? (isJa ? `DSLの labelOffsetX/Y でnodeとの位置を調整できます (対応可 ${fixableWarningCount} 件)` : `Adjust the position against the node with labelOffsetX/Y in the DSL (${fixableWarningCount} fixable)`)
                   : unfixableAxisHint}
               </span>
               <button
@@ -1498,11 +1549,13 @@ animation:
                 disabled={fixableWarningCount === 0}
                 title={
                   fixableWarningCount > 0
-                    ? `${fixableWarningCount} 件の edge-label offset を DSL に一括反映`
-                    : "対応可 warning がありません"
+                    ? (isJa ? `${fixableWarningCount} 件の edge-label offset を DSL に一括反映` : `Apply ${fixableWarningCount} edge-label offset(s) to the DSL at once`)
+                    : (isJa ? "対応可 warning がありません" : "No fixable warnings")
                 }
               >
-                {fixableWarningCount > 0 ? `一括反映 (${fixableWarningCount}) ✨` : "対応可なし"}
+                {fixableWarningCount > 0
+                  ? (isJa ? `一括反映 (${fixableWarningCount}) ✨` : `Apply all (${fixableWarningCount}) ✨`)
+                  : (isJa ? "対応可なし" : "None fixable")}
               </button>
             </div>
             {autoFixMessage && (
@@ -1529,7 +1582,9 @@ animation:
                 </li>
               ))}
               {warnings.length > 6 && (
-                <li className="v4-editor-warning-more">…他 {warnings.length - 6} 件</li>
+                <li className="v4-editor-warning-more">
+                  {isJa ? `…他 ${warnings.length - 6} 件` : `…and ${warnings.length - 6} more`}
+                </li>
               )}
             </ul>
           </div>
@@ -1540,7 +1595,7 @@ animation:
       <section className="v4-editor-preview">
         <header className="v4-editor-bar">
           <span className="v4-editor-bar-file">
-            <span className="v4-editor-live" /> ライブプレビュー
+            <span className="v4-editor-live" /> {isJa ? "ライブプレビュー" : "Live preview"}
           </span>
           <span className="v4-editor-bar-gap" />
           {/* 2026-07-27 CAR-2160 = 図そのものの拡大縮小。
@@ -1551,36 +1606,36 @@ animation:
             className="v4-editor-bar-btn"
             data-testid="editor-font-scale-down"
             onClick={() => setFontScale((v) => clampFontScale(v / 1.15))}
-            title="図中の文字を一律で小さくする"
+            title={isJa ? "図中の文字を一律で小さくする" : "Shrink all text in the diagram"}
           >
-            文字を小さく
+            {isJa ? "文字を小さく" : "Smaller text"}
           </button>
           <button
             type="button"
             className="v4-editor-bar-btn"
             data-testid="editor-font-scale-up"
             onClick={() => setFontScale((v) => clampFontScale(v * 1.15))}
-            title="図中の文字を一律で大きくする"
+            title={isJa ? "図中の文字を一律で大きくする" : "Enlarge all text in the diagram"}
           >
-            文字を大きく
+            {isJa ? "文字を大きく" : "Larger text"}
           </button>
           <button
             type="button"
             className="v4-editor-bar-btn"
             data-testid="editor-diagram-scale-down"
             onClick={() => scaleWholeDiagram(1 / 1.25)}
-            title="図そのものを縮小する (表示倍率ではなく DSL に反映)"
+            title={isJa ? "図そのものを縮小する (表示倍率ではなく DSL に反映)" : "Shrink the diagram itself (written to the DSL, not the zoom level)"}
           >
-            図を縮小
+            {isJa ? "図を縮小" : "Shrink diagram"}
           </button>
           <button
             type="button"
             className="v4-editor-bar-btn"
             data-testid="editor-diagram-scale-up"
             onClick={() => scaleWholeDiagram(1.25)}
-            title="図そのものを拡大する (表示倍率ではなく DSL に反映)"
+            title={isJa ? "図そのものを拡大する (表示倍率ではなく DSL に反映)" : "Enlarge the diagram itself (written to the DSL, not the zoom level)"}
           >
-            図を拡大
+            {isJa ? "図を拡大" : "Enlarge diagram"}
           </button>
           <button
             type="button"
@@ -1588,31 +1643,31 @@ animation:
             data-testid="editor-toggle-positions"
             aria-pressed={showPositions}
             onClick={() => setShowPositions((v) => !v)}
-            title="各要素が今どこに居るかを図に重ねて出す"
+            title={isJa ? "各要素が今どこに居るかを図に重ねて出す" : "Overlay where each element currently sits"}
           >
-            位置を表示
+            {isJa ? "位置を表示" : "Show positions"}
           </button>
           <button
             type="button"
             className="v4-editor-bar-btn"
             onClick={handleFit}
-            title="表示を preview 領域に合わせる"
+            title={isJa ? "表示を preview 領域に合わせる" : "Fit the view to the preview area"}
           >
-            フィット
+            {isJa ? "フィット" : "Fit"}
           </button>
           <button
             type="button"
             className="v4-editor-bar-btn"
             onClick={handleReset}
-            title="表示を初期状態に戻す (Esc)"
+            title={isJa ? "表示を初期状態に戻す (Esc)" : "Reset the view (Esc)"}
           >
-            リセット
+            {isJa ? "リセット" : "Reset"}
           </button>
           <button
             type="button"
             className="v4-editor-bar-btn"
             onClick={handle100}
-            title="等倍表示"
+            title={isJa ? "等倍表示" : "Actual size"}
           >
             100%
           </button>
@@ -1620,8 +1675,8 @@ animation:
             type="button"
             className="v4-editor-bar-btn"
             onClick={handleZoomOut}
-            title="縮小"
-            aria-label="縮小"
+            title={isJa ? "縮小" : "Zoom out"}
+            aria-label={isJa ? "縮小" : "Zoom out"}
           >
             −
           </button>
@@ -1629,8 +1684,8 @@ animation:
             type="button"
             className="v4-editor-bar-btn"
             onClick={handleZoomIn}
-            title="拡大"
-            aria-label="拡大"
+            title={isJa ? "拡大" : "Zoom in"}
+            aria-label={isJa ? "拡大" : "Zoom in"}
           >
             +
           </button>
@@ -1685,7 +1740,9 @@ animation:
                       // 図を縮めた時に札も一緒に縮んで数字が読めない (実測)
                       transform: `translate(-50%, -50%) scale(${1 / transform.scale})`,
                     }}
-                    title={`"${m.name}" に 位置: ${Math.round(m.cx)},${Math.round(m.cy)} を書く`}
+                    title={isJa
+                      ? `"${m.name}" に 位置: ${Math.round(m.cx)},${Math.round(m.cy)} を書く`
+                      : `Write 位置: ${Math.round(m.cx)},${Math.round(m.cy)} on "${m.name}"`}
                     onClick={() => handleWritePosition(m.name, m.cx, m.cy)}
                   >
                     {Math.round(m.cx)},{Math.round(m.cy)}
@@ -1714,7 +1771,7 @@ animation:
                 })}
               </div>
             ) : (
-              <div className="v4-editor-empty">読み込み中...</div>
+              <div className="v4-editor-empty">{isJa ? "読み込み中..." : "Loading..."}</div>
             )}
           </div>
         </div>

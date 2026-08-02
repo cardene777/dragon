@@ -9,7 +9,10 @@
  * (#preset=<slug>) で editor が対応 sample を find する。
  */
 export interface EditorSample {
+  /** 日本語の表示名。 */
   label: string;
+  /** 英語の表示名 (#386)。 `label` と 1:1 で、 どちらかだけ足すと言語切替で片方が日本語のまま残る。 */
+  labelEn: string;
   slug: string;
   code: string;
 }
@@ -17,6 +20,7 @@ export interface EditorSample {
 export const EDITOR_SAMPLES: EditorSample[] = [
   {
     label: "ログインAPI呼び出し (sequence)",
+    labelEn: "Login API call (sequence)",
     slug: "sequence",
     code: `title: "ログインAPI"
 type: sequence
@@ -45,6 +49,7 @@ animation:
   },
   {
     label: "注文チェックアウト (sequence)",
+    labelEn: "Order checkout (sequence)",
     slug: "sequence",
     code: `title: "注文チェックアウト"
 type: sequence
@@ -70,6 +75,7 @@ animation:
   },
   {
     label: "CIパイプライン (flow)",
+    labelEn: "CI pipeline (flow)",
     slug: "flow",
     code: `title: "CIパイプライン"
 type: flow
@@ -98,6 +104,7 @@ animation:
   },
   {
     label: "Client登録 (swimlane)",
+    labelEn: "Client sign-up (swimlane)",
     slug: "swimlane",
     code: `title: "Client登録"
 type: swimlane
@@ -127,6 +134,7 @@ animation:
   },
   {
     label: "システム構成 (topology)",
+    labelEn: "System topology (topology)",
     slug: "topology",
     code: `title: "システム構成"
 type: topology
@@ -153,6 +161,7 @@ animation:
   },
   {
     label: "Clientと投稿のスキーマ (er)",
+    labelEn: "Client and post schema (er)",
     slug: "er",
     code: `title: "Client投稿スキーマ"
 type: er
@@ -173,6 +182,7 @@ animation:
   },
   {
     label: "認証状態遷移 (state-machine)",
+    labelEn: "Auth state transitions (state-machine)",
     slug: "state-machine",
     code: `title: "認証状態遷移"
 type: state
@@ -204,6 +214,7 @@ animation:
   },
   {
     label: "OOP クラス階層 (class)",
+    labelEn: "OOP class hierarchy (class)",
     slug: "class",
     code: `title: "動物クラス階層"
 type: class
@@ -224,6 +235,7 @@ animation:
   },
   {
     label: "スプリントロードマップ (gantt)",
+    labelEn: "Sprint roadmap (gantt)",
     slug: "gantt",
     code: `title: "Q1-Q4ロードマップ"
 type: gantt
@@ -247,6 +259,7 @@ animation:
   },
   {
     label: "プロジェクト構想 (mind)",
+    labelEn: "Project ideas (mind)",
     slug: "mind",
     code: `title: "プロジェクト構想"
 type: mind
@@ -265,6 +278,7 @@ animation:
   },
   {
     label: "言語シェア (pie)",
+    labelEn: "Language share (pie)",
     slug: "pie",
     code: `title: "言語シェア"
 type: pie
@@ -282,6 +296,7 @@ animation:
   },
   {
     label: "C4コンテキスト (c4)",
+    labelEn: "C4 context (c4)",
     slug: "c4",
     code: `title: "C4コンテキストモデル"
 type: c4
