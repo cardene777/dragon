@@ -9,6 +9,7 @@ import {
   resolveRelativePos,
   orderByDependency,
   partsGridCenters,
+  partVisualSize,
   isColorValue,
   type RelativePos,
   type AnchorBox,
@@ -67,21 +68,17 @@ const ACTOR_LINE_RE = /^(\s*-\s*)("(?:[^"\\]|\\.)+"|\S+?)(\s*:\s*)\{(.+)\}\s*$/;
 /**
  * パーツ 1 個が画面上で占める大きさ (world 単位)。
  *
- * パーツは自分の図として重ねて描かれ、 その大きさは `editor.css` の
- * `.v4-editor-svg-wrap svg` の既定値で決まる。 catalog の図枠から求めると実際の見た目と
- * ずれる (実測 = 図枠 525x500 のパーツが 800x600 で描かれていた)。
+ * **組み立て側と同じ値を返す** (`partVisualSize`、 `packages/dragon`)。 別々に求めると、
+ * 同じ本文でもパーツの置き場所が経路によって変わる (#937 実測 = 画面側が固定の 800x600、
+ * 組み立て側が見本の実寸で、 中心が (400,1300) と (200,670) にずれていた)。
  *
- * 組み立て側は catalog の図枠を実寸とするため、 位置を書かないパーツの置き場所が 2 経路で
- * 違う (実測 = 中心が (400,1300) と (200,670))。 揃えるには画面側の描画を catalog の図枠に
- * 合わせる必要があり、 図枠と箱の外接矩形が別 (525x500 と 380x380) で縦横比の扱いも要る。
- * 格子の規則は共有済で、 残るのは大きさの出所。 Issue #937 で続ける。
+ * 返すのは箱の外接矩形。 箱を持たないパーツ (実体を `shape` で描く 17 件) は縦列の幅を
+ * 1 辺とする値が返る = 組み立て側が `partExtent` で決めている規則をそのまま使う。
  */
-export const PART_RENDER_W = 800;
-export const PART_RENDER_H = 600;
-
 export function partWorldSize(part: OverlayPartParsed): { w: number; h: number } {
   const k = Number.isFinite(part.scale) && part.scale > 0 ? part.scale : 1;
-  return { w: PART_RENDER_W * k, h: PART_RENDER_H * k };
+  const e = partVisualSize(part.item.diagram);
+  return { w: e.w * k, h: e.h * k };
 }
 
 /**

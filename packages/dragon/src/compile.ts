@@ -614,6 +614,15 @@ function lookupPart(
 const CDL_DEFAULT_NODE_W = 340;
 const CDL_DEFAULT_NODE_H = 200;
 
+/**
+ * 「箱を持たないパーツ」 と判定する外接矩形の大きさ (#937)。
+ *
+ * 実体を `shape` で描くパーツは `w: 1, h: 1` のダミー箱を置く。 通常の箱は既定でも 340x200 で、
+ * 明示指定でもこの値を下回るものは見本に無い (実測 = 該当 17 件はすべて 1x1)。
+ * 間を広く取っているのは、 1 を直接見ると `w: 2` のような別のダミーを取りこぼすため。
+ */
+const NO_BOX_PART_EXTENT = 10;
+
 /** 有限で正の数だけを通す。 catalog は呼出側が渡す値なので、 異常値を計算に入れない。 */
 function positiveOr(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
@@ -717,9 +726,32 @@ function partExtent(
   const y0 = minOf(tops, 0);
   const y1 = maxOf(bottoms, 200);
 
+  const nodeW = positiveOr(x1 - x0, 400);
+  const nodeH = positiveOr(y1 - y0, 200);
+  // 箱を持たないパーツは、 縦列の幅を実寸とみなす (#937)。
+  //
+  // 実体を `shape` で描くパーツ (円 / 弧 / 波形など 17 件) は `w: 1, h: 1` のダミー箱を
+  // 1 個だけ持つ。 箱の外接矩形だけを見ると 1x1 になり、 この値で描くとパーツが潰れる
+  // (実測 = 2026-08-02 の試みで 17 件が 1px になった)。
+  //
+  // **箱を持つパーツには一切触らない**。 大きい方を採る形にすると、 段の間隔 (`origH`) が
+  // 高さの下限になって既存の間隔が 200 → 210 に変わる (実測で 14 test が落ちた)。
+  // 「箱が無い」 と判る大きさの時だけ差し替える。
+  // 縦横の **両方** が極小の時だけ。 片方だけなら「細長い箱」 で、 書いた通りに扱う
+  // (実測 = 高さ 0.5 の箱を持つ見本があり、 高さだけで判定すると巻き込む)
+  if (nodeW < NO_BOX_PART_EXTENT && nodeH < NO_BOX_PART_EXTENT) {
+    // 縦列の幅を 1 辺にする。 この形のパーツは円や弧が主で、 縦列の幅が直径に相当する
+    const side = bboxW * scaleX;
+    return {
+      w: side,
+      h: side,
+      dx: Number.isFinite((x0 + x1) / 2) ? (x0 + x1) / 2 : 0,
+      dy: Number.isFinite((y0 + y1) / 2) ? (y0 + y1) / 2 : 0,
+    };
+  }
   return {
-    w: positiveOr(x1 - x0, 400),
-    h: positiveOr(y1 - y0, 200),
+    w: nodeW,
+    h: nodeH,
     dx: Number.isFinite((x0 + x1) / 2) ? (x0 + x1) / 2 : 0,
     dy: Number.isFinite((y0 + y1) / 2) ? (y0 + y1) / 2 : 0,
   };

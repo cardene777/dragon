@@ -7,8 +7,6 @@ import {
   appendActorLine,
   placeParts,
   partWorldSize,
-  PART_RENDER_W,
-  PART_RENDER_H,
   type OverlayPartParsed,
 } from "./overlay-dsl";
 import { diagram } from "@cardenelabs/cdl";
@@ -582,17 +580,45 @@ describe("パーツの実寸", () => {
     } as CatalogItem,
   });
 
-  it("画面側の CSS と同じ値を持つ", async () => {
-    // 大きさは editor.css が決めている。 片方だけ変えると、 位置の計算と見た目がずれる
+  it("画面側の CSS は渡された大きさを使う (#937)", async () => {
+    // 大きさは画面が `--cdl-svg-w/h` で渡す。 CSS の既定値は渡し忘れた時の保険で、
+    // 通常の描画では使われない
     const css = await readFile(new URL("../styles/editor.css", import.meta.url), "utf8");
-    expect(css).toContain(`var(--cdl-svg-w, ${PART_RENDER_W}px)`);
-    expect(css).toContain(`var(--cdl-svg-h, ${PART_RENDER_H}px)`);
+    expect(css).toContain("var(--cdl-svg-w,");
+    expect(css).toContain("var(--cdl-svg-h,");
   });
 
-  it("組み立て側とは大きさの出所が違う (Issue #937 で続く)", () => {
-    // 画面側は CSS の固定値、 組み立て側は catalog の図枠。 揃っていないことを記録しておく
+  it("組み立て側と同じ大きさを返す (#937)", () => {
+    // 別々に求めると、 同じ本文でもパーツの置き場所が経路によって変わる
     const part = partOf(400, 300);
-    expect(partWorldSize(part)).not.toEqual(partVisualSize(part.item.diagram));
+    expect(partWorldSize(part)).toEqual(partVisualSize(part.item.diagram));
+  });
+
+  it("箱を持たないパーツでも潰れない (#937)", () => {
+    // 実体を `shape` で描くパーツは `w: 1, h: 1` のダミー箱を持つ。 箱だけを見ると 1x1 になり、
+    // その値で描くとパーツが潰れる (実測 = 2026-08-02 の試みで 17 件が 1px になった)
+    const noBox = {
+      id: "p",
+      kind: "p",
+      posX: undefined,
+      posY: undefined,
+      scale: 1,
+      rotate: 0,
+      item: {
+        id: "p",
+        title: "p",
+        diagram: diagram("p", { topic: "p" })
+          .lane("l", { width: 300 })
+          .node("_h", { lane: "l", stack: 0, kind: "actor", title: "", w: 1, h: 1 })
+          .build(),
+      } as CatalogItem,
+    };
+    const size = partWorldSize(noBox);
+    expect(size.w, "潰れている").toBeGreaterThan(10);
+    expect(size.h, "潰れている").toBeGreaterThan(10);
+    // 縦列の幅が 1 辺になる
+    expect(size.w).toBe(300);
+    expect(size.h).toBe(300);
   });
 
   it("拡大率を掛ける", () => {
