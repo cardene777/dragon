@@ -61,7 +61,7 @@ export const stepLines = (text: string): number[] => tokenize(text).flatMap((lin
 
 /**
  * 描いた図の崩れの種類ごとの文 (#3484)。運ぶ物の枠と図の枠の端の呼び方、丸が箱の形から浮く、枠か字が箱の形からはみ出す、
- * 2 つの丸が近すぎる、2 本の線が並んで近すぎる、部品が図の枠の端からはみ出す (#3515)。
+ * 2 つの丸が近すぎる、2 本の線が並んで近すぎる、部品が図の枠の端からはみ出す (#3515)、線の名前か流れた量の札が線から離れる (#3528)。
  * 崩れを探す処理だけが読むので、描くだけの頁が最初に読む字の表 (`FIGURE_TEXT`) に置かない。置くと見本帳が最初に読む量の上限を超える (#3515)。
  * 線の呼び方と崩れの幅は、字の重なりの文と同じ表に残す
  */
@@ -73,6 +73,7 @@ interface BreakText {
   tooClose: (a: string, b: string) => string;
   runClose: (a: string, b: string) => string;
   outOfFrame: (part: string, edge: string) => string;
+  offLine: (text: string, line: string) => string;
 }
 
 const BREAK_TEXT: Record<NotationLang, BreakText> = {
@@ -84,6 +85,7 @@ const BREAK_TEXT: Record<NotationLang, BreakText> = {
     tooClose: (a, b) => `${spaced(a)}と${spaced(b)}が近すぎる`,
     runClose: (a, b) => `${spaced(a)}と${spaced(b)}が並んで近すぎる`,
     outOfFrame: (part, edge) => `${spaced(part)}が${edge}からはみ出す`,
+    offLine: (text, line) => `${spaced(text)}が${line}から離れて描かれる`,
   },
   en: {
     slotOf: (box) => `the carry slot of "${box}"`,
@@ -93,6 +95,7 @@ const BREAK_TEXT: Record<NotationLang, BreakText> = {
     tooClose: (a, b) => capital(`${a} and ${b} are too close`),
     runClose: (a, b) => capital(`${a} and ${b} run too close side by side`),
     outOfFrame: (part, edge) => capital(`${part} sticks out of ${edge}`),
+    offLine: (text, line) => capital(`${text} is drawn away from ${line}`),
   },
 };
 
@@ -132,6 +135,8 @@ export function describeBreak(b: LayoutBreak, lang: NotationLang = DEFAULT_LANG)
           ? w.tooClose(name(a), name(b2))
           : b.kind === "part-outside-frame"
             ? w.outOfFrame(name(a), name(b2))
-            : w.runClose(name(a), name(b2));
+            : b.kind === "label-off-line"
+              ? w.offLine(name(a), name(b2))
+              : w.runClose(name(a), name(b2));
   return b.width === undefined ? said : `${said} ${t.atWidth(b.width)}`;
 }
