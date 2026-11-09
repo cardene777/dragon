@@ -6,7 +6,7 @@
  * 送る、作る、書き換えるを押す間、保存の道具 (`localStorage`、`sessionStorage`) を使わず、頁の外への通信をしない。
  * jsdom は配置を測れず通信も持たないので、この 2 つはここで確かめる。
  */
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
@@ -81,9 +81,11 @@ async function withPage<T>(
   html: string,
   width: number,
   run: (page: Page) => Promise<T>,
+  options: { reducedMotion?: "reduce" } = {},
 ): Promise<Opened<T>> {
   // file で 1 つの Chromium に頁ごとの文脈を作る (#3424)。頁を開くたびに Chromium を起こすと、混んだ機械で 1 回ごとに 1 秒ほどかかった
-  const context = await (await fileChromium()).newContext({ viewport: { width, height: 1600 }, hasTouch: true });
+  // 動きを嫌う設定 (`reducedMotion`) を渡すと、再生の部品は流さずに足した段の止め絵で止める (#3593)
+  const context = await (await fileChromium()).newContext({ viewport: { width, height: 1600 }, hasTouch: true, ...options });
   try {
     const page = await context.newPage();
     const outside: string[] = [];
@@ -471,6 +473,55 @@ describe("入力の帯の欄の幅 (#3485)", () => {
       expect(fields, "入力の帯の欄の数").toHaveLength(4);
       const rows = new Set([...fields.map((field) => field.bottom), send?.bottom]);
       expect(rows.size, "幅 740 の枠で、候補の短い 4 つの欄と送る釦が 1 行に並ばない").toBe(1);
+    },
+  );
+});
+
+describe("舞台の見本を Chromium で触る (#3593)", () => {
+  // 舞台の見本は、広い枠でも携帯の幅でも選ぶ欄 3 つと送る釦とやり直す釦が枠に収まり、押すと答えの一文が出る
+  it(
+    "stage-export-plays-in-browser",
+    async () => {
+      const file = join(process.cwd(), "packages/dragon/examples/canton-network.dragon");
+      expect(existsSync(file), "packages/dragon/examples に canton-network.dragon が無い").toBe(true);
+      if (!existsSync(file)) return;
+      const html = await htmlOf(parsedTry(readFileSync(file, "utf8")));
+      for (const width of [1440, 390]) {
+        const { result } = await withPage(
+          html,
+          width,
+          async (page) => {
+            const controls = await page.evaluate(() =>
+              [...document.querySelectorAll<HTMLElement>('[data-dragon="player"] select, [data-dragon="player"] button[data-dragon="press"], [data-dragon="player"] button[data-dragon="reset"]')].map((control) => {
+                const box = control.getBoundingClientRect();
+                return { name: control.dataset.field ?? control.textContent ?? "", left: box.left, right: box.right, width: box.width, height: box.height };
+              }),
+            );
+            await page.locator('button[data-dragon="press"]').click();
+            const answered = await page
+              .waitForFunction(
+                () =>
+                  [...document.querySelectorAll<SVGGElement>('svg[data-dragon="figure"] [data-answer]')].some(
+                    (g) => g.dataset.tone !== "wait" && Number(getComputedStyle(g).opacity) > 0.9 && (g.textContent ?? "").includes("届きません"),
+                  ),
+                undefined,
+                { timeout: 5000 },
+              )
+              .then(() => true)
+              .catch(() => false);
+            return { controls, answered, viewport: await page.evaluate(() => document.documentElement.clientWidth) };
+          },
+          { reducedMotion: "reduce" },
+        );
+        const names = result.controls.map((control) => control.name);
+        expect(names, `幅 ${width}px の選ぶ欄と釦`).toEqual(["仕組み", "送り手", "送り先", "送る", "やり直す"]);
+        for (const control of result.controls) {
+          expect(control.left, `幅 ${width}px で ${control.name} が左にはみ出す`).toBeGreaterThanOrEqual(0);
+          expect(control.right, `幅 ${width}px で ${control.name} が右にはみ出す`).toBeLessThanOrEqual(result.viewport);
+          expect(Math.min(control.width, control.height), `幅 ${width}px で ${control.name} が 44px より小さい`).toBeGreaterThanOrEqual(44);
+        }
+        expect(result.answered, `幅 ${width}px で送るを押した後に答えの一文が出ない`).toBe(true);
+      }
     },
   );
 });
