@@ -259,51 +259,57 @@ export function pressSteps(spec: StageSpec, picks: Picks, n: number): Step[] {
 }
 
 /** 段の出来事のうち舞台の出来事 */
-const stageEvents = (step: Step): StageEvent[] => step.events.filter((e) => STAGE_EVENTS.has(e.type)) as unknown as StageEvent[];
+export const stageEvents = (step: Step): StageEvent[] => step.events.filter((e) => STAGE_EVENTS.has(e.type)) as unknown as StageEvent[];
 
 /**
- * 段ごとの、その段の出来事を全て当てた後の舞台の様子。押した回の初め (`round`) で箱の名前と状態の字と色と答えを戻し、台帳の行は残す。
- * 台帳の行は `rows` を書いた箱だけ新しい `rows` 行を出し、残りを `more` に数える
+ * 舞台の様子を出来事ごとに辿る。押した回の初め (`round`) で箱の名前と状態の字と色と答えを戻し、台帳の行は残す。
+ * 様子を写す時 (`board`) は、箱ごとに新しい `cap(id)` 行を出して残りを `more` に数える。`cap` が `undefined` を返す箱は全ての行を出す
  */
-export function stageBoards(spec: StageSpec, steps: readonly Step[]): Board[] {
-  const boxes = new Map(stageBoxes(spec).map((b) => [b.id, { name: b.name ?? b.id, rows: [] as BoardRow[] } as { name: string; status?: string; color?: StageColor; rows: BoardRow[] }]));
-  const most = new Map(stageBoxes(spec).map((b) => [b.id, b.rows]));
-  const names = new Map(stageBoxes(spec).map((b) => [b.id, b.name ?? b.id]));
-  let n = 0;
-  let answer: Board["answer"];
-  let waiting = true;
-  return steps.map((step) => {
-    for (const event of stageEvents(step)) {
-      if (event.type === "round") {
-        n = event.n;
-        answer = undefined;
-        waiting = false;
-        for (const [id, box] of boxes) {
-          box.name = names.get(id) ?? id;
-          delete box.status;
-          delete box.color;
-        }
-      } else if (event.type === "rename") {
-        const box = boxes.get(event.id);
-        if (box) box.name = event.name;
-      } else if (event.type === "ledger") {
-        for (const id of event.at) boxes.get(id)?.rows.push({ n, text: event.text });
-      } else if (event.type === "status") {
-        for (const id of event.at) {
-          const box = boxes.get(id);
-          if (!box) continue;
-          box.status = event.text;
-          if (event.color !== undefined) box.color = event.color;
-          else delete box.color;
-        }
-      } else if (event.type === "answer") {
-        answer = { text: event.text, ...(event.say !== undefined ? { say: event.say } : {}), ...(event.tone !== undefined ? { tone: event.tone } : {}) };
+export class BoardRun {
+  private readonly boxes: Map<string, { name: string; status?: string; color?: StageColor; rows: BoardRow[] }>;
+  private readonly names: Map<string, string>;
+  private n = 0;
+  private answer: Board["answer"];
+  private waiting = true;
+
+  constructor(spec: StageSpec) {
+    this.names = new Map(stageBoxes(spec).map((b) => [b.id, b.name ?? b.id]));
+    this.boxes = new Map(stageBoxes(spec).map((b) => [b.id, { name: b.name ?? b.id, rows: [] }]));
+  }
+
+  apply(event: StageEvent): void {
+    if (event.type === "round") {
+      this.n = event.n;
+      this.answer = undefined;
+      this.waiting = false;
+      for (const [id, box] of this.boxes) {
+        box.name = this.names.get(id) ?? id;
+        delete box.status;
+        delete box.color;
       }
+    } else if (event.type === "rename") {
+      const box = this.boxes.get(event.id);
+      if (box) box.name = event.name;
+    } else if (event.type === "ledger") {
+      for (const id of event.at) this.boxes.get(id)?.rows.push({ n: this.n, text: event.text });
+    } else if (event.type === "status") {
+      for (const id of event.at) {
+        const box = this.boxes.get(id);
+        if (!box) continue;
+        box.status = event.text;
+        if (event.color !== undefined) box.color = event.color;
+        else delete box.color;
+      }
+    } else if (event.type === "answer") {
+      this.answer = { text: event.text, ...(event.say !== undefined ? { say: event.say } : {}), ...(event.tone !== undefined ? { tone: event.tone } : {}) };
     }
+  }
+
+  board(cap: (id: string) => number | undefined): Board {
     const shown: Record<string, BoardBox> = {};
-    for (const [id, box] of boxes) {
-      const cap = most.get(id) ?? box.rows.length;
-      const rows = box.rows.slice(Math.max(0, box.rows.length - cap));
+    for (const [id, box] of this.boxes) {
+      const most = cap(id) ?? box.rows.length;
+      const rows = box.rows.slice(Math.max(0, box.rows.length - most));
       shown[id] = {
         name: box.name,
         ...(box.status !== undefined ? { status: box.status } : {}),
@@ -312,7 +318,17 @@ export function stageBoards(spec: StageSpec, steps: readonly Step[]): Board[] {
         more: box.rows.length - rows.length,
       };
     }
-    return { boxes: shown, ...(answer ? { answer: { ...answer } } : {}), waiting };
+    return { boxes: shown, ...(this.answer ? { answer: { ...this.answer } } : {}), waiting: this.waiting };
+  }
+}
+
+/** 段ごとの、その段の出来事を全て当てた後の舞台の様子。台帳の行は `rows` を書いた箱だけ新しい `rows` 行を出し、残りを `more` に数える */
+export function stageBoards(spec: StageSpec, steps: readonly Step[]): Board[] {
+  const run = new BoardRun(spec);
+  const most = new Map(stageBoxes(spec).map((b) => [b.id, b.rows]));
+  return steps.map((step) => {
+    for (const event of stageEvents(step)) run.apply(event);
+    return run.board((id) => most.get(id));
   });
 }
 

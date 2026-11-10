@@ -12,6 +12,7 @@ import { logRows } from "../blocks/log/draw";
 import { queueFrames } from "../blocks/queue/draw";
 import { routeNet } from "../blocks/route/draw";
 import { hasWide, textBox } from "../layout/measure";
+import { drawStage } from "./stage";
 import type { Point } from "../layout/scene";
 import type { TryLayout, TryMoment } from "../kinds/try/layout";
 import { EASE, LOOK, MOTION, type TextStyle, TYPE } from "../look/values";
@@ -139,6 +140,7 @@ export function drawTry(
   timeline: Timeline,
   ctx: Ctx,
 ): { base: string; lit: string; node: string; top: string; css: string } {
+  if (layout.stage !== undefined) return drawStage(layout.stage, timeline, ctx);
   const { m } = ctx;
   const moments = layout.moments;
   const spanOf = (s: number): Span => timeline.steps[s] as Span;

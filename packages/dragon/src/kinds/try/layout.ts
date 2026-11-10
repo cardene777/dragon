@@ -24,6 +24,7 @@ import { askFields, fromsOf, intoOf, type TryRecord, type TryState, TryRun } fro
 import { TRY_TEXT } from "../../try-text";
 import { DEFAULT_LANG, type NotationLang } from "../../words";
 import { textWidth } from "../../layout/measure";
+import { layoutStage, type StageLayout } from "./stage-layout";
 import type { Layout, Point, Rect } from "../../layout/scene";
 
 const T = TRY_LOOK;
@@ -165,6 +166,8 @@ export interface TryLayout extends Layout {
   valueField?: number;
   /** チップごとの、図に出す名前。書き手が書いた名前も読み手が打った名前も切らずに出す (#3458) */
   names: Record<string, string>;
+  /** 舞台 (#3593) の置き場所。舞台を持つ図だけが持ち、部品の欄は空にする */
+  stage?: StageLayout;
 }
 
 /** 全体図に描く試す図の部品の四角。`band` は待ち行列の枠のような地、そうでなければ節やブロックのような札 */
@@ -292,6 +295,33 @@ export function layoutTry(
   lang: NotationLang = DEFAULT_LANG,
   options: TryOptions = {},
 ): TryLayout {
+  if (diagram.try?.stage !== undefined) {
+    const placed = layoutStage(diagram, lang, options.width);
+    return {
+      kind: "try",
+      arrangement: placed.width < TRY_LOOK.width ? "stack" : "row",
+      width: placed.width,
+      height: placed.height,
+      regions: [],
+      boxes: [],
+      lifelines: [],
+      edges: [],
+      labels: [],
+      actions: [],
+      badges: [],
+      paths: [],
+      ends: [],
+      parts: [],
+      states: [],
+      moments: [],
+      routes: [],
+      queues: [],
+      chains: [],
+      chip: { w: 0, h: 0 },
+      names: {},
+      stage: placed.stage,
+    };
+  }
   const words = TRY_TEXT[lang];
   const spec = diagram.try ?? { parts: [], items: [] };
   const fields = askFields(spec.parts);
