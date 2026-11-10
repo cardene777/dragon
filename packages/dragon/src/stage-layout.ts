@@ -8,14 +8,14 @@
  * 段ごとの様子 (`states`) と、様子を替える出来事ごとの様子 (`moments`) を、今の原本の段から作る。札が走る出来事 (`pass`) は様子を替えない。
  * 字は札の幅で折り返し、決めた行に収まらない字は末尾を「…」にする。
  */
-import { textWidth } from "../../layout/measure";
-import type { Rect } from "../../layout/scene";
-import { TRY_LOOK } from "../../look/try";
-import { READABLE_PX, type TextStyle, TYPE } from "../../look/values";
-import type { DiagramModel } from "../../schema";
-import { type Board, BoardRun, STAGE_EVENTS, type StageEvent, type StageSpec, stageBoxes, stageBoards } from "../../stage";
-import { TRY_TEXT } from "../../try-text";
-import type { NotationLang } from "../../words";
+import { textWidth } from "./layout/measure";
+import type { Rect } from "./layout/scene";
+import { TRY_LOOK } from "./look/try";
+import { READABLE_PX, type TextStyle, TYPE } from "./look/values";
+import type { DiagramModel } from "./schema";
+import { type Board, BoardRun, STAGE_EVENTS, type StageEvent, type StageSpec, stageBoxes, stageBoards } from "./stage";
+import { TRY_TEXT } from "./try-text";
+import type { NotationLang } from "./words";
 
 /** 舞台の字の形 */
 export const STAGE_TYPE = {

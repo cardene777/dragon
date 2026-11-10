@@ -120,7 +120,8 @@ import type { ChartShape, Diagram, DiagramModel, Step } from "./schema";
 import { columnOf, isBlankOrComment, type SourceLine, tokenize } from "./tokenize";
 import { FORMAT_VERSION, fromModel, MODEL_VERSION } from "./model";
 import { markParsed } from "./parsed";
-import { isStageNotation, parseStage } from "./stage-read";
+import { isStageNotation } from "./stage-heads";
+import { stageReader } from "./stage-registry";
 import { similarNames } from "./nearest";
 import { derivedBody, lineText } from "./short-form";
 import { defineUserBlocks, sharedBlocksUsed, type UserBlock, UserBlockFailure, type UserBlocks, userBlock, userBlockReader, versionLine, withUserBlocks } from "./user-blocks";
@@ -531,7 +532,12 @@ export function parseNotation(notation: string, options: ParseOptions = {}): Par
     const notices: LineError[] = [];
     // 試す図の舞台 (#3593) はブロックの登録を通さずに読む
     const lines = tokenize(notation);
-    if (isStageNotation(lines)) return { ok: true, diagram: markParsed(parseStage(lines, lang)) };
+    if (isStageNotation(lines)) {
+      // 舞台を読む処理は後から読む (軽い入口は `loadFor` が読む)。読んでいなければ、最初の行で止める
+      const reader = stageReader();
+      if (reader === undefined) throw fail(lines.find((source) => !isBlankOrComment(source)) as SourceLine, 0, messagesFor(lang).blockNotLoaded("stage"));
+      return { ok: true, diagram: markParsed(reader.parseStage(lines, lang)) };
+    }
     return withUserBlocks([options.blocks], (): Parsed => {
       const diagram = markParsed(fromModel(parseLines(tokenize(notation), messagesFor(lang), lang, notices), FORMAT_VERSION));
       return notices.length > 0 ? { ok: true, diagram, notices } : { ok: true, diagram };

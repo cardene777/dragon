@@ -24,7 +24,7 @@ import { askFields, fromsOf, intoOf, type TryRecord, type TryState, TryRun } fro
 import { TRY_TEXT } from "../../try-text";
 import { DEFAULT_LANG, type NotationLang } from "../../words";
 import { textWidth } from "../../layout/measure";
-import { layoutStage, type StageLayout } from "./stage-layout";
+import { layoutStage, type StageLayout } from "../../stage-layout";
 import type { Layout, Point, Rect } from "../../layout/scene";
 
 const T = TRY_LOOK;

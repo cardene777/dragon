@@ -27,6 +27,8 @@ import { isParsed } from "./parsed";
 import { type Diagram, registerValidator, validatorLoaded } from "./schema";
 import { iconSetLoaded, registerTabler, usesTabler } from "./blocks/icon/sets";
 import { definesBlocks, registerUserBlockReader, userBlockReader } from "./user-blocks";
+import { isStageText } from "./stage-heads";
+import { registerStageReader, stageReader } from "./stage-registry";
 
 export * from "./api";
 export { definesBlocks, iconSetLoaded, kindLoaded, LATER_KINDS, type LaterKind };
@@ -109,6 +111,13 @@ async function loadUserBlocks(text: string): Promise<void> {
   if (definesBlocks(text) && userBlockReader() === undefined) registerUserBlockReader((await import("./user-blocks-read")).USER_BLOCK_READER);
 }
 
+/** 試す図の舞台の記法か、舞台 (`blocks.stage`) を持つ原本なら、舞台を読む処理を読む (#3593)。読んでいれば何もしない */
+async function loadStage(source: string | object): Promise<void> {
+  if (stageReader() !== undefined) return;
+  const stage = typeof source === "string" ? isStageText(source) : (source as { blocks?: { stage?: unknown } }).blocks?.stage !== undefined;
+  if (stage) registerStageReader((await import("./stage-read")).STAGE_READER);
+}
+
 /**
  * 記法か原本 (版1か版2) の図を読んで書き戻すのに要る、個別ブロックの読み方だけを読む (#3349)。描く部品は読まない。
  * 原本を渡した時は、原本を書き戻した記法を読むのに要るブロックも読む (時間軸の図の線は、拡大の範囲のブロックが読む時に確かめる)。
@@ -119,10 +128,10 @@ async function loadUserBlocks(text: string): Promise<void> {
 export async function loadReadings(source: string | object): Promise<void> {
   const diagram = current(source);
   if (typeof diagram === "string") {
-    await Promise.all([loadBlocks(blocksUsedBy(diagram)), loadUserBlocks(diagram), loadIconSets(diagram)]);
+    await Promise.all([loadBlocks(blocksUsedBy(diagram)), loadUserBlocks(diagram), loadIconSets(diagram), loadStage(diagram)]);
     return;
   }
-  await Promise.all([loadBlocks(blocksUsedBy(diagram)), loadIconSets(diagram)]);
+  await Promise.all([loadBlocks(blocksUsedBy(diagram)), loadIconSets(diagram), loadStage(diagram)]);
   let printed: string;
   try {
     // 読むのに要るブロックを数えるだけなので、省かずに書く。省く形は読み直して確かめるので、まだ読んでいないブロックで落ちる

@@ -33,6 +33,7 @@ import {
   startPicks,
   waitingStep,
 } from "./stage";
+import type { StageReader } from "./stage-registry";
 import { isBlankOrComment, type SourceLine } from "./tokenize";
 import type { NotationLang } from "./words";
 
@@ -113,19 +114,6 @@ const MESSAGES: Record<NotationLang, StageMessages> = {
     unknownFor: (value) => `${value} in for is not a value of any choose field`,
   },
 };
-
-/** 部品の行の頭の語。部品の行を持つ試す図は舞台でない */
-const PART_HEADS = /^(route|queue|chain|log|ask|side|check|item)(\s|$)/u;
-/** 舞台だけが持つ行の頭の語 */
-const STAGE_HEADS = /^(group|box|answer|wait)(\s|$)/u;
-
-/** 記法が舞台の図か。最初の空でない行が `try` で始まり、部品の行を持たず、`group`、`box`、`answer`、`wait` のどれかの行を持つ */
-export function isStageNotation(lines: readonly SourceLine[]): boolean {
-  const body = lines.filter((source) => !isBlankOrComment(source));
-  if (body[0]?.text.split(/\s/u)[0] !== "try") return false;
-  const rest = body.slice(1);
-  return !rest.some((source) => PART_HEADS.test(source.text)) && rest.some((source) => STAGE_HEADS.test(source.text));
-}
 
 /** 行の属性 1 つ。`at` は鍵の位置 */
 interface Attr {
@@ -492,3 +480,5 @@ export function printStage(title: string, stage: StageSpec): string {
   return `${blocks.map((lines) => lines.join("\n")).join("\n\n")}\n`;
 }
 
+/** 舞台を読む処理と書き戻す処理の組。入口がこれを登録する (`stage-registry.ts`) */
+export const STAGE_READER: StageReader = { parseStage, printStage };

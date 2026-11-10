@@ -44,7 +44,7 @@ import { FORMAT_VERSION, isVersion1, toModel, upgrade } from "./model";
 import type { Diagram, DiagramEvent, DiagramModel, Step, TryPart } from "./schema";
 import { parseNotation } from "./parser";
 import { derivedBody, lineText, type NameOf } from "./short-form";
-import { printStage } from "./stage-read";
+import { stageReader } from "./stage-registry";
 import { printBlocks } from "./user-blocks";
 import { DEFAULT_LANG } from "./words";
 
@@ -137,7 +137,12 @@ export function printNotation(source: Diagram, options: PrintOptions = {}): stri
   const missing = blocksUsedBy(current).find((name) => !readingLoaded(name));
   if (missing !== undefined) throw new Error(messagesFor(DEFAULT_LANG).blockNotLoaded(missing));
   const diagram = toModel(current);
-  if (diagram.try?.stage !== undefined) return printStage(diagram.title, diagram.try.stage);
+  if (diagram.try?.stage !== undefined) {
+    // 舞台を書き戻す処理は後から読む (#3593)。読んでいなければ、読む時と同じ誤りで止める
+    const reader = stageReader();
+    if (reader === undefined) throw new Error(messagesFor(DEFAULT_LANG).blockNotLoaded("stage"));
+    return reader.printStage(diagram.title, diagram.try.stage);
+  }
   if (options.short === false || (KIND_FOLDERS as unknown as Readonly<Record<string, Kind | undefined>>)[diagram.kind]?.short !== true) return printModel(diagram, KEEP_ALL);
   const nameOf: NameOf = (id) => diagram.boxes.find((box) => box.id === id)?.name ?? id;
   const omit: Omissions = {

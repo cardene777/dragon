@@ -9,7 +9,7 @@
  */
 import { hasWide, textBox } from "../layout/measure";
 import type { Point } from "../layout/scene";
-import { type StageCard, type StageLayout, STAGE_TYPE, clip, wrapText } from "../kinds/try/stage-layout";
+import { type StageCard, type StageLayout, STAGE_TYPE, clip, wrapText } from "../stage-layout";
 import { TRY_LOOK } from "../look/try";
 import { EASE, LOOK, MOTION, type TextStyle } from "../look/values";
 import type { Board, StageColor } from "../stage";
