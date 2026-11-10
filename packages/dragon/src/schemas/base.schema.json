@@ -72,6 +72,10 @@
           "items": {
             "$ref": "#/definitions/part"
           }
+        },
+        "stage": {
+          "description": "試す図の舞台。読み手が選ぶ欄と押す釦と、帯に並べた箱と、選んだ値で成り立つ行を持つ段と、答えの一文を持つ。部品 (part) と一緒に書けない",
+          "$ref": "#/definitions/stage"
         }
       }
     },
@@ -133,6 +137,29 @@
         "properties": {
           "chart": {
             "$ref": "#/definitions/absent"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "try"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "blocks": {
+            "properties": {
+              "stage": {
+                "$ref": "#/definitions/absent"
+              }
+            }
           }
         }
       }
@@ -718,9 +745,6 @@
                 "then": {
                   "properties": {
                     "blocks": {
-                      "required": [
-                        "part"
-                      ],
                       "properties": {
                         "item": {
                           "items": {
@@ -769,7 +793,19 @@
                         "choice": {
                           "$ref": "#/definitions/absent"
                         }
-                      }
+                      },
+                      "oneOf": [
+                        {
+                          "required": [
+                            "part"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "stage"
+                          ]
+                        }
+                      ]
                     },
                     "steps": {
                       "$ref": "#/definitions/trySteps"
@@ -1367,7 +1403,159 @@
       "discriminator": {
         "propertyName": "type"
       },
-      "oneOf": []
+      "oneOf": [
+        {
+          "description": "舞台の押した回の初め。n は何回目に押したか",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "n"
+          ],
+          "properties": {
+            "type": {
+              "const": "round"
+            },
+            "n": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "description": "舞台の箱の名前を替える",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "name"
+          ],
+          "properties": {
+            "type": {
+              "const": "rename"
+            },
+            "id": {
+              "$ref": "#/definitions/id"
+            },
+            "name": {
+              "$ref": "#/definitions/text"
+            }
+          }
+        },
+        {
+          "description": "舞台の札が箱から箱へ走る",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "from",
+            "to",
+            "label"
+          ],
+          "properties": {
+            "type": {
+              "const": "pass"
+            },
+            "from": {
+              "$ref": "#/definitions/id"
+            },
+            "to": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/definitions/id"
+              }
+            },
+            "label": {
+              "$ref": "#/definitions/text"
+            }
+          }
+        },
+        {
+          "description": "舞台の箱の台帳に行を足す",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "at",
+            "text"
+          ],
+          "properties": {
+            "type": {
+              "const": "ledger"
+            },
+            "at": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/definitions/id"
+              }
+            },
+            "text": {
+              "$ref": "#/definitions/text"
+            }
+          }
+        },
+        {
+          "description": "舞台の箱の状態の字と色を替える",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "at",
+            "text"
+          ],
+          "properties": {
+            "type": {
+              "const": "status"
+            },
+            "at": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/definitions/id"
+              }
+            },
+            "text": {
+              "$ref": "#/definitions/text"
+            },
+            "color": {
+              "enum": [
+                "green",
+                "amber",
+                "slate",
+                "blue",
+                "violet",
+                "rose"
+              ]
+            }
+          }
+        },
+        {
+          "description": "舞台の答えの一文と理由",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "text"
+          ],
+          "properties": {
+            "type": {
+              "const": "answer"
+            },
+            "text": {
+              "$ref": "#/definitions/text"
+            },
+            "say": {
+              "$ref": "#/definitions/text"
+            },
+            "tone": {
+              "const": "warn"
+            }
+          }
+        }
+      ]
     },
     "hash": {
       "description": "commit と木の箱の hash。16 進の字で 4 から 40 字",
@@ -1390,14 +1578,20 @@
             "enum": [
               "ask",
               "press",
-              "item"
+              "item",
+              "round",
+              "rename",
+              "pass",
+              "ledger",
+              "status",
+              "answer"
             ]
           }
         }
       }
     },
     "trySteps": {
-      "description": "試す図の段。line と ask と press と item だけを書け、line は列 (box) でなく部品 (part) を名指す。配管の図だけの段の要点 (gist) を書けない",
+      "description": "試す図の段。line と ask と press と item と、舞台の round と rename と pass と ledger と status と answer だけを書け、line は列 (box) でなく部品 (part) を名指す。配管の図だけの段の要点 (gist) を書けない",
       "items": {
         "properties": {
           "gist": {
@@ -1411,7 +1605,13 @@
                     "line",
                     "ask",
                     "press",
-                    "item"
+                    "item",
+                    "round",
+                    "rename",
+                    "pass",
+                    "ledger",
+                    "status",
+                    "answer"
                   ]
                 },
                 "box": {
@@ -1853,6 +2053,342 @@
         },
         "icon": {
           "$ref": "#/definitions/blockIcon"
+        }
+      }
+    },
+    "stageRef": {
+      "description": "舞台の行が名指す箱。箱の名札か、選んだ値を for に持つ箱を表す {欄} か、選ばれなかった値を for に持つ箱を表す {ほか} ({others})",
+      "type": "string",
+      "pattern": "^[^\\s\\[\\]「」=:,]+$"
+    },
+    "stageWhen": {
+      "description": "舞台の行の条件。全て成り立つ時だけ行が流れる。= は選んだ値が values のどれかの時、!= はどれでもない時に成り立つ",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field",
+          "op",
+          "values"
+        ],
+        "properties": {
+          "field": {
+            "$ref": "#/definitions/text"
+          },
+          "op": {
+            "enum": [
+              "=",
+              "!="
+            ]
+          },
+          "values": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/definitions/text"
+            }
+          }
+        }
+      }
+    },
+    "stage": {
+      "description": "試す図の舞台 (#3593)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "picks",
+        "press",
+        "groups",
+        "script",
+        "answers"
+      ],
+      "properties": {
+        "picks": {
+          "description": "選ぶ欄。not の欄と同じ値は選べず、start は初めに選んでおく値",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "values"
+            ],
+            "properties": {
+              "field": {
+                "$ref": "#/definitions/text"
+              },
+              "values": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "value"
+                  ],
+                  "properties": {
+                    "value": {
+                      "$ref": "#/definitions/text"
+                    },
+                    "as": {
+                      "$ref": "#/definitions/text"
+                    }
+                  }
+                }
+              },
+              "not": {
+                "$ref": "#/definitions/text"
+              },
+              "start": {
+                "$ref": "#/definitions/text"
+              }
+            }
+          }
+        },
+        "press": {
+          "description": "押す釦。keep を持つ釦は押すたびに台帳を積み、やり直す釦を出す",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text"
+          ],
+          "properties": {
+            "text": {
+              "$ref": "#/definitions/text"
+            },
+            "keep": {
+              "const": true
+            }
+          }
+        },
+        "wait": {
+          "$ref": "#/definitions/text"
+        },
+        "groups": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "boxes"
+            ],
+            "properties": {
+              "name": {
+                "$ref": "#/definitions/text"
+              },
+              "boxes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "$ref": "#/definitions/id"
+                    },
+                    "name": {
+                      "$ref": "#/definitions/text"
+                    },
+                    "over": {
+                      "$ref": "#/definitions/text"
+                    },
+                    "note": {
+                      "$ref": "#/definitions/text"
+                    },
+                    "for": {
+                      "$ref": "#/definitions/text"
+                    },
+                    "rows": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "box",
+              "name"
+            ],
+            "properties": {
+              "box": {
+                "$ref": "#/definitions/id"
+              },
+              "name": {
+                "$ref": "#/definitions/text"
+              },
+              "when": {
+                "$ref": "#/definitions/stageWhen"
+              }
+            }
+          }
+        },
+        "script": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "lines"
+            ],
+            "properties": {
+              "title": {
+                "$ref": "#/definitions/text"
+              },
+              "body": {
+                "type": "string"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "discriminator": {
+                    "propertyName": "type"
+                  },
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "type",
+                        "from",
+                        "to",
+                        "label"
+                      ],
+                      "properties": {
+                        "type": {
+                          "const": "pass"
+                        },
+                        "from": {
+                          "$ref": "#/definitions/stageRef"
+                        },
+                        "to": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "$ref": "#/definitions/stageRef"
+                          }
+                        },
+                        "label": {
+                          "$ref": "#/definitions/text"
+                        },
+                        "when": {
+                          "$ref": "#/definitions/stageWhen"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "type",
+                        "at",
+                        "text"
+                      ],
+                      "properties": {
+                        "type": {
+                          "const": "ledger"
+                        },
+                        "at": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "$ref": "#/definitions/stageRef"
+                          }
+                        },
+                        "text": {
+                          "$ref": "#/definitions/text"
+                        },
+                        "when": {
+                          "$ref": "#/definitions/stageWhen"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "type",
+                        "at",
+                        "text"
+                      ],
+                      "properties": {
+                        "type": {
+                          "const": "status"
+                        },
+                        "at": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "$ref": "#/definitions/stageRef"
+                          }
+                        },
+                        "text": {
+                          "$ref": "#/definitions/text"
+                        },
+                        "color": {
+                          "enum": [
+                            "green",
+                            "amber",
+                            "slate",
+                            "blue",
+                            "violet",
+                            "rose"
+                          ]
+                        },
+                        "when": {
+                          "$ref": "#/definitions/stageWhen"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "text"
+            ],
+            "properties": {
+              "text": {
+                "$ref": "#/definitions/text"
+              },
+              "say": {
+                "$ref": "#/definitions/text"
+              },
+              "tone": {
+                "const": "warn"
+              },
+              "when": {
+                "$ref": "#/definitions/stageWhen"
+              }
+            }
+          }
         }
       }
     }

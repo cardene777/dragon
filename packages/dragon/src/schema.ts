@@ -12,6 +12,7 @@
  * 書き出しは `scripts/build-validator.mjs` が ajv の設定 `{ allErrors: true, discriminator: true, strictTypes: false, messages: false }` で行う。
  * ajv の英語の文は書き出さないので、誤りの `message` は持たない。
  */
+import type { StageEvent, StageSpec } from "./stage";
 import type { UserBlocks } from "./user-blocks";
 import type { ErrorObject } from "ajv";
 import type { GitBranch } from "./blocks/branch/block";
@@ -108,7 +109,8 @@ export type DiagramEvent =
   | PipeCheck
   | PipeEmit
   | PipeCalc
-  | ChartSet;
+  | ChartSet
+  | StageEvent;
 
 /**
  * 時間軸の図 (#3165) の印の色を変える出来事と範囲の括弧の出来事と、目盛りと区切りと印の列と節目の型は、
@@ -297,6 +299,8 @@ export interface DiagramBlocks {
   check?: TryCheck[];
   /** 配管の図 (#3389) の始めの値。残高と、残高でない値 */
   hold?: PipeHold[];
+  /** 試す図の舞台 (#3593)。部品 (`part`) と一緒に書けない */
+  stage?: StageSpec;
 }
 
 /**
@@ -338,7 +342,7 @@ export interface DiagramModel {
   time?: TimeSpec;
   lineup?: { items: LineupItem[]; roles?: LineupRole[] };
   /** 試す図 (#3337) の部品とチップと関門 (#3476)。版1の原本に無かった種類なので、版2の原本の `part` と `item` と `check` をそのまま持つ */
-  try?: { parts: TryPart[]; items: TryItem[]; sides?: string[][]; checks?: TryCheck[] };
+  try?: { parts: TryPart[]; items: TryItem[]; sides?: string[][]; checks?: TryCheck[]; stage?: StageSpec };
   /**
    * 配管の図 (#3389) の始めの値と、`[fold]` の呼び出しを畳んだ箱。版1の原本に無かった種類なので、版2の原本の `hold` をそのまま持つ。
    * `folds` は描く処理が畳んだ図 (`kinds/pipe/layout.ts` の `foldPipe`) だけが持ち、原本は持たない

@@ -44,6 +44,7 @@ import { FORMAT_VERSION, isVersion1, toModel, upgrade } from "./model";
 import type { Diagram, DiagramEvent, DiagramModel, Step, TryPart } from "./schema";
 import { parseNotation } from "./parser";
 import { derivedBody, lineText, type NameOf } from "./short-form";
+import { printStage } from "./stage-read";
 import { printBlocks } from "./user-blocks";
 import { DEFAULT_LANG } from "./words";
 
@@ -136,6 +137,7 @@ export function printNotation(source: Diagram, options: PrintOptions = {}): stri
   const missing = blocksUsedBy(current).find((name) => !readingLoaded(name));
   if (missing !== undefined) throw new Error(messagesFor(DEFAULT_LANG).blockNotLoaded(missing));
   const diagram = toModel(current);
+  if (diagram.try?.stage !== undefined) return printStage(diagram.title, diagram.try.stage);
   if (options.short === false || (KIND_FOLDERS as unknown as Readonly<Record<string, Kind | undefined>>)[diagram.kind]?.short !== true) return printModel(diagram, KEEP_ALL);
   const nameOf: NameOf = (id) => diagram.boxes.find((box) => box.id === id)?.name ?? id;
   const omit: Omissions = {

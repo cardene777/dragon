@@ -120,6 +120,7 @@ import type { ChartShape, Diagram, DiagramModel, Step } from "./schema";
 import { columnOf, isBlankOrComment, type SourceLine, tokenize } from "./tokenize";
 import { FORMAT_VERSION, fromModel, MODEL_VERSION } from "./model";
 import { markParsed } from "./parsed";
+import { isStageNotation, parseStage } from "./stage-read";
 import { similarNames } from "./nearest";
 import { derivedBody, lineText } from "./short-form";
 import { defineUserBlocks, sharedBlocksUsed, type UserBlock, UserBlockFailure, type UserBlocks, userBlock, userBlockReader, versionLine, withUserBlocks } from "./user-blocks";
@@ -528,6 +529,9 @@ export function parseNotation(notation: string, options: ParseOptions = {}): Par
     // 読んだ図には印を付け、描く時の原本の形の検査を省く (#3400)
     // 知らせ (#3438) は図を描いたまま返し、無ければ欄を持たない
     const notices: LineError[] = [];
+    // 試す図の舞台 (#3593) はブロックの登録を通さずに読む
+    const lines = tokenize(notation);
+    if (isStageNotation(lines)) return { ok: true, diagram: markParsed(parseStage(lines, lang)) };
     return withUserBlocks([options.blocks], (): Parsed => {
       const diagram = markParsed(fromModel(parseLines(tokenize(notation), messagesFor(lang), lang, notices), FORMAT_VERSION));
       return notices.length > 0 ? { ok: true, diagram, notices } : { ok: true, diagram };
