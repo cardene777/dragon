@@ -33,6 +33,47 @@ Pick `lineup` instead when the reader only watches.
 | `press <name>` | Presses a button |
 | `item <name> [<field>: <value>]` | Changes a field of a chip already inside a block |
 
+## Stage (pick values, press, read the answer)
+
+A stage has no part lines. The reader picks values in drop-downs and presses one button. Only the lines whose `when` holds for the picks play as steps, and a one-line answer comes last. Pick a stage when the point is "what changes if I choose this instead": who receives a message, which node keeps a row, whether a threshold is met.
+
+| Line | Meaning |
+|---|---|
+| `choose <field>: <value> as <label>, <value> [not: <field>, start: <value>]` | A drop-down. `not` keeps two fields apart, `start` is the first pick |
+| `press <text> [keep]` | The button. `keep` stacks ledger rows on each press and adds a Reset button |
+| `wait <guide>` | Shown in the answer area before the first press |
+| `group <band>` ... `end` with `box <id> as <name> [over: <text>, note: <text>, for: <value>, rows: <count>]` | Boxes side by side in a band. `for` ties the box to a picked value, `rows` keeps that many ledger rows and folds older ones |
+| `name <id>: <name>` | Renames a box |
+| `<id> -> <id>, <id>: <card>` / `row <id>, <id>: <text>` / `note <id>, <id>: <status> [color: <color>]` | Under a step: a card runs between boxes, a ledger row is added, a status is set |
+| `answer <text> [tone: warn]` + indented `say <reason>` | The answer after the last step. `tone: warn` shows it in amber |
+
+Every line can carry `[when: <field> = <value> | <value>, <field> != <value>]`. In text, `{field}` becomes the picked label. In an id position, `{field}` becomes the box whose `for` is the pick, and `{others}` the boxes whose `for` nobody picked.
+Write one script for all picks and let `when` drop the lines that do not apply, rather than one step list per pick.
+
+```dragon
+try Who sees the transfer
+
+choose system: canton as Canton Network, eth as Ethereum
+choose sender: Alice, Bob, Carol
+choose receiver: Bob, Carol, Alice [not: sender, start: Carol]
+press Send [keep]
+wait Pick the values and press Send
+
+group Nodes
+  box A as Node A [for: Alice, rows: 4]
+  box B as Node B [for: Bob, rows: 4]
+  box C as Node C [for: Carol, rows: 4]
+end
+
+step The receivers add a row
+  row {sender}, {receiver}: {sender}→{receiver} 100 USD [when: system = canton]
+  row A, B, C: {sender}→{receiver} 100 USD [when: system = eth]
+  note {others}: nothing arrives [color: slate, when: system = canton]
+
+answer {others} never sees the transfer [when: system = canton]
+answer Every node keeps the transfer [tone: warn, when: system = eth]
+```
+
 ## How to write it well
 
 - Start with a filled state (a couple of blocks, a few waiting chips) so the reader has something to change.
