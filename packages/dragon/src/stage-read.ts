@@ -1,7 +1,7 @@
 /**
  * 試す図の舞台 (#3593) の記法を読む処理と書き戻す処理。
  *
- * 舞台は `try` で始まり、`choose` か `answer` の行を持つ記法。部品の行 (`route` や `queue`) の図とは別の読み方で、ブロックの登録を通さずに読む。
+ * 舞台は `try` で始まり、部品の行 (`route` や `queue`) を持たず、`group`、`box`、`answer`、`wait` のどれかの行を持つ記法。部品の行の図とは別の読み方で、ブロックの登録を通さずに読む。
  * 行は次の形で書く。どの行にも `[when: <欄> = <値> | <値>, <欄> != <値>]` を付けられる (付けられない行は `choose`、`press`、`wait`、`group`、`box`)。
  *
  * - `choose <欄>: <値> as <見せる字>, <値> [not: <欄>, start: <値>]`
@@ -114,10 +114,17 @@ const MESSAGES: Record<NotationLang, StageMessages> = {
   },
 };
 
-/** 記法が舞台の図か。最初の空でない行が `try` で始まり、`choose` か `answer` の行を持つ */
+/** 部品の行の頭の語。部品の行を持つ試す図は舞台でない */
+const PART_HEADS = /^(route|queue|chain|log|ask|side|check|item)(\s|$)/u;
+/** 舞台だけが持つ行の頭の語 */
+const STAGE_HEADS = /^(group|box|answer|wait)(\s|$)/u;
+
+/** 記法が舞台の図か。最初の空でない行が `try` で始まり、部品の行を持たず、`group`、`box`、`answer`、`wait` のどれかの行を持つ */
 export function isStageNotation(lines: readonly SourceLine[]): boolean {
   const body = lines.filter((source) => !isBlankOrComment(source));
-  return body[0]?.text.split(/\s/u)[0] === "try" && body.some((source) => /^(choose|answer)(\s|$)/u.test(source.text));
+  if (body[0]?.text.split(/\s/u)[0] !== "try") return false;
+  const rest = body.slice(1);
+  return !rest.some((source) => PART_HEADS.test(source.text)) && rest.some((source) => STAGE_HEADS.test(source.text));
 }
 
 /** 行の属性 1 つ。`at` は鍵の位置 */
