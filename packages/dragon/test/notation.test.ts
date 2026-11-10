@@ -488,6 +488,27 @@ describe("記法から JSON へ", () => {
     }
   });
 
+  it("docs-describe-try-inspect", () => {
+    // package の README 2 つの試す図の小節が、検査の場面 (#3597) の行の書き方と見た目の選び方と、読める検査の場面の見本を持つ
+    const headings = { ja: "試す図", en: "Try diagram" } as const;
+    type InspectDiagram = { blocks?: { stage?: { inspect?: { tests?: { fail?: unknown[] }[] } } } };
+    for (const { path, lang, notation } of PACKAGE_READMES) {
+      const section = sectionOf(readRepo(path), notation);
+      const part = section.split(new RegExp(`^### ${headings[lang]}$`, "mu"))[1]?.split(/^#{2,3} /mu)[0] ?? "";
+      expect(part, `${path} の記法の節に ### ${headings[lang]} の小節が無い`).not.toBe("");
+      for (const word of ["inspect <", "test <", "circuit", "paper", "iso"]) expect(part, `${path} の試す図の小節に検査の場面の ${word} の書き方が無い`).toContain(word);
+      for (const attr of ["from", "to", "key", "ok", "ng", "look", "fail", "why"]) expect(part, `${path} の試す図の小節に検査の場面の ${attr} の書き方が無い`).toContain(`\`${attr}`);
+      const parse = api("parseNotation");
+      const inspects = api("extractDiagrams")(part).flatMap((fence) => {
+        const parsed = parse(fence.source);
+        const diagram = (parsed.ok ? parsed.diagram : {}) as InspectDiagram;
+        return diagram.blocks?.stage?.inspect ? [diagram.blocks.stage.inspect] : [];
+      });
+      expect(inspects, `${path} の試す図の小節に読める検査の場面の見本が無い`).toHaveLength(1);
+      expect((inspects[0]?.tests ?? []).some((t) => (t.fail ?? []).length > 0), `${path} の検査の場面の見本に fail を付けた test が無い`).toBe(true);
+    }
+  });
+
   it("readme-opens-with-catalog-install-and-first-diagram", () => {
     // 4 つの README は、何をする道具かの後に見本帳の場所、入れ方、最初の図の順に並び、もう 1 つの言葉の README へ link する (#3317)
     const CATALOG = "https://cardene777.github.io/dragon/";

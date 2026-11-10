@@ -530,3 +530,57 @@ describe("舞台の見本を Chromium で触る (#3593)", () => {
     },
   );
 });
+
+describe("検査の場面の見本を Chromium で触る (#3597)", () => {
+  // 検査の場面の見本は、広い枠でも携帯の幅でも選ぶ欄と検査する釦と見た目の切替が枠に収まり、どの見た目でも押すと答えの一文が出る
+  it(
+    "inspect-export-plays-in-browser",
+    async () => {
+      const file = join(process.cwd(), "packages/dragon/examples/canton-checks.dragon");
+      expect(existsSync(file), "packages/dragon/examples に canton-checks.dragon が無い").toBe(true);
+      if (!existsSync(file)) return;
+      const html = await htmlOf(parsedTry(readFileSync(file, "utf8")));
+      for (const width of [1440, 390]) {
+        const { result } = await withPage(
+          html,
+          width,
+          async (page) => {
+            const controls = await page.evaluate(() =>
+              [...document.querySelectorAll<HTMLElement>('[data-dragon="player"] select, [data-dragon="player"] button[data-dragon="press"], [data-dragon="player"] button[data-dragon="look"]')].map((control) => {
+                const box = control.getBoundingClientRect();
+                return { name: control.dataset.field ?? control.textContent ?? "", left: box.left, right: box.right, width: box.width, height: box.height };
+              }),
+            );
+            const answered: Record<string, boolean> = {};
+            for (const look of ["circuit", "paper", "iso"]) {
+              await page.locator(`button[data-dragon="look"][data-look="${look}"]`).click();
+              await page.locator('button[data-dragon="press"]').click();
+              answered[look] = await page
+                .waitForFunction(
+                  (want) =>
+                    document.querySelector(`svg[data-dragon="figure"] [data-look="${want}"]`) !== null &&
+                    [...document.querySelectorAll<SVGGElement>('svg[data-dragon="figure"] [data-answer]')].some(
+                      (g) => g.dataset.tone !== "wait" && Number(getComputedStyle(g).opacity) > 0.9 && (g.textContent ?? "").includes("返します"),
+                    ),
+                  look,
+                  { timeout: 2500 },
+                )
+                .then(() => true)
+                .catch(() => false);
+            }
+            return { controls, answered, viewport: await page.evaluate(() => document.documentElement.clientWidth) };
+          },
+          { reducedMotion: "reduce" },
+        );
+        const names = result.controls.map((control) => control.name);
+        expect(names, `幅 ${width}px の選ぶ欄と釦`).toEqual(["View の問題", "検査する", "回路", "書類", "立体"]);
+        for (const control of result.controls) {
+          expect(control.left, `幅 ${width}px で ${control.name} が左にはみ出す`).toBeGreaterThanOrEqual(0);
+          expect(control.right, `幅 ${width}px で ${control.name} が右にはみ出す`).toBeLessThanOrEqual(result.viewport);
+          expect(Math.min(control.width, control.height), `幅 ${width}px で ${control.name} が 44px より小さい`).toBeGreaterThanOrEqual(44);
+        }
+        expect(result.answered, `幅 ${width}px で見た目ごとに検査するを押した後に答えの一文が出るか`).toEqual({ circuit: true, paper: true, iso: true });
+      }
+    },
+  );
+});
