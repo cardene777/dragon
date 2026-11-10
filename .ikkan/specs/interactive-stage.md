@@ -14,4 +14,14 @@
 | `canton-network`の見本を日本語で`packages/dragon/examples`に置き、`dragon check --layout`に掛けた時、誤りと字の重なりが0件になる | `pnpm exec vitest run packages/dragon/test/interactive-stage.test.ts`の検査`stage-canton-network-sample-clean`が通る | #3593 |
 | `canton-network`の見本を書き出したHTMLを幅1440と幅390で開いた時、選ぶ欄3つと「送る」と「やり直す」の釦が枠の中に収まり、押すと答えの一文が出る | `pnpm exec vitest run packages/dragon/test/interactive-browser.test.ts`の検査`stage-export-plays-in-browser`が通る | #3593 |
 | 2つの言葉のREADMEの試す図の節が、舞台の行の書き方と見本を持つ | `pnpm exec vitest run packages/dragon/test/notation.test.ts`の検査`docs-describe-try-stage`が通る | #3593 |
-| 常に、今ある試す図の見本`tx-block`は記法から読んだ原本が`tx-block.json`と一致する | `pnpm exec vitest run packages/dragon/test/interactive-diagram.test.ts`の検査`tx-block-example-matches-json`が通る | #3593 |
+| 常に、今ある試す図の見本`tx-block`は記法から読んだ原本が`tx-block.json`と一致する | `pnpm exec vitest run packages/dragon/test/interactive-diagram.test.ts`の検査`tx-block-example-matches-json`が通る | #3593 #3597 |
+| 検査の場面の行 (`inspect <箱>: <物> [from: <箱>, to: <箱>, key: <字>, ok: <字>, ng: <字>, look: <見た目>]`と、その下の`test <名前>: <説明> [fail: <欄> = <値>, why: <字>]`) を書いた`try`の記法を`parseNotation`で原本のJSONに読み、`printNotation`で同じ記法に戻す | `pnpm exec vitest run packages/dragon/test/interactive-inspect.test.ts`の検査`inspect-notation-round-trip`が通る | #3597 |
+| `inspect`の箱か`from`か`to`が`box`の行に無い箱を名指した記法と、`look`が`circuit`と`paper`と`iso`のどれでもない記法を、`dragon check`がその行の番号を持つ誤りを1件出して拒む | `pnpm exec vitest run packages/dragon/test/interactive-inspect.test.ts`の検査`inspect-unknown-name-is-error`が通る | #3597 |
+| 釦を押した時、全ての`test`が書いた順に走り、選んだ値で`fail`が成り立つ`test`だけが落ちた印になり、ほかは通った印になる | `pnpm exec vitest run packages/dragon/test/interactive-inspect.test.ts`の検査`inspect-press-fails-matching-test`が通る | #3597 |
+| 落ちた`test`が1つでも在る時は`ng`の字を、無い時は`ok`の字を応答として`to`の箱へ送り、`to`の箱の字がその応答を受けた形に変わる | `pnpm exec vitest run packages/dragon/test/interactive-inspect.test.ts`の検査`inspect-reply-reaches-target`が通る | #3597 |
+| `look`を書かない検査の場面は回路と信号 (`circuit`) で描かれ、`look: paper`は書類と判で、`look: iso`は立体の検査場で描かれる | `pnpm exec vitest run packages/dragon/test/interactive-inspect.test.ts`の検査`inspect-look-default-and-named`が通る | #3597 |
+| 図の上の見た目の切替で別の見た目を選んだ時、選んだ値を保ったまま押す前の形でその見た目に描き直る | `pnpm exec vitest run packages/dragon/test/interactive-inspect.test.ts`の検査`inspect-look-switch-redraws`が通る | #3597 |
+| Cantonの「取引のメッセージと検査」の検査の場面を日本語で`packages/dragon/examples/canton-checks.dragon`に置き、3つの見た目それぞれで`dragon check --layout`に掛けた時、誤りと字の重なりが0件になる | `pnpm exec vitest run packages/dragon/test/interactive-inspect.test.ts`の検査`inspect-canton-sample-clean`が通る | #3597 |
+| `canton-checks`の見本を書き出したHTMLを幅1440と幅390で開いた時、選ぶ欄と「検査する」の釦と見た目の切替が枠の中に収まり、3つの見た目のどれでも押すと答えの一文が出る | `pnpm exec vitest run packages/dragon/test/interactive-browser.test.ts`の検査`inspect-export-plays-in-browser`が通る | #3597 |
+| 2つの言葉のREADMEの試す図の節が、検査の場面の行の書き方と見た目の選び方と見本を持つ | `pnpm exec vitest run packages/dragon/test/notation.test.ts`の検査`docs-describe-try-inspect`が通る | #3597 |
+| 常に、検査の場面を持たない舞台の見本`canton-network`は、`dragon check --layout`で誤りと字の重なりが0件のまま | `pnpm exec vitest run packages/dragon/test/interactive-stage.test.ts`の検査`stage-canton-network-sample-clean`が通る | #3597 |
