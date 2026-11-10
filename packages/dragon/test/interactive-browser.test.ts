@@ -10,7 +10,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { exporter } from "./export-support";
 import { LOOK } from "../src/look/values";
 import { fileChromium } from "./page-needs";
@@ -478,14 +478,19 @@ describe("入力の帯の欄の幅 (#3485)", () => {
 });
 
 describe("舞台の見本を Chromium で触る (#3593)", () => {
+  const file = join(process.cwd(), "packages/dragon/examples/canton-network.dragon");
+  // 見本の書き出しは使う字を切り出して埋めるので、混んだ機械で 4 秒ほどかかる (実測)。触る検査の上限に入れないよう、先に 1 度だけ書き出す
+  let html = "";
+  beforeAll(async () => {
+    if (existsSync(file)) html = await htmlOf(parsedTry(readFileSync(file, "utf8")));
+  });
+
   // 舞台の見本は、広い枠でも携帯の幅でも選ぶ欄 3 つと送る釦とやり直す釦が枠に収まり、押すと答えの一文が出る
   it(
     "stage-export-plays-in-browser",
     async () => {
-      const file = join(process.cwd(), "packages/dragon/examples/canton-network.dragon");
       expect(existsSync(file), "packages/dragon/examples に canton-network.dragon が無い").toBe(true);
       if (!existsSync(file)) return;
-      const html = await htmlOf(parsedTry(readFileSync(file, "utf8")));
       for (const width of [1440, 390]) {
         const { result } = await withPage(
           html,
