@@ -419,6 +419,13 @@ describe("書いた図が使う個別ブロックだけを読む軽い入口 (#3
     expect(fromText.before, "舞台を読む処理を読む前に舞台の記法を読んだ時の誤り").toContain("stage");
     expect(fromText.before, "舞台を読む処理を読む前に舞台の記法を読んだ時の誤り").toContain("loadFor");
     expect(fromText.after, "loadFor の後に舞台の記法を読めない").toBe("読めた");
+    // 見本帳は種類の塊 (loadKind) を待ってから記法を読むので、試す図の塊を読めば舞台の記法も読める
+    const fromKind = inFreshNode<{ after: string }>(`
+      await light.loadKind("try");
+      const read = light.parseNotation(${JSON.stringify(text)});
+      out.after = read.ok ? "読めた" : read.errors[0].message;
+    `);
+    expect(fromKind.after, "試す図の種類を loadKind で読んだ後に舞台の記法を読めない").toBe("読めた");
     const fromJson = inFreshNode<{ printed: string }>(`
       const source = ${JSON.stringify(parsed.diagram)};
       await light.loadFor(source);

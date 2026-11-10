@@ -87,11 +87,12 @@ async function loadBlocks(names: readonly string[]): Promise<void> {
 
 /**
  * 種類の描く部品と、その種類の個別ブロックの読み方を全て読む。時系列図と構成図の部品は初めから持つ。
- * 読んだ後はその種類の原本の JSON も描けるよう、原本の形の検査も読む (#3400)。読み込みが落ちると拒否され、次に呼ぶと読み直す
+ * 読んだ後はその種類の原本の JSON も描けるよう、原本の形の検査も読む (#3400)。試す図は舞台の記法を読む処理も読む (#3593)。
+ * 読み込みが落ちると拒否され、次に呼ぶと読み直す
  */
 export async function loadKind(kind: string | undefined): Promise<void> {
   if (!isLater(kind)) return loadValidator();
-  await Promise.all([loadParts(kind), loadBlocks(LATER_BLOCKS.filter((name) => blockKinds(name).includes(kind))), loadValidator()]);
+  await Promise.all([loadParts(kind), loadBlocks(LATER_BLOCKS.filter((name) => blockKinds(name).includes(kind))), loadValidator(), kind === "try" ? loadStageReader() : undefined]);
 }
 
 /** Tabler の絵柄を持つ共有のブロックの名前 (#3489)。build が共有のブロック集から選んで入れる (`tsup.config.ts`) */
@@ -111,11 +112,15 @@ async function loadUserBlocks(text: string): Promise<void> {
   if (definesBlocks(text) && userBlockReader() === undefined) registerUserBlockReader((await import("./user-blocks-read")).USER_BLOCK_READER);
 }
 
-/** 試す図の舞台の記法か、舞台 (`blocks.stage`) を持つ原本なら、舞台を読む処理を読む (#3593)。読んでいれば何もしない */
+/** 試す図の舞台 (#3593) の記法を読む処理を読む。読んでいれば何もしない */
+async function loadStageReader(): Promise<void> {
+  if (stageReader() === undefined) registerStageReader((await import("./stage-read")).STAGE_READER);
+}
+
+/** 試す図の舞台の記法か、舞台 (`blocks.stage`) を持つ原本なら、舞台を読む処理を読む */
 async function loadStage(source: string | object): Promise<void> {
-  if (stageReader() !== undefined) return;
   const stage = typeof source === "string" ? isStageText(source) : (source as { blocks?: { stage?: unknown } }).blocks?.stage !== undefined;
-  if (stage) registerStageReader((await import("./stage-read")).STAGE_READER);
+  if (stage) await loadStageReader();
 }
 
 /**
