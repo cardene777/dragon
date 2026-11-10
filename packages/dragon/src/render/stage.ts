@@ -26,7 +26,7 @@ const T = STAGE_TYPE;
 const textCss = (name: string, style: TextStyle, fill: string): string => `.${name}{${font(style)};fill:${fill}}.${name}j{${font(sansOf(style))}}`;
 
 /** 舞台の見た目。舞台を持つ試す図の SVG にだけ書く */
-const STAGE_CSS = [
+export const STAGE_CSS = [
   `.dg-st-band{fill:var(--sunk);stroke:var(--hair);stroke-width:${S.hair}}`,
   textCss("dg-st-bl", T.band, "var(--mute)"),
   `.dg-st-card{fill:var(--surf);stroke:var(--line);stroke-width:${S.slot}}`,
@@ -54,7 +54,7 @@ const translate = (p: Point): string => `translate(${r1(p[0])}px,${r1(p[1])}px)`
 const cls = (base: string, text: string): string => (hasWide(text) ? `${base} ${base}j` : base);
 
 /** 字が替わる時刻で区切った値の並び。`same` で同じ値と見る */
-function phasesOf<V>(values: V[], times: number[], key: (v: V) => string): { value: V; from: number; to: number }[] {
+export function phasesOf<V>(values: V[], times: number[], key: (v: V) => string): { value: V; from: number; to: number }[] {
   const out: { value: V; from: number; to: number }[] = [];
   values.forEach((value, k) => {
     const last = out[out.length - 1];
@@ -66,25 +66,70 @@ function phasesOf<V>(values: V[], times: number[], key: (v: V) => string): { val
   return out;
 }
 
-export function drawStage(stage: StageLayout, timeline: Timeline, ctx: Ctx): { base: string; lit: string; node: string; top: string; css: string } {
-  const { m } = ctx;
+/** `ranges` の間だけ見える動き */
+export function shownKfOf(m: Ctx["m"], ranges: Shown[], prop = "opacity"): string {
+  const frames: Frame[] = [[0, { [prop]: 0 }]];
+  for (const [a, b] of ranges) {
+    if (a <= 0) frames.push([0, { [prop]: 1 }]);
+    else frames.push([a, { [prop]: 0 }, EASE.out], [a + MOTION.fade, { [prop]: 1 }]);
+    if (Number.isFinite(b)) frames.push([b, { [prop]: 1 }, EASE.inOut], [Math.min(b + MOTION.fade, m.total), { [prop]: 0 }]);
+    else frames.push([m.last, { [prop]: 1 }, EASE.inOut]);
+  }
+  frames.push([m.total, { [prop]: 0 }]);
+  return m.kf(frames);
+}
+
+/** 様子を替えた出来事ごとの時刻。最初の 1 つ (段の前) は 0 */
+export function momentTimes(stage: StageLayout, timeline: Timeline): number[] {
   const spanOf = (s: number): Span => timeline.steps[s] as Span;
   const eventAt = (step: number, event: number): number =>
     timeline.events.find((t) => t.step === step && t.event === event)?.at ?? spanOf(step).start;
-  const times = stage.moments.map((mo) => (mo.step < 0 ? 0 : eventAt(mo.step, mo.event)));
+  return stage.moments.map((mo) => (mo.step < 0 ? 0 : eventAt(mo.step, mo.event)));
+}
 
-  /** `ranges` の間だけ見える動き */
-  const shownKf = (ranges: Shown[], prop = "opacity"): string => {
-    const frames: Frame[] = [[0, { [prop]: 0 }]];
-    for (const [a, b] of ranges) {
-      if (a <= 0) frames.push([0, { [prop]: 1 }]);
-      else frames.push([a, { [prop]: 0 }, EASE.out], [a + MOTION.fade, { [prop]: 1 }]);
-      if (Number.isFinite(b)) frames.push([b, { [prop]: 1 }, EASE.inOut], [Math.min(b + MOTION.fade, m.total), { [prop]: 0 }]);
-      else frames.push([m.last, { [prop]: 1 }, EASE.inOut]);
-    }
-    frames.push([m.total, { [prop]: 0 }]);
-    return m.kf(frames);
+/** 答えの欄。押す前は案内を、押した回の最後の段からは答えと理由を出す。枠は `base` に、字は `top` に書く */
+export function drawStageAnswer(stage: StageLayout, times: number[], ctx: Ctx): { base: string; top: string } {
+  const ans = stage.answer;
+  const base = `<rect class="dg-st-ans" x="${r1(ans.rect.x)}" y="${r1(ans.rect.y)}" width="${r1(ans.rect.w)}" height="${r1(ans.rect.h)}" rx="${G.radius}"/>`;
+  const top: string[] = [];
+  const plain = (cls0: string, x: number, y: number, said: string, style: TextStyle, shown: Shown): string => {
+    ctx.ink.push({ text: said, rect: textBox(said, x, y, style), shown: [shown] });
+    return `<text class="${cls(cls0, said)}" x="${r1(x)}" y="${r1(y)}">${esc(said)}</text>`;
   };
+  type Said = { text: string; say?: string; tone: "ok" | "warn" | "wait" } | undefined;
+  const said: Said[] = stage.moments.map(({ board: b }) =>
+    b.waiting ? { text: stage.wait, tone: "wait" } : b.answer ? { text: b.answer.text, ...(b.answer.say !== undefined ? { say: b.answer.say } : {}), tone: b.answer.tone ?? "ok" } : undefined,
+  );
+  for (const p of phasesOf(said, times, (v) => JSON.stringify(v ?? null))) {
+    if (!p.value) continue;
+    const v = p.value;
+    const range: Shown = [p.from, p.to];
+    const pieces: string[] = [];
+    let y = ans.rect.y + G.answerPad;
+    for (const line of wrapText(v.text, T.answer, ans.w)) {
+      y += G.line.answer;
+      pieces.push(plain("dg-st-at", ans.x, y - G.base.answer, line, T.answer, range));
+    }
+    if (v.say !== undefined) {
+      y += G.sayGap;
+      for (const line of wrapText(v.say, T.say, ans.w)) {
+        y += G.line.say;
+        pieces.push(plain("dg-st-say", ans.x, y - G.base.say, line, T.say, range));
+      }
+    }
+    const still = p.from <= 0 && !Number.isFinite(p.to);
+    top.push(
+      `<g${still ? "" : ` class="dg-a"`} data-answer="" data-tone="${v.tone}" style="color:${TONE[v.tone]}${still ? "" : `;${shownKfOf(ctx.m, [range])}`}">${pieces.join("")}</g>`,
+    );
+  }
+  return { base, top: top.join("") };
+}
+
+export function drawStage(stage: StageLayout, timeline: Timeline, ctx: Ctx): { base: string; lit: string; node: string; top: string; css: string } {
+  const { m } = ctx;
+  const spanOf = (s: number): Span => timeline.steps[s] as Span;
+  const times = momentTimes(stage, timeline);
+  const shownKf = (ranges: Shown[], prop = "opacity"): string => shownKfOf(m, ranges, prop);
   /** 字を 1 つ書き、見えている間を字の重なりの記録に足す。`shown` を渡した字は、その間だけ出す */
   const text = (base: string, x: number, y: number, said: string, style: TextStyle, shown?: Shown, anchor?: "middle"): string => {
     if (said === "") return "";
@@ -92,11 +137,6 @@ export function drawStage(stage: StageLayout, timeline: Timeline, ctx: Ctx): { b
     const still = !shown || (shown[0] <= 0 && !Number.isFinite(shown[1]));
     const motion = still ? "" : ` style="${shownKf([shown])}"`;
     return `<text class="${cls(base, said)}${still ? "" : " dg-a"}" x="${r1(x)}" y="${r1(y)}"${anchor ? ` text-anchor="${anchor}"` : ""}${motion}>${esc(said)}</text>`;
-  };
-  /** 動かさずに書く字。見えている間 `shown` は、字を包む部品の動きが決める */
-  const plain = (base: string, x: number, y: number, said: string, style: TextStyle, shown: Shown): string => {
-    ctx.ink.push({ text: said, rect: textBox(said, x, y, style), shown: [shown] });
-    return `<text class="${cls(base, said)}" x="${r1(x)}" y="${r1(y)}">${esc(said)}</text>`;
   };
   /** 出来事ごとに替わる字。替わる時刻ごとに入れ替える */
   const phased = (base: string, x: number, y: number, values: string[], style: TextStyle, w: number): string =>
@@ -208,35 +248,10 @@ export function drawStage(stage: StageLayout, timeline: Timeline, ctx: Ctx): { b
     node.push(`<g data-box="${esc(card.id)}">${parts.join("")}</g>`);
   }
 
-  // 答えの欄。押す前は案内を、押した回の最後の段からは答えと理由を出す
-  const ans = stage.answer;
-  base.push(`<rect class="dg-st-ans" x="${r1(ans.rect.x)}" y="${r1(ans.rect.y)}" width="${r1(ans.rect.w)}" height="${r1(ans.rect.h)}" rx="${G.radius}"/>`);
-  type Said = { text: string; say?: string; tone: "ok" | "warn" | "wait" } | undefined;
-  const said: Said[] = boards.map((b) =>
-    b.waiting ? { text: stage.wait, tone: "wait" } : b.answer ? { text: b.answer.text, ...(b.answer.say !== undefined ? { say: b.answer.say } : {}), tone: b.answer.tone ?? "ok" } : undefined,
-  );
-  for (const p of phasesOf(said, times, (v) => JSON.stringify(v ?? null))) {
-    if (!p.value) continue;
-    const v = p.value;
-    const range: Shown = [p.from, p.to];
-    const pieces: string[] = [];
-    let y = ans.rect.y + G.answerPad;
-    for (const line of wrapText(v.text, T.answer, ans.w)) {
-      y += G.line.answer;
-      pieces.push(plain("dg-st-at", ans.x, y - G.base.answer, line, T.answer, range));
-    }
-    if (v.say !== undefined) {
-      y += G.sayGap;
-      for (const line of wrapText(v.say, T.say, ans.w)) {
-        y += G.line.say;
-        pieces.push(plain("dg-st-say", ans.x, y - G.base.say, line, T.say, range));
-      }
-    }
-    const still = p.from <= 0 && !Number.isFinite(p.to);
-    top.push(
-      `<g${still ? "" : ` class="dg-a"`} data-answer="" data-tone="${v.tone}" style="color:${TONE[v.tone]}${still ? "" : `;${shownKf([range])}`}">${pieces.join("")}</g>`,
-    );
-  }
+  // 答えの欄
+  const answer = drawStageAnswer(stage, times, ctx);
+  base.push(answer.base);
+  top.push(answer.top);
 
   return { base: base.join(""), lit: lit.join(""), node: node.join(""), top: top.join(""), css: STAGE_CSS };
 }

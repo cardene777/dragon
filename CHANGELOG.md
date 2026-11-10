@@ -12,6 +12,10 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
   A stage has no part lines. The reader picks values in drop-downs (`choose`) and presses one button (`press`). Only the lines whose `[when: ]` holds for the picks play as steps: cards run between boxes, boxes add ledger rows and change their status, and a one-line `answer` comes last. Boxes sit side by side in bands (`group`), `{field}` fills in the picked value or the box that stands for it, and `{others}` the values nobody picked. With `keep`, each press stacks ledger rows, older rows fold into "n more", and a Reset button goes back to the start. The new example is `canton-network` in `packages/dragon/examples/`.
 
+- **A stage can be an inspect scene: open what arrives and run the checks in order, drawn in three looks** (#3597)
+
+  Write `box` lines outside any band, and `test <name>: <description> [fail, why]` lines between `inspect <box>: <item> [from, to, key, ok, ng, look]` and `end`. On press, the item arrives from the sending box, opens with the key, and the checks run in the order written. A check fails when its `fail` condition holds. The `ok` reply goes to the receiving box when every check passes, and the `ng` reply when any fails. The looks are circuit and signal (`circuit`, the default), papers and stamps (`paper`) and a 3D inspection line (`iso`): the writer picks one with `look`, and the reader can switch with the Circuit, Paper and 3D buttons under the figure. An inspect scene always fits the whole figure in a narrow frame instead of following. The new example is `canton-checks` in `packages/dragon/examples/`.
+
 ## [0.69.0] - 2026-11-09
 
 ### Added

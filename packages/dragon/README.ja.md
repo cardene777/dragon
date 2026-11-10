@@ -589,6 +589,32 @@ answer {送り手}→{送り先} の送金は {ほか} のノードに届きま�
 answer {送り手}→{送り先} の送金は全てのノードが読めます [tone: warn, when: 仕組み = eth]
 ```
 
+検査の場面は、届いた物を箱が開け、検査を書いた順に走らせ、どれかで落ちると応答が変わる舞台。`group` と `step` の行を書かずに、帯の外に `box` の行を書き、`inspect` から `end` までに `test` の行を書く。
+
+- `inspect <名札>: <物> [from: <名札>, to: <名札>, key: <鍵の字>, ok: <通った応答>, ng: <落ちた応答>, look: <見た目>]` は検査する箱と届く物。`from` は物を送る箱、`to` は応答を受ける箱、`key` は物を開ける鍵の字で、書くと開ける動きが入る。`ok` と `ng` は全て通った時と 1 つでも落ちた時に返す応答の字
+- 字下げした `test <名前>: <説明> [fail: <欄> = <値>, why: <落ちた理由>]` は検査 1 つ。`fail` の条件が成り立つ時に落ち、`why` を読み出しと応答に出す
+- `look` は見た目で、`circuit` (回路と信号)、`paper` (書類と判)、`iso` (立体の検査場) のどれか。書かなければ `circuit` で描く。読み手は図の下の「回路」「書類」「立体」の釦でも切り替えられる
+
+```dragon
+try どの検査が何を見つけるのか
+
+choose 問題: none as 問題が無い, used as 入力のコントラクトが消費済み [start: used]
+press 検査する
+
+box Sequencer [note: 暗号のまま運ぶ]
+box B as Node B [note: Bob を host する]
+box Mediator [note: 応答を集める]
+
+inspect B: View [from: Sequencer, to: Mediator, key: B の秘密鍵, ok: Approve, ng: Reject, look: paper]
+  test conformance: Daml のロジックを再実行して結果を比べる
+  test consistency: 入力のコントラクトがまだ active かを確かめる [fail: 問題 = used, why: 入力のコントラクトが消費済み]
+end
+
+answer 全ての検査が通り、ノードは Approve を返します [when: 問題 = none]
+answer consistency の検査で落ち、ノードは Reject を返します [tone: warn, when: 問題 = used]
+  say 消費済みのコントラクトは再び使えません。
+```
+
 ### 配管の図
 
 `pipe` で始めると、1 つのトランザクションの中で、Contract の呼び出しと残高と記録の値が段ごとにどう動くかを追う配管の図になる。

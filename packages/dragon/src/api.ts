@@ -95,22 +95,28 @@ export type { TimeAxis, TimeBox, TimeColumn, TimeLayout, TimeMark, TimePeriodPla
 export type { TreeLayout, TreeLink, TreePlaced, TreeRun } from "./kinds/tree/layout";
 export type { TryChainPlaced, TryLayout, TryLogPlaced, TryMoment, TryNetLink, TryNodePlaced, TryPartPlaced, TryQueuePlaced, TryRoutePlaced, TryTitle } from "./kinds/try/layout";
 export type { StageAnswerBox, StageBand, StageCard, StageLayout, StageMoment, StagePass, StageText } from "./stage-layout";
+export type { CircuitGeom, InspectBox, InspectLayout, InspectMoment, InspectWords, IsoGeom, PaperGeom } from "./inspect-layout";
 export type {
   Board,
   BoardBox,
   BoardRow,
+  InspectBoard,
+  InspectMark,
   StageAnswer,
   StageBox,
   StageColor,
   StageCond,
   StageEvent,
   StageGroup,
+  StageInspect,
   StageLine,
+  StageLook,
   StageName,
   StagePick,
   StagePress,
   StageScene,
   StageSpec,
+  StageTest,
   StageValue,
 } from "./stage";
 export type { TryBlock, TryRecord, TryState, TryTrip } from "./try-state";

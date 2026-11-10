@@ -585,6 +585,32 @@ answer The transfer {sender}→{receiver} never reaches the node of {others} [wh
 answer Every node can read the transfer {sender}→{receiver} [tone: warn, when: system = eth]
 ```
 
+An inspect scene is a stage where a box opens what arrives, runs the checks in the order written, and replies differently when one of them fails. Write `box` lines outside any band instead of `group` and `step` lines, and write `test` lines between `inspect` and `end`.
+
+- `inspect <id>: <item> [from: <id>, to: <id>, key: <key text>, ok: <reply when all pass>, ng: <reply when one fails>, look: <look>]` is the box that inspects and the item that arrives. `from` is the box that sends the item, `to` is the box that gets the reply, and `key` is the key text that opens the item: with it, an opening step is shown. `ok` and `ng` are the replies when every check passes and when any check fails
+- An indented `test <name>: <description> [fail: <field> = <value>, why: <reason>]` is one check. It fails when the `fail` condition holds, and `why` is shown in the readout and the reply
+- `look` is the look: `circuit` (circuit and signal), `paper` (papers and stamps) or `iso` (3D inspection line). Without it, the scene is drawn as `circuit`. The reader can also switch with the Circuit, Paper and 3D buttons under the figure
+
+```dragon
+try Which check finds what
+
+choose Problem: none as No problem, used as Input contract already spent [start: used]
+press Check
+
+box Sequencer [note: Carries it encrypted]
+box B as Node B [note: Hosts Bob]
+box Mediator [note: Collects replies]
+
+inspect B: View [from: Sequencer, to: Mediator, key: B's private key, ok: Approve, ng: Reject, look: paper]
+  test conformance: Re-runs the Daml logic and compares the result
+  test consistency: Checks that the input contracts are still active [fail: Problem = used, why: An input contract is already spent]
+end
+
+answer Every check passes and the node returns Approve [when: Problem = none]
+answer The consistency check fails and the node returns Reject [tone: warn, when: Problem = used]
+  say A spent contract cannot be used again.
+```
+
 ### Pipe diagram
 
 Start with `pipe` to draw a pipe diagram, which follows one transaction step by step: the calls between contracts, the balances, and the stored values.

@@ -478,7 +478,8 @@ describe("記法から JSON へ", () => {
       const stages = api("extractDiagrams")(part).flatMap((fence) => {
         const parsed = parse(fence.source);
         const diagram = (parsed.ok ? parsed.diagram : {}) as StageDiagram;
-        return diagram.blocks?.stage ? [diagram.blocks.stage] : [];
+        // 検査の場面 (#3597) の見本は docs-describe-try-inspect が数えるので、ここでは帯と段を持つ舞台だけを数える
+        return diagram.blocks?.stage && !("inspect" in diagram.blocks.stage) ? [diagram.blocks.stage] : [];
       });
       expect(stages, `${path} の試す図の小節に読める舞台の見本が無い`).toHaveLength(1);
       const [stage] = stages;

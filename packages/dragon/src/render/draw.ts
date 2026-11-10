@@ -1091,7 +1091,8 @@ export function renderLayout(
     svg,
     palette: palette.id,
     theme,
-    ...(diagram.view ? { view: diagram.view } : {}),
+    // 舞台の検査の場面 (#3597) は 1 つの絵で動くので、狭い枠でも寄って追わずに全体を枠に収める
+    ...(diagram.view ? { view: diagram.view } : diagram.try?.stage?.inspect !== undefined ? { view: "fixed" as const } : {}),
     fonts: { ...FONTS },
     layout,
     timeline,

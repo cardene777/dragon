@@ -1554,6 +1554,96 @@
               "const": "warn"
             }
           }
+        },
+        {
+          "description": "検査の場面を読み手が選んだ見た目で描く",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "look"
+          ],
+          "properties": {
+            "type": {
+              "const": "look"
+            },
+            "look": {
+              "enum": [
+                "circuit",
+                "paper",
+                "iso"
+              ]
+            }
+          }
+        },
+        {
+          "description": "検査の場面の物が送る箱から検査する箱へ届く",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "deliver"
+            }
+          }
+        },
+        {
+          "description": "検査の場面の物を鍵で開ける",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "unseal"
+            }
+          }
+        },
+        {
+          "description": "検査の場面の n 番目の検査を走らせ、通ったか (ok) を出す",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "n",
+            "ok"
+          ],
+          "properties": {
+            "type": {
+              "const": "probe"
+            },
+            "n": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "ok": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "description": "検査の場面の応答 word を返す箱へ送る。ok は全ての検査が通ったか",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "ok",
+            "word"
+          ],
+          "properties": {
+            "type": {
+              "const": "verdict"
+            },
+            "ok": {
+              "type": "boolean"
+            },
+            "word": {
+              "$ref": "#/definitions/text"
+            }
+          }
         }
       ]
     },
@@ -1584,14 +1674,19 @@
               "pass",
               "ledger",
               "status",
-              "answer"
+              "answer",
+              "look",
+              "deliver",
+              "unseal",
+              "probe",
+              "verdict"
             ]
           }
         }
       }
     },
     "trySteps": {
-      "description": "試す図の段。line と ask と press と item と、舞台の round と rename と pass と ledger と status と answer だけを書け、line は列 (box) でなく部品 (part) を名指す。配管の図だけの段の要点 (gist) を書けない",
+      "description": "試す図の段。line と ask と press と item と、舞台の round と rename と pass と ledger と status と answer と、検査の場面の look と deliver と unseal と probe と verdict だけを書け、line は列 (box) でなく部品 (part) を名指す。配管の図だけの段の要点 (gist) を書けない",
       "items": {
         "properties": {
           "gist": {
@@ -1611,7 +1706,12 @@
                     "pass",
                     "ledger",
                     "status",
-                    "answer"
+                    "answer",
+                    "look",
+                    "deliver",
+                    "unseal",
+                    "probe",
+                    "verdict"
                   ]
                 },
                 "box": {
@@ -2169,7 +2269,6 @@
         },
         "groups": {
           "type": "array",
-          "minItems": 1,
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -2185,32 +2284,7 @@
                 "type": "array",
                 "minItems": 1,
                 "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "id"
-                  ],
-                  "properties": {
-                    "id": {
-                      "$ref": "#/definitions/id"
-                    },
-                    "name": {
-                      "$ref": "#/definitions/text"
-                    },
-                    "over": {
-                      "$ref": "#/definitions/text"
-                    },
-                    "note": {
-                      "$ref": "#/definitions/text"
-                    },
-                    "for": {
-                      "$ref": "#/definitions/text"
-                    },
-                    "rows": {
-                      "type": "integer",
-                      "minimum": 1
-                    }
-                  }
+                  "$ref": "#/definitions/stageBox"
                 }
               }
             }
@@ -2389,6 +2463,108 @@
               }
             }
           }
+        },
+        "boxes": {
+          "description": "帯の外の箱。検査の場面の舞台だけが持つ",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/stageBox"
+          }
+        },
+        "inspect": {
+          "description": "舞台の検査の場面 (#3597)。箱 at が届いた item を開け、tests を書いた順に走らせ、fail の条件が成り立つ検査で落ちる。全て通れば ok の字を、1 つでも落ちれば ng の字を to の箱へ返す。look は回路と信号 (circuit)、書類と判 (paper)、立体の検査場 (iso) のどれかの見た目",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "at",
+            "item",
+            "tests"
+          ],
+          "properties": {
+            "at": {
+              "$ref": "#/definitions/id"
+            },
+            "item": {
+              "$ref": "#/definitions/text"
+            },
+            "from": {
+              "$ref": "#/definitions/id"
+            },
+            "to": {
+              "$ref": "#/definitions/id"
+            },
+            "key": {
+              "$ref": "#/definitions/text"
+            },
+            "ok": {
+              "$ref": "#/definitions/text"
+            },
+            "ng": {
+              "$ref": "#/definitions/text"
+            },
+            "look": {
+              "enum": [
+                "circuit",
+                "paper",
+                "iso"
+              ]
+            },
+            "tests": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "text"
+                ],
+                "properties": {
+                  "name": {
+                    "$ref": "#/definitions/text"
+                  },
+                  "text": {
+                    "$ref": "#/definitions/text"
+                  },
+                  "fail": {
+                    "$ref": "#/definitions/stageWhen"
+                  },
+                  "why": {
+                    "$ref": "#/definitions/text"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "stageBox": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "name": {
+          "$ref": "#/definitions/text"
+        },
+        "over": {
+          "$ref": "#/definitions/text"
+        },
+        "note": {
+          "$ref": "#/definitions/text"
+        },
+        "for": {
+          "$ref": "#/definitions/text"
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 1
         }
       }
     }

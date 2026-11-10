@@ -221,6 +221,17 @@ function plan(step: DiagramModel["steps"][number], needle?: Needle, trip = false
       out.busy = Math.max(out.busy, b);
       return;
     }
+    // 舞台の検査の場面 (#3597) は、物が届く、開ける、検査を 1 つずつ走らせる、応答を返すを、前の出来事が済んでから順に起こす
+    if (event.type === "deliver" || event.type === "unseal" || event.type === "probe" || event.type === "verdict") {
+      const a = cursor;
+      const b = a + MOTION.inspect[event.type];
+      out.edges.push({ event: e, a, b, carries: false, coin: false, named: false });
+      cursor = b;
+      arrived = b;
+      changes = 0;
+      out.busy = Math.max(out.busy, b);
+      return;
+    }
     if (event.type === "line" || event.type === "seal" || event.type === "open" || event.type === "pick" || event.type === "stamp") {
       const a = cursor;
       const b = a + LINEUP_LENGTH[event.type];

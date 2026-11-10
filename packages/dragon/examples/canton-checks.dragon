@@ -1,0 +1,31 @@
+// Canton で View を受けた Node B が 5 つの検査で確かめ、届いた View の問題で落ちる検査と返す応答が変わる
+try どの検査が何を見つけるのか
+
+choose View の問題: none as 問題が無い, conformance as 再実行すると結果が違う, authorization as 要る party の認可が無い, consistency as 入力のコントラクトが消費済み, time as ledger time が幅の外, root as root hash のメッセージと合わない [start: consistency]
+press 検査する
+wait View の問題を選んで「検査する」を押します
+
+box Sequencer [note: 暗号のまま運ぶ]
+box B as Node B [over: Participant Node, note: Bob を host し、届いた View を自分だけで確かめる]
+box Mediator [note: 応答を集める]
+
+inspect B: View [from: Sequencer, to: Mediator, key: B の秘密鍵, ok: Approve, ng: Reject]
+  test conformance: Daml のロジックを再実行し、View が主張する結果と同じかを見る [fail: View の問題 = conformance, why: 再実行の結果が View の主張と違う]
+  test authorization: 各 action を要る party が認可したかを確かめる [fail: View の問題 = authorization, why: 要る party の認可が無い]
+  test consistency: 入力のコントラクトが手元の ACS でまだ active かを確かめる [fail: View の問題 = consistency, why: 入力のコントラクトが消費済み]
+  test time bounds: ledger time が sequencing time に対して許される幅の中かを確かめる [fail: View の問題 = time, why: ledger time が幅の外]
+  test root hash: 受けた View が root hash のメッセージと整合するかを確かめる [fail: View の問題 = root, why: root hash と整合しない]
+end
+
+answer 5 つの検査が通り、ノードは Approve を返します [when: View の問題 = none]
+  say 受けた全ての View で全ての検査が通ると、ノードは Approve の mediator response を作ります。
+answer conformance の検査で落ち、ノードは Reject を返します [tone: warn, when: View の問題 = conformance]
+  say View が不正か、送り手が不正直です。
+answer authorization の検査で落ち、ノードは Reject を返します [tone: warn, when: View の問題 = authorization]
+  say signatory と controller の認可が揃っていません。
+answer consistency の検査で落ち、ノードは Reject を返します [tone: warn, when: View の問題 = consistency]
+  say 消費済みのコントラクトは再び使えないので、この検査が 1 つの Synchronizer の中の二重支払いを防ぎます。
+answer time bounds の検査で落ち、ノードは Reject を返します [tone: warn, when: View の問題 = time]
+  say 許される幅は Synchronizer の parameter で決まります。
+answer root hash の検査で落ち、ノードは Reject を返します [tone: warn, when: View の問題 = root]
+  say 送り手がノードごとに違う View を送った時に、正直なノードがここで見つけます。

@@ -7,9 +7,9 @@ import { isBlankOrComment, type SourceLine, tokenize } from "./tokenize";
 /** 部品の行の頭の語。部品の行を持つ試す図は舞台でない */
 const PART_HEADS = /^(route|queue|chain|log|ask|side|check|item)(\s|$)/u;
 /** 舞台だけが持つ行の頭の語 */
-const STAGE_HEADS = /^(group|box|answer|wait)(\s|$)/u;
+const STAGE_HEADS = /^(group|box|answer|wait|inspect)(\s|$)/u;
 
-/** 記法が舞台の図か。最初の空でない行が `try` で始まり、部品の行を持たず、`group`、`box`、`answer`、`wait` のどれかの行を持つ */
+/** 記法が舞台の図か。最初の空でない行が `try` で始まり、部品の行を持たず、`group`、`box`、`answer`、`wait`、`inspect` のどれかの行を持つ */
 export function isStageNotation(lines: readonly SourceLine[]): boolean {
   const body = lines.filter((source) => !isBlankOrComment(source));
   if (body[0]?.text.split(/\s/u)[0] !== "try") return false;

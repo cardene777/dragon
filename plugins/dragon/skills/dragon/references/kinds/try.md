@@ -74,6 +74,35 @@ answer {others} never sees the transfer [when: system = canton]
 answer Every node keeps the transfer [tone: warn, when: system = eth]
 ```
 
+## Inspect scene (open, run the checks, reply)
+
+An inspect scene is a stage where one box opens what arrives, runs checks in order, and replies. Pick it when the point is "which check catches which problem": what a node verifies, which gate a request fails, what a reviewer rejects.
+
+- Write `box` lines outside any band (no `group`), and no `step` lines
+- `inspect <id>: <item> [from: <id>, to: <id>, key: <key>, ok: <reply>, ng: <reply>, look: circuit | paper | iso]` opens the scene, and `end` closes it
+- Each indented `test <name>: <description> [fail: <field> = <value>, why: <reason>]` is one check. A check fails only when its `fail` condition holds
+- Write one `choose` field whose values are the problems (plus one with no problem), and one `answer` per value
+- `look` sets the first look. Leave it out for `circuit`. The reader can switch looks under the figure
+
+```dragon
+try Which check finds what
+
+choose Problem: none as No problem, used as Input contract already spent [start: used]
+press Check
+
+box Sequencer [note: Carries it encrypted]
+box B as Node B [note: Hosts Bob]
+box Mediator [note: Collects replies]
+
+inspect B: View [from: Sequencer, to: Mediator, key: B's private key, ok: Approve, ng: Reject]
+  test conformance: Re-runs the Daml logic and compares the result
+  test consistency: Checks that the input contracts are still active [fail: Problem = used, why: An input contract is already spent]
+end
+
+answer Every check passes and the node returns Approve [when: Problem = none]
+answer The consistency check fails and the node returns Reject [tone: warn, when: Problem = used]
+```
+
 ## How to write it well
 
 - Start with a filled state (a couple of blocks, a few waiting chips) so the reader has something to change.
