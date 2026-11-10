@@ -170,21 +170,32 @@ export function drawStage(stage: StageLayout, timeline: Timeline, ctx: Ctx): { b
       });
       for (const p of phasesOf(values, times, (v) => `${v.text}\u0000${v.color ?? ""}`)) {
         if (p.value.text === "") continue;
-        const said = clip(p.value.text, T.status, card.w - G.chip.padX * 2);
-        const w = Math.min(card.w, textBox(said, 0, 0, T.status).w + G.chip.padX * 2);
+        const inside = card.w - G.chip.padX * 2;
+        const lines = wrapText(p.value.text, T.status, inside, card.statusLines);
+        const w = Math.min(card.w, Math.max(...lines.map((line) => textBox(line, 0, 0, T.status).w)) + G.chip.padX * 2);
         const color = p.value.color;
         const pill = color === undefined ? "fill:var(--sunk);stroke:var(--line)" : `fill:color-mix(in srgb,var(--c-${color}) 16%,var(--surf));stroke:var(--c-${color})`;
         const ink = color === undefined ? "var(--ink)" : `var(--t-${color})`;
-        ctx.ink.push({ text: said, rect: textBox(said, card.x + G.chip.padX, y + G.line.status - G.base.status, T.status), shown: [[p.from, p.to]] });
+        const range: Shown = [p.from, p.to];
+        const texts = lines
+          .map((line, li) => {
+            const ly = y + G.line.status - G.base.status + li * G.wrap.status;
+            ctx.ink.push({ text: line, rect: textBox(line, card.x + G.chip.padX, ly, T.status), shown: [range] });
+            return `<text class="${cls("dg-st-stt", line)}" x="${r1(card.x + G.chip.padX)}" y="${r1(ly)}" style="fill:${ink}">${esc(line)}</text>`;
+          })
+          .join("");
         const still = p.from <= 0 && !Number.isFinite(p.to);
         parts.push(
-          `<g${still ? "" : ` class="dg-a" style="${shownKf([[p.from, p.to]])}"`} data-status="${esc(card.id)}"${color === undefined ? "" : ` data-color="${color}"`}><rect class="dg-st-pill" x="${r1(card.x)}" y="${r1(y)}" width="${r1(w)}" height="${G.line.status}" rx="${r1(G.line.status / 2)}" style="${pill}"/><text class="${cls("dg-st-stt", said)}" x="${r1(card.x + G.chip.padX)}" y="${r1(y + G.line.status - G.base.status)}" style="fill:${ink}">${esc(said)}</text></g>`,
+          `<g${still ? "" : ` class="dg-a" style="${shownKf([range])}"`} data-status="${esc(card.id)}"${color === undefined ? "" : ` data-color="${color}"`}><rect class="dg-st-pill" x="${r1(card.x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(card.statusH)}" rx="${r1(Math.min(card.statusH, G.line.status) / 2)}" style="${pill}"/>${texts}</g>`,
         );
       }
     }
     card.rowsY.forEach((y, i) => {
-      parts.push(`<rect class="dg-st-row" x="${r1(card.x)}" y="${r1(y)}" width="${r1(card.w)}" height="${G.line.row}" rx="${TRY_LOOK.block.rowRadius}"/>`);
-      parts.push(phased("dg-st-rt", card.x + G.chip.padX, y + G.line.row - G.base.row, boards.map((b) => b.boxes[card.id]?.rows[i]?.text ?? ""), T.row, card.w - G.chip.padX * 2));
+      parts.push(`<rect class="dg-st-row" x="${r1(card.x)}" y="${r1(y)}" width="${r1(card.w)}" height="${r1(card.rowH)}" rx="${TRY_LOOK.block.rowRadius}"/>`);
+      const inside = card.w - G.chip.padX * 2;
+      const wrapped = boards.map((b) => wrapText(b.boxes[card.id]?.rows[i]?.text ?? "", T.row, inside, card.rowLines));
+      for (let li = 0; li < card.rowLines; li++)
+        parts.push(phased("dg-st-rt", card.x + G.chip.padX, y + G.line.row - G.base.row + li * G.wrap.row, wrapped.map((lines) => lines[li] ?? ""), T.row, inside));
     });
     if (card.moreY !== undefined) {
       const y = card.moreY;

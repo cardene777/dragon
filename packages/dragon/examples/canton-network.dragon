@@ -51,7 +51,7 @@ step 確かめた結果を集める
   {送り先} -> Mediator: Confirmation [when: 仕組み = canton]
   row Mediator: {送り手}と{送り先}の確認 [when: 仕組み = canton]
   note Mediator: Confirmation だけを見る [color: amber, when: 仕組み = canton]
-  note Mediator: 各ノードが自分で確かめる [color: slate, when: 仕組み = eth]
+  note Mediator: 各ノードが確かめる [color: slate, when: 仕組み = eth]
 
 answer {送り手}→{送り先} の送金は {ほか} のノードに届きません [when: 仕組み = canton]
   say {送り手} と {送り先} のノードだけが中身を読みます。Sequencer と Mediator は間に立ちますが、中身を読めません。

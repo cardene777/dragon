@@ -52,8 +52,14 @@ export interface StageCard {
   note: StageText[];
   /** 状態の字の札の上端。状態を名指されない箱は持たない */
   statusY?: number;
+  /** 状態の字の行の数 (1 か 2) と札の高さ */
+  statusLines: number;
+  statusH: number;
   /** 台帳の行の上端。上から古い順 */
   rowsY: number[];
+  /** 台帳の 1 行の字の行の数 (1 か 2) と升の高さ */
+  rowLines: number;
+  rowH: number;
   /** 畳んだ行の数の字の基準線。台帳を持たない箱は持たない */
   moreY?: number;
   /** 着いた札を置く受け皿。札が着かない箱は持たない */
@@ -207,18 +213,26 @@ export function layoutStage(diagram: DiagramModel, lang: NotationLang, width?: n
         const over = box.over === undefined ? [] : wrapText(box.over, STAGE_TYPE.over, tw, 2).map((text) => ({ text, x: tx, y: (cy += S.line.over) - S.base.over }));
         const nameY = (cy += S.line.name) - S.base.name;
         const note = box.note === undefined ? [] : wrapText(box.note, STAGE_TYPE.note, tw, 2).map((text) => ({ text, x: tx, y: (cy += S.line.note) - S.base.note }));
+        // 今の原本で出る字が札に収まらない時だけ、台帳の行と状態の字を 2 行に折り返す
+        const inside = tw - S.chip.padX * 2;
+        const linesOf = (texts: string[], style: TextStyle): number => Math.min(2, Math.max(1, ...texts.map((t) => wrapText(t, style, inside).length)));
+        const boards = moments.map((mo) => mo.board.boxes[box.id]);
+        const statusLines = linesOf(boards.flatMap((b) => (b?.status === undefined ? [] : [b.status])), STAGE_TYPE.status);
+        const statusH = S.line.status + (statusLines - 1) * S.wrap.status;
+        const rowLines = linesOf(boards.flatMap((b) => (b?.rows ?? []).map((r) => r.text)), STAGE_TYPE.row);
+        const rowH = S.line.row + (rowLines - 1) * S.wrap.row;
         let statusY: number | undefined;
         if (statusAt.has(box.id)) {
           cy += S.sectionGap;
           statusY = cy;
-          cy += S.line.status;
+          cy += statusH;
         }
         const rowsY: number[] = [];
         const cap = capOf(box.id);
         if (cap > 0) cy += S.sectionGap;
         for (let r = 0; r < cap; r++) {
           rowsY.push(cy);
-          cy += S.line.row + S.rowGap;
+          cy += rowH + S.rowGap;
         }
         let moreY: number | undefined;
         if (cap > 0) moreY = (cy += S.line.more) - S.base.more;
@@ -228,7 +242,7 @@ export function layoutStage(diagram: DiagramModel, lang: NotationLang, width?: n
           tray = { x: tx, y: cy, w: tw, h: S.tray };
           cy += S.tray;
         }
-        const card: StageCard = { id: box.id, rect: { x, y: rowTop, w: cardW, h: cy + S.pad - rowTop }, x: tx, w: tw, over, nameY, note, rowsY, ...(statusY !== undefined ? { statusY } : {}), ...(moreY !== undefined ? { moreY } : {}), ...(tray ? { tray } : {}) };
+        const card: StageCard = { id: box.id, rect: { x, y: rowTop, w: cardW, h: cy + S.pad - rowTop }, x: tx, w: tw, over, nameY, note, rowsY, rowLines, rowH, statusLines, statusH, ...(statusY !== undefined ? { statusY } : {}), ...(moreY !== undefined ? { moreY } : {}), ...(tray ? { tray } : {}) };
         return card;
       });
       const h = Math.max(...built.map((c) => c.rect.h));

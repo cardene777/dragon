@@ -57,7 +57,8 @@ export const TRY_LOOK = {
   color: { part: "green", broken: "amber", node: "slate", stop: "rose" } satisfies Record<string, ColorKey>,
   /**
    * 舞台 (#3593)。`least` は札が読めない枠で組む図の幅の下限、`card` と `cardLeast` は札の幅の上限と下限、`rows` は `rows` を書かない箱の台帳の行の数。
-   * `line` は字の行の高さ、`base` は行の下端から基準線までの高さ、`tray` は着いた札を置く受け皿の高さ
+   * `line` は字の行の高さ、`base` は行の下端から基準線までの高さ、`tray` は着いた札を置く受け皿の高さ。
+   * 台帳の行と状態の字は、今の原本の字が札に収まらない時だけ 2 行に折り返す
    */
   stage: {
     least: 320,
@@ -73,6 +74,8 @@ export const TRY_LOOK = {
     rowGap: 3,
     tray: 24,
     line: { over: 14, name: 18, note: 15, status: 20, row: 20, more: 15, answer: 19, say: 16 },
+    /** 台帳の行と状態の字を 2 行に折り返した時に足す高さ */
+    wrap: { row: 14, status: 13 },
     base: { over: 3.5, name: 4.5, note: 3.5, more: 3.5, row: 6, status: 6, answer: 5, say: 4 },
     answerPad: 12,
     sayGap: 4,
