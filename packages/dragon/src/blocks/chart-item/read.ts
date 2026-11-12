@@ -4,10 +4,11 @@
  *
  * 量の図の `item <名札> as <名前> [color: <色>]` の行を、行の形 (`take`) で読む。量の図に書ける行は項目と値と段の行だけで、
  * ほかの行の頭の語 (`checkHead`) と線の行は誤りで止める。項目が 1 つも無い図は読み終えた時 (`finish`) に止める。
- * `none` (#3635) は漏斗のほかの見た目でどの項目にも入らない数を書く語 (`set none: <値>`) なので、その見た目では項目の名札に使えない
+ * `none` (#3635) は漏斗と流れの帯 (#3636) のほかの見た目でどの項目にも入らない数を書く語 (`set none: <値>`) なので、その見た目では項目の名札に使えない
  */
 import { attrs, shown } from "../../print-kit";
 import { fail, isOneOf, readDeclared } from "../../read-kit";
+import { isShrinking } from "../chart-shape/shrink";
 import type { SourceLine } from "../../tokenize";
 import { type BlockReading, none, type ParseState, ranked } from "../block";
 import { type Color, COLORS } from "../color/block";
@@ -23,7 +24,7 @@ const CHART_LINES: readonly string[] = [
   ...["item", "set", "step", "say", "code", "source"],
 ];
 
-/** どの項目にも入らない数を書く語 (#3635)。漏斗のほかの見た目の量の図では項目の名札に使えない */
+/** どの項目にも入らない数を書く語 (#3635)。漏斗と流れの帯のほかの見た目の量の図では項目の名札に使えない */
 export const CHART_NONE = "none";
 
 export interface ChartItemMessages {
@@ -35,12 +36,12 @@ export interface ChartItemMessages {
   chartNoLine: (word: string) => string;
   /** 量の図に線の行を書いた */
   chartNoEdge: string;
-  /** 漏斗のほかの見た目の量の図で、項目の名札に `none` を書いた (#3635) */
+  /** 漏斗と流れの帯のほかの見た目の量の図で、項目の名札に `none` を書いた (#3635) */
   chartNoneId: string;
 }
 
 /**
- * 宣言した項目と、宣言した行と名札の位置。漏斗の見た目 (#3621) で値を書かないまま終わった項目を、値の行を読む所 (`blocks/chart-set/read.ts`) が
+ * 宣言した項目と、宣言した行と名札の位置。漏斗の見た目 (#3621) と流れの帯の見た目 (#3636) で値を書かないまま終わった項目を、値の行を読む所 (`blocks/chart-set/read.ts`) が
  * 読み終えた時に宣言の行の名札を指して断るのに使う
  */
 export const ITEM_LINES = new WeakMap<ChartItem, { source: SourceLine; at: number }>();
@@ -73,7 +74,7 @@ export const reading: BlockReading<ChartItemMessages> = {
     if (!CHART_LINES.includes(word)) throw fail(source, 0, state.m.chartNoLine(word));
   },
   reserved: (source, id, at, state) => {
-    if (id === CHART_NONE && state.figure.chart.shape?.value !== "funnel") throw fail(source, at, state.m.chartNoneId);
+    if (id === CHART_NONE && !isShrinking(state.figure.chart.shape?.value)) throw fail(source, at, state.m.chartNoneId);
   },
   finish: (state, head) => {
     if (state.figure.chart.items.length === 0) throw fail(head, 0, state.m.chartNoItems);

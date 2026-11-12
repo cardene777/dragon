@@ -1,0 +1,47 @@
+// アプリを入れた人が、開いて登録し、使い続けて課金するまでに、段ごとに何人去るかを流れの帯で追う。
+// 値は形を見せるための見本の数で、実際の調べた数ではない。
+chart アプリを入れてから課金するまで [shape: stream]
+
+item install as アプリを入れた [color: blue]
+item open as 初めて開いた [color: violet]
+item signup as 登録した [color: amber]
+item setup as 初期設定を終えた [color: green]
+item week as 1週間後も使った [color: slate]
+item invite as 友だちを招いた [color: blue]
+item trial as 有料を試した [color: violet]
+item pay as 課金した [color: green]
+
+step 入れる
+  say 10,000人がアプリを入れた。
+  set install: 10000
+
+step 開く
+  say 初めて開いたのは8,200人で、1,800人は開かずに去った。
+  set open: 8200
+
+step 登録する
+  say 登録したのは5,100人で、開いた人の62%だった。3,100人は登録せずに去った。
+  set signup: 5100
+
+step 初期設定
+  say 初期設定を終えたのは3,900人で、1,200人は途中で去った。
+  set setup: 3900
+
+step 1週間後
+  say 1週間後も使っていたのは2,400人で、1,500人は使わなくなった。
+  set week: 2400
+
+step 招く
+  say 友だちを招いたのは1,300人で、1週間後も使っていた人の54%だった。
+  set invite: 1300
+
+step 有料を試す
+  say 有料を試したのは620人で、680人は試さずに去った。
+  set trial: 620
+
+step 課金する
+  say 課金したのは280人で、有料を試した人の45%だった。
+  set pay: 280
+
+step 振り返る
+  say アプリを入れた10,000人のうち、最後に課金したのは2.8%だった。

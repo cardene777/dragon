@@ -80,6 +80,8 @@ export interface KindParts<L extends Layout = Layout> {
   aim?(this: void, layout: L, timeline: Timeline, step: number, parts: Rect[], vw: number, vh: number): [number, number] | undefined;
   /** 寄って追う窓が見せ始める高さ */
   top?(this: void, layout: L): number;
+  /** 寄って追う窓に図の高さの全部を見せるか。立てた種類は、窓を横にだけ寄せ、図の高さの窓で原寸のまま見せる (流れの帯の見た目、#3636) */
+  fullHeight?(this: void, layout: L): boolean;
   /** 全体図に描く部品 */
   overview?(this: void, layout: L): OverviewShape[];
   /** 箱の札を種類の描き方が描く。描く本体は共通の箱の札を描かず、崩れの確かめにも数えない */

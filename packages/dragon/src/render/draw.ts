@@ -603,6 +603,7 @@ function focusParts(layout: Layout, diagram: DiagramModel, step: number): Rect[]
  * 頭の列の箱はアイコンを外した 2 段にして低く貼り、線は図の頭の箱の下から見せ始める (#3120)。
  * 値の表は図の一番下に在り、窓が近づくまで映らず、窓より広い表は右側が切れる。全体図と同じ理由で窓の外に出し、
  * 窓と全体図の下に図の枠の幅で組み直す (#3270)。窓と全体図は表を除いた図の高さ `worldH` の中だけを見る。
+ * 種類の部品の組が図の高さの全部を見せると決めた種類 (流れの帯の見た目) は、窓の高さを図の高さにして横にだけ寄せる (#3636)。
  */
 function followView(
   layout: Layout,
@@ -643,7 +644,9 @@ function followView(
       beside: mh > mw,
     };
   };
-  const natural = sized(Math.min(worldH, Math.max(F.minH, full * F.aspect)));
+  const parts = partsOf(layout.kind);
+  // 図の高さの全部を見せる種類 (流れの帯の見た目、#3636) は、窓の高さを図の高さにし、横にだけ寄せる
+  const natural = sized(parts?.fullHeight?.(layout) ? worldH : Math.min(worldH, Math.max(F.minH, full * F.aspect)));
   // 携帯の幅では縦長の全体図の列が枠の幅の 3 割を取り、窓が図の横の 3 割ほどしか見せない。その時は全体図を出さない。
   // 横長の全体図は窓の下に出して幅を取らないので、狭い枠でも出す。
   // ただし値の表を持つ図は、窓の下に全体図と表が重なって段を送る釦を最初の画面の外へ押し出すので、狭い枠では全体図を出さない (#3274)
@@ -674,7 +677,6 @@ function followView(
   // 時系列図は窓の上端に頭の列を貼るので、動く物は頭の列の下の残りの高さ `below` に見せる (#3118)。
   // 線は図の頭の箱の下 `top` から見せ始め、図の頭の箱は頭の列の下か窓の上に隠す (#3120)
   // 後から読む種類は、見せ始める高さを種類の部品の組が決める (列の図は描かない見出しの文の下、#3365)
-  const parts = partsOf(layout.kind);
   const top = heads !== "" ? Math.max(...layout.boxes.map((b) => b.y + b.h)) + F.headRoom : (parts?.top?.(layout) ?? 0);
   const strip = heads === "" ? 0 : F.head.pad * 2 + F.head.h;
   const below = vh - strip;

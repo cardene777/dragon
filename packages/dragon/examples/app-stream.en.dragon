@@ -1,0 +1,47 @@
+// How many people who installed an app leave at each stage on the way to paying, followed as a stream.
+// The values are sample numbers to show the shape, not real measurements.
+chart From installing the app to paying [shape: stream]
+
+item install as Installed the app [color: blue]
+item open as Opened it [color: violet]
+item signup as Signed up [color: amber]
+item setup as Finished setup [color: green]
+item week as Used it a week later [color: slate]
+item invite as Invited a friend [color: blue]
+item trial as Tried the paid plan [color: violet]
+item pay as Paid [color: green]
+
+step Install
+  say 10,000 people installed the app.
+  set install: 10000
+
+step Open
+  say 8,200 people opened it for the first time, and 1,800 left without opening it.
+  set open: 8200
+
+step Sign up
+  say 5,100 people signed up, 62% of those who opened it. 3,100 left without signing up.
+  set signup: 5100
+
+step Set up
+  say 3,900 people finished setup, and 1,200 left partway.
+  set setup: 3900
+
+step A week later
+  say 2,400 people were still using it a week later, and 1,500 stopped.
+  set week: 2400
+
+step Invite
+  say 1,300 people invited a friend, 54% of those still using it a week later.
+  set invite: 1300
+
+step Try the paid plan
+  say 620 people tried the paid plan, and 680 left without trying it.
+  set trial: 620
+
+step Pay
+  say 280 people paid, 45% of those who tried the paid plan.
+  set pay: 280
+
+step Look back
+  say Of the 10,000 people who installed the app, 2.8% paid in the end.

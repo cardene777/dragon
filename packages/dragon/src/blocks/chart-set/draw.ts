@@ -6,6 +6,7 @@
  * ドーナツの弧は輪の円の線を `stroke-dasharray` の長さで切り、`stroke-dashoffset` で始まりの角度へ送る。円は 12 時の向きから描くよう回してある。
  * 隣の弧と続いて 1 本に見えないよう、弧の両端を `gap` の半分ずつ削る。
  * 横棒は一番大きい値の棒の長さの四角を、左端を軸に `scaleX` で値の割合まで縮める。
+ * 流れの帯の見た目 (#3636) の柱は、最初の項目の一番大きい値の高さの四角を、真ん中を軸に `scaleY` で値の割合まで縮める。
  * ドーナツの凡例の割合と横棒の端の値は段ごとの字で、同じ字が続く段は 1 つの字にまとめて出したままにする。
  * この file は量の図を描く部品 (`render/chart.ts`) だけが読み、見本帳を開いた時に読む塊に入れない (#3248)。
  */
@@ -53,9 +54,12 @@ export function arcMotion(arcs: ChartArc[], r: number, ctx: Ctx): string {
   return ctx.m.kf(stepFrames(ctx, arcs.map((arc) => arcState(arc, c)), empty));
 }
 
-/** 1 つの項目の横棒の動き。`ratios` は段ごとの、一番大きい値の棒に対する長さの割合 */
-export function barMotion(ratios: number[], ctx: Ctx): string {
-  const state = (ratio: number): Props => ({ transform: `scaleX(${Math.round(ratio * 1000) / 1000})`, opacity: ratio > 0 ? 1 : 0 });
+/**
+ * 1 つの項目の横棒の動き。`ratios` は段ごとの、一番大きい値の棒に対する長さの割合。
+ * 流れの帯の見た目 (#3636) の柱は縦に縮めるので、縮める向き `axis` に `Y` を渡す
+ */
+export function barMotion(ratios: number[], ctx: Ctx, axis: "X" | "Y" = "X"): string {
+  const state = (ratio: number): Props => ({ transform: `scale${axis}(${Math.round(ratio * 1000) / 1000})`, opacity: ratio > 0 ? 1 : 0 });
   return ctx.m.kf(stepFrames(ctx, ratios.map(state), () => state(0)));
 }
 

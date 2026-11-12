@@ -51,7 +51,7 @@ step ログインを押す
 
 | 行 | 書き方 | 例 |
 |---|---|---|
-| 図の種類と題 | `sequence <題>`、`architecture <題>`、`state <題>`、`git <題>`、`time <題>`、`tree <題>`、`pipe <題>`、`flow <題>`、`cycle <題>`、`mind <題>`、`er <題>`、`matrix <題>`、`venn <題>`、`sankey <題>`、`chart <題> [shape: donut]` (か `[shape: bar]` か `[shape: funnel]` か `[shape: dots]`) のどれか。見せ方は行の終わりに `[view: fixed]` か `[view: follow]` を足して選ぶ | `architecture CCIP でトークンを送る [view: follow]` |
+| 図の種類と題 | `sequence <題>`、`architecture <題>`、`state <題>`、`git <題>`、`time <題>`、`tree <題>`、`pipe <題>`、`flow <題>`、`cycle <題>`、`mind <題>`、`er <題>`、`matrix <題>`、`venn <題>`、`sankey <題>`、`chart <題> [shape: donut]` (か `[shape: bar]` か `[shape: funnel]` か `[shape: dots]` か `[shape: stream]`) のどれか。見せ方は行の終わりに `[view: fixed]` か `[view: follow]` を足して選ぶ | `architecture CCIP でトークンを送る [view: follow]` |
 | 区画 | `group <名札> as <名前> [note: <添え書き>]` の行で開き、`end` の行で閉じる。間に書いた `box` の行の箱が区画の中に置かれる | `group 送信元 as 送信元チェーン [note: 例 Ethereum, color: blue]` |
 | 箱 | `box <名札> as <名前> [note: <下の小さな字>]`。`as <名前>` を省くと名札が名前になる | `box OnRamp [note: 確かめて送り出す]` |
 | 判断 | `choice <名札> as <問い>`。問いを中に書いたひし形になり、出る線の名前が答えになる。手順の図だけで書ける | `choice ok as 書けている？` |
@@ -384,7 +384,7 @@ step 買う
 1点が何件かは、点が100個ほどになる数 (1か2か5に10の累乗を掛けた数) を図が選び、箱の上に全体の件数と並べて出す。
 最初の行を `chart <題> [shape: dots, unit: <数>]` と書くと1点の件数を決められ、1つの段で点が200個を超える値は記法を読む時に誤りになる。
 ドーナツと横棒と点で数える見た目は、段の中の `set none: <数>` でどの項目にも入らない数を書ける。
-点で数える見た目ではその点が灰色のまま箱に残り、ドーナツと横棒では項目の後ろに灰色の弧か棒で描く。漏斗は `set none` を断る。
+点で数える見た目ではその点が灰色のまま箱に残り、ドーナツと横棒では項目の後ろに灰色の弧か棒で描く。漏斗と流れの帯は `set none` を断る。
 
 ```dragon
 chart 1,000人に聞いた端末 [shape: dots]
@@ -413,6 +413,32 @@ step Mac
 step どれも使わない
   say どれも使わない50人は、点が灰色のまま全体の箱に残る。
   set none: 50
+```
+
+`chart <題> [shape: stream]` は段を進むほど減る数を、左から右へ並べた柱で追う。漏斗と同じ `item` と `set` の行を書く。
+段の柱は値を書いた段で現れ、高さを最初の段の値に比べて決める。前の柱からは残った人の数の太さの帯が流れ込み、去った人の数の太さの帯が下へ曲がって落ち、その下に去った数を書く。
+前の段に対する割合は、柱の間に収まる時は帯の上に、収まらない時は段の数の下に出す。最後の段では、最初の段のうち最後まで残った割合を出す。
+柱の間に収まらない名前は2行に折り、その時は去った数を数と言葉の2行に分ける。前の段より大きい値と、どの段にも値を書かない段と、`set none` と `unit` は、記法を読む時に誤りになる。
+携帯の幅では図を縮めず、図の高さの窓が段ごとに前の段の柱と今の段の柱へ寄る。
+
+```dragon
+chart アプリを入れてから課金するまで [shape: stream]
+
+item install as アプリを入れた [color: blue]
+item signup as 登録した [color: amber]
+item pay as 課金した [color: green]
+
+step 入れる
+  say 10,000人がアプリを入れた。
+  set install: 10000
+
+step 登録する
+  say 登録したのは5,100人だった。
+  set signup: 5100
+
+step 課金する
+  say 課金したのは280人だった。
+  set pay: 280
 ```
 
 列の図 (`lineup <題>`) は既定でボードの見た目になり、箱を書いた順に左から淡い色の縦の帯として並べ、帯の中にチップを札として上から積む。

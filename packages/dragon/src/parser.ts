@@ -525,7 +525,7 @@ function parseLines(lines: SourceLine[], m: Messages, lang: NotationLang, notice
         }
       : {}),
     ...(figure.pipe.holds.length > 0 ? { pipe: { holds: figure.pipe.holds } } : {}),
-    // 量の図の見た目は見た目のブロックが `donut` か `bar` か `funnel` か `dots` と、1 点の件数は 0 より大きい数と確かめた
+    // 量の図の見た目は見た目のブロックが `donut` か `bar` か `funnel` か `dots` か `stream` と、1 点の件数は 0 より大きい数と確かめた
     ...(kind === "chart"
       ? { chart: { shape: figure.chart.shape?.value as ChartShape, ...(figure.chart.unit ? { unit: Number(figure.chart.unit.value) } : {}), items: figure.chart.items } }
       : {}),

@@ -14,7 +14,8 @@ const text = (size: number, weight: number, family: TextStyle["family"] = "sans"
  * 量の図の字。段の名前 (ドーナツの輪の真ん中と横棒の上)、項目の名前 (凡例と棒の左)、ドーナツの凡例の割合、横棒の端の値。
  * 割合と値は数字なので等幅の字で描き、桁が揃って比べやすくする。
  * 漏斗の見た目 (#3621) は、段の名前 (`stage`) の下に段の数 (`count`) を太い等幅の字で、その右に前の段に対する割合を凡例の割合と同じ字で書き、
- * 薄い棒に去った数 (`left`) を書く
+ * 薄い棒に去った数 (`left`) を書く。
+ * 流れの帯の見た目 (#3636) は漏斗と同じ字で柱の上に名前と段の数と割合を、帯の下に去った数を書く。去った数を 2 行に分けた時も、数の行と言葉の行を 1 行の時と同じ字で書く
  */
 export const CHART_TYPE = {
   title: text(15, 700),
@@ -38,7 +39,16 @@ export const CHART_TYPE = {
  * 最初の段の棒の長さ `track` と狭い枠で縮める下限 `trackMin`、薄い棒の中に去った数を書く時の左右の余白と外に書く時の棒の端との間 `labelPad`、
  * 薄い棒の地の濃さ `gapFill` と縁の濃さ `gapEdge`、縁と前の段から下ろす点線の太さ `edge` と点線の長さ `dash` と `linkDash`、点線を前の段の棒から離す間 `linkInset`、
  * 最後の段の行を前の段から離す間 `totalGap`、その行の去った分に引く前の段の目盛りの太さ `tick` と濃さ `tickOpacity` と上下の余白 `tickInset`。
- * 去った数の基準線は、棒の真ん中から字の大きさの `textDrop` の割合だけ下げる
+ * 去った数の基準線は、棒の真ん中から字の大きさの `textDrop` の割合だけ下げる。
+ * `stream` は流れの帯の見た目 (#3636) で、柱の真ん中どうしの間を `span` を段の数より 1 少ない数で割った長さにし、`pitchMin` と `pitch` の間に収める。
+ * 柱の幅 `col` と角の丸み `radius`、最初の項目の柱の高さの上限 `height`、去った帯が曲がる内側の半径 `bend`、落ちる帯と次の柱の間に空ける `room`。
+ * 隣の柱の字どうしの間 `textGap`、2 行に折った字の行の送りの字の大きさに対する割合 `line`、名前と段の数の間 `countGap`、段の数と割合の間 `rateGap`、
+ * 柱の上の字と番号の丸の間 `badgeGap`、番号の丸と柱の間 `columnGap`、最初の項目の柱の下の縁から去った帯が落ちる先までの長さの下限 `fall` (一番太い去った帯の太さより短くしない)、落ちる先と去った数の間 `leftGap`、
+ * 去った数と最後の段の札の間 `totalGap`。`hot` と `lit` は帯の地の濃さで、帯が現れた段と、その後の段に使う。
+ * `chip` は前の項目に対する割合の札で、高さ `h`、字の左右の余白 `pad`、柱との間に空ける `room` (収まらない時は札を段の数の下の字にする)、縁の太さ `edge`。
+ * `total` は最後の段の札で、高さ `h`、字の左右の余白 `pad`、言葉と割合の間 `gap`、札の左に置く番号の丸との間 `badgeGap`。
+ * `drop` は去った帯を落ちる丸で、丸の塊の幅を帯の太さの `fit` の割合までにし、それが `cluster` 未満の細い帯は丸 1 つにする。
+ * 塊の丸は `dots` (真ん中からの位置と半径と濃さ) で幅 `size` に並べ、`fall` 秒で落ちる先の `end` 手前まで落ちる。`arc` は曲がる所と落ちる所をそれぞれ辿る点の数
  */
 export const CHART_LOOK = {
   pad: 24,
@@ -90,5 +100,41 @@ export const CHART_LOOK = {
     tickOpacity: 0.5,
     tickInset: 4,
     textDrop: 0.35,
+  },
+  stream: {
+    span: 690,
+    pitch: 230,
+    pitchMin: 90,
+    col: 32,
+    radius: 3,
+    height: 210,
+    bend: 12,
+    room: 10,
+    textGap: 14,
+    line: 1.32,
+    countGap: 7,
+    rateGap: 5,
+    badgeGap: 9,
+    columnGap: 12,
+    fall: 64,
+    leftGap: 8,
+    totalGap: 20,
+    hot: 0.42,
+    lit: 0.28,
+    chip: { h: 22, pad: 10, room: 12, edge: 1.4 },
+    total: { h: 32, pad: 14, gap: 8, badgeGap: 8 },
+    drop: {
+      fit: 0.8,
+      cluster: 10,
+      size: 22,
+      dots: [
+        { x: 5, y: 2, r: 6, o: 1 },
+        { x: -6, y: 6, r: 5, o: 0.7 },
+        { x: 0, y: -7, r: 4, o: 0.5 },
+      ],
+      fall: 1.1,
+      end: 10,
+      arc: 6,
+    },
   },
 } as const;

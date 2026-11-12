@@ -113,6 +113,70 @@ export interface FunnelPlan {
   total?: FunnelTotal;
 }
 
+/** 字とその基準線。`x` は揃え方 `anchor` の所 */
+export interface StreamText extends ChartSpot {
+  text: string;
+}
+
+/**
+ * 流れの帯の見た目 (#3636) の柱。項目ごとに 1 つで、宣言した順に左から並ぶ。`first` は項目の値を初めて書いた段 (無ければ -1)。
+ * `rect` は最初の項目の一番大きい値の高さの柱の四角で、どの段の柱も真ん中を軸にこの四角を値の割合まで縦に縮める。
+ * `names` は柱の上の名前の行 (1 行か 2 行) で、字の真ん中を柱の真ん中に揃える。`count` と `rate` は段の数と前の項目に対する割合の字の基準線の真ん中。
+ * `counts` と `rates` は段ごとの字で、値を書く前の段と、前の項目の値が 0 の段は `undefined`。割合を帯の上の札に書く図は `rate` と `rates` を持たない
+ */
+export interface StreamColumn {
+  item: string;
+  rect: Rect;
+  first: number;
+  names: StreamText[];
+  count: ChartSpot;
+  counts: (string | undefined)[];
+  rate?: ChartSpot;
+  rates?: (string | undefined)[];
+}
+
+/**
+ * 前の柱から去った人の帯。`d` は帯の形で、最初の点が上の縁、最後の点が下の縁。`thick` は帯の太さ。
+ * `route` は帯の真ん中を落ちる丸が辿る点で、前の柱の縁から落ちる先の手前まで。`lines` は帯の下の去った数の字で、1 行か、数と言葉の 2 行
+ */
+export interface StreamLeave {
+  d: string;
+  thick: number;
+  route: [number, number][];
+  lines: StreamText[];
+}
+
+/**
+ * 前の柱から流れ込む項目の帯。2 つの柱の値が同じ段の並びごとに 1 つで、`from` から `to` までの段 (`to` を含む) に出す。
+ * `stay` は残った人の帯の形で、最初の点が上の縁、最後の点が下の縁。残った人も去った人も居ない帯は持たない。
+ * `chip` は帯の上の前の項目に対する割合の札で、札が柱の間に収まる図だけが持つ
+ */
+export interface StreamFlow {
+  item: string;
+  from: number;
+  to: number;
+  stay?: string;
+  leave?: StreamLeave;
+  chip?: { rect: Rect; text: StreamText };
+}
+
+/** 最後の段の札。最初の項目のうち最後の項目まで残った割合を、言葉 `name` と割合 `rate` で書く */
+export interface StreamTotal {
+  step: number;
+  item: string;
+  chip: Rect;
+  name: StreamText;
+  rate: StreamText;
+}
+
+/** 流れの帯の見た目の置き場所。`most` は柱の高さを決める最初の項目の一番大きい値 */
+export interface StreamPlan {
+  columns: StreamColumn[];
+  flows: StreamFlow[];
+  most: number;
+  total?: StreamTotal;
+}
+
 /** 量の図の置き場所 */
 export interface ChartPlan {
   shape: ChartShape;
@@ -133,6 +197,8 @@ export interface ChartPlan {
   lengths?: number[][];
   /** 漏斗の見た目 (#3621) の段の行と薄い棒と残った割合の行 */
   funnel?: FunnelPlan;
+  /** 流れの帯の見た目 (#3636) の柱と帯と札 */
+  stream?: StreamPlan;
   /** 点で数える見た目 (#3635) の点と箱と字 */
   dots?: DotPlan;
 }
@@ -149,10 +215,13 @@ export interface ChartLayoutOptions {
   lang?: NotationLang;
 }
 
-/** 漏斗の見た目の、図が足す字 (#3621)。去った数と、最後の段の残った割合の行の名前 */
-const FUNNEL_WORDS: Readonly<Record<NotationLang, { left: (count: string) => string; total: string }>> = {
-  ja: { left: (count) => `${count}が去った`, total: "最後まで残った" },
-  en: { left: (count) => `${count} left`, total: "Made it to the end" },
+/**
+ * 漏斗の見た目と流れの帯の見た目の、図が足す字 (#3621、#3636)。去った数と、最後の段の残った割合の行の名前。
+ * `leftWord` は流れの帯の見た目で去った数を数と言葉の 2 行に分けた時の言葉
+ */
+const FUNNEL_WORDS: Readonly<Record<NotationLang, { left: (count: string) => string; leftWord: string; total: string }>> = {
+  ja: { left: (count) => `${count}が去った`, leftWord: "が去った", total: "最後まで残った" },
+  en: { left: (count) => `${count} left`, leftWord: "left", total: "Made it to the end" },
 };
 
 /** どれにも入らない数 (#3635) の項目の名前。ドーナツの凡例と横棒の左に出す */
@@ -208,6 +277,11 @@ export function layoutChart(diagram: DiagramModel, options: ChartLayoutOptions =
   if (shape === "funnel") {
     const placed = funnelPlan(items, values, diagram, options);
     return { kind: "chart", ...base, badges: funnelBadges(diagram, placed.plan.funnel as FunnelPlan), width: placed.width, height: placed.height, chart: placed.plan };
+  }
+  // 流れの帯の見た目は枠の幅を読まず、狭い枠では広い幅と同じ図を寄って追う窓で見せる
+  if (shape === "stream") {
+    const placed = streamPlan(items, values, diagram, options.lang ?? DEFAULT_LANG);
+    return { kind: "chart", ...base, badges: placed.badges, width: placed.width, height: placed.height, chart: placed.plan };
   }
   const nones = noneValues(diagram);
   if (shape === "dots") {
@@ -420,6 +494,253 @@ function funnelBadges(diagram: DiagramModel, funnel: FunnelPlan): SceneBadge[] {
     return { step: s, x, y, color: "slate" };
   });
   return besideSameSpot(badges, () => true, () => true);
+}
+
+/** 小数 2 桁に丸めた数。帯の形の字に使う。細い帯の太さを丸めで消さないため、ほかの部品より細かく丸める */
+const r2 = (v: number): number => Math.round(v * 100) / 100;
+
+/** 名前を 2 行に折る。空白を持つ名前は字の数の真ん中に近い空白で、持たない名前は字の数の真ん中で折る。折れない 1 字の名前は 1 行のまま */
+function splitName(name: string): string[] {
+  const words = name.split(" ");
+  if (words.length > 1) {
+    let best = 1;
+    let off = Number.POSITIVE_INFINITY;
+    for (let i = 1; i < words.length; i++) {
+      const head = words.slice(0, i).join(" ").length;
+      const d = Math.abs(head - (name.length - head - 1));
+      if (d < off) {
+        off = d;
+        best = i;
+      }
+    }
+    return [words.slice(0, best).join(" "), words.slice(best).join(" ")];
+  }
+  const chars = [...name];
+  if (chars.length < 2) return [name];
+  const half = Math.ceil(chars.length / 2);
+  return [chars.slice(0, half).join(""), chars.slice(half).join("")];
+}
+
+/** 流れの帯の 1 つ。2 つの柱の値が同じ段の並び。`item` は流れ込む項目の番号 (0 から) */
+interface StreamRun {
+  item: number;
+  from: number;
+  to: number;
+  before: number;
+  value: number;
+}
+
+/**
+ * 流れの帯の見た目 (#3636)。宣言した順に左から柱を並べ、柱は最初の項目の一番大きい値に比べた高さで、真ん中の高さを揃える。
+ * 柱の上に名前と段の数を、帯の上に収まらない時は段の数の下に前の項目に対する割合を置き、その下に段の番号を置く。
+ * 前の柱の上の縁から残った数の太さの帯が次の柱へ流れ、前の柱の下の縁から去った数の太さの帯が下へ曲がって、全ての帯が同じ高さまで落ちる。
+ * 去った数は落ちた帯の下に書き、最後の段で、最初の項目のうち最後の項目まで残った割合の札を去った数の下に置く。
+ * 柱の真ん中どうしの間は段の数で決め、去った帯が柱の間に収まるよう柱の高さの割合を下げる。柱の間に収まらない名前が在る時は、収まらない名前を 2 行に折り、
+ * 去った数を数と言葉の 2 行に分ける。折っても収まらない字が在る時は柱の間を広げる。字の大きさは変えない。
+ * 枠の幅は読まない。携帯の幅では、広い幅と同じ図を寄って追う窓で見せる
+ */
+function streamPlan(items: ChartRow[], values: number[][], diagram: DiagramModel, lang: NotationLang): { plan: ChartPlan; width: number; height: number; badges: SceneBadge[] } {
+  const P = CHART_LOOK.pad;
+  const S = CHART_LOOK.stream;
+  const D = S.drop;
+  const N = CHART_TYPE.stage;
+  const C = CHART_TYPE.count;
+  const R = CHART_TYPE.share;
+  const L = CHART_TYPE.left;
+  const r = LOOK.badge.r;
+  const words = FUNNEL_WORDS[lang];
+  const n = items.length;
+  const firsts = items.map((item) => diagram.steps.findIndex((step) => step.events.some((e) => e.type === "set" && e.item === item.id)));
+  const lastStep = diagram.steps.length - 1;
+  const last = values[lastStep] ?? [];
+  const most = Math.max(0, ...values.map((row) => row[0] ?? 0));
+  const shown = (i: number, s: number): boolean => (firsts[i] ?? -1) >= 0 && s >= (firsts[i] ?? 0);
+  const counts = items.map((_, i) => values.map((row, s) => (shown(i, s) ? grouped(row[i] ?? 0) : undefined)));
+  const rates = items.map((_, i) => values.map((row, s) => (shown(i, s) && i > 0 && (row[i - 1] ?? 0) > 0 ? percent(row[i] ?? 0, row[i - 1] ?? 0) : undefined)));
+  const runs: StreamRun[] = [];
+  for (let i = 1; i < n; i++) {
+    const first = firsts[i] ?? -1;
+    for (let s = first; first >= 0 && s <= lastStep; s++) {
+      const before = values[s]?.[i - 1] ?? 0;
+      const value = values[s]?.[i] ?? 0;
+      const prev = runs.at(-1);
+      if (prev && prev.item === i && prev.to === s - 1 && prev.before === before && prev.value === value) prev.to = s;
+      else if (before > 0) runs.push({ item: i, from: s, to: s, before, value });
+    }
+  }
+  const nameW = items.map((item) => textWidth(item.name, N));
+  const base = n > 1 ? Math.min(S.pitch, Math.max(S.pitchMin, S.span / (n - 1))) : S.pitch;
+  // 柱の間に収まらない名前が在る図は、収まらない名前を 2 行に折り、去った数も 2 行に分ける
+  const wraps = nameW.some((w) => w > base - S.textGap);
+  const lines = items.map((item, i) => (wraps && (nameW[i] ?? 0) > base - S.textGap ? splitName(item.name) : [item.name]));
+  const rows = Math.max(1, ...lines.map((l) => l.length));
+  const lh = N.size * S.line;
+  const nameBottom = P + N.size + lh * (rows - 1);
+  const countY = nameBottom + S.countGap + C.size * 0.8;
+  const countBottom = countY + C.size * 0.2;
+  const rateY = countBottom + S.rateGap + R.size * 0.8;
+  const chipWidth = (text: string): number => textWidth(text, R) + S.chip.pad * 2;
+  const widestChip = Math.max(0, ...rates.flat().map((text) => (text === undefined ? 0 : chipWidth(text))));
+  const hasRates = rates.some((row) => row.some((text) => text !== undefined));
+  const widestLine = Math.max(0, ...lines.flat().map((line) => textWidth(line, N)));
+
+  /** 柱の真ん中どうしの間 `pitch` と、去った数を 2 行に分けるか `two` で並べる。字が重なる時は `short` に広げたい長さを返す */
+  const arrange = (pitch: number, two: boolean) => {
+    const gap = pitch - S.col;
+    // 前の項目に対する割合は、札が柱の間に収まる時は帯の上に、収まらない時は段の数の下に書く
+    const chips = hasRates && widestChip + S.chip.room * 2 <= gap;
+    const rateRow = hasRates && !chips;
+    const maxDrop = Math.max(0, ...runs.map((run) => run.before - run.value));
+    const k = most > 0 ? Math.min(S.height / most, maxDrop > 0 ? (gap - S.bend - S.room) / maxDrop : Number.POSITIVE_INFINITY) : 0;
+    const headBottom = rateRow ? rateY + R.size * 0.2 : countBottom;
+    const badgeY = headBottom + S.badgeGap + r;
+    const top = badgeY + r + S.columnGap;
+    const colH = most * k;
+    const yc = top + colH / 2;
+    // 太い去った帯は曲がり終えた所で塊に見えるので、落ちる長さを一番太い去った帯の太さより短くしない
+    const floor = top + colH + Math.max(S.fall, maxDrop * k);
+    const leftY = floor + S.leftGap + L.size * 0.8;
+    const leftBottom = leftY + (two ? L.size * S.line : 0) + L.size * 0.2;
+    const cx = (i: number): number => pitch * i;
+    // 段の数と割合と名前の字の半分の幅のうち、一番広い物。最初の柱の左に空ける幅に使う
+    const half = (i: number): number =>
+      Math.max(S.col / 2, r, ...(lines[i] ?? []).map((line) => textWidth(line, N) / 2), ...(counts[i] ?? []).map((t) => (t === undefined ? 0 : textWidth(t, C) / 2)), ...(rateRow ? (rates[i] ?? []).map((t) => (t === undefined ? 0 : textWidth(t, R) / 2)) : [0]));
+    const flows = runs.map((run) => {
+      const x1 = cx(run.item - 1) + S.col / 2;
+      const x2 = cx(run.item) - S.col / 2;
+      const hb = run.before * k;
+      const hv = run.value * k;
+      const a1 = yc - hb / 2;
+      const a2 = yc - hv / 2;
+      const left = less(run.before, run.value);
+      const th = hb - hv;
+      const mid = S.bend + th / 2;
+      const labels =
+        left > 0 && th > 0
+          ? two
+            ? [
+                { text: grouped(left), y: leftY },
+                { text: words.leftWord, y: leftY + L.size * S.line },
+              ]
+            : [{ text: words.left(grouped(left)), y: leftY }]
+          : [];
+      return { run, x1, x2, a1, a2, hb, hv, th, mid, lx: x1 + mid, labels, chip: chips ? percent(run.value, run.before) : undefined };
+    });
+    const labelW = (label: { text: string }): number => textWidth(label.text, L);
+    // 同じ段に見える去った数どうしが重なる長さ
+    let short = 0;
+    for (const p of flows)
+      for (const q of flows) {
+        if (q.lx <= p.lx || q.run.from > p.run.to || p.run.from > q.run.to || p.labels.length === 0 || q.labels.length === 0) continue;
+        const pw = Math.max(...p.labels.map(labelW));
+        const qw = Math.max(...q.labels.map(labelW));
+        short = Math.max(short, (pw + qw) / 2 + S.textGap - (q.lx - p.lx));
+      }
+    // 最初の柱の左に空ける幅。最初の去った数が柱の左へはみ出す時も空ける
+    const leftEdge = Math.min(-half(0), ...flows.flatMap((f) => f.labels.map((label) => f.lx - labelW(label) / 2)));
+    const x0 = P - leftEdge;
+    const X = (x: number): number => x0 + x;
+    let right = Math.max(...items.map((_, i) => X(cx(i)) + half(i)), ...flows.flatMap((f) => f.labels.map((label) => X(f.lx) + labelW(label) / 2)));
+    const columns: StreamColumn[] = items.map((item, i) => {
+      const x = X(cx(i));
+      return {
+        item: item.id,
+        rect: { x: x - S.col / 2, y: top, w: S.col, h: colH },
+        first: firsts[i] ?? -1,
+        names: (lines[i] ?? []).map((text, j, all) => ({ x, y: P + N.size * 0.8 + lh * (rows - all.length + j), text })),
+        count: { x, y: countY },
+        counts: counts[i] ?? [],
+        ...(rateRow ? { rate: { x, y: rateY }, rates: rates[i] ?? [] } : {}),
+      };
+    });
+    const streamFlows: StreamFlow[] = flows.map((f) => {
+      const x1 = X(f.x1);
+      const x2 = X(f.x2);
+      const xm = (x1 + x2) / 2;
+      const b1 = f.a1 + f.hv;
+      const b2 = f.a2 + f.hv;
+      const flow: StreamFlow = { item: (items[f.run.item] as ChartRow).id, from: f.run.from, to: f.run.to };
+      if (f.hv > 0) flow.stay = `M${r2(x1)} ${r2(f.a1)}C${r2(xm)} ${r2(f.a1)} ${r2(xm)} ${r2(f.a2)} ${r2(x2)} ${r2(f.a2)}V${r2(b2)}C${r2(xm)} ${r2(b2)} ${r2(xm)} ${r2(b1)} ${r2(x1)} ${r2(b1)}Z`;
+      if (f.labels.length > 0) {
+        const a = b1;
+        const b = f.a1 + f.hb;
+        const ro = S.bend + f.th;
+        const cy = a + ro;
+        const route: [number, number][] = [];
+        for (let j = 0; j <= D.arc; j++) {
+          const t = (Math.PI / 2) * (j / D.arc);
+          route.push([x1 + f.mid * Math.sin(t), cy - f.mid * Math.cos(t)]);
+        }
+        // 落ちる所は曲がる所と同じ数の点で辿り、丸が落ちる先の手前で緩やかに止まるようにする
+        for (let j = 1; j <= D.arc; j++) route.push([x1 + f.mid, cy + (floor - D.end - cy) * (j / D.arc)]);
+        flow.leave = {
+          d: `M${r2(x1)} ${r2(a)}A${r2(ro)} ${r2(ro)} 0 0 1 ${r2(x1 + ro)} ${r2(cy)}V${r2(floor)}H${r2(x1 + S.bend)}V${r2(cy)}A${S.bend} ${S.bend} 0 0 0 ${r2(x1)} ${r2(b)}Z`,
+          thick: f.th,
+          route,
+          lines: f.labels.map((label) => ({ x: X(f.lx), y: label.y, text: label.text })),
+        };
+      }
+      if (f.chip !== undefined) {
+        const w = chipWidth(f.chip);
+        const my = (f.a1 + f.a2) / 2 + f.hv / 2;
+        flow.chip = { rect: { x: xm - w / 2, y: my - S.chip.h / 2, w, h: S.chip.h }, text: { x: xm, y: my + R.size * 0.35, text: f.chip } };
+      }
+      return flow;
+    });
+    // 去った人の帯が無い図は、落ちる先と去った数の分を空けない
+    let bottom = flows.some((f) => f.labels.length > 0) ? leftBottom : top + colH;
+    let total: StreamTotal | undefined;
+    if (n > 1 && (last[0] ?? 0) > 0) {
+      const T = S.total;
+      const name = words.total;
+      const rate = percent(last[n - 1] ?? 0, last[0] ?? 0);
+      const w = textWidth(name, N) + T.gap + textWidth(rate, C) + T.pad * 2;
+      const y = bottom + S.totalGap;
+      // 札は最後の柱の下に置き、図の右の端を越える時は左へ寄せる。値を書かない最後の段は札の左に番号の丸を置くので、丸の分を左に空ける
+      const centre = Math.max(Math.min(X(cx(n - 1)), right - w / 2), P + r * 2 + T.badgeGap + w / 2);
+      const chip = { x: centre - w / 2, y, w, h: T.h };
+      const middle = y + T.h / 2;
+      total = {
+        step: lastStep,
+        item: (items.at(-1) as ChartRow).id,
+        chip,
+        name: { x: chip.x + T.pad, y: middle + N.size * 0.35, text: name },
+        rate: { x: chip.x + chip.w - T.pad - textWidth(rate, C), y: middle + C.size * 0.35, text: rate },
+      };
+      right = Math.max(right, chip.x + chip.w);
+      bottom = y + T.h;
+    }
+    const badges: SceneBadge[] = diagram.steps.map((step, s) => {
+      const set = step.events.find((e) => e.type === "set");
+      const i = set?.type === "set" ? items.findIndex((item) => item.id === set.item) : -1;
+      if (i < 0 && s === lastStep && total) return { step: s, x: total.chip.x - S.total.badgeGap - r, y: total.chip.y + S.total.h / 2, color: "slate" };
+      return { step: s, x: X(cx(Math.max(0, i))), y: badgeY, color: "slate" };
+    });
+    const plan: ChartPlan = { shape: "stream", items, values, title: { x: P, y: P, anchor: "start" }, stream: { columns, flows: streamFlows, most, ...(total ? { total } : {}) } };
+    return { plan, width: right + P, height: bottom + P, badges: besideSameSpot(badges, () => true, () => true), short };
+  };
+
+  // 名前を折っても収まらない時と、去った数が重なる時は、柱の間を広げて並べ直す
+  let pitch = Math.max(base, widestLine + S.textGap);
+  let two = wraps;
+  let placed = arrange(pitch, two);
+  for (let tries = 0; tries < 3 && placed.short > 0; tries++) {
+    if (two) pitch += placed.short;
+    two = true;
+    placed = arrange(pitch, two);
+  }
+  return placed;
+}
+
+/** 段 `step` で寄って追う窓に入れる所 (#3636)。段で値を書いた項目の柱と、その前の項目の柱。値を書かない最後の段は残った割合の札 */
+export function streamFocus(plan: StreamPlan, diagram: DiagramModel, step: number): Rect[] {
+  const ids = (diagram.steps[step]?.events ?? []).flatMap((e) => (e.type === "set" ? [e.item] : []));
+  const rects = ids.flatMap((id) => {
+    const i = plan.columns.findIndex((c) => c.item === id);
+    return i < 0 ? [] : plan.columns.slice(Math.max(0, i - 1), i + 1).map((c) => c.rect);
+  });
+  if (rects.length === 0 && plan.total?.step === step) rects.push(plan.total.chip);
+  return rects;
 }
 
 /** ドーナツ。輪を左に、凡例を右に置き、狭い枠では凡例を輪の下に置く */

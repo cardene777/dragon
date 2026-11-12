@@ -736,7 +736,7 @@ The box of the whole holds empty dots from before the first step, and in the ste
 The diagram picks how many each dot stands for (1, 2 or 5 times a power of 10) so that the dots come to about 100, and shows it at the top of the box beside the total.
 Write the first line as `chart <title> [shape: dots, unit: <count>]` to choose it yourself. A step with more than 200 dots is an error when the notation is read.
 Donuts, bars and dots take `set none: <count>` inside a step for the count in none of the items.
-With dots those dots stay grey in the box, and a donut or a bar draws them as a grey arc or bar after the items. A funnel refuses `set none`.
+With dots those dots stay grey in the box, and a donut or a bar draws them as a grey arc or bar after the items. A funnel and a stream refuse `set none`.
 
 ```dragon
 chart Devices of 1,000 people [shape: dots]
@@ -765,6 +765,32 @@ step Mac
 step None of them
   say The 50 people who use none of them stay grey in the box of the whole.
   set none: 50
+```
+
+`chart <title> [shape: stream]` follows a count that shrinks stage by stage as columns from left to right. It takes the same `item` and `set` lines as a funnel.
+A stage's column appears in the step that sets it, as tall as its value compared with the first stage. From the column before it, a band as thick as the people who stayed flows into it, and a band as thick as the people who left bends down and falls, with the number who left under it.
+The rate kept from the stage before shows on the band when it fits between the columns, and under the count otherwise. The last step shows the share of the first stage that made it to the end.
+A name too wide for the space between columns wraps to two lines, and the number who left then splits into the number and the word. A value larger than the stage before, a stage that never gets a value, `set none` and `unit` are errors when the notation is read.
+At a phone width the diagram keeps the same size, and a window as tall as the diagram moves to the stage before and the stage of each step.
+
+```dragon
+chart From installing the app to paying [shape: stream]
+
+item install as Installed the app [color: blue]
+item signup as Signed up [color: amber]
+item pay as Paid [color: green]
+
+step Install
+  say 10,000 people installed the app.
+  set install: 10000
+
+step Sign up
+  say 5,100 people signed up.
+  set signup: 5100
+
+step Pay
+  say 280 people paid.
+  set pay: 280
 ```
 
 ```dragon
