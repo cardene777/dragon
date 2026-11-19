@@ -5,7 +5,8 @@
  * 形は名前の書き方だけを決め、在るかは原本の検査 (`validateDiagram`) が登録した絵柄集の表と比べる。
  * 全部を持つ入口は読み込みの時に登録し、軽い入口は原本の JSON を読む前にだけこの塊を後から読む
  */
+import { holdLinkErrors } from "../blocks/hold/link-fields";
 import { tablerErrors } from "../blocks/icon/set-fields";
 import shape from "./validate-diagram.js";
 
-export const VALIDATOR = { shape, tablerErrors };
+export const VALIDATOR = { shape, tablerErrors, holdLinkErrors };

@@ -616,6 +616,8 @@ interface Validate {
 interface Validator {
   shape: Validate;
   tablerErrors: (input: unknown, m: TablerMessages) => FieldError[];
+  /** 値の持ち分の線が同じ人どうしを結ぶかの検査 (Tracelyth #133)。形の決まりは2つの欄の値を比べられないため */
+  holdLinkErrors: (input: unknown, message: string) => FieldError[];
 }
 
 /**
@@ -639,12 +641,13 @@ export const validatorLoaded = (): boolean => validator !== undefined;
  */
 export function validateDiagram(input: unknown, options: CheckOptions = {}): Checked {
   if (validator === undefined) throw new Error(FIELD_MESSAGES[options.lang ?? DEFAULT_LANG].validatorNotLoaded);
-  const { shape: validate, tablerErrors } = validator;
+  const { shape: validate, tablerErrors, holdLinkErrors } = validator;
   const version1 = isVersion1(input);
   const m = FIELD_MESSAGES[options.lang ?? DEFAULT_LANG];
   // 絵柄集の絵柄は、形が名前の書き方だけを決めるので、絵柄集に在るかをここで確かめる (#3493)。
-  // 原本を書いた形 (版1か版2) のまま辿るので、誤りの場所は書いた原本の欄になる
-  const sets = tablerErrors(input, m);
+  // 原本を書いた形 (版1か版2) のまま辿るので、誤りの場所は書いた原本の欄になる。
+  // 値の持ち分の線が別の2人を結ぶかも、形が2つの欄を比べられないのでここで確かめる (Tracelyth #133)
+  const sets = [...tablerErrors(input, m), ...holdLinkErrors(input, m.oneOf)];
   if (validate(version1 ? upgrade(input, FORMAT_VERSION) : input)) return sets.length === 0 ? { ok: true } : { ok: false, errors: sets };
   const all = ((validate.errors ?? []) as ErrorObject[]).map((error) => (version1 ? toVersion1Error(error) : error));
   const inBranch = new Set(all.filter((error) => error.keyword === "anyOf").flatMap((anyOf) => branchesOf(anyOf, all)));
