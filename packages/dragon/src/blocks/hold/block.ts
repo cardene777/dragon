@@ -9,8 +9,20 @@
  */
 import type { Block } from "../block";
 
-/** 始めの値。残高は持ち主とトークンと量、残高でない値は持ち主と名前と値。量と値は書いた字のまま */
-export type PipeHold = { box: string; amount: string; token: string } | { box: string; name: string; value: string };
+/**
+ * 値の持ち分の線 (Tracelyth #107、#133)。2人を結ぶ線は別の2人の `from` と `to`、1人の札は `on` だけを持ち、どちらも線の札に出す単位 `unit` を足せる。
+ * `tank` は数を残高と同じ槽で描く値 (Tracelyth #207) で、ほかの欄を持たない
+ */
+export interface HoldLink {
+  from?: string;
+  to?: string;
+  on?: string;
+  unit?: string;
+  tank?: true;
+}
+
+/** 始めの値。残高は持ち主とトークンと量、残高でない値は持ち主と名前と値と持ち分の線。量と値は書いた字のまま */
+export type PipeHold = { box: string; amount: string; token: string } | { box: string; name: string; value: string; link?: HoldLink };
 
 /** 段の中の、トークンの Contract `box` が送り手 `from` の残高から受け手 `to` へ `amount` を移す出来事 */
 export interface PipeMove {

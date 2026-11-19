@@ -1,6 +1,6 @@
 {
   "title": "dragon の図の原本 (版2)",
-  "description": "図の宣言を blocks のブロックの名前ごとの欄に置き、段ごとに起きることを steps に置く。座標は持たない。ブロックの欄の形はブロックの置き場が持ち、build の時に scripts/build-validator.mjs がこの骨組みに束ねて diagram.schema.json を書き出す。箱は枝分かれの図と時間軸の図と木の図だけが持たなくてよく、試す図は持たない。列の図の箱は列になる。配管の図の箱は関係者になり、始めの値 (hold) は配管の図だけが持つ。量の図は箱を持たず、見た目と項目を根の chart の欄に持つ。",
+  "description": "図の宣言を blocks のブロックの名前ごとの欄に置き、段ごとに起きることを steps に置く。座標は持たない。ブロックの欄の形はブロックの置き場が持ち、build の時に scripts/build-validator.mjs がこの骨組みに束ねて diagram.schema.json を書き出す。箱は枝分かれの図と時間軸の図と木の図だけが持たなくてよく、試す図は持たない。列の図の箱は列になる。配管の図の箱は関係者になり、始めの値 (hold) は配管の図と、列の頭の下に器と札を置く時系列図 (Tracelyth #93) が持つ。置き方 (layout) は配管の図だけが持つ。量の図は箱を持たず、見た目と項目を根の chart の欄に持つ。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -40,6 +40,17 @@
       "enum": [
         "fixed",
         "follow"
+      ]
+    },
+    "layout": {
+      "description": "パイプ図の置き方 (Tracelyth #165)。パイプ図だけが書ける。auto は形を機械に任せ、ledger (帳簿型) と mesh (網型) と bus (母線型) は槽をトークンごとの行に並べる",
+      "enum": [
+        "top",
+        "bottom",
+        "ledger",
+        "mesh",
+        "bus",
+        "auto"
       ]
     },
     "define": {
@@ -231,6 +242,25 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "pipe"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "layout": {
+            "$ref": "#/definitions/absent"
+          }
+        }
+      }
     }
   ],
   "if": {
@@ -287,9 +317,6 @@
             "$ref": "#/definitions/absent"
           },
           "part": {
-            "$ref": "#/definitions/absent"
-          },
-          "hold": {
             "$ref": "#/definitions/absent"
           },
           "side": {
@@ -1644,6 +1671,11 @@
             "block": {
               "description": "使う人が足した、線を元にしたブロックの名前。線の形と色はその定義から読む",
               "$ref": "#/definitions/userBlockName"
+            },
+            "op": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Tracelyth #93。線がステップの記録の何番目の操作か"
             }
           }
         },
@@ -3274,6 +3306,81 @@
             },
             "value": {
               "$ref": "#/definitions/text"
+            },
+            "link": {
+              "description": "値の持ち分の線。2人を結ぶ線は from と to、1人の札は on だけを持ち、どちらも線の札に出す単位 unit を足せる。tank は数を残高と同じ槽で描く値で、ほかの欄を持たない",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "from": {
+                  "$ref": "#/definitions/id"
+                },
+                "to": {
+                  "$ref": "#/definitions/id"
+                },
+                "on": {
+                  "$ref": "#/definitions/id"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tank": {
+                  "const": true
+                }
+              },
+              "oneOf": [
+                {
+                  "required": [
+                    "on"
+                  ],
+                  "not": {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "from"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "to"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "tank"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "required": [
+                    "from",
+                    "to"
+                  ],
+                  "not": {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "on"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "tank"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "required": [
+                    "tank"
+                  ],
+                  "maxProperties": 1
+                }
+              ]
             }
           }
         }

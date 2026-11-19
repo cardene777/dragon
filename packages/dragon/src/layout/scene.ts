@@ -73,6 +73,8 @@ export interface SceneEdge {
   settle?: Point;
   /** 走り出す前に運ぶ物が待つ点 (#3176)。運ぶ物はここから線の始まりへ出て線を走る。無ければ線の始まり */
   wait?: Point;
+  /** 線の太さ (px)。お金の矢印のように呼び出しより太い線だけが持つ (Tracelyth #86) */
+  width?: number;
 }
 
 export interface SceneLabel extends Rect {

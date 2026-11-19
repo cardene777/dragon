@@ -29,10 +29,25 @@ export const PIPE_TYPE = {
   io: text(11, 700),
   head: text(10.5, 700),
   chip: text(11, 700, "mono"),
+  // 線を移動する書き換えの札 (allowance の前と後) と差の札は、ほかの札と同じ大きさの字で書き、図の中で目立たせすぎない (Tracelyth #221)
+  link: text(11, 600, "mono"),
+  linkDelta: text(11, 700, "mono"),
+  // 使う側が持つ券 (Tracelyth #221)。1行目の何をしてよいかは本文の字体、2行目の残りは数字の字体で書く
+  ticketTitle: text(13, 500),
+  ticketValue: text(13, 600, "mono"),
+  ticketNow: text(13, 700, "mono"),
   args: text(10.5, 500, "mono"),
   cardTitle: text(10.5, 600),
   cardValue: text(14, 700, "mono"),
   fold: text(12.5, 700),
+  // トークンの箱の見出しの下の字と残高の行 (Tracelyth #175)。`boxSub` は見出しの下の `balanceOf` と値の行の頭の字、`badge` は行の頭の印の頭文字、
+  // `rowName` は持つ人の名前、`rowValue` は今の値、`rowWas` は線を引いた前の値と矢印、`rowNow` は変わった後の値
+  boxSub: text(11, 500, "mono"),
+  badge: text(11, 700, "mono"),
+  rowName: text(14, 500),
+  rowValue: text(14, 600, "mono"),
+  rowWas: text(13, 500, "mono"),
+  rowNow: text(14, 700, "mono"),
 } as const;
 
 /**
@@ -86,7 +101,7 @@ export const PIPE_LOOK = {
   token: { w: 84, nameW: 36, keyW: 28, h: 38, line: 34, nameY: 25, keyY: 44, valueY: 16, radius: 6, plateX: 8, arrowGap: 6, up: 58 },
   tie: { gap: 6 },
   call: { case: 12, flow: 6, core: 0.45, valveAt: 30, room: 16 },
-  valve: { r: 15, half: 13, stem: 18, lever: 30, leverH: 8, pivot: 4, turn: 0.35 },
+  valve: { r: 10, half: 9, stem: 18, lever: 30, leverH: 8, pivot: 4, turn: 0.35 },
   gauge: { r: 24, up: 62, lampGap: 12, lamp: 10, needle: 7, hub: 4, zone: 5, unseen: -118, ok: 58, fail: -64, stemGap: 10 },
   converter: { r: 24 },
   tank: {

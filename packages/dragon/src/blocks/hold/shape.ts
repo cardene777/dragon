@@ -31,6 +31,25 @@ export const shape: BlockShape = {
             box: { $ref: "#/definitions/id" },
             name: { $ref: "#/definitions/text" },
             value: { $ref: "#/definitions/text" },
+            // 値の持ち分の線 (Tracelyth #133)。記法の読み手が足す `link` の欄 (Tracelyth #107) は、読み手 (readHoldLink) が作る形だけを通す。
+            // 2人を結ぶ線が別の2人を結ぶことは形で書けないので、読み手が確かめる
+            link: {
+              description: "値の持ち分の線。2人を結ぶ線は from と to、1人の札は on だけを持ち、どちらも線の札に出す単位 unit を足せる。tank は数を残高と同じ槽で描く値で、ほかの欄を持たない",
+              type: "object",
+              additionalProperties: false,
+              properties: {
+                from: { $ref: "#/definitions/id" },
+                to: { $ref: "#/definitions/id" },
+                on: { $ref: "#/definitions/id" },
+                unit: { type: "string", minLength: 1 },
+                tank: { const: true },
+              },
+              oneOf: [
+                { required: ["on"], not: { anyOf: [{ required: ["from"] }, { required: ["to"] }, { required: ["tank"] }] } },
+                { required: ["from", "to"], not: { anyOf: [{ required: ["on"] }, { required: ["tank"] }] } },
+                { required: ["tank"], maxProperties: 1 },
+              ],
+            },
           },
         },
       ],

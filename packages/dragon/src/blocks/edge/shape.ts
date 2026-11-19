@@ -23,6 +23,7 @@ export const shape: BlockShape = {
         at: { description: "時間軸の図の拡大の帯で、線を引く列の目盛り", $ref: "#/definitions/unit" },
         into: { description: "時間軸の図の拡大の帯で、受ける箱を選ぶ列の目盛り。書かなければ at の列", $ref: "#/definitions/unit" },
         block: { description: "使う人が足した、線を元にしたブロックの名前。線の形と色はその定義から読む", $ref: "#/definitions/userBlockName" },
+        op: { type: "integer", minimum: 0, description: "Tracelyth #93。線がステップの記録の何番目の操作か" },
       },
     },
   },

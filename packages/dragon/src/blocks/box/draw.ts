@@ -182,7 +182,8 @@ export function avatar(p: PipeParty, on: boolean, ctx: Ctx, shown: Shown[], attr
   const cy = p.y + p.h / 2;
   return (
     `<g${attrs} class="dg-pp-who${on ? " dg-pp-on" : ""}"><circle class="dg-pp-halo" cx="${r1(cx)}" cy="${r1(cy)}" r="${P.avatar.halo}"/>` +
-    `<circle class="dg-pp-avu" fill="${fill}" cx="${r1(cx)}" cy="${r1(cy)}" r="${P.avatar.r}"/>` +
+    // 丸の塗りは色の移りを使わず、配管の図の規則の `.dg-pp-avu` が呼び出しの色を薄めた色で塗る (Tracelyth の見た目、`return/draw.ts` の FLOW_CSS)
+    `<circle class="dg-pp-avu" cx="${r1(cx)}" cy="${r1(cy)}" r="${P.avatar.r}"/>` +
     `<text class="dg-pp-glyph" x="${r1(cx)}" y="${r1(cy + P.avatar.initialY)}" text-anchor="middle">${esc(([...p.name][0] ?? "").toUpperCase())}</text>` +
     `${write(ctx.ink, "dg-sn dg-pp-pname", p.label.x, p.label.base, p.label.text, T.party, shown)}</g>`
   );

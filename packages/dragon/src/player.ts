@@ -23,7 +23,8 @@
  * 要点 (`gist`) を書いた段は、矢印の後ろに要点の札を置く (#3464)。
  * 矢印と記録は配管の図の描く部品と同じ塊が持ち、配管の図を描けた後に登録簿から引いて置く。
  * 配管の図の枠 (`[data-dragon="zoom-frame"]`、図が枠より広い間は `[data-dragon="pan"]`) は図を 100% から 400% まで拡大でき、
- * 釦、Ctrl か Command を押しながらのホイール、ダブルクリックで拡大し、拡大した図を引いて枠の中を縦横に送る。
+ * 釦、縦に回すホイール (Tracelyth #191)、ダブルクリックで拡大し、拡大した図を引いて枠の中を縦横に送る。
+ * `options.canvas` を渡した 600px 以上の枠は、枠を送らず図を窓の中で動かすキャンバス式の窓にする (Tracelyth #197)。
  * 100% の図は、枠の幅が `ZOOM.fit` より狭い時は枠の幅に収め、広い時は縮めずに置く。配管の図は枠の幅を渡して描く。
  * ただし狭い枠に収めると槽の残高の字が `PIPE_LOOK.narrow.px` に届かない図は、字が届く幅で置いて横に送る (#3450)。
  */
@@ -34,8 +35,8 @@ import { FIGURE_TEXT } from "./figure-text";
 import type { Rect } from "./layout/scene";
 import type { PipeLayout } from "./kinds/pipe/layout";
 import type { TryLayout } from "./kinds/try/layout";
-import { PIPE_LOOK } from "./look/pipe";
-import { FONT_VARS, LOOK, paletteVars, READABLE_PX, type TextStyle, TYPE } from "./look/values";
+import { PIPE_LOOK, PIPE_TYPE } from "./look/pipe";
+import { FILL_NAME_PX, FONT_VARS, LOOK, paletteVars, READABLE_PX, type TextStyle, TYPE } from "./look/values";
 import { partRadius } from "./render/corner";
 import {
   drawSvg,
@@ -48,7 +49,7 @@ import { kindParts } from "./kinds/registry";
 import { isParsed, markParsed } from "./parsed";
 import type { PipeCalls } from "./pipe-player";
 import type { Diagram, Step, ViewMode } from "./schema";
-import type { Span } from "./timeline";
+import type { Span, Timeline } from "./timeline";
 import { chooseView } from "./view";
 import { DEFAULT_LANG } from "./words";
 
@@ -68,6 +69,8 @@ export interface PlayerOptions extends RenderOptions {
   fitOverview?: boolean;
   /** 置いた時に流さず、段 `pausedAt` (0 から) の止め絵で止めて置く。段の数を超えた時は最後の段で止める。書かなければ置いた時から流す (#3200) */
   pausedAt?: number;
+  /** 置いた時に流さず、段 1 の始まり (図を描き終えた時刻) で止めて置く。止め絵と違い、段 1 で変わる前の値を見せる。`pausedAt` より先に効く (Tracelyth #131) */
+  pausedAtStart?: boolean;
   /** 流した時に最後の段の止め絵で止め、繰り返さない。最後の段で止まった図を流すと、最初の段から流し直す (#3200) */
   playOnce?: boolean;
   /**
@@ -81,6 +84,35 @@ export interface PlayerOptions extends RenderOptions {
    * 書かなければ図の全体を枠の幅に収めて始める。600px 以上の枠と、配管の図でない図には効かない
    */
   zoom?: "readable";
+  /**
+   * 600px 以上の枠に置いた配管の図で、原寸の幅が枠より広い時に、図の全体を枠の幅に収めて始める (Tracelyth #177)。
+   * 「+」で原寸より大きく寄せ、「−」で全体の大きさまで戻す。書かなければ原寸で始め、原寸より縮めない。
+   * 原寸が枠に収まる図と、600px より狭い枠には効かない
+   */
+  fitWide?: boolean;
+  /**
+   * `fitWide` と一緒に渡すと、600px 以上の枠では原寸が枠より狭い図も枠の幅に広げて始める (Tracelyth #194)。
+   * 広げた大きさを 100% と書き、「+」で寄せ、「−」で始めの大きさより小さくする。書かなければ狭い図は原寸で始める
+   */
+  fitNarrow?: boolean;
+  /**
+   * 600px 以上の枠では、配管の図をキャンバス式の窓に置く (Tracelyth #197)。枠は送らず、図を窓の中で上下左右どこへでも
+   * 引いて動かし、ホイールで指した所を中心に拡大と縮小する。段を選ぶと今の段の寄る所が窓に入るよう図を動かす。
+   * 枠の高さは置いた頁が決める。600px より狭い枠と書かない時は今までどおり枠を送る
+   */
+  canvas?: boolean;
+  /**
+   * 「−」で小さくできる下限を、始めの大きさに対する割合で渡す (Tracelyth #179)。0 より大きく 1 より小さい数だけを読み、
+   * それ以外と書かない時は始めの大きさより小さくしない。拡大と縮小のボタンは始めの大きさをまたぐ時に始めの大きさで 1 度止まる
+   */
+  minZoom?: number;
+  /**
+   * 始めの拡大の度合いを、始めの大きさに対する割合で渡す (Tracelyth #181)。置き直す前の図で選んでいた度合いを渡し返すと、
+   * 描き直した図も同じ度合いで始まる。`minZoom` と 4 の間に収め、枠の幅が変わっても戻さない。書かなければ今と同じ度合いで始める
+   */
+  startZoom?: number;
+  /** 「+」「−」と回し方と2度押しで拡大の度合いが変わるたびに、新しい度合い (始めの大きさに対する割合) を受け取る (Tracelyth #181) */
+  onZoom?: (zoom: number) => void;
 }
 
 export interface Player {
@@ -88,12 +120,21 @@ export interface Player {
   readonly step: number;
   /** 動いているか */
   readonly playing: boolean;
+  /**
+   * 見る人が図を送るか拡大と縮小をした後で、段が進んでも枠を今の段の関係者の所へ送らない間か (Tracelyth #183)。
+   * 段を選ぶか、流し始めるか、最初へ戻すと偽に戻り、また関係者の所へ送る
+   */
+  readonly held: boolean;
+  /** 図の外で見る人が送った時 (図を入れた枠を回して縦に送った時など) に呼び、段が進んでも枠を関係者の所へ送らない間にする (Tracelyth #183) */
+  hold(): void;
   next(): void;
   prev(): void;
   play(): void;
   pause(): void;
   /** 段 `step` (0 から) へ移って止める。段の数を超えた時は最後の段で止める (#3178) */
   goTo(step: number): void;
+  /** 段 1 の始まり (図を描き終えた時刻) へ移って止める。`goTo(0)` は段 1 の止め絵 (変わった後の値) で止める (Tracelyth #131) */
+  rewind(): void;
   /**
    * 流す速さの倍率を変える (#3568)。流していれば今の位置から新しい速さで続け、止めていれば止めたまま次に流す時の速さにする。
    * 0 より大きい有限の数を受け、それ以外は `RangeError` を投げて今の速さのまま続ける
@@ -124,6 +165,9 @@ const px = (v: number): string => `${v}px`;
  */
 const ZOOM = { min: 1, max: 4, step: 1.25, double: 1.6, reset: 2.5, fit: 600, wheel: 0.002, drag: 3, dim: 0.4 } as const;
 
+/** キャンバス式の窓 (Tracelyth #197)。`keep` は窓に残す図の端の幅 (px)、`ms` は段へ寄せる動きの長さ */
+const CANVAS = { keep: 64, ms: 450 } as const;
+
 function playerCss(): string {
   const P = LOOK.player;
   const C = LOOK.corner.cut;
@@ -140,6 +184,9 @@ function playerCss(): string {
     `.dg-player .dg-frame:is([data-dragon="pan"],[data-dragon="zoom-frame"])>svg{max-width:none;margin-inline:auto}`,
     // 送れる図は引いて動かせることを指の形で示し、引く間に字を選ばない
     `.dg-player .dg-frame:is([data-dragon="pan"],[data-zoomed]){cursor:grab;user-select:none}`,
+    // キャンバス式の窓は枠を送らず、図を窓の中で上下左右どこへでも動かす。指で引いても枠を送らない (Tracelyth #197)
+    `.dg-player .dg-frame[data-dragon="canvas"]{position:relative;overflow:hidden;cursor:grab;user-select:none;touch-action:none}`,
+    `.dg-player .dg-frame[data-dragon="canvas"]>svg{max-width:none;margin:0;transform-origin:0 0}`,
     `.dg-player .dg-frame[data-drag]{cursor:grabbing}`,
     `.dg-ov{position:relative;height:${px(P.overview)};margin-top:${px(P.overviewGap - P.gap)};border-radius:${px(P.overview / 2)};background:var(--hair)}`,
     `.dg-ov-t{position:absolute;top:0;bottom:0;border-radius:${px(P.overview / 2)};background:var(--mute)}`,
@@ -234,6 +281,8 @@ function ensureCss(doc: Document): void {
 export const BUTTON_TEXT = { restart: "↺", prev: "‹", pause: "❚❚", play: "▶", next: "›" } as const;
 /** 配管の図だけが置く拡大と縮小の釦の字 (#3418)。配管の図を HTML に書き出す時だけ、字の file に残す */
 export const ZOOM_TEXT = { out: "−", in: "+" } as const;
+/** 拡大と縮小の釦に描く絵柄の道 (24 の升の中の線)。字の代わりに線で描き、どの字の file でも同じ形に見せる */
+const ZOOM_PATH = { out: "M5 12h14", in: "M12 5v14M5 12h14" } as const;
 
 /** 図の上に四角を描く時の SVG の名前空間 */
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -241,6 +290,18 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const pad = (n: number): string => String(n).padStart(2, "0");
 /** 段の番号の札 (`01/12`)。`step` は 0 から数える。 */
 export const stepNo = (step: number, count: number): string => `${pad(step + 1)}/${pad(count)}`;
+
+/**
+ * 再生を始める時刻とステップ (Tracelyth #99)。止めた絵 (`stills`、そのステップを描き終えた時刻) から再生する時は、そのステップの始まりから動かす。
+ * 途中で止めた所からは続きから動かす。1回だけ再生する図 (`once`) は、最後のステップを描き終えた後に再生するとステップ1の始まりから動かす
+ */
+export function resumeFrom(at: number, step: number, timeline: Timeline, once: boolean): { step: number; at: number } {
+  const lastStill = timeline.stills[timeline.steps.length - 1] ?? 0;
+  if (once && at >= lastStill) return { step: 0, at: 0 };
+  const still = timeline.stills[step];
+  if (still !== undefined && Math.abs(at - still) < 1e-9) return { step, at: timeline.steps[step]?.start ?? at };
+  return { step, at };
+}
 
 export function mountDiagram(
   host: HTMLElement,
@@ -360,8 +421,20 @@ export function mountDiagram(
   // 見える語りの 1 つずつも読み上げから隠す
   for (const shown of [no, title, body]) shown.setAttribute("aria-hidden", "true");
   // 配管の図の拡大と縮小の釦と、今の拡大の度合いの札 (#3418)
-  const zoomOutButton = button("zoom-out", words.zoomOut, ZOOM_TEXT.out);
-  const zoomInButton = button("zoom-in", words.zoomIn, ZOOM_TEXT.in);
+  // 釦は字の代わりに線の絵柄を描き、読み上げの名前を指した時の札にも出す
+  const zoomButton = (name: string, label: string, path: string): HTMLButtonElement => {
+    const b = button(name, label, "");
+    b.title = label;
+    const svg = doc.createElementNS(SVG_NS, "svg");
+    for (const [k, v] of Object.entries({ width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "aria-hidden": "true", focusable: "false" })) svg.setAttribute(k, v);
+    const line = doc.createElementNS(SVG_NS, "path");
+    line.setAttribute("d", path);
+    svg.appendChild(line);
+    b.appendChild(svg);
+    return b;
+  };
+  const zoomOutButton = zoomButton("zoom-out", words.zoomOut, ZOOM_PATH.out);
+  const zoomInButton = zoomButton("zoom-in", words.zoomIn, ZOOM_PATH.in);
   const zoomLevel = doc.createElement("span");
   zoomLevel.className = "dg-zl";
   zoomLevel.dataset.dragon = "zoom-level";
@@ -472,11 +545,15 @@ export function mountDiagram(
   let height = frameHeight();
   let visible = overviewHeight();
   let svg: SVGSVGElement | null = null;
+  // 止め絵は段を描き終えた後の絵なので、段 1 で変わる前の値を見せる時は段 1 の始まりで止めて置く。
+  // 段 1 の始まりは図を描き終えた時刻 (MOTION.intro) で、時刻 0 では図をまだ描いていない (Tracelyth #131)
+  const startOf = (): number => timeline.steps[0]?.start ?? 0;
+  const atStart = options.pausedAtStart === true;
   // 止めて置く段を渡された図は、動きを嫌う人と同じく止め絵で置く。試す図は読み手が押すまで流さない
   let step =
-    options.pausedAt === undefined ? 0 : Math.min(count - 1, Math.max(0, options.pausedAt));
-  let playing = !reduce && options.pausedAt === undefined && !session;
-  let at = playing ? 0 : (timeline.stills[step] ?? 0);
+    atStart || options.pausedAt === undefined ? 0 : Math.min(count - 1, Math.max(0, options.pausedAt));
+  let playing = !reduce && !atStart && options.pausedAt === undefined && !session;
+  let at = playing ? 0 : atStart ? startOf() : (timeline.stills[step] ?? 0);
   /** 1 度だけ流すか。試す図は足した段を流した後に最初の段へ戻らない */
   const once = options.playOnce === true || session !== undefined;
   /** 1 度だけ流す図が止まる時刻 (最後の段の止め絵) */
@@ -512,6 +589,13 @@ export function mountDiagram(
 
   /** 配管の図の拡大の度合い (#3418)。1 が拡大していない図 */
   let zoom = 1;
+  // 見る人が図を送るか拡大と縮小をした後は、段が進んでも枠を関係者の所へ送らない。段を選ぶか、流し始めるか、最初へ戻すと送り直す (Tracelyth #183)
+  let held = false;
+  // キャンバス式の窓 (`canvas`) で、窓の左上から見た図の左上の位置の逆向き。図を左へ動かすと増える (Tracelyth #197)
+  let viewX = 0;
+  let viewY = 0;
+  /** 段へ寄せる動きの、次の絵を頼んだ番号。動いていない時は 0 */
+  let tween = 0;
   /**
    * 槽の残高の字が画面で `PIPE_LOOK.narrow.px` 以上に見える、配管の図の最も細い幅 (px) (#3450)。
    * 狭い枠で組み直しても字の倍率が届かない図 (箱を開いた広い図) は、これより細く置くと字が読めない。
@@ -525,11 +609,17 @@ export function mountDiagram(
    * 拡大していない配管の図の幅 (px)。枠の幅が `ZOOM.fit` より狭い時は図を枠の幅に収める (#3418)。
    * ただし収めると残高の字が読めない図は、字が読める幅で置いて横に送る (#3450)。
    * 広い時は枠より広い図も縮めずに置く (#3398)。どちらも図を元の大きさより大きく描かない (#3305)。
-   * 読める大きさで始める図は、縮めた時に全体を見せるので、残高の字に関わらず枠の幅に収める (#3483)
+   * 読める大きさで始める図は、縮めた時に全体を見せるので、残高の字に関わらず枠の幅に収める (#3483)。
+   * `fitWide` を渡した時は、600px 以上の枠でも枠より広い図を枠の幅に収め、「+」で寄せ「−」で全体へ戻す (Tracelyth #177)。
+   * `fitNarrow` も渡した時は、枠より狭い図も枠の幅に広げて始める (Tracelyth #194)
    */
   const baseWidth = (): number => {
     const w = frameWidth();
-    return w < ZOOM.fit ? Math.min(rendered.layout.width, Math.max(w, options.zoom ? 0 : readableWidth())) : rendered.layout.width;
+    if (w < ZOOM.fit) return Math.min(rendered.layout.width, Math.max(w, options.zoom ? 0 : readableWidth()));
+    // 広げるのは原寸までにし、文字と札を原寸より大きく描かない (Tracelyth #221)。
+    // 枠の幅に収めると人の名前の字が FILL_NAME_PX より小さくなる図は、名前がその大きさになる幅で描き、今の段の寄る所へ窓を寄せる (Tracelyth #230)
+    if (options.fitWide && options.fitNarrow) return Math.min(rendered.layout.width, Math.max(w, isPipe ? (rendered.layout.width * FILL_NAME_PX) / PIPE_TYPE.party.size : 0));
+    return options.fitWide ? Math.min(rendered.layout.width, w) : rendered.layout.width;
   };
   /**
    * 読める大きさで始める図 (`zoom: "readable"`) の拡大の度合い (#3483)。並べた図で最も小さい関係者の名前の字が、画面で
@@ -543,15 +633,70 @@ export function mountDiagram(
     const need = (READABLE_PX * rendered.layout.width) / (Math.min(...names) * baseWidth());
     return Math.min(ZOOM.max, Math.max(ZOOM.min, Math.ceil(need * 100) / 100));
   };
-  zoom = readableZoom();
+  // 「−」で小さくできる下限。`minZoom` を渡した時は始めの大きさより小さくできる (Tracelyth #179)
+  const lowest = (): number =>
+    typeof options.minZoom === "number" && options.minZoom > 0 && options.minZoom < ZOOM.min ? options.minZoom : ZOOM.min;
+  // 置き直す前の図で選んでいた拡大の度合い。`startZoom` を渡した時はその度合いで始め、枠の幅が変わっても戻さない (Tracelyth #181)
+  const kept = typeof options.startZoom === "number" && Number.isFinite(options.startZoom) && options.startZoom > 0;
+  zoom = kept ? Math.min(ZOOM.max, Math.max(lowest(), options.startZoom as number)) : readableZoom();
   /** 置いた図の幅 (px)。配管の図は拡大の度合いを掛ける */
   const shownWidth = (): number => (isPipe ? baseWidth() * zoom : rendered.layout.width);
   /** 図の座標を、置いた図の px にする倍率 */
   const scale = (): number => shownWidth() / rendered.layout.width;
   /** 横に送るか (#3398)。置いた配管の図が枠より広い時だけ、縮めずに枠の中を横に送る。拡大して枠より広くなった図も送る (#3418) */
   const pans = (): boolean => isPipe && shownWidth() > frameWidth() + 0.5;
+  /** 置いた図の高さ (px) */
+  const shownHeight = (): number => (shownWidth() * rendered.layout.height) / rendered.layout.width;
+  // 600px 以上の枠では、`canvas` を渡した配管の図をキャンバス式の窓に置く。狭い枠は今までどおり枠を送る (Tracelyth #197)
+  const canvasOn = (): boolean => options.canvas === true && isPipe && frameWidth() >= ZOOM.fit;
+  /** 枠が今キャンバス式の窓か */
+  const inCanvas = (): boolean => frame.dataset.dragon === "canvas";
+  /** キャンバス式の窓の中の図を、今の位置へ動かす */
+  const paint = (): void => {
+    if (svg) svg.style.transform = `translate(${px(-viewX)},${px(-viewY)})`;
+  };
+  /** 段へ寄せる動きを止める */
+  const stopTween = (): void => {
+    if (tween) win?.cancelAnimationFrame?.(tween);
+    tween = 0;
+  };
+  // 図を窓の外へ全部は出さない。図の端を縦横それぞれ 64px は窓に残す
+  const keepIn = (left: number, top: number): [number, number] => {
+    const vw = frame.clientWidth;
+    const vh = frame.clientHeight;
+    const keepX = Math.min(CANVAS.keep, shownWidth());
+    const keepY = Math.min(CANVAS.keep, shownHeight());
+    return [
+      vw > 0 ? Math.min(shownWidth() - keepX, Math.max(keepX - vw, left)) : left,
+      vh > 0 ? Math.min(shownHeight() - keepY, Math.max(keepY - vh, top)) : top,
+    ];
+  };
+  /** キャンバス式の窓の中の図を、窓の左上から見て (`left`, `top`) の所が窓の左上に来るよう動かす。`smooth` なら滑らかに動かす */
+  const moveView = (left: number, top: number, smooth: boolean): void => {
+    stopTween();
+    const [x, y] = keepIn(left, top);
+    if (!smooth || typeof win?.requestAnimationFrame !== "function") {
+      viewX = x;
+      viewY = y;
+      paint();
+      return;
+    }
+    const fromX = viewX;
+    const fromY = viewY;
+    const begin = win.performance.now();
+    const tick = (t: number): void => {
+      const p = Math.min(1, Math.max(0, (t - begin) / CANVAS.ms));
+      const eased = 1 - (1 - p) ** 3;
+      viewX = fromX + (x - fromX) * eased;
+      viewY = fromY + (y - fromY) * eased;
+      paint();
+      tween = p < 1 ? win.requestAnimationFrame(tick) : 0;
+    };
+    tween = win.requestAnimationFrame(tick);
+  };
   /** 全体の線を、枠が図のどこを見ているかに合わせる */
   const follow = (): void => {
+    if (inCanvas()) return;
     const total = shownWidth();
     thumb.style.left = `${(frame.scrollLeft / total) * 100}%`;
     thumb.style.width = `${(Math.min(frameWidth(), total) / total) * 100}%`;
@@ -565,13 +710,38 @@ export function mountDiagram(
     const fits = size <= view ? Math.min(Math.max(middle, x + size - view), x) : start ? x : middle;
     return Math.round(Math.min(Math.max(0, fits), Math.max(0, total - view)));
   };
+  // 寄る所が窓に入っていれば動かさず、外れた分だけ動かす。窓より広い寄る所は始まりの端を窓の端に合わせる。真ん中へ寄せると、窓より少し広い図が両端の人を切って始まる (Tracelyth #230)
+  const into = (x: number, size: number, view: number, total: number, at: number): number => {
+    if (size > view) return reach(x, size, view, total, true);
+    const from = Math.min(Math.max(0, at), Math.max(0, total - view));
+    const left = x < from ? x : x + size > from + view ? x + size - view : from;
+    return Math.round(Math.min(Math.max(0, left), Math.max(0, total - view)));
+  };
   /**
    * 今の段に関わる関係者の所へ送る。関わる関係者が枠に収まる時は全員を枠に入れ、収まらない時は真ん中を枠の真ん中に置く。
    * 読める大きさで始めた狭い枠では、真ん中に置くとどの関係者の名前も枠に入らないので、左の端の関係者を枠の左に置く (#3483)。
    * 拡大して縦にも送る図は、縦も同じく送る (#3418)。流している時は滑らかに送り、動きを嫌う設定と止めて送る時は一度に送る
    */
   const panTo = (): void => {
+    // キャンバス式の窓は、今の段の寄る所が窓に入るよう図を動かす。窓より狭い図は横の真ん中に、窓より低い図は縦の真ん中に置く (Tracelyth #205)
+    if (inCanvas()) {
+      if (held) return;
+      const k = scale();
+      const focus = (rendered.layout as { focus?: (Rect & { step: number })[] }).focus?.find((f) => f.step === step);
+      const vw = frame.clientWidth;
+      const vh = frame.clientHeight;
+      const tw = shownWidth();
+      const th = shownHeight();
+      const left = tw <= vw ? (tw - vw) / 2 : focus ? into(focus.x * k, focus.w * k, vw, tw, viewX) : Math.min(Math.max(0, viewX), tw - vw);
+      const top = th <= vh ? (th - vh) / 2 : focus ? into(focus.y * k, focus.h * k, vh, th, viewY) : Math.min(Math.max(0, viewY), th - vh);
+      moveView(left, top, playing && !reduce);
+      return;
+    }
     if (frame.dataset.dragon !== "pan") return;
+    if (held) {
+      follow();
+      return;
+    }
     const k = scale();
     const focus = (rendered.layout as { focus?: (Rect & { step: number })[] }).focus?.find((f) => f.step === step);
     if (focus) {
@@ -589,7 +759,7 @@ export function mountDiagram(
   /** 拡大の度合いの札と、拡大と縮小の釦を押せるかを今の度合いに合わせる */
   const showZoom = (): void => {
     zoomLevel.textContent = `${Math.round(zoom * 100)}%`;
-    zoomOutButton.disabled = zoom <= ZOOM.min;
+    zoomOutButton.disabled = zoom <= lowest();
     zoomInButton.disabled = zoom >= ZOOM.max;
   };
   /**
@@ -601,16 +771,26 @@ export function mountDiagram(
   const settle = (): void => {
     if (!svg) return;
     if (isPipe) {
+      const canvas = canvasOn();
       const wide = pans();
-      frame.dataset.dragon = wide ? "pan" : "zoom-frame";
+      frame.dataset.dragon = canvas ? "canvas" : wide ? "pan" : "zoom-frame";
       svg.style.width = px(shownWidth());
       const tall = baseWidth() * Math.min(zoom, readableZoom());
-      if (zoom > ZOOM.min && !options.fitHeight) frame.style.height = px((tall * rendered.layout.height) / rendered.layout.width);
+      // キャンバス式の窓の高さは置いた頁が決める
+      if (zoom > ZOOM.min && !options.fitHeight && !canvas) frame.style.height = px((tall * rendered.layout.height) / rendered.layout.width);
       else frame.style.removeProperty("height");
       if (zoom > ZOOM.min) frame.dataset.zoomed = "";
       else delete frame.dataset.zoomed;
-      if (!wide) overview.remove();
+      if (!wide || canvas) overview.remove();
       else if (!overview.isConnected) frame.after(overview);
+      // キャンバス式の窓をやめた枠は、動かした図を元の位置へ戻す
+      if (canvas) paint();
+      else if (svg.style.transform) {
+        stopTween();
+        viewX = 0;
+        viewY = 0;
+        svg.style.removeProperty("transform");
+      }
       showZoom();
       return;
     }
@@ -624,10 +804,24 @@ export function mountDiagram(
    */
   const zoomTo = (target: number, at?: { x: number; y: number }): void => {
     if (!isPipe || !svg) return;
-    const next = Math.min(ZOOM.max, Math.max(ZOOM.min, target));
+    const next = Math.min(ZOOM.max, Math.max(lowest(), target));
     const ratio = next / zoom;
     if (ratio === 1) return;
+    held = true;
     const box = frame.getBoundingClientRect();
+    // キャンバス式の窓は、指した所の下の図の点を動かさずに拡大と縮小する (Tracelyth #197)
+    if (inCanvas()) {
+      const cx = at ? at.x - box.left - frame.clientLeft : frame.clientWidth / 2;
+      const cy = at ? at.y - box.top - frame.clientTop : frame.clientHeight / 2;
+      const px = viewX + cx;
+      const py = viewY + cy;
+      stopTween();
+      zoom = next;
+      settle();
+      moveView(px * ratio - cx, py * ratio - cy, false);
+      options.onZoom?.(zoom);
+      return;
+    }
     const ax = at ? at.x - box.left : frame.clientWidth / 2;
     const ay = at ? at.y - box.top : frame.clientHeight / 2;
     // 枠より狭い図は真ん中に置くので、図の左の端と枠の左の端の間を除いて図の中の点を求める
@@ -639,6 +833,8 @@ export function mountDiagram(
     frame.scrollLeft = Math.max(0, inset() + x * ratio - ax);
     frame.scrollTop = Math.max(0, y * ratio - ay);
     follow();
+    // 置いた側へ新しい拡大の度合いを知らせる。置き直す時に `startZoom` で渡し返せる (Tracelyth #181)
+    options.onZoom?.(zoom);
   };
 
   /**
@@ -738,17 +934,16 @@ export function mountDiagram(
     show();
   };
   const go = (target: number): void => {
+    held = false;
     step = Math.min(count - 1, Math.max(0, target));
     const span = timeline.steps[step] as Span;
     restart(playing ? span.start : (timeline.stills[step] ?? span.start), playing);
   };
 
-  /** 流し始める。1 度だけ流す図が最後の段の止め絵まで来ていれば、最初の段から流し直す */
+  /** 流し始める。止め絵からはその段の始まりから流し、1 度だけ流す図が最後の段の止め絵まで来ていれば、最初の段から流し直す (Tracelyth #99) */
   const resume = (): void => {
-    if (once && at >= lastStill) {
-      step = 0;
-      at = 0;
-    }
+    ({ step, at } = resumeFrom(at, step, timeline, once));
+    held = false;
     restart(at, true);
   };
 
@@ -845,9 +1040,11 @@ export function mountDiagram(
   const onNext = (): void => go(step + 1);
   const onToggle = (): void => (playing ? restart(now(), false) : resume());
   /** 最初の段へ戻る。流していれば最初の段から流し直し、止めていれば最初の段の止め絵で止める (#3398) */
+  // 最初からは、止めている時は段 1 の始まりへ戻す。段 1 の止め絵へ戻すと、段 1 で変わった後の値が出る (Tracelyth #131)
   const onRestart = (): void => {
+    held = false;
     step = 0;
-    restart(playing ? 0 : (timeline.stills[0] ?? 0), playing);
+    restart(playing ? 0 : startOf(), playing);
   };
   const onProgress = (event: Event): void => {
     const s = Number((event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-dragon=\"segment\"]")?.dataset.step);
@@ -871,15 +1068,25 @@ export function mountDiagram(
     const s = target ? Number(target.getAttribute("data-step")) : Number.NaN;
     if (Number.isInteger(s)) go(s);
   };
-  // 配管の図の拡大 (#3418)。釦は 1 回で `ZOOM.step` 倍、Ctrl か Command を押しながらのホイールは指した所を中心に拡大する。
-  // 押さないホイールは今どおり枠か頁を送る
-  const onZoomIn = (): void => zoomTo(zoom * ZOOM.step);
-  const onZoomOut = (): void => zoomTo(zoom / ZOOM.step);
+  // 配管の図の拡大 (#3418)。釦は 1 回で `ZOOM.step` 倍、ホイールは指した所を中心に拡大する。
+  // ボタンで始めの大きさをまたぐ時は、始めの大きさで1度止める (Tracelyth #179)
+  const stepTo = (target: number): number => (zoom < ZOOM.min !== target < ZOOM.min && zoom !== ZOOM.min ? ZOOM.min : target);
+  const onZoomIn = (): void => zoomTo(stepTo(zoom * ZOOM.step));
+  const onZoomOut = (): void => zoomTo(stepTo(zoom / ZOOM.step));
+  // 縦に回すと修飾キーの有無に関わらず拡大と縮小する。横の量が縦の量より大きい回し方は、ブラウザに任せて図を横に送る (Tracelyth #191)
+  // キャンバス式の窓では、横の量が大きい回し方も図を横と縦に動かす (Tracelyth #197)
   const onWheel = (event: WheelEvent): void => {
-    if (!isPipe || !(event.ctrlKey || event.metaKey)) return;
-    event.preventDefault();
+    if (!isPipe) return;
+    held = true;
     // 行と頁の単位で送るホイールは、px に直してから度合いにする
     const unit = event.deltaMode === 1 ? TYPE.stepBody.size : event.deltaMode === 2 ? frame.clientHeight : 1;
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+      if (!inCanvas()) return;
+      event.preventDefault();
+      moveView(viewX + event.deltaX * unit, viewY + event.deltaY * unit, false);
+      return;
+    }
+    event.preventDefault();
     zoomTo(zoom * Math.exp(-event.deltaY * unit * ZOOM.wheel), { x: event.clientX, y: event.clientY });
   };
   // ダブルクリックは押した所を中心に `ZOOM.double` 倍にし、`ZOOM.reset` まで拡大した図は 100% に戻す
@@ -888,14 +1095,34 @@ export function mountDiagram(
     event.preventDefault();
     zoomTo(zoom >= ZOOM.reset ? ZOOM.min : zoom * ZOOM.double, { x: event.clientX, y: event.clientY });
   };
-  /** 引いている指。`ZOOM.drag` より動いた後は枠を送り、離した後の押下を図に渡さない */
-  let drag: { id: number; x: number; y: number; left: number; top: number; moved: boolean } | undefined;
+  /**
+   * 引いている指。`ZOOM.drag` より動いた後は枠を送り、離した後の押下を図に渡さない。
+   * `canvas` はキャンバス式の窓の中の図を動かす指、`outer` と `outerTop` は縦に送る外の枠とその引き始めの送り位置
+   */
+  let drag:
+    | { id: number; x: number; y: number; left: number; top: number; canvas?: boolean; outer?: HTMLElement; outerTop?: number; moved: boolean }
+    | undefined;
   let dragged = false;
   // マウスとペンで引くと枠を送る。指は枠をそのまま送れるので受けない
   const onPointerDown = (event: PointerEvent): void => {
-    if (!isPipe || event.button !== 0 || event.pointerType === "touch") return;
+    if (!isPipe || event.button !== 0 || (event.pointerType === "touch" && !inCanvas())) return;
     dragged = false;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: frame.scrollLeft, top: frame.scrollTop, moved: false };
+    // キャンバス式の窓は枠も外の枠も送らず、引いた分だけ図を動かす。指で引いても同じ (Tracelyth #197)
+    if (inCanvas()) {
+      stopTween();
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: viewX, top: viewY, canvas: true, moved: false };
+      return;
+    }
+    const outer = scrollParent();
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: frame.scrollLeft, top: frame.scrollTop, outer, outerTop: outer?.scrollTop ?? 0, moved: false };
+  };
+  // 図の枠を囲み、縦に送れる一番近い枠。図の枠が図の高さまで伸びる時は、縦に引きずった分をこの枠で送る (Tracelyth #191)
+  const scrollParent = (): HTMLElement | undefined => {
+    for (let el = frame.parentElement; el; el = el.parentElement) {
+      const overflowY = getComputedStyle(el).overflowY;
+      if ((overflowY === "auto" || overflowY === "scroll") && el.scrollHeight > el.clientHeight + 1) return el;
+    }
+    return undefined;
   };
   const onPointerMove = (event: PointerEvent): void => {
     if (!drag || event.pointerId !== drag.id) return;
@@ -904,6 +1131,7 @@ export function mountDiagram(
     if (!drag.moved) {
       if (Math.hypot(dx, dy) < ZOOM.drag) return;
       drag.moved = true;
+      held = true;
       frame.dataset.drag = "";
       // 動き始めてから捕まえる。押しただけの時に捕まえると、押した先が枠に替わって段の番号と畳んだ箱を押せない
       try {
@@ -912,8 +1140,14 @@ export function mountDiagram(
         // 捕まえられない指でも、枠の上で動く間は送れる
       }
     }
+    if (drag.canvas) {
+      moveView(drag.left - dx, drag.top - dy, false);
+      return;
+    }
     frame.scrollLeft = Math.max(0, drag.left - dx);
     frame.scrollTop = Math.max(0, drag.top - dy);
+    // 枠が縦に送り切った分は、外の枠を送る
+    if (drag.outer) drag.outer.scrollTop = (drag.outerTop as number) - dy - (frame.scrollTop - drag.top);
     follow();
   };
   const onPointerUp = (event: PointerEvent): void => {
@@ -921,6 +1155,10 @@ export function mountDiagram(
     dragged = drag.moved;
     drag = undefined;
     delete frame.dataset.drag;
+  };
+  // 指で送る時はブラウザが枠を送るので、触れた時から送った扱いにする。軽く触って段を選んだ時は、選んだ段で送り直す
+  const onTouch = (): void => {
+    held = true;
   };
   // 引いて送った後の押下は、段の番号や畳んだ箱を押したことにしない
   const onDragClick = (event: Event): void => {
@@ -947,6 +1185,7 @@ export function mountDiagram(
     frame.addEventListener("pointerup", onPointerUp);
     frame.addEventListener("pointercancel", onPointerUp);
     frame.addEventListener("click", onDragClick, true);
+    frame.addEventListener("touchstart", onTouch, { passive: true });
   }
 
   // 枠の大きさが変わったら見せ方を選び直す。寄って追う窓は幅 (高さに収める時は高さも、全体図を収める時は見える高さも) で決まるので、変われば描き直す
@@ -959,8 +1198,8 @@ export function mountDiagram(
         const v = overviewHeight();
         const rearranged = arrange(w);
         // 読める大きさで始める図は、枠の幅が変わって描き直した時に度合いを求め直す。600px 以上へ広がると拡大を外す。
-        // 高さだけが変わった時は求め直さず、読み手が拡大した所を残す (#3483)
-        if (rearranged && options.zoom) zoom = readableZoom();
+        // 高さだけが変わった時は求め直さず、読み手が拡大した所を残す (#3483)。`startZoom` で始めた度合いも戻さない (Tracelyth #181)
+        if (rearranged && options.zoom && !kept) zoom = readableZoom();
         const chosen = viewOf(w, h);
         controls?.arrange(chosen, w);
         if (!rearranged && chosen === mode && (mode === "fixed" || (w === width && h === height && v === visible))) {
@@ -968,6 +1207,8 @@ export function mountDiagram(
           // 枠の幅が変わらない時は送り位置を残す。読み手が引いて動かした所と拡大した所を、高さの変わりで戻さない
           settle();
           follow();
+          // キャンバス式の窓の大きさが変わった時は、見る人が動かしていなければ今の段の寄る所へ置き直す (Tracelyth #197)
+          if (inCanvas() && !held) panTo();
           return;
         }
         const t = now();
@@ -988,6 +1229,12 @@ export function mountDiagram(
     get playing() {
       return playing;
     },
+    get held() {
+      return held;
+    },
+    hold: () => {
+      held = true;
+    },
     next: onNext,
     prev: onPrev,
     play: () => {
@@ -999,6 +1246,11 @@ export function mountDiagram(
     goTo: (target: number) => {
       playing = false;
       go(target);
+    },
+    rewind: () => {
+      held = false;
+      step = 0;
+      restart(startOf(), false);
     },
     setSpeed: (next: number) => {
       const t = now();
@@ -1015,6 +1267,7 @@ export function mountDiagram(
     },
     destroy: () => {
       if (timer !== undefined) win?.clearInterval(timer);
+      stopTween();
       observer?.disconnect();
       controls?.destroy();
       prevButton.removeEventListener("click", onPrev);
@@ -1033,6 +1286,7 @@ export function mountDiagram(
       frame.removeEventListener("pointerup", onPointerUp);
       frame.removeEventListener("pointercancel", onPointerUp);
       frame.removeEventListener("click", onDragClick, true);
+      frame.removeEventListener("touchstart", onTouch);
       root.remove();
     },
   };

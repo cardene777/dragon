@@ -11,7 +11,7 @@
  */
 import { drawUserBlocks, isUserPath, type UserBlock, type UserBlocks, userBlock, userBlockUseMessages, withUserBlocks } from "../user-blocks";
 import { action } from "../blocks/act/draw";
-import { boxTextY, card, headCard } from "../blocks/box/draw";
+import { boxTextY, card } from "../blocks/box/draw";
 import { carrier } from "../blocks/carry/draw";
 import { type CarrierTime, seatsOf } from "../blocks/carry/timing";
 import { cs } from "../blocks/color/draw";
@@ -30,6 +30,8 @@ import type { ChartLayout } from "../kinds/chart/layout";
 import type { GitLayout } from "../kinds/git/layout";
 import type { LineupLayout } from "../kinds/lineup/layout";
 import type { PipeLayout } from "../kinds/pipe/layout";
+import { drawSequenceParts, seqBand, seqBandHeight } from "../kinds/sequence/draw";
+import { SEQ_LOOK, SEQC_F, SEQC_N, SEQC_O, SEQC_O1, SEQC_V, type SequenceLayout } from "../kinds/sequence/layout";
 import { textWidth } from "../layout/measure";
 import {
   type Layout,
@@ -67,7 +69,7 @@ import { toModel } from "../model";
 import type { Diagram, DiagramModel, ViewMode } from "../schema";
 import { buildTimeline, type Span, type Timeline } from "../timeline";
 import { DEFAULT_LANG, type NotationLang } from "../words";
-import { badge, cssFont as font, cssMix as mix, type Ctx, doneMark, esc, sansOf } from "./parts";
+import { badge, cssFont as font, cssMix as mix, type Ctx, doneMark, esc, r1, sansOf } from "./parts";
 import { frameShape, partRadius, sharpJoins } from "./corner";
 import type { BreakFinder, LayoutBreak, PipePiece } from "./breaks";
 import { findOverlaps, type Framed, type Ink, type Overlap, type Trace } from "./ink";
@@ -156,6 +158,93 @@ const PART_CSS = [
   ".dg .dg-a{animation-duration:var(--T);animation-timing-function:linear;animation-iteration-count:infinite;animation-fill-mode:both;animation-delay:calc(var(--at,0) * -1s);animation-play-state:var(--play,running)}",
   ".dg .dg-popc{transform-box:fill-box;transform-origin:center}",
   ".dg-bg{fill:var(--bg)}",
+  ".dg-actbar{fill:color-mix(in srgb,var(--c) 15%,var(--wash,var(--bg)));stroke:var(--c);stroke-width:1}",
+  ".dg-strike{stroke:var(--c-rose);stroke-width:1.6;stroke-linecap:round}",
+  // シーケンスの部品 (Tracelyth #91)
+  ".dg-row{fill:color-mix(in srgb,var(--c-blue) 15%,var(--wash,var(--bg)))}",
+  ".dg-ghost{opacity:.3}",
+  ".dg-ghost-mask{fill:var(--bg)}",
+  ".dg-ghost path{fill:none;stroke:var(--mute);stroke-width:1.5px}",
+  ".dg-ghost rect{fill:none;stroke:var(--mute);stroke-width:1px}",
+  ".dg-ghost circle{fill:none;stroke:var(--mute);stroke-width:1.2px}",
+  ".dg-ghost text{fill:var(--mute);font:500 11.5px var(--sans)}",
+  ".dg-ghost .dg-b{font-weight:700}",
+  ".dg-sqe{fill:none;stroke:var(--c);stroke-linecap:round;stroke-linejoin:round}",
+  ".dg-sqe-head{fill:var(--tk,var(--c))}",
+  // 列の頭と器と札と管 (Tracelyth #93)
+  ".dg-sqh-fr{fill:var(--surf);stroke:var(--line);stroke-width:2.5px}",
+  ".dg-sqh-mk{fill:var(--c)}",
+  ".dg-sqh-i{font:700 13px var(--mono);fill:var(--on-c)}",
+  ".dg-sqh-n{font:700 13px var(--sans);fill:var(--ink)}",
+  ".dg-sqh-s{font:500 9.5px var(--sans);fill:var(--mute);letter-spacing:.04em}",
+  ".dg-sqh-on{fill:none;stroke:var(--c);stroke-width:2.5px}",
+  ".dg-sqp{stroke:var(--line);stroke-linecap:round}",
+  ".dg-sqlive{stroke:var(--c);stroke-linecap:round;stroke-opacity:.9}",
+  ".dg-sqcall{fill:none;stroke:color-mix(in srgb,var(--c) 55%,var(--line));stroke-linecap:round}",
+  ".dg-sqpulse{fill:var(--c-blue);stroke:var(--surf);stroke-width:1.5px}",
+  ".dg-sqtube{fill:none;stroke:color-mix(in srgb,var(--line) 70%,var(--surf));stroke-linecap:butt}",
+  ".dg-sqliq{fill:none;stroke:var(--tk,var(--c));stroke-linecap:butt}",
+  ".dg-sqstub{fill:none;stroke:var(--line);stroke-width:5px;stroke-linecap:round}",
+  ".dg-tk0{--tk:var(--c-amber)}",
+  ".dg-tk1{--tk:color-mix(in srgb,var(--c-amber) 50%,var(--ink))}",
+  ".dg-tk2{--tk:var(--c-green)}",
+  ".dg-tk3{--tk:var(--c-violet)}",
+  ".dg-sqt-fr{fill:var(--surf);stroke:var(--c-green);stroke-width:2.2px}",
+  ".dg-sqt-liq{fill:var(--tk)}",
+  ".dg-sqt-n{font:700 9.5px var(--sans);fill:var(--mute);letter-spacing:.04em}",
+  ".dg-sqt-v{font:700 11px var(--mono);fill:var(--c-green)}",
+  ".dg-sqt-undo{fill:var(--c-rose)}",
+  ".dg-sqs-fr{fill:var(--surf);stroke:var(--line);stroke-width:1.2px}",
+  ".dg-sqs-n{font:600 9.5px var(--mono);fill:var(--mute)}",
+  ".dg-sqs-v{font:700 11px var(--mono);fill:var(--ink)}",
+  ".dg-sqk-l{stroke:var(--c);stroke-width:1.8px;stroke-dasharray:6 5}",
+  ".dg-sqk-h{fill:var(--c)}",
+  ".dg-sqk-b{fill:var(--surf);stroke:var(--c);stroke-width:1.4px}",
+  ".dg-sqk-t{font:700 11.5px var(--mono);fill:var(--ct)}",
+  ".dg-sqk-d{fill:var(--c)}",
+  ".dg-sqk-dt{font:700 11.5px var(--mono);fill:var(--on-c)}",
+  // リバートで戻った値の札とリバートの札は赤で描く (Tracelyth #111)
+  ".dg-sqk-t.dg-sqt-undo{fill:var(--c-rose)}",
+  ".dg-sqk-d.dg-sqk-du{fill:var(--c-rose)}",
+  ".dg-sql.dg-sql-write rect{fill:var(--surf);stroke:var(--line)}",
+  ".dg-sqw-old{fill:var(--mute)}",
+  ".dg-sqw-new{font-weight:700}",
+  ".dg-sqw-to{fill:var(--mute)}",
+  ".dg-sqw-cut{stroke:var(--c-rose);stroke-width:1.4px;stroke-linecap:round}",
+  ".dg-sql .dg-sqlog-pill{fill:var(--c);stroke:none}",
+  ".dg-sql .dg-sqlog-mark{font:700 9.5px var(--sans);fill:var(--on-c)}",
+  // 呼び出しとログの表の形の札 (Tracelyth #97)
+  ".dg-sql .dg-sqc-full,.dg-sql .dg-sqc-head{fill:var(--surf);fill-opacity:1;stroke:var(--c);stroke-width:1.6px}",
+  ".dg-sqc .dg-sqc-hr{fill:none;stroke:var(--hair);stroke-width:1.4px}",
+  `.dg-sqc .dg-sqc-o{${font(SEQC_O)}}`,
+  `.dg-sqc .dg-sqc-o1{${font(SEQC_O1)}}`,
+  `.dg-sqc .dg-sqc-f{${font(SEQC_F)}}`,
+  `.dg-sqc .dg-sqc-n{${font(SEQC_N)}}`,
+  `.dg-sqc .dg-sqc-v{${font(SEQC_V)}}`,
+  ".dg-sql .dg-sqc-o,.dg-sql .dg-sqc-o1,.dg-sql .dg-sqc-n{fill:var(--mute)}",
+  ".dg-sql .dg-sqc-f{fill:var(--c)}",
+  ".dg-sql .dg-sqc-v{fill:var(--ink)}",
+  ".dg-sqc[data-card]{cursor:pointer}",
+  ".dg-sqc-head{display:none}",
+  '[data-cards="open"] .dg-sqc[data-flip] .dg-sqc-rows,[data-cards="open"] .dg-sqc[data-flip] .dg-sqc-full,[data-cards="folded"] .dg-sqc:not([data-flip]) .dg-sqc-rows,[data-cards="folded"] .dg-sqc:not([data-flip]) .dg-sqc-full{display:none}',
+  '[data-cards="open"] .dg-sqc[data-flip] .dg-sqc-head,[data-cards="folded"] .dg-sqc:not([data-flip]) .dg-sqc-head{display:inline}',
+  '[data-cards="open"] .dg-sqc[data-flip] .dg-sqc-top,[data-cards="folded"] .dg-sqc:not([data-flip]) .dg-sqc-top{transform:translateY(var(--drop,0px))}',
+  ".dg-sql text,.dg-sqn text{font:500 11.5px var(--sans);fill:var(--ct)}",
+  ".dg-sql .dg-b,.dg-sqn .dg-b{font-weight:700}",
+  ".dg-sql-call rect{fill:var(--bg);fill-opacity:.92}",
+  ".dg-sql-call text{fill:var(--ink)}",
+  ".dg-sql-call .dg-b{fill:var(--ct)}",
+  ".dg-sql-chip rect,.dg-sql-self rect,.dg-sql-stop rect,.dg-sqn rect{fill:color-mix(in srgb,var(--c) 9%,var(--surf));stroke:var(--c);stroke-width:1.1px}",
+  ".dg-sql-slate text{fill:var(--ink)}",
+  ".dg-sql-slate rect{stroke:var(--line)}",
+  ".dg-sql-stop rect{fill:var(--surf)}",
+  ".dg-sqb-o circle{fill:var(--surf);stroke:var(--line);stroke-width:1.4px}",
+  ".dg-sqb-o text,.dg-sqb-on text{font:700 10.5px var(--mono);fill:var(--ink)}",
+  ".dg-sqb-on circle{fill:var(--c-blue)}",
+  ".dg-sqb-on text{fill:var(--on-c)}",
+  ".dg-stop circle{fill:var(--c-rose)}",
+  ".dg-stop path{fill:none;stroke:var(--on-c);stroke-width:2px;stroke-linecap:round}",
+  ".dg-veil{fill:var(--bg);fill-opacity:.6}",
   ".dg-band{fill:color-mix(in srgb,var(--c) var(--tint),var(--bg));stroke:color-mix(in srgb,var(--c) var(--edge),transparent)}",
   `.dg-bi{fill:${mix(X.regionIcon)};stroke:${mix(X.regionIconEdge, "transparent")}}`,
   `.dg-bz{${font(TYPE.regionName)};fill:var(--ct)}`,
@@ -340,6 +429,41 @@ export interface FollowFrame {
 }
 
 /**
+ * 等幅の字では … の3つの点が1文字の幅に詰まって _ に見え、... は3文字分の幅を取って点が大きく離れるので、
+ * 等幅の字で描く字の … は、点だけを普通の字の ... で描く (Tracelyth #234, #236)。字の幅は textWidth が普通の字の ... の幅で測る。
+ * 字体は図の CSS の class から読み、同じ重みの規則は後の規則が勝ち、字体の規則を持たない要素は親の字体を継ぐ
+ */
+function monoDots(body: string, css: string): string {
+  if (!body.includes("…")) return body;
+  const rules: { classes: string[]; family: string }[] = [];
+  for (const [, selectors, decl] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const family = /var\(--(mono|sans)\)/.exec(decl as string)?.[1];
+    if (!family) continue;
+    for (const s of (selectors as string).split(",")) {
+      const last = s.trim().split(/[\s>+~]+/).pop() ?? "";
+      if (/^(?:\.[\w-]+)+$/.test(last)) rules.push({ classes: last.slice(1).split("."), family });
+    }
+  }
+  const familyOf = (attrs: string, parent: string | undefined): string | undefined => {
+    const own = /\bstyle="[^"]*var\(--(mono|sans)\)/.exec(attrs)?.[1];
+    if (own) return own;
+    const classes = new Set((/\bclass="([^"]*)"/.exec(attrs)?.[1] ?? "").split(/\s+/));
+    let found = parent;
+    for (const r of rules) if (r.classes.every((c) => classes.has(c))) found = r.family;
+    return found;
+  };
+  const stack: { tag: string; family: string | undefined }[] = [];
+  return body.replace(/<(\/?)([a-zA-Z][\w-]*)([^>]*)>|[^<]+/g, (part: string, close?: string, tag?: string, attrs?: string) => {
+    const top = stack.at(-1);
+    if (tag === undefined) return top?.family === "mono" && (top.tag === "text" || top.tag === "tspan") ? part.replaceAll("…", MONO_DOTS) : part;
+    if (close) stack.pop();
+    else if (!(attrs as string).endsWith("/")) stack.push({ tag, family: familyOf(attrs as string, top?.family) });
+    return part;
+  });
+}
+const MONO_DOTS = '<tspan style="font-family:var(--sans)">...</tspan>';
+
+/**
  * 図を描く。`follow` を渡すと、寄って追う窓と隅の全体図で描く。`ink` を渡すと、描いた字の四角と見えている間をそこへ記録する (#3175)。
  * `framed`には、時間軸の囲みの枠の内に収める部品を記録する (#3527)。
  * `pieces` を渡すと、配管の図の描いた部品をそこへ記録する (#3523)
@@ -428,7 +552,19 @@ export function drawSvg(
     strip(s, fieldChanges(diagram, timeline, layout), ctx, isState, arrivals, gauge);
   // 寄って追う図の表は窓の下に置くので、窓の中身には描かない (#3270)
   if (layout.strip && !follow) L.band.push(drawStrip(layout.strip));
-  for (const line of layout.lifelines) L.base.push(lifeline(line.x, line.y1, line.y2));
+  // シーケンスは、生存線を管で描く (Tracelyth #93)
+  const seq = layout.kind === "sequence";
+  for (const line of seq ? [] : layout.lifelines) L.base.push(lifeline(line.x, line.y1, line.y2));
+  // 呼ばれた側の生存線の帯は、帯を開いた呼び出しの線が出る時から見せる (Tracelyth #86)
+  for (const bar of seq ? [] : ((layout as SequenceLayout).bars ?? [])) {
+    const t = timeline.edges.find((x) => x.step === bar.step && x.event === bar.event);
+    if (t)
+      L.base.push(
+        `<rect class="dg-actbar dg-a" x="${r1(bar.x)}" y="${r1(bar.y)}" width="${r1(bar.w)}" height="${r1(bar.h)}" rx="2" style="${cs(bar.color)};${m.vis(t.start)}"/>`,
+      );
+  }
+  // シーケンスは、#93 で選んだ試作の案C (パイプ図の部品) で描く (Tracelyth #91、#93)
+  if (seq) drawSequenceParts(layout as SequenceLayout, timeline, ctx, L);
   // 枝分かれの図の線と commit と札は、枝分かれの図を描く部品が描く (#3164)
   if (isGitLayout(layout)) {
     const git = kindParts("git").drawGit(layout, diagram, timeline, ctx);
@@ -487,7 +623,7 @@ export function drawSvg(
     L.top.push(timeDrawn.top);
   }
   const wired = new Set((timeLayout?.wires ?? []).map((w) => `${w.step}/${w.event}`));
-  for (const e of layout.edges) {
+  for (const e of seq ? [] : layout.edges) {
     const time = timeline.edges.find((t) => t.step === e.step && t.event === e.event);
     if (
       !time ||
@@ -510,7 +646,7 @@ export function drawSvg(
     ),
   );
   const linked = (id: string, markup: string): string => linkTo(links.get(id), markup);
-  for (const box of timeLayout || lineupLayout ? [] : layout.boxes) {
+  for (const box of timeLayout || lineupLayout || seq ? [] : layout.boxes) {
     if (box.ghost) {
       L.node.push(linked(box.id, ghostCard(box, ink, ctx.corner)));
       continue;
@@ -530,15 +666,15 @@ export function drawSvg(
     );
     if (state?.done !== undefined) L.node.push(doneMark(box, state.done, ctx));
   }
-  for (const b of layout.badges)
+  for (const b of seq ? [] : layout.badges)
     if (!(follow && onStrip(layout, b))) L.badge.push(badge(b, ctx, isState));
-  for (const l of layout.labels) {
+  for (const l of seq ? [] : layout.labels) {
     const time = timeline.labels.find((t) => t.step === l.step && t.event === l.event);
     if (time) L.top.push(label(l, fadeBefore(l, time, timeline.steps), ctx));
   }
   // 止め絵を選んだ図は、全ての段の名前を出す間にも処理の札を出す。その間に見えている札は繰り返す前まで延ばす (#3200)
   const { whole } = timeline;
-  for (const a of layout.actions) {
+  for (const a of seq ? [] : layout.actions) {
     const time = timeline.events.find((t) => t.step === a.step && t.event === a.event);
     if (!time) continue;
     const until = (timeline.steps[a.step] as Span).end;
@@ -558,15 +694,8 @@ export function drawSvg(
 
   const { near, far, nearY, farY } = LOOK.shadow;
   const shadow = `<filter id="dg-sh-${id}" x="-20%" y="-30%" width="140%" height="180%"><feDropShadow dx="0" dy="${nearY}" stdDeviation="${near}" style="flood-color:var(--sh);flood-opacity:var(--shA)"/><feDropShadow dx="0" dy="${farY}" stdDeviation="${far}" style="flood-color:var(--sh);flood-opacity:var(--shB)"/></filter>`;
-  // 寄って追う時系列図は、頭の箱を窓の上端に貼る頭の列にも描く (#3118)。頭の列の箱はアイコンを外した 2 段 (#3120)。止めて見せる図では描かない
-  const heads =
-    follow && layout.kind === "sequence"
-      ? layout.boxes
-          .map((box) =>
-            linked(box.id, headCard(box, ctx, on.get(box.id) ?? [], subs.get(box.id) ?? [])),
-          )
-          .join("")
-      : "";
+  // 寄って追う時系列図は、列の頭と頭の下の器と札を窓の上端に留める帯にも描く (#3118、Tracelyth #93)。止めて見せる図では描かない
+  const heads = follow && seq ? seqBand(layout as SequenceLayout, timeline, m, LOOK.follow.head.pad) : "";
   // 表の値だけが変わる段の番号の丸は表の隅に在るので、表と一緒に窓の下へ移す (#3270)。
   // 窓の下の表は図の左端から始まるので、丸の半径だけ内へ寄せる。寄せないと丸の左が図の端で切れる
   const drawTable = (s: SceneStrip, from: SceneStrip): string =>
@@ -589,7 +718,7 @@ export function drawSvg(
   const css = `.dg-${id}{${FONT_VARS};--T:${timeline.total}s;${vars}}${PART_CSS}${lineup?.css ?? ""}${tryDrawn?.css ?? ""}${pipeDrawn?.css ?? ""}${timeDrawn?.css ?? ""}${chartDrawn?.css ?? ""}${flowParts?.flowCss(id) ?? ""}${sharpJoins(ctx.corner, id)}${m.frames.join("")}`;
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" class="dg dg-${id}" viewBox="0 0 ${Math.ceil(view.w)} ${Math.ceil(view.h)}" width="${Math.ceil(view.w)}" height="${Math.ceil(view.h)}" role="img" aria-label="${esc(diagram.title)}" data-dragon="figure" data-view="${follow ? "follow" : "fixed"}"${isLineupLayout(layout) ? ` data-lineup-arrangement="${layout.arrangement}"` : ""}>` +
-    `<style>${css}</style><defs>${shadow}</defs>${view.body}</svg>`
+    `<style>${css}</style><defs>${shadow}</defs>${monoDots(view.body, css)}</svg>`
   );
 }
 
@@ -727,7 +856,7 @@ function focusParts(layout: Layout, diagram: DiagramModel, step: number): Rect[]
  * 段で動く物を全部囲んだ所の真ん中に寄せると今の段の番号の丸が窓から外れる段では、丸に近い動く物から窓に収まるだけ囲んだ所へ寄せる (#3046)。
  * 時系列図は頭の箱 `heads` を窓の上端の頭の列に貼り、窓が横に動く時だけ一緒に動かす。頭の箱は図の上端に在り、線を追う窓からは外れるため。
  * 窓は頭の列の下の残りの高さで動く物を真ん中に見せる (#3118)。
- * 頭の列の箱はアイコンを外した 2 段にして低く貼り、線は図の頭の箱の下から見せ始める (#3120)。
+ * 頭の列には列の頭と頭の下の器と札を留め、線は器と札の下から見せ始める (#3120、Tracelyth #93)。時系列図は全体図を出さず、窓を縦に長く取る (Tracelyth #91)。
  * 値の表は図の一番下に在り、窓が近づくまで映らず、窓より広い表は右側が切れる。全体図と同じ理由で窓の外に出し、
  * 窓と全体図の下に図の枠の幅で組み直す (#3270)。窓と全体図は表を除いた図の高さ `worldH` の中だけを見る。
  */
@@ -770,11 +899,12 @@ function followView(
       beside: mh > mw,
     };
   };
-  const natural = sized(Math.min(worldH, Math.max(F.minH, full * F.aspect)));
+  const natural = sized(Math.min(worldH, Math.max(F.minH, full * (layout.kind === "sequence" ? SEQ_LOOK.followAspect : F.aspect))));
   // 携帯の幅では縦長の全体図の列が枠の幅の 3 割を取り、窓が図の横の 3 割ほどしか見せない。その時は全体図を出さない。
   // 横長の全体図は窓の下に出して幅を取らないので、狭い枠でも出す。
   // ただし値の表を持つ図は、窓の下に全体図と表が重なって段を送る釦を最初の画面の外へ押し出すので、狭い枠では全体図を出さない (#3274)
-  const bare = frameWidth < F.narrow && (natural.beside || layout.strip !== undefined);
+  // シーケンスは選んだ絵 (#86 の問い3と問い4) と同じく全体図の小窓を出さない (Tracelyth #91)
+  const bare = layout.kind === "sequence" || (frameWidth < F.narrow && (natural.beside || layout.strip !== undefined));
   const tableH = layout.strip ? rewrapStrip(layout.strip, 0, 0, full).h + M.inset : 0;
   // 窓の右の全体図は窓の高さの中に収まり、窓の下の全体図と表は窓の高さに足される
   const room =
@@ -801,16 +931,23 @@ function followView(
   // 時系列図は窓の上端に頭の列を貼るので、動く物は頭の列の下の残りの高さ `below` に見せる (#3118)。
   // 線は図の頭の箱の下 `top` から見せ始め、図の頭の箱は頭の列の下か窓の上に隠す (#3120)
   // 列の図は描かない見出しの文の下 `top` から見せ始める (#3365)
+  // シーケンスの留める帯は、列の頭の下の器と札まで入れる (Tracelyth #93)
+  const seqHeads = heads !== "" && layout.kind === "sequence";
   const top =
     heads !== ""
-      ? Math.max(...layout.boxes.map((b) => b.y + b.h)) + F.headRoom
+      ? (seqHeads
+          ? ((layout as SequenceLayout).shelf ?? Math.max(...layout.boxes.map((b) => b.y + b.h)))
+          : Math.max(...layout.boxes.map((b) => b.y + b.h))) + F.headRoom
       : isLineupLayout(layout)
         ? lineupHeadingBottom(layout)
         : 0;
-  const strip = heads === "" ? 0 : F.head.pad * 2 + F.head.h;
+  const strip = heads === "" ? 0 : seqHeads ? seqBandHeight(layout as SequenceLayout, F.head.pad) : F.head.pad * 2 + F.head.h;
   const below = vh - strip;
-  /** 頭の列の下の残りの窓の真ん中の高さを、図の頭の箱の下と図の下端で止める */
-  const clampY = (y: number): number => Math.min(worldH - below / 2, Math.max(top + below / 2, y));
+  /**
+   * 頭の列の下の残りの窓の真ん中の高さを、図の頭の箱の下と図の下端で止める。
+   * 図が窓の高さに収まる時も、元の列の頭は留めた頭の下に隠す。上の限りを下の限りより優先し、窓の下に余りが出るのは許す (Tracelyth #86)
+   */
+  const clampY = (y: number): number => Math.max(top + below / 2, Math.min(worldH - below / 2, y));
   const r = LOOK.badge.r;
   let prev: [number, number] = [layout.width / 2, worldH / 2];
   // 頭の列の下の残りの窓の真ん中。窓の真ん中は、これより頭の列の高さの半分だけ上に在る
@@ -835,12 +972,23 @@ function followView(
       return [clampX(prev[0]), clampY(prev[1])] as [number, number];
     }
     const f = focusOf(layout, diagram, s);
+    if (layout.kind === "sequence") {
+      // 中心に寄せると、窓より広いステップは左右の両方が切れる。選んだ絵 (#86 の問い3の案A) と同じく、ステップを始めた線から読ませる (Tracelyth #91)
+      if (f) {
+        const first = Math.min(...[...layout.edges, ...layout.actions].filter((p) => p.step === s).map((p) => p.event));
+        const starts = layout.edges.filter((e) => e.step === s && e.event === first).flatMap((e) => e.points.map((p) => p[0]));
+        const left = Math.max(f.x, (starts.length > 0 ? Math.min(...starts) : f.x) - SEQ_LOOK.followLead);
+        prev = [f.w <= vw ? f.x + f.w / 2 : left + vw / 2, f.h <= below ? f.y + f.h / 2 : f.y - SEQ_LOOK.followLead / 2 + below / 2];
+      }
+      return [clampX(prev[0]), clampY(prev[1])] as [number, number];
+    }
     prev = f ? [f.x + f.w / 2, f.y + f.h / 2] : prev;
     const at: [number, number] = [clampX(prev[0]), clampY(prev[1])];
     // 動く物を全部囲んだ所が窓より大きいと、その端に在る番号の丸が窓から外れる。その段だけ丸の近くへ寄せ直す (#3046)。
     // 窓が見せ始める所 `top` より上の丸 (列の図の見出しの横の丸) へは窓が届かないので寄せ直さない (#3365)
     const b = layout.badges.find((x) => x.step === s);
     if (
+      (layout.kind as string) === "sequence" ||
       !b ||
       onStrip(layout, b) ||
       b.y < top ||
@@ -950,6 +1098,21 @@ export function paletteOf(options: RenderOptions, theme: Theme): Palette {
   );
   if (errors.length > 0) throw new Error(words.cannotDraw(errors.join(" / ")));
   return { ...palette, [theme]: { ...palette[theme], ...options.colors } };
+}
+
+/**
+ * 寄って追う形の SVG を描く (Tracelyth #91)。`renderDiagram` が返した図の原本と並びと時刻の表を渡す。`palette` はパレットの名前かパレット。
+ * 再生の部品が狭い枠に置いた図をこの形で描くので、全体図の小窓と列の頭の留め方を画面を開かずに確かめるのに使う
+ */
+export function followSvg(
+  diagram: DiagramModel,
+  layout: Layout,
+  timeline: Timeline,
+  palette: string | Palette,
+  theme: Theme,
+  follow: FollowFrame,
+): string {
+  return drawSvg(diagram, layout, timeline, typeof palette === "string" ? resolvePalette(palette) : palette, theme, follow);
 }
 
 /** 原本の JSON から図を描く。原本が形に合わない時は、誤りの場所を添えて断る。 */

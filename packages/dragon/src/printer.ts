@@ -198,12 +198,13 @@ function sameJson(a: unknown, b: unknown): boolean {
 
 /** 描く処理の形の図を、`omit` の物を省いて記法に書く */
 function printModel(diagram: DiagramModel, omit: Omissions): string {
+  // パイプ図の置き方の行 (`layout <形>`、Tracelyth #165) は、図の種類の行の次の行に書く
   const blocks = [
     // 量の図の見た目 (#3560) は図の種類の行の属性なので、見た目のブロックでなくここで書く
     `${omit.title ? diagram.kind : `${diagram.kind} ${name(diagram.title)}`}${attrs([
       ["shape", diagram.chart?.shape],
       ["view", diagram.view],
-    ])}`,
+    ])}${diagram.layout !== undefined ? `\nlayout ${diagram.layout}` : ""}`,
     // 図の頭に書いた、使う人が足すブロックの定義は、図の種類の行の直ぐ後ろに書く (#3399)
     ...(diagram.define ? [printBlocks(diagram.define)] : []),
     ...(diagram.try ? [tryParts(diagram.try.parts)] : []),

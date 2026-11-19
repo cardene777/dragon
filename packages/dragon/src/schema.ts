@@ -78,8 +78,15 @@ export interface Box {
 /** 見せ方。`fixed` は全体を止めて中だけ動かし、`follow` は寄って動かし全体図で今どこかを示す。 */
 export type ViewMode = "fixed" | "follow";
 
+/**
+ * パイプ図の置き方の名前 (Tracelyth #165、#166、#168)。`auto` は形を機械に任せる名前で、`top` と `bottom` と箱の並びから点数の低い組を選ぶ。
+ * `ledger` (帳簿型) と `mesh` (網型) と `bus` (母線型) は、槽をトークンごとの行に並べる形
+ */
+export type PipeLayoutName = "top" | "bottom" | "ledger" | "mesh" | "bus" | "auto";
+
 export type DiagramEvent =
-  | { type: "edge"; from: string; to: string; label?: string; carry: Carry; labelSide?: LabelSide; at?: number; into?: number; block?: string }
+  /** `op` は線を起こした、ステップの記録の何番目の操作か (Tracelyth #93) */
+  | { type: "edge"; from: string; to: string; label?: string; carry: Carry; labelSide?: LabelSide; at?: number; into?: number; block?: string; op?: number }
   | { type: "action"; box: string; label: string }
   | { type: "swap"; box: string; text: string; color?: Color }
   | { type: "strip"; field: string; value?: string; tag?: string }
@@ -308,6 +315,8 @@ export interface Diagram {
   kind: DiagramKind;
   title: string;
   view?: ViewMode;
+  /** パイプ図の置き方 (Tracelyth #165)。パイプ図だけが持てる */
+  layout?: PipeLayoutName;
   /** 図の頭に書いた、使う人が足すブロックの定義 (#3399) */
   define?: UserBlocks;
   /** 量の図 (#3560) の見た目と項目。量の図だけが書き、ブロックの宣言の欄 (`blocks`) を使わない */
@@ -326,6 +335,8 @@ export interface DiagramModel {
   kind: DiagramKind;
   title: string;
   view?: ViewMode;
+  /** パイプ図の置き方 (Tracelyth #165)。パイプ図だけが持てる */
+  layout?: PipeLayoutName;
   /** 図の頭に書いた、使う人が足すブロックの定義 (#3399) */
   define?: UserBlocks;
   regions?: Region[];
