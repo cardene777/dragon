@@ -1587,14 +1587,15 @@ describe("同梱した字を読まない頁の字 (#3847)", () => {
     const readmeJa = repoText("packages/dragon/README.ja.md");
     const content = repoText("apps/playground-spa/src/docs/content.ts");
     const setup = repoText("plugins/dragon/skills/dragon/references/setup.md");
-    expect(readme, "README.md が字の幅の違いを書かない").toContain("a few pixels wider");
+    expect(readme, "packages/dragon/README.md が字の幅の違いを書かない").toContain("a few pixels wider");
     expect(setup, "setup.md が字の幅の違いを書かない").toContain("a few pixels wider");
     expect(content, "使い方の頁の英語が字の幅の違いを書かない").toContain("a few pixels wider");
-    expect(readmeJa, "README.ja.md が字の幅の違いを書かない").toContain("数px広くなることがある");
+    expect(readmeJa, "packages/dragon/README.ja.md が字の幅の違いを書かない").toContain("数px広くなることがある");
     expect(content, "使い方の頁の日本語が字の幅の違いを書かない").toContain("数px広くなることがある");
+    // 札の名前は読む README の path で書く。file の名前だけを書くと、根の README を読む検査と数えられる (#3885)
     for (const [where, body] of [
-      ["README.md", readme],
-      ["README.ja.md", readmeJa],
+      ["packages/dragon/README.md", readme],
+      ["packages/dragon/README.ja.md", readmeJa],
       ["使い方の頁", content],
     ] as const) {
       expect(body, `${where} が字がはみ出すと書いたまま`).not.toContain("drawn in the device's fonts and text can overflow");
