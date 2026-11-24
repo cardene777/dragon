@@ -2,6 +2,7 @@
  * 列の図の描く部品の組 (#3248、#3656)。並べ方は図の種類の置き場 (`kinds/lineup/layout.ts`、#3348)、列とチップと封と札と見た目の規則は `render/lineup.ts` が持つ (#3239)。
  * 見た目の規則は列の図の SVG にだけ書き、ほかの図の SVG と最初に読む script に入れない (#3351)
  */
+import { drawGauges, GAUGE_CSS } from "../blocks/gauge/draw";
 import { drawLineup } from "../render/lineup";
 import { layoutLineup, type LineupLayout } from "./lineup/layout";
 import type { KindParts } from "./parts";
@@ -15,7 +16,9 @@ export const parts: KindParts<LineupLayout> = {
     return {
       base: `${follow ? "" : lineup.heading}${lineup.lanes}`,
       node: lineup.chips,
-      css: lineup.css,
+      // 量の目盛り (#3880) は帯とチップの上の層に描く
+      top: drawGauges(layout.gauges, diagram, ctx),
+      css: `${lineup.css}${layout.gauges ? GAUGE_CSS : ""}`,
       attrs: ` data-lineup-arrangement="${layout.arrangement}"`,
     };
   },

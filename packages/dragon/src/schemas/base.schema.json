@@ -787,6 +787,32 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "flow",
+              "lineup"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "blocks": {
+            "properties": {
+              "gauge": {
+                "$ref": "#/definitions/absent"
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "definitions": {

@@ -56,6 +56,7 @@ Before the first `step` line, declare the diagram kind and title, regions, boxes
 | Box | `box <id> as <name> [note: <caption>]`. Without `as <name>`, the id is the name | `box OnRamp [note: checks and sends]` |
 | Choice | `choice <id> as <question>`. A diamond with the question inside, and each line out of it carries the answer as its label. Only in a flow diagram | `choice ok as Filled in?` |
 | Strip | `strip <title>: <field>, <field>`. In a time diagram, `[meter: <ratio>]` after a field name makes that field a meter | `strip Message: ID, receiver, state` |
+| Gauge | `gauge <id> as <name> [on: <box>, limit: <number>, unit: <unit>, over: <text>]`. Only in flow and lineup diagrams. It puts a bar just below the `on` box ([Gauges](#gauges)) | `gauge budget as Daily budget [on: vi, limit: 100, unit: USDC]` |
 | Branch | `branch <branch> [note: <note>]`. Only in a git graph. Bands are stacked from the top in the order declared | `branch feature [note: Work branch]` |
 | Scale | `scale <unit> <length> <count> [from: <first number>]`. Write the length as a number and a unit (`ms`, `s`, `min`, `h`, `d`); that many ticks are spaced evenly along the axis. Only in a time diagram | `scale slot 12s 64` |
 | Period | `period <name> <ticks> [from: <first number>]`. Puts a name and a number at each period boundary | `period epoch 32` |
@@ -76,6 +77,7 @@ Inside a step, indent these lines in the order things happen.
 | Action in a box | `act <id>: <action>` | `act OnRamp: check the contents` |
 | New caption under a box | `note <id>: <text>` | `note sourcePool: −100 USDC` |
 | Strip value | `set <field>: <value>` or `set <field> [tag: <tag>]` | `set state: SUCCESS` |
+| Gauge value | `set <gauge>: <total>`. Write the total of the step as a number of 0 or more | `set budget: 40` |
 | Commit | `commit <id> on <branch> [hash: <hash>, note: <note>]`. Add `copy <source>` for a replayed commit or `merge <branch>` for a merge commit. Only in a git graph | `commit M on main merge fix [hash: 7d3a5e2]` |
 | Cut a branch | `<branch> from <commit>`. HEAD moves to that branch | `feature from A` |
 | Move a ref | `<branch or HEAD> -> <commit>`. In a git graph it moves only the ref and makes no commit | `HEAD -> M` |
@@ -935,6 +937,10 @@ Inside the `[ ]` at the end of a line, list `<key>: <value>` pairs separated by 
 | Line | `carry` | What travels on the line. `coin` or `none`. Without it, an envelope travels |
 | Line and strip value | `tag` | The text of a tag that travels on the line, or a tag on a strip field |
 | Line | `side` | Which side of the line the label goes. `above` / `below` / `left` / `right`. Write it only when the automatic placement breaks |
+| Gauge | `on` | The id of the box that holds the amount. The gauge sits just below it, and a gauge without it sits in a band at the top |
+| Gauge | `limit` | The limit, a number above 0. A gauge without it draws no bar and shows only the value and the unit |
+| Gauge | `unit` | The unit shown after the value, as written |
+| Gauge | `over` | The text of the label below the gauge in a step over the limit. Without it, the label says over the limit |
 
 Wrap a value that contains `,` or `]` in `"`, and write `"` and `\` inside it as `\"` and `\\`.
 Lines starting with `//` and empty lines are not read.
@@ -960,6 +966,42 @@ box store as Warehouse [note: Keeps the goods and ships them]
 step Ask
   say The shop asks the warehouse to ship.
   shop -> store: ship
+```
+
+## Gauges
+
+Flow and lineup diagrams can show an amount with a limit as a bar and a text such as 40 / 100 USDC just below the box that holds it.
+Declare a gauge with `gauge <id> as <name> [on: <box>, limit: <number>, unit: <unit>]` before the first `step`, and write its value with `set <gauge>: <total>` in a step.
+The value is the total at that step. A step without it keeps the previous value, and a smaller value shrinks the bar.
+A step that changes the value shows the change, such as `+20` or `−20`, beside the bar.
+In a step over the limit, only the extra part grows in red from the dotted limit line, and the value turns red.
+A red label that says over the limit appears just below the gauge, and `[over: <text>]` changes its text.
+To show that something stopped, draw a box or a line for it in the diagram.
+A gauge without `on` sits in a band at the top, and gauges on the same box stack in the order they are declared.
+A gauge without `limit` draws no bar and shows only the value and the unit.
+These lines are refused with the line named: `on` with an undeclared box, `set` on an undeclared gauge, and `set` with a negative or non-number value.
+So are a gauge whose id is also a box or a strip field, and `gauge` inside a step.
+In a lineup, a gauge works in the board look and the stations look, and `gauge` in the layers or stairs look is refused.
+
+```dragon
+flow Stop at the daily budget
+
+box agent as AI agent
+box vi as Budget check
+box signer as Signer
+
+gauge budget as Daily budget [on: vi, limit: 100, unit: USDC, over: Stopped at the limit]
+
+step First payment
+  say The agent sends 60 USDC, so 60 of the budget is used.
+  agent -> vi: 60 USDC
+  set budget: 60
+  vi -> signer: to sign
+
+step Second payment
+  say Another 60 USDC makes 120, which is over the limit of 100.
+  agent -> vi: 60 USDC
+  set budget: 120
 ```
 
 ## Errors

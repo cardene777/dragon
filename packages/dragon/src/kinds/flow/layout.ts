@@ -10,6 +10,7 @@
  * 判断から同じ段に書いた 2 本の線は、先に書いた線が本筋を進み、後に書いた線の先の箱は本筋に無い箱と同じ所へ置く。段で辿り着くので点線の縁と薄い字にはしない (#3579)。
  */
 import { type MainWalk, walkLine } from "../../blocks/choice/block";
+import { gaugeStack, type GaugeStack, placeStack, roomUnder } from "../../blocks/gauge/place";
 import { FIGURE_TEXT } from "../../figure-text";
 import { type ColorKey, LOOK, TYPE } from "../../look/values";
 import type { Box, DiagramModel } from "../../schema";
@@ -48,6 +49,7 @@ import {
   type SceneBox,
   type SceneEdge,
   type SceneEnd,
+  type SceneGauge,
   type SceneLabel,
   type ScenePath,
   shapedSize,
@@ -93,6 +95,16 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
   const sideLines = [...notTaken, ...steps.map(({ edge }) => edge).filter((e) => !isEnd(e.to) && !main.includes(e.to))];
   /** 本筋に無い箱か */
   const aside = (id: string): boolean => !isEnd(id) && !main.includes(id);
+  // 量の目盛り (#3880)。箱を指す目盛りは箱の下に積み、箱を指さない目盛りは図の上の帯に積む。目盛りの無い図は今の形のまま並べる
+  const stacks = new Map(diagram.boxes.map((b) => [b.id, gaugeStack(diagram, b.id, lang)]));
+  const stackOf = (id: string): GaugeStack | undefined => stacks.get(id);
+  const under = (id: string): number => {
+    const stack = stackOf(id);
+    return stack ? roomUnder(stack) : 0;
+  };
+  const band = gaugeStack(diagram, undefined, lang);
+  /** 箱を並べ始める高さ。図の上の帯の目盛りの下 */
+  const contentTop = margin + (band.gauges.length > 0 ? band.h + LOOK.gauge.gap * 2 : 0);
 
   // 絵柄を持つ箱が 1 つでもある図は、名前を絵柄の下に下げてそろえる (`box/draw.ts` の `boxTextY`)。判断の問いは下げた分だけ中身の真ん中を上げ、ひし形の真ん中に置く
   const nameBase = all.boxes.some((b) => b.icon !== undefined) ? B.nameY : B.nameMid;
@@ -156,14 +168,22 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
   const cx = margin + leftRoom + mainW / 2;
   const startTo = lines.find((l) => l.from === "start")?.to;
   // 始まりの印から最初の箱へ下りる間を、最初の箱の上に空ける
-  let y = margin + (startTo !== undefined && (startTo === main[0] || !main.includes(startTo)) ? T.start + F.drop : 0);
+  let y = contentTop + (startTo !== undefined && (startTo === main[0] || !main.includes(startTo)) ? T.start + F.drop : 0);
   const boxes: SceneBox[] = [];
   for (const id of main) {
     boxes.push(boxOf(id, cx - fit(id).w / 2, y));
-    y += fit(id).h + F.gap;
+    y += fit(id).h + under(id) + F.gap;
   }
   const byId = new Map(boxes.map((b) => [b.id, b]));
-  const mainRight = Math.max(cx, ...boxes.map((b) => b.x + b.w));
+  /** 本筋の箱から真下の箱か終わりの印へ線が出るか。出る箱の目盛りは線の右に置く */
+  const downFrom = (id: string): boolean =>
+    lines.some((l) => l.from === id && ((index(l.to) >= 0 && index(l.to) === index(id) + 1) || (l.to === "finish" && lines.some((o) => o.from === id && aside(o.to) && all.boxes.some((b) => b.id === o.to)))));
+  /** 箱の下に積む目盛りの左の端 */
+  const gaugeLeft = (box: SceneBox, stack: GaugeStack): number => (!aside(box.id) && downFrom(box.id) ? box.cx + LOOK.gauge.side : box.cx - stack.w / 2);
+  const mainRight = Math.max(cx, ...boxes.map((b) => b.x + b.w), ...boxes.map((b) => {
+    const stack = stackOf(b.id);
+    return stack && stack.gauges.length > 0 ? gaugeLeft(b, stack) + stack.w : b.x + b.w;
+  }));
   const mainLeft = Math.min(cx, ...boxes.map((b) => b.x));
   const mainBottom = boxes.length > 0 ? Math.max(...boxes.map((b) => b.y + b.h)) : margin;
 
@@ -186,24 +206,30 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
   let left = mainRight + F.side;
   for (let c = 1; c <= columns; c++) {
     const inColumn = off.filter((id) => columnOf.get(id) === c);
-    const colW = Math.max(B.minW, ...inColumn.map((id) => fit(id).w));
+    // 箱の下の目盛りが隣の列へはみ出さないよう、列の幅は目盛りの幅も含める
+    const colW = Math.max(B.minW, ...inColumn.map((id) => fit(id).w), ...inColumn.map((id) => stackOf(id)?.w ?? 0));
     // 道を出す箱の真ん中の高さの平均に置きたい高さ。道を引かれない箱は本筋の下へ並べる
     const wanted = inColumn.map((id, k) => {
       const from = sourcesOf(id).flatMap((s) => byId.get(s) ?? []);
       return { id, k, cy: from.length > 0 ? from.reduce((sum, b) => sum + b.cy, 0) / from.length : Number.POSITIVE_INFINITY };
     });
     wanted.sort((a, b) => a.cy - b.cy || a.k - b.k);
-    let floor = margin;
+    let floor = contentTop;
     for (const { id, cy } of wanted) {
       const { h } = fit(id);
       const top = Math.max(Number.isFinite(cy) ? cy - h / 2 : mainBottom - h, floor);
       const placed = boxOf(id, left + (colW - fit(id).w) / 2, top);
       boxes.push(placed);
       byId.set(id, placed);
-      floor = top + h + F.stack;
+      floor = top + h + under(id) + F.stack;
     }
     left += colW + F.side;
   }
+  // 箱を指す目盛りは箱の下の端から間を空けて積む。図の上の帯の目盛りは、全体を寄せた後に図の左上に置く
+  const gauges: SceneGauge[] = boxes.flatMap((box) => {
+    const stack = stackOf(box.id);
+    return stack && stack.gauges.length > 0 ? placeStack(stack, gaugeLeft(box, stack), box.y + box.h + LOOK.gauge.gap, box.color, lang) : [];
+  });
 
   // 始まりの印は始まりから入る箱の上。本筋の途中の箱へ入る時は、その箱の左に置く
   const ends: SceneEnd[] = [];
@@ -333,7 +359,7 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
     labels.push(
       placeLabel(
         { step: e.step, event: e.event, text: source.label, points: e.points, color: nameColor(e), ...(side ? { side } : loop ? {} : { flip: true }), ...below },
-        { hard: boxes, soft: [...marks, ...labels], touch: badgeRects, lines: others(e.points) },
+        { hard: [...boxes, ...gauges], soft: [...marks, ...labels], touch: badgeRects, lines: others(e.points) },
       ),
     );
   }
@@ -343,19 +369,22 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
     const path = paths[i] as ScenePath;
     if (p.label === undefined || path.points.length === 0) return;
     const style = labelStyle(p.label);
-    const rect = placeLabel({ step: -1, event: i, text: p.label, points: path.points, color: "slate", flip: true }, { hard: boxes, soft: [...marks, ...labels, ...placed], touch: badgeRects, lines: others(path.points) });
+    const rect = placeLabel({ step: -1, event: i, text: p.label, points: path.points, color: "slate", flip: true }, { hard: [...boxes, ...gauges], soft: [...marks, ...labels, ...placed], touch: badgeRects, lines: others(path.points) });
     placed.push(rect);
     path.label = { x: rect.x, y: rect.y, w: rect.w, h: rect.h, text: labelText(p.label), family: style.family };
   });
 
   const layout: Layout = { kind: "flow", width: 0, height: 0, regions: [], boxes, lifelines: [], edges: sceneEdges, labels, actions: [], badges: [], paths, ends };
+  if (gauges.length > 0) layout.gauges = gauges;
   // 名前が左か上へ出たら、全体を右か下へ寄せる。始まりの印の左で待つ札と終わりの印の脇に留まる札も、図の中に収める
   const seatsBefore = carrierSeats(sceneEdges);
-  const lefts = [...boxes.map((b) => b.x), ...labels.map((l) => l.x), ...paths.flatMap((p) => [...p.points.map((q) => q[0]), ...(p.label ? [p.label.x] : [])]), ...sceneEdges.flatMap((e) => e.points.map((q) => q[0])), ...ends.map((e) => e.x - e.r), ...seatsBefore.map((r) => r.x)];
+  const lefts = [...boxes.map((b) => b.x), ...labels.map((l) => l.x), ...paths.flatMap((p) => [...p.points.map((q) => q[0]), ...(p.label ? [p.label.x] : [])]), ...sceneEdges.flatMap((e) => e.points.map((q) => q[0])), ...ends.map((e) => e.x - e.r), ...seatsBefore.map((r) => r.x), ...gauges.map((g) => g.x)];
   const tops = [...labels.map((l) => l.y), ...paths.flatMap((p) => (p.label ? [p.label.y] : [])), ...ends.map((e) => e.y - e.r), ...seatsBefore.map((r) => r.y)];
   const shift = Math.max(0, margin - Math.min(...lefts));
-  const drop = tops.length > 0 ? Math.max(0, margin - Math.min(...tops)) : 0;
+  const drop = tops.length > 0 ? Math.max(0, contentTop - Math.min(...tops)) : 0;
   if (shift > 0 || drop > 0) shiftContent(layout, shift, drop);
+  if (band.gauges.length > 0) layout.gauges = [...placeStack(band, margin, margin, "blue", lang), ...gauges];
+  const placedGauges = layout.gauges ?? [];
   const endRight = (e: SceneEnd): number => e.x + (e.text === "" ? e.r : T.text + textWidth(e.text, TYPE.regionNote));
   const seats = carrierSeats(sceneEdges);
   const rights = [
@@ -365,6 +394,7 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
     ...sceneEdges.flatMap((e) => e.points.map((p) => p[0])),
     ...paths.flatMap((p) => [...p.points.map((q) => q[0]), ...(p.label ? [p.label.x + p.label.w] : [])]),
     ...seats.map((r) => r.x + r.w),
+    ...placedGauges.map((g) => g.x + g.w),
   ];
   const bottoms = [
     ...boxes.map((b) => b.y + b.h),
@@ -373,6 +403,7 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
     ...sceneEdges.flatMap((e) => e.points.map((p) => p[1])),
     ...paths.flatMap((p) => [...p.points.map((q) => q[1]), ...(p.label ? [p.label.y + p.label.h] : [])]),
     ...seats.map((r) => r.y + r.h),
+    ...placedGauges.map((g) => g.y + g.h),
   ];
   const width = Math.max(Math.max(...rights) + margin, stripNeed(diagram) + margin * 2);
   const bottom = Math.max(...bottoms);
@@ -393,7 +424,7 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
       if (!line) return cornerBadge(step.events, s, layout);
       return { step: s, x: line.point[0], y: line.point[1], color: nameColor(line.edge) };
     }),
-    badgeBlocked(layout, endParts),
+    badgeBlocked(layout, [...endParts, ...placedGauges]),
     (before, after) => lineOf(before.step) !== undefined && lineOf(before.step) === lineOf(after.step),
   );
   return layout;

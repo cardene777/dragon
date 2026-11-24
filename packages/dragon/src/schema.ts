@@ -18,6 +18,7 @@ import type { ErrorObject } from "ajv";
 import type { GitBranch } from "./blocks/branch/block";
 import type { ChartItem } from "./blocks/chart-item/block";
 import type { ChartSet } from "./blocks/chart-set/block";
+import type { Gauge, GaugeSet } from "./blocks/gauge/block";
 import type { ChartShape, VennShape } from "./blocks/chart-shape/block";
 import type { Carry } from "./blocks/carry/block";
 import { type Color, COLORS } from "./blocks/color/block";
@@ -133,7 +134,8 @@ export type DiagramEvent =
   | ErCell
   | ErFormula
   | VennCount
-  | VennNone;
+  | VennNone
+  | GaugeSet;
 
 /**
  * 時間軸の図 (#3165) の印の色を変える出来事と範囲の括弧の出来事と、目盛りと区切りと印の列と節目の型は、
@@ -194,6 +196,9 @@ export interface LineupLook {
 
 /** 量の図 (#3560) の項目と見た目と、項目の値を変える出来事の型は、項目と見た目と値のブロックが持つ */
 export type { ChartItem, ChartSet, ChartShape, VennShape };
+
+/** 量の目盛り (#3880) の宣言と、段の中の量を書く出来事の型は、目盛りのブロックが持つ */
+export type { Gauge, GaugeSet };
 
 /** 量の図の種類の欄 (#3560)。見た目と、宣言した順の項目 */
 export interface ChartSpec {
@@ -372,6 +377,8 @@ export interface DiagramBlocks {
   table?: ErTable[];
   /** 集合の重なりの図 (#3620) の集まり。宣言した順に円を置く */
   circle?: VennSet[];
+  /** 量の目盛り (#3880)。宣言した順に、箱の下か図の上の帯に積む */
+  gauge?: Gauge[];
 }
 
 /**
@@ -435,6 +442,8 @@ export interface DiagramModel {
   regions?: Region[];
   boxes: Box[];
   strip?: Strip;
+  /** 量の目盛り (#3880)。版1の原本に無かった欄なので、版2の原本の `gauge` をそのまま持つ */
+  gauges?: Gauge[];
   steps: Step[];
   /** 時系列図の生存線の並びと、見た目 (#3720)。見た目は版2の原本の根の `sequence` の欄から移す */
   sequence?: { lifelines: string[]; shape?: SequenceShape };

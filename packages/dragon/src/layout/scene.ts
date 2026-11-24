@@ -192,6 +192,26 @@ export interface Layout {
   side?: SceneSide;
   /** 箱の説明を押すと出る札で見せる図 (#3877) の、札を持つ箱の印と札の中身。札で見せない図と、`note` を持つ箱の無い図は持たない */
   noteCards?: SceneNote[];
+  /** 量の目盛り (#3880)。箱の下か図の上の帯に置いた目盛りで、目盛りを宣言しない図は持たない */
+  gauges?: SceneGauge[];
+}
+
+/**
+ * 並べた量の目盛り 1 つ (#3880)。四角は名前の行から上限を超えた札までを囲み、`on` は量を持つ箱 (図の上の帯の目盛りは持たない)。
+ * `bar` は棒の地で、上限を書いた目盛りだけが持ち、`limitX` は上限の点線の横の位置。`baseline` は名前と値の字の基準線。
+ * `over` は上限を超えた段の札の字、`caption` は上限の点線の下の字、`color` は棒を塗る色の役
+ */
+export interface SceneGauge extends Rect {
+  id: string;
+  name: string;
+  on?: string;
+  unit?: string;
+  limit?: number;
+  over: string;
+  caption: string;
+  color: ColorKey;
+  baseline: number;
+  bar?: Rect & { limitX: number };
 }
 
 /** 札で見せる図の、札を持つ箱 1 つの印と札の中身 (#3877) */
@@ -1111,6 +1131,15 @@ export function shiftContent(layout: Layout, dx: number, dy: number): void {
     if (layout.strip.trail) {
       layout.strip.trail.x += dx;
       layout.strip.trail.y += dy;
+    }
+  }
+  // 量の目盛り (#3880) は箱と一緒に動く
+  for (const gauge of layout.gauges ?? []) {
+    move(gauge);
+    gauge.baseline += dy;
+    if (gauge.bar) {
+      move(gauge.bar);
+      gauge.bar.limitX += dx;
     }
   }
 }

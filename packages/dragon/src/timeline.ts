@@ -249,7 +249,8 @@ function plan(step: DiagramModel["steps"][number], needle?: Needle, trip = false
     } else {
       const at = (arrived ?? cursor) + MOTION.change * changes++;
       out.events.push({ event: e, at });
-      out.busy = Math.max(out.busy, at);
+      // 量の目盛りの値 (#3880) は、棒が前の値の長さから動き終えるまで段を留める
+      out.busy = Math.max(out.busy, event.type === "gauge" ? at + MOTION.chart.move : at);
       settled = Math.max(settled, at);
     }
   });

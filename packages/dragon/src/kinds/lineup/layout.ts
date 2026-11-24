@@ -36,8 +36,9 @@ import { LINEUP_LOOK } from "../../look/lineup";
 import type { DiagramModel, DiagramEvent } from "../../schema";
 import { DEFAULT_LANG, LANE_MOST, type NotationLang } from "../../words";
 import { hasWide, textWidth } from "../../layout/measure";
-import { besideSameSpot, boxColors, type Layout, layoutStrip, type Point, type Rect, type SceneBadge, type SceneBox, stripNeed } from "../../layout/scene";
+import { besideSameSpot, boxColors, type Layout, layoutStrip, type Point, type Rect, type SceneBadge, type SceneBox, type SceneGauge, stripNeed } from "../../layout/scene";
 import { elapsedText, niceStep, TIME_UNITS, type TimeUnit, timeOf, UNIT_WORDS } from "../../blocks/ring/limits";
+import { GAUGE_TEXT_MIN, gaugeStack, placeStack } from "../../blocks/gauge/place";
 
 const L = LINEUP_LOOK;
 const Y = L.layers;
@@ -486,9 +487,12 @@ export function layoutLineup(diagram: DiagramModel, options: LineupOptions = {})
     return arrangeLayers(diagram, words, true, lang, stairs);
   }
   const look = shape === "stations" ? "stations" : "board";
-  const row = arrange(diagram, words, look, false);
-  if (width === undefined || (width / row.width) * TYPE.boxName.size >= READABLE_PX) return row;
-  return arrange(diagram, words, look, true);
+  const lang = options.lang ?? DEFAULT_LANG;
+  const row = arrange(diagram, words, look, false, lang);
+  // 量の目盛り (#3880) を置いた図は、目盛りの字も読める大きさに収まる時だけ横に並べる
+  const smallest = (diagram.gauges ?? []).length > 0 ? Math.min(TYPE.boxName.size, GAUGE_TEXT_MIN) : TYPE.boxName.size;
+  if (width === undefined || (width / row.width) * smallest >= READABLE_PX) return row;
+  return arrange(diagram, words, look, true, lang);
 }
 
 /** 段の中の出来事 `at` の時に選んでいる箱。それより前の最後の `pick` */
@@ -520,7 +524,7 @@ function valuesOf(diagram: DiagramModel): Map<string, (string | undefined)[]> {
  * ボードは帯を淡い色の縦の帯にして、見出しに名前と札の数を、2 行目に上限の目盛りと順番なしと値の札を置き、札を上から積む。
  * 流れの線は帯を 1 本の線の上の駅にして、駅の上に名前と札の数を、その下に順番なしと値の札を置き、札を駅の下に積む。上限を書いた駅は受け口を描く
  */
-function arrange(diagram: DiagramModel, words: FigureText, shape: "board" | "stations", stacked: boolean): LineupLayout {
+function arrange(diagram: DiagramModel, words: FigureText, shape: "board" | "stations", stacked: boolean, lang: NotationLang): LineupLayout {
   const B = L.board;
   const ST = L.stations;
   const N = B.narrow;
@@ -538,6 +542,18 @@ function arrange(diagram: DiagramModel, words: FigureText, shape: "board" | "sta
   const remarkSpecs = remarksOf(diagram, lines, pools, order, words);
   const walk = walkLineup(diagram, lines, order, (id) => itemOf.get(id)?.color !== undefined, pickedAtOf(diagram));
   const hasBack = walk.backs.length > 0;
+  // 量の目盛り (#3880)。箱を指す目盛りは帯の下に積み、箱を指さない目盛りは図の上の帯に積む。目盛りの無い図は今の形のまま並べる
+  const stacks = new Map(order.map((id) => [id, gaugeStack(diagram, id, lang)]));
+  const band = gaugeStack(diagram, undefined, lang);
+  const gaugeW = Math.max(0, ...[...stacks.values()].map((stack) => stack.w));
+  // 印を押す帯は印が帯の下の端からはみ出すので、目盛りをその下に置く
+  const stamped = new Set(diagram.steps.flatMap((step) => step.events.flatMap((e) => (e.type === "stamp" ? [e.box] : []))));
+  const gaugeGap = (id: string): number => (stamped.has(id) ? L.stamp.h - L.stamp.drop : 0) + LOOK.gauge.gap;
+  /** 帯の下に目盛りを積むのに要る高さ。目盛りを持たない帯は 0 */
+  const under = (id: string): number => {
+    const stack = stacks.get(id);
+    return stack && stack.gauges.length > 0 ? gaugeGap(id) + stack.h : 0;
+  };
   const card: CardGeo = stations
     ? stacked
       ? { ...ST.narrowCard, radius: ST.narrowCard.h / 2 }
@@ -594,6 +610,8 @@ function arrange(diagram: DiagramModel, words: FigureText, shape: "board" | "sta
   let laneW = Math.max(B.minW, cardNeed + B.padX * 2, ...order.map((l) => B.nameX + nameW(l) + B.dotX), ...order.map((l) => B.dotX * 2 + row2W(l, false)));
   const countBelow = !stacked && !stations && order.some((l) => B.nameX + nameW(l) + B.count.gap + countMost(l) + B.dotX > laneW);
   if (countBelow) laneW = Math.max(laneW, ...order.map((l) => B.dotX * 2 + row2W(l, true)));
+  // 帯の下の目盛りが帯の幅に収まるよう、どの帯も同じだけ広げる
+  laneW = Math.max(laneW, gaugeW);
 
   // 流れの線の駅の間と札の幅。駅の名前と札の数、順番なしと値の札、札のどれもが隣の駅に掛からない
   const stopCard = Math.max(ST.cardW, cardNeed);
@@ -602,7 +620,7 @@ function arrange(diagram: DiagramModel, words: FigureText, shape: "board" | "sta
     const parts = [...(pools.has(lane) ? [noOrderW] : []), ...(valuesIn(lane).length > 0 ? [valueMost(lane)] : [])];
     return parts.reduce((sum, w, k) => sum + w + (k > 0 ? ST.rowGap : 0), 0);
   };
-  const blockOf = (lane: string): number => Math.max(nameBlock(lane), row2Block(lane), stopCard);
+  const blockOf = (lane: string): number => Math.max(nameBlock(lane), row2Block(lane), stopCard, stacks.get(lane)?.w ?? 0);
   const stepX = Math.max(ST.step, ...order.map((l) => blockOf(l) + ST.laneGap));
   const first = order[0] ?? "";
   const last = order.at(-1) ?? "";
@@ -615,12 +633,14 @@ function arrange(diagram: DiagramModel, words: FigureText, shape: "board" | "sta
   const rolesW = roleDecl.length * Math.max(L.role.w, roleNeed) + Math.max(0, roleDecl.length - 1) * L.role.gap;
   const n = order.length;
   const rowSpan = stations ? before + (n - 1) * stepX + after : n * laneW + (n - 1) * B.gap;
-  const width = Math.max(stacked ? Math.max(N.width, roleNeed + margin * 2) : Math.max(rowSpan, rolesW) + margin * 2, stripNeed(diagram) + margin * 2);
+  const width = Math.max(stacked ? Math.max(N.width, roleNeed + margin * 2, gaugeW + margin * 2) : Math.max(rowSpan, rolesW) + margin * 2, stripNeed(diagram) + margin * 2, band.w + margin * 2);
   const inner = width - margin * 2;
 
   // 図の上の題。段の題と文は折った行の数が段で違うので、最も低い段に合わせて役の札を置く
   const H = L.headline;
-  const { heading, headlines, headBottom } = headOf(diagram, margin, inner);
+  // 図の上の帯の目盛りは図の題より上に置き、題と段の文をその下へ下げる
+  const headTop = margin + (band.gauges.length > 0 ? band.h + LOOK.gauge.gap * 2 : 0);
+  const { heading, headlines, headBottom } = headOf(diagram, margin, inner, headTop);
 
   // 役の札。横に並べた形は帯の並びの上の真ん中に、縦に組んだ形は図の幅を割って並べる
   const roleTop = headBottom + H.below;
@@ -766,7 +786,7 @@ function arrange(diagram: DiagramModel, words: FigureText, shape: "board" | "sta
       const track = { x: x + B.padX, y: y + head, w: w - B.padX * 2, h: rows * pitch - card.gap };
       laneOf(id, rect, title, track, extra);
       seatsOf.set(id, { x: track.x, y: track.y, cols: 2, w: cw });
-      y += rect.h + remarkRoom(id, w);
+      y += rect.h + under(id) + remarkRoom(id, w);
     });
   } else if (!stacked) {
     // 流れの線は帯を 1 本の横の線の上の駅にし、駅の上に名前と札の数を、その下に順番なしと値の札を置き、札を駅の下に積む
@@ -818,7 +838,7 @@ function arrange(diagram: DiagramModel, words: FigureText, shape: "board" | "sta
       const slots = limit === undefined ? [] : Array.from({ length: limit }, (_, j) => ({ x: x + (j % 2) * (cw + N.colGap), y: track.y + Math.floor(j / 2) * pitch, w: cw, h: card.h }));
       laneOf(id, rect, title, track, extra, slots);
       stops.push({ lane: id, cx: lineAt, cy: sy, r: ST.narrowR });
-      y += rect.h + remarkRoom(id, w);
+      y += rect.h + under(id) + remarkRoom(id, w);
     });
     const top = (stops[0]?.cy ?? laneTop) - ST.narrowTop - 2;
     const end = Math.max(...lanes.map(bottomOf)) + 4;
@@ -941,7 +961,7 @@ function arrange(diagram: DiagramModel, words: FigureText, shape: "board" | "sta
     const mine = remarkSpecs.filter((r) => r.lane === lane.id);
     const tops = new Map<number, number>();
     for (const spec of mine) {
-      const y = tops.get(spec.step) ?? bottomOf(lane) + L.remark.top;
+      const y = tops.get(spec.step) ?? bottomOf(lane) + under(lane.id) + L.remark.top;
       const textX = lane.x + L.remark.bar + L.remark.gap;
       const text = wrapped(spec.text, textX, y + L.remark.barH / 2 + TYPE.remark.size * 0.3, TYPE.remark, lane.w - L.remark.bar - L.remark.gap, L.remark.line);
       remarks.push({ step: spec.step, event: spec.event, lane: lane.id, ...(spec.color ? { color: spec.color } : {}), bar: { x: lane.x, y, w: L.remark.bar, h: L.remark.barH }, text });
@@ -1003,8 +1023,19 @@ function arrange(diagram: DiagramModel, words: FigureText, shape: "board" | "sta
     });
   }
 
+  // 帯の下と図の上の帯の目盛り。横に並べた帯は帯の真ん中に、積んだ帯は帯の左に揃える
+  const gauges: SceneGauge[] = [
+    ...placeStack(band, margin, margin, "blue", lang),
+    ...lanes.flatMap((lane) => {
+      const stack = stacks.get(lane.id);
+      if (!stack || stack.gauges.length === 0) return [];
+      const x = stacked ? lane.x : lane.x + (lane.w - stack.w) / 2;
+      return placeStack(stack, x, bottomOf(lane) + gaugeGap(lane.id), colors.get(lane.id) ?? "blue", lang);
+    }),
+  ];
+
   // 「この先」の帯。後の段の題を左から並べ、図の幅で折り返す
-  const above = Math.max(...lanes.map(bottomOf), ...remarks.map((r) => bottomOf(r.text)), ...stamps.map(bottomOf), ...(line ? [bottomOf(line)] : []));
+  const above = Math.max(...lanes.map(bottomOf), ...remarks.map((r) => bottomOf(r.text)), ...stamps.map(bottomOf), ...(line ? [bottomOf(line)] : []), ...gauges.map(bottomOf));
   const A = L.ahead;
   const { inset } = L.arrow;
   const aheadTop = above + A.top;
@@ -1096,6 +1127,7 @@ function arrange(diagram: DiagramModel, words: FigureText, shape: "board" | "sta
     ghosts,
     backs,
     ...(line ? { stations: { line, stops, runs } } : {}),
+    ...(gauges.length > 0 ? { gauges } : {}),
   };
   const strip = layoutStrip(diagram, margin, bottom + LOOK.gap, inner);
   layout.height = (strip ? strip.y + strip.h : bottom) + margin;
@@ -1118,12 +1150,12 @@ function arrange(diagram: DiagramModel, words: FigureText, shape: "board" | "sta
 }
 
 /** 図の上の題と、段ごとの題と文 (`say`)。`headBottom` は最も低い段の文の下の端 */
-function headOf(diagram: DiagramModel, margin: number, inner: number): { heading: LineupText; headlines: LineupHeadline[]; headBottom: number } {
+function headOf(diagram: DiagramModel, margin: number, inner: number, top = margin): { heading: LineupText; headlines: LineupHeadline[]; headBottom: number } {
   const H = L.headline;
-  const heading = single(diagram.title, margin, margin + H.titleY, TYPE.lineupTitle);
+  const heading = single(diagram.title, margin, top + H.titleY, TYPE.lineupTitle);
   const headlines: LineupHeadline[] = diagram.steps.map((step, s) => {
-    const title = wrapped(step.title, margin, margin + H.headY, TYPE.lineupHead, inner, H.headLine);
-    const last = title.lines.at(-1)?.baseline ?? margin + H.headY;
+    const title = wrapped(step.title, margin, top + H.headY, TYPE.lineupHead, inner, H.headLine);
+    const last = title.lines.at(-1)?.baseline ?? top + H.headY;
     const body = step.body ?? "";
     return { step: s, title, ...(body === "" ? {} : { say: wrapped(body, margin, last + H.sayY, TYPE.lineupSay, inner, H.sayLine) }) };
   });

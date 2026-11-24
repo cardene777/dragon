@@ -31,6 +31,9 @@ export interface FigureText {
   /** 札で見せる図 (#3877) の、印の付いた箱の読み上げの名前と、札の閉じるのアイコンの読み上げの名前 */
   openNote: (name: string) => string;
   closeNote: string;
+  /** 量の目盛り (#3880) の、上限の点線の下の字と、上限を超えた段に目盛りの下へ出す札の既定の字 */
+  gaugeLimit: string;
+  gaugeOver: string;
   /** 状態遷移図の脇道の囲みの名前と添え書き (#3163)。添え書きの 2 行目は脇道へ入れる状態の数を言う (#3171) */
   side: string;
   sideNote: string;
@@ -141,6 +144,8 @@ export const FIGURE_TEXT: Record<NotationLang, FigureText> = {
     steps: (title) => `${title}の段`,
     openNote: (name) => `${name}の説明を開く`,
     closeNote: "説明を閉じる",
+    gaugeLimit: "上限",
+    gaugeOver: "上限を超えた",
     side: "脇道",
     sideNote: "今回は通らない",
     sideFrom: (count) => `${count}つの状態から入れる`,
@@ -203,6 +208,8 @@ export const FIGURE_TEXT: Record<NotationLang, FigureText> = {
     steps: (title) => `Steps of ${title}`,
     openNote: (name) => `Open the note of ${name}`,
     closeNote: "Close the note",
+    gaugeLimit: "limit",
+    gaugeOver: "over the limit",
     side: "Side path",
     sideNote: "Not taken this time",
     sideFrom: (count) => `Enterable from ${count} ${count === 1 ? "state" : "states"}`,

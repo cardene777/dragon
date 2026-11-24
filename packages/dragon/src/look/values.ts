@@ -220,6 +220,12 @@ export const TYPE = {
   laneMark: text(10.5, 700),
   sealWord: text(11, 700),
   remark: text(11, 600),
+  /** 量の目盛り (#3880) の名前と、値と上限の字と、上限の点線の下の字と、増えた量の札と、上限を超えた段の札 */
+  gaugeName: text(11.5, 650),
+  gaugeValue: text(11.5, 700),
+  gaugeCaption: text(11, 500),
+  gaugeChip: text(11, 700),
+  gaugeOver: text(11, 700),
   aheadLabel: text(11, 600),
   aheadNo: text(10.5, 700, "mono"),
   aheadText: text(11.5, 600),
@@ -315,6 +321,37 @@ export const LOOK = {
     shadowY: 8,
     shadow: 24,
     shadowMix: 22,
+  },
+  /**
+   * 量の目盛り (#3880)。目盛りは箱の下の端から `gap` だけ下に置き、同じ箱の目盛りは `stack` の間を空けて縦に積む。
+   * 1 行目に名前と値の字を置き (基準線は目盛りの上の端から `baseline`)、`barTop` の所から高さ `bar` の棒を引く。
+   * 棒は幅 `w` 以上で、名前と値の字が `textGap` の間を空けて収まる幅まで広げ、上限の点線は棒の左から `limitAt` の割合の所に引く。
+   * 上限の点線は棒の上と下へ `tick` だけはみ出し、点線の下の字の基準線は棒の下の端から `caption`、字の分を含めた高さは `captionRoom`。
+   * 増えた量の札は棒の右へ `chip.gap` 空けた高さ `chip.h` の札で、上限を超えた札は点線の下の字の下へ `over.gap` 空けた高さ `over.h` の札。
+   * 棒を描かない目盛り (上限を書かない目盛り) は 1 行の字だけで、高さは `row`。
+   * 手順の図の本筋の箱から下へ線が出る時は、目盛りを線の右へ `side` 空けて置く。上限を超えた分は上限の `overMost` 倍の所で止める
+   */
+  gauge: {
+    gap: 8,
+    stack: 10,
+    baseline: 12,
+    barTop: 18,
+    bar: 10,
+    w: 180,
+    textGap: 12,
+    limitAt: 0.8,
+    overMost: 0.25,
+    tick: 3,
+    dash: 1.5,
+    caption: 13,
+    captionRoom: 17,
+    chip: { gap: 8, h: 18, padX: 7 },
+    over: { gap: 6, h: 20, padX: 9 },
+    row: 16,
+    side: 12,
+    fill: 14,
+    overFill: 12,
+    overEdge: 40,
   },
   region: {
     pad: 18,

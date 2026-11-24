@@ -36,6 +36,8 @@ export const HOMES = [
   ["hold", "pipe.holds"],
   ["table", "er.tables"],
   ["circle", "venn.sets"],
+  // 量の目盛り (#3880) は版1に無かった欄なので、描く処理の形の根の欄にそのまま置く
+  ["gauge", "gauges"],
 ] as const satisfies readonly (readonly [keyof DiagramBlocks, string])[];
 
 type Obj = Record<string, unknown>;
@@ -75,6 +77,7 @@ export function fromModel(model: DiagramModel, version: number): Diagram {
     if (!blank(model.flow?.choices)) blocks.choice = model.flow?.choices;
     if (model.strip !== undefined) blocks.strip = model.strip;
     if (!blank(model.flow?.paths)) blocks.path = model.flow?.paths;
+    if (!blank(model.gauges)) blocks.gauge = model.gauges;
   } else {
     for (const [field, home] of HOMES) {
       const [section, inner] = home.split(".");
@@ -146,6 +149,7 @@ export function toModel(diagram: Diagram): DiagramModel {
       ...(diagram.define !== undefined ? { define: diagram.define } : {}),
       boxes,
       ...(b.strip !== undefined ? { strip: b.strip } : {}),
+      ...(b.gauge !== undefined ? { gauges: b.gauge } : {}),
       steps: diagram.steps,
       flow: { choices: b.choice ?? [], paths: b.path ?? [] },
     };
@@ -162,6 +166,8 @@ export function toModel(diagram: Diagram): DiagramModel {
     ...(b.group !== undefined ? { regions: b.group } : {}),
     boxes,
     ...(b.strip !== undefined ? { strip: b.strip } : {}),
+    // 量の目盛り (#3880)。目盛りを置ける図の種類だけが持つ
+    ...(b.gauge !== undefined ? { gauges: b.gauge } : {}),
     steps: diagram.steps,
     // 時系列図の生存線は箱の並びから組み、見た目 (#3720) は原本の根の `sequence` の欄から移す
     ...(diagram.kind === "sequence" ? { sequence: { ...lifelinesOf(boxes), ...diagram.sequence } } : {}),

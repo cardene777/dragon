@@ -26,6 +26,7 @@ import type { ErTable } from "./table/block";
 import type { MatrixAxis, MatrixShape } from "./axis/block";
 import type { MatrixItem } from "./matrix-item/block";
 import type { VennSet } from "./circle/block";
+import type { Gauge } from "./gauge/block";
 import type { TryRun } from "../try-state";
 import type { SourceLine } from "../tokenize";
 
@@ -158,6 +159,11 @@ export interface FigureDraft {
    * 記法を読む処理は最初に読む script に入るので、ほかの図の種類の下ごしらえと違い、量の行き先の図を読む時だけ後から読む読み方が作る
    */
   sankey?: { flows: { from: string; to: string; amount: number; source: SourceLine; at: number }[] };
+  /**
+   * 量の目盛り (#3880) の宣言と、宣言を書いた行と、名札と `on` の値の位置。目盛りのブロックが `gauge` の行で積み、
+   * `on` の箱と中身の帯の欄の名前は全ての宣言を読んでから確かめる。段の中の `set` の行は、ここに積んだ目盛りの名札で読み分ける
+   */
+  gauges?: { gauge: Gauge; source: SourceLine; idAt: number; onAt?: number }[];
 }
 
 /** ブロックの読む処理が受ける、読んでいる記法の状態 */
