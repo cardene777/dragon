@@ -209,6 +209,14 @@ describe("関係する検査を選ぶ命令 (#3381)", () => {
     });
   });
 
+  it("related-root-readme-skips-package-readme-readers", () => {
+    // 根の README を変えた時は、根の README を読まない検査の file を選ばない (#3885)。
+    // embed-bar.test.ts は package の README (packages/dragon/README.md と packages/dragon/README.ja.md) を読み、根の README は読まない
+    const chosen = listRepo(["README.md"]);
+    expect(chosen.code, chosen.stderr).toBe(0);
+    expect(chosen.files, "根の README を変えた時に、根の README を読まない embed-bar.test.ts を選んだ").not.toContain("packages/dragon/test/embed-bar.test.ts");
+  });
+
   it("related-names-unmapped-material", () => {
     const listed = UNMAPPED.get();
     expect(listed.code, "表にも import にも当たらない file を受けて止まらなかった").toBe(1);
@@ -396,7 +404,7 @@ const SPLIT = ["related-follows-package-and-built-entries", "related-maps-materi
  * この repo を読んで選ぶ検査を確かめる件。件ごとに命令を子の process で起こすと、命令が repo の全ての file を読み直し、
  * 混んだ機械で 1 件の上限 (10 秒) を超えた (#3733)。file を読み込む時に 1 度だけ作った索引から選ぶ
  */
-const REPO_CASES = [...SPLIT, "related-runs-changed-test-file"];
+const REPO_CASES = [...SPLIT, "related-runs-changed-test-file", "related-root-readme-skips-package-readme-readers"];
 /** この repo を読む件ごとの、命令を起こした回数 */
 const started = new Map<string, number>();
 let commandsAtStart = 0;

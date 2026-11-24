@@ -58,6 +58,24 @@ const KINDS_HEADING: Record<Lang, { readme: string; guide: string }> = {
   ja: { readme: "描ける図", guide: "図の種類" },
 };
 
+/** 手引きの行の形の節の見出し (#3885) */
+const LINE_FORMS_HEADING: Record<Lang, string> = { en: "Line forms", ja: "行の形" };
+
+/** 手引きの dragon の囲みの中身。開いた印の行と閉じた印の行は含めない */
+const dragonFences = (text: string): { line: number; body: string }[] => {
+  const out: { line: number; body: string }[] = [];
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i]?.trim() !== "```dragon") continue;
+    const start = i;
+    let end = i + 1;
+    while (end < lines.length && lines[end]?.trim() !== "```") end++;
+    out.push({ line: start + 1, body: lines.slice(start + 1, end).join("\n").trim() });
+    i = end;
+  }
+  return out;
+};
+
 const kinds = (): string[] => Object.keys(KIND_FOLDERS).sort();
 
 /** README の冒頭 (最初の `## ` の見出しの前まで) */
@@ -258,6 +276,42 @@ describe("公開できる形の README (#3881)", () => {
         const body = section.split(new RegExp(`^### ${name}$`, "mu"))[1]?.split(/^### /mu)[0] ?? "";
         expect(body, `${GUIDES[lang]} に ${name} の節が無い`).not.toBe("");
         expect(body.includes(`\`${KIND_WORDS[kind]} `), `${GUIDES[lang]} の ${name} の節に \`${KIND_WORDS[kind]} …\` の書き方が無い`).toBe(true);
+      }
+    }
+  });
+
+  it("guide-figures-appear-once", () => {
+    // 記法の手引き 2 つは、同じ中身の dragon の囲みを 2 つ持たない (#3885)。
+    // 図の種類ごとの説明と図は図の種類の節の 1 か所に置き、行の形の節に同じ図を重ねない
+    for (const lang of ["en", "ja"] as const) {
+      const seen = new Map<string, number>();
+      const repeated: string[] = [];
+      for (const { line, body } of dragonFences(read(GUIDES[lang]))) {
+        const first = seen.get(body);
+        if (first === undefined) seen.set(body, line);
+        else repeated.push(`${line} 行目 (${first} 行目と同じ) ${body.split("\n")[0] ?? ""}`);
+      }
+      expect(seen.size, `${GUIDES[lang]} に dragon の囲みが無い`).toBeGreaterThan(0);
+      expect(repeated, `${GUIDES[lang]} の、前の囲みと同じ中身の dragon の囲み`).toEqual([]);
+    }
+  });
+
+  it("guide-line-forms-link-kind-sections", () => {
+    // 記法の手引き 2 つの行の形の節の表は、図の種類ごとに、図の種類の節のその種類の小節へ繋ぐ (#3885)
+    for (const lang of ["en", "ja"] as const) {
+      const guide = read(GUIDES[lang]);
+      const forms = sectionOf(guide, LINE_FORMS_HEADING[lang]);
+      expect(forms, `${GUIDES[lang]} に行の形の節 (## ${LINE_FORMS_HEADING[lang]}) が無い`).not.toBe("");
+      const tables = forms
+        .split("\n")
+        .filter((line) => line.startsWith("|"))
+        .join("\n");
+      const links = linkRefs(tables);
+      const subsections = [...sectionOf(guide, KINDS_HEADING[lang].guide).matchAll(/^### (.+)$/gmu)].map((m) => (m[1] ?? "").trim());
+      for (const kind of kinds()) {
+        const name = KIND_LABELS[lang][kind] ?? kind;
+        expect(subsections, `${GUIDES[lang]} の図の種類の節に ### ${name} の小節が無い`).toContain(name);
+        expect(links, `${GUIDES[lang]} の行の形の表が ${name} の小節 (#${anchorOf(name)}) へ繋がない`).toContain(`#${anchorOf(name)}`);
       }
     }
   });
