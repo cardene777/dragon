@@ -27,6 +27,10 @@
 配る先との整合、セキュリティ、戻す確かめ、配った後の確かめの命令は `scripts/release-checks.mjs` が持つ。
 npm へ出して見本帳を配った後は、配った後の関門 (`deployed.sh`) が `配った後の確かめ` を回す。
 
+課題の段11で受入条件を残した条件へ写した時 (`keep.sh`) は、`写した記録の検査`が`test-policy.test.ts`を回し、残した条件の行が今の検査の名前を名指すかを確かめる (#4090)。
+検査の全体の準備がbuildした`dist`を読むので、buildを先に回す。
+検査の名前を変えた課題が、別の課題が残した行の古い名前を直さないまま取り込まれ、配る前の関門で初めて落ちたため。
+
 検査の名前は、行の最後の ` > ` から時間の前までを読む。
 空白を含む名前も全体で読み、受入条件は二重引用符で囲んで名指す (#3254)。
 
@@ -37,6 +41,7 @@ npm へ出して見本帳を配った後は、配った後の関門 (`deployed.s
 | 落ちた行の形 | `^\s*×\s+\S+\s+>\s+(?:.*\s+>\s+)?(.+?)\s+\d+ms$` |
 | 一式の重さ | 軽い |
 | 届く検査 | 無し (本人が2026-11-21に外すと決めた。課題ごとの関門は記録したテスト命令だけを回す) |
+| 写した記録の検査 | `bash -c 'pnpm build:packages && pnpm exec vitest run packages/dragon/test/test-policy.test.ts --reporter=verbose'` |
 | 配る前のテスト | `bash -c 'pnpm build && pnpm typecheck && pnpm lint && pnpm exec vitest run packages/ --shard=1/3 --reporter=verbose --reporter=./scripts/near-limit-reporter.mjs && pnpm exec vitest run packages/ --shard=2/3 --reporter=verbose --reporter=./scripts/near-limit-reporter.mjs && pnpm exec vitest run packages/ --shard=3/3 --reporter=verbose --reporter=./scripts/near-limit-reporter.mjs && pnpm exec vitest run apps/ --reporter=verbose --reporter=./scripts/near-limit-reporter.mjs'` |
 | 配る前の動作 | `bash -c 'pnpm build:packages && pnpm --filter @cardenelabs/dragon check:pack'` |
 | 配る前のセキュリティ | `node scripts/release-checks.mjs security` |
