@@ -94,6 +94,8 @@ describe("頁に置いた図を決めた段で止めて置く (#3831)", () => {
     const framed: FramedBlock = (host, _source, _diagram, options) => {
       seen.push(options);
       host.textContent = "帯つきの図";
+      // 帯の描き手は、頁の明暗が替わった時に外す処理を返す (#4086)
+      return { destroy: () => undefined };
     };
     await drawPage(' data-header data-step="2"', framed);
     expect(seen.length, "data-header の塊を帯つきの図で描かない").toBe(1);

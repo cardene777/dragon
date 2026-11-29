@@ -404,6 +404,10 @@ The arrow keys move through the list, Enter opens the chosen row, and Escape or 
 When nothing matches, the list says so.
 On a phone a magnifier button right of the title opens the box under the title.
 A page with one topic and no terms has no header, so the search box sits at the top of the menu.
+The right end of the header (the top of the menu on a page without a header) holds a light and dark switch.
+The page opens light even when the computer shows dark, and the switch turns the page and its figures dark together, and light again on the next click.
+The browser keeps the choice, so guide pages from the same place open in it again.
+A page set to dark still prints light.
 The overview page shows the text before the first `##`, the overview, and the topics in order.
 The overview page has no menu on the left and centers the text.
 A topic page opens on a list of its questions and their one-sentence answers.
@@ -415,8 +419,9 @@ Changing pages does not reload the file.
 The menu on the left lists only the questions of the open topic, with the `####` headings of the open page under its row.
 A page without `####` headings lists its figure titles instead.
 Clicking a heading scrolls to it, and the menu marks the heading being read.
-The menu marks the open page with a gray background and bold text.
-It shows no numbers and no arrows to fold its lists.
+The menu marks the open page with a gray background and bold text, and shows no numbers.
+A page row that lists headings or figure titles has an arrow on its left, which points down for the open page and right for the others.
+Clicking the arrow folds or unfolds that list without leaving the page.
 At 860px wide or less, the menu folds into a menu button above the text, and picking a page closes it.
 A `###` title can end with `[menu: <short name>]`.
 The menu then shows the short name, and the section keeps the whole question as its title.
@@ -430,8 +435,9 @@ A `<details>` block with a `<summary>` line becomes a check question.
 Its answer stays hidden until the button is clicked, and a second click hides it again.
 Each check question has a ring on its left, and opening its answer fills the ring with a green check.
 The mark stays when the answer is hidden again.
-A question section with check questions has the same ring at the right end of its row in the topic's question list and in the menu.
+A question section with check questions has the same ring at the right end of its row in the topic's question list.
 The ring gets the check when every check question of the section has been opened.
+Its row in the menu has no mark until every check question of the section has been opened, and then gets a green check at its right end.
 The browser keeps the marks for that page, so they stay when the page is opened again.
 A `Clear marks` button under the question list removes every mark, and it shows only while there is a mark.
 A browser that cannot keep them still shows the marks until the page is closed, and the printed form shows no marks.

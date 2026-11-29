@@ -228,6 +228,7 @@ const searchState = (page: Page) =>
         : null,
       head: rect(head),
       title: rect(title),
+      theme: rect([...(head?.querySelectorAll(".pg-theme") ?? [])].find(vis)),
       opener: opener
         ? { shown: vis(opener), rect: rect(opener), label: opener.getAttribute("aria-label") }
         : null,
@@ -553,13 +554,18 @@ describe("説明の頁の検索の欄 (#3897)", () => {
       expect(s.box?.shown && s.box.inHead, `${name}の頁でヘッダーの欄が見える`).toBe(true);
       const box = s.box?.rect;
       const head = s.head;
+      const theme = s.theme;
+      // ヘッダーの右の端は明暗の切り替えが持ち、欄はそのすぐ左に在る (#4086)
       expect(
         box &&
           head &&
-          head.right - box.right <= 48 &&
+          theme &&
+          head.right - theme.right <= 48 &&
+          theme.left - box.right >= 0 &&
+          theme.left - box.right <= 16 &&
           box.top >= head.top &&
           box.bottom <= head.bottom,
-        `${name}の頁の欄はヘッダーの右の端に在る (欄 ${JSON.stringify(box)}、ヘッダー ${JSON.stringify(head)})`,
+        `${name}の頁の欄はヘッダーの右の端の明暗の切り替えのすぐ左に在る (欄 ${JSON.stringify(box)}、切り替え ${JSON.stringify(theme)}、ヘッダー ${JSON.stringify(head)})`,
       ).toBe(true);
     }
     expect(states.問い.box?.rect, "問いの頁の欄は全体像の頁と同じ所に在る").toEqual(

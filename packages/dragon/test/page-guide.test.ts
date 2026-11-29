@@ -2259,6 +2259,45 @@ const headState = (page: Page) =>
   });
 
 /**
+ * 左の目次の見えている頁の行ごとの開閉の矢印 (#4086)。行の名前、矢印 (`button.pg-menu-fold`) が見えるかと開いた印 (`aria-expanded`)、
+ * 矢印の絵の向き (右向きの絵を回した角度が80度より大きい時は`down`、10度より小さい時は`right`)、行の下に見えている見出しか図の題と、
+ * 見えている節とURLの`#`の後ろを読む
+ */
+const foldState = (page: Page) =>
+  page.evaluate(() => {
+    const sq = (text: string | null | undefined): string => (text ?? "").replace(/\s+/gu, " ").trim();
+    const vis = (el: Element | null): boolean => el !== null && (el as HTMLElement).checkVisibility();
+    const dec = (href: string): string => {
+      try {
+        return decodeURIComponent(href);
+      } catch {
+        return href;
+      }
+    };
+    const turn = (el: Element | null): string => {
+      if (!el) return "none";
+      const m = /matrix\(([^)]+)\)/u.exec(getComputedStyle(el).transform);
+      const [a = 1, b = 0] = m?.[1] ? m[1].split(",").map(Number) : [1, 0];
+      const deg = Math.abs((Math.atan2(b, a) * 180) / Math.PI);
+      return deg > 80 ? "down" : deg < 10 ? "right" : `${Math.round(deg)}deg`;
+    };
+    const rows = [...document.querySelectorAll<HTMLElement>("nav.pg-menu a.pg-menu-q")].filter(vis).map((a) => {
+      const li = a.closest("li");
+      const fold = li?.querySelector<HTMLElement>(".pg-menu-fold") ?? null;
+      const list = li?.querySelector("ol.pg-menu-figs") ?? null;
+      const shown = fold !== null && vis(fold);
+      return {
+        name: sq(a.textContent),
+        arrow: shown,
+        expanded: shown ? fold.getAttribute("aria-expanded") : null,
+        points: shown ? turn(fold.querySelector("svg")) : "none",
+        heads: list ? [...list.querySelectorAll("a")].filter(vis).map((x) => sq(x.textContent)) : [],
+      };
+    });
+    return { rows, hash: dec(location.hash), sections: [...document.querySelectorAll(".pg-sec")].filter(vis).map((s) => s.id) };
+  });
+
+/**
  * 見えている図の数と、図の再生の帯の段の数 (`01/02`、`[data-dragon="step-no"]`) のうち画面に見えている物の字 (#4024)。帯つきの図は帯の内側の影の根に描く。
  * `captions` は題と説明文を縦に積む狭い帯 (`.dg-say` が `grid`) ごとの、題と説明文の左端 (px、#4035)
  */
@@ -2350,7 +2389,24 @@ const HEADED = await atLoad("ヘッダーに章のタブを置いた説明の頁
         await page.emulateMedia({ media: "screen" });
         return shown;
       });
-      return { over, first, third, tabbed, wide, phone, printed };
+      const folds = await step("1つ目の問いの頁を開き直して目次の矢印を読み、開いている頁と2つ目の頁の矢印を押し、2つ目の章の問いの頁を開く", async () => {
+        await reopen(page, "何を止めるのか");
+        // 矢印は回る動きを持つので、開いた印と向きがそろうまで待つ
+        const settled = (s: Awaited<ReturnType<typeof foldState>>): boolean => s.rows.length > 0 && s.rows.every((r) => !r.arrow || r.points === (r.expanded === "true" ? "down" : "right"));
+        const opened = await readUntil(() => foldState(page), (s) => s.sections.join() === "何を止めるのか" && settled(s), WAIT);
+        const arrow = (name: string) => page.locator("nav.pg-menu li", { has: page.locator("a.pg-menu-q", { hasText: name }) }).first().locator(".pg-menu-fold").first();
+        if ((await arrow("止める物").count()) === 0) return { opened, closed: undefined, again: undefined, other: undefined, third: undefined };
+        await arrow("止める物").click({ timeout: WAIT });
+        const closed = await readUntil(() => foldState(page), (s) => s.rows[0]?.expanded === "false" && settled(s), WAIT);
+        await arrow("止める物").click({ timeout: WAIT });
+        const again = await readUntil(() => foldState(page), (s) => s.rows[0]?.expanded === "true" && settled(s), WAIT);
+        await arrow("確かめる順").click({ timeout: WAIT });
+        const other = await readUntil(() => foldState(page), (s) => s.rows[1]?.expanded === "true" && settled(s), WAIT);
+        await openPlace(page, "どこに残すのか");
+        const third = await readUntil(() => foldState(page), (s) => s.sections.join() === "どこに残すのか" && settled(s), WAIT);
+        return { opened, closed, again, other, third };
+      });
+      return { over, first, third, tabbed, wide, phone, printed, folds };
     },
     { width: 1200, height: 700 },
     writeDocsGuide,
@@ -2388,7 +2444,8 @@ const LONG_TABS = await atLoad("章の名前の長い説明の頁を幅900pxと�
  * ヘッダーの章のタブ (#4024)。
  *
  * 話題が2つ以上の説明の頁は、頁の上のヘッダーに題と全体像と章のタブを置き、開いている章のタブに印を付ける。
- * 左の目次は開いている章の頁と開いているページの見出しだけを並べ、開いている頁の行は灰色の地と太字で示す。番号と開閉の矢印は持たない。
+ * 左の目次は開いている章の頁と開いているページの見出しだけを並べ、開いている頁の行は灰色の地と太字で示す。番号は持たない。
+ * 見出しか図の題を並べる頁の行は左に開閉の矢印を持ち、開いている頁の矢印は下を向く。矢印を押すと頁を移らずに並びを開け閉めする (#4086)。
  * 全体像の頁は左の目次を出さず本文を中央に置き、題をヘッダーと重ねない。タブが題の横に入らない幅ではタブを題の下の段へ移し、スマホではタブの段を横に送る。
  */
 describe("ヘッダーの章のタブ (#4024)", () => {
@@ -2420,10 +2477,7 @@ describe("ヘッダーの章のタブ (#4024)", () => {
     ).toEqual({ hash: "#止める仕組み", map: true, sections: [], current: "止める仕組み" });
   });
 
-  it("guide-menu-lists-open-chapter-only", async () => {
-    const doc = await exportedGuide(writeDocsGuide());
-    if (!doc) return;
-    expect(doc.querySelectorAll(".pg-menu-fold").length, "左の目次の開け閉めの矢印 (.pg-menu-fold) の数").toBe(0);
+  it("guide-menu-lists-open-chapter-only", () => {
     const seen = HEADED.get();
     if (!seen) return;
     const first = seen.first.get();
@@ -2448,6 +2502,32 @@ describe("ヘッダーの章のタブ (#4024)", () => {
     expect(blueish(open?.color ?? ""), `開いている頁の行の字の色 (${open?.color}) が青い`).toBe(false);
     expect(open?.background, "開いている頁の行に地の色が無い").not.toBe("rgba(0, 0, 0, 0)");
     expect({ shadow: open?.shadow, line: open?.line }, "開いている頁の行の左の線 (影と左の縁)").toEqual({ shadow: "none", line: "0px none" });
+  });
+
+  it("guide-menu-fold-arrows-show-open-page", () => {
+    const seen = HEADED.get();
+    if (!seen) return;
+    const { opened, third } = seen.folds.get();
+    expect(opened.rows, "1つ目の問いの頁を開いた時の、左の目次の頁の行ごとの矢印と開いた印と向きと、見えている見出しか図の題").toEqual([
+      { name: "止める物", arrow: true, expanded: "true", points: "down", heads: DOCS_HEADS.first },
+      { name: "確かめる順", arrow: true, expanded: "false", points: "right", heads: [] },
+    ]);
+    expect(third?.rows, "2つ目の章の問いの頁を開いた時の、左の目次の頁の行").toEqual([{ name: "残す場所", arrow: true, expanded: "true", points: "down", heads: DOCS_HEADS.third }]);
+  });
+
+  it("guide-menu-fold-arrow-toggles-headings", () => {
+    const seen = HEADED.get();
+    if (!seen) return;
+    const { closed, again, other } = seen.folds.get();
+    const shut = (name: string) => ({ name, arrow: true, expanded: "false", points: "right", heads: [] });
+    const firstOpen = { name: "止める物", arrow: true, expanded: "true", points: "down", heads: DOCS_HEADS.first };
+    expect(closed, "開いている頁の矢印を押した後の目次の行と、見えている節とURLの#の後ろ").toEqual({ rows: [shut("止める物"), shut("確かめる順")], hash: "#何を止めるのか", sections: ["何を止めるのか"] });
+    expect(again?.rows, "同じ矢印をもう一度押した後の目次の行").toEqual([firstOpen, shut("確かめる順")]);
+    expect(other, "2つ目の頁の矢印を押した後の目次の行と、見えている節とURLの#の後ろ").toEqual({
+      rows: [firstOpen, { name: "確かめる順", arrow: true, expanded: "true", points: "down", heads: ["照らす順"] }],
+      hash: "#何を止めるのか",
+      sections: ["何を止めるのか"],
+    });
   });
 
   it("guide-shows-no-numbers", async () => {

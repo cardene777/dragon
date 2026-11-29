@@ -46,6 +46,11 @@ export interface PageWords {
   clearChecks: string;
   /** 2つの言葉を持つ頁の、言葉を替える釦と一覧の読み上げの名前 (#3899) */
   language: string;
+  /** 説明の頁の明暗の切り替えの名前。ライトの頁で押すとダークにし、ダークの頁で押すとライトにする (#4086) */
+  toDark: string;
+  toLight: string;
+  /** 説明の頁の左の目次で、頁の見出しか図の題の並びを開け閉めする矢印の読み上げの名前 (#4086) */
+  headsOf: (name: string) => string;
 }
 
 export interface PageMessages {
@@ -132,6 +137,9 @@ export const WORDS: Readonly<Record<PageLang, PageWords>> = {
     searchNone: "「{}」を含む問いと用語はありません",
     clearChecks: "印を消す",
     language: "言葉",
+    toDark: "ダークにする",
+    toLight: "ライトにする",
+    headsOf: (name) => `${name}の見出し`,
   },
   en: {
     overview: "Overview",
@@ -153,6 +161,9 @@ export const WORDS: Readonly<Record<PageLang, PageWords>> = {
     searchNone: 'No questions or terms contain "{}"',
     clearChecks: "Clear marks",
     language: "Language",
+    toDark: "Switch to dark",
+    toLight: "Switch to light",
+    headsOf: (name) => `Headings of ${name}`,
   },
 };
 

@@ -6,6 +6,16 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ## [Unreleased]
 
+### Added
+
+- Guide pages (`layout: guide`) have a light and dark switch at the right end of the header, or at the top of the menu on a page with one topic and no header. It turns the page and its figures dark together, the browser keeps the choice, and the page always prints light (#4086)
+- The menu of a guide page has fold arrows again on the page rows that list headings or figure titles. The arrow of the open page points down, and clicking an arrow folds or unfolds its list without leaving the page (#4086)
+
+### Changed
+
+- A guide page draws the page, its figures, and the topic map stills light even when the computer shows dark, so light and dark no longer mix on one page (#4086)
+- A question row in the menu of a guide page has no mark until every check question of its section is opened, and then shows a green check at its right end. The rings of the topic's question list stay as they were (#4086)
+
 ## [0.92.0] - 2026-11-29
 
 ### Added

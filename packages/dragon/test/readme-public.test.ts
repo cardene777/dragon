@@ -360,8 +360,9 @@ const changelogItems = (file: string): string[] =>
 describe("README の説明の頁の節がヘッダーのタブと開いている話題の目次と見出しの形を書く (#4044)", () => {
   it("readme-guide-names-no-old-form", () => {
     const old: Record<Lang, RegExp> = {
-      en: /\bnumbered\b|`?\b\d+-\d+\b`?|lists every (?:topic|question)|no tabs at the top|arrow before a topic|opens and closes the list/iu,
-      ja: /番号つき|`?\b\d+-\d+\b`?|全ての話題と問い|全ての話題を並べ|上のタブを持たず|矢印を押すと/u,
+      // 頁の行の開閉の矢印は #4086 で戻したので、矢印で並びを開け閉めする行は古い形に数えない
+      en: /\bnumbered\b|`?\b\d+-\d+\b`?|lists every (?:topic|question)|no tabs at the top|arrow before a topic/iu,
+      ja: /番号つき|`?\b\d+-\d+\b`?|全ての話題と問い|全ての話題を並べ|上のタブを持たず/u,
     };
     for (const readme of READMES.filter((r) => r.npm)) {
       const section = guidePageSection(readme);
@@ -370,7 +371,7 @@ describe("README の説明の頁の節がヘッダーのタブと開いている
         .split("\n")
         .filter((line) => old[readme.lang].test(line))
         .map((line) => `${readme.path}: ${line}`);
-      expect(stale, "節に番号が付く、頁が上のタブを持たない、目次が全ての話題と問いを並べる、矢印で並びを開け閉めすると読める行").toEqual([]);
+      expect(stale, "節に番号が付く、頁が上のタブを持たない、目次が全ての話題と問いを並べる、話題の前に矢印を置くと読める行").toEqual([]);
     }
   });
 
@@ -397,13 +398,36 @@ describe("README の説明の頁の節がヘッダーのタブと開いている
         "左の目次は開いている話題の問いだけを並べる": /menu on the left lists only the questions of the open topic/u,
         "開いている頁の #### の見出しを並べる": /`####` headings of the open page/u,
         "開いている頁を灰色の地と太字で示す": /open page[^\n]*gray background and bold/u,
-        "番号と開閉の矢印を出さない": /no numbers and no arrows/u,
+        "番号を出さない": /shows no numbers/u,
+        "見出しか図の題を並べる頁の行は左に開閉の矢印を持つ": /row that lists headings or figure titles has an arrow on its left/u,
+        "矢印を押すと頁を移らずに並びを開け閉めする": /arrow folds or unfolds that list without leaving the page/u,
       },
       ja: {
         "左の目次は開いている話題の問いだけを並べる": /左の目次は[^\n]*開いている話題の問いだけを並べ/u,
         "開いている頁の #### の見出しを並べる": /開いている頁[^\n]*`####`の見出し/u,
         "開いている頁を灰色の地と太字で示す": /開いている頁を灰色の地と太字で示/u,
-        "番号と開閉の矢印を出さない": /番号と[^\n]*矢印を出さない/u,
+        "番号を出さない": /番号を出さない/u,
+        "見出しか図の題を並べる頁の行は左に開閉の矢印を持つ": /見出しか図の題を並べる頁の行は左に矢印を持ち/u,
+        "矢印を押すと頁を移らずに並びを開け閉めする": /矢印を押すと、頁を移らずに[^\n]*開け閉めする/u,
+      },
+    });
+  });
+
+  it("readme-guide-describes-theme-switch", () => {
+    expectGuidePageDescribes("明暗の切り替えの形", {
+      en: {
+        "ヘッダーの右の端に明暗の切り替えを置く": /right end of the header[^\n]*holds a light and dark switch/u,
+        "ヘッダーを持たない頁は左の目次の頭に置く": /top of the menu on a page without a header/u,
+        "パソコンの表示がダークでもライトで開き、切り替えで頁と図がそろってダークになる": /opens light even when the computer shows dark[^\n]*turns the page and its figures dark together/u,
+        "ブラウザが選んだ明暗を覚える": /browser keeps the choice/u,
+        "ダークの頁もライトで刷る": /set to dark still prints light/u,
+      },
+      ja: {
+        "ヘッダーの右の端に明暗の切り替えを置く": /ヘッダーの右の端[^\n]*明暗の切り替えを置く/u,
+        "ヘッダーを持たない頁は左の目次の頭に置く": /ヘッダーを持たない頁は左の目次の頭/u,
+        "パソコンの表示がダークでもライトで開き、切り替えで頁と図がそろってダークになる": /パソコンの表示がダークでもライトで開き[^\n]*頁と図がそろってダークになり/u,
+        "ブラウザが選んだ明暗を覚える": /選んだ明暗はブラウザが覚え/u,
+        "ダークの頁もライトで刷る": /ダークを選んでいても[^\n]*ライトで刷る/u,
       },
     });
   });

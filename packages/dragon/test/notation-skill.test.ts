@@ -708,9 +708,23 @@ describe("説明の頁の手引きがヘッダーのタブと開いている話�
       "左の目次は開いている話題の問いだけを並べる": /menu on the left lists only the questions of the open topic/u,
       "開いている頁の #### の見出しを並べる": /`####` headings of the open page/u,
       "開いている頁を灰色の地と太字で示す": /open page[^\n]*gray background and bold/u,
-      "番号と開閉の矢印を出さない": /no numbers and no arrows/u,
+      "番号を出さない": /shows no numbers/u,
+      "見出しか図の題を並べる頁の行は左に開閉の矢印を持つ": /row that lists headings or figure titles has an arrow on its left/u,
+      "開いている頁の矢印は下を向き、押すと頁を移らずに並びを開け閉めする": /points down for the open page[^\n]*folds or unfolds the list without leaving the page/u,
     });
     expect(missing, "page.md が書かない左の目次の形").toEqual([]);
+  });
+
+  it("skill-page-describes-theme-switch", () => {
+    const missing = absent(read(PAGE), {
+      "ヘッダーの右の端に明暗の切り替えを置く": /header ends with a light and dark switch/u,
+      "話題が1つの頁は左の目次の頭に置く": /page with one topic puts it at the top of the menu/u,
+      "パソコンの表示がダークでもライトで開く": /opens light even when the computer shows dark/u,
+      "切り替えは頁と図をそろってダークにする": /switch turns the page and its figures dark together/u,
+      "ブラウザが選んだ明暗を覚える": /browser keeps the choice/u,
+      "ダークの頁もライトで刷る": /dark page still prints light/u,
+    });
+    expect(missing, "page.md が書かない明暗の切り替えの形").toEqual([]);
   });
 
   it("skill-page-describes-overview-and-phone", () => {
