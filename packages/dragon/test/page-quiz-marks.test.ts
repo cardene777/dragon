@@ -2,7 +2,8 @@
  * 説明の頁の確かめた問いの印 (#3898)。
  *
  * 説明の頁 (`layout: guide`) の確かめる問いは左に丸を持ち、答えを開くと緑の丸に白いチェックが入る。答えを閉じても印は残る。
- * 確かめる問いを持つ節は、話題の頭の問いの一覧の行と左の目次の問いの行の右の端に丸を持ち、節の全ての確かめる問いを開くとチェックが入る。
+ * 確かめる問いを持つ節は、話題の頭の問いの一覧の行の右の端に丸を持ち、節の全ての確かめる問いを開くとチェックが入る。
+ * 左の目次の問いの行は、節の全ての確かめる問いを開くまで印を持たず、全て開くと右の端に緑のチェックを持つ (#4086)。
  * 印は頁の置き場ごとに端末の頁の記録 (`localStorage`) に残し、開き直しても残る。印が付くと一覧の下の右に印を消す釦が出る。
  * 頁の記録を読み書きできない端末でも頁はそのまま読め、印刷の形では印と釦を出さない。
  *
@@ -141,7 +142,17 @@ const marks = (page: Page) =>
         bottom: Math.round(r.bottom),
       };
     };
+    // 目次の行の印の右の縁と行の右の縁の間 (px)。印を描かない行は持たない (#4086)
+    const menuEdge = Object.fromEntries(
+      [...document.querySelectorAll("nav.pg-menu a.pg-menu-q")]
+        .filter((a) => vis(a) && state(a, "::after") !== "none")
+        .map((a) => [
+          dec(a.getAttribute("href") ?? "").slice(1),
+          Math.round(Number.parseFloat(getComputedStyle(a, "::after").right)),
+        ]),
+    );
     return {
+      menuEdge,
       questions: [...document.querySelectorAll(".pg-q")].filter(vis).map((q) => ({
         text: sq(q.querySelector(".pg-q-text")?.textContent),
         mark: state(q, "::before"),
@@ -390,24 +401,41 @@ describe("説明の頁の確かめた問いの印 (#3898)", () => {
   it("quiz-mark-section-rows", () => {
     const seen = FLOW.get();
     if (!seen) return;
-    const before = seen.mapBefore.get();
     expect(
-      { map: before.map, menu: before.menu },
-      "開く前の一覧と目次。確かめる問いを持たない節は丸を持たない",
-    ).toEqual({
-      map: { 何を止めるのか: "ring", どの順で確かめるのか: "none" },
-      menu: { 何を止めるのか: "ring", どの順で確かめるのか: "none" },
+      seen.mapBefore.get().map,
+      "開く前の話題の頭の問いの一覧。確かめる問いを持たない節は丸を持たない",
+    ).toEqual({ 何を止めるのか: "ring", どの順で確かめるのか: "none" });
+    expect(seen.partial.get().map, "1つだけ開いた節の一覧").toEqual({
+      何を止めるのか: "ring",
+      どの順で確かめるのか: "none",
     });
-    const partial = seen.partial.get();
-    expect({ map: partial.map, menu: partial.menu }, "1つだけ開いた節の一覧と目次").toEqual({
-      map: { 何を止めるのか: "ring", どの順で確かめるのか: "none" },
-      menu: { 何を止めるのか: "ring", どの順で確かめるのか: "none" },
+    expect(seen.all.get().map, "全て開いた節の一覧").toEqual({
+      何を止めるのか: "check",
+      どの順で確かめるのか: "none",
+    });
+  });
+
+  // 目次の丸は何の印か読み取れなかったので、解き終えるまで印を出さず、解き終えた行にだけチェックを出す (#4086)
+  it("quiz-mark-menu-checks-only-when-done", () => {
+    const seen = FLOW.get();
+    if (!seen) return;
+    expect(
+      seen.mapBefore.get().menu,
+      "開く前の左の目次の問いの行の印。問いを全部解くまで印を持たない",
+    ).toEqual({ 何を止めるのか: "none", どの順で確かめるのか: "none" });
+    expect(seen.partial.get().menu, "確かめる問いを1つだけ開いた節の目次の行の印").toEqual({
+      何を止めるのか: "none",
+      どの順で確かめるのか: "none",
     });
     const all = seen.all.get();
-    expect({ map: all.map, menu: all.menu }, "全て開いた節の一覧と目次").toEqual({
-      map: { 何を止めるのか: "check", どの順で確かめるのか: "none" },
-      menu: { 何を止めるのか: "check", どの順で確かめるのか: "none" },
+    expect(all.menu, "確かめる問いを全て開いた節の目次の行の印").toEqual({
+      何を止めるのか: "check",
+      どの順で確かめるのか: "none",
     });
+    expect(
+      all.menuEdge["何を止めるのか"] ?? 99,
+      "目次の行の右の縁からチェックの右の縁までの間 (px)",
+    ).toBeLessThanOrEqual(16);
     expect(seen.menuAll.get().menu["何を止めるのか"], "問いの頁を開いている間の目次の印").toBe(
       "check",
     );
