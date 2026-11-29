@@ -6,6 +6,10 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- In the wide scenes look of a try diagram (`[shape: scenes]`), the name of an arrow going back to the left now sits above the arrow, like the name of an arrow going right. Below the arrow, it sat between two arrows next to the name of the next exchange, so it was easy to read which name belonged to which arrow the wrong way (#4092)
+
 ## [0.93.0] - 2026-11-29
 
 ### Added

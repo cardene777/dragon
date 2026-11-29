@@ -10,6 +10,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { chooseView, renderDiagram } from "../src/core";
+import { layoutScenes, type SceneRowPlaced } from "../src/kinds/try/layout";
+import type { Rect } from "../src/layout/scene";
+import { LOOK } from "../src/look/values";
+import type { DiagramModel } from "../src/schema";
 import { atLoad } from "./at-load";
 import { changelogEntry } from "./changelog-support";
 import { api } from "./diagram-support";
@@ -87,6 +91,36 @@ const PLAIN_SVG = await atLoad("見本の原本を今の見た目で SVG に書�
 );
 
 const firstLine = (text: string): string => text.split("\n")[0] ?? "";
+
+/** 矢印を持つやり取り。送り手と受け手が同じ注記は矢印を持たない */
+type ArrowRow = SceneRowPlaced & { arrow: NonNullable<SceneRowPlaced["arrow"]> };
+
+/** 見本の3つの場面を広い幅 (枠の幅 760) で並べた、場面ごとのやり取りと、そのうち矢印を持つやり取り */
+function wideScenes(): { scene: string; rows: SceneRowPlaced[]; arrows: ArrowRow[] }[] {
+  return SAMPLE_SCENES.map((scene) => {
+    const layout = layoutScenes(parsedTry(SAMPLE) as unknown as DiagramModel, {
+      scene,
+      rows: true,
+      width: 760,
+    });
+    expect(layout.scenes?.arrangement, `場面 ${scene} が枠の幅 760 で広い幅の形にならない`).toBe(
+      "wide",
+    );
+    const rows = layout.scenes?.rows ?? [];
+    return {
+      scene,
+      rows,
+      arrows: rows.filter((row): row is ArrowRow => !row.note && row.arrow !== undefined),
+    };
+  });
+}
+
+/** 矢印が左へ戻るか */
+const goesLeft = (row: ArrowRow): boolean => row.arrow.x1 < row.arrow.x0;
+
+/** 2つの四角が重なるか。辺が触れるだけは重ならないと数える */
+const overlaps = (a: Rect, b: Rect): boolean =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 describe("場面の見た目を選ぶ書き方 (#3873)", () => {
   it("try-scenes-shape-round-trip", () => {
@@ -305,6 +339,75 @@ describe("描いた形 (#3873)", () => {
       chooseView(rendered, 1).mode,
       "[shape: scenes] を書かない選べる図で、枠の幅 1 の見せ方が寄って追う形 (follow) でない",
     ).toBe("follow");
+  });
+
+  it("try-scenes-wide-left-name-above-arrow", () => {
+    // 左へ戻る矢印の名前を矢印の下に置くと、次の右へ向かう矢印の名前と矢印の間に並び、どちらの名前かを読み違える (#4092)
+    for (const { scene, arrows } of wideScenes()) {
+      const left = arrows.filter(goesLeft);
+      expect(left.length, `場面 ${scene} に左へ戻る矢印が無い`).toBeGreaterThan(0);
+      for (const row of left)
+        expect(
+          row.box.y + row.box.h,
+          `場面 ${scene} の左へ戻る矢印 ${row.id} の名前の札が、矢印の上に無い`,
+        ).toBeLessThan(row.arrow.y);
+    }
+  });
+
+  it("try-scenes-wide-right-name-above-arrow", () => {
+    for (const { scene, arrows } of wideScenes()) {
+      const right = arrows.filter((row) => !goesLeft(row));
+      expect(right.length, `場面 ${scene} に右へ向かう矢印が無い`).toBeGreaterThan(0);
+      for (const row of right)
+        expect(
+          row.box.y + row.box.h,
+          `場面 ${scene} の右へ向かう矢印 ${row.id} の名前の札が、矢印の上に無い`,
+        ).toBeLessThan(row.arrow.y);
+    }
+  });
+
+  it("try-scenes-wide-names-split-by-arrows", () => {
+    // 上下に隣り合う2つの名前の札の間に矢印が無いと、2つの名前がどちらの矢印の物かを読み違える (#4092)
+    for (const { scene, arrows } of wideScenes()) {
+      const names = [...arrows].sort((a, b) => a.box.y - b.box.y);
+      names.slice(1).forEach((lower, i) => {
+        const upper = names[i] as ArrowRow;
+        const between = arrows.filter(
+          (row) => row.arrow.y > upper.box.y + upper.box.h && row.arrow.y < lower.box.y,
+        );
+        expect(
+          between.length,
+          `場面 ${scene} の ${upper.id} と ${lower.id} の名前の札の間に矢印が無い`,
+        ).toBeGreaterThan(0);
+      });
+    }
+  });
+
+  it("try-scenes-wide-names-clear-arrows", () => {
+    const r = LOOK.badge.r;
+    for (const { scene, rows, arrows } of wideScenes()) {
+      for (const row of arrows)
+        for (const other of arrows) {
+          const line = {
+            x: Math.min(other.arrow.x0, other.arrow.x1),
+            y: other.arrow.y - 1,
+            w: Math.abs(other.arrow.x1 - other.arrow.x0),
+            h: 2,
+          };
+          expect(
+            overlaps(row.box, line),
+            `場面 ${scene} の ${row.id} の名前の札が ${other.id} の矢印に重なる`,
+          ).toBe(false);
+        }
+      for (const row of arrows)
+        for (const other of rows) {
+          const badge = { x: other.badge[0] - r, y: other.badge[1] - r, w: r * 2, h: r * 2 };
+          expect(
+            overlaps(row.box, badge),
+            `場面 ${scene} の ${row.id} の名前の札が ${other.id} の番号の丸に重なる`,
+          ).toBe(false);
+        }
+    }
   });
 
   it("try-scenes-export-draws-author-scene", () => {
