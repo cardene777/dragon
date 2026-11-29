@@ -6,6 +6,8 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ## [Unreleased]
 
+## [0.93.0] - 2026-11-29
+
 ### Added
 
 - Guide pages (`layout: guide`) have a light and dark switch at the right end of the header, or at the top of the menu on a page with one topic and no header. It turns the page and its figures dark together, the browser keeps the choice, and the page always prints light (#4086)
