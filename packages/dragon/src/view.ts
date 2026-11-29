@@ -8,6 +8,7 @@
  * 書き手が原本の `view` で決めた時は、字の大きさに関わらずそれに従う。
  * 寄って追う形にしない種類 (`FIXED_KINDS`) の図は、書き手が寄ると決めても止める (#3852)。
  * 場面を持つ図も、場面ごとの図を枠ごと並べて見せるので止める (#4018)。
+ * 場面を選ぶ見た目の選べる図 (`[shape: scenes]`、#3873) も、選んだ場面のやり取りだけを描いて寄って追わないので止める (#4083)。
  * 再生の部品と書き出しと全体図の検査は、どれもこの決まりを読む。
  */
 import { READABLE_PX, TYPE } from "./look/values";
@@ -22,11 +23,17 @@ import type { ViewMode } from "./schema";
 const FIXED_KINDS: readonly string[] = ["pipe", "judge"];
 
 /**
- * 枠の幅に依らず全体を止めて見せる図か。書き手が原本で止めると決めた図と、寄って追う形にしない種類の図と、場面を持つ図。
+ * 場面を選ぶ見た目の選べる図 (`[shape: scenes]`、#3873) か。並べ方が場面の図 (`scenes`) を持つ。
+ * 再生の部品は選んだ場面のやり取りだけを書いた順に描き、狭い幅は札を縦に積む形に替えるので、寄って追う窓も全体図の部品も持たない (#4083)
+ */
+const picksScenes = (layout: Rendered["layout"]): boolean => layout.kind === "try" && "scenes" in layout && layout.scenes !== undefined;
+
+/**
+ * 枠の幅に依らず全体を止めて見せる図か。書き手が原本で止めると決めた図と、寄って追う形にしない種類の図と、場面を持つ図と、場面を選ぶ見た目の選べる図。
  * 場面を持つ図は、再生の部品が場面ごとの図を枠ごと並べて寄って追わないので、書き出しも場面ごとの図を並べた止めた形で書く (#4018)
  */
 export function staysFixed(rendered: Pick<Rendered, "layout" | "view" | "scenes">): boolean {
-  return rendered.view === "fixed" || FIXED_KINDS.includes(rendered.layout.kind) || (rendered.scenes?.length ?? 0) > 0;
+  return rendered.view === "fixed" || FIXED_KINDS.includes(rendered.layout.kind) || (rendered.scenes?.length ?? 0) > 0 || picksScenes(rendered.layout);
 }
 
 export function chooseView(rendered: Pick<Rendered, "layout" | "view" | "scenes">, frameWidth: number, frameHeight?: number): { mode: ViewMode; textPx: number } {

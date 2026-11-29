@@ -98,6 +98,7 @@ export {
   type TryLine,
   type TryPart,
   type TryPress,
+  type TryShape,
   type TryVerdict,
   validateDiagram,
   validatorLoaded,
@@ -136,7 +137,9 @@ export type {
 export type { SceneGauge, Split } from "./blocks/gauge/layout";
 export type { TimeAxis, TimeBox, TimeColumn, TimeLayout, TimeMark, TimePeriodPlaced, TimePointPlaced, TimeRowPlaced, TimeSpanPlaced, TimeTaskPlaced, TimeTick, TimeWire, TimeZoom } from "./kinds/time/layout";
 export type { TreeLayout, TreeLink, TreePlaced, TreeRun } from "./kinds/tree/layout";
-export type { TryChainPlaced, TryLayout, TryLogPlaced, TryMoment, TryNetLink, TryNodePlaced, TryPartPlaced, TryQueuePlaced, TryRoutePlaced, TryTitle } from "./kinds/try/layout";
+export type { SceneLanePlaced, SceneRowPlaced, ScenesPlaced, SceneText, TryChainPlaced, TryLayout, TryLogPlaced, TryMoment, TryNetLink, TryNodePlaced, TryPartPlaced, TryQueuePlaced, TryRoutePlaced, TryTitle } from "./kinds/try/layout";
+// 場面を選ぶ見た目の答えの一文と理由 (#3873)。場面の図 (`ScenesPlaced`) の答えが持つ
+export type { SceneAnswer } from "./kinds/try/scenes";
 export type { TryBlock, TryRecord, TryState, TryTrip } from "./try-state";
 export type {
   PipeArgRow,
