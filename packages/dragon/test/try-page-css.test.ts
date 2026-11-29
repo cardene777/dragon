@@ -288,12 +288,12 @@ describe("頁の button と input の指定が試す図のボタンと欄に入�
       bare.buttons.find((button) => button.name === "send")?.height,
       "頁の CSS が無い時の送るボタンの高さ",
     ).toBe(touch);
+    // 入力の帯の4つの欄と、書き換えの帯の量の欄
+    expect(bare.fields.length, "入力の帯と書き換えの帯の欄が揃っていない").toBe(5);
     expect(
-      bare.fields
-        .filter((field) => ["sender", "to", "amount", "fee"].includes(field.name))
-        .map((field) => field.height),
-      "頁の CSS が無い時の入力の帯の欄の高さ",
-    ).toEqual([touch, touch, touch, touch]);
+      bare.fields.map((field) => field.height),
+      "頁の CSS が無い時の入力の帯と書き換えの帯の欄の高さ",
+    ).toEqual(bare.fields.map(() => touch));
   });
 
   it("try-controls-keep-focus-ring", () => {
