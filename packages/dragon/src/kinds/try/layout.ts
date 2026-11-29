@@ -1026,8 +1026,8 @@ function placeAnswer(answer: SceneAnswer, left: number, width: number, top: numb
 
 /**
  * 広い幅の場面の図 (#3873)。物を等しい列に左から並べ、列の真ん中に時系列図の箱を置いて点線の生存線を下ろす。
- * やり取りは書いた順に上から積み、番号の丸を送り手の生存線の脇に置く。名前の札は時系列図と同じく、右へ向かう矢印は矢印の上、
- * 左へ向かう矢印は矢印の下の真ん中に置く。注記は物の生存線の上に、番号の丸を左に入れた札を置く。
+ * やり取りは書いた順に上から積み、番号の丸を送り手の生存線の脇に置く。名前の札は時系列図の既定と同じく、
+ * 向きに関わらず矢印の上の真ん中に置く。左へ戻る矢印だけ下に置くと、次の右へ向かう矢印の名前と矢印の間に並び、どちらの名前かを読み違えるため (#4092)。注記は物の生存線の上に、番号の丸を左に入れた札を置く。
  * 名前は矢印の両端の内に入る幅で折り、図の左右の余白から出さない。枠の幅 `frame` を渡すと、列を枠の幅まで広げる
  */
 function wideScenes(read: Scenes, rows: readonly SceneRow[], colors: Map<string, ColorKey>, frame = 0): { lanes: SceneLanePlaced[]; rows: SceneRowPlaced[]; life: { y1: number; y2: number }; width: number } {
@@ -1072,18 +1072,17 @@ function wideScenes(read: Scenes, rows: readonly SceneRow[], colors: Map<string,
     const lines = wrap(text, style, Math.abs(x1 - x0) - (W.span + W.padX) * 2);
     const w = widest(lines) + W.padX * 2;
     const h = lines.length * W.line + W.padY * 2;
-    // 右へ向かう矢印は札の下に、左へ向かう矢印は札の上に引く。どちらも番号の丸と札の間を `lineGap` 空ける
-    const lineY = dir > 0 ? y + h + W.lineGap : y + r;
-    const top = dir > 0 ? y : lineY + W.lineGap;
-    const box = { x: clampTo((x0 + x1) / 2 - w / 2, M, width - M - w), y: top, w, h };
-    y = Math.max(lineY + r, top + h) + W.rowGap;
+    // 矢印は向きに関わらず札の下に引き、札との間を `lineGap` 空ける
+    const lineY = y + h + W.lineGap;
+    const box = { x: clampTo((x0 + x1) / 2 - w / 2, M, width - M - w), y, w, h };
+    y = lineY + r + W.rowGap;
     return {
       ...base,
       badge: [x0 + dir * (r + LOOK.badge.inset), lineY],
       box,
       lines: linesAt(lines, box.x + w / 2, box.y),
       arrow: { x0, x1: x1 - dir * LOOK.edge.inset, y: lineY },
-      bottom: Math.max(lineY + r, top + h),
+      bottom: lineY + r,
     };
   });
   const last = placed[placed.length - 1];
