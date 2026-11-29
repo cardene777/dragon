@@ -6,6 +6,10 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- The buttons and fields of a try diagram placed straight on a page no longer take the page's `button`, `input`, and `select` rules. A page rule such as a shadow, upper case letters, or wider letter spacing made the send, build, apply, and close buttons and the text and choice fields look different from the diagram and grow wider. They now drop every page rule first and then take dragon's own look, like the buttons of the player bar (#3965)
+
 ## [0.93.1] - 2026-11-29
 
 ### Fixed
