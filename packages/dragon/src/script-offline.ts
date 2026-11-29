@@ -27,9 +27,8 @@ import { NOTATION_WORDS } from "./words";
 const capture = offlineCapture(document.currentScript?.textContent ?? "");
 
 /** 帯の内側に図を描く処理。束ねてあるので、待たずに渡す */
-const framed: FramedBlock = (host, source, diagram, options) => {
+const framed: FramedBlock = (host, source, diagram, options) =>
   mountInFrame(host, source, diagram, options, mountDiagram, NOTATION_WORDS, capture, (shown, opts) => renderDiagram(shown, { ...opts, picture: true }));
-};
 
 registerPageIcons(document);
 drawPageBlocks(

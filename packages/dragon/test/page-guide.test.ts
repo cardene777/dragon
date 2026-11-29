@@ -2391,7 +2391,8 @@ const HEADED = await atLoad("ヘッダーに章のタブを置いた説明の頁
       });
       const folds = await step("1つ目の問いの頁を開き直して目次の矢印を読み、開いている頁と2つ目の頁の矢印を押し、2つ目の章の問いの頁を開く", async () => {
         await reopen(page, "何を止めるのか");
-        const settled = (s: Awaited<ReturnType<typeof foldState>>): boolean => s.rows.length > 0 && s.rows.every((r) => !r.points.endsWith("deg"));
+        // 矢印は回る動きを持つので、開いた印と向きがそろうまで待つ
+        const settled = (s: Awaited<ReturnType<typeof foldState>>): boolean => s.rows.length > 0 && s.rows.every((r) => !r.arrow || r.points === (r.expanded === "true" ? "down" : "right"));
         const opened = await readUntil(() => foldState(page), (s) => s.sections.join() === "何を止めるのか" && settled(s), WAIT);
         const arrow = (name: string) => page.locator("nav.pg-menu li", { has: page.locator("a.pg-menu-q", { hasText: name }) }).first().locator(".pg-menu-fold").first();
         if ((await arrow("止める物").count()) === 0) return { opened, closed: undefined, again: undefined, other: undefined, third: undefined };

@@ -26,6 +26,8 @@
  * `dragon embed` が収めた配管の図の並べ方 (`#dragon-layouts`、#3748) が在れば全ての塊に渡し、鍵が合う図は道を探さずに描く。
  * `drawn` を渡すと、全ての塊の図を描いた後に、描いた原本と設定を渡す。jsDelivr の入口はここで配管の図の箱を開いた形を先に組む (#3753)。
  *
+ * 再生の図は頁の根が`data-theme="dark"`を持つ時に暗い色で描き、根の`data-theme`が替わるとその明暗で描き直す (#4086)。止め絵は頁の明暗の規則を自分で持つ。
+ *
  * HTMLの形で書いた図 (`<dg-<種類>>`、#3908) も塊として読む。読む処理は後から読む塊 (`html-form/in-page.ts`) に置き、
  * HTMLの形の図を持つ頁だけが読む。読んだ原本を記法へ書き戻し、記法の塊と同じ道で描くので、同じ図が同じ再生の帯で動く。
  */
@@ -34,6 +36,7 @@ import type { StoredPipeLayout } from "./kinds/pipe/layout";
 import { parseNotation } from "./parser";
 import { printNotation } from "./printer";
 import { registerUserBlockReader, type UserBlocks, userBlockReader } from "./user-blocks";
+import type { Theme } from "./look/values";
 import { mountDiagram, type PlayerOptions } from "./player";
 import type { Diagram } from "./schema";
 import { FOCUS_ATTR, PALETTE_ATTR, STILL_ATTR, stillFigureHtml, stillPalette } from "./still-figure";
@@ -49,8 +52,8 @@ export interface HeaderSettings {
   look?: EmbedLook;
 }
 
-/** 属性 `data-header` を持つ塊の図を、`host` に置いた帯の内側に描く処理 (#3699、#3789)。描けない時は投げる */
-export type FramedBlock = (host: HTMLElement, source: string, diagram: Diagram, options: PlayerOptions & HeaderSettings) => void;
+/** 属性 `data-header` を持つ塊の図を、`host` に置いた帯の内側に描く処理 (#3699、#3789)。描けない時は投げる。返す物は帯と図を外す (#4086) */
+export type FramedBlock = (host: HTMLElement, source: string, diagram: Diagram, options: PlayerOptions & HeaderSettings) => { destroy(): void };
 
 /** 塊の図を描いた後に、描いた原本と設定を受け取る処理 (#3753) */
 export type DrawnBlock = (diagram: Diagram, options: PlayerOptions & { lang: NotationLang }) => void;
@@ -136,6 +139,47 @@ function storedLayouts(doc: Document): StoredPipeLayout[] | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** 頁の根の明暗 (#4086)。根が`data-theme="dark"`を持つ頁だけを暗い色で描き、ほかの頁は今までどおり明るい色で描く */
+const pageTheme = (doc: Document): Theme => (doc.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+
+/** 描いた再生の図 (帯つきの図も含む) と、その明暗で描き直す処理 (#4086)。`drawn`は今描いている図を外す */
+interface ThemedFigure {
+  host: HTMLElement;
+  theme: Theme;
+  draw: (theme: Theme) => { destroy(): void };
+  drawn: { destroy(): void };
+}
+
+/** 頁ごとの描いた再生の図。言葉を替える頁 (#3899) は外した中身を後で戻すので、頁から外れた図も残す */
+const themed = new WeakMap<Document, ThemedFigure[]>();
+
+/** 頁に在る再生の図のうち、頁の今の明暗と違う明暗で描いた物を描き直す。頁から外れた図は、戻った後に描き直す */
+function syncThemes(doc: Document): void {
+  const theme = pageTheme(doc);
+  for (const figure of themed.get(doc) ?? []) {
+    if (figure.theme === theme || !figure.host.isConnected) continue;
+    figure.drawn.destroy();
+    figure.host.replaceChildren();
+    figure.drawn = figure.draw(theme);
+    figure.theme = theme;
+  }
+}
+
+/**
+ * 描いた再生の図を覚え、頁の根の`data-theme`が替わった時に描き直す (#4086)。説明の頁の明暗の切り替えと、印刷の間だけライトにする処理が根の値を替える。
+ * 見張りは頁ごとに1つだけ置く
+ */
+function followTheme(doc: Document, figure: ThemedFigure): void {
+  let list = themed.get(doc);
+  if (!list) {
+    list = [];
+    themed.set(doc, list);
+    const Observer = doc.defaultView?.MutationObserver;
+    if (Observer) new Observer(() => syncThemes(doc)).observe(doc.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  }
+  list.push(figure);
 }
 
 /** 頁の全ての塊に共通する物。頁を読み終えた時に 1 度だけ作る */
@@ -234,8 +278,13 @@ async function drawBlock(
   block.replaceWith(host);
   try {
     const options = { lang, ...(blocks ? { blocks } : {}), ...(layouts ? { layouts } : {}), ...(pausedAt !== undefined ? { pausedAt } : {}) };
-    if (mountFramed && header.ok) mountFramed(host, text, parsed.diagram, { ...options, ...header.settings });
-    else mountDiagram(host, parsed.diagram, options);
+    // 暗い頁でだけ明暗を渡し、明るい頁は今までどおり明暗を渡さずに描く (#4086)
+    const shown = (theme: Theme): PlayerOptions => (theme === "dark" ? { ...options, theme } : options);
+    const framed = mountFramed && header.ok ? mountFramed : undefined;
+    const settings = header.ok ? header.settings : {};
+    const draw = framed ? (theme: Theme) => framed(host, text, parsed.diagram, { ...shown(theme), ...settings }) : (theme: Theme) => mountDiagram(host, parsed.diagram, shown(theme));
+    const theme = pageTheme(doc);
+    followTheme(doc, { host, theme, draw, drawn: draw(theme) });
     drawnBlock?.(parsed.diagram, options);
   } catch (error) {
     host.replaceWith(errorBox(doc, [detail(error)]));
@@ -316,6 +365,8 @@ const pageBlocks = (doc: Document): Element[] => [
 export function drawPageBlocks(doc: Document, prepare: (source: string | object) => Promise<void>, framed?: () => Promise<FramedBlock>, drawnBlock?: DrawnBlock): void {
   const claimed = new WeakSet<Element>();
   const draw = (): void => {
+    // 言葉を替えて戻した中身の図は、外れていた間に替わった明暗で描き直す (#4086)
+    syncThemes(doc);
     const lang: NotationLang = doc.documentElement.lang.toLowerCase().startsWith("ja") ? "ja" : "en";
     const defined = pageDefinitions(doc, lang);
     // 誤りは塊ごとに誤りの文として出すので、まとめて待つ側では握らない
