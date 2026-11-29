@@ -17,7 +17,7 @@ Write the page in Markdown with `layout: guide` between `---` lines at the top.
 | `[menu: <short name>]` at the end of a `###` | The short name the menu shows for a long question |
 | `> <answer>` right after a `###` | The one-sentence answer, shown under the question |
 | A ```` ```dragon ```` fence | A figure. Write one sentence before it that says what to look at |
-| `<details>` with a `<summary>` | A check question whose answer opens on a click. Opening the answer puts a green check in the ring on its left, the section's row in the question list has a ring that gets the check, and its row in the menu gets a green check, once every check question of the section is opened, the browser keeps the marks for the page, and a `Clear marks` button under the question list removes them |
+| `<details>` with a `<summary>` | A check question whose answer opens on a click. Opening the answer puts a green check in the ring on its left, the section's rows in the question list and the menu get the check once every check question of the section is opened, the browser keeps the marks for the page, and a `Clear marks` button under the question list removes them |
 | `note: pop` at the top | Every box note becomes a card that opens on a click ([cheatsheet](cheatsheet.md)) |
 | An image line `![Terms]` that points at a terms file such as `glossary.md`, before the first `##` | A Terms topic at the end of the page from that file, where each `###` is a term with its meaning and a `>` example |
 
@@ -28,8 +28,7 @@ A page with two or more topics looks like this.
 - The header ends with a search box. Typing a word lists the questions whose title, menu name, or one-sentence answer holds it, grouped by topic, and the terms whose name or meaning holds it. Clicking a question opens its page, and clicking a term opens its card in the `Terms` topic. On a phone a magnifier button right of the title opens the box. A page with one topic and no terms puts the box at the top of the menu.
 - A topic's tab opens a page that lists its questions with their one-sentence answers.
 - The menu on the left lists only the questions of the open topic, with the `####` headings of the open page under its row. A page with no `####` headings lists its figure titles instead.
-- The menu marks the open page with a gray background and bold text, and shows no numbers. A page row that lists headings or figure titles has an arrow on its left that points down for the open page, and clicking it folds or unfolds the list without leaving the page.
-- The header ends with a light and dark switch (a page with one topic puts it at the top of the menu). The page opens light even when the computer shows dark, the switch turns the page and its figures dark together, the browser keeps the choice, and a dark page still prints light.
+- The menu marks the open page with a gray background and bold text. It shows no numbers and no arrows to fold its lists.
 - The overview page has no menu on the left and centers the text.
 - At 860px wide or less, the menu folds into a menu button above the text, and picking a page closes it.
 

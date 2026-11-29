@@ -95,7 +95,7 @@
 | 判定の表と手順の図の分かれ道を載せた同じmdを、Nodeの入口の`exportPage`と`dragon export`の命令で書き出すと、同じHTMLになる | `pnpm exec vitest run packages/dragon/test/page-export.test.ts --reporter=verbose` check `node-export-page-matches-command` passes | #4026 |
 | 話題を2つ以上持つ説明の頁は、頁の上のヘッダーに題と全体像と章のタブを並べ、開いているページの章のタブに印 (`aria-current`) が付く | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-head-tabs-mark-open-chapter` passes | #4024 |
 | ヘッダーの章のタブを押すと、その章の地図の頁が開き、URLの`#`の後ろがその章のidになる | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-head-tab-opens-chapter` passes | #4024 |
-| 左の目次は開いている章のページと開いているページの見出しだけを並べ、他の章のページを出さない (#4086で開閉の矢印を戻した) | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-menu-lists-open-chapter-only` passes | #4024 |
+| 左の目次は開いている章のページと開いているページの見出しだけを並べ、他の章のページと開閉の矢印 (`pg-menu-fold`) を出さない | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-menu-lists-open-chapter-only` passes | #4024 |
 | 開いているページの行は太字と灰色の地で示し、地と線に青を使わない | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-menu-marks-open-page-gray` passes | #4024 |
 | ページの題、章の地図の行、前と次のlinkに1-1のような番号を出さない | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-shows-no-numbers` passes | #4024 |
 | 幅1440pxで、目次のページの行と本文の段落は16px、目次の見出しの行は15pxで描かれる | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-menu-and-text-sizes` passes | #4024 #4029 |
@@ -144,7 +144,7 @@
 | 場面の図を印刷すると、場面ごとに全ての段の止め絵が段の順に並び、各絵の下に段の番号と`say`の文が出る | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts packages/dragon/test/player-print.test.ts packages/dragon/test/scenes.test.ts --reporter=verbose` check `scenes-print-stacks-every-step` passes | #4054 |
 | guideの頁の図の再生の帯に、`01/03`のような段の数を出さない | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts packages/dragon/test/player-print.test.ts packages/dragon/test/scenes.test.ts --reporter=verbose` check `guide-figure-hides-step-count` passes | #4054 |
 | 確かめる問いは左に灰色の空の丸を持ち、答えを開くとその丸が緑の丸に白いチェックへ変わる。答えを閉じても印は残る | `pnpm exec vitest run packages/dragon/test/page-quiz-marks.test.ts --reporter=verbose` check `quiz-mark-on-open` passes | #3898 |
-| 確かめる問いを持つ節は、話題の頭の問いの一覧の行の右の端に空の丸を持ち、節の全ての確かめる問いの答えを開くと丸にチェックが入る。一部だけ開いた節にはチェックが入らず、確かめる問いを持たない節の行は丸を持たない (#4086で左の目次の行の丸を外した) | `pnpm exec vitest run packages/dragon/test/page-quiz-marks.test.ts --reporter=verbose` check `quiz-mark-section-rows` passes | #3898 |
+| 確かめる問いを持つ節は、話題の頭の問いの一覧の行と左の目次の問いの行の右の端に空の丸を持ち、節の全ての確かめる問いの答えを開くと両方の丸にチェックが入る。一部だけ開いた節にはチェックが入らず、確かめる問いを持たない節の行は丸を持たない | `pnpm exec vitest run packages/dragon/test/page-quiz-marks.test.ts --reporter=verbose` check `quiz-mark-section-rows` passes | #3898 |
 | 同じ端末で頁を開き直しても、問いと一覧と目次の印が残り、答えは閉じたままで出る | `pnpm exec vitest run packages/dragon/test/page-quiz-marks.test.ts --reporter=verbose` check `quiz-mark-survives-reload` passes | #3898 |
 | 印が1つも無い時は印を消す釦を出さず、印が付くと話題の頭の問いの一覧の下の右に「印を消す」(英語の頁は`Clear marks`) の釦が出る。押すと頁の全ての印が消えて釦が隠れ、開き直しても印は戻らない | `pnpm exec vitest run packages/dragon/test/page-quiz-marks.test.ts --reporter=verbose` check `quiz-mark-clear-button` passes | #3898 |
 | 置き場の違う2つの説明の頁の印は混ざらない | `pnpm exec vitest run packages/dragon/test/page-quiz-marks.test.ts --reporter=verbose` check `quiz-mark-pages-kept-apart` passes | #3898 |

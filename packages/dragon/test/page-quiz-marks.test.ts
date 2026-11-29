@@ -478,10 +478,10 @@ describe("説明の頁の確かめた問いの印 (#3898)", () => {
         menu: cleared.menu["何を止めるのか"],
         clear: cleared.clear?.shown ?? false,
       },
-      "押した後の一覧と目次の印と釦。目次の行は解き終えるまで印を持たない (#4086)",
+      "押した後の一覧と目次の印と釦",
     ).toEqual({
       map: "ring",
-      menu: "none",
+      menu: "ring",
       clear: false,
     });
     expect(
