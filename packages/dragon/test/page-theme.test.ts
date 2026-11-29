@@ -153,7 +153,7 @@ function otherSwitchLabel(html: string | undefined): string | null {
 }
 
 /**
- * 頁の明暗の今の形。頁の地と字の明るさ (0から1)、見えている図ごとの種類 (止め絵は`still`、再生する図は`live`) と図の地 (`--bg`) と字 (`--ink`) の明るさ、
+ * 頁の明暗の今の形。頁の地と字の明るさ (0から1)、見えている図ごとの種類 (止め絵は`still`、再生する図は`live`) と図の地 (`--bg`) と字 (`--ink`) と帯の枠の地の明るさ、
  * 根の`data-theme`、見えている切り替えの釦の名前を読む。図の色は図の SVG に色の変数を塗った四角を一時に足して読む
  */
 const themeState = (page: Page) =>
@@ -174,16 +174,18 @@ const themeState = (page: Page) =>
         const svg = [
           ...(f.querySelector(".dragon-frame")?.shadowRoot ?? f).querySelectorAll("svg"),
         ].sort((a, b) => area(b) - area(a))[0];
-        if (!svg) return { kind: "none", bg: -1, ink: -1, raw: "" };
+        if (!svg) return { kind: "none", bg: -1, ink: -1, frame: null };
         const probe = document.createElementNS("http://www.w3.org/2000/svg", "rect");
         probe.setAttribute("style", "fill:var(--bg);stroke:var(--ink)");
         svg.appendChild(probe);
         const style = getComputedStyle(probe);
+        // 帯つきの図は、帯の枠の地の明るさも読む
+        const frame = f.querySelector<HTMLElement>(".dragon-frame");
         const out = {
           kind: f.classList.contains("dragon-still") ? "still" : "live",
           bg: lum(style.fill),
           ink: lum(style.stroke),
-          raw: `${style.fill} ${style.stroke}`,
+          frame: frame ? lum(getComputedStyle(frame).backgroundColor) : null,
         };
         probe.remove();
         return out;
@@ -208,13 +210,13 @@ const allLight = (s: Theme): boolean =>
   s.page.bg > 0.5 &&
   s.page.ink < 0.5 &&
   s.figures.length > 0 &&
-  s.figures.every((f) => f.bg > 0.5 && f.ink < 0.5);
+  s.figures.every((f) => f.bg > 0.5 && f.ink < 0.5 && (f.frame === null || f.frame > 0.5));
 /** 頁と図が全てダークか。地は暗く、字は明るい */
 const allDark = (s: Theme): boolean =>
   s.page.bg < 0.5 &&
   s.page.ink > 0.5 &&
   s.figures.length > 0 &&
-  s.figures.every((f) => f.bg < 0.5 && f.ink > 0.5);
+  s.figures.every((f) => f.bg < 0.5 && f.ink > 0.5 && (f.frame === null || f.frame < 0.5));
 
 /** 頁と図の明暗を、件で読む形に縮める。`light`、`dark`、混ざった時は`mixed` */
 const look = (s: Theme | undefined): string =>

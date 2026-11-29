@@ -137,12 +137,17 @@ export const cdnScript = (): string => {
   return `https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@${range}/dist/cdn/dragon.js`;
 };
 
-/** 頁の色の変数。dragon の図と同じ紙の明るい色味から引く */
-const COLORS = (() => {
-  const light = PALETTES.paper?.light ?? {};
+/** 頁の色の変数。dragon の図と同じ紙の色味の`theme`の色から引く。暗い色は説明の頁の明暗の切り替えが使う (#4086) */
+const colorVars = (theme: "light" | "dark"): string => {
+  const colors = PALETTES.paper?.[theme] ?? {};
   const keys = ["page", "bg", "surf", "sunk", "ink", "ink2", "mute", "hair", "line", ...COLOR_ORDER.flatMap((c) => [`c-${c}`, `t-${c}`])];
-  return keys.map((key) => `--pg-${key}:${light[key] ?? "inherit"}`).join(";");
-})();
+  return keys.map((key) => `--pg-${key}:${colors[key] ?? "inherit"}`).join(";");
+};
+const COLORS = colorVars("light");
+const COLORS_DARK = colorVars("dark");
+
+/** 説明の頁の読み手が選んだ明暗を端末の頁の記録 (`localStorage`) に残す鍵 (#4086)。同じ置き場の全ての説明の頁で同じ明暗にする */
+const THEME_KEY = "dragon-guide-theme";
 
 /** 段の色。dragon が区画に配る順に配る */
 const groupColor = (n: number): string => {
@@ -328,8 +333,17 @@ body{font-size:16px}
 .pg-menu-group .pg-menu-figs{margin:2px 0 6px;padding:0}
 .pg-menu-fig,.pg-menu-head{display:block;padding:5px 12px 5px 28px;border-radius:4px;font-size:15px;line-height:1.5;color:var(--pg-ink2);text-decoration:none}
 .pg-menu-fig[aria-current="true"],.pg-menu-head[aria-current="true"]{color:var(--pg-ink);font-weight:700}
+.pg-menu-qs>li{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:start}
+.pg-menu-qs>li>.pg-menu-figs{grid-column:2}
+.pg-menu-qs .pg-menu-fig,.pg-menu-qs .pg-menu-head{padding-left:16px}
+.pg-menu-fold,.pg-menu-gap{width:24px;height:24px;margin-top:8px}
+.pg-menu-fold{display:grid;place-items:center;padding:0;border:0;border-radius:4px;background:none;color:var(--pg-mute);cursor:pointer}
+.pg-menu-fold:hover{background:color-mix(in srgb,var(--pg-ink) 5%,transparent);color:var(--pg-ink)}
+.pg-menu-fold svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.pg-menu-fold[aria-expanded="true"] svg{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){.pg-menu-fold svg{transition:none}}
 .pg-menu-over:hover,.pg-menu-q:hover,.pg-menu-fig:hover,.pg-menu-head:hover{background:color-mix(in srgb,var(--pg-ink) 5%,transparent);color:var(--pg-ink)}
-.pg-menu a:focus-visible,.pg-menu-toggle:focus-visible,.pg-route a:focus-visible,.pg-term:focus-visible,.pg-q-btn:focus-visible,.pg-tc-x:focus-visible{outline:2px solid var(--pg-t-blue);outline-offset:2px}
+.pg-menu a:focus-visible,.pg-menu-toggle:focus-visible,.pg-menu-fold:focus-visible,.pg-theme:focus-visible,.pg-route a:focus-visible,.pg-term:focus-visible,.pg-q-btn:focus-visible,.pg-tc-x:focus-visible{outline:2px solid var(--pg-t-blue);outline-offset:2px}
 .pg-main{min-width:0;padding:14px 0 0}
 .pg-topic{margin:0 0 36px;scroll-margin-top:12px}
 .pg-topic-title{font-size:25px;line-height:1.35;margin:0 0 20px;padding:0 0 10px;color:var(--pg-ink);border-bottom:2px solid var(--pg-ink)}
@@ -363,7 +377,7 @@ body{font-size:16px}
 .pg-map-list a[data-quiz]{position:relative;padding-right:52px}
 .pg-map-list a[data-quiz]::after{content:"";position:absolute;right:16px;top:50%;width:22px;height:22px;margin-top:-11px;box-sizing:border-box;border:2px solid var(--pg-line);border-radius:50%}
 .pg-menu a.pg-menu-q[data-quiz]{position:relative;padding-right:38px}
-.pg-menu a.pg-menu-q[data-quiz]::after{content:"";position:absolute;right:10px;top:50%;width:18px;height:18px;margin-top:-9px;box-sizing:border-box;border:2px solid var(--pg-line);border-radius:50%}
+.pg-menu a.pg-menu-q[data-done]::after{content:"";position:absolute;right:10px;top:50%;width:18px;height:18px;margin-top:-9px;box-sizing:border-box;border:2px solid var(--pg-line);border-radius:50%}
 .pg-map-list a[data-done]::after,.pg-menu a.pg-menu-q[data-done]::after{border-color:var(--pg-t-green);background:var(--pg-t-green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/62% no-repeat}
 .pg-checks-clear{display:flex;justify-content:flex-end;margin:10px 0 0}
 .pg-checks-clear button{font:inherit;font-size:13px;line-height:1.6;border:1px solid var(--pg-hair);background:var(--pg-surf);color:var(--pg-ink2);border-radius:999px;padding:4px 14px;cursor:pointer}
@@ -450,13 +464,24 @@ body:has(.pg-split){background:var(--pg-surf)}
 .pg-head .pg-head-tabs{order:3;flex-basis:calc(100% + 28px)}
 .pg-head .pg-sx-list{left:0;right:0;width:auto;max-width:none;top:calc(100% - 4px)}
 }
+@media screen{:root[data-theme="dark"]{color-scheme:dark;${COLORS_DARK};--dragon-frame-background:var(--pg-bg);--dragon-frame-border:1px solid var(--pg-hair);--dragon-header-surface:var(--pg-sunk);--dragon-header-background:var(--pg-surf);--dragon-header-foreground:var(--pg-ink);--dragon-header-muted:var(--pg-mute);--dragon-header-border:var(--pg-line);--dragon-header-accent:var(--pg-t-green);--dragon-header-hover:color-mix(in srgb,var(--pg-ink) 8%,transparent)}}
+.pg-theme{display:grid;place-items:center;flex:none;align-self:center;width:40px;height:40px;box-sizing:border-box;margin:0 0 0 -36px;padding:0;border:1px solid var(--pg-line);border-radius:8px;background:var(--pg-bg);color:var(--pg-ink2);cursor:pointer}
+.pg-theme:hover{color:var(--pg-ink)}
+.pg-theme svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pg-theme .pg-theme-sun,:root[data-theme="dark"] .pg-theme .pg-theme-moon{display:none}
+:root[data-theme="dark"] .pg-theme .pg-theme-sun{display:block}
+@media (min-width:861px){.pg-head[data-wrap] .pg-theme{order:1}}
+@media (max-width:860px){.pg-head .pg-theme{order:1}}
+.pg-menu-top{display:flex;align-items:center;gap:8px;margin:0 0 16px}
+.pg-menu-top .pg-sx{flex:1 1 auto;width:auto;min-width:0;margin:0}
+.pg-menu-top .pg-theme{margin:0}
 @media (max-width:760px){.pg-guide .pg-top h1{font-size:25px}.pg-topic-title{font-size:22px}.pg-sec-title{font-size:20px}}
 @media print{
 .pg-tcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin:10px 0}
 .pg-tc{display:block;position:static;width:auto!important;max-width:none;box-shadow:none;break-inside:avoid}
 .pg-tc-x,.pg-q-btn,.pg-pager,.pg-tabs{display:none}
 .pg-q-a[hidden]{display:block!important}
-.pg-menu,.pg-menu-toggle,.pg-head,.pg-sx,.pg-sx-open{display:none!important}
+.pg-menu,.pg-menu-toggle,.pg-head,.pg-sx,.pg-sx-open,.pg-theme{display:none!important}
 .pg-q{padding-left:0}
 .pg-q::before,.pg-map-list a::after,.pg-menu a::after,.pg-checks-clear{display:none!important}
 .pg-has-menu{display:block}
@@ -479,8 +504,6 @@ const STYLE_LANG = `
 .pg-lang-list button{display:block;width:100%;margin:0;padding:9px 12px;border:0;border-radius:6px;background:none;font:inherit;font-size:15px;line-height:1.4;text-align:left;color:var(--pg-ink);cursor:pointer}
 .pg-lang-list button:hover{background:color-mix(in srgb,var(--pg-ink) 4%,transparent)}
 .pg-lang-list button[aria-checked="true"]{font-weight:700;background:color-mix(in srgb,var(--pg-ink) 6%,transparent)}
-.pg-menu-top{display:flex;align-items:center;gap:8px;margin:0 0 16px}
-.pg-menu-top .pg-sx{flex:1 1 auto;width:auto;min-width:0;margin:0}
 .pg-menu-top .pg-lang{margin-left:0}
 @media (min-width:861px){.pg-head[data-wrap] .pg-lang{order:1}}
 @media (max-width:860px){
@@ -513,7 +536,10 @@ const STYLE_LANG = `
  * 確かめる問いを持つ節の一覧と目次の行には`data-quiz`を付け、節の全ての問いに印が付くとその行にも印を付ける。印が1つでも在る時だけ印を消す釦を出し、押すと全ての印を消す。
  * 頁の記録を読み書きできない時は、印をその頁を開いている間だけ持つ。
  * `S`は見張りの設定 (`{signal}`) で、2つの言葉を持つ頁 (#3899) は言葉を替えるたびに前の見張りを外して回し直す。回し直す時は、前の回が目次に付けた印と開いた札と探す一覧を外してから始める。
- * 確かめる問いが`data-key`を持つ時は、それを覚える名前にする
+ * 確かめる問いが`data-key`を持つ時は、それを覚える名前にする。
+ * 左の目次の矢印 (`pg-menu-fold`、#4086) を押すと、頁を移らずにその頁の見出しか図の題の並びを開け閉めする。頁を開くと、開いた頁の矢印を開き、ほかの矢印を閉じる。
+ * 明暗の切り替え (`pg-theme`、#4086) を押すと、根の`data-theme`をライトとダークで替え、選んだ明暗を端末の頁の記録に残し、釦の名前を替える先の名前にする。
+ * 印刷の前か印刷の形に切り替わった時は根をライトにし、印刷の後か画面の形に戻った時に選んでいた明暗へ戻す
  */
 const GUIDE_START = `(S)=>{
 const decode=(h)=>{try{return decodeURIComponent(h)}catch(e){return h}};
@@ -550,7 +576,7 @@ const showTab=()=>{const now=tabs.find((a)=>a.getAttribute("aria-current")==="tr
 const show=(topic,sec)=>{for(const h of heads)off(h,!!topic);off(main,!topic);for(const t of main.querySelectorAll(":scope>.pg-topic"))off(t,t!==topic);
 if(topic){const name=topic.querySelector(":scope>.pg-topic-title");if(name)off(name,!!sec);const map=topic.querySelector(":scope>.pg-topic-head");if(map)off(map,!!sec);for(const s of topic.querySelectorAll(":scope>.pg-sec"))off(s,s!==sec)}
 for(const g of groups)g.hidden=!topic||g.dataset.topic!==topic.id;wrap.toggleAttribute("data-bare",!groups.some((g)=>!g.hidden));
-for(const a of pages){const on=!!sec&&idOf(a)===sec.id;a.toggleAttribute("data-open",on);const list=a.nextElementSibling;if(list)list.hidden=!on}
+for(const a of pages){const on=!!sec&&idOf(a)===sec.id;a.toggleAttribute("data-open",on);const list=a.nextElementSibling;if(list)list.hidden=!on;const f=a.previousElementSibling;if(f&&f.matches(".pg-menu-fold"))f.setAttribute("aria-expanded",String(on))}
 const at=topic?topic.id:tabs[0]?idOf(tabs[0]):"";for(const a of tabs){if(idOf(a)===at)a.setAttribute("aria-current","true");else a.removeAttribute("aria-current")}showTab()};
 const spy=()=>{const line=(phone.matches&&toggle&&!wrap?toggle.offsetHeight+16:0)+(head?head.offsetHeight:0)+(wrap?120:80);const shown=links.map((a,i)=>[a,targets[i]]).filter(([,t])=>t&&!(wrap&&t.closest("[data-off]")));let now=shown.length>0?shown[0][0]:null;for(const [a,t] of shown)if(t.getBoundingClientRect().top<=line)now=a;
 if(wrap&&shown.length>0&&innerHeight+scrollY>=document.documentElement.scrollHeight-2)now=shown[shown.length-1][0];if(now===marked)return;if(marked)marked.removeAttribute("aria-current");marked=now;if(!now)return;now.setAttribute("aria-current","true");if(phone.matches)return;const m=menu.getBoundingClientRect();const r=now.getBoundingClientRect();if(r.top<m.top||r.bottom>m.bottom)menu.scrollTop+=r.top-m.top-m.height/3};
@@ -597,6 +623,16 @@ const rows=[...document.querySelectorAll(".pg-map-list a,.pg-menu a.pg-menu-q")]
 for(const sec of document.querySelectorAll(".pg-sec")){const qs=[...sec.querySelectorAll(".pg-q")];if(qs.length===0)continue;const done=qs.every((q)=>q.hasAttribute("data-done"));for(const a of rows)if(idOf(a)===sec.id){a.setAttribute("data-quiz","");a.toggleAttribute("data-done",done)}}
 for(const c of document.querySelectorAll(".pg-checks-clear"))c.hidden=checks.size===0};
 paintChecks();
+const rootEl=document.documentElement;
+const themeKey="${THEME_KEY}";
+const themeLabel=()=>{const dark=rootEl.getAttribute("data-theme")==="dark";for(const b of document.querySelectorAll(".pg-theme")){const name=dark?b.dataset.light:b.dataset.dark;b.setAttribute("aria-label",name);b.title=name}};
+const setTheme=(to)=>{rootEl.setAttribute("data-theme",to);themeLabel()};
+let paperFrom=null;
+const paper=(on)=>{if(on){if(paperFrom===null){paperFrom=rootEl.getAttribute("data-theme")||"light";if(paperFrom!=="light")setTheme("light")}return}if(paperFrom===null)return;const back=paperFrom;paperFrom=null;if(back!=="light")setTheme(back)};
+matchMedia("print").addEventListener("change",(event)=>paper(event.matches),S);
+addEventListener("beforeprint",()=>paper(true),S);
+addEventListener("afterprint",()=>paper(false),S);
+themeLabel();
 document.addEventListener("click",(event)=>{const t=event.target;
 if(sx){const pick=t.closest?.(".pg-sx-r");if(pick){sxShow(false);if(phone.matches&&!sxMenu)sxFold(true);if(idOf(pick)===decode(location.hash.slice(1))){event.preventDefault();go()}}
 else if(t.closest?.(".pg-sx-open")){sxFold(head.hasAttribute("data-search"));return}
@@ -605,6 +641,8 @@ const term=t.closest?.(".pg-term");if(term){open(term);return}
 if(opened&&(t.closest?.(".pg-tc-x")||!opened.card.contains(t)))close();
 const q=t.closest?.(".pg-q-btn");if(q){const a=document.getElementById(q.getAttribute("aria-controls"));const on=a.hidden;a.hidden=!on;q.setAttribute("aria-expanded",String(on));q.textContent=on?q.dataset.hide:q.dataset.show;const row=q.closest(".pg-q");if(on&&row){checks.add(quizKey(row));saveChecks();paintChecks()}return}
 if(t.closest?.(".pg-checks-clear button")){checks.clear();saveChecks();paintChecks();return}
+if(t.closest?.(".pg-theme")){const to=rootEl.getAttribute("data-theme")==="dark"?"light":"dark";setTheme(to);try{localStorage.setItem(themeKey,to)}catch(e){}return}
+const mf=t.closest?.(".pg-menu-fold");if(mf){const on=mf.getAttribute("aria-expanded")!=="true";mf.setAttribute("aria-expanded",String(on));const list=mf.parentElement?mf.parentElement.querySelector(":scope>.pg-menu-figs"):null;if(list)list.hidden=!on;return}
 if(t.closest?.(".pg-menu-toggle")){fold(toggle.getAttribute("aria-expanded")==="true");return}
 if(t.closest?.(".pg-menu a"))fold(true)},S);
 document.addEventListener("keydown",(event)=>{if(event.key==="Escape"){close();fold(true)}},S);
@@ -855,6 +893,28 @@ const searchOpenHtml = (lang: PageLang): string => {
 
 const FOLD_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>';
 
+/** 左の目次の開閉の矢印の絵。右を向き、開いた時に下へ回す (#4086) */
+const FOLD_ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg>';
+
+/** 明暗の切り替えの絵 (#4086)。ライトの頁は月を、ダークの頁は太陽を見せる */
+const THEME_ICONS =
+  '<svg class="pg-theme-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>' +
+  '<svg class="pg-theme-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+
+/**
+ * 説明の頁の明暗の切り替え (#4086)。名前は押すと替わる先を言い、`data-dark`と`data-light`に両方の名前を持つ。
+ * 書き出した時の名前はライトの頁の名前で、頁の script が開いた時と押した時に今の明暗に合わせて書き換える
+ */
+function themeHtml(lang: PageLang): string {
+  const dark = escapeHtml(WORDS[lang].toDark);
+  const light = escapeHtml(WORDS[lang].toLight);
+  return `<button type="button" class="pg-theme" aria-label="${dark}" title="${dark}" data-dark="${dark}" data-light="${light}">${THEME_ICONS}</button>`;
+}
+
+/** 左の目次の頁の行の、見出しか図の題の並びを開け閉めする矢印 (#4086)。並びは閉じて書き出し、頁の script が開いた頁の矢印を開く */
+const foldHtml = (lang: PageLang, name: string): string =>
+  `<button type="button" class="pg-menu-fold" aria-expanded="false" aria-label="${escapeHtml(WORDS[lang].headsOf(name.replace(/<[^>]*>/gu, "")))}">${FOLD_ARROW}</button>`;
+
 /**
  * 2つの言葉を持つ頁の、言葉を替える釦と一覧 (#3899)。釦は地球の印と今の言葉の名前と下向きの矢印を持ち、押すと2つの言葉の行を開く。
  * 行は言葉の名前をその言葉で書き、`lang`に言葉を持つ。今の言葉の行は`aria-checked="true"`
@@ -943,7 +1003,8 @@ function topicHtml(topic: RenderedTopic, lang: PageLang, paging?: TopicPaging): 
  * (`[menu: 短い名前]` の名前か問いの全文) の問いを番号を付けずに並べる (#3969、#3998)。用語の話題は問いを持たない。読んでいる所の印を付ける行は `data-spy` を持つ。
  * 話題ごとの頁に分けた頁 (`split`) は、題と全体像と話題の名前を頁の上のヘッダーに置くので目次には置かず、問いを持つ話題ごとに問いの並び (`data-topic`) を置く (#4024)。
  * 問いの下にその頁の`####`の見出しを、見出しを持たない問いはその問いの図の題を並べる (#3998、#4010)。並びは開いている話題と開いた問いの下だけを出す。
- * 2つの言葉を持つ頁 (`langs`、#3899) で頁に分けない時は、頭の探す欄の右に言葉を替える釦を並べる
+ * 2つの言葉を持つ頁 (`langs`、#3899) で頁に分けない時は、頭の探す欄の右に言葉を替える釦を並べる。頁に分けない時は頭の右の端に明暗の切り替えを置く (#4086)。
+ * 頁に分けた頁の問いの行は、見出しか図の題を並べる行の左に開閉の矢印を置き、並べない行は矢印の幅だけ空ける (#4086)
  */
 function menuHtml(page: RenderedPage, guide: RenderedGuide, split: boolean, langs: boolean): string {
   const words = WORDS[page.lang];
@@ -958,7 +1019,7 @@ function menuHtml(page: RenderedPage, guide: RenderedGuide, split: boolean, lang
             section.heads && section.heads.length > 0
               ? section.heads.map((head) => `<li><a class="pg-menu-head" href="#${escapeHtml(head.id)}" data-spy>${withoutLinks(head.html)}</a></li>`)
               : (section.figures ?? []).map((figure) => `<li><a class="pg-menu-fig" href="#${escapeHtml(figure.id)}" data-spy>${escapeHtml(figure.title)}</a></li>`);
-          return rows.length === 0 ? `<li>${link}</li>` : `<li>${link}<ol class="pg-menu-figs" hidden>${rows.join("")}</ol></li>`;
+          return rows.length === 0 ? `<li><span class="pg-menu-gap"></span>${link}</li>` : `<li>${foldHtml(page.lang, name)}${link}<ol class="pg-menu-figs" hidden>${rows.join("")}</ol></li>`;
         })
         .join("");
       if (split) return questions ? `<div class="pg-menu-group" data-topic="${escapeHtml(topic.id)}" hidden><ol class="pg-menu-qs">${questions}</ol></div>` : "";
@@ -972,7 +1033,7 @@ function menuHtml(page: RenderedPage, guide: RenderedGuide, split: boolean, lang
   return (
     `<nav class="pg-menu" aria-label="${label}">${title}` +
     `<button type="button" class="pg-menu-toggle" aria-expanded="false" aria-controls="pg-menu-list"><span>${label}</span>${FOLD_ICON}</button>` +
-    `<div class="pg-menu-list" id="pg-menu-list">${split ? "" : langs ? `<div class="pg-menu-top">${searchHtml(page.lang)}${langHtml(page.lang)}</div>` : searchHtml(page.lang)}${over}${groups}</div></nav>`
+    `<div class="pg-menu-list" id="pg-menu-list">${split ? "" : `<div class="pg-menu-top">${searchHtml(page.lang)}${langs ? langHtml(page.lang) : ""}${themeHtml(page.lang)}</div>`}${over}${groups}</div></nav>`
   );
 }
 
@@ -1056,7 +1117,7 @@ function guideLayout(page: RenderedPage, langs = false): string {
   const header = split
     ? `<header class="pg-head"><a class="pg-head-title" href="#${escapeHtml(head.id)}">${withoutLinks(page.title)}</a>` +
       `<nav class="pg-head-tabs" aria-label="${escapeHtml(WORDS[page.lang].chapters)}">${[head, ...pages].map((tab) => `<a href="#${escapeHtml(tab.id)}">${tab.name}</a>`).join("")}</nav>` +
-      `${searchHtml(page.lang)}${searchOpenHtml(page.lang)}${langs ? langHtml(page.lang) : ""}</header>`
+      `${searchHtml(page.lang)}${searchOpenHtml(page.lang)}${langs ? langHtml(page.lang) : ""}${themeHtml(page.lang)}</header>`
     : "";
   return `${header}<div class="pg-wrap pg-guide${menu ? " pg-has-menu" : ""}${split ? " pg-split" : ""}"${split ? " data-bare" : ""}>${menu}<header class="pg-top"><h1>${page.title}</h1>${lead}</header>${start}${main}</div>`;
 }
@@ -1068,10 +1129,19 @@ function guideLayout(page: RenderedPage, langs = false): string {
 const headerBlock = (header: PageHeader | undefined): string =>
   header ? `<script type="application/json" id="dragon-header">${JSON.stringify(header).replaceAll("<", "\\u003c")}</script>\n` : "";
 
-/** 頁の HTML の全文の骨組み。`body` は頁の中身、`script` は頁の終わりに置く script */
+/**
+ * 説明の頁の頭の script (#4086)。読み手が前に選んだ明暗がダークなら、中身と図を描く前に根をダークにする。
+ * 頁の記録を読み書きできない時は書き出したライトのまま開く
+ */
+const THEME_START = `<script>try{if(localStorage.getItem("${THEME_KEY}")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>\n`;
+
+/**
+ * 頁の HTML の全文の骨組み。`body` は頁の中身、`script` は頁の終わりに置く script。
+ * 説明の頁は根に`data-theme="light"`を書き、パソコンの表示がダークでも図をライトで描かせ、頭の script が選んだ明暗に替える (#4086)
+ */
 const documentHtml = (page: RenderedPage, style: string, body: string, script: string): string =>
-  `<!doctype html>\n<html lang="${page.lang}">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
-  `<title>${escapeHtml(page.titleText)}</title>\n<style>${style.trim()}</style>\n${headerBlock(page.header)}<script type="module" src="${cdnScript()}"></script>\n</head>\n` +
+  `<!doctype html>\n<html lang="${page.lang}"${page.layout === "guide" ? ' data-theme="light"' : ""}>\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
+  `<title>${escapeHtml(page.titleText)}</title>\n<style>${style.trim()}</style>\n${page.layout === "guide" ? THEME_START : ""}${headerBlock(page.header)}<script type="module" src="${cdnScript()}"></script>\n</head>\n` +
   `<body class="pg pg-layout-${page.layout}">\n${body}\n<script>${script}</script>\n</body>\n</html>\n`;
 
 /** 頁の HTML の全文 */
