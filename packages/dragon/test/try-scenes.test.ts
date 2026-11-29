@@ -9,6 +9,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { chooseView, renderDiagram } from "../src/core";
 import { atLoad } from "./at-load";
 import { changelogEntry } from "./changelog-support";
 import { api } from "./diagram-support";
@@ -285,6 +286,25 @@ describe("描いた形 (#3873)", () => {
     expect(plain, "[shape: scenes] を書かない try が場面のやり取りを描く").not.toContain(
       "data-scene-row",
     );
+  });
+
+  it("try-scenes-stays-fixed", () => {
+    // 再生の部品は場面の見た目の図を寄って追わずに描くので、書き出しと全体図の検査が読む見せ方の決まりも止めた形を返す (#4083)
+    const rendered = renderDiagram(parsedTry(SAMPLE), { lang: "ja" });
+    for (const width of [1, 280, 390, 760])
+      expect(
+        chooseView(rendered, width).mode,
+        `場面の見た目の図で、枠の幅 ${width} の見せ方が止めた形 (fixed) でない`,
+      ).toBe("fixed");
+  });
+
+  it("try-without-shape-still-follows", () => {
+    // [shape: scenes] を書かない選べる図は、字が読めない狭い枠で寄って追う形のまま (#4083)
+    const rendered = renderDiagram(parsedTry(SAMPLE_PLAIN), { lang: "ja" });
+    expect(
+      chooseView(rendered, 1).mode,
+      "[shape: scenes] を書かない選べる図で、枠の幅 1 の見せ方が寄って追う形 (follow) でない",
+    ).toBe("follow");
   });
 
   it("try-scenes-export-draws-author-scene", () => {
