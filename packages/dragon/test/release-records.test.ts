@@ -263,6 +263,26 @@ describe("版の記録 (#3151)", () => {
     }
   });
 
+  it("changelog-0-92-0-lists-every-merged-issue", () => {
+    // 0.91.0 の後に取り込んだ課題の項を 0.92.0 で出す (#4082)。寄って追う窓の印と列の図のボードの細い印の直し (#4060) は、ボードの項と寄って追う窓の項の2つを持つ
+    // 場面の見た目の後始末 (#4083) は、まだ出していない変更を直しただけなので項を持たない
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 92, `package の版 ${version()} が 0.92.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.92\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.92.0"), "0.92.0");
+      expect(released, `${file} に日付付きの ## [0.92.0] の節が無い`).not.toBe("");
+      for (const [issue, times] of [
+        ["(#3873)", 1],
+        ["(#4060)", 2],
+        ["(#4074)", 1],
+      ] as const) {
+        expect(released.split(issue).length - 1, `${file} の 0.92.0 の節が ${issue} の項を ${times} 回持たない`).toBe(times);
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
   it("changelog-0-89-0-lists-docs-menu-and-judge-notes", () => {
     // 説明の頁の左の目次を3段にする変更 (#4010) と判定の表の note を札で見せる変更 (#3890) を 0.89.0 で出す (#4012)
     const [major = 0, minor = 0] = version().split(".").map(Number);
