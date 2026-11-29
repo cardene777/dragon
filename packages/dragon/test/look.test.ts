@@ -10,6 +10,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { changelogEntry } from "./changelog-support";
 import { closestPair, type Sight } from "./color-vision";
 import { api, exampleJson, smallSequence } from "./diagram-support";
 import { MONO_STACK, SANS_STACK } from "./font-stacks";
@@ -272,9 +273,10 @@ describe("向きの印 (#4060)", () => {
       ["CHANGELOG.md", [/between (?:the )?lanes/iu, /filled triangle/iu]],
       ["CHANGELOG.ja.md", [/帯の間/u, /塗った三角/u]],
     ] as const) {
-      const unreleased = readFileSync(join(root, file), "utf8").split(/^## /mu).find((s) => s.startsWith("[Unreleased]")) ?? "";
-      expect(unreleased, `${file} に Unreleased の節が無い`).not.toBe("");
-      for (const word of words) expect(unreleased, `${file} の Unreleased が ${word} を書かない`).toMatch(word);
+      // 版を出すと項は Unreleased から版の節へ移るので、課題の番号を持つ節を読む (#4082)
+      const entry = changelogEntry(join(root, file), 4060);
+      expect(entry, `${file} に (#4060) の項を持つ節が無い`).not.toBe("");
+      for (const word of words) expect(entry, `${file} の (#4060) の項を持つ節が ${word} を書かない`).toMatch(word);
     }
   });
 
@@ -290,9 +292,10 @@ describe("向きの印 (#4060)", () => {
       ["CHANGELOG.md", [/previous and next buttons/iu, /skip mark/iu]],
       ["CHANGELOG.ja.md", [/前へと次へのボタン/u, /段送りの印/u]],
     ] as const) {
-      const unreleased = readFileSync(join(root, file), "utf8").split(/^## /mu).find((s) => s.startsWith("[Unreleased]")) ?? "";
-      expect(unreleased, `${file} に Unreleased の節が無い`).not.toBe("");
-      for (const word of words) expect(unreleased, `${file} の Unreleased が ${word} を書かない`).toMatch(word);
+      // 版を出すと項は Unreleased から版の節へ移るので、課題の番号を持つ節を読む (#4082)
+      const entry = changelogEntry(join(root, file), 4074);
+      expect(entry, `${file} に (#4074) の項を持つ節が無い`).not.toBe("");
+      for (const word of words) expect(entry, `${file} の (#4074) の項を持つ節が ${word} を書かない`).toMatch(word);
     }
   });
 });
