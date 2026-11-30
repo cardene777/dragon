@@ -97,6 +97,13 @@ function dragonFences(text: string): { source: string; line: number }[] {
   return found;
 }
 
+/** `language` の囲み。HTMLの形とJSONの同じ図を読む検査だけが使う */
+function fences(text: string, language: string): string[] {
+  return [...text.matchAll(new RegExp("^```" + language + "\\n([\\s\\S]*?)^```$", "gmu"))].map(
+    (match) => match[1] ?? "",
+  );
+}
+
 /** 囲みの外の字。囲みの言葉を問わず中身を外す */
 const outsideFences = (text: string): string => text.replace(/^```[^\n]*\n[\s\S]*?^```\s*$/gmu, "");
 
@@ -780,5 +787,51 @@ describe("図と頁をHTMLの形で書く書き方 (#3908)", () => {
       return read.ok ? [] : [JSON.stringify(read.errors)];
     });
     expect(failed, "記法へ戻せないHTMLの形の図の例").toEqual([]);
+  });
+
+  // standalone の入口を読むHTMLの頁の例は、HTMLの形の図として今の読む処理で読める
+  it("skill-embed-shows-standalone-page", () => {
+    const section = sectionOf(
+      read(join(REFERENCES, "embed.md")),
+      "## Write the diagram and the page in HTML",
+    );
+    const examples = fences(section, "html");
+    const page =
+      examples.find((html) => html.includes('<script src="standalone/dragon.js"></script>')) ?? "";
+    expect(page, "HTMLの頁を書く節にstandalone/dragon.jsを読むHTMLの例が無い").not.toBe("");
+    expect(page, "standalone のHTMLの頁の例に<dg-の図が無い").toContain("<dg-");
+    const htmlRead = dragon.htmlToDiagram(page, { lang: "en" });
+    expect(htmlRead.ok, "standalone のHTMLの頁の<dg-の図をhtmlToDiagramで読めない").toBe(true);
+  });
+
+  // 早見表は同じ図を記法、JSON、HTMLの形の3通りで並べ、どれも同じ原本に読む
+  it("skill-cheatsheet-shows-three-forms", () => {
+    const text = read(CHEATSHEET);
+    const section =
+      text
+        .split(/^## /mu)
+        .find(
+          (part) =>
+            fences(part, "dragon").length > 0 &&
+            fences(part, "json").length > 0 &&
+            fences(part, "html").length > 0,
+        ) ?? "";
+    expect(section, "早見表にdragon、json、htmlの3通りを同じ節へ並べた例が無い").not.toBe("");
+    const notation = fences(section, "dragon")[0] ?? "";
+    const jsonText = fences(section, "json")[0] ?? "";
+    const html = fences(section, "html")[0] ?? "";
+    const parsed = api("parseNotation")(notation, { lang: "en" });
+    const json = api("readDiagram")(jsonText === "" ? undefined : JSON.parse(jsonText), {
+      lang: "en",
+    });
+    const htmlRead = dragon.htmlToDiagram(html, { lang: "en" });
+    expect(parsed.ok, "早見表のdragonの囲みを記法として読めない").toBe(true);
+    expect(json.ok, "早見表のjsonの囲みをreadDiagramで読めない").toBe(true);
+    expect(htmlRead.ok, "早見表のhtmlの囲みをhtmlToDiagramで読めない").toBe(true);
+    if (!parsed.ok || !json.ok || !htmlRead.ok) return;
+    expect(
+      [parsed.diagram, json.diagram, htmlRead.diagram],
+      "早見表の3通りが同じ図に読めない",
+    ).toEqual([parsed.diagram, parsed.diagram, parsed.diagram]);
   });
 });
