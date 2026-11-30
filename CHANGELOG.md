@@ -6,6 +6,8 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ## [Unreleased]
 
+## [0.94.0] - 2026-12-01
+
 ### Added
 
 - HTML is now a third way to write a diagram beside notation and source JSON. The gallery shows and copies the HTML form, opens each sample as an offline standalone page, and documents the same diagram in all three forms (#4100)
