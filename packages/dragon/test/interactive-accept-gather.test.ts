@@ -7,13 +7,18 @@
  * 最初の欄が選択肢 (`choose`) を持つ時、`accept` の名前はその選択肢のどれか。
  * `press` の `from` に 2 つ以上の待ち行列を `"` で囲んで並べると、押した時に書いた順にそれぞれの上から `take` 件ずつを 1 つの記録かブロックにまとめる。
  * どれかの待ち行列が `take` 件に満たない間は押せない。待ち行列が 1 つの `from` は今どおり 1 つの名札を持つ。
+ * `take` に `"1, 2"` と `from` と同じ順に待ち行列ごとの件数を書くと、それぞれの待ち行列からその件数を取り出し、どれかがその件数に満たない間は押せない (#4052)。
  * 誤りの文を英語でも確かめるので、名札と値は英字にする。
  */
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { desc as pressDesc } from "../src/blocks/press/gallery/desc";
 import type { TryItem, TryPart } from "../src/schema";
 import { TryRun } from "../src/try-state";
 import { api, type Json, type LineError } from "./diagram-support";
+import { draw } from "./render-support";
 import { askStrip, KANA, mountTry, parsedTry, press, pressButton, releaseTry, sendButton, sessionOf, stepsOf, tryLayout } from "./try-support";
 import "../src/kind-use/try";
 
@@ -106,6 +111,8 @@ interface PartJson {
   id: string;
   accept?: string[];
   from?: string | string[];
+  /** 釦が取り出す件数。待ち行列ごとの件数は数の配列 (#4052) */
+  take?: number | number[];
 }
 const partsOf = (diagram: Json): PartJson[] => (diagram as { blocks?: { part?: PartJson[] } }).blocks?.part ?? [];
 
@@ -325,5 +332,195 @@ describe("2 つ以上の待ち行列から集める釦 (#3453)", () => {
       expect(error?.message ?? "", `集める釦を押せない誤りが viewB を名指さない (${lang})`).toContain("viewB");
       if (lang === "en") expect(KANA.test(error?.message ?? ""), `英語の誤りの文に仮名か漢字がある: ${error?.message}`).toBe(false);
     }
+  });
+});
+
+/** viewA の上から 1 件、viewB の上から 2 件を記録の列 verdicts にまとめる釦の行 (#4052)。件数は from と同じ順に並べる */
+const COUNTS = 'press decide [from: "viewA, viewB", into: verdicts, take: "1, 2"]';
+/** 待ち行列ごとの件数を書いた釦の部品の行 */
+const COUNT_PARTS = gatherReplaced(GATHER, COUNTS);
+/** viewB に b1 だけを並べる最初の段。viewB は件数の 2 件に満たない */
+const FIRST_ONE_B = ["step start", "  say 始める。", "  line viewA: a1, a2", "  line viewB: b1"] as const;
+
+/** 待ち行列ごとの件数を確かめる試す図の記法。部品の行の既定が待ち行列ごとの件数を書いた釦を持つ */
+const countsTry = (options: { parts?: readonly string[]; first?: readonly string[]; examples?: readonly string[] } = {}): string =>
+  gatherTry({ ...options, parts: options.parts ?? COUNT_PARTS });
+
+/** 釦 decide の行を差し替えた部品の行。機械の列へまとめる時は chain の行を足す */
+const countsWith = (line: string, chain = false): string[] => [...gatherReplaced(GATHER, line), ...(chain ? ["chain blocks"] : [])];
+
+/** 押した後の原本の最後の段の本文 */
+const lastBody = (player: Parameters<typeof sessionOf>[0]): string => {
+  const steps = (sessionOf(player) as { steps?: { body?: string }[] }).steps ?? [];
+  return steps[steps.length - 1]?.body ?? "";
+};
+
+/** 数 `n` を前後に数字の無い形で含むか */
+const hasCount = (text: string, n: number): boolean => new RegExp(`(?<![0-9])${n}(?![0-9])`, "u").test(text);
+
+describe("待ち行列ごとの件数を取り出す釦 (#4052)", () => {
+  it("interactive-counts-take-each-count", () => {
+    // 記録の列へまとめる釦は、viewA の上から 1 件と viewB の上から 2 件を、from の順に 1 つの記録にまとめる
+    const { host, player } = mountTry(parsedTry(countsTry()));
+    press(host, "decide");
+    const recorded = finalState(sessionOf(player));
+    expect(recorded.queues.viewA, "viewA の上から件数の 1 件だけが外れない").toEqual(["a2"]);
+    expect(recorded.queues.viewB, "viewB の上から件数の 2 件が外れない").toEqual([]);
+    expect((recorded.logs?.verdicts ?? []).map((r) => r.items), "viewA の 1 件と viewB の 2 件が from の順に 1 つの記録にまとまらない").toEqual([["a1", "b1", "b2"]]);
+
+    // 機械の列へまとめる釦は、from に書いた順 (viewB、viewA) にそれぞれの件数を 1 つのブロックにまとめる
+    const placed = mountTry(parsedTry(countsTry({ parts: countsWith('press decide [from: "viewB, viewA", into: blocks, take: "2, 1"]', true) })));
+    press(placed.host, "decide");
+    const built = finalState(sessionOf(placed.player));
+    expect((built.chains.blocks ?? []).map((b) => b.items), "viewB の 2 件と viewA の 1 件が from の順に 1 つのブロックにまとまらない").toEqual([["b1", "b2", "a1"]]);
+    expect([built.queues.viewA, built.queues.viewB], "ブロックにまとめた後の待ち行列").toEqual([["a2"], []]);
+
+    // 出来事を当てる状態も、待ち行列ごとの件数を取り出す
+    const run = runOf(parsedTry(countsTry()));
+    run.line("viewA", ["a1", "a2"]);
+    run.line("viewB", ["b1", "b2"]);
+    expect(run.press("decide").fault, "どの待ち行列も件数に届くのに断る").toBeUndefined();
+    expect([run.state().queues.viewA, run.state().queues.viewB], "出来事を当てる状態が待ち行列ごとの件数を取り出さない").toEqual([["a2"], []]);
+  });
+
+  it("interactive-counts-refuse-short-queue", () => {
+    // 頁では、viewB が件数の 2 件に満たない間は押せず、押しても段も待ち行列も記録も変わらない
+    const short = parsedTry(countsTry({ first: FIRST_ONE_B }));
+    const { host, player } = mountTry(short);
+    const button = pressButton(host, "decide");
+    expect(button?.disabled, "viewB が件数の 2 件に満たないのに釦が押せる").toBe(true);
+    const steps = stepsOf(player);
+    const start = finalState(sessionOf(player));
+    button?.click();
+    expect(stepsOf(player), "押せない釦を押すと段が増える").toBe(steps);
+    expect(finalState(sessionOf(player)), "押せない釦を押すと待ち行列か記録が変わる").toEqual(start);
+
+    // 出来事を当てる状態は、件数に満たない待ち行列を名指して断り、どの待ち行列も記録も変えない
+    const run = runOf(short);
+    run.line("viewA", ["a1", "a2"]);
+    run.line("viewB", ["b1"]);
+    const held = run.state();
+    expect(run.press("decide").fault, "viewB が件数の 2 件に満たない時に viewB を名指した訳を返さない").toMatchObject({ kind: "empty", part: "viewB", want: 2 });
+    expect(run.state(), "件数に満たない釦を断った後に状態が変わる").toEqual(held);
+
+    // どちらも足りない時は from の順で最初の viewA を名指す
+    const both = runOf(short);
+    both.line("viewB", ["b1"]);
+    expect(both.press("decide").fault, "viewA が空で viewB も足りない時に最初の viewA を名指さない").toMatchObject({ kind: "empty", part: "viewA" });
+
+    // どの待ち行列もちょうど件数の時は押せる (境目)
+    const exact = runOf(short);
+    exact.line("viewA", ["a1"]);
+    exact.line("viewB", ["b1", "b2"]);
+    expect(exact.press("decide").fault, "viewA が 1 件、viewB が 2 件ちょうどなのに断る").toBeUndefined();
+  });
+
+  it("interactive-counts-name-short-count", () => {
+    const words = { ja: "満たない", en: "fewer than" } as const;
+    for (const lang of ["ja", "en"] as const) {
+      // 頁の押せない訳は、viewB とその件数の 2 を名指し、viewA の件数の 1 を出さない
+      const { host } = mountTry(parsedTry(countsTry({ first: FIRST_ONE_B })), 720, { lang });
+      const reason = reasonOf(host);
+      for (const word of ["viewB", "decide", words[lang]]) expect(reason, `押せない訳が ${word} を名指さない (${lang}): ${reason}`).toContain(word);
+      expect(hasCount(reason, 2), `押せない訳が viewB の件数の 2 を名指さない (${lang}): ${reason}`).toBe(true);
+      expect(hasCount(reason, 1), `押せない訳が viewB でない件数の 1 を出す (${lang}): ${reason}`).toBe(false);
+      if (lang === "en") expect(KANA.test(reason), `英語の押せない訳に仮名か漢字がある: ${reason}`).toBe(false);
+      releaseTry();
+
+      // 段の中の press を断る記法の誤りも、viewB とその件数の 2 を名指す
+      const lines = countsTry({ first: FIRST_ONE_B, examples: ["step decide", "  say 集める。", "  press decide"] }).split("\n");
+      const parsed = api("parseNotation")(lines.join("\n"), { lang });
+      expect(parsed.ok, `viewB が件数に満たないのに釦を押す書き手の例を読めてしまう (${lang})`).toBe(false);
+      const error: LineError | undefined = parsed.ok ? undefined : parsed.errors[0];
+      const message = error?.message ?? "";
+      expect(error?.line, `件数に満たない釦を押す誤りの行 (${lang}): ${message}`).toBe(lines.length);
+      expect(message, `件数に満たない釦を押す誤りが viewB を名指さない (${lang})`).toContain("viewB");
+      expect(hasCount(message, 2), `件数に満たない釦を押す誤りが viewB の件数の 2 を名指さない (${lang}): ${message}`).toBe(true);
+      expect(hasCount(message, 1), `件数に満たない釦を押す誤りが viewB でない件数の 1 を出す (${lang}): ${message}`).toBe(false);
+      if (lang === "en") expect(KANA.test(message), `英語の誤りの文に仮名か漢字がある: ${message}`).toBe(false);
+    }
+  });
+
+  it("interactive-counts-body-names-each-count", () => {
+    const want = {
+      ja: { record: "viewAの上から1件とviewBの上から2件がverdictsの記録1に入った。", block: "viewBの上から2件とviewAの上から1件がブロック1に入った。" },
+      en: { record: "The top item of viewA and the top 2 items of viewB went into record 1 of verdicts.", block: "The top 2 items of viewB and the top item of viewA went into block 1." },
+    } as const;
+    for (const lang of ["ja", "en"] as const) {
+      const recorded = mountTry(parsedTry(countsTry()), 720, { lang });
+      press(recorded.host, "decide");
+      expect(lastBody(recorded.player), `記録へまとめた段の文が待ち行列ごとの件数を書かない (${lang})`).toBe(want[lang].record);
+      const built = mountTry(parsedTry(countsTry({ parts: countsWith('press decide [from: "viewB, viewA", into: blocks, take: "2, 1"]', true) })), 720, { lang });
+      press(built.host, "decide");
+      expect(lastBody(built.player), `ブロックへまとめた段の文が待ち行列ごとの件数を書かない (${lang})`).toBe(want[lang].block);
+      releaseTry();
+    }
+  });
+
+  it("interactive-counts-hint-each-queue", () => {
+    const layout = draw("renderDiagram")(parsedTry(countsTry()), { lang: "ja" }).layout as unknown as { queues?: { id: string; hint?: { text: string } }[] };
+    const hintOf = (id: string): string | undefined => layout.queues?.find((q) => q.id === id)?.hint?.text;
+    expect(hintOf("viewA"), "viewA の横の字が viewA から取り出す 1 件を出さない").toBe("次は上から1件");
+    expect(hintOf("viewB"), "viewB の横の字が viewB から取り出す 2 件を出さない").toBe("次は上から2件");
+  });
+
+  it("interactive-counts-round-trip", () => {
+    const diagram = parsedTry(countsTry({ examples: EXAMPLES }));
+    const decide = partsOf(diagram).find((p) => p.type === "press" && p.id === "decide");
+    expect(decide?.take, "原本の釦 decide の take が from と同じ順の件数の配列 (1、2) にならない").toEqual([1, 2]);
+    const single = partsOf(diagram).find((p) => p.type === "press" && p.id === "single");
+    expect(single?.take, "1 つの数を書いた釦 single の take が今どおりの数でない").toBe(1);
+    const checked = api("validateDiagram")(diagram);
+    expect(checked.ok, `take に件数の配列を持つ原本が原本の形の検査を通らない: ${checked.ok ? "" : JSON.stringify(checked.errors)}`).toBe(true);
+    const printed = api("printNotation")(diagram);
+    expect(printed.split("\n"), `書き戻した記法に ${COUNTS} の行が元の記法のまま無い\n${printed}`).toContain(COUNTS);
+    const again = api("parseNotation")(printed);
+    expect(again.ok, `書き戻した記法が読めない: ${again.ok ? "" : JSON.stringify(again.errors)}\n${printed}`).toBe(true);
+    expect(again.ok ? again.diagram : undefined, `往復した JSON が最初と違う\n${printed}`).toEqual(diagram);
+  });
+
+  it("interactive-counts-print-as-written", () => {
+    const same = 'press decide [from: "viewA, viewB", into: verdicts, take: "2, 2"]';
+    const diagram = parsedTry(countsTry({ parts: gatherReplaced(GATHER, same) }));
+    const printed = api("printNotation")(diagram);
+    expect(printed.split("\n"), `同じ数を並べた件数が書いたとおりに書き戻らない\n${printed}`).toContain(same);
+  });
+
+  it("interactive-counts-refuse-count-mismatch", () => {
+    // 2 つの待ち行列に 3 つの件数
+    expectRefused("2 つの待ち行列に 3 つの件数", countsTry({ parts: gatherReplaced(GATHER, 'press decide [from: "viewA, viewB", into: verdicts, take: "1, 2, 1"]') }), 8, "1, 2, 1", ["take", "from"]);
+    // 1 つの待ち行列に 2 つの件数
+    expectRefused("1 つの待ち行列に 2 つの件数", countsTry({ parts: replaced(SINGLE, 'press single [from: viewA, into: verdicts, take: "1, 2"]', COUNT_PARTS) }), 9, "1, 2", ["take", "from"]);
+  });
+
+  it("interactive-counts-refuse-bad-counts", () => {
+    // 0 件 (1 以上の境目の外)
+    expectRefused("待ち行列ごとの件数の 0", countsTry({ parts: gatherReplaced(GATHER, 'press decide [from: "viewA, viewB", into: verdicts, take: "1, 0"]') }), 8, "0", ["take"]);
+    // 整数でない値
+    expectRefused("待ち行列ごとの件数の整数でない値", countsTry({ parts: gatherReplaced(GATHER, 'press decide [from: "viewA, viewB", into: verdicts, take: "1, x"]') }), 8, "x", ["take"]);
+  });
+
+  it("press-page-shows-counts-per-queue", () => {
+    const example = /press \S+ \[from: "[^"]+, [^"]+", into: [^,\]]+, take: "[1-9][0-9]*, [1-9][0-9]*"\]/u;
+    for (const lang of ["ja", "en"] as const) {
+      expect(pressDesc[lang], `見本帳の press の頁の説明 (${lang}) が待ち行列ごとの件数を書いた press の行を例に示さない`).toMatch(example);
+    }
+  });
+
+  it("try-docs-show-counts-per-queue", () => {
+    const counts = /take: \\?"[1-9][0-9]*, [1-9][0-9]*\\?"/u;
+    // 検査は repo の根から回すので、文書は根からの道で読む
+    const docs = [
+      "packages/dragon/examples/quick-start.md",
+      "packages/dragon/examples/quick-start.en.md",
+      "apps/playground-spa/src/docs/content.ts",
+      "plugins/dragon/skills/dragon/references/kinds/try.md",
+    ];
+    for (const doc of docs) {
+      const text = readFileSync(join(process.cwd(), doc), "utf8");
+      expect(text, `${doc} が take に待ち行列ごとの件数を書く形を示さない`).toMatch(counts);
+    }
+    const content = readFileSync(join(process.cwd(), "apps/playground-spa/src/docs/content.ts"), "utf8");
+    expect(content.match(new RegExp(counts.source, "gu"))?.length ?? 0, "使い方の頁の日英の両方が take に待ち行列ごとの件数を書く形を示さない").toBeGreaterThanOrEqual(2);
   });
 });

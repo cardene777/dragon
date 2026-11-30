@@ -219,3 +219,20 @@
 | 頁のCSSが無い時も有る時も、送るボタンを鍵盤で選ぶと`LOOK.player.focus`の太さの輪が描かれ、文字の欄を選ぶと輪が描かれる | `pnpm exec vitest run packages/dragon/test/try-page-css.test.ts`の検査`try-controls-keep-focus-ring`が通る | #3965 |
 | 幅390pxの枠で、試す図の全ての操作が幅に収まり、縦横44px以上の大きさを持つ | `pnpm exec vitest run packages/dragon/test/interactive-browser.test.ts`の検査`interactive-controls-fit-390-at-44px`が通る | #3965 |
 | 場面の試す図を幅390pxと760pxの頁で送ると、場面を選ぶ欄と送るボタンが枠に収まる | `pnpm exec vitest run packages/dragon/test/try-scenes-browser.test.ts`の検査`try-scenes-browser-fits`が通る | #3965 |
+| `from`に2つの待ち行列を書いた`press`の`take`に`"1, 2"`と待ち行列ごとの件数を書くと、押した時に`from`の順にそれぞれの待ち行列の上からその件数を取り出し、1つの記録か1つのブロックにまとめる | `pnpm exec vitest run packages/dragon/test/interactive-accept-gather.test.ts`の検査`interactive-counts-take-each-count`が通る | #4052 |
+| 待ち行列ごとの件数を書いた`press`は、どれかの待ち行列がその件数に満たない間は押せず、出来事を当てる状態はその釦を断ってどの待ち行列も記録も変えない | `pnpm exec vitest run packages/dragon/test/interactive-accept-gather.test.ts`の検査`interactive-counts-refuse-short-queue`が通る | #4052 |
+| 待ち行列ごとの件数を書いた`press`を押せない時、頁の押せない訳と、段の中の`press`を断る記法の誤りは、`from`の順で最初に足りない待ち行列とその待ち行列の件数を日英で名指す | `pnpm exec vitest run packages/dragon/test/interactive-accept-gather.test.ts`の検査`interactive-counts-name-short-count`が通る | #4052 |
+| 待ち行列ごとの件数を書いた`press`を押した段の文は、待ち行列ごとにその待ち行列から取り出した件数を日英で書き、日本語の文は名札の前後に空白を置かない | `pnpm exec vitest run packages/dragon/test/interactive-accept-gather.test.ts`の検査`interactive-counts-body-names-each-count`が通る | #4052 |
+| 待ち行列ごとの件数を書いた`press`の図は、それぞれの待ち行列の横の「次は上から何件」の字に、その待ち行列から取り出す件数を出す | `pnpm exec vitest run packages/dragon/test/interactive-accept-gather.test.ts`の検査`interactive-counts-hint-each-queue`が通る | #4052 |
+| 待ち行列ごとの件数を書いた`press`を読んだ原本は`take`に`from`と同じ順の数の配列を持ち、原本の形の検査を通り、書き戻すと元の`take: "1, 2"`の行に戻る | `pnpm exec vitest run packages/dragon/test/interactive-accept-gather.test.ts`の検査`interactive-counts-round-trip`が通る | #4052 |
+| `take: "2, 2"`と同じ数を並べた`press`は、書き戻すと`take: 2`にまとめず`take: "2, 2"`の行に戻る | `pnpm exec vitest run packages/dragon/test/interactive-accept-gather.test.ts`の検査`interactive-counts-print-as-written`が通る | #4052 |
+| `take`の件数の数が`from`の待ち行列の数と合わない`press` (2つの待ち行列に3つの件数、1つの待ち行列に2つの件数) は、記法の検査がその行の`take`の値を名指した日英の誤りで断る | `pnpm exec vitest run packages/dragon/test/interactive-accept-gather.test.ts`の検査`interactive-counts-refuse-count-mismatch`が通る | #4052 |
+| 待ち行列ごとの件数に0か整数でない値を書いた`press`は、記法の検査がその値を名指して「`take`は1以上の整数にする」の誤りで断る | `pnpm exec vitest run packages/dragon/test/interactive-accept-gather.test.ts`の検査`interactive-counts-refuse-bad-counts`が通る | #4052 |
+| 見本帳の`press`の頁の説明 (日英) は、`from`に2つの待ち行列と`take`に待ち行列ごとの件数を書いた`press`の行を例に示す | `pnpm exec vitest run packages/dragon/test/interactive-accept-gather.test.ts`の検査`press-page-shows-counts-per-queue`が通る | #4052 |
+| 手引き (日英) と使い方の頁 (日英) と技の試す図の参照は、`take`に待ち行列ごとの件数を書く形を示す | `pnpm exec vitest run packages/dragon/test/interactive-accept-gather.test.ts`の検査`try-docs-show-counts-per-queue`が通る | #4052 |
+| `take`に1つの数を書いた`press`は、2つ以上の待ち行列から今と同じくそれぞれ`take`件ずつを集めて1つの記録か1つのブロックにまとめる | `pnpm exec vitest run packages/dragon/test/interactive-accept-gather.test.ts`の検査`interactive-gather-takes-from-each`が通る | #4052 |
+| `take`に1つの数を書いた`press`で、どれかの待ち行列が`take`件に満たない時の押せなさと断りの文は今と同じ | `pnpm exec vitest run packages/dragon/test/interactive-accept-gather.test.ts`の検査`interactive-gather-waits-for-every-queue`が通る | #4052 |
+| `take`に1つの数を書いた`press`の原本は今どおり`take`に数を持ち、書き戻すと元の行に戻る | `pnpm exec vitest run packages/dragon/test/interactive-accept-gather.test.ts`の検査`interactive-gather-round-trip`が通る | #4052 |
+| 試す図の日本語の文は名札の前後に空白を置かない | `pnpm exec vitest run packages/dragon/test/try-text-ja.test.ts`の検査`try-text-ja-has-no-space-around-names`が通る | #4052 |
+| 書き出した原本の形と検査の関数は、ブロックの形の欠片から書き出し直した物と同じ | `pnpm exec vitest run packages/dragon/test/format-v2.test.ts`の検査`validator-built-from-block-shapes`が通る | #4052 |
+| 検査の関数は原本の形から書き出した物と同じ | `pnpm exec vitest run packages/dragon/test/schema.test.ts`の検査`validator-matches-schema`が通る | #4052 |

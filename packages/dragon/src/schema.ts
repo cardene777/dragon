@@ -280,7 +280,7 @@ export type TryPart =
   | { type: "chain"; id: string; edit?: string }
   | { type: "log"; id: string; all?: TryVerdict }
   | { type: "ask"; id: "ask"; fields: string[]; into: string; via?: string; choices?: Record<string, string[]> }
-  | { type: "press"; id: string; from: string | string[]; into: string; take: number; at?: string };
+  | { type: "press"; id: string; from: string | string[]; into: string; take: number | number[]; at?: string };
 
 /** 記録の列の印の決め方 (#3441)。記録の中のチップの `field` の欄が全て `value` なら `yes`、1 つでも違えば `no` */
 export interface TryVerdict {

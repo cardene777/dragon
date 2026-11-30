@@ -6,6 +6,10 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ## [Unreleased]
 
+### Added
+
+- A button of a try diagram that gathers from two or more queues can take a different count from each queue. Write `take: "1, 2"` with the counts in the order of `from`, and pressing it takes that many chips from the top of each queue into one block or record. It cannot be pressed while any queue holds fewer than its count, and the reason, the hint beside each queue, and the text of the pressed step show the count of each queue. `take: 2` keeps taking the same count from every queue (#4052)
+
 ### Fixed
 
 - The buttons and fields of a try diagram placed straight on a page no longer take the page's `button`, `input`, and `select` rules. A page rule such as a shadow, upper case letters, or wider letter spacing made the send, build, apply, and close buttons and the text and choice fields look different from the diagram and grow wider. They now drop every page rule first and then take dragon's own look, like the buttons of the player bar (#3965)

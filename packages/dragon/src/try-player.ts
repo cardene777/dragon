@@ -22,7 +22,7 @@ import { TRY_LOOK } from "./look/try";
 import { LOOK, TYPE } from "./look/values";
 import { cssFont as font } from "./render/parts";
 import type { DiagramModel, Step, TryPart } from "./schema";
-import { accepts, askFields, fromsOf, intoOf, stopOf, type TryState } from "./try-state";
+import { accepts, askFields, fromsOf, intoOf, stopOf, takesOf, type TryState } from "./try-state";
 import type { Styles } from "./adopt-css";
 import { TRY_TEXT } from "./try-text";
 import type { NotationLang } from "./words";
@@ -115,6 +115,13 @@ export function tryTexts(model: DiagramModel, lang: NotationLang): string[] {
     ...(parts.some((p) => p.type === "queue" && p.accept !== undefined) ? [w.tryRefused("", "")] : []),
     ...(parts.some((p) => p.type === "press" && fromsOf(p).length > 1)
       ? [w.tryShort("", "", 0), w.tryGatheredBody(1, ["", ""], 0), w.tryGatheredBody(2, ["", ""], 0), w.tryGatheredRecordBody(1, ["", ""], "", 0), w.tryGatheredRecordBody(2, ["", ""], "", 0)]
+      : []),
+    // 待ち行列ごとの件数を書いた釦 (#4052) の、押した段の本文。英語は 1 件と 2 件以上で字が違う
+    ...(parts.some((p) => p.type === "press" && typeof p.take !== "number")
+      ? [1, 2].flatMap((n) => {
+          const takes = [{ from: "", count: n }, { from: "", count: n }];
+          return [w.tryGatheredEachBody(takes, 0), w.tryGatheredEachRecordBody(takes, "", 0)];
+        })
       : []),
     // 網の節の関門 (#3476) の、止まった記録の字と止まった段の本文
     ...(model.try?.checks ?? []).flatMap((c) => [c.node, c.no, w.tryStoppedAt(c.node), w.tryStoppedBody("", c.node, c.no), c.retry ? w.tryRetry : w.tryResend]),
@@ -358,12 +365,14 @@ export function mountTryControls(
     for (const p of presses) {
       const b = pressed.get(p.id) as HTMLButtonElement;
       const froms = fromsOf(p);
-      // 1 つの待ち行列から取り出す釦は 1 件でもあれば押せ、2 つ以上から集める釦はどれにも take 件要る (#3453)
-      const need = froms.length > 1 ? p.take : 1;
-      const short = froms.find((id) => (last?.queues[id]?.length ?? 0) < need);
+      const takes = takesOf(p);
+      // 1 つの待ち行列から取り出す釦は 1 件でもあれば押せ、2 つ以上から集める釦はどれにもその待ち行列の件数が要る (#3453、#4052)
+      const need = (i: number): number => (froms.length > 1 ? (takes[i] ?? 0) : 1);
+      const at = froms.findIndex((id, i) => (last?.queues[id]?.length ?? 0) < need(i));
+      const short = froms[at];
       b.disabled = short !== undefined;
       if (short !== undefined)
-        reasons.push((last?.queues[short]?.length ?? 0) === 0 ? words.tryEmpty(short, p.id) : words.tryShort(short, p.id, p.take));
+        reasons.push((last?.queues[short]?.length ?? 0) === 0 ? words.tryEmpty(short, p.id) : words.tryShort(short, p.id, takes[at] ?? 0));
     }
     blocked = reasons;
     notice = "";
@@ -421,18 +430,25 @@ export function mountTryControls(
     const waiting = froms.map((from) => last?.queues[from]?.length ?? 0);
     const records = last?.logs?.[p.into];
     const next = records ? records.length + 1 : (last?.chains[p.into]?.length ?? 0) + 1;
-    // 2 つ以上の待ち行列から集める釦は、どの待ち行列にも take 件ある時だけ押せる (#3453)
+    const takes = takesOf(p);
+    // 2 つ以上の待ち行列から集める釦は、どの待ち行列にもその待ち行列の件数がある時だけ押せる (#3453、#4052)
     if (froms.length > 1) {
-      if (waiting.some((n) => n < p.take)) return;
-      add({
-        title: words.tryPressed(p.id),
-        body: records ? words.tryGatheredRecordBody(p.take, froms, p.into, next) : words.tryGatheredBody(p.take, froms, next),
-        events: [{ type: "press", press: p.id }],
-      });
+      if (waiting.some((n, i) => n < (takes[i] ?? 0))) return;
+      // 待ち行列ごとの件数を書いた釦の本文は、待ち行列ごとに取り出した件数を書く (#4052)
+      const each = froms.map((from, i) => ({ from, count: takes[i] ?? 0 }));
+      const body =
+        typeof p.take === "number"
+          ? records
+            ? words.tryGatheredRecordBody(p.take, froms, p.into, next)
+            : words.tryGatheredBody(p.take, froms, next)
+          : records
+            ? words.tryGatheredEachRecordBody(each, p.into, next)
+            : words.tryGatheredEachBody(each, next);
+      add({ title: words.tryPressed(p.id), body, events: [{ type: "press", press: p.id }] });
       return;
     }
     const from = froms[0] ?? "";
-    const count = Math.min(p.take, waiting[0] ?? 0);
+    const count = Math.min(takes[0] ?? 0, waiting[0] ?? 0);
     if (count === 0) return;
     add({
       title: words.tryPressed(p.id),
