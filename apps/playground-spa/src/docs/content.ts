@@ -124,7 +124,7 @@ export const COMMANDS: Partial<Record<SectionId, readonly (string | null)[]>> = 
   embed: [
     null,
     [
-      '<script type="module" src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.93/dist/cdn/dragon.js"></script>',
+      '<script type="module" src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.94/dist/cdn/dragon.js"></script>',
       "",
       '<pre class="dragon" data-header>',
       "sequence Take an order",
