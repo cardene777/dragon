@@ -184,7 +184,7 @@ describe("後から読むと、分ける前と同じ物を返す (#3646)", () =>
   it("shelf-press-adds-word-take", () => {
     const { direct } = SHELF.get();
     for (const lang of LANGS) {
-      const word = lang === "ja" ? "数" : "count";
+      const word = lang === "ja" ? "<数>" : "<count>";
       let lines: string[];
       try {
         lines = direct.syntaxLines(lang).find((entry) => entry.id === "press")?.lines ?? [];
