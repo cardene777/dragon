@@ -24,7 +24,7 @@ import "./kind-use/architecture";
 import "./kind-use/sequence";
 
 export * from "./api";
-export { diagramToHtml, htmlToDiagram } from "./html-form/convert";
+export { type ConvertOptions, diagramToHtml, type FormError, htmlToDiagram } from "./html-form/convert";
 // 読む処理は script の1行の入口も直に使うので、別の file に置く (#3782)
 export {
   blockLoaded,
