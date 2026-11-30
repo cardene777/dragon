@@ -20,6 +20,8 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const SOURCE = joinPath(here, "../node_modules/@tabler/icons/icons/outline");
 const VERSION = JSON.parse(readFileSync(joinPath(here, "../node_modules/@tabler/icons/package.json"), "utf8")).version;
+const NOTO_SANS_JP_VERSION = JSON.parse(readFileSync(joinPath(here, "../node_modules/@fontsource-variable/noto-sans-jp/package.json"), "utf8")).version;
+const JETBRAINS_MONO_VERSION = JSON.parse(readFileSync(joinPath(here, "../node_modules/@fontsource-variable/jetbrains-mono/package.json"), "utf8")).version;
 export const OUT = joinPath(here, "../src/blocks/icon/tabler.js");
 /** npm に出す利用許諾の表示 */
 export const NOTICES = joinPath(here, "../THIRD_PARTY_NOTICES.md");
@@ -224,7 +226,7 @@ function notices() {
   return [
     "# Third-party notices",
     "",
-    "dragon ships icon data derived from the following project.",
+    "dragon ships icon data and fonts derived from the following projects.",
     "",
     "## Tabler Icons",
     "",
@@ -237,6 +239,24 @@ function notices() {
     "```",
     readFileSync(LICENSE, "utf8").trim(),
     "```",
+    "",
+    "The standalone folder also ships font files from the following packages.",
+    "",
+    "## Noto Sans JP Variable",
+    "",
+    `Package: \`@fontsource-variable/noto-sans-jp\` ${NOTO_SANS_JP_VERSION}`,
+    "",
+    "Use: Japanese and Latin diagram text in `standalone/fonts/`.",
+    "",
+    "License: SIL Open Font License 1.1. The full text is copied to `standalone/fonts/noto-sans-jp-LICENSE`.",
+    "",
+    "## JetBrains Mono Variable",
+    "",
+    `Package: \`@fontsource-variable/jetbrains-mono\` ${JETBRAINS_MONO_VERSION}`,
+    "",
+    "Use: diagram code text in `standalone/fonts/`.",
+    "",
+    "License: SIL Open Font License 1.1. The full text is copied to `standalone/fonts/jetbrains-mono-LICENSE`.",
     "",
   ].join("\n");
 }

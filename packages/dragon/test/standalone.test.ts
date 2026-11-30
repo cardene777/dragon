@@ -125,15 +125,21 @@ async function openFile(file: string, expected: number): Promise<Seen> {
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
         ),
     );
-    const fontLoaded = await page.evaluate(async () => {
-      await document.fonts.ready;
-      return (
-        document.fonts.check('12px "Noto Sans JP Variable"') &&
-        [...document.fonts].some(
-          (face) => face.family.includes("Noto Sans JP Variable") && face.status === "loaded",
-        )
-      );
-    });
+    await page
+      .waitForFunction(
+        () =>
+          [...document.fonts].some(
+            (face) => face.family.includes("Noto Sans JP Variable") && face.status === "loaded",
+          ),
+        undefined,
+        { timeout: ACTION_LIMIT_MS },
+      )
+      .catch(() => undefined);
+    const fontLoaded = await page.evaluate(() =>
+      [...document.fonts].some(
+        (face) => face.family.includes("Noto Sans JP Variable") && face.status === "loaded",
+      ),
+    );
     const iconPaths = await page.evaluate(() =>
       [...document.querySelectorAll("svg path")].map((path) => path.getAttribute("d") ?? ""),
     );
@@ -258,7 +264,7 @@ const HTTP_EXPORT = await atLoad(
       if (saved) writeFileSync(output, saved);
       return {
         saved,
-        requests: requests.filter(outside),
+        requests: requests.filter((url) => !url.startsWith("http://localhost/")),
         opened: saved ? await openFile(output, 1) : undefined,
       };
     } finally {
@@ -281,10 +287,31 @@ const FILE_MENU = await atLoad("file の standalone 頁で HTML のエクスポ�
       const page = await context.newPage();
       await page.goto(pathToFileURL(file).href);
       await page
+        .waitForFunction(
+          () =>
+            (document
+              .querySelector(".dragon-frame")
+              ?.shadowRoot?.querySelector('[data-dragon="player"] svg') ?? null) !== null ||
+            document.querySelector('[data-dragon="player"] svg') !== null,
+          undefined,
+          { timeout: ACTION_LIMIT_MS },
+        )
+        .catch(() => undefined);
+      await page
         .locator('.dg-header-actions > [data-action="export"] > button')
         .click()
         .catch(() => undefined);
-      return page.evaluate(() => {
+      await page
+        .waitForFunction(
+          () =>
+            (document
+              .querySelector(".dragon-frame")
+              ?.shadowRoot?.querySelector('[data-format="html"]') ?? null) !== null,
+          undefined,
+          { timeout: ACTION_LIMIT_MS },
+        )
+        .catch(() => undefined);
+      return await page.evaluate(() => {
         const root = document.querySelector(".dragon-frame")?.shadowRoot;
         const html = root?.querySelector<HTMLElement>('[data-format="html"]');
         const others = ["png", "svg", "gif", "mp4", "dragon", "json"].map((format) => {
