@@ -180,6 +180,20 @@ describe("後から読むと、分ける前と同じ物を返す (#3646)", () =>
       expect(templates.syntaxLines(lang), `後から読んだ記法の早見の行 (${lang})`).toEqual(syntax);
     }
   });
+
+  it("shelf-press-adds-word-take", () => {
+    const { direct } = SHELF.get();
+    for (const lang of LANGS) {
+      const word = lang === "ja" ? "数" : "count";
+      let lines: string[];
+      try {
+        lines = direct.syntaxLines(lang).find((entry) => entry.id === "press")?.lines ?? [];
+      } catch (error) {
+        lines = [`書き戻せない: ${error instanceof Error ? error.message : String(error)}`];
+      }
+      expect(lines.some((line) => line.startsWith("press ") && line.includes(`take: ${word}`)), `棚のpressの項目が件数の所に語を置いた行を足さない (${lang})\n${lines.join("\n")}`).toBe(true);
+    }
+  });
 });
 
 describe("英語の字が届くまで描かない (#3646)", () => {
