@@ -217,6 +217,15 @@ const CATALOG_HTML_PAGE = await atLoad("カタログからHTMLの頁を開き、
       const requests: string[] = [];
       const popup = page.waitForEvent("popup").catch(() => undefined);
       page.context().on("request", (request) => requests.push(request.url()));
+      await page.evaluate(() => {
+        const make = URL.createObjectURL.bind(URL);
+        const kept: Blob[] = [];
+        Object.assign(window, { keptBlobs: kept });
+        URL.createObjectURL = (object: Blob | MediaSource) => {
+          if (object instanceof Blob) kept.push(object);
+          return make(object);
+        };
+      });
       await open.click({ timeout: 2000 }).catch(() => undefined);
       const shown = await popup;
       if (!shown)
@@ -236,13 +245,14 @@ const CATALOG_HTML_PAGE = await atLoad("カタログからHTMLの頁を開き、
           { timeout: 6000 },
         )
         .catch(() => undefined);
+      const source = await page.evaluate(async () => {
+        const kept = (window as unknown as { keptBlobs?: Blob[] }).keptBlobs ?? [];
+        return (await kept[kept.length - 1]?.text()) ?? "";
+      });
       return {
         opened: true,
-        pre: (await shown.locator("pre.dragon").count()) > 0,
-        form: await shown.evaluate(
-          () =>
-            document.querySelector("[data-dragon^=form], dg-sequence, dg-architecture") !== null,
-  ),
+        pre: /<pre\b[^>]*class="[^"]*\bdragon\b/u.test(source),
+        form: /<dg-[a-z]/u.test(source),
         script: await shown
           .locator("script")
           .evaluateAll(
@@ -336,6 +346,7 @@ const STANDALONE_CARD = await atLoad("standaloneの札のHTMLの頁を読む", (
           { timeout: 6000 },
         )
         .catch(() => undefined);
+      const source = await frame.evaluate(async () => (await fetch(location.href)).text());
       return {
         code: (await card.locator("pre code").textContent()) ?? "",
         script: await frame
@@ -346,8 +357,8 @@ const STANDALONE_CARD = await atLoad("standaloneの札のHTMLの頁を読む", (
                 .map((script) => script.getAttribute("src") ?? "")
                 .find((src) => src.endsWith("standalone/dragon.js")) ?? "",
   ),
-        pre: (await frame.locator("pre.dragon").count()) > 0,
-        form: (await frame.locator("dg-sequence, dg-architecture").count()) > 0,
+        pre: /<pre\b[^>]*class="[^"]*\bdragon\b/u.test(source),
+        form: /<dg-[a-z]/u.test(source),
         drawn: await frame.evaluate(() => {
           const has = (root: Document | ShadowRoot | Element): boolean =>
             root.querySelector('[data-dragon="player"] svg') !== null ||
