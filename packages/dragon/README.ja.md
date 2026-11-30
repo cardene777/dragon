@@ -204,6 +204,23 @@ script の 1 行を、全ての図の種類を持つ束ねた script に置き�
 dragon embed page.html
 ```
 
+### 置くだけで描くfolder
+
+npmもCDNも通信も使わずに描くには、置くだけで描くfolderを頁の隣に置く。
+npmのpackageの`dist/standalone/`を写すか、GitHub Releaseの`dragon-standalone-<version>.zip`を取得する。
+そして頁に次の行を足す。
+
+```html
+<link rel="stylesheet" href="standalone/dragon.css">
+<script src="standalone/dragon.js"></script>
+<script src="standalone/dragon-icons.js"></script>
+```
+
+`dragon.js`は全ての図の種類を持ち、folderの外から何も読まない。
+`dragon.css`は同梱の字を`standalone/fonts/`から読み、置かない時は端末の字で描く。
+`dragon-icons.js`はTablerの絵柄の表を持つので、`tabler:building-bridge-2`のように名前で絵柄を書く頁だけで読む。
+帯のエクスポートがHTMLを保存できるのは頁をHTTPで開いた時だけで、ほかの6つの形式は`file://`で開いた頁でも保存できる。
+
 ### 止めて置く図
 
 レポートや説明の頁のように、図を段で送らずに最後の段の形を 1 枚で見せたい時は、塊に属性 `data-still` を付ける。

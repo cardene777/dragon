@@ -120,6 +120,7 @@ export function createDragonFrame(document, source, diagram, options = {}) {
   const actions=createDiagramActions(document,host,source,diagram,notify,options.capture,drawPicture);
   // 書き出す部品を読む処理を渡さない置き方では、作れないHTMLとGIFとMP4と動きの見出しを窓から外す (#3786)。`dragon embed`の頁は束ねた部品を渡す (#3792)
   if(!options.capture)for(const el of root.querySelectorAll(`[data-group="motion"],${CAPTURE_FORMATS.map(f=>`[data-format="${f}"]`).join(',')}`))el.remove();
+  if(options.capture?.disabledReason)for(const button of root.querySelectorAll('[data-format]')){const reason=options.capture.disabledReason(button.dataset.format,lang);if(reason){button.disabled=true;button.title=reason;button.setAttribute('aria-disabled','true');}}
   const sourceText=actions.sourceText;
   const words=snippetWords(options.words);
   // 帯のボタンは設定`buttons`で帯から外れることがあるので、根から引き直さずに持っておく (#3698)

@@ -8,6 +8,7 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ### Added
 
+- A `standalone/` folder now draws every diagram kind without npm, a CDN, or network access. It includes optional fonts and Tabler icons, supports bar exports, and is attached to GitHub Releases as `dragon-standalone-<version>.zip` (#4099)
 - A button of a try diagram that gathers from two or more queues can take a different count from each queue. Write `take: "1, 2"` with the counts in the order of `from`, and pressing it takes that many chips from the top of each queue into one block or record. It cannot be pressed while any queue holds fewer than its count, and the reason, the hint beside each queue, and the text of the pressed step show the count of each queue. `take: 2` keeps taking the same count from every queue (#4052)
 
 ### Fixed

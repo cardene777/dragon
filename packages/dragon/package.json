@@ -151,7 +151,7 @@
     "./src/render/svg.ts"
   ],
   "scripts": {
-    "build": "node scripts/build-blocks.mjs && node scripts/build-tabler.mjs && node --import ./scripts/ts-resolve.mjs scripts/build-validator.mjs && tsup && tsup --config tsup.frame.config.ts",
+    "build": "node scripts/build-standalone.mjs clean && node scripts/build-blocks.mjs && node scripts/build-tabler.mjs && node --import ./scripts/ts-resolve.mjs scripts/build-validator.mjs && tsup && tsup --config tsup.frame.config.ts && node scripts/build-standalone.mjs assets",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
     "typecheck:test": "tsc --noEmit -p tsconfig.test.json",

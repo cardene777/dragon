@@ -16,6 +16,7 @@ import "./kinds/all";
 import "./blocks/pop/cards-all";
 
 import { registerPageIcons } from "./blocks/icon/page-icons";
+import { iconSetLoaded, tablerLoaded, usesTabler } from "./blocks/icon/sets";
 import { offlineCapture } from "./capture/offline";
 import { mountInFrame } from "./frame/framed";
 import { drawPageBlocks, type FramedBlock } from "./page-blocks";
@@ -23,18 +24,30 @@ import { mountDiagram } from "./player";
 import { renderDiagram } from "./render/draw";
 import { NOTATION_WORDS } from "./words";
 
-/** 頁に埋めたこの script の中身。`currentScript` は script を読み込んでいる間だけ指すので、読み込みの時に読む */
-const capture = offlineCapture(document.currentScript?.textContent ?? "");
+/** Tabler の絵柄を持つ共有のブロックの名前。build が共有のブロック集から選んで入れる */
+declare const __DRAGON_SHARED_TABLER__: readonly string[];
+
+/** `currentScript` は script を読み込んでいる間だけ指すので、埋めた字と `src` を読み込みの時に覚える */
+const loadedScript = document.currentScript as HTMLScriptElement | null;
+const capture = offlineCapture(loadedScript?.textContent ?? "", loadedScript?.src ?? "");
+
+/** standalone の絵柄表を別の classic script が後から登録する時は、その表を待ってから記法を読む */
+const prepare = (source: string | object): Promise<void> => {
+  if (!usesTabler(source, __DRAGON_SHARED_TABLER__) || iconSetLoaded("tabler")) return Promise.resolve();
+  const icons = document.querySelector<HTMLScriptElement>('script[src$="dragon-icons.js"]');
+  if (!icons || document.readyState === "complete") return Promise.resolve();
+  return Promise.race([
+    tablerLoaded(),
+    new Promise<void>((resolve) => icons.addEventListener("error", () => resolve(), { once: true })),
+    new Promise<void>((resolve) => window.addEventListener("load", () => resolve(), { once: true })),
+  ]);
+};
 
 /** 帯の内側に図を描く処理。束ねてあるので、待たずに渡す */
 const framed: FramedBlock = (host, source, diagram, options) =>
   mountInFrame(host, source, diagram, options, mountDiagram, NOTATION_WORDS, capture, (shown, opts) => renderDiagram(shown, { ...opts, picture: true }));
 
 registerPageIcons(document);
-drawPageBlocks(
-  document,
-  () => Promise.resolve(),
-  () => Promise.resolve(framed),
-);
+drawPageBlocks(document, prepare, () => Promise.resolve(framed));
 
 export { mountDiagram };

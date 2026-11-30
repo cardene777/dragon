@@ -66,3 +66,25 @@
 | buildは`src/frame/capture.js`を配る入口に束ねられない。`dist/frame.js`と`dist/frame.cjs`と`dist/embed.js`と`dist/embed.cjs`と`dist/offline.global.js`と、`dist/cdn/`の`capture.js`以外のfileは、書き出す部品のPNGを作る処理を持たない。埋める`dist/offline.global.js`はGIFとMP4を詰める処理だけを束ねる (#3792) | `pnpm exec vitest run packages/dragon/test/package-entries.test.ts`の検査`entries-skip-capture-body`が通る | #3798 |
 | npmの帯 (`mountFramedDiagram`) でエクスポートのHTMLを押すと、今と同じく隣の書き出す部品を読み、再生のscriptを埋めたHTMLを保存できる | `pnpm exec vitest run packages/dragon/test/embed-bar.test.ts`の検査`frame-export-html-loads-capture`が通る | #3798 |
 | scriptの1行の入口が最初に読むscriptのgzip後の合計は、上限の90,000 byteを超えない | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-within-budget`が通る | #3798 |
+| buildすると、`dist/standalone/`に`dragon.js`と`dragon.css`と`dragon-icons.js`と`fonts/`が出て、`dragon.css`が読む字のfileは全て`fonts/`の中に隣からの道で在る | 記録した命令の検査`standalone-folder-holds-four-parts`が通る | #4099 |
+| `dist/standalone/`を写したfolderの隣のHTMLが`<script src="standalone/dragon.js"></script>`だけを読む時、`file://`で外への読み込みを全て断って開くと、`<dg-sequence>`の図と`<pre class="dragon">`の図の両方が描かれ、外へ1件も読みに行かない | 記録した命令の検査`standalone-draws-both-forms-from-file`が通る | #4099 |
+| 置くだけで描くscriptは`type="module"`を付けない`<script src>`で読めて、読んだ後に描く | 記録した命令の検査`standalone-loads-as-classic-script`が通る | #4099 |
+| 同じ頁が`dragon.css`も読む時、図の字はNoto Sans JPとJetBrains Monoの字のfileを`fonts/`から読んで描かれる | 記録した命令の検査`standalone-css-loads-bundled-fonts`が通る | #4099 |
+| 同じ頁が`dragon.css`を読まない時も、図は端末の字で描かれ、外へ読みに行かない | 記録した命令の検査`standalone-draws-without-css`が通る | #4099 |
+| 頁が`dragon-icons.js`も読む時、`tabler:`の名前で書いた絵柄が図に描かれる | 記録した命令の検査`standalone-icons-file-draws-named-icons`が通る | #4099 |
+| `dragon.js`は絵柄の表を持たず、`dragon-icons.js`を読まない頁で絵柄の表の分 (約1.1MB) を読まない | 記録した命令の検査`standalone-script-leaves-icon-table-out`が通る | #4099 |
+| HTTPで開いた頁で、`data-header`の帯のエクスポートからHTMLを書き出すと、読み込んだ`dragon.js`の中身を埋めた、外のscriptを読まない1つのHTMLが書き出され、その頁を外を断って開くと図が描かれる | 記録した命令の検査`standalone-exports-html-over-http`が通る | #4099 |
+| `file://`で開いた頁では、帯のエクスポートのHTMLの釦を押せず、押せない訳を日英で出し、ほかの6つの形式は押せる | 記録した命令の検査`standalone-html-export-disabled-on-file`が通る | #4099 |
+| `node scripts/standalone-zip.mjs <版> <出す先>`が、`dist/standalone/`の中身を`standalone/`のfolderに収めた`dragon-standalone-<版>.zip`を書き出す | 記録した命令の検査`standalone-zip-holds-the-folder`が通る | #4099 |
+| 版を出す手順 (`docs/maintaining.md`) のGitHub Releaseを作る命令が、`dragon-standalone-<版>.zip`を作って版のReleaseに付ける | 記録した命令の検査`release-steps-attach-standalone-zip`が通る | #4099 |
+| READMEの2つ (英語と日本語の`packages/dragon/README.md`、`packages/dragon/README.ja.md`) と使い方の頁が、CDNの1行と並べて、folderを隣に置いて`<script src>`で読む書き方を例で示す | 記録した命令の検査`standalone-docs-show-placing`が通る | #4099 |
+| `dragon embed`は今どおり外を読まない頁を書き出す | 記録した命令の検査`embed-writes-offline-file`が通る | #4099 |
+| `dragon embed`の頁の帯のエクスポートは今どおり7つの形式を持つ | 記録した命令の検査`offline-export-menu-lists-seven-formats`が通る | #4099 |
+| `dragon embed`の頁の帯の釦は今どおり外を読まずに動く | 記録した命令の検査`offline-header-buttons-work-without-network`が通る | #4099 |
+| 書き出す部品の中身を持つfileは、今どおり決まったfileだけ | 記録した命令の検査`entries-skip-capture-body`が通る | #4099 |
+| 手引きとREADMEの英語の文は30語を超えない | 記録した命令の検査`guide-english-short-lines`が通る | #4099 |
+| READMEの版の札は今どおりpackageの版と同じ | 記録した命令の検査`readme-public-badges`が通る | #4099 |
+| 配管の図を描く所 (`src/render/pipe.ts`) を変えた時に選ばれる検査は152件以下。使い方の頁を名前で読む`interactive-accept-gather.test.ts` (#4052) と、全ての種類を読む`try-page-css.test.ts` (#4096) と`standalone.test.ts`の3件の分だけ上限を上げる | 記録した命令の検査`related-pipe-draw-picks-at-most-152`が通る | #4099 |
+| ベン図を描く所 (`src/render/venn.ts`) を変えた時に選ばれる検査は134件以下。同じ3件の分だけ上限を上げる | 記録した命令の検査`related-venn-draw-picks-at-most-134`が通る | #4099 |
+| 順の図の並べ方 (`src/kinds/sequence/layout.ts`) を変えた時に選ばれる検査は182件以下。同じ3件の分だけ上限を上げる | 記録した命令の検査`related-sequence-layout-picks-at-most-182`が通る | #4099 |
+| 検査が既定の入口を読むのは、今どおり全ての種類を読む入口を通す時だけ | 記録した命令の検査`tests-read-default-entry-only-through-all-kinds`が通る | #4099 |

@@ -96,7 +96,7 @@ export default defineConfig([
     splitting: false,
     sourcemap: true,
     // 設定は同時に走るので、ほかの設定が書いた物 (頁の script、軽い入口、script の1行の入口、埋める script) を消さない
-    clean: ["!frame.*", "!player.global.js", "!light/**", "!cdn/**", "!offline.global.js"],
+    clean: ["!frame.*", "!player.global.js", "!light/**", "!cdn/**", "!offline.global.js", "!standalone/**"],
     shims: true,
     treeshake: true,
     // 字の package は束ねず、頁を束ねる道具に CSS と字の file を運ばせる
@@ -199,6 +199,39 @@ export default defineConfig([
     define: SHARED_BLOCKS,
     esbuildPlugins: [PAGE_ICONS_ONLY],
     outDir: "dist",
+    target: "es2022",
+  },
+  {
+    // npm package と Release の folder に置く、通信しない classic script。`dragon embed` と同じ入口を別名で束ねる
+    entry: { dragon: "src/script-offline.ts" },
+    format: ["iife"],
+    globalName: "DragonPlayer",
+    platform: "browser",
+    noExternal: [/.*/],
+    minify: true,
+    sourcemap: false,
+    outExtension: () => ({ js: ".js" }),
+    clean: false,
+    dts: false,
+    define: SHARED_BLOCKS,
+    esbuildPlugins: [PAGE_ICONS_ONLY],
+    outDir: "dist/standalone",
+    target: "es2022",
+  },
+  {
+    // standalone が任意で後から読む Tabler の絵柄表。表は本体へ重ねず、この classic script だけに持たせる
+    entry: { "dragon-icons": "src/script-icons.ts" },
+    format: ["iife"],
+    globalName: "DragonIcons",
+    platform: "browser",
+    noExternal: [/.*/],
+    minify: true,
+    sourcemap: false,
+    outExtension: () => ({ js: ".js" }),
+    clean: false,
+    dts: false,
+    define: SHARED_BLOCKS,
+    outDir: "dist/standalone",
     target: "es2022",
   },
 ]);
