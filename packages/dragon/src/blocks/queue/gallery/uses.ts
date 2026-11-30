@@ -6,4 +6,6 @@ export const uses = {
   "attr:queue.order": (v) => v.tryParts("queue").some((p) => p.order !== undefined),
   /** 入れてよいチップの名前 (#3453) */
   "attr:queue.accept": (v) => v.tryParts("queue").some((p) => p.accept !== undefined),
+  /** 入るチップの件数の上限と箱の高さ (#3536) */
+  "attr:queue.most": (v) => v.tryParts("queue").some((p) => p.most !== undefined),
 } satisfies BlockUses;

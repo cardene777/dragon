@@ -221,6 +221,17 @@ export const TYPE = {
   tryCaption: text(10.5, 600, "mono"),
   tryLink: text(13, 700, "mono"),
   tryHint: text(11, 600),
+  /**
+   * 試す図の描き直した部品 (#3536)。状態の箱の名前、状態の札と lock の帯の字、断った印の × の字、
+   * 時間軸の今の量の大きな字とその上限の字、時間軸の目盛りと線の脇の字、木の根を比べる行の hash の値
+   */
+  tryStateName: text(15, 700),
+  tryBadge: text(11, 700),
+  tryCross: text(13, 800),
+  tryAmount: text(24, 700, "mono"),
+  tryAmountOf: text(12, 600, "mono"),
+  tryPlot: text(11, 700, "mono"),
+  tryCompare: text(14, 700, "mono"),
   /** 試す図の再生の部品 (#3337) の、入力の帯の欄の名前と入力の字、押せない訳の字 */
   askLabel: text(12, 600),
   askInput: text(14, 600),
@@ -636,6 +647,9 @@ export const LOOK = {
      * 帯を太くするか間を広げると図の枠が低くなり、1280 × 720 の重ね窓で構成図が寄って追う図に替わる (#3051)
      */
     segment: 4,
+    /** 釦の絵の大きさと、絵と名前の間 (#3536) */
+    icon: 14,
+    iconGap: 6,
     segmentGap: 6,
     progressGap: 5,
     /** 段の題と説明文の行の高さ (字の大きさに対する割合)。広げると帯が高くなる (#3051) */
@@ -670,6 +684,11 @@ export const LOOK = {
       at: 10,
       mid: 0.35,
       dim: 0.45,
+      /**
+       * 試す図の段の説明を結果の 1 行として塗る地 (#3536)。上下と左右の余白 `padY` と `padX`、結果の色を混ぜる割合 `tint` (%)、左の縁の太さ `edge`、
+       * 説明の文の高さの下限 `lines` (行の数)。箱の高さは今の段の中身に合わせ、短い説明でも `lines` 行より低くせず、段を送った時の帯の跳ねを抑える
+       */
+      result: { padY: 10, padX: 14, tint: 13, edge: 4, lines: 2 },
     },
   },
 } as const;

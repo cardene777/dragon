@@ -141,7 +141,13 @@ function playerCss(): string {
     `.dg-tb{${font(TYPE.stepBody)};font-size:${px(TYPE.stepBody.size)};line-height:${P.bodyLine};color:var(--ink2);margin:0;white-space:pre-line}`,
     `.dg-ctl{display:flex;align-items:center;gap:${px(P.gap)};min-width:0}`,
     `.dg-btns{display:flex;gap:${px(P.segmentGap)};flex:none}`,
-    `.dg-btn{min-width:${px(P.button)};height:${px(P.button)};padding:0;border-radius:${px(P.radius)};border:${px(LOOK.stroke.hair)} solid var(--line);background:var(--surf);color:var(--ink);${font(TYPE.button)};cursor:pointer;white-space:nowrap}`,
+    `.dg-btn{min-width:${px(P.button)};height:${px(P.button)};padding:0;border-radius:${px(P.radius)};border:${px(LOOK.stroke.hair)} solid var(--line);background:var(--surf);color:var(--ink);${font(TYPE.button)};line-height:1;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:${px(P.iconGap)}}`,
+    `.dg-btn svg{display:block;flex:none;width:${px(P.icon)};height:${px(P.icon)};fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}`,
+    `.dg-btn svg[data-fill]{fill:currentColor;stroke:none}`,
+    // 名前と並べる再生と停止の絵は、余白を切った形の幅 (`BUTTON_ICON` の `view` の縦横比) にする
+    `.dg-btn[data-dragon="toggle"] svg{width:${px((P.icon * 12) / 15)}}`,
+    // 字の外形の中心は行の真ん中より字の大きさの 7% 下にある (Noto Sans JP を 4 倍で撮って測った値)。その分だけ上げる
+    `.dg-bn{transform:translateY(-.07em)}`,
     `.dg-btn[data-dragon="toggle"]{padding:0 ${px(P.button / 2)};background:var(--c-blue);border-color:var(--c-blue);color:var(--on-c)}`,
     `.dg-btn:focus-visible{outline:${px(P.focus)} solid var(--c-blue);outline-offset:${px(P.focus)}}`,
     `.dg-segs{display:flex;gap:${px(P.segmentGap)};flex:1;min-width:0}`,
@@ -211,10 +217,21 @@ function ensureCss(doc: Document): void {
   doc.head.appendChild(style);
 }
 
-/** 釦に出す字。HTML に書き出す時は、この字も字の file に残す。 */
-export const BUTTON_TEXT = { restart: "↺", prev: "‹", pause: "❚❚", play: "▶", next: "›" } as const;
-/** 配管の図だけが置く拡大と縮小の釦の字 (#3418)。配管の図を HTML に書き出す時だけ、字の file に残す */
-export const ZOOM_TEXT = { out: "−", in: "+" } as const;
+/**
+ * 釦の絵 (#3536)。24 の升の真ん中を中心に描く。
+ * 字の形は書体ごとに重心が違い、釦の真ん中に置けないので、図形で持つ。`fill` は塗り、それ以外は線で描く。
+ * 名前と並べる絵は `view` で余白を切る。余白が残ると、絵と名前の組が余白の分だけ真ん中からずれる
+ */
+const BUTTON_ICON = {
+  restart: { d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5" },
+  prev: { d: "M15.5 5l-7 7 7 7" },
+  next: { d: "M8.5 5l7 7-7 7" },
+  pause: { d: "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z", fill: true, view: "6 4.5 12 15" },
+  play: { d: "M7 4.5l12 7.5-12 7.5z", fill: true, view: "7 4.5 12 15" },
+  // 配管の図だけが置く拡大と縮小の釦 (#3418)
+  zoomOut: { d: "M5 12h14" },
+  zoomIn: { d: "M12 5v14M5 12h14" },
+} as const satisfies Record<string, { d: string; fill?: boolean; view?: string }>;
 
 /** 図の上に四角を描く時の SVG の名前空間 */
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -278,19 +295,38 @@ export function mountDiagram(
   frame.className = "dg-frame";
   /** 図の枠の中身の幅。枠を測れない時は置く所の中身の幅。どちらも測れない時は 0 */
   const measuredWidth = (): number => frame.clientWidth || hostWidth();
-  const button = (name: string, label: string, text: string): HTMLButtonElement => {
+  /** 釦の中身を絵と名前に置き換える。絵は読み上げず、名前は釦の `aria-label` が読む */
+  const paint = (b: HTMLButtonElement, icon: keyof typeof BUTTON_ICON, text?: string): void => {
+    const shape = BUTTON_ICON[icon] as { d: string; fill?: boolean; view?: string };
+    const svg = doc.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", shape.view ?? "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    if (shape.fill) svg.dataset.fill = "";
+    const path = doc.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", shape.d);
+    svg.append(path);
+    if (text === undefined) {
+      b.replaceChildren(svg);
+      return;
+    }
+    const name = doc.createElement("span");
+    name.className = "dg-bn";
+    name.textContent = text;
+    b.replaceChildren(svg, name);
+  };
+  const button = (name: string, label: string, icon: keyof typeof BUTTON_ICON, text?: string): HTMLButtonElement => {
     const b = doc.createElement("button");
     b.type = "button";
     b.className = "dg-btn";
     b.dataset.dragon = name;
     b.setAttribute("aria-label", label);
-    b.textContent = text;
+    paint(b, icon, text);
     return b;
   };
-  const restartButton = button("restart", words.restart, BUTTON_TEXT.restart);
-  const prevButton = button("prev", words.prev, BUTTON_TEXT.prev);
-  const toggleButton = button("toggle", words.pause, `${BUTTON_TEXT.pause} ${words.pause}`);
-  const nextButton = button("next", words.next, BUTTON_TEXT.next);
+  const restartButton = button("restart", words.restart, "restart");
+  const prevButton = button("prev", words.prev, "prev");
+  const toggleButton = button("toggle", words.pause, "pause", words.pause);
+  const nextButton = button("next", words.next, "next");
   const buttons = doc.createElement("div");
   buttons.className = "dg-btns";
   // 置いた頁の言葉と違っても、釦の名前を名前の言葉の声で読ませる
@@ -339,8 +375,8 @@ export function mountDiagram(
   // 見える語りの 1 つずつも読み上げから隠す
   for (const shown of [no, title, body]) shown.setAttribute("aria-hidden", "true");
   // 配管の図の拡大と縮小の釦と、今の拡大の度合いの札 (#3418)
-  const zoomOutButton = button("zoom-out", words.zoomOut, ZOOM_TEXT.out);
-  const zoomInButton = button("zoom-in", words.zoomIn, ZOOM_TEXT.in);
+  const zoomOutButton = button("zoom-out", words.zoomOut, "zoomOut");
+  const zoomInButton = button("zoom-in", words.zoomIn, "zoomIn");
   const zoomLevel = doc.createElement("span");
   zoomLevel.className = "dg-zl";
   zoomLevel.dataset.dragon = "zoom-level";
@@ -695,8 +731,12 @@ export function mountDiagram(
     no.textContent = stepNo(step, count);
     title.textContent = current?.title ?? "";
     body.textContent = current?.body ?? "";
+    // 試す図は、送った結果 (通った、断られた、移る道が無い、食い違った) で段の説明の地を塗り分ける (#3536)
+    const tone = rendered.layout.kind === "try" ? ((rendered.layout as TryLayout).tones?.[step] ?? "") : "";
+    if (tone === "") delete say.dataset.tone;
+    else say.dataset.tone = tone;
     toggleButton.setAttribute("aria-label", playing ? words.pause : words.play);
-    toggleButton.textContent = playing ? `${BUTTON_TEXT.pause} ${words.pause}` : `${BUTTON_TEXT.play} ${words.play}`;
+    paint(toggleButton, playing ? "pause" : "play", playing ? words.pause : words.play);
     for (const segment of progress.children) {
       const i = Number((segment as HTMLElement).dataset.step);
       (segment as HTMLElement).dataset.state = i < step ? "done" : i === step ? "now" : "todo";

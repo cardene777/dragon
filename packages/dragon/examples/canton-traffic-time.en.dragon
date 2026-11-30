@@ -1,0 +1,32 @@
+// How a traffic balance fills with the Synchronizer's time and drains as batches are sent. The reader waits, buys more, or sends, and sees a refusal recorded when the balance runs short.
+try Traffic balance fills and drains
+
+tick traffic [count: 10, unit: min, from: 30, gain: 5, no: SEQUENCER_NOT_ENOUGH_TRAFFIC_CREDIT, into: Refused]
+log Refused
+ask batch, cost [into: traffic]
+choose batch: batch1, batch2, batch3
+choose cost: 10, 30, 35
+press Wait [into: traffic, take: 1]
+press Buy-20 [into: traffic, add: 20]
+
+step Waiting fills the balance
+  say An authenticated member holds a traffic balance. The balance grows with the base allocation, which accrues passively with the Synchronizer time, and with extra traffic that the member buys. Press Wait to move time forward by one minute and add the base allocation to the balance. The balance, time, and cost values are examples.
+  press Wait
+  press Wait
+  press Wait
+
+step Sending uses the cost
+  say Sending a batch takes its cost from the balance. The cost grows with the payload size, the number of recipients, and a base cost per event. Here a large batch uses 35 of the balance.
+  ask batch1, 35
+
+step A send above the balance is refused
+  say Even after a little accrues, the Sequencer refuses a request whose batch costs more than the balance. The sending node gets SEQUENCER_NOT_ENOUGH_TRAFFIC_CREDIT, and the refusal stays in the Refused log. The traffic balance limit keeps one member from exhausting the Synchronizer resources in a denial of service.
+  press Wait
+  press Wait
+  ask batch2, 30
+
+step Waiting lets it through
+  say Waiting for the base allocation to accrue, or buying extra traffic, raises the balance above the cost so the batch can be sent. Here the batch with the same cost is sent again after two minutes of base allocation, and the Sequencer accepts it.
+  press Wait
+  press Wait
+  ask batch2, 30

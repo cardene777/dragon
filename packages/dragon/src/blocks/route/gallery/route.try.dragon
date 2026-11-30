@@ -3,6 +3,8 @@ try 網
 route 網: あなた - 甲 - 作る人, あなた - 乙 - 丙 - 作る人 [from: あなた, to: 作る人]
 queue 待ち
 ask 名前, 値 [into: 待ち, via: 網]
+choose 名前: 私, 友人
+choose 値: 1, 2, 3
 
 step 網を伝わる
   say route の行で節を - でつなぐ。送ったチップは from から to まで、節の数が最も少ない道を通る。

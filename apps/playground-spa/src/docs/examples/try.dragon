@@ -4,6 +4,10 @@ route ノードの網: あなた - node-1 - 作る人, あなた - node-2 - node
 queue メモリプール [order: 手数料]
 chain 機械の列 [edit: 量]
 ask 送り手, 宛先, 量, 手数料 [into: メモリプール, via: ノードの網]
+choose 送り手: あなた, Alice, Frank
+choose 宛先: Bob, Carol, Dave, Erin
+choose 量: 1, 2, 3, 5
+choose 手数料: 12, 7, 5, 4
 press ブロックを作る [from: メモリプール, into: 機械の列, take: 2]
 
 item 他1 [宛先: Carol, 量: 3, 手数料: 7]

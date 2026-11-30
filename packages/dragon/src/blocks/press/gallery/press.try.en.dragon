@@ -3,6 +3,8 @@ try Button
 queue Pool [order: Fee]
 chain Blocks
 ask Name, Fee [into: Pool]
+choose Name: d, e
+choose Fee: 3, 5, 8
 press Build [from: Pool, into: Blocks, take: 2, at: Blocks]
 
 item a [Fee: 3]

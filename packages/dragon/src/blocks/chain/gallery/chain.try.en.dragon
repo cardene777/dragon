@@ -3,6 +3,8 @@ try Chain
 queue Pool
 chain Blocks [edit: Amount]
 ask Name, Amount [into: Pool]
+choose Name: c, d
+choose Amount: 3, 5, 30
 press Build [from: Pool, into: Blocks, take: 1]
 
 item a [Amount: 3]

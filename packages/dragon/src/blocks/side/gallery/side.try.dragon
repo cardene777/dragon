@@ -3,6 +3,8 @@ try 横に並べる
 route 網: 送る人 - 中継 - 作る人 [from: 送る人, to: 作る人]
 queue 待ち [order: 手数料]
 ask 名前, 手数料 [into: 待ち, via: 網]
+choose 名前: 乙, 丙
+choose 手数料: 3, 5, 8
 side 網, 待ち
 
 item 甲 [手数料: 3]

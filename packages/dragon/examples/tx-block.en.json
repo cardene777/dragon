@@ -53,7 +53,42 @@
           "Fee"
         ],
         "into": "Mempool",
-        "via": "Network"
+        "via": "Network",
+        "choices": {
+          "Sender": [
+            "You",
+            "Alice",
+            "Frank"
+          ],
+          "To": [
+            "Bob",
+            "Carol",
+            "Dave",
+            "Erin"
+          ],
+          "Amount": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "50"
+          ],
+          "Fee": [
+            "12",
+            "9",
+            "8",
+            "7",
+            "6",
+            "5",
+            "4",
+            "3",
+            "2"
+          ]
+        }
       },
       {
         "type": "press",

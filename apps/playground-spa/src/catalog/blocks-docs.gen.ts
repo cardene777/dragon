@@ -17,6 +17,7 @@ import { docs as emitDocs } from "../../../../packages/dragon/src/blocks/emit/ga
 import { docs as foldDocs } from "../../../../packages/dragon/src/blocks/fold/gallery/docs";
 import { docs as gistDocs } from "../../../../packages/dragon/src/blocks/gist/gallery/docs";
 import { docs as groupDocs } from "../../../../packages/dragon/src/blocks/group/gallery/docs";
+import { docs as hashDocs } from "../../../../packages/dragon/src/blocks/hash/gallery/docs";
 import { docs as holdDocs } from "../../../../packages/dragon/src/blocks/hold/gallery/docs";
 import { docs as iconDocs } from "../../../../packages/dragon/src/blocks/icon/gallery/docs";
 import { docs as itemDocs } from "../../../../packages/dragon/src/blocks/item/gallery/docs";
@@ -41,6 +42,7 @@ import { docs as routeDocs } from "../../../../packages/dragon/src/blocks/route/
 import { docs as rowDocs } from "../../../../packages/dragon/src/blocks/row/gallery/docs";
 import { docs as scaleDocs } from "../../../../packages/dragon/src/blocks/scale/gallery/docs";
 import { docs as sealDocs } from "../../../../packages/dragon/src/blocks/seal/gallery/docs";
+import { docs as shiftDocs } from "../../../../packages/dragon/src/blocks/shift/gallery/docs";
 import { docs as sideDocs } from "../../../../packages/dragon/src/blocks/side/gallery/docs";
 import { docs as sidePathDocs } from "../../../../packages/dragon/src/blocks/side-path/gallery/docs";
 import { docs as sourceDocs } from "../../../../packages/dragon/src/blocks/source/gallery/docs";
@@ -48,6 +50,7 @@ import { docs as stampDocs } from "../../../../packages/dragon/src/blocks/stamp/
 import { docs as startFinishDocs } from "../../../../packages/dragon/src/blocks/start-finish/gallery/docs";
 import { docs as stepDocs } from "../../../../packages/dragon/src/blocks/step/gallery/docs";
 import { docs as stripDocs } from "../../../../packages/dragon/src/blocks/strip/gallery/docs";
+import { docs as tickDocs } from "../../../../packages/dragon/src/blocks/tick/gallery/docs";
 import { docs as valueDocs } from "../../../../packages/dragon/src/blocks/value/gallery/docs";
 import { docs as writeDocs } from "../../../../packages/dragon/src/blocks/write/gallery/docs";
 import { docs as zoomDocs } from "../../../../packages/dragon/src/blocks/zoom/gallery/docs";
@@ -72,6 +75,7 @@ export const BLOCK_DOCS = {
   "fold": foldDocs,
   "gist": gistDocs,
   "group": groupDocs,
+  "hash": hashDocs,
   "hold": holdDocs,
   "icon": iconDocs,
   "item": itemDocs,
@@ -96,6 +100,7 @@ export const BLOCK_DOCS = {
   "row": rowDocs,
   "scale": scaleDocs,
   "seal": sealDocs,
+  "shift": shiftDocs,
   "side": sideDocs,
   "side-path": sidePathDocs,
   "source": sourceDocs,
@@ -103,6 +108,7 @@ export const BLOCK_DOCS = {
   "start-finish": startFinishDocs,
   "step": stepDocs,
   "strip": stripDocs,
+  "tick": tickDocs,
   "value": valueDocs,
   "write": writeDocs,
   "zoom": zoomDocs,

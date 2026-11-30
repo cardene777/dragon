@@ -17,6 +17,7 @@ import { uses as emitUses } from "../../../../packages/dragon/src/blocks/emit/ga
 import { uses as foldUses } from "../../../../packages/dragon/src/blocks/fold/gallery/uses";
 import { uses as gistUses } from "../../../../packages/dragon/src/blocks/gist/gallery/uses";
 import { uses as groupUses } from "../../../../packages/dragon/src/blocks/group/gallery/uses";
+import { uses as hashUses } from "../../../../packages/dragon/src/blocks/hash/gallery/uses";
 import { uses as holdUses } from "../../../../packages/dragon/src/blocks/hold/gallery/uses";
 import { uses as iconUses } from "../../../../packages/dragon/src/blocks/icon/gallery/uses";
 import { uses as itemUses } from "../../../../packages/dragon/src/blocks/item/gallery/uses";
@@ -41,6 +42,7 @@ import { uses as routeUses } from "../../../../packages/dragon/src/blocks/route/
 import { uses as rowUses } from "../../../../packages/dragon/src/blocks/row/gallery/uses";
 import { uses as scaleUses } from "../../../../packages/dragon/src/blocks/scale/gallery/uses";
 import { uses as sealUses } from "../../../../packages/dragon/src/blocks/seal/gallery/uses";
+import { uses as shiftUses } from "../../../../packages/dragon/src/blocks/shift/gallery/uses";
 import { uses as sideUses } from "../../../../packages/dragon/src/blocks/side/gallery/uses";
 import { uses as sidePathUses } from "../../../../packages/dragon/src/blocks/side-path/gallery/uses";
 import { uses as sourceUses } from "../../../../packages/dragon/src/blocks/source/gallery/uses";
@@ -48,6 +50,7 @@ import { uses as stampUses } from "../../../../packages/dragon/src/blocks/stamp/
 import { uses as startFinishUses } from "../../../../packages/dragon/src/blocks/start-finish/gallery/uses";
 import { uses as stepUses } from "../../../../packages/dragon/src/blocks/step/gallery/uses";
 import { uses as stripUses } from "../../../../packages/dragon/src/blocks/strip/gallery/uses";
+import { uses as tickUses } from "../../../../packages/dragon/src/blocks/tick/gallery/uses";
 import { uses as valueUses } from "../../../../packages/dragon/src/blocks/value/gallery/uses";
 import { uses as writeUses } from "../../../../packages/dragon/src/blocks/write/gallery/uses";
 import { uses as zoomUses } from "../../../../packages/dragon/src/blocks/zoom/gallery/uses";
@@ -72,6 +75,7 @@ export const BLOCK_USES = {
   "fold": foldUses,
   "gist": gistUses,
   "group": groupUses,
+  "hash": hashUses,
   "hold": holdUses,
   "icon": iconUses,
   "item": itemUses,
@@ -96,6 +100,7 @@ export const BLOCK_USES = {
   "row": rowUses,
   "scale": scaleUses,
   "seal": sealUses,
+  "shift": shiftUses,
   "side": sideUses,
   "side-path": sidePathUses,
   "source": sourceUses,
@@ -103,6 +108,7 @@ export const BLOCK_USES = {
   "start-finish": startFinishUses,
   "step": stepUses,
   "strip": stripUses,
+  "tick": tickUses,
   "value": valueUses,
   "write": writeUses,
   "zoom": zoomUses,

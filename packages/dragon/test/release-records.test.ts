@@ -918,3 +918,17 @@ describe("Release の本文 (#3335)", () => {
     }
   });
 });
+
+describe("試す図の状態、時間軸、木の変更履歴 (#3536)", () => {
+  it("changelog-unreleased-try-parts", () => {
+    for (const [file, record] of [
+      ["CHANGELOG.md", /\bone (?:line|row)\b/iu],
+      ["CHANGELOG.ja.md", /1件1行/u],
+    ] as const) {
+      const unreleased = section(readFileSync(join(ROOT, file), "utf8"), "[Unreleased]");
+      expect(unreleased, `${file} の Unreleased に #3536 の項が無い`).toContain("(#3536)");
+      for (const word of ["`shift`", "`tick`", "`hash`"]) expect(unreleased, `${file} の Unreleased が ${word} を名指さない`).toContain(word);
+      expect(unreleased, `${file} の Unreleased が記録の形の変更を名指さない`).toMatch(record);
+    }
+  });
+});

@@ -175,15 +175,32 @@ export interface TryEdit {
  * 釦 (`press`) は `from` の待ち行列の上から `take` 件を `into` の機械の列の新しいブロックか記録の列の新しい記録へ移し、`at` の部品の所に置く。
  * 待ち行列の `accept` は入れてよいチップの名前 (#3453) で、書いた待ち行列へは書いていない名前のチップを送れない。
  * 釦の `from` は待ち行列が 1 つなら名札の字で、2 つ以上なら名札の配列 (#3453)。配列の釦は書いた順にそれぞれの上から `take` 件ずつを 1 つにまとめ、
- * どれかの待ち行列が `take` 件に満たない間は押せない
+ * どれかの待ち行列が `take` 件に満たない間は押せない。
+ * 状態 (`shift`、#3536) は図の箱 (`box`) を状態に、最初の `step` より前の線を移れる道に使い、`from` の状態から始める。
+ * 入力の帯の `into` に書くと、送ったチップの 2 つ目の欄の値と同じ名前の道で今の状態から移る。今の状態の関門に合わないチップはその状態で止まり、
+ * 移る道が無いチップは `into` の記録の列に断った記録を足す。
+ * 時間軸 (`tick`、#3536) は `count` 個の目盛りの時間軸と、`from` の量から始まる量のゲージを持つ。`into` にこの部品を書いた釦は `take` 目盛りだけ時刻を進め、
+ * 進めた目盛りごとに `gain` だけ量が溜まる (`most` で止まる)。入力の帯の `into` に書くと、送ったチップの 2 つ目の欄の値を費用として量から引き、
+ * 費用が量を超えるチップは `no` のエラーの名前で `into` の記録の列に断った記録を足す。`from` を持たない釦は時間軸にだけ書ける。
+ * 木 (`hash`、#3536) は `nodes` の親と子で組んだ木で、葉は同じ名札のチップの 2 つ目の欄の値を中身に持つ。葉の hash は中身の SHA-256、親の hash は子の hash をつないだ SHA-256。
+ * 入力の帯の `into` に書くと、送ったチップの名前の葉の中身を 2 つ目の欄の値に書き換え、根の hash が最初の根の hash と食い違えば `into` の記録の列に記録を足す
  */
 export type TryPart =
   | { type: "route"; id: string; paths: string[][]; from: string; to: string }
-  | { type: "queue"; id: string; order?: string; accept?: string[] }
+  | { type: "queue"; id: string; order?: string; accept?: string[]; most?: number }
   | { type: "chain"; id: string; edit?: string }
+  | { type: "shift"; id: string; from: string; into: string }
+  | { type: "tick"; id: string; count: number; unit?: string; from: number; gain: number; most?: number; no: string; into: string }
+  | { type: "hash"; id: string; into: string; nodes: TryTreeNode[] }
   | { type: "log"; id: string; all?: TryVerdict }
   | { type: "ask"; id: "ask"; fields: string[]; into: string; via?: string; choices?: Record<string, string[]> }
-  | { type: "press"; id: string; from: string | string[]; into: string; take: number; at?: string };
+  | { type: "press"; id: string; from?: string | string[]; into: string; take?: number; add?: number; at?: string };
+
+/** 木の部品 (#3536) の親。`of` は子 (葉か、ほかの親) を左から並べる順 */
+export interface TryTreeNode {
+  id: string;
+  of: string[];
+}
 
 /** 記録の列の印の決め方 (#3441)。記録の中のチップの `field` の欄が全て `value` なら `yes`、1 つでも違えば `no` */
 export interface TryVerdict {
@@ -529,6 +546,10 @@ function toFieldError(error: ErrorObject, errors: readonly ErrorObject[], m: Fie
       return { pointer: at, message: m.maxItems(Number(params.limit)) };
     case "minimum":
       return { pointer: at, message: m.minimum(Number(params.limit)) };
+    case "maximum":
+      return { pointer: at, message: m.maximum(Number(params.limit)) };
+    case "exclusiveMinimum":
+      return { pointer: at, message: m.exclusiveMinimum(Number(params.limit)) };
     case "const":
       return { pointer: at, message: m.const(String(params.allowedValue)) };
     case "oneOf":

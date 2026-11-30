@@ -17,6 +17,7 @@ import { reading as emitReading } from "./emit/read";
 import { reading as foldReading } from "./fold/read";
 import { reading as gistReading } from "./gist/read";
 import { reading as groupReading } from "./group/read";
+import { reading as hashReading } from "./hash/read";
 import { reading as holdReading } from "./hold/read";
 import { reading as iconReading } from "./icon/read";
 import { reading as itemReading } from "./item/read";
@@ -41,6 +42,7 @@ import { reading as routeReading } from "./route/read";
 import { reading as rowReading } from "./row/read";
 import { reading as scaleReading } from "./scale/read";
 import { reading as sealReading } from "./seal/read";
+import { reading as shiftReading } from "./shift/read";
 import { reading as sideReading } from "./side/read";
 import { reading as sidePathReading } from "./side-path/read";
 import { reading as sourceReading } from "./source/read";
@@ -48,6 +50,7 @@ import { reading as stampReading } from "./stamp/read";
 import { reading as startFinishReading } from "./start-finish/read";
 import { reading as stepReading } from "./step/read";
 import { reading as stripReading } from "./strip/read";
+import { reading as tickReading } from "./tick/read";
 import { reading as valueReading } from "./value/read";
 import { reading as writeReading } from "./write/read";
 import { reading as zoomReading } from "./zoom/read";
@@ -72,6 +75,7 @@ export const READINGS = {
   "fold": foldReading,
   "gist": gistReading,
   "group": groupReading,
+  "hash": hashReading,
   "hold": holdReading,
   "icon": iconReading,
   "item": itemReading,
@@ -96,6 +100,7 @@ export const READINGS = {
   "row": rowReading,
   "scale": scaleReading,
   "seal": sealReading,
+  "shift": shiftReading,
   "side": sideReading,
   "side-path": sidePathReading,
   "source": sourceReading,
@@ -103,6 +108,7 @@ export const READINGS = {
   "start-finish": startFinishReading,
   "step": stepReading,
   "strip": stripReading,
+  "tick": tickReading,
   "value": valueReading,
   "write": writeReading,
   "zoom": zoomReading,

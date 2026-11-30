@@ -1,0 +1,18 @@
+try 時間軸
+
+tick 残高 [count: 6, unit: 分, from: 10, gain: 5, most: 20, no: NOT_ENOUGH, into: 断った記録]
+log 断った記録
+ask 送る物, 費用 [into: 残高]
+choose 送る物: A, B
+choose 費用: 10, 20
+press 待つ [into: 残高, take: 1]
+press 5買う [into: 残高, add: 5]
+
+step 送ると減る
+  say tick の行で目盛りの数と最初の量と 1 目盛りで溜まる量を書く。ask で送った 2 つ目の欄の値を費用として量から引く。
+  ask A, 10
+
+step 足りないと断られる
+  say 量より大きい費用は no の名前で断られ、into の記録の列に残る。待つ釦で時刻を進めると、gain の分だけ量が溜まる。
+  ask B, 20
+  press 待つ

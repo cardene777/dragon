@@ -17,6 +17,7 @@ import { shape as emitShape } from "./emit/shape";
 import { shape as foldShape } from "./fold/shape";
 import { shape as gistShape } from "./gist/shape";
 import { shape as groupShape } from "./group/shape";
+import { shape as hashShape } from "./hash/shape";
 import { shape as holdShape } from "./hold/shape";
 import { shape as iconShape } from "./icon/shape";
 import { shape as itemShape } from "./item/shape";
@@ -41,6 +42,7 @@ import { shape as routeShape } from "./route/shape";
 import { shape as rowShape } from "./row/shape";
 import { shape as scaleShape } from "./scale/shape";
 import { shape as sealShape } from "./seal/shape";
+import { shape as shiftShape } from "./shift/shape";
 import { shape as sideShape } from "./side/shape";
 import { shape as sidePathShape } from "./side-path/shape";
 import { shape as sourceShape } from "./source/shape";
@@ -48,6 +50,7 @@ import { shape as stampShape } from "./stamp/shape";
 import { shape as startFinishShape } from "./start-finish/shape";
 import { shape as stepShape } from "./step/shape";
 import { shape as stripShape } from "./strip/shape";
+import { shape as tickShape } from "./tick/shape";
 import { shape as valueShape } from "./value/shape";
 import { shape as writeShape } from "./write/shape";
 import { shape as zoomShape } from "./zoom/shape";
@@ -72,6 +75,7 @@ export const SHAPES = {
   "fold": foldShape,
   "gist": gistShape,
   "group": groupShape,
+  "hash": hashShape,
   "hold": holdShape,
   "icon": iconShape,
   "item": itemShape,
@@ -96,6 +100,7 @@ export const SHAPES = {
   "row": rowShape,
   "scale": scaleShape,
   "seal": sealShape,
+  "shift": shiftShape,
   "side": sideShape,
   "side-path": sidePathShape,
   "source": sourceShape,
@@ -103,6 +108,7 @@ export const SHAPES = {
   "start-finish": startFinishShape,
   "step": stepShape,
   "strip": stripShape,
+  "tick": tickShape,
   "value": valueShape,
   "write": writeShape,
   "zoom": zoomShape,

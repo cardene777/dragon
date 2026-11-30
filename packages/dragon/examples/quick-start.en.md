@@ -238,7 +238,7 @@ step Climb from tx3 to the root
   1to2 -> root [tag: 7a21]
 ```
 
-In a try diagram (`try <title>`), stack part lines before the first step so readers can type values and press buttons.
+In a try diagram (`try <title>`), stack part lines before the first step so readers can pick values and press buttons.
 `route` is a network, `queue` a waiting line, `chain` a chain of blocks, `ask` the input strip, and `press` a button, and chips are written as `item <name> [<field>: <value>]`.
 Inside a step, `line` writes the contents, and `ask`, `press`, and `item` write the author's example steps. The player stops at the first step and adds one step each time the reader presses.
 
@@ -249,6 +249,9 @@ route Net: You - node-1 - Builder [from: You, to: Builder]
 queue Mempool [order: Fee]
 chain Chain [edit: Amount]
 ask Sender, Amount, Fee [into: Mempool, via: Net]
+choose Sender: You, Friend
+choose Amount: 1, 3, 5
+choose Fee: 9, 7, 5
 press Build [from: Mempool, into: Chain, take: 2]
 
 item tx1 [Amount: 3, Fee: 7]
@@ -262,6 +265,12 @@ step Build a block
   say The two highest fees go into block 1.
   press Build
 ```
+
+Write a queue as `queue <name> [order: <field>, most: <count>]`. With `most`, the box is that many chips tall and no more chips can be sent.
+In a figure readers see, write `choose <field>: <value>, <value>` for every field of the input strip so readers pick values.
+Draw a changing state with `shift <name> [from: <state>, into: <log>]`, an amount that changes over time with `tick <name> [count: <ticks>, from: <first amount>, gain: <amount per tick>, no: <error name>, into: <log>]`, and a tree whose root follows its leaves with `hash <name> [into: <log>]`.
+The `add: <amount>` attribute on a button adds to the `tick` amount.
+The examples are `canton-contract-state.en.dragon`, `canton-traffic-time.en.dragon`, and `canton-root-hash.en.dragon`.
 
 In a pipe diagram (`pipe <title>`), declare balances with `hold <owner>: <amount> <token>, ...` and stored values with `hold <contract>: <name> <value>` before the first step.
 A line `<caller> -> <callee>: <text>` is a call: `[value: <amount> ETH]` sends ETH with it, `[call: delegate]` or `[call: static]` sets its kind, and `[fold]` folds its inner steps into one box.

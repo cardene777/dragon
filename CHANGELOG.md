@@ -6,6 +6,22 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ## [Unreleased]
 
+### Added
+
+- **Try diagrams can draw a state, a time axis, and a tree that readers move** (#3536)
+
+  `shift` moves a state along the path a reader picks and records a refusal when there is no path. `tick` draws a time axis with an amount that fills as time moves, takes a cost from each send, and records a refusal when the amount runs short. `add:` on a `press` line tops the amount up. `hash` builds a tree of SHA-256 hashes, and changing a leaf recomputes the hashes up to the root. Three Canton examples show each part. `most:` on a `queue` line sets how many chips it holds and how tall it is.
+
+### Changed
+
+- **A try diagram's log shows each record on one line, and the step text is colored by the result** (#3536)
+
+  Records took several rows before. The examples, the parts' figures, and the docs example now use `choose` on every field, so readers pick values from a dropdown. A field without `choose` is still a text box.
+
+- **Exported HTML keeps a figure at its drawn size** (#3536)
+
+  On a wide window the figure stretched to the window width, which drew text and boxes about 1.6 times larger. The page now centers the figure and the controls in a 960px column.
+
 ## [0.67.0] - 2026-11-08
 
 ### Added

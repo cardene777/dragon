@@ -3,7 +3,7 @@
  *
  * 出来事ごとの時刻と、出来事ごとの位置を辿る動きと、時点ごとに替わる字を描く状態 (`TryKit`) に組み、
  * 網、待ち行列、機械の列、入力の帯のブロックの描き方 (`blocks/<名前>/draw.ts`) を層の順に呼ぶ (#3348)。
- * 呼ぶ順は網、待ち行列、機械の列、チップ、記録の列で、この順が動きの名前の番号を決める。見た目の規則 (`TRY_CSS`) は試す図の SVG にだけ書く。
+ * 呼ぶ順は網、待ち行列、機械の列、チップ、記録の列、状態 (#3536) で、この順が動きの名前の番号を決める。見た目の規則 (`TRY_CSS`) は試す図の SVG にだけ書く。
  * 書き手の段を全て描くので、書き出しと印刷は書き手の例の段を描く。最後の段の止め絵は最後の段の状態。
  */
 import { tryChips } from "../blocks/ask/draw";
@@ -11,9 +11,13 @@ import { chainRows } from "../blocks/chain/draw";
 import { logRows } from "../blocks/log/draw";
 import { queueFrames } from "../blocks/queue/draw";
 import { routeNet } from "../blocks/route/draw";
+import { hashParts } from "../blocks/hash/draw";
+import { shiftParts } from "../blocks/shift/draw";
+import { tickParts } from "../blocks/tick/draw";
 import { hasWide, textBox } from "../layout/measure";
 import type { Point } from "../layout/scene";
 import type { TryLayout, TryMoment } from "../kinds/try/layout";
+import { TRY_LOOK } from "../look/try";
 import { EASE, LOOK, MOTION, type TextStyle, TYPE } from "../look/values";
 import type { DiagramModel } from "../schema";
 import type { Span, Timeline } from "../timeline";
@@ -72,6 +76,79 @@ const LOG_CSS = [
   `.dg-try-mb{fill:${mix(X.chipTint)};stroke:var(--c);stroke-width:${S.on}}`,
   `.dg-try-mk{${font(TYPE.tryChipValue)};fill:var(--ct)}`,
   `.dg-try-mkj{${font(sansOf(TYPE.tryChipValue))}}`,
+  // エラーの名前の札 (#3536)。止まった色を薄く混ぜた地に、止まった色の字で書く
+  `.dg-try-code{fill:${mix(X.chipTint)};stroke:none}`,
+  "[data-stop] .dg-try-cn,[data-stop] .dg-try-cv{fill:var(--ct)}",
+].join("");
+
+/**
+ * 状態の部品 (#3536) だけが使う見た目。状態の部品を持つ図の SVG にだけ書き、ほかの図の SVG を変えない。
+ * 箱の地と斜線と lock の帯は箱の色の役の色を混ぜ、今の状態の縁はその色で濃く引く
+ */
+const SH = TRY_LOOK.shift;
+const SHIFT_CSS = [
+  `.dg-sh-path{fill:none;stroke:var(--line);stroke-width:${S.edge};stroke-linecap:round;stroke-linejoin:round}`,
+  `.dg-sh-box{stroke:var(--line);stroke-width:${S.slot}}`,
+  `.dg-sh-use{fill:${mix(SH.tint.use)}}`,
+  `.dg-sh-dead{fill:${mix(SH.tint.dead)}}`,
+  `.dg-sh-cur{stroke:var(--c);stroke-width:${S.edgeOn}}`,
+  `.dg-sh-hb{fill:${mix(SH.tint.hatch)}}`,
+  `.dg-sh-hl{stroke:${mix(SH.tint.hatchLine, "transparent")};stroke-width:${SH.hatch.line}}`,
+  `.dg-sh-band{fill:${mix(SH.tint.band, "transparent")};stroke:var(--c);stroke-width:${S.hair};stroke-dasharray:3 3}`,
+  `.dg-sh-on{fill:${mix(SH.tint.bandOn, "transparent")};stroke-dasharray:none}`,
+  `.dg-sh-bt,.dg-sh-bd{${font(TYPE.tryBadge)};fill:var(--ct)}`,
+  `.dg-sh-gl{fill:none;stroke:var(--ct);stroke-width:${r1(S.mark / SH.box.icon)};stroke-linecap:round;stroke-linejoin:round}`,
+  `.dg-sh-nm{${font(TYPE.tryStateName)};fill:var(--ink)}`,
+  ".dg-sh-x{fill:var(--c)}",
+  `.dg-sh-xt{${font(TYPE.tryCross)};fill:var(--on-c)}`,
+  `.dg-sh-tk{fill:var(--ink);stroke:var(--surf);stroke-width:${S.on}}`,
+  ".dg-sh-tki{fill:var(--surf)}",
+].join("");
+
+/**
+ * 時間軸の部品 (#3536) だけが使う見た目。時間軸の部品を持つ図の SVG にだけ書く。
+ * 量の線と面は部品の色、引いた所と買い足した所は青の役、断った送信の棒と × は止まった色の役で描く
+ */
+const TK = TRY_LOOK.tick;
+const TICK_CSS = [
+  `.dg-tk-am{${font(TYPE.tryAmount)};fill:var(--ink)}`,
+  `.dg-tk-of{${font(TYPE.tryAmountOf)};fill:var(--mute)}`,
+  `.dg-tk-grid{stroke:var(--hair);stroke-width:${S.hair}}`,
+  `.dg-tk-cap{stroke:var(--mute);stroke-width:${S.hair};stroke-dasharray:4 4}`,
+  `.dg-tk-lv{${font(TYPE.timeTick)};fill:var(--mute)}`,
+  `.dg-tk-cp{${font(TYPE.tryBadge)};fill:var(--mute)}`,
+  `.dg-tk-fl{stroke:var(--hair);stroke-width:${TK.future.line}}`,
+  `.dg-tk-area{fill:${mix(TK.tint.area, "transparent")}}`,
+  `.dg-tk-bal{fill:none;stroke:var(--c);stroke-width:${S.edgeOn};stroke-linejoin:round;stroke-linecap:round}`,
+  `.dg-tk-now{stroke:var(--ink);stroke-width:${S.hair};stroke-dasharray:3 3}`,
+  `.dg-tk-dot{fill:var(--c);stroke:var(--surf);stroke-width:${S.edgeOn}}`,
+  `.dg-tk-nt{${font(TYPE.tryBadge)};fill:var(--ink)}`,
+  `.dg-tk-drop{stroke:var(--c);stroke-width:${S.edgeOn};stroke-linecap:round}`,
+  `.dg-tk-buy{stroke:var(--c);stroke-width:${S.edgeOn};stroke-dasharray:3 2}`,
+  `.dg-tk-mt{${font(TYPE.tryPlot)};fill:var(--ct)}`,
+  `.dg-tk-ct{${font(TYPE.tryBadge)};fill:var(--ct)}`,
+  `.dg-tk-bar{fill:${mix(TK.tint.bar, "transparent")};stroke:var(--c);stroke-width:${S.timeSpan};stroke-dasharray:4 3}`,
+  ".dg-tk-x{fill:var(--c)}",
+  `.dg-tk-xt{${font(TYPE.tryCross)};fill:var(--on-c)}`,
+].join("");
+
+/**
+ * 木の部品 (#3536) だけが使う見た目。木の部品を持つ図の SVG にだけ書く。
+ * 根を比べる行の箱と字、書き換えた箱の地と hash の字、変わらない枝の線と札
+ */
+const TR = TRY_LOOK.tree;
+const TREE_CSS = [
+  `.dg-tr-cb{fill:var(--sunk);stroke:var(--hair);stroke-width:${S.hair}}`,
+  `.dg-tr-cc{${font(TYPE.tryCaption)};fill:var(--mute)}`,
+  `.dg-tr-ccj{${font(sansOf(TYPE.tryCaption))}}`,
+  `.dg-tr-ch{${font(TYPE.tryCompare)};fill:var(--ink)}`,
+  ".dg-tr-chx,.dg-tr-hx{fill:var(--ct)}",
+  `.dg-tr-eq{fill:${mix(X.chipTint)};stroke:var(--c);stroke-width:${S.on}}`,
+  `.dg-tr-et{${font(TYPE.tryLink)};fill:var(--ct)}`,
+  `.dg-tr-chf{fill:${mix(TR.tint.changed, "transparent")};stroke:none}`,
+  `.dg-tr-same{fill:none;stroke:var(--c);stroke-width:${S.edgeOn};stroke-linecap:round;stroke-linejoin:round}`,
+  `.dg-tr-pl{fill:${mix(TR.tint.pill)};stroke:var(--c);stroke-width:${S.hair}}`,
+  `.dg-tr-pt{${font(TYPE.tryBadge)};fill:var(--ct)}`,
 ].join("");
 
 /** 網の節の関門 (#3476) を持つ図だけが使う見た目。関門で止まった節の輪を止まった色で引く。関門を持たない図の SVG を変えない */
@@ -319,11 +396,21 @@ export function drawTry(
   tryChips(kit);
   // 記録の列はチップの後に呼び、記録の列を持たない図の動きの名前の番号を変えない
   logRows(kit);
+  // 状態の部品 (#3536) は記録の列の後に呼び、状態の部品を持たない図の動きの名前の番号を変えない
+  shiftParts(kit);
+  // 時間軸の部品と木の部品 (#3536) は状態の部品の後に呼び、それらを持たない図の動きの名前の番号を変えない
+  tickParts(kit);
+  hashParts(kit);
   return {
     base: base.join(""),
     lit: lit.join(""),
     node: node.join(""),
     top: top.join(""),
-    css: (layout.logs ? TRY_CSS + LOG_CSS : TRY_CSS) + ((diagram.try?.checks ?? []).length > 0 ? GATE_CSS : ""),
+    css:
+      (layout.logs ? TRY_CSS + LOG_CSS : TRY_CSS) +
+      ((diagram.try?.checks ?? []).length > 0 ? GATE_CSS : "") +
+      ((layout.shifts ?? []).length > 0 ? SHIFT_CSS : "") +
+      ((layout.ticks ?? []).length > 0 ? TICK_CSS : "") +
+      ((layout.trees ?? []).length > 0 ? TREE_CSS : ""),
   };
 }

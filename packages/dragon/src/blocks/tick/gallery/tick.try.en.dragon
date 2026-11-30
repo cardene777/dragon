@@ -1,0 +1,18 @@
+try Time axis
+
+tick Balance [count: 6, unit: min, from: 10, gain: 5, most: 20, no: NOT_ENOUGH, into: Refused]
+log Refused
+ask item, cost [into: Balance]
+choose item: A, B
+choose cost: 10, 20
+press Wait [into: Balance, take: 1]
+press Buy-5 [into: Balance, add: 5]
+
+step Sending uses it up
+  say Write the number of ticks, the first amount, and the amount gained per tick on the tick line. The second field sent with ask is the cost taken from the amount.
+  ask A, 10
+
+step Refused when short
+  say A cost above the amount is refused with the no name and stays in the into log. The wait button moves time forward and adds gain to the amount.
+  ask B, 20
+  press Wait

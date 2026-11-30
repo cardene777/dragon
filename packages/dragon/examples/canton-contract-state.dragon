@@ -1,0 +1,45 @@
+// コントラクトの状態でトランザクションの拒否が変わる様子。読み手はトランザクションと出来事を選んで送り、状態が道に沿って移るか、断られて拒否の記録に残るかを確かめる。
+try 入力のコントラクトの状態で拒否が変わる
+
+shift コントラクトX [from: 作られる途中, into: 拒否の記録]
+log 拒否の記録
+ask トランザクション, 出来事 [into: コントラクトX]
+choose トランザクション: T0, T1, T2, T3
+choose 出来事: Xを使う, コミットされる, 拒否される
+
+check 作られる途中: 出来事 != Xを使う [no: LOCKED_CONTRACTS, retry, into: 拒否の記録]
+check archiveの途中: 出来事 != Xを使う [no: LOCKED_CONTRACTS, retry, into: 拒否の記録]
+check archived: 出来事 != Xを使う [no: INACTIVE_CONTRACTS, into: 拒否の記録]
+
+box 作られる途中 [note: lock中, color: amber, icon: lock]
+box active [note: 入力に使える, color: green, icon: check]
+box archiveの途中 [note: lock中, color: amber, icon: lock]
+box archived [note: もう使えない, color: rose, icon: x]
+
+作られる途中 -> active: コミットされる
+active -> archiveの途中: Xを使う
+archiveの途中 -> archived: コミットされる
+archiveの途中 -> active: 拒否される
+
+step 出来事を選んで送る
+  say トランザクションT0がコントラクトXを作ると、T0の結果が決まるまでXはlockされます。トランザクションと出来事を選んで送ると、Xの状態が道に沿って移るか、断られて拒否の記録に残ります。
+
+step 作られる途中のXは使えない
+  say 作られる途中のXを使うT2は、LOCAL_VERDICT_LOCKED_CONTRACTSで断られます。資源の取り合いなので、時間を置けば同じトランザクションを再試行できます。
+  ask T2, Xを使う
+
+step T0がコミットされるとactiveになる
+  say T0がコミットされると、Xはactiveになり、ほかのトランザクションの入力に使えます。
+  ask T0, コミットされる
+
+step T1が使うとarchiveの途中になる
+  say Xを消費するT1が届くと、T1の結果が決まるまでXはもう1度lockされます。T1が拒否されれば、Xはactiveに戻ります。
+  ask T1, Xを使う
+
+step T1がコミットされるとarchivedになる
+  say T1がコミットされると、Xはarchiveされ、この後はどのトランザクションの入力にも使えません。
+  ask T1, コミットされる
+
+step archivedのXは使えない
+  say archivedのXを使うT3は、LOCAL_VERDICT_INACTIVE_CONTRACTSで断られます。再試行しても通らないため、今のコントラクトの状態を調べてから別のトランザクションを作ります。
+  ask T3, Xを使う

@@ -1,0 +1,24 @@
+try Shift
+
+shift Contract [from: Creating, into: Refused]
+log Refused
+ask transaction, event [into: Contract]
+choose transaction: T0, T1
+choose event: use, commit
+
+check Creating: event != use [no: LOCKED_CONTRACTS, retry, into: Refused]
+
+box Creating [note: locked, color: amber, icon: lock]
+box Active [note: usable as input, color: green, icon: check]
+box Archived [note: no longer usable, color: rose, icon: x]
+
+Creating -> Active: commit
+Active -> Archived: use
+
+step Move along a path
+  say Write the states with box lines and the paths with edge lines before the first step. An event sent with ask moves the current state along the path of the same name.
+  ask T0, commit
+
+step Get refused
+  say An event that fails a check on the current state, or that has no path, leaves a refused record in the into log.
+  ask T1, commit

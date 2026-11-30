@@ -3,6 +3,8 @@ try 機械の列
 queue 待ち
 chain 鎖 [edit: 量]
 ask 名前, 量 [into: 待ち]
+choose 名前: 丙, 丁
+choose 量: 3, 5, 30
 press 作る [from: 待ち, into: 鎖, take: 1]
 
 item 甲 [量: 3]

@@ -17,6 +17,7 @@ import { block as emitBlock } from "./emit/block";
 import { block as foldBlock } from "./fold/block";
 import { block as gistBlock } from "./gist/block";
 import { block as groupBlock } from "./group/block";
+import { block as hashBlock } from "./hash/block";
 import { block as holdBlock } from "./hold/block";
 import { block as iconBlock } from "./icon/block";
 import { block as itemBlock } from "./item/block";
@@ -41,6 +42,7 @@ import { block as routeBlock } from "./route/block";
 import { block as rowBlock } from "./row/block";
 import { block as scaleBlock } from "./scale/block";
 import { block as sealBlock } from "./seal/block";
+import { block as shiftBlock } from "./shift/block";
 import { block as sideBlock } from "./side/block";
 import { block as sidePathBlock } from "./side-path/block";
 import { block as sourceBlock } from "./source/block";
@@ -48,6 +50,7 @@ import { block as stampBlock } from "./stamp/block";
 import { block as startFinishBlock } from "./start-finish/block";
 import { block as stepBlock } from "./step/block";
 import { block as stripBlock } from "./strip/block";
+import { block as tickBlock } from "./tick/block";
 import { block as valueBlock } from "./value/block";
 import { block as writeBlock } from "./write/block";
 import { block as zoomBlock } from "./zoom/block";
@@ -72,6 +75,7 @@ export const BLOCKS = {
   "fold": foldBlock,
   "gist": gistBlock,
   "group": groupBlock,
+  "hash": hashBlock,
   "hold": holdBlock,
   "icon": iconBlock,
   "item": itemBlock,
@@ -96,6 +100,7 @@ export const BLOCKS = {
   "row": rowBlock,
   "scale": scaleBlock,
   "seal": sealBlock,
+  "shift": shiftBlock,
   "side": sideBlock,
   "side-path": sidePathBlock,
   "source": sourceBlock,
@@ -103,10 +108,11 @@ export const BLOCKS = {
   "start-finish": startFinishBlock,
   "step": stepBlock,
   "strip": stripBlock,
+  "tick": tickBlock,
   "value": valueBlock,
   "write": writeBlock,
   "zoom": zoomBlock,
 } as const;
 
 /** ブロックの名前。置き場の dir の名前の並び */
-export const BLOCK_NAMES = ["act", "ask", "box", "branch", "calc", "call", "carry", "chain", "check", "color", "commit", "copy", "edge", "edge-label", "emit", "fold", "gist", "group", "hold", "icon", "item", "leaf", "legend", "lifeline", "line", "link", "log", "merge", "node", "note", "order", "pick", "point", "press", "queue", "return", "revert", "role", "route", "row", "scale", "seal", "side", "side-path", "source", "stamp", "start-finish", "step", "strip", "value", "write", "zoom"] as const;
+export const BLOCK_NAMES = ["act", "ask", "box", "branch", "calc", "call", "carry", "chain", "check", "color", "commit", "copy", "edge", "edge-label", "emit", "fold", "gist", "group", "hash", "hold", "icon", "item", "leaf", "legend", "lifeline", "line", "link", "log", "merge", "node", "note", "order", "pick", "point", "press", "queue", "return", "revert", "role", "route", "row", "scale", "seal", "shift", "side", "side-path", "source", "stamp", "start-finish", "step", "strip", "tick", "value", "write", "zoom"] as const;

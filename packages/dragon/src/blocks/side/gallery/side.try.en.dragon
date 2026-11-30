@@ -3,6 +3,8 @@ try Side by side
 route Net: Sender - Relay - Maker [from: Sender, to: Maker]
 queue Pool [order: Fee]
 ask Name, Fee [into: Pool, via: Net]
+choose Name: b, c
+choose Fee: 3, 5, 8
 side Net, Pool
 
 item a [Fee: 3]

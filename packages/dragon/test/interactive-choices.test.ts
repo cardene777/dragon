@@ -7,7 +7,7 @@
  * 選択肢を書かない欄は今どおり自由入力の欄で描く。
  * 誤りの文を英語でも確かめるので、名札と値は英字にする。
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { api, type Json, type LineError } from "./diagram-support";
@@ -193,6 +193,35 @@ describe("試す図の選ぶ欄 (#3422)", () => {
     expect((lastStep(sessionOf(player)) as { events?: Json[] } | undefined)?.events, "選んで書き換えた段が足されない").toEqual([
       { type: "item", item: "o1", values: { verdict: "reject" } },
     ]);
+  });
+});
+
+describe("読み手に見せる試す図の入力の帯 (#3536)", () => {
+  it("shown-try-figures-choose-every-field", () => {
+    const repo = process.cwd();
+    const blocks = join(repo, "packages/dragon/src/blocks");
+    const dirs = [
+      join(repo, "packages/dragon/examples"),
+      join(repo, "apps/playground-spa/src/docs/examples"),
+      ...readdirSync(blocks).map((name) => join(blocks, name, "gallery")),
+    ];
+    const files = dirs
+      .filter((dir) => existsSync(dir))
+      .flatMap((dir) => readdirSync(dir).filter((name) => name.endsWith(".dragon")).map((name) => join(dir, name)))
+      .filter((file) => /^try( |$)/m.test(readFileSync(file, "utf8")));
+    const parse = api("parseNotation");
+    let asks = 0;
+    for (const file of files) {
+      const parsed = parse(readFileSync(file, "utf8"), { lang: file.endsWith(".en.dragon") ? "en" : "ja" });
+      expect(parsed.ok, `${file} が読めない`).toBe(true);
+      const ask = parsed.ok ? askOf(parsed.diagram) : undefined;
+      if (!ask) continue;
+      asks += 1;
+      const typed = (ask.fields ?? []).filter((field) => !ask.choices?.[field]);
+      expect(typed, `${file} の欄が自由入力のまま。choose の行で選択肢を書く`).toEqual([]);
+    }
+    // 走った範囲が空なら確かめていないのと同じなので落とす
+    expect(asks, "入力の帯を持つ試す図が 1 つも見つからない").toBeGreaterThan(0);
   });
 });
 

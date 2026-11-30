@@ -1,0 +1,32 @@
+// Synchronizerの時刻とともに溜まるtraffic残高を、batchを送って減らす様子。読み手は待つ、買い足す、送るを選び、残高が足りない時に拒否の記録が増えるのを確かめる。
+try traffic残高が溜まって減る
+
+tick traffic残高 [count: 10, unit: 分, from: 30, gain: 5, no: SEQUENCER_NOT_ENOUGH_TRAFFIC_CREDIT, into: 拒否の記録]
+log 拒否の記録
+ask batch, 費用 [into: traffic残高]
+choose batch: batch1, batch2, batch3
+choose 費用: 10, 30, 35
+press 待つ [into: traffic残高, take: 1]
+press 20買い足す [into: traffic残高, add: 20]
+
+step 待つ間に溜まる
+  say 認証されたmemberは、traffic残高を持ちます。残高は、Synchronizerの時刻とともに受け身で溜まるbase allocationと、買い足すextra trafficで増えます。「待つ」を押すと時刻が1分進み、base allocationの分だけ残高が溜まります。図の残高と時刻と費用の値は例です。
+  press 待つ
+  press 待つ
+  press 待つ
+
+step 送ると費用の分だけ減る
+  say batchを送ると、その費用の分だけ残高が減ります。費用は、payloadの大きさと受け手の数と、イベントごとの基本の費用で増えます。ここでは大きなbatchが残高を35使います。
+  ask batch1, 35
+
+step 残高を超える送信は断られる
+  say 少し溜まっても、次のbatchの費用が残高を超えると、Sequencerはその要求を断ります。この時、送ったNodeにはSEQUENCER_NOT_ENOUGH_TRAFFIC_CREDITが返り、拒否の記録に残ります。traffic残高の上限で、1つのmemberがSynchronizerの資源を使い尽くすサービス妨害を防ぎます。
+  press 待つ
+  press 待つ
+  ask batch2, 30
+
+step 待って溜まると送れる
+  say base allocationが溜まるのを待つか、extra trafficを買い足すと、残高が費用を超えて送れるようになります。ここでは2分待ってbase allocationが溜まってから同じ費用のbatchを送り直し、Sequencerが受け付けます。
+  press 待つ
+  press 待つ
+  ask batch2, 30

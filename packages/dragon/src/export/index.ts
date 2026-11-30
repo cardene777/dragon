@@ -12,7 +12,7 @@ import { FIGURE_TEXT } from "../figure-text";
 import { paletteVars, resolvePalette, type Theme } from "../look/values";
 import { FORMAT_VERSION, fromModel } from "../model";
 import { pipeTexts } from "../pipe-player";
-import { BUTTON_TEXT, stepNo, ZOOM_TEXT } from "../player";
+import { stepNo } from "../player";
 import type { Overlap } from "../render/ink";
 import { drawSvg, type Rendered, renderDiagram } from "../render/svg";
 import type { ViewMode } from "../schema";
@@ -94,12 +94,11 @@ function drawnTexts(rendered: Rendered, followSvg: string | undefined, lang: Not
   return [
     ...svgs.flatMap(svgTexts),
     ...diagram.steps.flatMap((step, s) => [step.title, step.body, stepNo(s, count)]),
-    ...Object.values(BUTTON_TEXT),
     // 再生の釦は名前も字で出す (#3398)
     FIGURE_TEXT[lang].play,
     FIGURE_TEXT[lang].pause,
     ...(diagram.kind === "try" ? tryTexts(diagram, lang) : []),
-    ...(diagram.kind === "pipe" ? [...pipeTexts(diagram, lang), ...Object.values(ZOOM_TEXT)] : []),
+    ...(diagram.kind === "pipe" ? pipeTexts(diagram, lang) : []),
   ];
 }
 

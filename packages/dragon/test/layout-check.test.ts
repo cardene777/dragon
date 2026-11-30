@@ -695,6 +695,20 @@ describe("見本に今ある崩れ (#3484)", () => {
   });
 });
 
+describe("Canton の試す図の見本 (#3536)", () => {
+  it("canton-try-samples-layout-clean", () => {
+    const checkLayoutText = (dragon as unknown as { checkLayoutText?: (text: string, options: { lang: "ja" | "en" }) => LayoutBreak[] }).checkLayoutText;
+    expect(checkLayoutText, "checkLayoutText が @cardenelabs/dragon から出ていない").toBeDefined();
+    if (checkLayoutText === undefined) return;
+    for (const key of ["canton-contract-state", "canton-traffic-time", "canton-root-hash"])
+      for (const [name, lang] of [[`${key}.dragon`, "ja"], [`${key}.en.dragon`, "en"]] as const) {
+        const file = join(ROOT, "packages/dragon/examples", name);
+        expect(existsSync(file), `packages/dragon/examples/${name} が無い`).toBe(true);
+        if (existsSync(file)) expect(checkLayoutText(readFileSync(file, "utf8"), { lang }), `${name} の崩れ`).toEqual([]);
+      }
+  });
+});
+
 describe("dragon export --step (#3484)", () => {
   it("export-png-at-step", async () => {
     const parsed = parseNotation(readFileSync(PAYMENT, "utf8"), { lang: "ja" });

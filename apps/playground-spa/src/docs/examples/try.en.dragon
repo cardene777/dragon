@@ -4,6 +4,10 @@ route Network: You - node-1 - Builder, You - node-2 - node-3 - Builder [from: Yo
 queue Mempool [order: Fee]
 chain Chain [edit: Amount]
 ask Sender, To, Amount, Fee [into: Mempool, via: Network]
+choose Sender: You, Alice, Frank
+choose To: Bob, Carol, Dave, Erin
+choose Amount: 1, 2, 3, 5
+choose Fee: 12, 7, 5, 4
 press Build [from: Mempool, into: Chain, take: 2]
 
 item tx1 [To: Carol, Amount: 3, Fee: 7]

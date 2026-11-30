@@ -10,6 +10,7 @@ import { faultOf, fieldAt, valueAt } from "../../try-read";
 import { askFields } from "../../try-state";
 import type { BlockReading, ParseState } from "../block";
 import { namesAt } from "../item/read";
+import { LANE_MOST } from "../line/block";
 
 const PART_LINE = /^line\s+([^\s:[]+)\s*:/du;
 
@@ -32,6 +33,8 @@ export interface QueueMessages {
   acceptTwice: (name: string) => string;
   /** `accept` の名前 `name` が、最初の欄 `field` の選択肢 `choices` に無い (#3453) */
   acceptNotChoice: (name: string, field: string, choices: readonly string[]) => string;
+  /** `most` が 1 以上 `limit` 以下の整数でない (#3536) */
+  queueMostBad: (limit: number) => string;
 }
 
 /**
@@ -55,7 +58,8 @@ function acceptNames(source: SourceLine, attr: Attr, state: ParseState): { value
 }
 
 /**
- * `queue <名札> [order: <欄>, accept: <名前>]` の行。欄は入力の帯の欄 (最初の欄を除く)。
+ * `queue <名札> [order: <欄>, accept: <名前>, most: <件数>]` の行。欄は入力の帯の欄 (最初の欄を除く)。
+ * `most` は入るチップの件数の上限で、1 以上 `LANE_MOST` 以下の整数 (#3536)。
  * `accept` は入れてよいチップの名前で、2 つ以上は `"` で囲んで `,` で並べる (#3453)。
  * 最初の欄が選択肢を持つ時、名前はその選択肢のどれか。選択肢の行は後ろにも書けるので、全ての宣言を読んでから確かめる
  */
@@ -67,6 +71,9 @@ function readQueue(source: SourceLine, state: ParseState): void {
   state.declare(source, declared.id, declared.idAt);
   const field = declared.attrs.get("order");
   if (field) state.figure.try.pending.push(() => fieldAt(source, field.value, valueAt(source, field), state));
+  const mostAttr = declared.attrs.get("most");
+  const most = mostAttr ? Number(mostAttr.value) : undefined;
+  if (mostAttr && (most === undefined || !Number.isInteger(most) || most < 1 || most > LANE_MOST)) throw fail(source, valueAt(source, mostAttr), m.queueMostBad(LANE_MOST));
   const acceptAttr = declared.attrs.get("accept");
   const accept = acceptAttr ? acceptNames(source, acceptAttr, state) : undefined;
   if (accept)
@@ -84,6 +91,7 @@ function readQueue(source: SourceLine, state: ParseState): void {
     id: declared.id,
     ...(field ? { order: field.value } : {}),
     ...(accept ? { accept: accept.map((name) => name.value) } : {}),
+    ...(most !== undefined ? { most } : {}),
   });
 }
 
@@ -122,12 +130,14 @@ export const reading: BlockReading<QueueMessages> = {
         ? `queue ${part.id}${attrs([
             ["order", part.order],
             ["accept", part.accept?.join(", ")],
+            ["most", part.most === undefined ? undefined : String(part.most)],
           ])}`
         : "",
   },
   messages: {
     ja: {
-      queueShape: 'queue は queue <名札> [order: <欄>, accept: <名前>] の形で書き、accept の名前を 2 つ以上書く時は accept: "<名前>, <名前>" と囲む',
+      queueMostBad: (limit) => `most は 1 以上 ${limit} 以下の整数で書く`,
+      queueShape: 'queue は queue <名札> [order: <欄>, accept: <名前>, most: <件数>] の形で書き、accept の名前を 2 つ以上書く時は accept: "<名前>, <名前>" と囲む',
       tryLineShape: "line は line <待ち行列か機械の列>: <チップ>, <チップ> の形で書く",
       chipElsewhere: (id, part) => `${id} はもう ${part} に在る。チップは 1 か所にだけ置ける`,
       queueFull: (part, most) => `${part} は満杯で、チップは ${most} 枚までしか入らない`,
@@ -139,7 +149,8 @@ export const reading: BlockReading<QueueMessages> = {
       acceptNotChoice: (name, field, choices) => `${name} は ${field} の choose の値に無いので、accept に書けない。書けるのは ${list(choices)}`,
     },
     en: {
-      queueShape: 'Write a queue as queue <id> [order: <field>, accept: <name>], and wrap two or more names as accept: "<name>, <name>"',
+      queueMostBad: (limit) => `Write most as a whole number from 1 to ${limit}`,
+      queueShape: 'Write a queue as queue <id> [order: <field>, accept: <name>, most: <count>], and wrap two or more names as accept: "<name>, <name>"',
       tryLineShape: "Write a line as line <queue or chain>: <chip>, <chip>",
       chipElsewhere: (id, part) => `${id} is already in ${part}. A chip sits in one place only`,
       queueFull: (part, most) => `${part} is full. It holds at most ${most} chips`,

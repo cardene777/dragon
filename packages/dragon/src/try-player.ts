@@ -22,7 +22,20 @@ import { TRY_LOOK } from "./look/try";
 import { LOOK, TYPE } from "./look/values";
 import { cssFont as font } from "./render/parts";
 import type { DiagramModel, Step, TryPart } from "./schema";
-import { accepts, askFields, fromsOf, intoOf, stopOf, type TryState } from "./try-state";
+import {
+  accepts,
+  askFields,
+  fromsOf,
+  intoOf,
+  numberOf,
+  rootOf,
+  shiftOutcome,
+  stopOf,
+  tickMost,
+  tidyAmount,
+  treeHashes,
+  type TryState,
+} from "./try-state";
 import { TRY_TEXT } from "./try-text";
 import type { NotationLang } from "./words";
 
@@ -63,7 +76,7 @@ function tryCss(): string {
     `.dg-caret{position:absolute;right:${px(A.inset + LOOK.stroke.hair)};bottom:${px((P.touch - A.caret.h) / 2)};width:${px(A.caret.w)};height:${px(A.caret.h)};margin:0;padding:0;border:0;color:var(--mute);pointer-events:none}`,
     // 矢印の山形は、対角が矢印の幅になる正方形の右と下の縁を 45 度回して描く (#3499)。左右の角が枠の左右の端に、下の角が枠の下の端に来る
     `.dg-caret::before{content:"";position:absolute;left:50%;top:${px(A.caret.h - A.caret.w / 2)};width:${px(A.caret.w / Math.SQRT2)};height:${px(A.caret.w / Math.SQRT2)};box-sizing:border-box;border-right:${px(A.caret.line)} solid currentColor;border-bottom:${px(A.caret.line)} solid currentColor;transform:translate(-50%,-50%) rotate(45deg)}`,
-    `.dg-act{box-sizing:border-box;flex:none;min-width:${px(P.touch)};min-height:${px(P.touch)};margin:0;padding:0 ${px(A.side)};border:${hair} solid var(--line);border-radius:${px(A.radius)};background:var(--surf);color:var(--ink);${font(TYPE.button)};cursor:pointer}`,
+    `.dg-act{box-sizing:border-box;flex:none;min-width:${px(P.touch)};min-height:${px(P.touch)};margin:0;padding:0 ${px(A.side)} .14em;border:${hair} solid var(--line);border-radius:${px(A.radius)};background:var(--surf);color:var(--ink);${font(TYPE.button)};cursor:pointer}`,
     `.dg-act:focus-visible{outline:${px(P.focus)} solid var(--c-blue);outline-offset:${px(P.focus)}}`,
     `.dg-act:is([data-dragon="send"],[data-dragon="apply"]){border-color:${tint};background:${tint};color:var(--on-c)}`,
     `.dg-act:disabled{opacity:${A.dim};cursor:not-allowed}`,
@@ -71,6 +84,19 @@ function tryCss(): string {
     ".dg-why:empty{display:none}",
     // 図の上の釦の層は図 (SVG) と同じ所と大きさに置き、釦の位置を図の寸法の割合で決める。層は図のチップへの押下を遮らない
     ".dg-player[data-try] .dg-frame{position:relative}",
+    // 段の説明は図のすぐ下の結果の 1 行として、送った結果の色で地と左の縁を塗る (#3536)。色分けの無い段も同じ余白を取り、段を送っても高さが変わらない
+    `.dg-player[data-try] .dg-say{padding:${px(A.result.padY)} ${px(A.result.padX)};border-radius:${px(P.radius)};background:var(--sunk)}`,
+    // 試す図の説明の箱は全ての段の写しを重ねず、今の段の中身の高さにする。説明の文は 2 行分を高さの下限にし、段を送った時の帯の跳ねを抑える (#3536)
+    ".dg-player[data-try] .dg-room{display:none}",
+    `.dg-player[data-try] .dg-tb{min-height:${A.result.lines * LOOK.player.bodyLine}em;min-height:${A.result.lines}lh}`,
+    ...(
+      [
+        ["ok", TRY_LOOK.color.part],
+        ["ng", TRY_LOOK.color.stop],
+        ["warn", TRY_LOOK.color.broken],
+      ] as const
+    ).map(([tone, color]) => `.dg-player[data-try] .dg-say[data-tone="${tone}"]{background:color-mix(in srgb,var(--c-${color}) ${A.result.tint}%,var(--surf));box-shadow:inset ${px(A.result.edge)} 0 0 var(--c-${color})}`),
+    `.dg-player[data-try] .dg-say[data-tone="none"]{box-shadow:inset ${px(A.result.edge)} 0 0 var(--mute)}`,
     ".dg-ats{position:absolute;left:0;top:0;pointer-events:none}",
     `.dg-ats .dg-act{position:absolute;min-height:${px(P.button)};height:${px(P.button)};transform:translateY(-50%);pointer-events:auto;white-space:nowrap}`,
     `@media (pointer: coarse){.dg-ats .dg-act{min-height:${px(P.touch)};height:${px(P.touch)}}}`,
@@ -113,6 +139,57 @@ export function tryTexts(model: DiagramModel, lang: NotationLang): string[] {
       : []),
     // 網の節の関門 (#3476) の、止まった記録の字と止まった段の本文
     ...(model.try?.checks ?? []).flatMap((c) => [c.node, c.no, w.tryStoppedAt(c.node), w.tryStoppedBody("", c.node, c.no), c.retry ? w.tryRetry : w.tryResend]),
+    // 状態の部品 (#3536) の、状態の名前と移り先の無い記録の字と、読み手が送った段の本文
+    ...parts.flatMap((p) =>
+      p.type === "shift"
+        ? [
+            w.tryNoMove,
+            w.tryResend,
+            w.tryLockWait,
+            ...Object.values(parts.find((x): x is Part<"ask"> => x.type === "ask")?.choices ?? {}).flat().map((name) => w.tryLockBy(name)),
+            ...model.boxes.flatMap((b) => [b.id, b.name, w.tryStoppedAt(b.id), w.tryMovedBody("", p.id, b.id, ""), w.tryNoMoveBody("", b.id, ""), w.tryShiftStoppedBody("", b.id, "")]),
+            ...(model.state?.paths ?? []).flatMap((path) => (path.label === undefined ? [] : [path.label])),
+          ]
+        : [],
+    ),
+    // 時間軸の部品と木の部品 (#3536) の、目盛りと量と hash の字と、読み手が足す段の題と本文と、選ぶ欄の値 (書き換えた葉の中身に出る)
+    ...parts.flatMap((p) =>
+      p.type === "tick"
+        ? [
+            ...Array.from({ length: p.count }, (_, n) => w.tryTickLabel(n, p.unit)),
+            w.tryTickAmount(tickMost(p), tickMost(p)),
+            w.tryTickAt(""),
+            p.no,
+            w.tryRetry,
+            w.tryWaitedBody(p.id, "", 0),
+            w.tryBoughtBody(p.id, 0, 0),
+            w.tryTickNow(""),
+            w.tryTickCap,
+            w.tryTickCost(0),
+            w.tryTickPaidBody("", 0, p.id, 0),
+            w.tryTickRefusedBody("", 0, p.id, 0, p.no),
+            w.tryTickEnd(p.id, ""),
+          ]
+        : p.type === "hash"
+          ? [
+              "0123456789abcdef",
+              ...p.nodes.flatMap((n) => [n.id, ...n.of]),
+              w.tryLeafEdited(""),
+              w.tryRootDiffers,
+              w.tryResend,
+              w.tryFirstRoot,
+              w.tryRootSame(""),
+              w.tryRootOther(""),
+              w.tryRootNow,
+              w.tryUnchanged,
+              w.tryLeafBody("", "", true),
+              w.tryLeafBody("", "", false),
+            ]
+          : [],
+    ),
+    ...(parts.some((p) => p.type === "tick" || p.type === "hash")
+      ? Object.values(parts.find((p): p is Part<"ask"> => p.type === "ask")?.choices ?? {}).flat()
+      : []),
     w.tryBadName(""),
     w.tryEditField("", ""),
     w.trySent(""),
@@ -180,6 +257,9 @@ export function mountTryControls(
   /** 網の節の関門 (#3476) と、関門を置く入力の帯の網。関門を持つ図は、どの欄を打ち直しても送れるかを決め直す */
   const checks = model.try?.checks ?? [];
   const via = parts.find((p): p is Part<"route"> => p.type === "route" && p.id === ask?.via);
+  /** 名札 `id` の時間軸の部品と木の部品 (#3536) */
+  const tickOf = (id: string): Part<"tick"> | undefined => parts.find((p): p is Part<"tick"> => p.type === "tick" && p.id === id);
+  const treeOf = (id: string): Part<"hash"> | undefined => parts.find((p): p is Part<"hash"> => p.type === "hash" && p.id === id);
   let current = layout;
   /** 押した時の断り (空の欄など)。次に描き直すか打ち込むまで出す */
   let notice = "";
@@ -349,13 +429,21 @@ export function mountTryControls(
     }
     for (const p of presses) {
       const b = pressed.get(p.id) as HTMLButtonElement;
+      // 時刻を進める釦 (#3536) は、時間軸の最後の目盛りより先へ進む時だけ押せない
+      const tick = p.from === undefined ? tickOf(p.into) : undefined;
+      if (tick) {
+        const end = (last?.ticks?.[tick.id]?.at ?? 0) + (p.take ?? 0) > tick.count - 1;
+        b.disabled = end;
+        if (end) reasons.push(words.tryTickEnd(tick.id, p.id));
+        continue;
+      }
       const froms = fromsOf(p);
       // 1 つの待ち行列から取り出す釦は 1 件でもあれば押せ、2 つ以上から集める釦はどれにも take 件要る (#3453)
-      const need = froms.length > 1 ? p.take : 1;
+      const need = froms.length > 1 ? (p.take ?? 1) : 1;
       const short = froms.find((id) => (last?.queues[id]?.length ?? 0) < need);
       b.disabled = short !== undefined;
       if (short !== undefined)
-        reasons.push((last?.queues[short]?.length ?? 0) === 0 ? words.tryEmpty(short, p.id) : words.tryShort(short, p.id, p.take));
+        reasons.push((last?.queues[short]?.length ?? 0) === 0 ? words.tryEmpty(short, p.id) : words.tryShort(short, p.id, p.take ?? 1));
     }
     blocked = reasons;
     notice = "";
@@ -392,6 +480,40 @@ export function mountTryControls(
     if (box.input.tagName === "INPUT") (box.input as HTMLInputElement).select();
   };
 
+  /**
+   * 状態の部品 (#3536) へ送る段の本文。今の状態から、関門で断られるか、移るか、移る道が無くて断られるかを送る前に引いて書く。
+   * 状態の部品へ送らない入力の帯は `undefined`
+   */
+  const shiftBody = (name: string, values: readonly string[]): string | undefined => {
+    const shift = parts.find((p): p is Part<"shift"> => p.type === "shift" && p.id === target());
+    if (!shift) return undefined;
+    const at = lastState()?.shifts?.[shift.id] ?? shift.from;
+    const outcome = shiftOutcome(checks, model.state?.paths ?? [], fields, at, values);
+    if (outcome.kind === "stop") return words.tryShiftStoppedBody(name, at, outcome.check.no);
+    if (outcome.kind === "move") return words.tryMovedBody(name, shift.id, at, outcome.path.to);
+    return words.tryNoMoveBody(name, at, outcome.event);
+  };
+  /**
+   * 時間軸の部品 (#3536) へ送る段の本文。今の量と送るチップの費用から、通って量が減るか、量が足りずに断られるかを送る前に引いて書く。
+   * 時間軸の部品へ送らない入力の帯と、費用が数でない値は `undefined` (費用が数でない値は送った時に断る)
+   */
+  const tickBody = (name: string, values: readonly string[]): string | undefined => {
+    const tick = tickOf(target());
+    const cost = numberOf(values[1] ?? "");
+    if (!tick || cost === undefined) return undefined;
+    const amount = lastState()?.ticks?.[tick.id]?.amount ?? Math.min(tickMost(tick), tick.from);
+    return cost <= amount
+      ? words.tryTickPaidBody(name, cost, tick.id, tidyAmount(amount - cost))
+      : words.tryTickRefusedBody(name, cost, tick.id, amount, tick.no);
+  };
+  /** 木の部品 (#3536) の葉 `leaf` を書き換える段の本文。書き換えた後の根の hash が最初の根と同じかを送る前に引いて書く。木の部品へ送らない入力の帯は `undefined` */
+  const treeBody = (leaf: string, values: readonly string[]): string | undefined => {
+    const tree = treeOf(target());
+    const now = tree ? lastState()?.trees?.[tree.id] : undefined;
+    if (!tree || !now) return undefined;
+    const value = values[1] ?? "";
+    return words.tryLeafBody(leaf, value, treeHashes(tree, { ...now.values, [leaf]: value })[rootOf(tree)] === now.first);
+  };
   const sendValues = (): void => {
     if (!ask || !send || send.disabled) return;
     const values = typed();
@@ -399,9 +521,14 @@ export function mountTryControls(
     const name = values[0] ?? "";
     if (!NAME.test(name)) return refuse(words.tryBadName(fields[0] ?? ""));
     const stop = stopped(values)?.check;
+    const leaf = treeOf(target()) !== undefined;
     add({
-      title: words.trySent(name),
-      body: stop ? words.tryStoppedBody(name, stop.node, stop.no) : words.trySentBody(name, target(), ask.via),
+      title: leaf ? words.tryLeafEdited(name) : words.trySent(name),
+      body:
+        shiftBody(name, values) ??
+        tickBody(name, values) ??
+        treeBody(name, values) ??
+        (stop ? words.tryStoppedBody(name, stop.node, stop.no) : words.trySentBody(name, target(), ask.via)),
       events: [{ type: "ask", values }],
     });
   };
@@ -409,22 +536,41 @@ export function mountTryControls(
     const p = presses.find((x) => x.id === id);
     if (!p) return;
     const last = lastState();
+    // 時刻を進める釦と買い足す釦 (#3536)。進めた目盛りの字か買い足した量と、その後の量を本文に書く
+    const tick = p.from === undefined ? tickOf(p.into) : undefined;
+    if (tick) {
+      const now = last?.ticks?.[tick.id];
+      const take = p.take ?? 0;
+      const at = (now?.at ?? 0) + take;
+      if (at > tick.count - 1) return;
+      const most = tickMost(tick);
+      const amount = tidyAmount(Math.min(most, (now?.amount ?? Math.min(most, tick.from)) + tick.gain * take + (p.add ?? 0)));
+      add({
+        title: words.tryPressed(p.id),
+        body:
+          take === 0 && p.add !== undefined
+            ? words.tryBoughtBody(tick.id, p.add, amount)
+            : words.tryWaitedBody(tick.id, words.tryTickLabel(at, tick.unit), amount),
+        events: [{ type: "press", press: p.id }],
+      });
+      return;
+    }
     const froms = fromsOf(p);
     const waiting = froms.map((from) => last?.queues[from]?.length ?? 0);
     const records = last?.logs?.[p.into];
     const next = records ? records.length + 1 : (last?.chains[p.into]?.length ?? 0) + 1;
     // 2 つ以上の待ち行列から集める釦は、どの待ち行列にも take 件ある時だけ押せる (#3453)
     if (froms.length > 1) {
-      if (waiting.some((n) => n < p.take)) return;
+      if (waiting.some((n) => n < (p.take ?? 1))) return;
       add({
         title: words.tryPressed(p.id),
-        body: records ? words.tryGatheredRecordBody(p.take, froms, p.into, next) : words.tryGatheredBody(p.take, froms, next),
+        body: records ? words.tryGatheredRecordBody(p.take ?? 1, froms, p.into, next) : words.tryGatheredBody(p.take ?? 1, froms, next),
         events: [{ type: "press", press: p.id }],
       });
       return;
     }
     const from = froms[0] ?? "";
-    const count = Math.min(p.take, waiting[0] ?? 0);
+    const count = Math.min(p.take ?? 1, waiting[0] ?? 0);
     if (count === 0) return;
     add({
       title: words.tryPressed(p.id),

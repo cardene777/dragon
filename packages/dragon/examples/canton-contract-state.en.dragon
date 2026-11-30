@@ -1,0 +1,45 @@
+// How a contract's state decides whether a transaction is rejected. The reader picks a transaction and an event, sends it, and sees the state move along a path or a refusal land in the record.
+try The input contract's state decides the rejection
+
+shift ContractX [from: Creating, into: Rejections]
+log Rejections
+ask transaction, event [into: ContractX]
+choose transaction: T0, T1, T2, T3
+choose event: use X, commit, reject
+
+check Creating: event != use X [no: LOCKED_CONTRACTS, retry, into: Rejections]
+check Archiving: event != use X [no: LOCKED_CONTRACTS, retry, into: Rejections]
+check Archived: event != use X [no: INACTIVE_CONTRACTS, into: Rejections]
+
+box Creating [note: locked, color: amber, icon: lock]
+box Active [note: usable as input, color: green, icon: check]
+box Archiving [note: locked, color: amber, icon: lock]
+box Archived [note: no longer usable, color: rose, icon: x]
+
+Creating -> Active: commit
+Active -> Archiving: use X
+Archiving -> Archived: commit
+Archiving -> Active: reject
+
+step Pick an event and send it
+  say When transaction T0 creates contract X, X stays locked until T0's result is decided. Pick a transaction and an event and send it, and X either moves along a path or the event is refused and kept in the rejection log.
+
+step X cannot be used while it is being created
+  say T2, which uses X while it is being created, is rejected with LOCAL_VERDICT_LOCKED_CONTRACTS. The rejection comes from contention, so the same transaction can be retried later.
+  ask T2, use X
+
+step X becomes active when T0 commits
+  say When T0 commits, X becomes active and other transactions can use it as input.
+  ask T0, commit
+
+step X is being archived while T1 uses it
+  say When T1, which consumes X, arrives, X is locked again until T1's result is decided. If T1 is rejected, X goes back to active.
+  ask T1, use X
+
+step X is archived when T1 commits
+  say When T1 commits, X is archived and no transaction can use it as input after that.
+  ask T1, commit
+
+step An archived X cannot be used
+  say T3, which uses the archived X, is rejected with LOCAL_VERDICT_INACTIVE_CONTRACTS. Retrying does not help, so check the current contract state and build another transaction.
+  ask T3, use X

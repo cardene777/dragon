@@ -12,12 +12,18 @@ const PUSH = /^press\s+(\S+)\s*$/du;
 
 /** 釦が取り出す件数。1 以上の整数 */
 const COUNT = /^[1-9][0-9]*$/u;
+/** 買い足す釦が足す量 (#3536)。0 より大きい数 */
+const AMOUNT = /^(?:0\.[0-9]*[1-9][0-9]*|[1-9][0-9]*(?:\.[0-9]+)?)$/u;
 
 export interface PressMessages {
   pressShape: string;
   /** 釦の置き場所 `at` に釦を名指した */
   pressAt: (id: string) => string;
   badTake: string;
+  /** `add` が 0 より大きい数でない (#3536) */
+  badAdd: string;
+  /** `add` を、`from` を書いた釦 (待ち行列から取り出す釦) に書いた (#3536) */
+  addNeedsTick: string;
   /** `from` に待ち行列 `queue` を 2 度書いた (#3453) */
   fromTwice: (queue: string) => string;
 }
@@ -43,7 +49,8 @@ function fromQueues(source: SourceLine, attr: Attr, state: ParseState): Attr[] {
 
 /**
  * 最初の step より前の `press <名札> [from: <待ち行列>, into: <機械の列か記録の列>, take: <数>, at: <部品>]` の行。
- * `from` に `"<待ち行列>, <待ち行列>"` と 2 つ以上の待ち行列を並べた釦は、原本の `from` に名札の配列を持つ (#3453)。1 つなら今どおり名札の字を持つ
+ * `from` に `"<待ち行列>, <待ち行列>"` と 2 つ以上の待ち行列を並べた釦は、原本の `from` に名札の配列を持つ (#3453)。1 つなら今どおり名札の字を持つ。
+ * `from` を書かない釦は、`into` に時間軸の部品 (#3536) を書き、押すと `take` 目盛りだけ時刻を進める
  */
 function readPress(source: SourceLine, state: ParseState): void {
   const { m } = state;
@@ -53,13 +60,18 @@ function readPress(source: SourceLine, state: ParseState): void {
   const read = declared.attrs;
   const rest = source.text.indexOf("[");
   const at = rest < 0 ? source.text.length : rest;
-  const from = needed(source, read, "press", "from", at, state);
+  const from = read.get("from");
   const into = needed(source, read, "press", "into", at, state);
-  const take = needed(source, read, "press", "take", at, state);
-  if (!COUNT.test(take.value)) throw fail(source, valueAt(source, take), m.badTake);
-  const froms = fromQueues(source, from, state);
+  // 買い足す釦 (`add`、#3536) は時刻を進めない釦にでき、take を省ける
+  const add = read.get("add");
+  if (add && from) throw fail(source, valueAt(source, add), m.addNeedsTick);
+  if (add && !AMOUNT.test(add.value)) throw fail(source, valueAt(source, add), m.badAdd);
+  const take = add && !read.has("take") ? undefined : needed(source, read, "press", "take", at, state);
+  if (take && !COUNT.test(take.value)) throw fail(source, valueAt(source, take), m.badTake);
+  const froms = from ? fromQueues(source, from, state) : [];
   for (const queue of froms) refer(source, queue, ["queue"], state);
-  refer(source, into, ["chain", "log"], state);
+  // from を書かない釦は時間軸の時刻を進める釦 (#3536)
+  refer(source, into, from ? ["chain", "log"] : ["tick"], state);
   const place = read.get("at");
   if (place) {
     refer(source, place, ["route", "queue", "chain", "log", "ask"], state);
@@ -68,9 +80,10 @@ function readPress(source: SourceLine, state: ParseState): void {
   state.figure.try.parts.push({
     type: "press",
     id: declared.id,
-    from: froms.length === 1 ? (froms[0]?.value ?? from.value) : froms.map((q) => q.value),
+    ...(from ? { from: froms.length === 1 ? (froms[0]?.value ?? from.value) : froms.map((q) => q.value) } : {}),
     into: into.value,
-    take: Number(take.value),
+    ...(take ? { take: Number(take.value) } : {}),
+    ...(add ? { add: Number(add.value) } : {}),
     ...(place ? { at: place.value } : {}),
   });
 }
@@ -99,9 +112,10 @@ export const reading: BlockReading<PressMessages> = {
     part: (part) =>
       part.type === "press"
         ? `press ${part.id}${attrs([
-            ["from", typeof part.from === "string" ? part.from : part.from.join(", ")],
+            ["from", part.from === undefined ? undefined : typeof part.from === "string" ? part.from : part.from.join(", ")],
             ["into", part.into],
-            ["take", num(part.take)],
+            ["take", part.take === undefined ? undefined : num(part.take)],
+            ["add", part.add === undefined ? undefined : num(part.add)],
             ["at", part.at],
           ])}`
         : "",
@@ -112,16 +126,20 @@ export const reading: BlockReading<PressMessages> = {
   messages: {
     ja: {
       pressShape:
-        'press は最初の step より前なら press <名札> [from: <待ち行列>, into: <機械の列か記録の列>, take: <数>]、step の中なら press <名札> の形で書く。from に 2 つ以上の待ち行列を書く時は from: "<待ち行列>, <待ち行列>" と囲む',
+        'press は最初の step より前なら press <名札> [from: <待ち行列>, into: <機械の列か記録の列>, take: <数>]、step の中なら press <名札> の形で書く。from に 2 つ以上の待ち行列を書く時は from: "<待ち行列>, <待ち行列>" と囲む。時間軸の時刻を進める釦は from を書かず into に時間軸を書く',
       pressAt: (id) => `${id} は釦なので、釦の置き場所にできない`,
       badTake: "take は 1 以上の整数にする",
+      badAdd: "add は 0 より大きい数にする",
+      addNeedsTick: "add は from を書かない時間軸の釦にだけ書ける。押すたびに into の時間軸の量へ足す",
       fromTwice: (queue) => `${queue} は from にもう書いた`,
     },
     en: {
       pressShape:
-        'Write press as press <id> [from: <queue>, into: <chain or log>, take: <count>] before the first step, or as press <id> inside a step. Wrap two or more queues in from as from: "<queue>, <queue>"',
+        'Write press as press <id> [from: <queue>, into: <chain or log>, take: <count>] before the first step, or as press <id> inside a step. Wrap two or more queues in from as from: "<queue>, <queue>". A button that moves a time axis forward has no from and names the time axis in into',
       pressAt: (id) => `${id} is a button, so a button cannot be placed at it`,
       badTake: "take is a whole number of 1 or more",
+      badAdd: "add is a number greater than 0",
+      addNeedsTick: "add only goes on a time axis button without from. Each press adds it to the amount of the time axis in into",
       fromTwice: (queue) => `${queue} is already in from`,
     },
   },

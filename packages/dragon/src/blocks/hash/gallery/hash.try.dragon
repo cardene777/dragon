@@ -1,0 +1,18 @@
+try 木
+
+hash 木 [into: 食い違いの記録]
+node 根 of 葉A, 葉B
+log 食い違いの記録
+ask 葉, 中身 [into: 木]
+choose 葉: 葉A, 葉B
+choose 中身: a, b, c
+
+item 葉A [中身: a]
+item 葉B [中身: b]
+
+step 葉から根の hash を出す
+  say hash の行に続く node の行で木を組む。葉の hash は item の中身から、親の hash は子の hash から出す。
+
+step 葉を書き換える
+  say ask で送った葉の中身を書き換えると、その葉から根までの hash だけが変わり、根が最初と食い違うと into の記録の列に残る。
+  ask 葉B, c

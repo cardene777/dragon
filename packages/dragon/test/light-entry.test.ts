@@ -168,7 +168,7 @@ function tryOnPage(source: string): string {
     const text = ${JSON.stringify(TRY_EXAMPLE)};
     const steps = (player) => (player.diagram?.steps ?? []).length;
     const set = (field, value) => {
-      const input = host.querySelector('form[data-dragon="ask"] input[data-field="' + field + '"]');
+      const input = host.querySelector('form[data-dragon="ask"] [data-field="' + field + '"]');
       input.value = value;
       input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
     };
@@ -178,7 +178,7 @@ function tryOnPage(source: string): string {
       player = light.mountDiagram(host, diagram, { lang: "ja" });
       out.mounted = true;
       out.steps = [steps(player)];
-      for (const [field, value] of Object.entries({ 送り手: "Dan", 宛先: "Bob", 量: "4", 手数料: "11" })) set(field, value);
+      for (const [field, value] of Object.entries({ 送り手: "Frank", 宛先: "Bob", 量: "4", 手数料: "12" })) set(field, value);
       host.querySelector('button[data-dragon="send"]').click();
       out.steps.push(steps(player));
       host.querySelector('button[data-dragon="press"][data-press="ブロックを作る"]').click();

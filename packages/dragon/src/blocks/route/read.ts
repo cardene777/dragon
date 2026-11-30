@@ -125,6 +125,11 @@ function readGate(source: SourceLine, state: ParseState): void {
   const { parts } = state.figure.try;
   state.figure.try.pending.push(() => {
     const ask = parts.find((p): p is Extract<TryPart, { type: "ask" }> => p.type === "ask");
+    // 入力の帯が状態の部品 (#3536) へ送る図では、関門は網の節でなく状態 (箱) に置く
+    if (parts.some((p) => p.type === "shift" && p.id === ask?.into) && state.figure.boxes.some((b) => b.id === node)) {
+      fieldAt(source, field, fieldPos, state);
+      return;
+    }
     const route = parts.find((p): p is Extract<TryPart, { type: "route" }> => p.type === "route" && p.id === ask?.via);
     if (!route) throw fail(source, nodeAt, m.gateNoVia);
     if (!route.paths.some((path) => path.includes(node))) throw fail(source, nodeAt, m.notInRoute(node, route.id));

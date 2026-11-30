@@ -53,6 +53,9 @@ import { rule as gistRule } from "../../../../packages/dragon/src/blocks/gist/ga
 import { text as groupText } from "../../../../packages/dragon/src/blocks/group/gallery/text";
 import { shelf as groupShelf } from "../../../../packages/dragon/src/blocks/group/gallery/shelf";
 import { rule as groupRule } from "../../../../packages/dragon/src/blocks/group/gallery/rule";
+import { text as hashText } from "../../../../packages/dragon/src/blocks/hash/gallery/text";
+import { shelf as hashShelf } from "../../../../packages/dragon/src/blocks/hash/gallery/shelf";
+import { rule as hashRule } from "../../../../packages/dragon/src/blocks/hash/gallery/rule";
 import { text as holdText } from "../../../../packages/dragon/src/blocks/hold/gallery/text";
 import { shelf as holdShelf } from "../../../../packages/dragon/src/blocks/hold/gallery/shelf";
 import { rule as holdRule } from "../../../../packages/dragon/src/blocks/hold/gallery/rule";
@@ -125,6 +128,9 @@ import { rule as scaleRule } from "../../../../packages/dragon/src/blocks/scale/
 import { text as sealText } from "../../../../packages/dragon/src/blocks/seal/gallery/text";
 import { shelf as sealShelf } from "../../../../packages/dragon/src/blocks/seal/gallery/shelf";
 import { rule as sealRule } from "../../../../packages/dragon/src/blocks/seal/gallery/rule";
+import { text as shiftText } from "../../../../packages/dragon/src/blocks/shift/gallery/text";
+import { shelf as shiftShelf } from "../../../../packages/dragon/src/blocks/shift/gallery/shelf";
+import { rule as shiftRule } from "../../../../packages/dragon/src/blocks/shift/gallery/rule";
 import { text as sideText } from "../../../../packages/dragon/src/blocks/side/gallery/text";
 import { shelf as sideShelf } from "../../../../packages/dragon/src/blocks/side/gallery/shelf";
 import { rule as sideRule } from "../../../../packages/dragon/src/blocks/side/gallery/rule";
@@ -146,6 +152,9 @@ import { rule as stepRule } from "../../../../packages/dragon/src/blocks/step/ga
 import { text as stripText } from "../../../../packages/dragon/src/blocks/strip/gallery/text";
 import { shelf as stripShelf } from "../../../../packages/dragon/src/blocks/strip/gallery/shelf";
 import { rule as stripRule } from "../../../../packages/dragon/src/blocks/strip/gallery/rule";
+import { text as tickText } from "../../../../packages/dragon/src/blocks/tick/gallery/text";
+import { shelf as tickShelf } from "../../../../packages/dragon/src/blocks/tick/gallery/shelf";
+import { rule as tickRule } from "../../../../packages/dragon/src/blocks/tick/gallery/rule";
 import { text as valueText } from "../../../../packages/dragon/src/blocks/value/gallery/text";
 import { shelf as valueShelf } from "../../../../packages/dragon/src/blocks/value/gallery/shelf";
 import { rule as valueRule } from "../../../../packages/dragon/src/blocks/value/gallery/rule";
@@ -176,6 +185,7 @@ export const BLOCK_TEXT = {
   "fold": foldText,
   "gist": gistText,
   "group": groupText,
+  "hash": hashText,
   "hold": holdText,
   "icon": iconText,
   "item": itemText,
@@ -200,6 +210,7 @@ export const BLOCK_TEXT = {
   "row": rowText,
   "scale": scaleText,
   "seal": sealText,
+  "shift": shiftText,
   "side": sideText,
   "side-path": sidePathText,
   "source": sourceText,
@@ -207,6 +218,7 @@ export const BLOCK_TEXT = {
   "start-finish": startFinishText,
   "step": stepText,
   "strip": stripText,
+  "tick": tickText,
   "value": valueText,
   "write": writeText,
   "zoom": zoomText,
@@ -232,6 +244,7 @@ export const BLOCK_SHELF = {
   "fold": foldShelf,
   "gist": gistShelf,
   "group": groupShelf,
+  "hash": hashShelf,
   "hold": holdShelf,
   "icon": iconShelf,
   "item": itemShelf,
@@ -256,6 +269,7 @@ export const BLOCK_SHELF = {
   "row": rowShelf,
   "scale": scaleShelf,
   "seal": sealShelf,
+  "shift": shiftShelf,
   "side": sideShelf,
   "side-path": sidePathShelf,
   "source": sourceShelf,
@@ -263,6 +277,7 @@ export const BLOCK_SHELF = {
   "start-finish": startFinishShelf,
   "step": stepShelf,
   "strip": stripShelf,
+  "tick": tickShelf,
   "value": valueShelf,
   "write": writeShelf,
   "zoom": zoomShelf,
@@ -288,6 +303,7 @@ export const BLOCK_RULE = {
   "fold": foldRule,
   "gist": gistRule,
   "group": groupRule,
+  "hash": hashRule,
   "hold": holdRule,
   "icon": iconRule,
   "item": itemRule,
@@ -312,6 +328,7 @@ export const BLOCK_RULE = {
   "row": rowRule,
   "scale": scaleRule,
   "seal": sealRule,
+  "shift": shiftRule,
   "side": sideRule,
   "side-path": sidePathRule,
   "source": sourceRule,
@@ -319,10 +336,11 @@ export const BLOCK_RULE = {
   "start-finish": startFinishRule,
   "step": stepRule,
   "strip": stripRule,
+  "tick": tickRule,
   "value": valueRule,
   "write": writeRule,
   "zoom": zoomRule,
 } as const;
 
 /** ブロックの名前をブロックの並び (`block.ts` の `rank`) の順に。見本帳の一覧と棚と使い方の頁は、この順にブロックの見本帳の分を並べる */
-export const BLOCK_ORDER = ["start-finish", "branch", "commit", "copy", "merge", "group", "box", "lifeline", "strip", "side-path", "step", "source", "act", "note", "edge", "carry", "edge-label", "color", "icon", "link", "scale", "row", "point", "zoom", "leaf", "node", "item", "line", "seal", "pick", "stamp", "role", "order", "legend", "route", "queue", "chain", "log", "ask", "press", "side", "hold", "write", "return", "call", "value", "check", "emit", "calc", "revert", "fold", "gist"] as const;
+export const BLOCK_ORDER = ["start-finish", "branch", "commit", "copy", "merge", "group", "box", "lifeline", "strip", "side-path", "step", "source", "act", "note", "edge", "carry", "edge-label", "color", "icon", "link", "scale", "row", "point", "zoom", "leaf", "node", "item", "line", "seal", "pick", "stamp", "role", "order", "hash", "legend", "shift", "tick", "route", "queue", "chain", "log", "ask", "press", "side", "hold", "write", "return", "call", "value", "check", "emit", "calc", "revert", "fold", "gist"] as const;

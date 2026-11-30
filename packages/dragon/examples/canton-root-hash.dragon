@@ -1,0 +1,23 @@
+// 葉のViewを替えると根のhashが変わる様子。読み手は葉の中身を選び直し、葉から根までのhashが変わり、ほかの枝のhashは変わらないことを確かめる。
+try root hashで同じ木だと確かめる
+
+hash トランザクションの木 [into: 食い違いの記録]
+node 根のhash of archiveのView, 作成のView
+log 食い違いの記録
+ask View, 中身 [into: トランザクションの木]
+choose View: archiveのView, 作成のView
+choose 中身: Aliceの資産, ownerはBob, ownerはAlice
+
+item archiveのView [中身: Aliceの資産]
+item 作成のView [中身: ownerはBob]
+
+step Viewの中身から根のhashを出す
+  say AliceからBobへ資産を移すトランザクションは、Aliceの資産をarchiveするViewと、Bobをownerとするコントラクトを作るViewに分かれます。Validator Aは、それぞれのViewの中身からhashの値を出し、2つの値をつないでもう1度hashを出して、木の全体を指すroot hashを作ります。Viewと中身を選んで送ると、そのViewの中身を書き換えられます。
+
+step 違うViewを送ると根の値が合わない
+  say 送り手がノードごとに違うViewを送ると、そのViewのhashから根までの値が変わり、root hashのメッセージの値と合わなくなります。archiveのViewのhashは変わりません。Validator Bは2つの値から根の値を出して突き合わせるので、食い違いを見つけられます。書き換えた中身は例です。
+  ask 作成のView, ownerはAlice
+
+step 同じViewなら根の値が合う
+  say 作成のViewを元の中身に戻すと、根の値はroot hashのメッセージの値と合います。値が合えば、Validator AとValidator Bは同じトランザクションの別々のViewを確かめていると分かります。
+  ask 作成のView, ownerはBob

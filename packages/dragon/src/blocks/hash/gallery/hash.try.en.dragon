@@ -1,0 +1,18 @@
+try Tree
+
+hash Tree [into: Mismatches]
+node Root of LeafA, LeafB
+log Mismatches
+ask leaf, contents [into: Tree]
+choose leaf: LeafA, LeafB
+choose contents: a, b, c
+
+item LeafA [contents: a]
+item LeafB [contents: b]
+
+step Hash from the leaves to the root
+  say Build the tree with node lines after the hash line. A leaf hash comes from the item contents, and a parent hash comes from its children's hashes.
+
+step Rewrite a leaf
+  say Rewriting a leaf with ask changes only the hashes from that leaf up to the root, and a root that no longer matches the first one stays in the into log.
+  ask LeafB, c

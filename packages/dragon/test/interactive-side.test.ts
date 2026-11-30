@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { textWidth } from "../src/layout/measure";
+import { TRY_LOOK } from "../src/look/try";
 import { TYPE } from "../src/look/values";
 import { api, type Json, type LineError } from "./diagram-support";
 import { overflow, place, releasePlaced } from "./follow-support";
@@ -301,8 +302,10 @@ describe("試す図の記録の列を横に並べる (#3506)", () => {
       expect(x + (log?.w ?? 0), `記録 ${n + 1} の右の端が記録の列の四角の右の端 ${right(rejects)} より右に出る`).toBeLessThanOrEqual(right(rejects) + 0.5);
   });
 
+  // 記録は 1 件を 1 行に詰め、新しい記録を上に積む (#3536 で #3506 の記録を横に並べる形を替えた)。
+  // side の行でも、記録の列に割り当てた幅に 1 件の行が収まり、行を縦に積む数は出す記録の数 (TRY_LOOK.shown) までに留める
   it("interactive-side-log-folds-to-one-line", () => {
-    // エラーの名前を長くして記録の幅を広げ、記録の列に割り当てた幅に 3 件が 1 段で入らない形にする
+    // エラーの名前を長くして記録の幅を広げても、記録は列の幅に収まる 1 件 1 行で、横へ並べない
     const wide = logSideTry().replace("BAD_SIGNATURE", "INVALID_EXTERNAL_SIGNATURE_FROM_SENDER");
     const layout = layoutOf(parsedTry(wide), 740) as SideLayout & {
       logs?: (LogPlaced & { folds: Record<number, string> })[];
@@ -311,12 +314,15 @@ describe("試す図の記録の列を横に並べる (#3506)", () => {
     const last = layout.moments[layout.moments.length - 1];
     const shown = Object.entries(last?.records ?? {})
       .filter(([key, at]) => key.startsWith("rejects/") && at !== null)
-      .map(([, at]) => at as [number, number]);
-    expect(shown.length, "3 件の記録のうち 1 段に出した記録の数").toBeGreaterThan(0);
-    expect(shown.length, "side の行の記録の列が 3 件全てを出し、段を足して行を縦に伸ばす").toBeLessThan(3);
-    expect(new Set(shown.map(([, y]) => y)).size, "side の行の記録の列が記録を 2 段以上に並べる").toBe(1);
+      .map(([key, at]) => [Number(key.split("/")[1]), at as [number, number]] as const)
+      .sort((a, b) => a[0] - b[0]);
+    expect(shown.length, "3 件の記録のうち出した記録の数").toBe(Math.min(3, TRY_LOOK.shown));
+    expect(new Set(shown.map(([, [x]]) => x)).size, "side の行の記録の列が記録を横に並べる").toBe(1);
+    const ys = shown.map(([, [, y]]) => y);
+    for (let k = 1; k < ys.length; k++) expect(ys[k], "新しい記録が古い記録より上に積まれない").toBeLessThan(ys[k - 1] ?? 0);
     const log = layout.logs?.find((l) => l.id === "rejects");
-    expect(Object.keys(log?.folds ?? {}).length, "1 段に入らない古い記録を畳んだ印が無い").toBeGreaterThan(0);
+    const rejects = partOf(layout, "rejects");
+    for (const [n, [x]] of shown) expect(x + (log?.w ?? 0), `記録 ${n} の行の右の端が記録の列の右の端より右に出る`).toBeLessThanOrEqual(right(rejects) + 0.5);
   });
 
   it("interactive-log-empty-takes-no-line", () => {

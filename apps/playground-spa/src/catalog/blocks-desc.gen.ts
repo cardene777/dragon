@@ -17,6 +17,7 @@ import { desc as emitDesc } from "../../../../packages/dragon/src/blocks/emit/ga
 import { desc as foldDesc } from "../../../../packages/dragon/src/blocks/fold/gallery/desc";
 import { desc as gistDesc } from "../../../../packages/dragon/src/blocks/gist/gallery/desc";
 import { desc as groupDesc } from "../../../../packages/dragon/src/blocks/group/gallery/desc";
+import { desc as hashDesc } from "../../../../packages/dragon/src/blocks/hash/gallery/desc";
 import { desc as holdDesc } from "../../../../packages/dragon/src/blocks/hold/gallery/desc";
 import { desc as iconDesc } from "../../../../packages/dragon/src/blocks/icon/gallery/desc";
 import { desc as itemDesc } from "../../../../packages/dragon/src/blocks/item/gallery/desc";
@@ -41,6 +42,7 @@ import { desc as routeDesc } from "../../../../packages/dragon/src/blocks/route/
 import { desc as rowDesc } from "../../../../packages/dragon/src/blocks/row/gallery/desc";
 import { desc as scaleDesc } from "../../../../packages/dragon/src/blocks/scale/gallery/desc";
 import { desc as sealDesc } from "../../../../packages/dragon/src/blocks/seal/gallery/desc";
+import { desc as shiftDesc } from "../../../../packages/dragon/src/blocks/shift/gallery/desc";
 import { desc as sideDesc } from "../../../../packages/dragon/src/blocks/side/gallery/desc";
 import { desc as sidePathDesc } from "../../../../packages/dragon/src/blocks/side-path/gallery/desc";
 import { desc as sourceDesc } from "../../../../packages/dragon/src/blocks/source/gallery/desc";
@@ -48,6 +50,7 @@ import { desc as stampDesc } from "../../../../packages/dragon/src/blocks/stamp/
 import { desc as startFinishDesc } from "../../../../packages/dragon/src/blocks/start-finish/gallery/desc";
 import { desc as stepDesc } from "../../../../packages/dragon/src/blocks/step/gallery/desc";
 import { desc as stripDesc } from "../../../../packages/dragon/src/blocks/strip/gallery/desc";
+import { desc as tickDesc } from "../../../../packages/dragon/src/blocks/tick/gallery/desc";
 import { desc as valueDesc } from "../../../../packages/dragon/src/blocks/value/gallery/desc";
 import { desc as writeDesc } from "../../../../packages/dragon/src/blocks/write/gallery/desc";
 import { desc as zoomDesc } from "../../../../packages/dragon/src/blocks/zoom/gallery/desc";
@@ -72,6 +75,7 @@ export const BLOCK_DESC = {
   "fold": foldDesc,
   "gist": gistDesc,
   "group": groupDesc,
+  "hash": hashDesc,
   "hold": holdDesc,
   "icon": iconDesc,
   "item": itemDesc,
@@ -96,6 +100,7 @@ export const BLOCK_DESC = {
   "row": rowDesc,
   "scale": scaleDesc,
   "seal": sealDesc,
+  "shift": shiftDesc,
   "side": sideDesc,
   "side-path": sidePathDesc,
   "source": sourceDesc,
@@ -103,6 +108,7 @@ export const BLOCK_DESC = {
   "start-finish": startFinishDesc,
   "step": stepDesc,
   "strip": stripDesc,
+  "tick": tickDesc,
   "value": valueDesc,
   "write": writeDesc,
   "zoom": zoomDesc,

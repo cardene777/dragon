@@ -27,6 +27,46 @@ export interface TryText {
   tryResend: string;
   tryStoppedBody: (name: string, node: string, error: string) => string;
   /**
+   * 状態の部品 (#3536) の字。移り先の無かった記録のエラーの字と、読み手が送って移った段の本文、今の状態の関門で止まった段の本文、
+   * 移る道が無くて断られた段の本文
+   */
+  tryNoMove: string;
+  /** 状態の部品 (#3536) の、lock する状態の上の帯の字。lock しているチップが分かる時と分からない時 */
+  tryLockBy: (holder: string) => string;
+  tryLockWait: string;
+  tryMovedBody: (name: string, shift: string, from: string, to: string) => string;
+  tryShiftStoppedBody: (name: string, state: string, error: string) => string;
+  tryNoMoveBody: (name: string, state: string, event: string) => string;
+  /**
+   * 時間軸の部品 (#3536) の字。目盛りの字、今の量の字、量が足りずに断った記録の、送った目盛りの字。
+   * 時刻を進めた段の本文、送って量から費用を引いた段の本文、量が足りずに断られた段の本文、最後の目盛りまで進んで時刻を進める釦を押せない訳
+   */
+  tryTickLabel: (n: number, unit?: string) => string;
+  tryTickAmount: (amount: number, most: number) => string;
+  tryTickAt: (time: string) => string;
+  tryWaitedBody: (tick: string, time: string, amount: number) => string;
+  /** 買い足す釦 (`add`) を押した段の本文と、時間軸の今の時刻の線の字、上限の線の字、断った送信の費用の棒の字 (#3536) */
+  tryBoughtBody: (tick: string, add: number, amount: number) => string;
+  tryTickNow: (time: string) => string;
+  tryTickCap: string;
+  tryTickCost: (cost: number) => string;
+  tryTickPaidBody: (name: string, cost: number, tick: string, amount: number) => string;
+  tryTickRefusedBody: (name: string, cost: number, tick: string, amount: number, error: string) => string;
+  tryTickEnd: (tick: string, press: string) => string;
+  /**
+   * 木の部品 (#3536) の字。葉を書き換えて根の hash が食い違った記録の、書き換えた葉の字とエラーの字。最初の根の字と、
+   * 今の根の hash が最初の根と同じか食い違うかの印。読み手が葉を書き換えた段の本文 (根が最初の根と同じか食い違うか)
+   */
+  tryLeafEdited: (leaf: string) => string;
+  tryRootDiffers: string;
+  tryFirstRoot: string;
+  tryRootSame: (hash: string) => string;
+  tryRootOther: (hash: string) => string;
+  tryLeafBody: (leaf: string, value: string, same: boolean) => string;
+  /** 木の部品 (#3536) の、根を比べる行の今の根の字と、根が食い違った時に hash が変わらない枝に付ける字 */
+  tryRootNow: string;
+  tryUnchanged: string;
+  /**
    * 試す図の再生の部品 (#3337)。入力の帯と書き換える欄の読み上げの名前、送る釦と決める釦と閉じる釦の字、書き換える欄の名前。
    * 押せない訳は、満杯の待ち行列へ送れないこと、空の待ち行列から取り出せないこと、待ち行列が受け入れない名前、
    * 集める待ち行列が足りないこと、空の欄、チップの名前に使えない字、空の書き換え。
@@ -76,6 +116,32 @@ export const TRY_TEXT: Record<NotationLang, TryText> = {
     tryRetry: "再試行できる",
     tryResend: "直して送り直す",
     tryStoppedBody: (name, node, error) => `${name}が${node}の関門で止まった(${error})。`,
+    tryNoMove: "移る道が無い",
+    tryLockBy: (holder) => `${holder}がlock中`,
+    tryLockWait: "結果待ちの間lock",
+    tryMovedBody: (name, shift, from, to) => `${name}を受けて、${shift}が${from}から${to}へ移った。`,
+    tryShiftStoppedBody: (name, state, error) => `${name}は${state}の間は使えないので断られた(${error})。`,
+    tryNoMoveBody: (name, state, event) => `${state}から「${event}」で移る道が無いので、${name}は断られた。`,
+    tryTickLabel: (n, unit) => `${n}${unit ?? ""}`,
+    tryTickAmount: (amount, most) => `${amount} / ${most}`,
+    tryTickAt: (time) => `${time}に送った`,
+    tryWaitedBody: (tick, time, amount) => `${time}まで待つと、${tick}は${amount}まで溜まった。`,
+    tryBoughtBody: (tick, add, amount) => `${tick}を${add}買い足し、${amount}になった。`,
+    tryTickNow: (time) => `今 ${time}`,
+    tryTickCap: "上限",
+    tryTickCost: (cost) => `費用${cost}`,
+    tryTickPaidBody: (name, cost, tick, amount) => `${name}は費用${cost}を払って通り、${tick}は${amount}になった。`,
+    tryTickRefusedBody: (name, cost, tick, amount, error) => `${name}の費用${cost}が${tick}の${amount}を超えるので断られた(${error})。待って溜まるか買い足すと送れる。`,
+    tryTickEnd: (tick, press) => `${tick}の時間軸の終わりなので「${press}」を押せない`,
+    tryLeafEdited: (leaf) => `${leaf}を書き換えた`,
+    tryRootDiffers: "根のhashが合わない",
+    tryFirstRoot: "最初の根",
+    tryRootSame: (hash) => `= ${hash}`,
+    tryRootOther: (hash) => `≠ ${hash}`,
+    tryRootNow: "今の根",
+    tryUnchanged: "変わらない",
+    tryLeafBody: (leaf, value, same) =>
+      same ? `${leaf}を「${value}」にすると、根のhashは最初の根と同じに戻った。` : `${leaf}を「${value}」にすると、${leaf}から根までのhashが変わり、最初の根と食い違った。`,
     tryAsk: "送る値",
     tryEditForm: "チップを書き換える",
     trySend: "送る",
@@ -116,6 +182,35 @@ export const TRY_TEXT: Record<NotationLang, TryText> = {
     tryRetry: "retryable",
     tryResend: "fix and resend",
     tryStoppedBody: (name, node, error) => `${name} stopped at the gate on ${node} (${error}).`,
+    tryNoMove: "no path from here",
+    tryLockBy: (holder) => `locked by ${holder}`,
+    tryLockWait: "locked until decided",
+    tryMovedBody: (name, shift, from, to) => `On ${name}, ${shift} moved from ${from} to ${to}.`,
+    tryShiftStoppedBody: (name, state, error) => `${name} was refused while in ${state} (${error}).`,
+    tryNoMoveBody: (name, state, event) => `${name} was refused: no path leaves ${state} on "${event}".`,
+    tryTickLabel: (n, unit) => `${n}${unit ?? ""}`,
+    tryTickAmount: (amount, most) => `${amount} / ${most}`,
+    tryTickAt: (time) => `Sent at ${time}`,
+    tryWaitedBody: (tick, time, amount) => `Waiting until ${time} filled ${tick} up to ${amount}.`,
+    tryBoughtBody: (tick, add, amount) => `Bought ${add} more ${tick}. It is now ${amount}.`,
+    tryTickNow: (time) => `now ${time}`,
+    tryTickCap: "cap",
+    tryTickCost: (cost) => `cost ${cost}`,
+    tryTickPaidBody: (name, cost, tick, amount) => `${name} paid ${cost} and went through. ${tick} is now ${amount}.`,
+    tryTickRefusedBody: (name, cost, tick, amount, error) =>
+      `${name} costs ${cost}, more than the ${amount} in ${tick}, so it was refused (${error}). Wait for it to fill or buy more, then send again.`,
+    tryTickEnd: (tick, press) => `${tick} is at the end of its time axis, so "${press}" cannot be pressed`,
+    tryLeafEdited: (leaf) => `Changed ${leaf}`,
+    tryRootDiffers: "root hash differs",
+    tryFirstRoot: "First root",
+    tryRootSame: (hash) => `= ${hash}`,
+    tryRootOther: (hash) => `≠ ${hash}`,
+    tryRootNow: "Current root",
+    tryUnchanged: "unchanged",
+    tryLeafBody: (leaf, value, same) =>
+      same
+        ? `With ${leaf} set to "${value}", the root hash is back to the first root.`
+        : `With ${leaf} set to "${value}", every hash from ${leaf} up to the root changed and no longer matches the first root.`,
     tryAsk: "Values to send",
     tryEditForm: "Edit a chip",
     trySend: "Send",

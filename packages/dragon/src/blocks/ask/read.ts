@@ -77,7 +77,9 @@ function readAsk(source: SourceLine, state: ParseState): void {
     const at = valueAt(source, into);
     const part = state.figure.try.parts.find((p) => p.id === into.value);
     if (part) {
-      if (part.type !== "queue") throw fail(source, at, m.wrongPart(into.value, ["queue"]));
+      // 状態の部品と時間軸の部品と木の部品 (#3536) へ送る入力の帯は、送ったチップの 2 つ目の欄の値で状態を移すか、費用を引くか、葉を書き換える
+      const takes = ["queue", "shift", "tick", "hash"] as const;
+      if (!(takes as readonly string[]).includes(part.type)) throw fail(source, at, m.wrongPart(into.value, [...takes]));
       return;
     }
     if (!fields.some((f) => f.value === into.value)) throw fail(source, at, m.undeclaredPart(into.value));

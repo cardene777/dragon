@@ -36,6 +36,12 @@ import retryJa from "../../../packages/dragon/examples/retry.dragon?raw";
 import retryEn from "../../../packages/dragon/examples/retry.en.dragon?raw";
 import txBlockJa from "../../../packages/dragon/examples/tx-block.dragon?raw";
 import txBlockEn from "../../../packages/dragon/examples/tx-block.en.dragon?raw";
+import cantonContractStateJa from "../../../packages/dragon/examples/canton-contract-state.dragon?raw";
+import cantonContractStateEn from "../../../packages/dragon/examples/canton-contract-state.en.dragon?raw";
+import cantonTrafficTimeJa from "../../../packages/dragon/examples/canton-traffic-time.dragon?raw";
+import cantonTrafficTimeEn from "../../../packages/dragon/examples/canton-traffic-time.en.dragon?raw";
+import cantonRootHashJa from "../../../packages/dragon/examples/canton-root-hash.dragon?raw";
+import cantonRootHashEn from "../../../packages/dragon/examples/canton-root-hash.en.dragon?raw";
 import walletJa from "../../../packages/dragon/examples/wallet.dragon?raw";
 import walletEn from "../../../packages/dragon/examples/wallet.en.dragon?raw";
 import bridgeJa from "../../../packages/dragon/examples/bridge.dragon?raw";
@@ -60,6 +66,9 @@ export const LATER_EXAMPLES: Record<LaterExampleKey, Record<Lang, string>> = {
   merkle: { ja: merkleJa, en: merkleEn },
   auction: { ja: auctionJa, en: auctionEn },
   "tx-block": { ja: txBlockJa, en: txBlockEn },
+  "canton-contract-state": { ja: cantonContractStateJa, en: cantonContractStateEn },
+  "canton-traffic-time": { ja: cantonTrafficTimeJa, en: cantonTrafficTimeEn },
+  "canton-root-hash": { ja: cantonRootHashJa, en: cantonRootHashEn },
   swap: { ja: swapJa, en: swapEn },
   "swap-revert": { ja: swapRevertJa, en: swapRevertEn },
   "swap-two-hops": { ja: swapTwoHopsJa, en: swapTwoHopsEn },

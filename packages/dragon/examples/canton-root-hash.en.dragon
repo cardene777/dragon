@@ -1,0 +1,23 @@
+// How changing a leaf view changes the root hash. The reader picks new contents for a leaf and sees the hashes change from that leaf up to the root while the other branch stays the same.
+try Check the same tree with the root hash
+
+hash TxTree [into: Mismatches]
+node RootHash of ArchiveView, CreateView
+log Mismatches
+ask view, contents [into: TxTree]
+choose view: ArchiveView, CreateView
+choose contents: Alice's asset, owner Bob, owner Alice
+
+item ArchiveView [contents: Alice's asset]
+item CreateView [contents: owner Bob]
+
+step Hash the view contents up to the root
+  say A transaction that moves an asset from Alice to Bob splits into a view that archives the asset of Alice and a view that creates a contract owned by Bob. Validator A hashes the contents of each view, joins the two values, and hashes them again to make the root hash that points to the whole tree. Pick a view and contents and send them to rewrite that view.
+
+step A different view breaks the root
+  say When a sender sends different views to different nodes, the values from that view up to the root change and no longer match the root hash message. The hash of ArchiveView stays the same. Validator B computes the root from the two values and compares it, so it finds the mismatch. The rewritten contents are an example.
+  ask CreateView, owner Alice
+
+step The same view matches the root
+  say Putting CreateView back to its contents makes the root match the root hash message again. When the values match, Validator A and Validator B know they are checking separate views of the same transaction.
+  ask CreateView, owner Bob

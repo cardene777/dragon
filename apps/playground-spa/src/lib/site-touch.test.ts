@@ -406,9 +406,9 @@ describe("頁と再生と帯の指の操作 (#3075)", () => {
         await expect.poll(no, { ...WAIT, message: `${where} で、次の釦で段が進まない` }).toMatch(/^02\//);
         await page.locator(`${stage} [data-dragon="prev"]`).click();
         await expect.poll(no, { ...WAIT, message: `${where} で、前の釦で段が戻らない` }).toMatch(/^01\//);
-        expect(await toggle(), `${where} で、動きを嫌う設定なのに再生の釦が出ない`).toBe("▶ 動かす");
+        expect(await toggle(), `${where} で、動きを嫌う設定なのに再生の釦が出ない`).toBe("動かす");
         await page.locator(`${stage} [data-dragon="toggle"]`).click();
-        await expect.poll(toggle, { ...WAIT, message: `${where} で、再生の釦で動き出さない` }).toBe("❚❚ 止める");
+        await expect.poll(toggle, { ...WAIT, message: `${where} で、再生の釦で動き出さない` }).toBe("止める");
       }
     },
   );
@@ -487,9 +487,9 @@ describe("頁と再生と帯の指の操作 (#3075)", () => {
       }
       expect(heights, `${where} で、帯の高さが 1 段目 (${first}px) と違う段がある`).toEqual([]);
 
-      expect(await toggle(), `${where} で、動きを嫌う設定なのに再生の釦が出ない`).toBe("▶ 動かす");
+      expect(await toggle(), `${where} で、動きを嫌う設定なのに再生の釦が出ない`).toBe("動かす");
       await page.locator(`${stage} [data-dragon="toggle"]`).click();
-      await expect.poll(toggle, { ...WAIT, message: `${where} で、再生の釦で動き出さない` }).toBe("❚❚ 止める");
+      await expect.poll(toggle, { ...WAIT, message: `${where} で、再生の釦で動き出さない` }).toBe("止める");
     },
   );
 

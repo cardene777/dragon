@@ -556,13 +556,7 @@
                       "group": {
                         "$ref": "#/definitions/absent"
                       },
-                      "box": {
-                        "$ref": "#/definitions/absent"
-                      },
                       "strip": {
-                        "$ref": "#/definitions/absent"
-                      },
-                      "path": {
                         "$ref": "#/definitions/absent"
                       },
                       "branch": {
@@ -1154,7 +1148,7 @@
       }
     },
     "part": {
-      "description": "試す図の部品。網 (route)、待ち行列 (queue)、機械の列 (chain)、入力の帯 (ask)、釦 (press)",
+      "description": "試す図の部品。網 (route)、待ち行列 (queue)、機械の列 (chain)、状態 (shift)、時間軸 (tick)、木 (hash)、入力の帯 (ask)、釦 (press)",
       "type": "object",
       "required": [
         "type"
@@ -1225,6 +1219,12 @@
               "items": {
                 "$ref": "#/definitions/id"
               }
+            },
+            "most": {
+              "description": "入るチップの件数の上限で、箱の高さもこの件数分にする (#3536)。書かなければ箱に収まる既定の件数",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
             }
           }
         },
@@ -1245,6 +1245,125 @@
             },
             "edit": {
               "$ref": "#/definitions/id"
+            }
+          }
+        },
+        {
+          "description": "状態の部品 (#3536)。図の箱を状態に、最初の step より前の線を移れる道に使い、from の状態から始める。入力の帯の into にこの部品を書くと、送ったチップの 2 つ目の欄の値と同じ名前の道で今の状態から移り、移る道が無ければ into の記録の列に断った記録を足す",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "from",
+            "into"
+          ],
+          "properties": {
+            "type": {
+              "const": "shift"
+            },
+            "id": {
+              "$ref": "#/definitions/id"
+            },
+            "from": {
+              "$ref": "#/definitions/id"
+            },
+            "into": {
+              "$ref": "#/definitions/id"
+            }
+          }
+        },
+        {
+          "description": "時間軸の部品 (#3536)。count 個の目盛りの時間軸と、from の量から始まる量のゲージを持つ。into にこの部品を書いた釦は take 目盛りだけ時刻を進め、進めた目盛りごとに gain だけ量が溜まり、most で止まる。入力の帯の into にこの部品を書くと、送ったチップの 2 つ目の欄の値を費用として量から引き、費用が量を超えるチップは no のエラーの名前で into の記録の列に断った記録を足す",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "count",
+            "from",
+            "gain",
+            "no",
+            "into"
+          ],
+          "properties": {
+            "type": {
+              "const": "tick"
+            },
+            "id": {
+              "$ref": "#/definitions/id"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 2
+            },
+            "unit": {
+              "$ref": "#/definitions/text"
+            },
+            "from": {
+              "type": "number",
+              "minimum": 0
+            },
+            "gain": {
+              "type": "number",
+              "minimum": 0
+            },
+            "most": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "no": {
+              "$ref": "#/definitions/text"
+            },
+            "into": {
+              "$ref": "#/definitions/id"
+            }
+          }
+        },
+        {
+          "description": "木の部品 (#3536)。nodes の親と子で組んだ木で、葉は同じ名札のチップの 2 つ目の欄の値を中身に持つ。葉の hash は中身の SHA-256、親の hash は子の hash をつないだ SHA-256。入力の帯の into にこの部品を書くと、送ったチップの名前の葉の中身を 2 つ目の欄の値に書き換え、根の hash が最初の根の hash と食い違えば into の記録の列に記録を足す",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "into",
+            "nodes"
+          ],
+          "properties": {
+            "type": {
+              "const": "hash"
+            },
+            "id": {
+              "$ref": "#/definitions/id"
+            },
+            "into": {
+              "$ref": "#/definitions/id"
+            },
+            "nodes": {
+              "description": "親。of は子 (葉か、ほかの親) を左から並べる順",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "of"
+                ],
+                "properties": {
+                  "id": {
+                    "$ref": "#/definitions/id"
+                  },
+                  "of": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                      "$ref": "#/definitions/id"
+                    }
+                  }
+                }
+              }
             }
           }
         },
@@ -1333,16 +1452,32 @@
           }
         },
         {
-          "description": "釦。from の待ち行列の上から take 件を、into の機械の列の新しいブロックか記録の列の新しい記録へ移す。at は釦を置く部品 (書かなければ入力の帯)。from に 2 つ以上の待ち行列を並べると、書いた順にそれぞれの上から take 件ずつを 1 つにまとめ、どれかが take 件に満たない間は押せない (#3453)",
+          "description": "釦。from の待ち行列の上から take 件を、into の機械の列の新しいブロックか記録の列の新しい記録へ移す。at は釦を置く部品 (書かなければ入力の帯)。from に 2 つ以上の待ち行列を並べると、書いた順にそれぞれの上から take 件ずつを 1 つにまとめ、どれかが take 件に満たない間は押せない (#3453)。from を持たない釦は時間軸 (tick、#3536) にだけ書け、take 目盛りだけ時刻を進め、add を持てば押すたびに時間軸の量へ add を足す。add を持つ釦は take を省け、省くと時刻を進めない",
           "type": "object",
           "additionalProperties": false,
           "required": [
             "type",
             "id",
-            "from",
-            "into",
-            "take"
+            "into"
           ],
+          "anyOf": [
+            {
+              "required": [
+                "take"
+              ]
+            },
+            {
+              "required": [
+                "add"
+              ]
+            }
+          ],
+          "not": {
+            "required": [
+              "add",
+              "from"
+            ]
+          },
           "properties": {
             "type": {
               "const": "press"
@@ -1371,6 +1506,11 @@
             "take": {
               "type": "integer",
               "minimum": 1
+            },
+            "add": {
+              "description": "押すたびに時間軸の量へ足す量 (買い足す釦、#3536)。from を持たない釦だけが持てる",
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "at": {
               "$ref": "#/definitions/id"

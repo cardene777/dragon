@@ -4,8 +4,10 @@ queue GroupA [order: Due]
 queue GroupB [order: Due]
 log Records [all: Vote = Yes, yes: Pass, no: Return]
 ask Name, Group, Vote, Due [into: Group]
+choose Name: d, e
 choose Group: GroupA, GroupB
 choose Vote: Yes, No
+choose Due: 1, 2, 3, 4
 press DecideA [from: GroupA, into: Records, take: 2]
 press DecideB [from: GroupB, into: Records, take: 2]
 side GroupA, GroupB

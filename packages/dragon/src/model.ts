@@ -42,7 +42,8 @@ const blank = (value: unknown): boolean => value === undefined || (Array.isArray
 
 /**
  * 描く処理の形を版2の原本にする。空の並びは書かず、`blocks` の欄は `HOMES` の順に並べる。
- * 試す図 (#3337) は版1に無かった種類なので `HOMES` を通さず、部品 (`part`) とチップ (`item`) と並べる組 (`side`) と関門 (`check`、#3476) をこの順に置く
+ * 試す図 (#3337) は版1に無かった種類なので `HOMES` を通さず、部品 (`part`) とチップ (`item`) と並べる組 (`side`) と関門 (`check`、#3476) と、
+ * 状態の部品 (#3536) の箱 (`box`) と移れる道 (`path`) をこの順に置く
  */
 export function fromModel(model: DiagramModel, version: number): Diagram {
   const source = model as unknown as Obj;
@@ -52,6 +53,9 @@ export function fromModel(model: DiagramModel, version: number): Diagram {
     if (!blank(model.try?.items)) blocks.item = model.try?.items;
     if (!blank(model.try?.sides)) blocks.side = model.try?.sides;
     if (!blank(model.try?.checks)) blocks.check = model.try?.checks;
+    // 状態の部品 (#3536) の状態と移れる道は、状態遷移図と同じ箱と道の欄に持つ
+    if (!blank(model.boxes)) blocks.box = model.boxes;
+    if (!blank(model.state?.paths)) blocks.path = model.state?.paths;
   } else {
     for (const [field, home] of HOMES) {
       const [section, inner] = home.split(".");
@@ -91,6 +95,7 @@ export function toModel(diagram: Diagram): DiagramModel {
       ...(diagram.define !== undefined ? { define: diagram.define } : {}),
       boxes,
       steps: diagram.steps,
+      ...(b.path !== undefined ? { state: { paths: b.path } } : {}),
       try: {
         parts: b.part ?? [],
         items: (b.item ?? []) as TryItem[],

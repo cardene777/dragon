@@ -115,6 +115,37 @@ async function sendOn(page: Page, values: Record<string, string>): Promise<void>
 }
 
 describe("試す図を Chromium で触る (#3337)", () => {
+  // 字で描くと書体の重心の分だけ下や横へずれたので、釦の中身の外形が釦の真ん中に在ることを測る (#3536)
+  it(
+    "player-buttons-centered",
+    async () => {
+      const html = await htmlOf(onLine());
+      const { result } = await withPage(html, 1440, (page) =>
+        page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('[data-dragon="player"] .dg-btn')].map((button) => {
+            const box = button.getBoundingClientRect();
+            const inner = document.createRange();
+            inner.selectNodeContents(button);
+            const ink = inner.getBoundingClientRect();
+            const icon = button.querySelector("svg")?.getBoundingClientRect();
+            return {
+              name: button.dataset.dragon ?? "",
+              hasIcon: icon !== undefined,
+              x: Math.abs(ink.x + ink.width / 2 - (box.x + box.width / 2)),
+              y: icon === undefined ? Number.POSITIVE_INFINITY : Math.abs(icon.y + icon.height / 2 - (box.y + box.height / 2)),
+            };
+          }),
+        ),
+      );
+      expect(result.map((button) => button.name)).toEqual(expect.arrayContaining(["restart", "prev", "toggle", "next"]));
+      for (const button of result) {
+        expect(button.hasIcon, `${button.name} の釦の絵が図形でない`).toBe(true);
+        expect(button.x, `${button.name} の釦の中身が左右の真ん中に無い`).toBeLessThanOrEqual(0.5);
+        expect(button.y, `${button.name} の釦の中身が上下の真ん中に無い`).toBeLessThanOrEqual(0.5);
+      }
+    },
+  );
+
   it(
     "interactive-controls-fit-390-at-44px",
     async () => {
@@ -471,6 +502,29 @@ describe("入力の帯の欄の幅 (#3485)", () => {
       expect(fields, "入力の帯の欄の数").toHaveLength(4);
       const rows = new Set([...fields.map((field) => field.bottom), send?.bottom]);
       expect(rows.size, "幅 740 の枠で、候補の短い 4 つの欄と送る釦が 1 行に並ばない").toBe(1);
+    },
+  );
+
+  it(
+    "export-html-keeps-drawn-size",
+    async () => {
+      const html = await htmlOf(onLine());
+      const measure = (page: Page): Promise<{ natural: number; drawn: number; right: number; window: number }> =>
+        page.evaluate(() => {
+          const svg = document.querySelector('svg[data-dragon="figure"]');
+          const box = svg?.getBoundingClientRect();
+          return {
+            natural: Number(svg?.getAttribute("viewBox")?.split(" ")[2] ?? 0),
+            drawn: box?.width ?? 0,
+            right: box?.right ?? 0,
+            window: document.documentElement.clientWidth,
+          };
+        });
+      const wide = (await withPage(html, 1440, measure)).result;
+      expect(wide.natural, "幅 1440 で図の viewBox を読めない").toBeGreaterThan(0);
+      expect(wide.drawn, "幅 1440 の窓で、図を描いた大きさより広げている").toBeLessThanOrEqual(wide.natural + 0.5);
+      const narrow = (await withPage(html, 390, measure)).result;
+      expect(narrow.right, "幅 390 の窓で、図が窓の右へはみ出す").toBeLessThanOrEqual(narrow.window + 0.5);
     },
   );
 });

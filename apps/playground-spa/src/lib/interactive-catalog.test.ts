@@ -220,3 +220,17 @@ describe("見本帳と編集画面の試す図 (#3337)", () => {
     },
   );
 });
+
+describe("Canton の試す図の見本 (#3536)", () => {
+  it("canton-try-samples-in-catalog", () => {
+    const keys = readFileSync(`${process.cwd()}/apps/playground-spa/src/examples.ts`, "utf8");
+    const later = readFileSync(`${process.cwd()}/apps/playground-spa/src/examples-later.ts`, "utf8");
+    for (const key of ["canton-contract-state", "canton-traffic-time", "canton-root-hash"]) {
+      expect(keys, `見本の並び (EXAMPLE_KEYS) に ${key} が無い`).toContain(`"${key}"`);
+      expect(later, `後から読む見本に ${key} が無い`).toContain(`"${key}":`);
+      expect(sampleText(key), `packages/dragon/examples/${key}.dragon が無い`).toBeDefined();
+      expect(example(`${key}.en.dragon`), `packages/dragon/examples/${key}.en.dragon が無い`).toBeDefined();
+      if (sampleText(key) !== undefined) expect(sample(key).kind, `${key} の図の種類`).toBe("try");
+    }
+  });
+});

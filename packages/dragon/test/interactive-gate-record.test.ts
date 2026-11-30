@@ -134,6 +134,8 @@ interface GateRecord {
 interface LogPlaced {
   id: string;
   w: number;
+  /** 止まった所とエラーの名前を 2 行目へ送るか (#3536) */
+  two: boolean;
 }
 
 /** 原本の最後の段の終わりの、記録の列 `log` の関門で止まった記録 */
@@ -236,12 +238,14 @@ describe("関門の記録 (#3478)", () => {
           expect(at, `${label} に止まった節 ${node} の字が無い`).toBeDefined();
           expect(name, `${label} にエラーの名前 ${error} だけの字が無い`).toBeDefined();
           if (!at || !name) continue;
+          // 記録は 1 件を 1 行に詰める (#3536 で #3478 の 2 行に分ける形を替えた)。1 行に入る枠では止まった節とエラーの名前を同じ行に並べ、
+          // 入らない枠ではエラーの名前を 2 行目へ送る
           const atY = Number(at.getAttribute("y"));
           const nameY = Number(name.getAttribute("y"));
-          expect(
-            Math.abs(nameY - atY),
-            `${label} の止まった節の字 (y ${atY}) とエラーの名前の字 (y ${nameY}) が同じ行に並ぶ`,
-          ).toBeGreaterThanOrEqual(TYPE.tryChipValue.size);
+          const firstY = Math.min(...texts.map((t) => Number(t.getAttribute("y"))));
+          if (placed?.two)
+            expect(nameY - firstY, `${label} は 1 行に入らないのに、エラーの名前の字 (y ${nameY}) を 2 行目へ送らない`).toBeGreaterThanOrEqual(TYPE.tryChipValue.size);
+          else expect(Math.abs(nameY - atY), `${label} は 1 行に入るのに、止まった節の字 (y ${atY}) とエラーの名前の字 (y ${nameY}) が同じ行に並ばない`).toBeLessThan(1);
           for (const [text, style] of [
             [at, TYPE.tryChip],
             [name, TYPE.tryChipValue],

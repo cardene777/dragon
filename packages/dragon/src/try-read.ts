@@ -50,7 +50,7 @@ export function settleTry(state: ParseState): void {
   const spec = state.figure.try;
   if (state.kind !== "try" || spec.run) return;
   for (const check of spec.pending) check();
-  spec.run = new TryRun({ parts: spec.parts, items: spec.items, checks: spec.checks });
+  spec.run = new TryRun({ parts: spec.parts, items: spec.items, checks: spec.checks, paths: state.figure.paths });
 }
 
 /**
@@ -78,6 +78,12 @@ export function faultOf(source: SourceLine, fault: TryFault, state: ParseState, 
       return fail(source, 0, m.askCount(fault.want));
     case "part":
       return fail(source, 0, m.undeclaredPart(fault.part));
+    case "end":
+      return fail(source, 0, m.tickEnd(fault.part, fault.count));
+    case "cost":
+      return fail(source, 0, m.tickCost(fault.part, fault.value));
+    case "leaf":
+      return fail(source, chips[0]?.at ?? 0, m.hashLeaf(fault.part, fault.item));
   }
 }
 

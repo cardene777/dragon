@@ -45,6 +45,10 @@ export interface CoreFieldMessages {
   minItems: (limit: number) => string;
   maxItems: (limit: number) => string;
   minimum: (limit: number) => string;
+  /** `limit` 以下にする決まり (待ち行列の件数の上限、#3536) */
+  maximum: (limit: number) => string;
+  /** `limit` より大きくする決まり (時間軸の部品の量の上限、#3536) */
+  exclusiveMinimum: (limit: number) => string;
   const: (value: string) => string;
   /** どの欄の組み合わせか判らない場所では `undefined` */
   not: (allowed: Allowed | undefined) => string;
@@ -100,6 +104,8 @@ const ja: CoreFieldMessages = {
   minItems: (limit) => `${limit} つ以上書く`,
   maxItems: (limit) => `${limit} つまでにする`,
   minimum: (limit) => `${limit} 以上にする`,
+  maximum: (limit) => `${limit} 以下にする`,
+  exclusiveMinimum: (limit) => `${limit} より大きくする`,
   const: (value) => `${value} にする`,
   not: (allowed) => (allowed ? `${allowed.field} の欄は kind が ${allowed.kind} の時だけ書ける` : "この欄の組み合わせは書けない"),
   kindOnly: (types, kind) => `${types.join(" と ")} の出来事は kind が ${kind} の時だけ書ける`,
@@ -128,6 +134,8 @@ const en: CoreFieldMessages = {
   minItems: (limit) => `Write at least ${plural(limit, "item")}`,
   maxItems: (limit) => `Write at most ${plural(limit, "item")}`,
   minimum: (limit) => `Use ${limit} or greater`,
+  maximum: (limit) => `Use ${limit} or less`,
+  exclusiveMinimum: (limit) => `Use a value greater than ${limit}`,
   const: (value) => `Use ${value}`,
   not: (allowed) => (allowed ? `The ${allowed.field} field is allowed only when kind is ${allowed.kind}` : "This combination of fields is not allowed"),
   kindOnly: (types, kind) => `${types.join(" and ")} events are allowed only when kind is ${kind}`,

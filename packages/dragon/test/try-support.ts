@@ -80,11 +80,17 @@ export const SMALL_VALUES: Record<string, string[]> = {
 /** 小さな図の網で、you から maker への最短の道 */
 export const SHORTEST = ["you", "n1", "n3", "maker"] as const;
 
-/** 見本「トランザクションがブロックに入るまで」の原本。file が無ければ名指して落とす */
+/**
+ * 見本「トランザクションがブロックに入るまで」の原本。file が無ければ名指して落とす。
+ * この原本を使う検査は好きな値を打って送るので、選択肢を外して文字の欄で描かせる。見本の選択肢そのものは `shown-try-figures-choose-every-field` が確かめる
+ */
 export function txBlock(file: "tx-block.json" | "tx-block.en.json" = "tx-block.json"): Json {
   const there = existsSync(join(process.cwd(), "packages/dragon/examples", file));
   expect(there, `packages/dragon/examples/${file} が無い`).toBe(true);
-  return there ? exampleJson(file) : {};
+  if (!there) return {};
+  const source = structuredClone(exampleJson(file)) as { blocks?: { part?: { choices?: unknown }[] } };
+  for (const part of source.blocks?.part ?? []) delete part.choices;
+  return source as Json;
 }
 
 /** 欄の多い試す図で、一番長い候補 (#3485) */
@@ -270,21 +276,22 @@ export function pressButton(host: HTMLElement, name: string): HTMLButtonElement 
   return host.querySelector<HTMLButtonElement>(`button[data-dragon="press"][data-press="${name}"]`);
 }
 
-const setValue = (input: HTMLInputElement, value: string): void => {
+const setValue = (input: HTMLInputElement | HTMLSelectElement, value: string): void => {
   input.value = value;
   input.dispatchEvent(new Event("input", { bubbles: true }));
   input.dispatchEvent(new Event("change", { bubbles: true }));
 };
 
-/** 入力の帯の欄に `values` を打ち込んで送る。欄か送る釦が無ければ落とす */
+/** 入力の帯の欄に `values` を打ち込むか選んで送る。欄か送る釦が無いか、選ぶ欄の選択肢に値が無ければ落とす */
 export function send(host: HTMLElement, values: Record<string, string>): void {
   const strip = askStrip(host);
   expect(strip, "入力の帯 (form[data-dragon=ask]) が無い").not.toBeNull();
   for (const [field, value] of Object.entries(values)) {
-    const input = strip?.querySelector<HTMLInputElement>(`input[data-field="${field}"]`);
+    const input = strip?.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-field="${field}"]`);
     expect(input, `入力の帯に ${field} の欄が無い`).not.toBeUndefined();
     expect(input, `入力の帯に ${field} の欄が無い`).not.toBeNull();
     if (input) setValue(input, value);
+    expect(input?.value, `入力の帯の ${field} の欄に ${value} を入れられない`).toBe(value);
   }
   const button = sendButton(host);
   expect(button, "入力の帯に送る釦 (button[data-dragon=send]) が無い").not.toBeNull();

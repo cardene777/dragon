@@ -766,3 +766,32 @@ describe("箱の飛び先と段の出典 (#3199)", () => {
     }
   });
 });
+
+describe("試す図の状態、時間軸、木の書き方の文書 (#3536)", () => {
+  it("docs-describe-try-shift-tick-hash", () => {
+    for (const path of [
+      "apps/playground-spa/src/docs/content.ts",
+      "packages/dragon/README.md",
+      "packages/dragon/README.ja.md",
+      "packages/dragon/examples/quick-start.md",
+      "packages/dragon/examples/quick-start.en.md",
+      "plugins/dragon/skills/dragon/references/kinds/try.md",
+    ]) {
+      const text = readFileSync(join(process.cwd(), path), "utf8");
+      for (const word of ["shift", "tick", "hash"]) expect(text, `${path} に部品 ${word} の書き方が無い`).toMatch(new RegExp(`\`${word}\\b`, "u"));
+      expect(text, `${path} に釦の属性 add の書き方が無い`).toMatch(/\badd:/u);
+    }
+  });
+
+  it("docs-describe-queue-most", () => {
+    for (const path of [
+      "apps/playground-spa/src/docs/content.ts",
+      "packages/dragon/README.md",
+      "packages/dragon/README.ja.md",
+      "packages/dragon/examples/quick-start.md",
+      "packages/dragon/examples/quick-start.en.md",
+      "plugins/dragon/skills/dragon/references/kinds/try.md",
+    ])
+      expect(readFileSync(join(process.cwd(), path), "utf8"), `${path} に queue の most の書き方が無い`).toMatch(/`queue <[^`]*\bmost:/u);
+  });
+});

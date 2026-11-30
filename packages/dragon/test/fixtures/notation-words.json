@@ -40,6 +40,9 @@
     "pick",
     "stamp",
     "role",
+    "hash",
+    "shift",
+    "tick",
     "route",
     "queue",
     "chain",
@@ -67,6 +70,9 @@
       "color",
       "icon"
     ],
+    "hash": [
+      "into"
+    ],
     "box": [
       "note",
       "color",
@@ -93,8 +99,21 @@
     "set": [
       "tag"
     ],
+    "shift": [
+      "from",
+      "into"
+    ],
     "strip": [
       "meter"
+    ],
+    "tick": [
+      "count",
+      "unit",
+      "from",
+      "gain",
+      "most",
+      "no",
+      "into"
     ],
     "branch": [
       "note"
@@ -140,7 +159,8 @@
     ],
     "queue": [
       "order",
-      "accept"
+      "accept",
+      "most"
     ],
     "chain": [
       "edit"
@@ -158,6 +178,7 @@
       "from",
       "into",
       "take",
+      "add",
       "at"
     ],
     "check": [

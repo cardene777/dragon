@@ -1,5 +1,5 @@
 // How a transaction you send crosses the network to the builder, enters a block in fee order, and joins the chain by holding the previous block's hash.
-// The reader types a sender, recipient, amount and fee and sends it, presses the button that builds a block, and taps a chip in a block to change its amount.
+// The reader picks a sender, recipient, amount and fee and sends it, presses the button that builds a block, and taps a chip in a block to change its amount.
 // Each chip is one transaction and shows only its name and fee.
 try How a transaction gets into a block
 
@@ -7,6 +7,10 @@ route Network: You - node-1 - node-4 - Builder, You - node-2 - node-5 - Builder,
 queue Mempool [order: Fee]
 chain Chain [edit: Amount]
 ask Sender, To, Amount, Fee [into: Mempool, via: Network]
+choose Sender: You, Alice, Frank
+choose To: Bob, Carol, Dave, Erin
+choose Amount: 1, 2, 3, 4, 5, 6, 7, 8, 50
+choose Fee: 12, 9, 8, 7, 6, 5, 4, 3, 2
 press Build [from: Mempool, into: Chain, take: 3]
 
 item tx1 [To: Carol, Amount: 3, Fee: 7]

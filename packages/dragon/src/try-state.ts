@@ -15,11 +15,18 @@
  * `from` に 2 つ以上の待ち行列を書いた釦は、書いた順にそれぞれの上から `take` 件ずつを取り出して 1 つにまとめ、どれかが `take` 件に満たなければ何も変えない (#3453)。
  * 入力の帯が網を通して送るチップは、最短の道で着いた節の関門 (`check`、#3476) を書いた順に確かめ、最初に合わない関門で止まる。止まったチップはどの待ち行列にも入らず、
  * 網の道はその節で切れ、関門の `into` の記録の列に止まった節とエラーの名前と再試行できるかを持つ記録が 1 件増える。待ち行列の受け入れと満杯は、関門を通ったチップだけが見る。
+ * 状態の部品 (`shift`、#3536) は図の箱を状態に、最初の段より前の線を移れる道に使う。入力の帯がチップを送ると、今の状態に置いた関門を書いた順に確かめ、
+ * 合わない関門で止めて関門の記録の列に記録を足す。関門を通ったチップは、2 つ目の欄の値と同じ名前の道で今の状態から移り、道が無ければ部品の `into` の記録の列に
+ * 移り先の無い記録を足す。止まったチップと断られたチップは状態を変えない。
+ * 時間軸の部品 (`tick`、#3536) は今の目盛りと量を持つ。時間軸へ書いた釦は `take` 目盛りだけ時刻を進め、進めた目盛りごとに `gain` だけ量を足して `most` で止める。
+ * 入力の帯が送るチップは 2 つ目の欄の値を費用として今の量から引き、費用が量を超えるチップは量を変えずに、今の目盛りとエラーの名前を持つ記録を `into` の記録の列に足す。
+ * 木の部品 (`hash`、#3536) は葉ごとの中身と、葉と親ごとの hash を持つ。入力の帯が送るチップは名前の葉の中身を 2 つ目の欄の値に書き換え、
+ * 書き換えた葉から根までの hash を出し直す。根の hash が最初の根の hash と食い違えば、書き換えた葉を持つ記録を `into` の記録の列に足す。
  * 原本の JSON は部品の名札の食い違い (宣言していない部品やチップ) を形の検査で止められないので、当てられない出来事は何も変えずに誤りの種類を返す。
  */
 import { queueMost, TRY_LOOK } from "./look/try";
 import { sha256 } from "./sha256";
-import type { DiagramEvent, TryCheck, TryItem, TryPart, TryVerdict } from "./schema";
+import type { DiagramEvent, StatePath, TryCheck, TryItem, TryPart, TryVerdict } from "./schema";
 import { LANE_MOST } from "./blocks/line/block";
 
 /** 最初のブロックの prev。前のブロックが無いことを 0 が 64 字並んだ値で表す */
@@ -53,6 +60,12 @@ export interface TryRecord {
   node?: string;
   error?: string;
   retry?: boolean;
+  /** 状態の部品 (#3536) で、今の状態から送った出来事の名前の道が無くて断った記録 */
+  nomove?: true;
+  /** 時間軸の部品 (#3536) で、量が費用に足りずに断った記録の目盛り */
+  tick?: number;
+  /** 木の部品 (#3536) で、葉を書き換えて根の hash が最初の根の hash と食い違った記録 */
+  edited?: true;
   /** 図に出すか。新しい方から `TRY_LOOK.shown` 個を出し、それより古い記録は畳む */
   shown: boolean;
 }
@@ -76,13 +89,36 @@ export interface TryState {
   items: Record<string, string[]>;
   /** この段で網を運ばれたチップ */
   trips: TryTrip[];
+  /** 状態の部品 (#3536) ごとの今の状態 (箱の名札)。状態の部品を持たない図は持たない */
+  shifts?: Record<string, string>;
+  /** 時間軸の部品 (#3536) ごとの今。時間軸の部品を持たない図は持たない */
+  ticks?: Record<string, TryTick>;
+  /** 木の部品 (#3536) ごとの今。木の部品を持たない図は持たない */
+  trees?: Record<string, TryTree>;
+}
+
+/** 時間軸の部品 (#3536) の今。`at` は今の目盛り、`amount` は今の量、`sent` は送ったチップごとの目盛りと通ったか (送った順) */
+export interface TryTick {
+  at: number;
+  amount: number;
+  sent: { item: string; at: number; ok: boolean }[];
+}
+
+/** 木の部品 (#3536) の今。`values` は葉ごとの中身、`hashes` は葉と親ごとの hash (16 進 64 字)、`root` は根の名札、`first` は最初の根の hash */
+export interface TryTree {
+  values: Record<string, string>;
+  hashes: Record<string, string>;
+  root: string;
+  first: string;
 }
 
 /**
  * 出来事を当てられなかった訳。`index` は `line` の中の何番目のチップか。
  * `part` は部品の名札の食い違い (宣言していない部品か、種類の違う部品)、`count` は `ask` の値の数の食い違い。
  * `refused` は待ち行列 `part` が名前 `item` のチップを受け入れないこと (#3453)。
- * `empty` は釦が取り出す待ち行列 `part` が空なこと。`want` は 2 つ以上の待ち行列から集める釦で、チップはあるが `want` 件に満たないこと (#3453)
+ * `empty` は釦が取り出す待ち行列 `part` が空なこと。`want` は 2 つ以上の待ち行列から集める釦で、チップはあるが `want` 件に満たないこと (#3453)。
+ * `end` は時間軸 `part` (#3536) の最後の目盛りより先へ時刻を進める釦、`cost` は時間軸へ送る費用 (2 つ目の欄の値) が数でないこと、
+ * `leaf` は木 `part` (#3536) に名前 `item` の葉が無いこと
  */
 export type TryFault =
   | { kind: "part"; part: string }
@@ -93,11 +129,14 @@ export type TryFault =
   | { kind: "full"; part: string; most: number }
   | { kind: "refused"; part: string; item: string }
   | { kind: "blockFull"; part: string; most: number }
-  | { kind: "empty"; part: string; want?: number };
+  | { kind: "empty"; part: string; want?: number }
+  | { kind: "end"; part: string; count: number }
+  | { kind: "cost"; part: string; value: string }
+  | { kind: "leaf"; part: string; item: string };
 
 /**
  * 出来事を当てた結果。`chip` は送って作ったチップ、`block` は足したブロック (機械の列と番号)、`record` は足した記録 (記録の列と番号)。
- * `stop` は送ったチップが関門で止まった網と節 (#3476)
+ * `stop` は送ったチップが関門で止まった網と節 (#3476)、`moved` は状態の部品 (#3536) が移った道
  */
 export interface TryApplied {
   fault?: TryFault;
@@ -105,6 +144,9 @@ export interface TryApplied {
   block?: { chain: string; number: number };
   record?: { log: string; number: number };
   stop?: { route: string; node: string };
+  moved?: { shift: string; from: string; to: string };
+  /** 時間軸の部品 (#3536) の時刻を進めた釦 */
+  ticked?: { tick: string; from: number; to: number };
 }
 
 type Part<T extends TryPart["type"]> = Extract<TryPart, { type: T }>;
@@ -204,9 +246,48 @@ export function intoOf(ask: Part<"ask">, values: readonly string[], isPart: (id:
   return at < 0 ? ask.into : (values[at] ?? ask.into);
 }
 
-/** 釦が取り出す待ち行列の名札を、書いた順に重ならずに並べる。`from` が 1 つの名札の字なら、その 1 つ (#3453) */
+/** 釦が取り出す待ち行列の名札を、書いた順に重ならずに並べる。`from` が 1 つの名札の字なら、その 1 つ (#3453)。時間軸の釦 (#3536) は持たない */
 export const fromsOf = (press: Part<"press">): string[] =>
-  typeof press.from === "string" ? [press.from] : [...new Set(press.from)];
+  press.from === undefined ? [] : typeof press.from === "string" ? [press.from] : [...new Set(press.from)];
+
+/** 木の部品 (#3536) の葉。親の子のうち、親でない名札を、親を書いた順と子を書いた順に重ならずに並べる */
+export function leavesOf(tree: Part<"hash">): string[] {
+  const parents = new Set(tree.nodes.map((n) => n.id));
+  const leaves: string[] = [];
+  for (const n of tree.nodes) for (const id of n.of) if (!parents.has(id) && !leaves.includes(id)) leaves.push(id);
+  return leaves;
+}
+
+/** 木の部品 (#3536) の根。どの親の子でもない親のうち最初に書いた親 */
+export function rootOf(tree: Part<"hash">): string {
+  const children = new Set(tree.nodes.flatMap((n) => n.of));
+  return tree.nodes.find((n) => !children.has(n.id))?.id ?? tree.nodes[0]?.id ?? "";
+}
+
+/** 木の部品 (#3536) の、葉の中身 `values` から出した葉と親ごとの hash。葉は中身の SHA-256、親は子の hash を書いた順につないだ SHA-256 */
+export function treeHashes(tree: Part<"hash">, values: Readonly<Record<string, string>>): Record<string, string> {
+  const hashes: Record<string, string> = {};
+  for (const leaf of leavesOf(tree)) hashes[leaf] = sha256(values[leaf] ?? "");
+  const byId = new Map(tree.nodes.map((n) => [n.id, n]));
+  const of = (id: string, seen: Set<string>): string => {
+    const known = hashes[id];
+    if (known !== undefined) return known;
+    const node = byId.get(id);
+    if (!node || seen.has(id)) return sha256("");
+    seen.add(id);
+    const hash = sha256(node.of.map((child) => of(child, seen)).join(""));
+    hashes[id] = hash;
+    return hash;
+  };
+  for (const n of tree.nodes) of(n.id, new Set());
+  return hashes;
+}
+
+/** 量の足し引きで出る小数の誤差 (`0.1 + 0.2`) を、字に出す前に 6 桁で丸める (#3536) */
+export const tidyAmount = (v: number): number => Math.round(v * 1e6) / 1e6;
+
+/** 時間軸の部品 (#3536) の量の上限。書かなければ 100 */
+export const tickMost = (tick: Part<"tick">): number => tick.most ?? 100;
 
 /** 名前 `name` のチップを、待ち行列 `queue` が受け入れるか。`accept` を書かない待ち行列はどの名前も受け入れる (#3453) */
 export const accepts = (queue: TryPart | undefined, name: string): boolean =>
@@ -234,6 +315,25 @@ export function stopOf(
   return undefined;
 }
 
+/**
+ * 状態の部品 (#3536) が今の状態 `at` で、入力の帯の欄 `fields` の値 `values` のチップを受けた時の結末。
+ * 今の状態に置いた関門を書いた順に確かめて最初に合わない関門 (`stop`)、関門を通れば 2 つ目の欄の値と同じ名前の、今の状態から出る道 (`move`)、
+ * どちらでもなければ移り先が無い (`none`)。再生の部品も読み手が送る前に同じ結末を引いて段の本文を書く
+ */
+export function shiftOutcome(
+  checks: readonly TryCheck[],
+  paths: readonly StatePath[],
+  fields: readonly string[],
+  at: string,
+  values: readonly string[],
+): { kind: "stop"; check: TryCheck } | { kind: "move"; path: StatePath } | { kind: "none"; event: string } {
+  const check = checks.find((c) => c.node === at && !passes(c, values[fields.indexOf(c.field)] ?? ""));
+  if (check) return { kind: "stop", check };
+  const event = values[1] ?? "";
+  const path = paths.find((p) => p.from === at && p.label === event);
+  return path ? { kind: "move", path } : { kind: "none", event };
+}
+
 interface Entry {
   id: string;
   /** 入った順 */
@@ -246,10 +346,13 @@ interface Built {
   items: string[];
 }
 
-/** 記録の列の記録。関門で止まった記録 (#3476) は止まった節とエラーの名前と再試行できるかを持つ */
+/**
+ * 記録の列の記録。関門で止まった記録 (#3476) は止まった節とエラーの名前と再試行できるかを持ち、移り先の無い記録 (#3536) はその印も持つ。
+ * 時間軸で断った記録 (#3536) は断った目盛りを、木で根の hash が食い違った記録 (#3536) はその印を持つ
+ */
 interface Logged {
   items: string[];
-  stop?: { node: string; error: string; retry: boolean };
+  stop?: { node: string; error: string; retry: boolean; nomove?: true; tick?: number; edited?: true };
 }
 
 /** 試す図の状態を出来事ごとに進める。作った時は宣言したチップだけを持ち、待ち行列と機械の列は空 */
@@ -268,19 +371,39 @@ export class TryRun {
   private readonly logs = new Map<string, Logged[]>();
   private trips: TryTrip[] = [];
   private seq = 0;
+  /** 状態の部品 (#3536) の移れる道 (最初の段より前の線) */
+  private readonly paths: readonly StatePath[];
+  /** 状態の部品ごとの今の状態 */
+  private readonly shifts = new Map<string, string>();
+  /** 時間軸の部品 (#3536) ごとの今 */
+  private readonly ticks = new Map<string, TryTick>();
+  /** 木の部品 (#3536) ごとの葉の中身と最初の根の hash */
+  private readonly trees = new Map<string, { values: Record<string, string>; first: string }>();
 
-  constructor(spec: { parts: readonly TryPart[]; items: readonly TryItem[]; checks?: readonly TryCheck[] }, most = queueMost()) {
+  constructor(
+    spec: { parts: readonly TryPart[]; items: readonly TryItem[]; checks?: readonly TryCheck[]; paths?: readonly StatePath[] },
+    most = queueMost(),
+  ) {
     this.most = most;
     this.fields = askFields(spec.parts);
     this.parts = new Map(spec.parts.map((p) => [p.id, p]));
     this.checks = spec.checks ?? [];
+    this.paths = spec.paths ?? [];
     for (const p of spec.parts) {
       if (p.type === "queue") this.queues.set(p.id, []);
       if (p.type === "chain") this.chains.set(p.id, []);
       if (p.type === "log") this.logs.set(p.id, []);
+      if (p.type === "shift") this.shifts.set(p.id, p.from);
+      if (p.type === "tick") this.ticks.set(p.id, { at: 0, amount: Math.min(tickMost(p), p.from), sent: [] });
     }
     for (const item of spec.items)
       this.chips.set(item.id, [item.id, ...this.fields.slice(1).map((f) => item.values[f] ?? "")]);
+    // 木の葉の中身は、葉と同じ名札のチップの 2 つ目の欄の値から始める
+    for (const p of spec.parts) {
+      if (p.type !== "hash") continue;
+      const values = Object.fromEntries(leavesOf(p).map((leaf) => [leaf, this.chips.get(leaf)?.[1] ?? ""]));
+      this.trees.set(p.id, { values, first: treeHashes(p, values)[rootOf(p)] ?? "" });
+    }
   }
 
   /** チップを持つか */
@@ -317,7 +440,8 @@ export class TryRun {
         return { fault: { kind: "elsewhere", index, item, part: at } };
     }
     if (p.type === "queue") {
-      if (items.length > this.most) return { fault: { kind: "full", part, most: this.most } };
+      const most = p.most ?? this.most;
+      if (items.length > most) return { fault: { kind: "full", part, most } };
       this.queues.set(
         part,
         items.map((id) => ({ id, seq: this.seq++ })),
@@ -340,6 +464,12 @@ export class TryRun {
     if (values.length !== ask.fields.length)
       return { fault: { kind: "count", want: ask.fields.length } };
     const into = intoOf(ask, values, (id) => this.parts.has(id));
+    const shift = this.partOf("shift", into);
+    if (shift) return this.toShift(shift, values);
+    const tick = this.partOf("tick", into);
+    if (tick) return this.toTick(tick, values);
+    const tree = this.partOf("hash", into);
+    if (tree) return this.toTree(tree, values);
     const queue = this.queues.get(into);
     if (!queue) return { fault: { kind: "part", part: into } };
     const name = values[0] ?? "";
@@ -356,13 +486,94 @@ export class TryRun {
       return { chip: id, record: { log: to, number: log.length }, stop: { route: route.id, node } };
     }
     if (!accepts(this.parts.get(into), name)) return { fault: { kind: "refused", part: into, item: name } };
-    if (queue.length >= this.most)
-      return { fault: { kind: "full", part: into, most: this.most } };
+    const target = this.parts.get(into);
+    const most = target?.type === "queue" ? (target.most ?? this.most) : this.most;
+    if (queue.length >= most) return { fault: { kind: "full", part: into, most } };
     const id = freshId(name, (x) => this.chips.has(x));
     this.chips.set(id, [...values]);
     queue.push({ id, seq: this.seq++ });
     if (route) this.trips.push({ route: route.id, item: id, path: shortestPath(route) });
     return { chip: id };
+  }
+
+  /**
+   * 状態の部品へチップを送る (#3536)。今の状態の関門に合わなければ関門の記録の列へ、移る道が無ければ部品の `into` の記録の列へ記録を足し、
+   * 道があれば移る。チップはどの待ち行列にも入らない
+   */
+  private toShift(shift: Part<"shift">, values: readonly string[]): TryApplied {
+    const at = this.shifts.get(shift.id) ?? shift.from;
+    const outcome = shiftOutcome(this.checks, this.paths, this.fields, at, values);
+    const to = outcome.kind === "stop" ? outcome.check.into : shift.into;
+    const log = outcome.kind === "move" ? undefined : this.logs.get(to);
+    if (outcome.kind !== "move" && !log) return { fault: { kind: "part", part: to } };
+    const id = freshId(values[0] ?? "", (x) => this.chips.has(x));
+    this.chips.set(id, [...values]);
+    if (outcome.kind === "move") {
+      this.shifts.set(shift.id, outcome.path.to);
+      return { chip: id, moved: { shift: shift.id, from: at, to: outcome.path.to } };
+    }
+    const stop =
+      outcome.kind === "stop"
+        ? { node: at, error: outcome.check.no, retry: outcome.check.retry === true }
+        : { node: at, error: "", retry: false, nomove: true as const };
+    log?.push({ items: [id], stop });
+    return { chip: id, record: { log: to, number: log?.length ?? 0 } };
+  }
+
+  /**
+   * 時間軸の部品へチップを送る (#3536)。2 つ目の欄の値を費用として今の量から引く。費用が量を超えるチップは量を変えず、
+   * 今の目盛りとエラーの名前を持つ記録を `into` の記録の列に足す。チップはどの待ち行列にも入らない
+   */
+  private toTick(tick: Part<"tick">, values: readonly string[]): TryApplied {
+    const now = this.ticks.get(tick.id);
+    const cost = numberOf(values[1] ?? "");
+    if (!now) return { fault: { kind: "part", part: tick.id } };
+    if (cost === undefined) return { fault: { kind: "cost", part: tick.id, value: values[1] ?? "" } };
+    const ok = cost <= now.amount;
+    const log = ok ? undefined : this.logs.get(tick.into);
+    if (!ok && !log) return { fault: { kind: "part", part: tick.into } };
+    const id = freshId(values[0] ?? "", (x) => this.chips.has(x));
+    this.chips.set(id, [...values]);
+    now.sent.push({ item: id, at: now.at, ok });
+    if (ok) {
+      now.amount = tidyAmount(now.amount - cost);
+      return { chip: id };
+    }
+    log?.push({ items: [id], stop: { node: tick.id, error: tick.no, retry: true, tick: now.at } });
+    return { chip: id, record: { log: tick.into, number: log?.length ?? 0 } };
+  }
+
+  /**
+   * 木の部品へチップを送る (#3536)。送ったチップの名前の葉の中身を 2 つ目の欄の値に書き換え、根の hash が最初の根の hash と食い違えば
+   * 書き換えた葉を持つ記録を `into` の記録の列に足す。葉のチップの欄の値も同じ値に書き換える
+   */
+  private toTree(tree: Part<"hash">, values: readonly string[]): TryApplied {
+    const now = this.trees.get(tree.id);
+    const leaf = values[0] ?? "";
+    if (!now) return { fault: { kind: "part", part: tree.id } };
+    if (!(leaf in now.values)) return { fault: { kind: "leaf", part: tree.id, item: leaf } };
+    now.values[leaf] = values[1] ?? "";
+    const row = this.chips.get(leaf);
+    if (row) row[1] = values[1] ?? "";
+    else this.chips.set(leaf, [...values]);
+    const root = treeHashes(tree, now.values)[rootOf(tree)] ?? "";
+    if (root === now.first) return { chip: leaf };
+    const log = this.logs.get(tree.into);
+    if (!log) return { fault: { kind: "part", part: tree.into } };
+    log.push({ items: [leaf], stop: { node: leaf, error: "", retry: false, edited: true } });
+    return { chip: leaf, record: { log: tree.into, number: log.length } };
+  }
+
+  /** 時間軸の部品の時刻を `take` 目盛りだけ進める (#3536)。進めた目盛りごとに `gain` だけ量を足し、`most` で止める。最後の目盛りより先へは進めない */
+  private wait(tick: Part<"tick">, take: number, add: number): TryApplied {
+    const now = this.ticks.get(tick.id);
+    if (!now) return { fault: { kind: "part", part: tick.id } };
+    if (now.at + take > tick.count - 1) return { fault: { kind: "end", part: tick.id, count: tick.count } };
+    const from = now.at;
+    now.at += take;
+    // 時刻を進めて溜まった量に、買い足す釦 (#3536) の量を足し、上限で止める
+    now.amount = tidyAmount(Math.min(tickMost(tick), now.amount + tick.gain * take + add));
+    return { ticked: { tick: tick.id, from, to: now.at } };
   }
 
   /**
@@ -373,6 +584,8 @@ export class TryRun {
   press(name: string): TryApplied {
     const press = this.partOf("press", name);
     if (!press) return { fault: { kind: "part", part: name } };
+    const tick = this.partOf("tick", press.into);
+    if (tick) return this.wait(tick, press.take ?? 0, press.add ?? 0);
     const froms = fromsOf(press);
     const missing = froms.find((id) => !this.queues.has(id));
     const log = this.logs.get(press.into);
@@ -382,9 +595,9 @@ export class TryRun {
     for (const id of froms) {
       const waiting = this.queues.get(id)?.length ?? 0;
       if (waiting === 0) return { fault: { kind: "empty", part: id } };
-      if (gather && waiting < press.take) return { fault: { kind: "empty", part: id, want: press.take } };
+      if (gather && waiting < (press.take ?? 1)) return { fault: { kind: "empty", part: id, want: press.take ?? 1 } };
     }
-    const taken = froms.flatMap((id) => this.sorted(id).slice(0, press.take));
+    const taken = froms.flatMap((id) => this.sorted(id).slice(0, press.take ?? 1));
     for (const id of froms)
       this.queues.set(
         id,
@@ -431,7 +644,23 @@ export class TryRun {
     const items: Record<string, string[]> = {};
     for (const [id, row] of this.chips) items[id] = [...row];
     const trips = this.trips.map((t) => ({ ...t, path: [...t.path] }));
-    if (this.logs.size === 0) return { queues, chains, items, trips };
+    const shifts = {
+      ...(this.shifts.size > 0 ? { shifts: Object.fromEntries(this.shifts) } : {}),
+      ...(this.ticks.size > 0
+        ? { ticks: Object.fromEntries([...this.ticks].map(([id, t]) => [id, { at: t.at, amount: t.amount, sent: t.sent.map((x) => ({ ...x })) }])) }
+        : {}),
+      ...(this.trees.size > 0
+        ? {
+            trees: Object.fromEntries(
+              [...this.trees].map(([id, t]) => {
+                const part = this.partOf("hash", id) as Part<"hash">;
+                return [id, { values: { ...t.values }, hashes: treeHashes(part, t.values), root: rootOf(part), first: t.first }];
+              }),
+            ),
+          }
+        : {}),
+    };
+    if (this.logs.size === 0) return { queues, chains, items, trips, ...shifts };
     const logs: Record<string, TryRecord[]> = {};
     for (const [id, records] of this.logs) {
       const p = this.partOf("log", id);
@@ -443,7 +672,7 @@ export class TryRun {
         shown: i >= records.length - TRY_LOOK.shown,
       }));
     }
-    return { queues, chains, logs, items, trips };
+    return { queues, chains, logs, items, trips, ...shifts };
   }
 
   /** 名札 `id` の種類 `type` の部品 */

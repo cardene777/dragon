@@ -102,7 +102,7 @@ describe("狭い枠の試す図 (#3366)", () => {
 
   it("try-narrow-new-block-fits", () => {
     const { host, player } = mountTry(example(), PHONE);
-    send(host, { 送り手: "Dan", 宛先: "Bob", 量: "4", 手数料: "11" });
+    send(host, { 送り手: "Frank", 宛先: "Bob", 量: "4", 手数料: "12" });
     // 読み手の操作は書いた例の段を除いた所から始まるので、作るブロックの番号は送った後の最新の番号から数える
     const latest = Math.max(...shownBlocks(layoutOf(rendered(sessionOf(player), PHONE))).map((b) => b.n));
     press(host, "ブロックを作る");

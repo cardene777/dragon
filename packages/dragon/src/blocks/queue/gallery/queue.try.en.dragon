@@ -1,7 +1,9 @@
 try Queue
 
-queue Pool [order: Fee, accept: "a, b, c, d"]
+queue Pool [order: Fee, accept: "a, b, c, d", most: 4]
 ask Name, Fee [into: Pool]
+choose Name: a, b, c, d, e
+choose Fee: 3, 5, 8
 
 item a [Fee: 3]
 item b [Fee: 8]
@@ -11,5 +13,5 @@ step Highest first
   line Pool: a, b
 
 step Cut in
-  say A sent chip also takes its place by the value of that field. Only chips named in accept get in, and other names cannot be sent.
+  say A sent chip also takes its place by the value of that field. Only chips named in accept get in, and other names cannot be sent. most sets how tall the box is, and no more chips than that can be sent.
   ask c, 5

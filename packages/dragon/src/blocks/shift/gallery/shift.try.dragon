@@ -1,0 +1,24 @@
+try 状態
+
+shift コントラクト [from: 作られる途中, into: 断った記録]
+log 断った記録
+ask トランザクション, 出来事 [into: コントラクト]
+choose トランザクション: T0, T1
+choose 出来事: 使う, コミットされる
+
+check 作られる途中: 出来事 != 使う [no: LOCKED_CONTRACTS, retry, into: 断った記録]
+
+box 作られる途中 [note: lockされている, color: amber, icon: lock]
+box active [note: 入力に使える, color: green, icon: check]
+box archived [note: もう使えない, color: rose, icon: x]
+
+作られる途中 -> active: コミットされる
+active -> archived: 使う
+
+step 道で移る
+  say box の行で状態を、最初の step より前の線で移れる道を書く。ask で送った出来事と同じ名前の道で、今の状態から移る。
+  ask T0, コミットされる
+
+step 断られる
+  say 今の状態に置いた check に合わない出来事と、移る道の無い出来事は、into の記録の列に断った記録が残る。
+  ask T1, コミットされる
