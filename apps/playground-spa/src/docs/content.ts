@@ -16,7 +16,7 @@ import type { Lang } from "../text";
  * 節の並び。最初の図の後に宣言と段を省いた短い書き方 (#3438) を置き、記法の決まりの後に記法の要素を書く順に並べ、
  * 図を外で使う形 (頁に置く、他のツールに組み込む、書き出す) を続け、前の形から書き直す人の対応表を最後に置く
  */
-export const SECTIONS = ["start", "short", "rules", "boxes", "edges", "regions", "state", "git", "time", "tree", "lineup", "try", "chart", "flow", "cycle", "mind", "er", "matrix", "venn", "sankey", "cards", "pipe", "extend", "steps", "strip", "carry", "json", "place", "embed", "export", "line", "migrate"] as const;
+export const SECTIONS = ["start", "short", "rules", "boxes", "edges", "regions", "state", "git", "time", "tree", "lineup", "try", "chart", "flow", "cycle", "mind", "er", "matrix", "venn", "sankey", "cards", "pipe", "extend", "steps", "strip", "carry", "json", "html", "place", "embed", "export", "line", "migrate"] as const;
 export type SectionId = (typeof SECTIONS)[number];
 
 /** その節に置くブロックの段落。段落の `section` がその節のブロックを、ブロックの並びの順に */
@@ -61,6 +61,7 @@ export const EXITS: Record<SectionId, Exit> = {
   strip: { kind: "sequence" },
   carry: { section: "json" },
   json: { screen: "editor" },
+  html: { screen: "embedding" },
   place: { section: "embed" },
   embed: { screen: "embedding" },
   export: { screen: "editor" },
@@ -408,6 +409,14 @@ export const DOCS: Record<Lang, DocsText> = {
         ],
         exit: "編集画面で JSON を取り込む →",
       },
+      html: {
+        title: "HTMLの形",
+        text: [
+          "HTMLの形では、原本JSONの図を`<dg-...>`で始まる要素として書く。下の例はJSONの節と同じ図で、`htmlToDiagram`が原本へ読み戻して描いている。",
+          "通信せずに頁へ置く時は、`standalone/`のfolderを頁の隣に置き、`standalone/dragon.js`を読む。組み込みの見本で、帯を持つ頁全体を確かめられる。",
+        ],
+        exit: "HTMLの形を組み込む見本を見る →",
+      },
       place: {
         title: "頁に置く",
         text: [
@@ -420,7 +429,7 @@ export const DOCS: Record<Lang, DocsText> = {
       embed: {
         title: "他のツールに組み込む",
         text: [
-          "外のツールやサービスは、帯 (コード、エディタ、コピー、エクスポート、拡大) を持つ図を4つの置き方で頁に置ける。4つとも同じ記法から同じ図を描き、図の再生と前後の操作は図の下に残る。下のコードは package の README と同じ物で、囲みの右上のボタンで写せる。",
+          "外のツールやサービスは、帯 (コード、エディタ、コピー、エクスポート、拡大) を持つ図を5つの置き方で頁に置ける。5つとも同じ原本から同じ図を描き、図の再生と前後の操作は図の下に残る。下のコードは package の README と同じ物で、囲みの右上のボタンで写せる。",
           "scriptの1行の入口では、`<pre class=\"dragon\">`の塊に属性`data-header`を付けると、その塊に帯が付く。属性を持たない塊は帯の無い図のまま。",
           "npmもCDNも通信も使わずに描くには、npmのpackageの`dist/standalone/`か、GitHub Releaseの`dragon-standalone-<version>.zip`のfolderを頁の隣に置き、`<script src=\"standalone/dragon.js\"></script>`を足す。同梱の字で描くには`<link rel=\"stylesheet\" href=\"standalone/dragon.css\">`を、名前で書く絵柄を描くには`<script src=\"standalone/dragon-icons.js\"></script>`も足す。帯のエクスポートがHTMLを保存できるのは頁をHTTPで開いた時だけ。",
           "描いた箱と囲みは、記法のidを`data-node`に持つ。例えば`box api as API server`は`data-node=\"api\"`を持つ要素になる。箱を押した時に何かを出すには、押された要素から`closest('[data-node]')`でidを読む。囲みの中の箱を押すと囲みでなく箱が返り、線と札はidを持たない。",
@@ -429,7 +438,7 @@ export const DOCS: Record<Lang, DocsText> = {
           "頁でpackageを動かせない置き先では、見本帳の埋め込みの頁をiframeで開く。`embedUrl`が、ブラウザがサーバーへ送らない`#`の後ろに記法を詰めたURLを返す。",
           "設定`look`で帯の色と書体と角と高さと図を囲む枠を、`buttons`で帯のボタンの並びと置く側のボタンを、`lang`で帯の言葉を決める。`header`を`false`にすると帯を出さずに図だけを置く。置いた図は、描けた・描けなかった (`dragon-render`)、段が変わった (`dragon-step`)、エクスポートした (`dragon-export`)、エディタで開いた・コピーした (`dragon-share`) の4つを知らせ、iframeは同じ4つを`postMessage`で置いた頁へ送る。",
         ],
-        exit: "4つの置き方の見本を見る →",
+        exit: "5つの置き方の見本を見る →",
       },
       export: {
         title: "書き出し",
@@ -710,6 +719,14 @@ export const DOCS: Record<Lang, DocsText> = {
         ],
         exit: "Import JSON in the editor →",
       },
+      html: {
+        title: "HTML form",
+        text: [
+          "The HTML form writes source JSON as elements whose names start with `<dg-...>`. The example below reads back through `htmlToDiagram` and draws the JSON example.",
+          "For an offline page, put the `standalone/` folder beside it and load `standalone/dragon.js`. The embedding sample shows the complete page with its bar.",
+        ],
+        exit: "See the HTML form embedded →",
+      },
       place: {
         title: "Placing on a page",
         text: [
@@ -722,7 +739,7 @@ export const DOCS: Record<Lang, DocsText> = {
       embed: {
         title: "Embed it in other tools",
         text: [
-          "Tools and services can put a diagram with the bar (Code, Editor, Copy, Export and expand) on their pages in four ways. All four draw the same diagram from the same notation, and the player's step controls stay under the diagram. The code below is the same as in the package README, and the button at the top right of each block copies it.",
+          "Tools and services can put a diagram with the bar (Code, Editor, Copy, Export and expand) on their pages in five ways. All five draw the same diagram from the same source, and the player's step controls stay under the diagram. The code below is the same as in the package README, and the button at the top right of each block copies it.",
           "With the one-line script entry, add `data-header` to a `<pre class=\"dragon\">` block and that block gets the bar. Blocks without the attribute stay plain diagrams.",
           "To draw without npm, a CDN, or the network, place the folder from `dist/standalone/` of the npm package or `dragon-standalone-<version>.zip` on the GitHub Release beside the page. Then add `<script src=\"standalone/dragon.js\"></script>`. Add `<link rel=\"stylesheet\" href=\"standalone/dragon.css\">` for the bundled fonts and `<script src=\"standalone/dragon-icons.js\"></script>` for named icons. The Export menu of the bar saves HTML only when the page is served over HTTP.",
           "Every drawn box and group carries its notation id in `data-node`. For example, `box api as API server` draws an element with `data-node=\"api\"`. To show something when a box is pressed, read the id from the pressed element with `closest('[data-node]')`. A box inside a group returns the box, not the group, and lines and labels carry no id.",
@@ -731,7 +748,7 @@ export const DOCS: Record<Lang, DocsText> = {
           "Where the page cannot run the package, open the gallery's embed page in an iframe. `embedUrl` returns its URL with the notation after `#`, which browsers do not send to the server.",
           "`look` sets the bar color, font, corners and height and the frame around the diagram, `buttons` sets the order of the bar buttons and adds your own, and `lang` picks the bar language. Setting `header` to `false` puts only the diagram. The placed diagram sends four events: `dragon-render` (drawn or not), `dragon-step` (the step changed), `dragon-export` (exported) and `dragon-share` (opened the editor or copied), and the iframe sends the same four to your page with `postMessage`.",
         ],
-        exit: "See the four ways side by side →",
+        exit: "See the five ways side by side →",
       },
       export: {
         title: "Export",

@@ -11,14 +11,14 @@ interface EmbeddingText {
   lead: string;
   back: string;
   notation: string;
-  /** 4つの置き方の札の名前と説明。鍵は `EmbedSample.tsx` の `WAYS` */
-  ways: Readonly<Record<"script" | "npm" | "element" | "iframe", { name: string; note: string }>>;
+  /** 5つの置き方の札の名前と説明。鍵は `EmbedSample.tsx` の `WAYS` */
+  ways: Readonly<Record<"script" | "npm" | "element" | "iframe" | "standalone", { name: string; note: string }>>;
 }
 
 export const EMBEDDING_TEXT: Readonly<Record<Lang, EmbeddingText>> = {
   ja: {
     eyebrow: "組み込み",
-    lead: "下の記法の図を、外の頁に置く4つの置き方で並べた。どの図も帯からコード、エディタ、コピー、エクスポート、拡大を使える。",
+    lead: "下の記法の図を、外の頁に置く5つの置き方で並べた。どの図も帯からコード、エディタ、コピー、エクスポート、拡大を使える。",
     back: "← 使い方の組み込みの節に戻る",
     notation: "見本の記法",
     ways: {
@@ -26,11 +26,12 @@ export const EMBEDDING_TEXT: Readonly<Record<Lang, EmbeddingText>> = {
       npm: { name: "SDKの関数", note: "SDKの関数mountDragonが、要素に帯つきの図を置く。" },
       element: { name: "Web Component", note: "defineDragonElementで登録した要素<dragon-diagram>が、中の字を記法として読んで図を置く。" },
       iframe: { name: "iframe", note: "embedUrlが作った埋め込みの頁のURLを、iframeで開く。" },
+      standalone: { name: "standalone", note: "通信しないstandaloneのfolderを頁の隣に置き、HTMLの形の図を描く。" },
     },
   },
   en: {
     eyebrow: "Embedding",
-    lead: "The diagram below, placed on a page in each of the four ways. Every one has the bar with Code, Editor, Copy, Export and expand.",
+    lead: "The diagram below, placed on a page in each of the five ways. Every one has the bar with Code, Editor, Copy, Export and expand.",
     back: "← Back to the embedding section of the docs",
     notation: "Sample notation",
     ways: {
@@ -38,6 +39,7 @@ export const EMBEDDING_TEXT: Readonly<Record<Lang, EmbeddingText>> = {
       npm: { name: "The SDK function", note: "The SDK function mountDragon puts the diagram with its bar in an element." },
       element: { name: "Web Component", note: "The <dragon-diagram> element registered by defineDragonElement reads the text inside as the notation." },
       iframe: { name: "iframe", note: "Open the embed page URL made by embedUrl in an iframe." },
+      standalone: { name: "standalone", note: "Put the offline standalone folder beside the page and draw the HTML-form diagram." },
     },
   },
 };

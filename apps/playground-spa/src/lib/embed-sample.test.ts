@@ -21,7 +21,6 @@ import { codeBlocks, sectionOf } from "../../../../packages/dragon/test/markdown
 import { app, BASE, builtDir, root } from "./playground-support";
 import { DOCS, EXITS, SECTIONS } from "../docs/content";
 import { htmlToDiagram } from "../../../../packages/dragon/src/html-form/convert";
-import { readDiagram } from "../../../../packages/dragon/src/version";
 import "../../../../packages/dragon/src/kind-use/sequence";
 
 /** 頁と、iframeの中の頁。見本帳は Playwright を依存に持たないので、型は Chromium を起こす関数から引く */
@@ -55,6 +54,13 @@ const readmeCode = (): string[] => codeBlocks(sectionOf(readFileSync(join(root, 
 const SAMPLE = join(app, "src/embed/sample.dragon");
 /** HTMLの形の使い方の節の例 */
 const HTML_EXAMPLE = join(app, "src/docs/examples/html.html");
+/** JSONの使い方の節の例。原本の検査を読んでから同じ入口で読む */
+const DOCS_JSON = await atLoad("使い方のJSONの節の例を読む", async () => {
+  const input = JSON.parse(readFileSync(join(app, "src/docs/examples/json.json"), "utf8")) as object;
+  const light = await import("@cardenelabs/dragon/light");
+  await light.loadFor(input);
+  return light.readDiagram(input);
+});
 /** 配る前の standalone の置き場 */
 const STANDALONE = join(root, "packages/dragon/dist/standalone");
 
@@ -198,6 +204,7 @@ const CATALOG_HTML_PAGE = await atLoad("カタログからHTMLの頁を開き、
   within(
     withSite("catalog/sequence", async (page) => {
       const open = page.locator('[data-catalog="open-html"]').first();
+      await open.first().waitFor({ timeout: 6000 }).catch(() => undefined);
       if ((await open.count()) === 0)
         return {
           opened: false,
@@ -265,8 +272,8 @@ const DOCS_HTML = await atLoad("使い方のHTMLの節と例を読む", () =>
   within(
     withSite("docs#html", async (page) => {
       const section = page.locator("section#html");
+      await section.first().waitFor({ timeout: 6000 }).catch(() => undefined);
       if ((await section.count()) === 0) return { drawn: false };
-    await section.waitFor({ timeout: 6000 }).catch(() => undefined);
       await page
         .waitForFunction(
           () => {
@@ -302,8 +309,10 @@ const STANDALONE_CARD = await atLoad("standaloneの札のHTMLの頁を読む", (
   within(
     withSite("embedding", async (page) => {
       const card = page.locator('[data-embed-way="standalone"]');
+      await card.first().waitFor({ timeout: 6000 }).catch(() => undefined);
       if ((await card.count()) === 0)
         return { code: "", script: "", pre: false, form: false, drawn: false };
+      await card.locator("iframe").first().waitFor({ timeout: 6000 }).catch(() => undefined);
       const frame = await cardFrame(page, "standalone");
       if (!frame)
         return {
@@ -460,9 +469,7 @@ describe("見本帳の組み込みの説明 (#3701)", () => {
 
   it("docs-html-example-draws", () => {
     const html = existsSync(HTML_EXAMPLE) ? readFileSync(HTML_EXAMPLE, "utf8") : "";
-    const json = readDiagram(
-      JSON.parse(readFileSync(join(app, "src/docs/examples/json.json"), "utf8")),
-    );
+    const json = DOCS_JSON.get();
     const read = htmlToDiagram(html);
     expect(html, "使い方のhtmlの節の例fileが無い").not.toBe("");
     expect(html, "使い方のhtmlの節の例がHTMLの形でない").toContain("<dg-");

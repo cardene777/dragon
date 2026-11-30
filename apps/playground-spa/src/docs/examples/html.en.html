@@ -1,0 +1,9 @@
+<dg-sequence title="Ask to sign in">
+  <dg-box id="browser" sub="operated by the user">User's browser</dg-box>
+  <dg-box id="app" sub="asks for sign-in">App</dg-box>
+
+  <dg-step title="Press sign in">
+    <dg-body>The user presses the app's sign-in button.</dg-body>
+    <dg-edge from="browser" to="app">GET /login</dg-edge>
+  </dg-step>
+</dg-sequence>

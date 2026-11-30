@@ -1,7 +1,7 @@
 /**
  * 組み込みの見本の頁 (`/embedding`、#3701)。
  *
- * 同じ記法 (`sample.dragon`、英語の頁は`sample.en.dragon`) の図を、外の頁に置く4つの置き方で並べる。
+ * 同じ記法 (`sample.dragon`、英語の頁は`sample.en.dragon`) の図を、外の頁に置く5つの置き方で並べる。
  * 札ごとに、置き方のコードと、そのコードと同じ形で置いた帯つきの図を横に並べる。
  *
  * | 札 | 置き方 | 図の置き方 |
@@ -10,9 +10,10 @@
  * | `npm` | SDKの関数 | `mountDragon`で要素に置く |
  * | `element` | Web Component | `defineDragonElement`で登録した`<dragon-diagram>`を置く |
  * | `iframe` | iframe | `embedUrl`で作った埋め込みの頁のURLをiframeで開く |
+ * | `standalone` | 通信しないfolder | HTMLの形の図を`standalone/dragon.js`で描く頁をiframeで開く |
  *
  * 図はどれも外の頁が置いた時と同じ既定の見た目で描き、見本帳の明暗と色味を渡さない。
- * コードはその言葉の記法から作り、scriptの1行の版は見本帳の版の`<major>.<minor>`にする。
+ * コードはその言葉の原本から作り、scriptの1行の版は見本帳の版の`<major>.<minor>`にする。
  */
 import { defineDragonElement, mountDragon } from "@cardenelabs/dragon/embed";
 import { embedUrl } from "@cardenelabs/dragon/light";
@@ -22,6 +23,8 @@ import { follow, PATHS } from "../site/routes";
 import { type Lang, TEXT } from "../text";
 import sampleJa from "./sample.dragon?raw";
 import sampleEn from "./sample.en.dragon?raw";
+import sampleHtmlJa from "./sample.html?raw";
+import sampleHtmlEn from "./sample.en.html?raw";
 import { EMBEDDING_TEXT } from "./text";
 import "./embed-sample.css";
 
@@ -29,12 +32,15 @@ import "./embed-sample.css";
 const BASE = import.meta.env.BASE_URL;
 /** scriptの1行のコードが読む版 */
 const PINNED = __DRAGON_VERSION__.split(".").slice(0, 2).join(".");
-/** 4つの置き方。札の並び */
-const WAYS = ["script", "npm", "element", "iframe"] as const;
+/** 5つの置き方。札の並び */
+const WAYS = ["script", "npm", "element", "iframe", "standalone"] as const;
 type Way = (typeof WAYS)[number];
 
 /** その言葉の見本の記法 */
 const sampleOf = (lang: Lang): string => (lang === "en" ? sampleEn : sampleJa).trimEnd();
+
+/** その言葉の見本をHTMLの形で書いた字 */
+const sampleHtmlOf = (lang: Lang): string => (lang === "en" ? sampleHtmlEn : sampleHtmlJa).trimEnd();
 
 /** 記法の題。1 行目の図の種類の後ろの字 */
 const titleOf = (source: string): string => (source.split("\n")[0] ?? "").replace(/^\S+\s*/u, "").trim();
@@ -89,6 +95,8 @@ function codeOf(way: Way, source: string, lang: Lang): string {
         `  frame.src = await embedUrl(source, { lang: "${lang}" });`,
         "</script>",
       ].join("\n");
+    case "standalone":
+      return ['<script src="standalone/dragon.js"></script>', "", sampleHtmlOf(lang)].join("\n");
   }
 }
 
@@ -190,6 +198,8 @@ function FigureOf({ way, source, lang }: { way: Way; source: string; lang: Lang 
       return <ElementFigure source={source} />;
     case "iframe":
       return <IframeFigure source={source} lang={lang} title={title} />;
+    case "standalone":
+      return <SameSiteFrame src={`${BASE}standalone/demo.html?lang=${lang}`} title={title} />;
   }
 }
 

@@ -9,6 +9,7 @@
  * 命令は図を描かない囲みに出す。組み込みの節の囲みは右上のコピーのボタンでコードを写せる (#3701)。特長の札は同じ頁の節へ移り、札の名前は行き先の節の見出しを使う。
  * 見た目は前の `styles/docs-site.css` を `docs.css` に写した。
  */
+import { htmlToDiagram } from "@cardenelabs/dragon";
 import { DEFAULT_PALETTE, PALETTES, type Theme } from "@cardenelabs/dragon/light";
 import { Fragment, type ReactElement, type ReactNode, useEffect, useState } from "react";
 
@@ -24,7 +25,8 @@ const FILES = import.meta.glob<string>("./examples/*", { query: "?raw", import: 
 
 /** 節の例の字。例を持たない節は `undefined` */
 function exampleOf(id: SectionId, lang: Lang): string | undefined {
-  return FILES[`./examples/${id}${lang === "en" ? ".en" : ""}.${id === "json" ? "json" : "dragon"}`]?.trimEnd();
+  const extension = id === "json" ? "json" : id === "html" ? "html" : "dragon";
+  return FILES[`./examples/${id}${lang === "en" ? ".en" : ""}.${extension}`]?.trimEnd();
 }
 
 /**
@@ -101,6 +103,8 @@ function Section({ id, index, lang, theme, palette }: Look & { id: SectionId; in
   const text = DOCS[lang].sections[id];
   const example = exampleOf(id, lang);
   const commands = COMMANDS[id] ?? [];
+  const html = id === "html" && example !== undefined ? htmlToDiagram(example, { lang }) : undefined;
+  const figureSource = html?.ok ? JSON.stringify(html.diagram, null, 2) : example;
   const exit = EXITS[id];
   const { options, rules, migration } = DOCS[lang];
   return (
@@ -151,7 +155,7 @@ function Section({ id, index, lang, theme, palette }: Look & { id: SectionId; in
             <code>{example}</code>
           </pre>
           {/* 線の描き方の節の見本は手描きの線で描く (#3643) */}
-          <LiveFigure className="docs-example-figure" notation={example} json={id === "json"} lang={lang} theme={theme} palette={palette} {...(id === "line" ? { line: "pen" as const } : {})} whole />
+          <LiveFigure className="docs-example-figure" notation={figureSource ?? ""} json={id === "json" || id === "html"} lang={lang} theme={theme} palette={palette} {...(id === "line" ? { line: "pen" as const } : {})} whole />
         </div>
       )}
       {id === "export" && (

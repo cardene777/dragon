@@ -1,7 +1,7 @@
 # Embedding a diagram with the bar
 
 Use this when the destination wants the diagram with its bar: Code, Editor, Copy, Export and expand.
-There are four ways. Pick the first one the destination supports.
+There are five ways. Pick the first one the destination supports.
 
 | Destination | Way |
 |---|---|
@@ -9,8 +9,9 @@ There are four ways. Pick the first one the destination supports.
 | An app built with a bundler (Vite, Next.js) | The SDK function `mountDragon` |
 | A framework app (React and others) or HTML you write by hand | The Web Component `<dragon-diagram>` |
 | A page that cannot run the package (a CMS, a notes service) | An iframe of the gallery's embed page |
+| An offline HTML page | The HTML form with `standalone/dragon.js` |
 
-All four draw the same diagram from the same notation. Check the notation with `dragon check` before embedding.
+All five draw the same diagram from the same source. Check the notation with `dragon check` before embedding.
 
 ## One script line
 
@@ -93,6 +94,29 @@ Close every element with its end tag. HTML does not close `<dg-box/>`.
 ```
 
 The same script line draws a `<dg-...>` diagram where it stands, with the same bar and steps as a `<pre class="dragon">` block, which still works.
+
+For a page that requests nothing from outside, copy `dist/standalone/` from the npm package or `dragon-standalone-<version>.zip` from the GitHub Release beside the page.
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <title>Take an order</title>
+  </head>
+  <body>
+    <dg-sequence title="Take an order" data-header>
+      <dg-box id="shop">Shop</dg-box>
+      <dg-box id="api">Order API</dg-box>
+      <dg-step title="Place the order">
+        <dg-body>Send the order</dg-body>
+        <dg-edge from="shop" to="api">Send the order</dg-edge>
+      </dg-step>
+    </dg-sequence>
+    <script src="standalone/dragon.js"></script>
+  </body>
+</html>
+```
 
 A Markdown page for `dragon export` converts to one HTML page in `<dragon-page>`: the front matter becomes its attributes, `##` and `###` become `<section>` with the heading, a quote becomes `<blockquote>`, `<details>` stays `<details>`, a glossary link becomes `<a>`, and a `dragon` fence becomes the HTML form of the diagram.
 
