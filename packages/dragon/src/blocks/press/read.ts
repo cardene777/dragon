@@ -2,7 +2,7 @@
  * `press` のブロックの読み方 (#3349)。読む処理と書き戻す処理と日英の誤りの文を、入口に置く定義 (`block.ts`) と分けて持つ。
  * 軽い入口は、後から読む図の種類の個別ブロックの読み方を、書いた図が使う時に読む
  */
-import { attrs, num } from "../../print-kit";
+import { attrs } from "../../print-kit";
 import { type Attr, fail, readDeclared } from "../../read-kit";
 import type { SourceLine } from "../../tokenize";
 import { faultOf, needed, refer, valueAt } from "../../try-read";
@@ -123,7 +123,7 @@ export const reading: BlockReading<PressMessages> = {
         ? `press ${part.id}${attrs([
             ["from", typeof part.from === "string" ? part.from : part.from.join(", ")],
             ["into", part.into],
-            ["take", typeof part.take === "number" ? num(part.take) : part.take.join(", ")],
+            ["take", Array.isArray(part.take) ? part.take.join(", ") : `${part.take}`],
             ["at", part.at],
           ])}`
         : "",
