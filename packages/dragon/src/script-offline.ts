@@ -16,8 +16,9 @@ import "./kinds/all";
 import "./blocks/pop/cards-all";
 
 import { registerPageIcons } from "./blocks/icon/page-icons";
-import { iconSetLoaded, tablerLoaded, usesTabler } from "./blocks/icon/sets";
-import { offlineCapture } from "./capture/offline";
+import { iconSetLoaded, registerTabler, usesTabler } from "./blocks/icon/sets";
+import { acceptTabler } from "./blocks/icon/standalone-handover";
+import { offlineCapture, offlineHtmlDisabledReason } from "./capture/offline";
 import { mountInFrame } from "./frame/framed";
 import { drawPageBlocks, type FramedBlock } from "./page-blocks";
 import { mountDiagram } from "./player";
@@ -37,16 +38,28 @@ const prepare = (source: string | object): Promise<void> => {
   const icons = document.querySelector<HTMLScriptElement>('script[src$="dragon-icons.js"]');
   if (!icons || document.readyState === "complete") return Promise.resolve();
   return Promise.race([
-    tablerLoaded(),
+    new Promise<void>((resolve) => icons.addEventListener("load", () => resolve(), { once: true })),
     new Promise<void>((resolve) => icons.addEventListener("error", () => resolve(), { once: true })),
     new Promise<void>((resolve) => window.addEventListener("load", () => resolve(), { once: true })),
   ]);
 };
 
 /** 帯の内側に図を描く処理。束ねてあるので、待たずに渡す */
-const framed: FramedBlock = (host, source, diagram, options) =>
-  mountInFrame(host, source, diagram, options, mountDiagram, NOTATION_WORDS, capture, (shown, opts) => renderDiagram(shown, { ...opts, picture: true }));
+const framed: FramedBlock = (host, source, diagram, options) => {
+  const mounted = mountInFrame(host, source, diagram, options, mountDiagram, NOTATION_WORDS, capture, (shown, opts) => renderDiagram(shown, { ...opts, picture: true }));
+  if (loadedScript?.src.startsWith("file:")) {
+    const button = mounted.frame.frame.shadowRoot?.querySelector<HTMLButtonElement>('[data-format="html"]');
+    if (button) {
+      const reason = offlineHtmlDisabledReason(mounted.frame.lang);
+      button.disabled = true;
+      button.title = reason;
+      button.setAttribute("aria-disabled", "true");
+    }
+  }
+  return mounted;
+};
 
+acceptTabler(registerTabler);
 registerPageIcons(document);
 drawPageBlocks(document, prepare, () => Promise.resolve(framed));
 

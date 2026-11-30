@@ -1,5 +1,4 @@
 import type { Diagram, RenderOptions } from '@cardenelabs/dragon';
-import type { NotationLang } from '../words';
 import type { CopyKind, ExportDetail, ExportFormat, ExportOptions, ShareDetail } from './types';
 
 /** エクスポートした時 (`export`) とエディタで開いた・コピーした時 (`share`) に呼ぶ口 */
@@ -57,10 +56,7 @@ export interface CaptureParts {
   captureFilm(figure: SVGSVGElement, options: { formats: readonly ('gif' | 'mp4')[]; fps?: number; gifFps?: number; timeline: PictureTimeline }): Promise<{ gif?: Blob; mp4?: Blob }>;
 }
 /** 書き出す部品を読む処理。入口が渡す (`capture-load.mjs`) */
-export type CaptureLoader = (() => Promise<CaptureParts>) & {
-  /** 頁の開き方により使えない形式を、帯の言葉に合う理由と共に返す */
-  disabledReason?: (format: ExportFormat, lang: NotationLang) => string | undefined;
-};
+export type CaptureLoader = () => Promise<CaptureParts>;
 
 export const PAPER: string;
 /** 作る時に書き出す部品を読む形式 */

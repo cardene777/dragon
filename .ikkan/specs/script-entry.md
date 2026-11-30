@@ -88,3 +88,12 @@
 | ベン図を描く所 (`src/render/venn.ts`) を変えた時に選ばれる検査は134件以下。同じ3件の分だけ上限を上げる | 記録した命令の検査`related-venn-draw-picks-at-most-134`が通る | #4099 |
 | 順の図の並べ方 (`src/kinds/sequence/layout.ts`) を変えた時に選ばれる検査は182件以下。同じ3件の分だけ上限を上げる | 記録した命令の検査`related-sequence-layout-picks-at-most-182`が通る | #4099 |
 | 検査が既定の入口を読むのは、今どおり全ての種類を読む入口を通す時だけ | 記録した命令の検査`tests-read-default-entry-only-through-all-kinds`が通る | #4099 |
+| `script`の1行の入口が、後から読む種類を持たない頁で最初に読む量 (gzipした後の合計) は、上限の90000バイト以下 | 記録した命令の検査`script-entry-within-budget`が通る | #4105 |
+| 置くだけで描くfolderの頁が`dragon-icons.js`も読む時、今どおり`tabler:`の名前で書いた絵柄が図に描かれる | 記録した命令の検査`standalone-icons-file-draws-named-icons`が通る | #4105 |
+| `dragon.js`は今どおり絵柄の表を持たず、`dragon-icons.js`を読まない頁で絵柄の表の分を読まない | 記録した命令の検査`standalone-script-leaves-icon-table-out`が通る | #4105 |
+| `file://`で開いた頁では、今どおり帯のエクスポートのHTMLの釦を押せず、押せない訳を日英で出し、ほかの6つの形式は押せる | 記録した命令の検査`standalone-html-export-disabled-on-file`が通る | #4105 |
+| HTTPで開いた頁では、今どおり帯のエクスポートから`dragon.js`の中身を埋めたHTMLが書き出され、外を断って開くと図が描かれる | 記録した命令の検査`standalone-exports-html-over-http`が通る | #4105 |
+| 置くだけで描くfolderは、今どおり`file://`で外を断って開いた頁に`<dg-sequence>`の図と`<pre class="dragon">`の図を描き、`type="module"`の無い`<script src>`で読め、`dragon.css`が無くても描く | 記録した命令の検査`standalone-draws-both-forms-from-file`と`standalone-loads-as-classic-script`と`standalone-draws-without-css`が通る | #4105 |
+| 軽い入口は、今どおり`tabler:`の絵柄を書いた図でだけ絵柄の表を読み、表を読む前の図は断る | 記録した命令の検査`light-loads-tabler-for-tabler-diagram`と`light-refuses-tabler-before-load`が通る | #4105 |
+| 箱に書いた`tabler:`の絵柄は、今どおり箱の中に描かれる | 記録した命令の検査`tabler-icon-draws-in-box`が通る | #4105 |
+| CDNの1行の頁の帯のエクスポートは、今どおり7つの形式を組に分けて並べ、HTMLの書き出しは書き出す処理を後から読む | 記録した命令の検査`export-menu-groups-seven-formats`と`frame-export-html-loads-capture`が通る | #4105 |
