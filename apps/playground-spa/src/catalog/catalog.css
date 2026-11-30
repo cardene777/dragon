@@ -685,6 +685,23 @@
   --dragon-header-height: 54px;
 }
 
+/* HTMLの頁を開く操作は帯の直下で右へ寄せ、図とコードのどちらを見ていても使える */
+.catalog-open-html {
+  align-self: flex-end;
+  margin: 10px 18px 0;
+  padding: 6px 12px;
+  border: 1px solid var(--d-border-strong);
+  border-radius: var(--d-r-1);
+  background: transparent;
+  font-size: 12.5px;
+  color: var(--d-text-primary);
+}
+
+.catalog-open-html:hover {
+  border-color: var(--d-accent);
+  color: var(--d-accent);
+}
+
 /* 帯の頭の見た目は帯の中の style 要素が後から入れるので、帯の頭の名前を足して強さで上回る */
 .catalog-bar [data-dragon-header] .dg-header-title {
   font-size: 15px;
@@ -959,7 +976,7 @@
   border-bottom: 1px solid var(--d-border);
 }
 
-/* 2 つの書き方を 1 つの枠に収め、選んだ側だけ色を反転する */
+/* 3つの書き方を1つの枠に収め、選んだ側だけ色を反転する */
 .catalog-source-tabs {
   display: flex;
 }
@@ -979,6 +996,10 @@
 
 .catalog-source-tab + .catalog-source-tab {
   border-left: none;
+  border-radius: 0;
+}
+
+.catalog-source-tab:last-child {
   border-radius: 0 var(--d-r-1) var(--d-r-1) 0;
 }
 
@@ -1256,7 +1277,8 @@
   }
 
   .catalog-source-tab,
-  .catalog-source-copy {
+  .catalog-source-copy,
+  .catalog-open-html {
     min-height: 44px;
   }
 

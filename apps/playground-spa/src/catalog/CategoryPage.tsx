@@ -13,6 +13,7 @@
  * 2 面の下には、この図の種類で使える部品の札を部品の表の並びで置き、部品の頁へ飛べるようにする (#3166)。
  * 経路の `#` の後ろに分類の見本の名前がある時 (`/catalog/sequence#payment`) は、その見本を選んだ状態で開く (#3167)。
  */
+import { diagramToHtml } from "@cardenelabs/dragon";
 import { createFigureHeader, type FigureHeader } from "@cardenelabs/dragon/header";
 import { type Diagram, PALETTES, parseNotation, readDiagram, renderDiagram, type Theme } from "@cardenelabs/dragon/light";
 import { type CSSProperties, type ReactElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -37,7 +38,7 @@ import { inputsOf } from "./inputs";
 import { CATALOG_TEXT } from "./text";
 
 type View = "figure" | "code";
-type Source = "notation" | "json";
+type Source = "notation" | "json" | "html";
 
 /** 色味の切替で「サイトと同じ」を表す値 */
 const SAME = "site";
@@ -327,7 +328,7 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
     // 範囲の端で押しても戻りが遅れないよう、範囲に収めた倍率から係数を出し直す
     setFactor(zoomed(fit.scale, factor * by) / fit.scale);
   };
-  const body = source === "notation" ? text : diagram ? JSON.stringify(diagram, null, 2) : "";
+  const body = source === "notation" ? text : source === "json" && diagram ? JSON.stringify(diagram, null, 2) : source === "html" && diagram ? diagramToHtml(diagram) : "";
   const copy = (): void => {
     void navigator.clipboard?.writeText(body).then(
       () => setCopied(true),
@@ -335,6 +336,15 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
     );
   };
   const editorHref = `${PATHS.editor}${toHash(text)}`;
+  const openHtml = (): void => {
+    if (diagram === null) return;
+    const page = window.open("", "_blank");
+    if (page === null) return;
+    const script = new URL(`${import.meta.env.BASE_URL}standalone/dragon.js`, location.origin).href;
+    const blob = URL.createObjectURL(new Blob([`<!doctype html><html lang="${lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>dragon</title></head><body>${diagramToHtml(diagram)}<script src="${script}"></script></body></html>`], { type: "text/html" }));
+    page.location.replace(blob);
+    window.setTimeout(() => URL.revokeObjectURL(blob), 30_000);
+  };
   /** 今描いている図の SVG か、判定の表の書き出す絵の形 (#3891)。帯の書き出す窓と画像のコピーが撮る */
   const figure = (): ExportFigure | null => exportFigureIn(host.current, () => (diagram ? renderDiagram(diagram, { picture: true, palette, theme, lang }).svg : undefined));
 
@@ -356,6 +366,7 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
   return (
     <article className="catalog-preview-card">
       <div className="catalog-bar" data-catalog="bar" ref={barHost} />
+      <button type="button" className="catalog-open-html" data-catalog="open-html" onClick={openHtml}>{c.openHtml}</button>
       {bar &&
         createPortal(
           <>
@@ -466,7 +477,7 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
       <div className="catalog-source" data-catalog="source" role="region" hidden={view !== "code"} aria-label={c.source}>
         <div className="catalog-source-bar">
           <div className="catalog-source-tabs" role="group">
-            {(["notation", "json"] as const).map((s) => (
+            {(["notation", "json", "html"] as const).map((s) => (
               <button
                 key={s}
                 type="button"
@@ -475,7 +486,7 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
                 aria-pressed={source === s}
                 onClick={() => onSource(s)}
               >
-                {s === "notation" ? t.notation : "JSON"}
+                {s === "notation" ? t.notation : s === "json" ? "JSON" : "HTML"}
               </button>
             ))}
           </div>

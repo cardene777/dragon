@@ -5,6 +5,56 @@ Read this page first, and plan the figures with it ([plan](plan.md)).
 Open a kind's own file under `kinds/` only when a figure needs more than this page shows.
 Shared syntax: [notation](notation.md). Workflow: [SKILL.md](../SKILL.md).
 
+## The same diagram in three forms
+
+```dragon
+sequence Ping
+box a as A
+box b as B
+step Send
+  a -> b: ping
+```
+
+```json
+{
+  "version": 2,
+  "kind": "sequence",
+  "title": "Ping",
+  "blocks": {
+    "box": [
+      { "id": "a", "name": "A" },
+      { "id": "b", "name": "B" }
+    ]
+  },
+  "steps": [
+    {
+      "title": "Send",
+      "body": "ping",
+      "events": [
+        {
+          "type": "edge",
+          "from": "a",
+          "to": "b",
+          "label": "ping",
+          "carry": { "kind": "envelope" }
+        }
+      ]
+    }
+  ]
+}
+```
+
+```html
+<dg-sequence title="Ping">
+  <dg-box id="a">A</dg-box>
+  <dg-box id="b">B</dg-box>
+  <dg-step title="Send">
+    <dg-body>ping</dg-body>
+    <dg-edge from="a" to="b">ping</dg-edge>
+  </dg-step>
+</dg-sequence>
+```
+
 ## Kinds
 
 The first word of a diagram is its kind.

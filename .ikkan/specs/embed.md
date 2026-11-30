@@ -34,7 +34,7 @@
 | 見本帳の埋め込みの頁をiframeで開くと、URLの記法の帯つきの図が出て、置いた頁へ4つの知らせを`postMessage`で送る | `pnpm exec vitest run`の検査`embed-page-renders-hash-notation`と`embed-page-posts-events`が通る | #3700 |
 | `packages/dragon/README.md`と`packages/dragon/README.ja.md`の組み込みの節に、scriptの1行、npmの関数、Web Component、iframeの4つの置き方の書き方が在る | `pnpm exec vitest run`の検査`readme-shows-four-embed-ways`が通る | #3701 |
 | 見本帳の使い方の頁に組み込みの節が在り、4つの置き方ごとに写せるコードを出す | `pnpm exec vitest run`の検査`docs-page-has-embed-section`が通る | #3701 |
-| 見本帳に、4つの置き方で同じ図を置いた見本の頁が在る | `pnpm exec vitest run`の検査`embed-sample-page-shows-four-ways`が通る | #3701 |
+| 見本帳に、5つの置き方で同じ図を置いた見本の頁が在る (#4100で、置くだけで描くfolderを5つ目の置き方に足し、検査を5つの置き方の検査に替えた) | `pnpm exec vitest run`の検査`embed-sample-page-shows-five-ways`が通る | #3701 |
 | プラグインの文書に組み込みの節が在り、AIが4つの置き方とSDKの設定を引ける | `pnpm exec vitest run`の検査`plugin-docs-has-embed-section`が通る | #3701 |
 | 帯つきの図の帯の印は、段の鱗のアイコンだけを描き、`dragon`の字を持たず、読み上げの名前を持つ | `pnpm exec vitest run`の検査`bar-mark-is-icon-only`が通る | #3713 |
 | 帯つきの図の帯は、題の左に印を置き、コード、エディタ、コピー、エクスポート、拡大のボタンをこの順に並べ、ボタンは全部枠を持つ | `pnpm exec vitest run`の検査`bar-lists-mark-and-five-buttons-in-order`が通る | #3713 |

@@ -9,6 +9,8 @@
  * jsdom は画像を描けないので、書き出す入口は代わりの物に替える。画像を描くことは書き出す入口の検査が Chromium で確かめる。
  */
 import { createFigureHeader } from "@cardenelabs/dragon/header";
+import { diagramToHtml } from "../../../../packages/dragon/src/html-form/convert";
+import { parseNotation } from "@cardenelabs/dragon/light";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -103,6 +105,11 @@ const action = (name: string): HTMLElement => {
   return el!.matches("button,a") ? el! : (el!.querySelector<HTMLElement>(":scope > button") ?? el!);
 };
 const sampleText = (): string => exampleText(SAMPLE, "ja") ?? "";
+/** 見本の記法を読んだ原本。HTMLの形へ書く前に読めない時は空の字にして件で知らせる */
+const sampleHtml = (): string => {
+  const parsed = parseNotation(sampleText());
+  return parsed.ok ? diagramToHtml(parsed.diagram) : "";
+};
 
 async function press(el: HTMLElement): Promise<void> {
   await act(async () => {
@@ -162,6 +169,27 @@ describe("カタログの札の帯 (#3713)", () => {
     expect(stage().hidden, "もう一度押しても図に戻らない").toBe(false);
   });
 
+  // コードの本文は記法、JSON、HTMLの形をこの順に切り替え、HTMLの形は見本の原本から書く
+  it("catalog-bar-code-shows-html-form", async () => {
+    await press(action("code"));
+    const tabs = [
+      ...card().querySelectorAll<HTMLButtonElement>('.catalog-source-tab[data-catalog^="source-"]'),
+    ].map((el) => el.dataset.catalog?.replace("source-", ""));
+    expect(tabs, "コードの切替に記法、JSON、HTMLの形がこの順で無い").toEqual([
+      "notation",
+      "json",
+      "html",
+    ]);
+    const html = card().querySelector<HTMLElement>('[data-catalog="source-html"]');
+    expect(html, "HTMLの形を選ぶ切替が無い").not.toBeNull();
+    if (!html) return;
+    await press(html);
+    expect(
+      card().querySelector('[data-catalog="source-code"]')?.textContent,
+      "HTMLの形を選んでも見本の原本から書いたHTMLが出ない",
+    ).toBe(sampleHtml());
+  });
+
   // エディタのボタンは、その見本の記法を入れたエディタを開く
   it("catalog-bar-editor-opens-notation", () => {
     const editor = action("editor");
@@ -180,6 +208,24 @@ describe("カタログの札の帯 (#3713)", () => {
     expect(item, "コピーの窓に記法が無い").not.toBeNull();
     await press(item!);
     expect(writeText).toHaveBeenCalledWith(sampleText());
+  });
+
+  // HTMLの形を選んだ時は、コードのコピーが同じHTMLの形をクリップボードへ写す
+  it("catalog-bar-copies-html-form", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    await press(action("code"));
+    const html = card().querySelector<HTMLElement>('[data-catalog="source-html"]');
+    expect(html, "HTMLの形を選ぶ切替が無い").not.toBeNull();
+    if (!html) return;
+    await press(html);
+    const copy = card().querySelector<HTMLElement>('[data-catalog="source"] [data-catalog="copy"]');
+    expect(copy, "HTMLのコードにコピーのボタンが無い").not.toBeNull();
+    if (!copy) return;
+    await press(copy);
+    expect(writeText, "HTMLの形をコピーしてもクリップボードへ写らない").toHaveBeenCalledWith(
+      sampleHtml(),
+    );
   });
 
   // エクスポートのボタンを押すと、書き出す形を選ぶ窓を開く
