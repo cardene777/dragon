@@ -236,3 +236,8 @@
 | 試す図の日本語の文は名札の前後に空白を置かない | `pnpm exec vitest run packages/dragon/test/try-text-ja.test.ts`の検査`try-text-ja-has-no-space-around-names`が通る | #4052 |
 | 書き出した原本の形と検査の関数は、ブロックの形の欠片から書き出し直した物と同じ | `pnpm exec vitest run packages/dragon/test/format-v2.test.ts`の検査`validator-built-from-block-shapes`が通る | #4052 |
 | 検査の関数は原本の形から書き出した物と同じ | `pnpm exec vitest run packages/dragon/test/schema.test.ts`の検査`validator-matches-schema`が通る | #4052 |
+| 編集画面の棚の記法の早見の`press`の項目は、件数の所に語を置いた`press`の行 (棚の雛形は語を山括弧で囲むので、日本語は`take: <数>`、英語は`take: <count>`) を足す | 記録した命令の検査`shelf-press-adds-word-take`が通る | #4102 |
+| 後から読む棚の雛形は、直に読んだ棚の雛形と同じ部品の行と記法の早見の行を出す | 記録した命令の検査`later-shelf-items-match`が通る | #4102 |
+| 待ち行列ごとの件数を並べた`take`は、今どおり書き戻すと書いたとおりの並びの行に戻る | 記録した命令の検査`interactive-counts-round-trip`が通る | #4102 |
+| 同じ数を並べた`take`は、今どおり書いたとおりに書き戻る | 記録した命令の検査`interactive-counts-print-as-written`が通る | #4102 |
+| 数1つの`take`を持つ釦は、今どおり書き戻すと元の行に戻る | 記録した命令の検査`interactive-gather-round-trip`と`interactive-accept-round-trip`が通る | #4102 |
