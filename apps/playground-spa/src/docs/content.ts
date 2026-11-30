@@ -422,6 +422,7 @@ export const DOCS: Record<Lang, DocsText> = {
         text: [
           "外のツールやサービスは、帯 (コード、エディタ、コピー、エクスポート、拡大) を持つ図を4つの置き方で頁に置ける。4つとも同じ記法から同じ図を描き、図の再生と前後の操作は図の下に残る。下のコードは package の README と同じ物で、囲みの右上のボタンで写せる。",
           "scriptの1行の入口では、`<pre class=\"dragon\">`の塊に属性`data-header`を付けると、その塊に帯が付く。属性を持たない塊は帯の無い図のまま。",
+          "npmもCDNも通信も使わずに描くには、npmのpackageの`dist/standalone/`か、GitHub Releaseの`dragon-standalone-<version>.zip`のfolderを頁の隣に置き、`<script src=\"standalone/dragon.js\"></script>`を足す。同梱の字で描くには`<link rel=\"stylesheet\" href=\"standalone/dragon.css\">`を、名前で書く絵柄を描くには`<script src=\"standalone/dragon-icons.js\"></script>`も足す。帯のエクスポートがHTMLを保存できるのは頁をHTTPで開いた時だけ。",
           "描いた箱と囲みは、記法のidを`data-node`に持つ。例えば`box api as API server`は`data-node=\"api\"`を持つ要素になる。箱を押した時に何かを出すには、押された要素から`closest('[data-node]')`でidを読む。囲みの中の箱を押すと囲みでなく箱が返り、線と札はidを持たない。",
           "npmで入れた頁では、`@cardenelabs/dragon/embed`の`mountDragon`が要素に帯つきの図を置き、置いた図を返す。",
           "Web Componentでは、`defineDragonElement()`が要素`<dragon-diagram>`を登録し、要素は中の字を記法として帯つきの図を置く。属性`header=\"false\"`で帯を外せる。",
@@ -723,6 +724,7 @@ export const DOCS: Record<Lang, DocsText> = {
         text: [
           "Tools and services can put a diagram with the bar (Code, Editor, Copy, Export and expand) on their pages in four ways. All four draw the same diagram from the same notation, and the player's step controls stay under the diagram. The code below is the same as in the package README, and the button at the top right of each block copies it.",
           "With the one-line script entry, add `data-header` to a `<pre class=\"dragon\">` block and that block gets the bar. Blocks without the attribute stay plain diagrams.",
+          "To draw without npm, a CDN, or the network, place the folder from `dist/standalone/` of the npm package or `dragon-standalone-<version>.zip` on the GitHub Release beside the page. Then add `<script src=\"standalone/dragon.js\"></script>`. Add `<link rel=\"stylesheet\" href=\"standalone/dragon.css\">` for the bundled fonts and `<script src=\"standalone/dragon-icons.js\"></script>` for named icons. The Export menu of the bar saves HTML only when the page is served over HTTP.",
           "Every drawn box and group carries its notation id in `data-node`. For example, `box api as API server` draws an element with `data-node=\"api\"`. To show something when a box is pressed, read the id from the pressed element with `closest('[data-node]')`. A box inside a group returns the box, not the group, and lines and labels carry no id.",
           "On a page that installs the package, `mountDragon` from `@cardenelabs/dragon/embed` puts a diagram with the bar in an element and returns the placed diagram.",
           "As a Web Component, `defineDragonElement()` registers `<dragon-diagram>`, which reads the notation from its text and puts a diagram with the bar. `header=\"false\"` drops the bar.",

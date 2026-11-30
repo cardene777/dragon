@@ -383,8 +383,10 @@ npm の版は消しても同じ番号で出し直せないため。
 本文は `scripts/release-notes.mjs` が `CHANGELOG.md` の版の節から作り、最後に変更履歴の全体への link を足す。
 
 ```sh
+pnpm build:packages
+node scripts/standalone-zip.mjs 0.46.4 .context/scratch
 node scripts/release-notes.mjs v0.46.4 > .context/scratch/release-notes.md
-gh release create v0.46.4 --repo cardene777/dragon --title v0.46.4 --notes-file .context/scratch/release-notes.md --verify-tag
+gh release create v0.46.4 .context/scratch/dragon-standalone-0.46.4.zip --repo cardene777/dragon --title v0.46.4 --notes-file .context/scratch/release-notes.md --verify-tag
 ```
 
 `--verify-tag` は、印がまだ GitHub に無い時に Release を作らずに止める。

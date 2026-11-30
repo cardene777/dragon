@@ -2,6 +2,24 @@
 
 dragon ships icon data derived from the following project.
 
+The standalone folder also ships font files from the following packages.
+
+## Noto Sans JP Variable
+
+Package: `@fontsource-variable/noto-sans-jp` 5.3.1
+
+Use: Japanese and Latin diagram text in `standalone/fonts/`.
+
+License: SIL Open Font License 1.1. The full text is copied to `standalone/fonts/noto-sans-jp-LICENSE`.
+
+## JetBrains Mono Variable
+
+Package: `@fontsource-variable/jetbrains-mono` 5.3.0
+
+Use: diagram code text in `standalone/fonts/`.
+
+License: SIL Open Font License 1.1. The full text is copied to `standalone/fonts/jetbrains-mono-LICENSE`.
+
 ## Tabler Icons
 
 Package: `@tabler/icons` 3.49.0 (outline icons)

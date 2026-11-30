@@ -204,6 +204,23 @@ The HTML it saves also uses the device's sans-serif fonts, like the embedded pag
 dragon embed page.html
 ```
 
+### Use the standalone folder
+
+To draw without npm, a CDN, or the network, place the standalone folder beside the page.
+Copy `dist/standalone/` from the npm package, or download `dragon-standalone-<version>.zip` from the GitHub Release.
+Then add these lines to the page.
+
+```html
+<link rel="stylesheet" href="standalone/dragon.css">
+<script src="standalone/dragon.js"></script>
+<script src="standalone/dragon-icons.js"></script>
+```
+
+`dragon.js` contains every diagram kind and reads nothing from outside the folder.
+`dragon.css` loads the bundled fonts from `standalone/fonts/`, and without it the page uses the device's fonts.
+`dragon-icons.js` holds the Tabler icon table, so load it only when the page names icons like `tabler:building-bridge-2`.
+The Export menu of the bar saves HTML only when the page is served over HTTP, and the other six formats also work from `file://`.
+
 ### A still figure
 
 To show only the last step as a single picture, for example in a report or an explainer, add `data-still` to the block.

@@ -13,15 +13,29 @@ import { nearest } from "../../nearest";
 /** Tabler の絵柄の名前の頭 */
 const HEAD = "tabler:";
 
-let table: Readonly<Record<string, string>> | undefined;
+interface TablerStore {
+  table: Readonly<Record<string, string>> | undefined;
+  waiting: Set<() => void>;
+}
+
+/** 別々の classic script に束ねた本体と絵柄表が分け合う登録簿 */
+const STORE = Symbol.for("@cardenelabs/dragon/tabler");
+const globals = globalThis as { [key: symbol]: TablerStore | undefined };
+const store = (globals[STORE] ??= { table: undefined, waiting: new Set() });
 
 /** Tabler の形の表を登録する。登録し直すと、前の表に足す (頁は使った絵柄だけを登録する) */
 export function registerTabler(given: Readonly<Record<string, string>>): void {
-  table = { ...table, ...given };
+  store.table = { ...store.table, ...given };
+  for (const ready of store.waiting) ready();
+  store.waiting.clear();
 }
 
 /** 絵柄集 `set` (今は `tabler` だけ) の形の表を今すぐ引ける形で持っているか */
-export const iconSetLoaded = (set: string): boolean => set === "tabler" && table !== undefined;
+export const iconSetLoaded = (set: string): boolean => set === "tabler" && store.table !== undefined;
+
+/** 別の script が Tabler の表を後から登録するまで待つ */
+export const tablerLoaded = (): Promise<void> =>
+  store.table ? Promise.resolve() : new Promise((resolve) => store.waiting.add(resolve));
 
 /** Tabler の絵柄の名前 (`tabler:<名前>`) か */
 export const isTabler = (value: string): boolean => value.startsWith(HEAD);
@@ -29,7 +43,7 @@ export const isTabler = (value: string): boolean => value.startsWith(HEAD);
 /** Tabler の絵柄の path。Tabler の名前でないか、表を読んでいないか、表に無い名前は `undefined` */
 export const tablerPath = (value: string): string | undefined => {
   const name = value.slice(HEAD.length);
-  return isTabler(value) && table && Object.hasOwn(table, name) ? table[name] : undefined;
+  return isTabler(value) && store.table && Object.hasOwn(store.table, name) ? store.table[name] : undefined;
 };
 
 /** Tabler の絵柄の誤りの文。読む処理 (`readIcon`) と原本の検査 (`validateDiagram`) が同じ文を使う */
@@ -54,8 +68,8 @@ export const TABLER_MESSAGES: { ja: TablerMessages; en: TablerMessages } = {
 /** Tabler の絵柄 `value` の誤りの文。Tabler の名前でないか、表に在る名前なら `undefined` */
 export function tablerError(value: string, m: TablerMessages): string | undefined {
   if (!isTabler(value) || tablerPath(value)) return undefined;
-  if (!table) return m.tablerNotLoaded(value);
-  const near = nearest(value.slice(HEAD.length), Object.keys(table));
+  if (!store.table) return m.tablerNotLoaded(value);
+  const near = nearest(value.slice(HEAD.length), Object.keys(store.table));
   return m.unknownTabler(value, near && HEAD + near);
 }
 
