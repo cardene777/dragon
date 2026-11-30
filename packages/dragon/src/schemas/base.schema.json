@@ -1589,7 +1589,7 @@
           }
         },
         {
-          "description": "釦。from の待ち行列の上から take 件を、into の機械の列の新しいブロックか記録の列の新しい記録へ移す。at は釦を置く部品 (書かなければ入力の帯)。from に 2 つ以上の待ち行列を並べると、書いた順にそれぞれの上から take 件ずつを 1 つにまとめ、どれかが take 件に満たない間は押せない (#3453)",
+          "description": "釦。from の待ち行列の上から take 件を、into の機械の列の新しいブロックか記録の列の新しい記録へ移す。at は釦を置く部品 (書かなければ入力の帯)。from に 2 つ以上の待ち行列を並べると、書いた順にそれぞれの上から take 件ずつを 1 つにまとめ、どれかが take 件に満たない間は押せない (#3453)。take に from と同じ順の件数の配列を書くと、それぞれの待ち行列からその件数を取り出し、どれかがその件数に満たない間は押せない (#4052)",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -1625,8 +1625,21 @@
               "$ref": "#/definitions/id"
             },
             "take": {
-              "type": "integer",
-              "minimum": 1
+              "description": "取り出す件数。全ての待ち行列で同じなら 1 つの数で、待ち行列ごとに違うなら from と同じ順の数の配列 (#4052)",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              ]
             },
             "at": {
               "$ref": "#/definitions/id"

@@ -22,7 +22,7 @@ import { SCENES_LOOK, SCENES_TYPE } from "../../look/scenes";
 import { TRY_LOOK } from "../../look/try";
 import { COLOR_ORDER, type ColorKey, LOOK, READABLE_PX, TYPE } from "../../look/values";
 import type { DiagramModel, TryPart } from "../../schema";
-import { askFields, fromsOf, intoOf, type TryRecord, type TryState, TryRun } from "../../try-state";
+import { askFields, fromsOf, intoOf, takesOf, type TryRecord, type TryState, TryRun } from "../../try-state";
 import { TRY_TEXT } from "../../try-text";
 import { DEFAULT_LANG, type NotationLang } from "../../words";
 import { textWidth } from "../../layout/measure";
@@ -475,12 +475,13 @@ export function layoutTry(
   const readable = (w: number): boolean => frame === undefined || (frame / w) * TYPE.boxName.size >= READABLE_PX;
   const stacked = !readable(wide);
 
-  // 待ち行列の横に出す、釦が上から何件を取り出すかの字と、その字が要る幅。2 つ以上の待ち行列から集める釦は、そのどれにも出す (#3453)
+  // 待ち行列の横に出す、釦が上から何件を取り出すかの字と、その字が要る幅。2 つ以上の待ち行列から集める釦は、そのどれにも出す (#3453)。
+  // 待ち行列ごとの件数を書いた釦は、それぞれの待ち行列にその待ち行列から取り出す件数を出す (#4052)
   const hintTextOf = (id: string): string | undefined => {
     const press = spec.parts.find(
       (p): p is Extract<TryPart, { type: "press" }> => p.type === "press" && fromsOf(p).includes(id),
     );
-    return press ? words.tryTakes(press.take) : undefined;
+    return press ? words.tryTakes(takesOf(press)[fromsOf(press).indexOf(id)] ?? 0) : undefined;
   };
   const hintWidth = (text: string | undefined): number =>
     text === undefined ? 0 : T.queue.hintGap + textWidth(text, TYPE.tryHint);

@@ -208,6 +208,13 @@ export function intoOf(ask: Part<"ask">, values: readonly string[], isPart: (id:
 export const fromsOf = (press: Part<"press">): string[] =>
   typeof press.from === "string" ? [press.from] : [...new Set(press.from)];
 
+/**
+ * 釦が `fromsOf` の待ち行列のそれぞれから取り出す件数を、同じ順に並べる。`take` が 1 つの数なら全ての待ち行列で同じ件数 (#4052)。
+ * 記法は件数の数を待ち行列の数と揃えて読むので、配列が足りないのは直に書いた JSON の原本だけで、足りない待ち行列からは取り出さない
+ */
+export const takesOf = (press: Part<"press">): number[] =>
+  fromsOf(press).map((_, i) => (typeof press.take === "number" ? press.take : (press.take[i] ?? 0)));
+
 /** 名前 `name` のチップを、待ち行列 `queue` が受け入れるか。`accept` を書かない待ち行列はどの名前も受け入れる (#3453) */
 export const accepts = (queue: TryPart | undefined, name: string): boolean =>
   queue?.type !== "queue" || queue.accept === undefined || queue.accept.includes(name);
@@ -368,7 +375,8 @@ export class TryRun {
   /**
    * 釦を押す。待ち行列の上から `take` 件 (少なければ全部) を、機械の列の新しいブロックか記録の列の新しい記録へ待ち行列の並びのまま移す。
    * `from` に 2 つ以上の待ち行列を書いた釦は、書いた順にそれぞれの上から `take` 件ずつを 1 つにまとめる。
-   * どれかが `take` 件に満たなければ、書いた順で最初に足りない待ち行列を名指して断り、どの待ち行列も変えない (#3453)
+   * どれかが `take` 件に満たなければ、書いた順で最初に足りない待ち行列を名指して断り、どの待ち行列も変えない (#3453)。
+   * `take` に待ち行列ごとの件数を書いた釦は、それぞれの待ち行列からその件数を取り出し、足りない待ち行列の件数を `want` で返す (#4052)
    */
   press(name: string): TryApplied {
     const press = this.partOf("press", name);
@@ -379,12 +387,14 @@ export class TryRun {
     if (missing !== undefined || (!this.chains.has(press.into) && !log))
       return { fault: { kind: "part", part: missing ?? press.into } };
     const gather = froms.length > 1;
-    for (const id of froms) {
+    const takes = takesOf(press);
+    for (const [i, id] of froms.entries()) {
       const waiting = this.queues.get(id)?.length ?? 0;
+      const want = takes[i] ?? 0;
       if (waiting === 0) return { fault: { kind: "empty", part: id } };
-      if (gather && waiting < press.take) return { fault: { kind: "empty", part: id, want: press.take } };
+      if (gather && waiting < want) return { fault: { kind: "empty", part: id, want } };
     }
-    const taken = froms.flatMap((id) => this.sorted(id).slice(0, press.take));
+    const taken = froms.flatMap((id, i) => this.sorted(id).slice(0, takes[i] ?? 0));
     for (const id of froms)
       this.queues.set(
         id,

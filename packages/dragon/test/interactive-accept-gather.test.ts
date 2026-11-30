@@ -12,7 +12,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { desc as pressDesc } from "../src/blocks/press/gallery/desc";
 import type { TryItem, TryPart } from "../src/schema";
@@ -111,6 +111,8 @@ interface PartJson {
   id: string;
   accept?: string[];
   from?: string | string[];
+  /** 釦が取り出す件数。待ち行列ごとの件数は数の配列 (#4052) */
+  take?: number | number[];
 }
 const partsOf = (diagram: Json): PartJson[] => (diagram as { blocks?: { part?: PartJson[] } }).blocks?.part ?? [];
 
@@ -456,7 +458,7 @@ describe("待ち行列ごとの件数を取り出す釦 (#4052)", () => {
   });
 
   it("interactive-counts-hint-each-queue", () => {
-    const layout = draw("renderDiagram")(parsedTry(countsTry())).layout as unknown as { queues?: { id: string; hint?: { text: string } }[] };
+    const layout = draw("renderDiagram")(parsedTry(countsTry()), { lang: "ja" }).layout as unknown as { queues?: { id: string; hint?: { text: string } }[] };
     const hintOf = (id: string): string | undefined => layout.queues?.find((q) => q.id === id)?.hint?.text;
     expect(hintOf("viewA"), "viewA の横の字が viewA から取り出す 1 件を出さない").toBe("次は上から1件");
     expect(hintOf("viewB"), "viewB の横の字が viewB から取り出す 2 件を出さない").toBe("次は上から2件");
@@ -464,9 +466,9 @@ describe("待ち行列ごとの件数を取り出す釦 (#4052)", () => {
 
   it("interactive-counts-round-trip", () => {
     const diagram = parsedTry(countsTry({ examples: EXAMPLES }));
-    const decide = partsOf(diagram).find((p) => p.type === "press" && p.id === "decide") as (PartJson & { take?: unknown }) | undefined;
+    const decide = partsOf(diagram).find((p) => p.type === "press" && p.id === "decide");
     expect(decide?.take, "原本の釦 decide の take が from と同じ順の件数の配列 (1、2) にならない").toEqual([1, 2]);
-    const single = partsOf(diagram).find((p) => p.type === "press" && p.id === "single") as (PartJson & { take?: unknown }) | undefined;
+    const single = partsOf(diagram).find((p) => p.type === "press" && p.id === "single");
     expect(single?.take, "1 つの数を書いた釦 single の take が今どおりの数でない").toBe(1);
     const checked = api("validateDiagram")(diagram);
     expect(checked.ok, `take に件数の配列を持つ原本が原本の形の検査を通らない: ${checked.ok ? "" : JSON.stringify(checked.errors)}`).toBe(true);
@@ -507,17 +509,18 @@ describe("待ち行列ごとの件数を取り出す釦 (#4052)", () => {
 
   it("try-docs-show-counts-per-queue", () => {
     const counts = /take: \\?"[1-9][0-9]*, [1-9][0-9]*\\?"/u;
+    // 検査は repo の根から回すので、文書は根からの道で読む
     const docs = [
-      "../examples/quick-start.md",
-      "../examples/quick-start.en.md",
-      "../../../apps/playground-spa/src/docs/content.ts",
-      "../../../plugins/dragon/skills/dragon/references/kinds/try.md",
+      "packages/dragon/examples/quick-start.md",
+      "packages/dragon/examples/quick-start.en.md",
+      "apps/playground-spa/src/docs/content.ts",
+      "plugins/dragon/skills/dragon/references/kinds/try.md",
     ];
     for (const doc of docs) {
-      const text = readFileSync(fileURLToPath(new URL(doc, import.meta.url)), "utf8");
+      const text = readFileSync(join(process.cwd(), doc), "utf8");
       expect(text, `${doc} が take に待ち行列ごとの件数を書く形を示さない`).toMatch(counts);
     }
-    const content = readFileSync(fileURLToPath(new URL("../../../apps/playground-spa/src/docs/content.ts", import.meta.url)), "utf8");
+    const content = readFileSync(join(process.cwd(), "apps/playground-spa/src/docs/content.ts"), "utf8");
     expect(content.match(new RegExp(counts.source, "gu"))?.length ?? 0, "使い方の頁の日英の両方が take に待ち行列ごとの件数を書く形を示さない").toBeGreaterThanOrEqual(2);
   });
 });
