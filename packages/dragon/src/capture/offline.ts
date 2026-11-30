@@ -21,10 +21,14 @@ const TEXT: Record<NotationLang, string> = {
   en: "Cannot read the script embedded in the page. Export from a page written by dragon embed",
 };
 
+/** `file:` の頁で HTML の書き出しを使えない理由 */
+export const offlineHtmlDisabledReason = (lang: NotationLang): string =>
+  lang === "ja" ? "HTMLのエクスポートはHTTPで開いた頁だけで使えます。" : "HTML export is available only when this page is opened over HTTP.";
+
 /**
  * 頁に埋めた script の中身 `inlineScript` を再生の script として HTML に埋める、帯の書き出す部品を読む処理。
  * 置くだけで描く script (`standalone/dragon.js`、#4099) は `src` で読まれて中身が空なので、読んだ場所 `scriptSource` から中身を読み直す。
- * `file:` の頁は場所から読み直せないので、HTML の書き出しを押せなくし、HTTP で開く理由を帯の言葉で返す。
+ * `file:` の頁は場所から読み直せないので、呼ぶ側が HTML の書き出しを押せなくする。
  */
 export function offlineCapture(inlineScript: string, scriptSource = ""): CaptureLoader {
   const playerScript = async (): Promise<string> => {
@@ -41,10 +45,5 @@ export function offlineCapture(inlineScript: string, scriptSource = ""): Capture
     captureFilm,
     captureHtml: (source: string) => notationPage(source, {}, (said) => playerScript().catch(() => Promise.reject(new Error(TEXT[said])))),
   };
-  const load: CaptureLoader = () => Promise.resolve(parts);
-  if (scriptSource.startsWith("file:")) {
-    load.disabledReason = (format, lang) =>
-      format === "html" ? (lang === "ja" ? "HTMLのエクスポートはHTTPで開いた頁だけで使えます。" : "HTML export is available only when this page is opened over HTTP.") : undefined;
-  }
-  return load;
+  return () => Promise.resolve(parts);
 }
