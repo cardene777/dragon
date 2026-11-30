@@ -33,3 +33,11 @@
 | ベン図を描く所を変えた時に選ばれる検査は、今どおり134件以下 | 記録した命令の検査`related-venn-draw-picks-at-most-134`が通る | #4100 |
 | 順の図の並べ方を変えた時に選ばれる検査は、今どおり182件以下 | 記録した命令の検査`related-sequence-layout-picks-at-most-182`が通る | #4100 |
 | 検査が既定の入口を読むのは、今どおり全ての種類を読む入口を通す時だけ | 記録した命令の検査`tests-read-default-entry-only-through-all-kinds`が通る | #4100 |
+| 軽い入口`@cardenelabs/dragon/light`が`diagramToHtml`と`htmlToDiagram`を出し、使う種類を読んだ後は既定の入口と同じHTMLの形を書き、同じ原本へ読み戻す | 記録した命令の検査`light-entry-converts-html-form`が通る | #4109 |
+| 見本帳の頁は既定の入口`@cardenelabs/dragon`から部品を読まない | 記録した命令の検査`page-draws-with-package-parts`が通る | #4109 |
+| buildした見本帳の頁の写しは、経路の表とカタログの分類と部品の表から導いた一覧と同じで、`script/demo.html`と同じく`standalone/demo.html`を数えない | 記録した命令の検査`page-routes-have-html-copies`が通る | #4109 |
+| 後から読む頁の字 (組み込みの見本の頁の今の文を含む) は、最初に読むscriptに無く、後から読む塊に在る | 記録した命令の検査`first-load-carries-no-later-page-text`が通る | #4109 |
+| 見本帳の最初に読むscriptは、今どおり使い方の頁とカタログの頁を持たない | 記録した命令の検査`first-load-carries-no-docs-page`と`first-load-carries-no-catalog-pages`が通る | #4109 |
+| 見本帳の図の頁のコードの欄は、今どおり「HTML」でその見本のHTMLの形を出して写せ、「HTMLの頁で開く」で`standalone/dragon.js`が描く頁を開く | 記録した命令の検査`catalog-bar-code-shows-html-form`と`catalog-bar-copies-html-form`と`catalog-opens-html-page-with-standalone`が通る | #4109 |
+| 使い方の頁のHTMLの節の例と、組み込みの見本の頁の`standalone`の札は、今どおり図を描く | 記録した命令の検査`docs-html-example-draws`と`embed-sample-standalone-card-shows-page`が通る | #4109 |
+| `script`の1行の入口が最初に読む量は、今どおり上限の90000バイト以下 | 記録した命令の検査`script-entry-within-budget`が通る | #4109 |
