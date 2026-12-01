@@ -40,6 +40,8 @@ interface Entry {
   parseNotation(text: string): { ok: true; diagram: { kind?: string } } | { ok: false; errors: unknown[] };
   renderDiagram(diagram: unknown, options?: Record<string, unknown>): Rendered;
   chooseView(rendered: Rendered, width: number): { mode: string };
+  diagramToHtml(diagram: unknown): string;
+  htmlToDiagram(html: string): unknown;
 }
 interface LightEntry extends Entry {
   loadKind(kind: string): Promise<void>;
@@ -794,6 +796,21 @@ describe("図の種類の部品を後から読む軽い入口 (#3248)", () => {
     const whole = (await importEntry<Entry>(name)) as unknown as { PIPE_RULES?: unknown; pipeViolations?: unknown } | undefined;
     expect(whole?.PIPE_RULES, "配管の図の決まりの表 (PIPE_RULES) が既定の入口から出ていない").toBeDefined();
     expect(whole?.pipeViolations, "決まりの表への違反を数える処理 (pipeViolations) が既定の入口から出ていない").toBeTypeOf("function");
+  });
+
+  // 見本帳は頁に全ての種類の部品を入れないよう、HTMLの形の変換も軽い入口から読む (#4109)
+  it("light-entry-converts-html-form", () => {
+    const { whole, light } = ENTRIES.get();
+    const { diagramToHtml, htmlToDiagram } = light as Partial<Pick<Entry, "diagramToHtml" | "htmlToDiagram">>;
+    expect(diagramToHtml, "軽い入口が diagramToHtml を出していない").toBeTypeOf("function");
+    expect(htmlToDiagram, "軽い入口が htmlToDiagram を出していない").toBeTypeOf("function");
+    if (!diagramToHtml || !htmlToDiagram) return;
+    for (const file of DRAGON_FILES) {
+      const { diagram } = example(whole, file);
+      const html = diagramToHtml(diagram);
+      expect(html, `${file} を軽い入口でHTMLの形に書くと既定の入口と違う`).toBe(whole.diagramToHtml(diagram));
+      expect(htmlToDiagram(html), `${file} のHTMLの形を軽い入口で読むと既定の入口と違う`).toEqual(whole.htmlToDiagram(html));
+    }
   });
 
   // 全ての見本を既定の入口で 1 件で描くと、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。見本ごとの件に分ける

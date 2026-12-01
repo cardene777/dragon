@@ -85,7 +85,8 @@ describe("公開する頁 (#2995)", () => {
     // その後の取り込みで再び186.2KBになったので、部品の頁の経路を確かめるだけで最初の script に入っていた部品の表と使い方の表をカタログの頁の塊へ移した (#3868)
     // 目盛りを足して186.3KBになったので、更新履歴の頁と見つからない頁と組み込みの見本の頁だけが使う字を、最初に読む言葉の表から各頁と一緒に後から読む塊へ移し、185.7KBにした (#3880)
     // 0.90.0の前の取り込みで186.2KBになったので、後から読む列の図と配管の図の再生の部品だけが使う語を、最初に読む言葉の表から各図の置き場へ移し、185.7KBにした (#4046)
-    expect(loaded, report).toBeLessThanOrEqual(186 * 1024);
+    // 軽い入口がHTMLの形の変換を隣のfileから出す形 (#4109) で変換は最初に読む塊から外れたが、軽い入口の共有の部品の塊の分かれ方が変わってgzipで約0.8KB縮みにくくなり、186.7KBになったので、本人が選んで上限を187KBに上げた
+    expect(loaded, report).toBeLessThanOrEqual(187 * 1024);
     // 分ける前は最初に読む量が全部の合計と同じだった (0.44.0 の後の main で 277.59KB)。見本と部品の図の記法は gzip で 20KB を超えるので、
     // 外せば全部の合計より 20KB 以上小さくなる
     expect(all - loaded, report).toBeGreaterThanOrEqual(20 * 1024);
@@ -197,9 +198,9 @@ describe("公開する頁 (#2995)", () => {
     const parents = routes.filter((route) => routes.some((other) => other.startsWith(`${route}/`)));
     const want = [...routes.map((route) => `${route}.html`), ...parents.map((route) => `${route}/index.html`)].sort();
     const dir = builtDir();
-    // 見本の頁のscriptの1行の置き方が開く頁 (`script/demo.html`、#3701) は、見本帳の頁の写しではなく入口を読む別の頁なので数えない
+    // 見本の頁のscriptの1行の置き方が開く頁 (`script/demo.html`、#3701) とstandaloneの見本 (`standalone/demo.html`、#4100) は、見本帳の頁の写しではなく入口を読む別の頁なので数えない
     const copies = (readdirSync(dir, { recursive: true }) as string[])
-      .filter((path) => path.endsWith(".html") && path !== "index.html" && path !== "404.html" && path !== "script/demo.html")
+      .filter((path) => path.endsWith(".html") && path !== "index.html" && path !== "404.html" && path !== "script/demo.html" && path !== "standalone/demo.html")
       .sort();
     expect(copies, "build した頁の経路の写しが、経路の表とカタログの分類と部品の表から導いた一覧と違う").toEqual(want);
     const index = readFileSync(join(dir, "index.html"), "utf8");

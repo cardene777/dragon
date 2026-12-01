@@ -13,7 +13,7 @@
  * 2 面の下には、この図の種類で使える部品の札を部品の表の並びで置き、部品の頁へ飛べるようにする (#3166)。
  * 経路の `#` の後ろに分類の見本の名前がある時 (`/catalog/sequence#payment`) は、その見本を選んだ状態で開く (#3167)。
  */
-import { diagramToHtml } from "@cardenelabs/dragon";
+import { diagramToHtml } from "@cardenelabs/dragon/light";
 import { createFigureHeader, type FigureHeader } from "@cardenelabs/dragon/header";
 import { type Diagram, PALETTES, parseNotation, readDiagram, renderDiagram, type Theme } from "@cardenelabs/dragon/light";
 import { type CSSProperties, type ReactElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
