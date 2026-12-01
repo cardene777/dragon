@@ -198,9 +198,9 @@ describe("公開する頁 (#2995)", () => {
     const parents = routes.filter((route) => routes.some((other) => other.startsWith(`${route}/`)));
     const want = [...routes.map((route) => `${route}.html`), ...parents.map((route) => `${route}/index.html`)].sort();
     const dir = builtDir();
-    // 見本の頁のscriptの1行の置き方が開く頁 (`script/demo.html`、#3701) は、見本帳の頁の写しではなく入口を読む別の頁なので数えない
+    // 見本の頁のscriptの1行の置き方が開く頁 (`script/demo.html`、#3701) とstandaloneの見本 (`standalone/demo.html`、#4100) は、見本帳の頁の写しではなく入口を読む別の頁なので数えない
     const copies = (readdirSync(dir, { recursive: true }) as string[])
-      .filter((path) => path.endsWith(".html") && path !== "index.html" && path !== "404.html" && path !== "script/demo.html")
+      .filter((path) => path.endsWith(".html") && path !== "index.html" && path !== "404.html" && path !== "script/demo.html" && path !== "standalone/demo.html")
       .sort();
     expect(copies, "build した頁の経路の写しが、経路の表とカタログの分類と部品の表から導いた一覧と違う").toEqual(want);
     const index = readFileSync(join(dir, "index.html"), "utf8");
