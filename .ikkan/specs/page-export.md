@@ -94,7 +94,7 @@
 | Nodeの入口の`exportPage`で、手順の図の分かれ道 (`choice`) を載せたmdを書き出すと、断らずにmdの隣へHTMLを1つ書き、その頁に手順の図が載る | `pnpm exec vitest run packages/dragon/test/page-export.test.ts --reporter=verbose` check `node-export-page-writes-flow-choice` passes | #4026 |
 | 判定の表と手順の図の分かれ道を載せた同じmdを、Nodeの入口の`exportPage`と`dragon export`の命令で書き出すと、同じHTMLになる | `pnpm exec vitest run packages/dragon/test/page-export.test.ts --reporter=verbose` check `node-export-page-matches-command` passes | #4026 |
 | 話題を2つ以上持つ説明の頁は、頁の上のヘッダーに題と全体像と章のタブを並べ、開いているページの章のタブに印 (`aria-current`) が付く | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-head-tabs-mark-open-chapter` passes | #4024 |
-| ヘッダーの章のタブを押すと、その章の地図の頁が開き、URLの`#`の後ろがその章のidになる | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-head-tab-opens-chapter` passes | #4024 |
+| ヘッダーの章のタブを押すと、その章の地図の頁が開き、URLの`#`の後ろがその章のidになる | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-head-tab-opens-chapter` passes | #4024 #4117 |
 | 左の目次は開いている章のページと開いているページの見出しだけを並べ、他の章のページを出さない (#4086で開閉の矢印を戻した) | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-menu-lists-open-chapter-only` passes | #4024 |
 | 開いているページの行は太字と灰色の地で示し、地と線に青を使わない | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-menu-marks-open-page-gray` passes | #4024 |
 | ページの題、章の地図の行、前と次のlinkに1-1のような番号を出さない | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-shows-no-numbers` passes | #4024 |
@@ -191,3 +191,12 @@
 | 日本語と英語のREADMEの説明の頁の節は、左の目次が番号を出さず、見出しか図の題を並べる頁の行に開閉の矢印を持つことと、ヘッダーの明暗の切り替えとその働きを書く | `pnpm exec vitest run packages/dragon/test/readme-public.test.ts --reporter=verbose` check `readme-guide-describes-open-topic-menu` and `readme-guide-describes-theme-switch` pass | #4086 |
 | READMEの説明の頁の節は、番号つきの節、上のタブを持たない頁、全ての話題と問いを並べる目次、話題の前の矢印と読める行を持たない | `pnpm exec vitest run packages/dragon/test/readme-public.test.ts --reporter=verbose` check `readme-guide-names-no-old-form` passes | #4086 |
 | 図の種類の描く所を変えた時に選ぶ検査のfileは、明暗の検査のfileの分だけ増え、#4099で全ての種類で選ばれる3つの検査の分も増え、配管の図で152、ベン図で134、順の図で182以下に収まる | `pnpm exec vitest run packages/dragon/test/related-by-kind.test.ts --reporter=verbose` check `related-pipe-draw-picks-at-most-152`, `related-venn-draw-picks-at-most-134`, and `related-sequence-layout-picks-at-most-182` pass | #4086 |
+| 章が2つ以上あるguideでは、問いを持つ章ごとの左の目次の並び (`pg-menu-group`) の一番上に「概要」の行が出て、その章の場所の名前 (`#<章のid>`) を指す | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-menu-overview-row-tops-each-chapter` passes | #4117 |
+| 章の問いの頁から左の目次の「概要」を押すと、ヘッダーのその章のタブを押した時と同じ章の地図の頁が開き、URLの`#`の後ろがその章のidになる | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-menu-overview-opens-chapter-map` passes | #4117 |
+| 章の地図の頁を開いている時は「概要」の行に開いているページの印 (灰色の地と太字) が付き、その章の問いの頁を開くと「概要」の行から印が外れる | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-menu-overview-marks-open-map` passes | #4117 |
+| 英語の頁では「概要」の行の名前が`Overview`になる | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-menu-overview-english-name` passes | #4117 |
+| 幅390pxで目次の釦から開いた目次の「概要」を選ぶと、目次が閉じて章の地図の頁が開く | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-phone-menu-overview-closes-on-pick` passes | #4117 |
+| 問いを持たない章 (用語の章) と全体像の頁は、左の目次を出さない | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-menu-overview-skips-bare-chapters` passes | #4117 |
+| 検索の欄の当たりの一覧と確かめる問いの印は、「概要」の行を問いの行として数えない | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-menu-overview-not-counted-as-question` passes | #4117 |
+| 章が1つのguide (章のタブに分けない頁) の左の目次は、「概要」の行を持たない | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-single-chapter-menu-has-no-overview-row` passes | #4117 |
+| 左の目次の問いの行は、開いている章の問いだけを書いた順に並べる | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-menu-lists-open-chapter-only` passes | #4117 |
