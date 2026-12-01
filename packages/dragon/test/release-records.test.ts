@@ -263,6 +263,28 @@ describe("版の記録 (#3151)", () => {
     }
   });
 
+  it("changelog-0-95-0-lists-every-merged-issue", () => {
+    // 0.94.0 の後に取り込んだ課題の項を 0.95.0 で出す (#4125)。guideの目次の概要の行 (#4117)、編集画面のHTMLの札 (#4113)、見本帳のコードの欄の構文色 (#4111)、購入を試す図の札の絵の直し (#4112)、携帯の幅の図の頁のヘッダーの下段の直し (#4121) はそれぞれ1つの項を、再生の操作の共通ヘッダー (#4114) はAddedとChangedの2つの項を持つ
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 95, `package の版 ${version()} が 0.95.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.95\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.95.0"), "0.95.0");
+      expect(released, `${file} に日付付きの ## [0.95.0] の節が無い`).not.toBe("");
+      for (const [issue, times] of [
+        ["(#4117)", 1],
+        ["(#4113)", 1],
+        ["(#4111)", 1],
+        ["(#4112)", 1],
+        ["(#4121)", 1],
+        ["(#4114)", 2],
+      ] as const) {
+        expect(released.split(issue).length - 1, `${file} の 0.95.0 の節が ${issue} の項を ${times} 回持たない`).toBe(times);
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
   it("changelog-0-94-0-lists-every-merged-issue", () => {
     // 0.93.1 の後に取り込んだ課題の項を 0.94.0 で出す (#4098)。試す図の待ち行列ごとの件数 (#4052)、置いた頁の指定が試す図のボタンに効く不具合の直し (#3965)、置くだけで描くfolder (#4099)、HTMLの3つ目の書き方 (#4100) は、それぞれ1つの項を持つ
     const [major = 0, minor = 0] = version().split(".").map(Number);
