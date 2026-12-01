@@ -13,6 +13,7 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 - Rows-style Sankey diagrams now keep descending bands and their amount tags inside the frame when the first row starts with a flow (#4139)
 - Try diagram JSON validation now refuses a scenes shape when any scene has no answer item, with the same language-specific error as notation reading (#4136)
 - A scrollable pipe diagram frame can now receive keyboard focus, has a visible focus outline and a name for screen readers, and lets the browser scroll it with the arrow keys (#4142)
+- MP4 exports now use limited-range 8-bit 4:2:0 AVC video (`yuv420p`) instead of full-range `yuvj420p` (#4143)
 
 ## [0.95.0] - 2026-12-01
 

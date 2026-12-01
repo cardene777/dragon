@@ -26,6 +26,7 @@ import { ACTION_LIMIT_MS, PAGE_LIMIT_MS, within } from "./page-wait";
 import type { Json } from "./diagram-support";
 import { exporter, readGif } from "./export-support";
 import { fileChromium } from "./page-needs";
+import { mp4VideoFormat } from "./mp4-support";
 import "../src/kind-use/architecture";
 import "../src/kind-use/sequence";
 // 判定の表 (#3937) を描く部品を読む
@@ -171,6 +172,41 @@ async function mp4Info(page: Page, paths: string[]): Promise<Mp4Info[]> {
 
 /** 頁の Blob を Node の Buffer にする。頁の中で base64 にして渡す */
 const blobBytes = (base64: string): Buffer => Buffer.from(base64, "base64");
+
+const ODD_MP4 = await atLoad("奇数の幅と高さのコマをブラウザで mp4 に書き出す", () =>
+  withCapturePage({ head: "", body: "" }, async (page) => {
+    const base64 = await page.evaluate(async () => {
+      const capture = (window as unknown as { capture: Record<string, ((...args: unknown[]) => Promise<unknown>) | undefined> }).capture;
+      const width = 321;
+      const height = 199;
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d") as CanvasRenderingContext2D;
+      context.fillStyle = "#3366cc";
+      context.fillRect(0, 0, width, height);
+      const blob = (await capture.captureFrames?.({ width, height, total: 1 / 24, format: "mp4", draw: () => Promise.resolve(canvas) })) as Blob | undefined;
+      if (!blob) throw new Error("書き出す入口が captureFrames を出していないか、Blob を返さない");
+      (window as unknown as { browserMp4: string }).browserMp4 = URL.createObjectURL(blob);
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let text = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(text);
+    });
+    const browserMp4 = await page.evaluate(() => (window as unknown as { browserMp4: string }).browserMp4);
+    const [info] = await mp4Info(page, [browserMp4]);
+    return { base64, info };
+  }),
+);
+
+describe("ブラウザで撮る mp4 (#4143)", () => {
+  it("capture-mp4-odd-size-limited-range", async () => {
+    const shot = captured(ODD_MP4.get());
+    expect(shot.info, "奇数の幅と高さを偶数へ広げた MP4 のコマ").toEqual({ width: 322, height: 200, frames: 1 });
+    const format = await mp4VideoFormat(blobBytes(shot.base64));
+    expect(format, "MP4 の AVC が limited range の 8-bit 4:2:0 でない").toEqual({ fullRange: false, chromaFormatIdc: 1, bitDepthLumaMinus8: 0 });
+  });
+});
 
 // 頁ごとの仕事は流れごとに分け、落ちた仕事はそれを読む件だけを落とす。
 // 頁が読んだ file の回数 (`served`) を件が確かめるので、頁は 1 つずつ順に開く

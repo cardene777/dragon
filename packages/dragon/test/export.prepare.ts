@@ -150,8 +150,13 @@ export default async function prepare() {
     exportIn(exampleJson("aggregator.json"), { outDir: outDir(), formats: ["html"] }),
   ]);
   const { layout } = dragon.renderDiagram(twoSteps()) as unknown as { layout: { width: number; badges: { x: number; y: number }[] } };
+  const videoDrawn = dragon.renderDiagram(oneStep());
+  const videoBox = videoDrawn.layout.boxes[0];
+  const videoPalette = dragon.PALETTES[videoDrawn.palette]?.[videoDrawn.theme] as { bg: string; surf: string } | undefined;
+  if (!videoBox || !videoPalette) throw new Error("動画の色を比べる場所を作れない");
   return {
     video,
+    videoColors: { ground: { x: 2, y: 2, color: videoPalette.bg }, box: { x: videoBox.x + videoBox.w / 2, y: videoBox.y + videoBox.h - 12, color: videoPalette.surf } },
     /** 動画で撮った図の 1 周の秒数 */
     videoTotal: (dragon.renderDiagram(oneStep()) as unknown as { timeline: { total: number } }).timeline.total,
     png,

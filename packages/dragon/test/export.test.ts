@@ -12,6 +12,7 @@ import { PNG } from "pngjs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import prepare, { EVERY_KIND, RATES } from "./export.prepare";
 import { bundledCovers, captionLayout, captionSteps, casesNamed, decodeFrames, drawnText, embeddedFonts, fontChars, formatOf, inkCentroid, miniWorld, pageLoads, playerButtons, readGif, unfoldedSteps } from "./export-support";
+import { mp4VideoFormat } from "./mp4-support";
 import { prepared } from "./prepared";
 
 /** 準備の段が書き出した結果 (`export.prepare.ts`、#3734) */
@@ -39,6 +40,27 @@ function fourButtons(sizes: string[], size: string): typeof FOUR_BUTTONS {
   return { count: sizes.length, restart: sizes[0] === size, prev: sizes[1] === size, play: ph === h && pw > w, next: sizes[3] === size };
 }
 
+/** 読み戻したコマの指定位置を中心にした 5x5 画素の RGB の平均 */
+function frameColor(frame: { width: number; height: number; rgba: Buffer }, x: number, y: number): number[] {
+  const sum = [0, 0, 0];
+  let count = 0;
+  for (let dy = -2; dy <= 2; dy++) {
+    for (let dx = -2; dx <= 2; dx++) {
+      const px = Math.max(0, Math.min(frame.width - 1, Math.round(x) + dx));
+      const py = Math.max(0, Math.min(frame.height - 1, Math.round(y) + dy));
+      const i = (py * frame.width + px) * 4;
+      for (let c = 0; c < 3; c++) sum[c] = (sum[c] as number) + (frame.rgba[i + c] as number);
+      count++;
+    }
+  }
+  return sum.map((value) => Math.round(value / count));
+}
+
+/** `#rrggbb` の色 */
+function hexColor(value: string): number[] {
+  return [1, 3, 5].map((start) => Number.parseInt(value.slice(start, start + 2), 16));
+}
+
 describe("書き出しのコマと形 (#3115)", () => {
   // 渡したコマの数のとおりに撮る。mp4 は 1 秒 1 コマ、GIF は 2 秒に 1 コマで、GIF の 1 コマは 2 秒。既定の数は export-defaults.test.ts が確かめる (#3381)
   describe("mp4", () => {
@@ -48,6 +70,28 @@ describe("書き出しのコマと形 (#3115)", () => {
         const result = done().video;
         const total = done().videoTotal;
         expect(result.frames, `1 周 ${total} 秒の mp4 のコマの数`).toBe(Math.round(total * RATES.fps));
+      },
+    );
+
+    it(
+      "export-mp4-limited-range",
+      async () => {
+        const format = await mp4VideoFormat(done().video.files.mp4 as string);
+        expect(format, "MP4 の AVC が limited range の 8-bit 4:2:0 でない").toEqual({ fullRange: false, chromaFormatIdc: 1, bitDepthLumaMinus8: 0 });
+      },
+    );
+
+    it(
+      "export-mp4-keeps-colors",
+      async () => {
+        const [frame] = await decodeFrames(readFileSync(done().video.files.mp4 as string), [0]);
+        if (!frame) throw new Error("MP4 の先頭のコマを読み戻せない");
+        const scale = frame.width / done().video.width;
+        for (const [name, point] of Object.entries(done().videoColors)) {
+          const actual = frameColor(frame, point.x * scale, point.y * scale);
+          const expected = hexColor(point.color);
+          expect(Math.max(...actual.map((value, i) => Math.abs(value - (expected[i] as number)))), `${name} の色 (${actual.join(", ")}) が書き出す前の色 (${expected.join(", ")}) からずれた`).toBeLessThanOrEqual(12);
+        }
       },
     );
   });

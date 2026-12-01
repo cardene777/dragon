@@ -21,7 +21,7 @@
  * 書き出す時にだけ読む。Node の組み込みの module は読まない。
  */
 import * as gifencModule from "gifenc";
-import { BufferTarget, CanvasSource, canEncodeVideo, Mp4OutputFormat, Output, QUALITY_MEDIUM } from "mediabunny";
+import { BufferTarget, canEncodeVideo, Mp4OutputFormat, Output, QUALITY_MEDIUM, VideoSample, VideoSampleSource } from "mediabunny";
 import { FILM_SCALE, makeFilm, planFilm } from "../export/film";
 import { clearJudge, showJudge } from "../render/judge-show";
 import { DEFAULT_LANG, type NotationLang } from "../words";
@@ -37,7 +37,7 @@ const gifenc: typeof gifencModule = "GIFEncoder" in gifencModule ? gifencModule 
 
 /** 詰める道具。使う部品だけを渡す */
 const TOOLS = {
-  mb: { BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_MEDIUM },
+  mb: { BufferTarget, Mp4OutputFormat, Output, QUALITY_MEDIUM, VideoSample, VideoSampleSource },
   gif: { GIFEncoder: gifenc.GIFEncoder, nearestColorIndex: gifenc.nearestColorIndex, quantize: gifenc.quantize },
 };
 
