@@ -43,7 +43,14 @@ import { definitionsFailed, definitionsReady, kindFailed, kindReady, onDefinitio
 import { useLater } from "./site/later";
 import { type CountedPart, type Lang, TEXT } from "./text";
 
-type Tab = "notation" | "json";
+type Tab = "notation" | "json" | "html";
+
+type HtmlTabModule = typeof import("./editor/html-tab");
+
+let htmlTabModule: HtmlTabModule | undefined;
+
+/** HTMLの変換と色分けを、HTMLのタブを初めて選んだ時に読む */
+const loadHtmlTab = async (): Promise<HtmlTabModule> => (htmlTabModule ??= await import("./editor/html-tab"));
 
 interface Problem {
   /** 誤りを出す言葉。記法の誤りも JSON の誤りも頁の言葉 (#3137) */
@@ -149,6 +156,13 @@ function fromJson(text: string, pageLang: Lang): Outcome {
   return check(value, pageLang, text);
 }
 
+/** HTMLの形を読む。誤りはHTMLの行と頁の言葉で出す */
+function fromHtml(text: string, pageLang: Lang): Outcome {
+  const read = htmlTabModule!.htmlToDiagram(text, { lang: pageLang });
+  if (!read.ok) return { ok: false, problem: { lang: pageLang, notices: lineNotices(read.errors) } };
+  return check(read.diagram, pageLang);
+}
+
 /** 書き出す file の名前。空なら新規の名前にし、`.dragon` で終わらなければ付ける */
 const asFileName = (name: string): string => {
   const trimmed = name.trim();
@@ -220,6 +234,7 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
   const [tab, setTab] = useState<Tab>("notation");
   const [text, setText] = useState(first.text);
   const [json, setJson] = useState("");
+  const [html, setHtml] = useState("");
   const [example, setExample] = useState<ExampleKey | null>(first.example);
   const [drawn, setDrawn] = useState<Diagram | null>(first.outcome.ok ? first.outcome.diagram : null);
   const [blocked, setBlocked] = useState<Problem | typeof KIND_WAITING | null>(first.outcome.ok ? null : first.outcome.problem);
@@ -337,9 +352,10 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
     else setBlocked(outcome.problem);
   };
 
-  const writeJson = (next: string): void => {
-    setJson(next);
-    const outcome = fromJson(next, lang);
+  const writeSource = (next: string, source: Exclude<Tab, "notation">): void => {
+    if (source === "json") setJson(next);
+    else setHtml(next);
+    const outcome = source === "json" ? fromJson(next, lang) : fromHtml(next, lang);
     if (!outcome.ok) {
       setBlocked(outcome.problem);
       return;
@@ -364,6 +380,7 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
     if (outcome.ok) {
       accept(outcome.diagram);
       setJson(asJson(outcome.diagram));
+      if (htmlTabModule) setHtml(htmlTabModule.diagramToHtml(outcome.diagram));
     } else setBlocked(outcome.problem);
   };
 
@@ -427,6 +444,14 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
   };
 
   const switchTab = (next: Tab): void => {
+    if (next === "html") {
+      void loadHtmlTab().then((loaded) => {
+        setHtml(drawn ? loaded.diagramToHtml(drawn) : "");
+        setBlocked(null);
+        setTab("html");
+      });
+      return;
+    }
     setTab(next);
     if (next === "json") {
       // JSON の側には最後に描けた図を出す。記法の誤りはこの側の誤りではない
@@ -440,9 +465,9 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
 
   /** 帯が言葉を `next` に替える前に呼ぶ。言葉そのものは帯が替える */
   const switchLang = (next: Lang): void => {
-    // JSON の側に誤りが出ている間は、書いた JSON を見本に替えずに残し、誤りを替えた頁の言葉で出し直す
-    if (tab === "json" && problem) {
-      const outcome = fromJson(json, next);
+    // JSONかHTMLの側に誤りが出ている間は、書いた字を見本に替えずに残し、誤りを替えた頁の言葉で出し直す
+    if (tab !== "notation" && problem) {
+      const outcome = tab === "json" ? fromJson(json, next) : fromHtml(html, next);
       if (!outcome.ok) setBlocked(outcome.problem);
       return;
     }
@@ -485,7 +510,7 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
   const reread = useRef<() => void>(() => undefined);
   useLayoutEffect(() => {
     reread.current = () => {
-      const outcome = tab === "json" ? fromJson(json, lang) : fromNotation(text, lang);
+      const outcome = tab === "json" ? fromJson(json, lang) : tab === "html" ? fromHtml(html, lang) : fromNotation(text, lang);
       if (outcome.ok) accept(outcome.diagram);
       else setBlocked(outcome.problem);
     };
@@ -502,9 +527,13 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
     return () => onBeforeLang(null);
   });
 
-  const value = tab === "notation" ? text : json;
+  const value = tab === "notation" ? text : tab === "json" ? json : html;
   /** 書く欄の字を語の役ごとに分けた物。色の層が描く (#3613) */
-  const painted = useMemo((): Span[][] => (tab === "notation" ? paintNotation(value, NOTATION_WORDS) : paintJson(value)), [tab, value]);
+  const painted = useMemo((): Span[][] => {
+    if (tab === "notation") return paintNotation(value, NOTATION_WORDS);
+    if (tab === "json") return paintJson(value);
+    return htmlTabModule!.paintHtml(value);
+  }, [tab, value]);
   // 字が替わって色の層の高さが変わった後も、書く欄と同じ所まで送っておく
   useLayoutEffect(() => {
     if (paint.current && area.current) {
@@ -554,9 +583,9 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
             <span className="pg-icon" data-icon="list" aria-hidden="true" />
           </button>
           <div className="pg-tabs" role="tablist">
-            {(["notation", "json"] as const).map((k) => (
+            {(["notation", "json", "html"] as const).map((k) => (
               <button key={k} type="button" role="tab" data-playground={`tab-${k}`} aria-selected={tab === k} onClick={() => switchTab(k)}>
-                {k === "notation" ? t.notation : "JSON"}
+                {k === "notation" ? t.notation : k === "json" ? "JSON" : "HTML"}
               </button>
             ))}
           </div>
@@ -625,7 +654,7 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
               spellCheck={false}
               wrap="off"
               value={value}
-              onChange={(e) => (tab === "notation" ? writeNotation(e.target.value) : writeJson(e.target.value))}
+              onChange={(e) => (tab === "notation" ? writeNotation(e.target.value) : writeSource(e.target.value, tab))}
               onScroll={(e) => {
                 if (gutter.current) gutter.current.scrollTop = e.currentTarget.scrollTop;
                 if (paint.current) {
