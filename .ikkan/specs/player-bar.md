@@ -29,3 +29,12 @@
 | 英語の変更の一覧は、日本語の文を持たない | `pnpm exec vitest run packages/dragon/test/release-records.test.ts` check `changelog-english-has-no-japanese-prose` passes | #4074 |
 | 最初に読むscriptのgzip後の合計が、上限の90,000 byteに収まる | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts` check `script-entry-within-budget` passes | #4074 |
 | 見本帳とエディタの頁が最初に読む量は、上限の中に収まる | `pnpm exec vitest run apps/playground-spa/src/lib/playground.test.ts` check `page-bundle-within-budget` passes | #4074 |
+| 記事に置いた図 (`mountFramedDiagram`) は、再生の4つのボタン (最初から、前の段、止める、次の段) と段の番号をヘッダーの下段の左に置き、図の下に再生のボタンを置かない | 記録した命令の検査`frame-header-holds-playback`が通る | #4114 |
+| ヘッダーの再生のボタンを押すと、図の段が最初から、前の段、次の段へ動き、止めると再生が止まり、段の番号が今の段を追う | 記録した命令の検査`frame-header-playback-moves-steps`が通る | #4114 |
+| 見本帳の図の頁は、再生の4つのボタンと段の番号を札の帯の下段の左に置き、配色と拡大の欄を右に残す | 記録した命令の検査`catalog-bar-holds-playback`が通る | #4114 |
+| 編集画面は、再生の4つのボタンと段の番号を図の上の道具の帯の下段の左に置く | 記録した命令の検査`editor-toolbar-holds-playback`が通る | #4114 |
+| 再生の部品は段ごとの進みの棒を描かない。ヘッダーの無い置き方とHTMLの書き出しの頁も同じ | 記録した命令の検査`player-draws-no-progress`が通る | #4114 |
+| 見本帳の図の頁と編集画面は、段ごとの進みの棒を出さない | 記録した命令の検査`catalog-shows-no-progress`と`editor-shows-no-progress`が通る | #4114 |
+| 段の題と説明は今どおり図の下に出る | 記録した命令の検査`player-caption-sits-under-frame`が通る | #4114 |
+| ヘッダーの無い置き方 (`mountDiagram`を直に呼ぶ頁) は、今どおり図の下に再生のボタンを置く | 記録した命令の検査`player-r6-controls`が通る | #4114 |
+| `script`の1行の入口と見本帳が最初に読む量は、今どおり上限 (90000バイトと187KB) 以下に収まる | 記録した命令の検査`script-entry-within-budget`と`page-bundle-within-budget`が通る | #4114 |
