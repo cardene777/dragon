@@ -6,6 +6,8 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ## [Unreleased]
 
+## [0.95.0] - 2026-12-01
+
 ### Added
 
 - The guide now puts an Overview row at the top of each chapter group in the left contents menu. It opens the same chapter map as the chapter tab in the header and marks the row while that map is open (#4117)
