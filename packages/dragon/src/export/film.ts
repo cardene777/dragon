@@ -61,9 +61,15 @@ export function stepAt(starts: readonly number[], t: number): number {
   return found;
 }
 
+/** mp4 を詰める時に使う `mediabunny` の部品。型だけを読み、字の並びにして頁へ送る `makeFilm` に import を残さない */
+type FilmMediabunny = Pick<
+  typeof import("mediabunny"),
+  "BufferTarget" | "Mp4OutputFormat" | "Output" | "QUALITY_MEDIUM" | "VideoSampleSource" | "VideoSample"
+>;
+
 /** 詰める道具。`mb` は `mediabunny`、`gif` は `gifenc` の module (使う部品だけを持つ物でもよい) */
 export interface FilmTools {
-  mb: any;
+  mb: FilmMediabunny;
   gif: any;
 }
 
@@ -107,6 +113,8 @@ export async function makeFilm(tools: FilmTools, size: FilmSize): Promise<FilmBo
   if (mp4) {
     const filmWidth = width * scale;
     const filmHeight = height * scale;
+    const codedWidth = Math.ceil(filmWidth / 2) * 2;
+    const codedHeight = Math.ceil(filmHeight / 2) * 2;
     const canvas = new OffscreenCanvas(filmWidth, filmHeight);
     const context = canvas.getContext("2d", { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
     const target = new mb.BufferTarget();
@@ -118,24 +126,24 @@ export async function makeFilm(tools: FilmTools, size: FilmSize): Promise<FilmBo
     add = async (image, i) => {
       context.drawImage(image, 0, 0, filmWidth, filmHeight);
       const rgba = context.getImageData(0, 0, filmWidth, filmHeight).data;
-      const ySize = filmWidth * filmHeight;
-      const chromaWidth = filmWidth / 2;
+      const ySize = codedWidth * codedHeight;
+      const chromaWidth = codedWidth / 2;
       const i420 = new Uint8Array(ySize + ySize / 2);
       // キャンバスの full-range RGB を、印だけでなく画素値も BT.709 の limited-range I420 へ変える
-      for (let y = 0; y < filmHeight; y++) {
-        for (let x = 0; x < filmWidth; x++) {
-          const p = (y * filmWidth + x) * 4;
-          i420[y * filmWidth + x] = Math.round(16 + 0.182586 * (rgba[p] as number) + 0.614231 * (rgba[p + 1] as number) + 0.062007 * (rgba[p + 2] as number));
+      for (let y = 0; y < codedHeight; y++) {
+        for (let x = 0; x < codedWidth; x++) {
+          const p = (Math.min(y, filmHeight - 1) * filmWidth + Math.min(x, filmWidth - 1)) * 4;
+          i420[y * codedWidth + x] = Math.round(16 + 0.182586 * (rgba[p] as number) + 0.614231 * (rgba[p + 1] as number) + 0.062007 * (rgba[p + 2] as number));
         }
       }
-      for (let y = 0; y < filmHeight; y += 2) {
-        for (let x = 0; x < filmWidth; x += 2) {
+      for (let y = 0; y < codedHeight; y += 2) {
+        for (let x = 0; x < codedWidth; x += 2) {
           let red = 0;
           let green = 0;
           let blue = 0;
           for (let dy = 0; dy < 2; dy++) {
             for (let dx = 0; dx < 2; dx++) {
-              const p = ((y + dy) * filmWidth + x + dx) * 4;
+              const p = (Math.min(y + dy, filmHeight - 1) * filmWidth + Math.min(x + dx, filmWidth - 1)) * 4;
               red += rgba[p] as number;
               green += rgba[p + 1] as number;
               blue += rgba[p + 2] as number;
@@ -149,7 +157,7 @@ export async function makeFilm(tools: FilmTools, size: FilmSize): Promise<FilmBo
           i420[ySize + ySize / 4 + chroma] = Math.round(128 + 0.439216 * red - 0.398942 * green - 0.040274 * blue);
         }
       }
-      const sample = new mb.VideoSample(i420, { format: "I420", codedWidth: filmWidth, codedHeight: filmHeight, timestamp: i / fps, duration: 1 / fps, colorSpace: { primaries: "bt709", transfer: "bt709", matrix: "bt709", fullRange: false } });
+      const sample = new mb.VideoSample(i420, { format: "I420", codedWidth, codedHeight, timestamp: i / fps, duration: 1 / fps, colorSpace: { primaries: "bt709", transfer: "bt709", matrix: "bt709", fullRange: false } });
       try { await source.add(sample); } finally { sample.close(); }
     };
     close = async () => {
