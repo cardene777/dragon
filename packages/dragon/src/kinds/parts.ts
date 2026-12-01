@@ -97,7 +97,7 @@ export interface KindParts<L extends Layout = Layout> {
     from(this: void, model: DiagramModel, version: number): import('../schema').Diagram;
     to(this: void, diagram: import('../schema').Diagram): DiagramModel;
   };
-  validate?(this: void, diagram: import("../schema").Diagram): string[];
+  validate?(this: void, diagram: import("../schema").Diagram, lang: NotationLang): string[];
   notation?: {
     matches(text: string): boolean;
     print?(this: void, diagram: import("../schema").Diagram): string;
