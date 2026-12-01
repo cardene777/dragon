@@ -264,7 +264,7 @@ describe("書く欄の色付け (#3613)", () => {
     const where = "../editor/highlight-html";
     const mod = (await import(/* @vite-ignore */ where).catch(() => undefined)) as { paintHtml?: (text: string) => { text: string; role?: string }[][] } | undefined;
     expect(mod?.paintHtml, "HTMLの色付けが無い").toBeTypeOf("function");
-    const input = HTML_SAMPLE;
+    const input = '<dg-sequence title="ログインを頼む">\n  <dg-box id="ブラウザ" color="slate">利用者のブラウザ</dg-box>\n</dg-sequence>';
     const painted = mod?.paintHtml?.(input) ?? [];
     expect(painted.map((line) => line.map((span) => span.text).join("")), "HTMLの色付けで字が欠ける").toEqual(input.split("\n"));
     const spans = painted.flat();
