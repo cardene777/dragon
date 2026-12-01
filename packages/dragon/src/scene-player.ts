@@ -313,6 +313,7 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
 
   /** 今の段を、帯と場面の枠と札に出す */
   const showStep = (): void => {
+    if (gone) return;
     // 帯の題と本文は、今の段を進める場面のうち最初の場面の段。並べる見せ方で外から名指して追う場面は、その場面の段 (#3892)
     const focused = focus === undefined ? undefined : panels[focus];
     const lead = (focused && step < lengthOf(focused) ? focused : undefined) ?? moving().find((p) => step < lengthOf(p)) ?? moving()[0];
@@ -344,6 +345,7 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
   };
   /** 段 `target` へ移り、全ての場面を止め絵で止める */
   const go = (target: number): void => {
+    if (gone) return;
     stopClock();
     until = undefined;
     playing = false;
@@ -357,6 +359,7 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
    * 最も長く動く場面が止め絵に着いた後に次の段へ移り、最後の段の後は最初の段から流し直す。1 度だけ流す図は最後の段で止める
    */
   const run = (): void => {
+    if (gone) return;
     stopClock();
     let longest = 0;
     for (const panel of moving()) {
@@ -397,7 +400,7 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
     }, (longest + HOLD / speed) * 1000);
   };
   const play = (): void => {
-    if (playing) return;
+    if (gone || playing) return;
     playing = true;
     // 1 度だけ流す図が最後の段まで来ていれば、最初の段から流し直す
     if (options.playOnce && step === count - 1) {
@@ -556,6 +559,7 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
       return diagram;
     },
     destroy: () => {
+      if (gone) return;
       gone = true;
       stopStills();
       stopClock();
