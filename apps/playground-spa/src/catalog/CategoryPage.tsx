@@ -15,12 +15,14 @@
  */
 import { diagramToHtml } from "@cardenelabs/dragon/light";
 import { createFigureHeader, type FigureHeader } from "@cardenelabs/dragon/header";
-import { type Diagram, PALETTES, parseNotation, readDiagram, renderDiagram, type Theme } from "@cardenelabs/dragon/light";
-import { type CSSProperties, type ReactElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type Diagram, NOTATION_WORDS, PALETTES, parseNotation, readDiagram, renderDiagram, type Theme } from "@cardenelabs/dragon/light";
+import { type CSSProperties, Fragment, type ReactElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { type ExportFigure, ExportMenu, exportFigureIn } from "../editor/ExportMenu";
 import { ZOOM_RANGE, ZOOM_STEP, zoomed } from "../editor/fit";
+import { paintHtml } from "../editor/highlight-html";
+import { paintJson, paintNotation, type Span } from "../editor/highlight";
 import { useFittedFigure } from "../editor/useFittedFigure";
 import { type ExampleKey, exampleInfo, exampleText, LATER_EXAMPLES } from "../examples";
 import { toHash } from "../share";
@@ -329,6 +331,7 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
     setFactor(zoomed(fit.scale, factor * by) / fit.scale);
   };
   const body = source === "notation" ? text : source === "json" && diagram ? JSON.stringify(diagram, null, 2) : source === "html" && diagram ? diagramToHtml(diagram) : "";
+  const painted: Span[][] = source === "notation" ? paintNotation(body, NOTATION_WORDS) : source === "json" ? paintJson(body) : paintHtml(body);
   const copy = (): void => {
     void navigator.clipboard?.writeText(body).then(
       () => setCopied(true),
@@ -496,7 +499,22 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
           </button>
         </div>
         <pre className="catalog-source-code" data-catalog="source-code">
-          <code>{body}</code>
+          <code>
+            {painted.map((spans, i) => (
+              <Fragment key={i}>
+                {i > 0 && "\n"}
+                {spans.map((span, j) =>
+                  span.role ? (
+                    <span key={j} data-syn={span.role}>
+                      {span.text}
+                    </span>
+                  ) : (
+                    <Fragment key={j}>{span.text}</Fragment>
+                  ),
+                )}
+              </Fragment>
+            ))}
+          </code>
         </pre>
       </div>
     </article>

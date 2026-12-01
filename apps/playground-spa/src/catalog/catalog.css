@@ -1051,6 +1051,23 @@
   color: var(--d-text-secondary);
 }
 
+.catalog-source-code [data-syn="html-tag"] {
+  color: var(--d-syn-head);
+  font-weight: 600;
+}
+
+.catalog-source-code [data-syn="html-attr"] {
+  color: var(--d-syn-json-key);
+}
+
+.catalog-source-code [data-syn="html-value"] {
+  color: var(--d-syn-json-string);
+}
+
+.catalog-source-code [data-syn="html-text"] {
+  color: inherit;
+}
+
 .catalog-preview-link {
   font-size: 13px;
   font-weight: 600;

@@ -190,6 +190,45 @@ describe("カタログの札の帯 (#3713)", () => {
     ).toBe(sampleHtml());
   });
 
+  it("catalog-code-colors-notation-and-json", async () => {
+    await press(action("code"));
+    const source = (): HTMLElement => card().querySelector<HTMLElement>('[data-catalog="source-code"]')!;
+    const roles = (): Set<string> => new Set([...source().querySelectorAll<HTMLElement>("[data-syn]")].map((span) => span.dataset.syn ?? ""));
+    expect([...roles()], "記法のコードに役の印が無い").toEqual(expect.arrayContaining(["kind", "head"]));
+    const json = card().querySelector<HTMLElement>('[data-catalog="source-json"]');
+    expect(json, "JSONの形を選ぶ切替が無い").not.toBeNull();
+    if (!json) return;
+    await press(json);
+    expect([...roles()], "JSONのコードに役の印が無い").toEqual(expect.arrayContaining(["json-key", "json-string"]));
+  });
+
+  it("catalog-code-colors-html", async () => {
+    await press(action("code"));
+    const html = card().querySelector<HTMLElement>('[data-catalog="source-html"]');
+    expect(html, "HTMLの形を選ぶ切替が無い").not.toBeNull();
+    if (!html) return;
+    await press(html);
+    const roles = new Set([...card().querySelectorAll<HTMLElement>('[data-catalog="source-code"] [data-syn]')].map((span) => span.dataset.syn ?? ""));
+    expect([...roles], "HTMLのコードに役の印が無い").toEqual(expect.arrayContaining(["html-tag", "html-attr", "html-value"]));
+  });
+
+  it("catalog-code-keeps-text", async () => {
+    await press(action("code"));
+    const source = (): string | null => card().querySelector('[data-catalog="source-code"]')?.textContent ?? null;
+    expect(source(), "記法のコードの字が変わる").toBe(sampleText());
+    const json = card().querySelector<HTMLElement>('[data-catalog="source-json"]');
+    expect(json, "JSONの形を選ぶ切替が無い").not.toBeNull();
+    if (!json) return;
+    await press(json);
+    const parsed = parseNotation(sampleText());
+    expect(source(), "JSONのコードの字が変わる").toBe(parsed.ok ? JSON.stringify(parsed.diagram, null, 2) : "");
+    const html = card().querySelector<HTMLElement>('[data-catalog="source-html"]');
+    expect(html, "HTMLの形を選ぶ切替が無い").not.toBeNull();
+    if (!html) return;
+    await press(html);
+    expect(source(), "HTMLのコードの字が変わる").toBe(sampleHtml());
+  });
+
   // エディタのボタンは、その見本の記法を入れたエディタを開く
   it("catalog-bar-editor-opens-notation", () => {
     const editor = action("editor");
