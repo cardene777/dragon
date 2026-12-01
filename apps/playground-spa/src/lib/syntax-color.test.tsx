@@ -189,7 +189,7 @@ describe("書く欄の色付け (#3613)", () => {
   });
 
   it("syntax-html-roles", async () => {
-    const mod = (await import("../editor/highlight-html").catch(() => undefined)) as { paintHtml?: (text: string) => { text: string; role?: string }[][] } | undefined;
+    const mod = (await import(/* @vite-ignore */ new URL("../editor/highlight-html.ts", import.meta.url).href).catch(() => undefined)) as { paintHtml?: (text: string) => { text: string; role?: string }[][] } | undefined;
     expect(mod?.paintHtml, "HTMLの色付けが無い").toBeTypeOf("function");
     const input = '<dg-sequence title="ログインを頼む">\n  <dg-box id="ブラウザ" color="slate">利用者のブラウザ</dg-box>\n</dg-sequence>';
     const painted = mod?.paintHtml?.(input) ?? [];
