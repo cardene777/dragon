@@ -173,7 +173,7 @@ export interface Player {
 }
 
 /** 流す速さの倍率を確かめる。0 より大きい有限の数だけを受ける (#3568) */
-function checkSpeed(speed: number): number {
+export function checkSpeed(speed: number): number {
   if (typeof speed !== "number" || !Number.isFinite(speed) || speed <= 0) {
     throw new RangeError(`speed must be a finite number greater than 0, got ${String(speed)}`);
   }
