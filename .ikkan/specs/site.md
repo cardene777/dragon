@@ -63,3 +63,5 @@
 | 足した21枚の見本のどれも、日本語と英語の両方で`dragon check --layout`の崩れが0件 | `pnpm exec vitest run apps/playground-spa/src/lib/kind-examples.test.ts --reporter=verbose`の検査`added-examples-have-no-breaks`が通る | #3615 |
 | 足した見本の題材に、一般の題材とWeb3の題材の両方が在り、見本を足した種類はGitの図を除いて一般とWeb3の両方の見本を持つ | `pnpm exec vitest run apps/playground-spa/src/lib/kind-examples.test.ts --reporter=verbose`の検査`added-examples-cover-general-and-web3`が通る | #3615 |
 | 今ある27枚の見本は、名前と図の種類を変えずに残る | `pnpm exec vitest run apps/playground-spa/src/lib/kind-examples.test.ts --reporter=verbose`の検査`existing-examples-stay`が通る | #3615 |
+| buildした見本帳のカタログの一覧で、購入を試す図を含む全ての種類の札の絵は、操作の欄を含めた図を札の絵の枠に収め、字を1字ずつ縦に折り返さない | 記録した命令の検査`catalog-kind-card-faces-fit`が通る | #4112 |
+| 図の種類の札は今どおり全て見本を描く絵の枠を持ち、その種類の頁へ向かう | 記録した命令の検査`catalog-kind-cards-draw-an-example`と`catalog-kind-cards-open-their-kind`が通る | #4112 |
