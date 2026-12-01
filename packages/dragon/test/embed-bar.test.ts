@@ -15,6 +15,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, extname, join, resolve } from "node:path";
 import { PNG } from "pngjs";
+import { JSDOM } from "jsdom";
+import { mountFramedDiagram } from "../src/frame";
+import "../src/kind-use/sequence";
 import type { Page } from "playwright-core";
 import { describe, expect, it } from "vitest";
 import { LOOK } from "../src/look/values";
@@ -1613,6 +1616,52 @@ describe("同梱した字を読まない頁の字 (#3847)", () => {
       .filter((cells) => cells.length >= 3 && (cells[1] ?? "").includes("`render-uses-bundled-fonts`"));
     expect(rows.length, "仕様に render-uses-bundled-fonts を確かめ方に名指す行が無い").toBeGreaterThan(0);
     expect(rows.map((cells) => cells[0] ?? "").filter((criterion) => criterion.includes("端末の字に落ちない")), "端末の字に落ちないと書く仕様の行").toEqual([]);
+  });
+});
+
+describe("帯の頭に置く再生の操作 (#4114)", () => {
+  const mountStepped = () => {
+    const window = new JSDOM('<div id="host"></div>').window;
+    window.requestAnimationFrame = (callback) => {
+      callback(0);
+      return 0;
+    };
+    const document = window.document;
+    const mounted = mountFramedDiagram(document.getElementById("host")!, STEPPED, { pausedAt: 0 });
+    return { mounted, root: mounted.frame.frame.shadowRoot! };
+  };
+
+  it("frame-header-holds-playback", () => {
+    const { mounted, root } = mountStepped();
+    const settings = root.querySelector<HTMLElement>(".dg-header-settings");
+    const playback = settings?.firstElementChild as HTMLElement | null;
+    const bar = root.querySelector<HTMLElement>(".dg-bar");
+    expect(playback?.getAttribute("data-dragon"), "帯の2行目の先頭に再生の操作が無い").toBe("playback");
+    expect([...playback!.querySelectorAll<HTMLButtonElement>("button[data-dragon]")].map((b) => b.dataset.dragon), "帯の再生の釦の並び").toEqual(["restart", "prev", "toggle", "next"]);
+    expect(playback?.querySelector('[data-dragon="step-no"]')?.textContent, "帯の最初の段の番号").toBe("01/03");
+    expect(bar?.querySelector('button[data-dragon="restart"],button[data-dragon="prev"],button[data-dragon="toggle"],button[data-dragon="next"]'), "図の下に再生の釦が残る").toBeNull();
+    expect(bar?.querySelector('[data-dragon="step-no"]'), "図の下に段の番号が残る").toBeNull();
+    expect([bar?.querySelector('[data-dragon="step-title"]') !== null, bar?.querySelector('[data-dragon="step-body"]') !== null], "図の下の段の題か本文が消える").toEqual([true, true]);
+    mounted.destroy();
+  });
+
+  it("frame-header-playback-moves-steps", () => {
+    const { mounted, root } = mountStepped();
+    expect(root.querySelector(".dg-header-settings")?.firstElementChild?.getAttribute("data-dragon"), "帯の2行目の先頭に再生の操作が無い").toBe("playback");
+    const press = (name: string) => root.querySelector<HTMLButtonElement>(`button[data-dragon="${name}"]`)?.click();
+    press("next");
+    expect([mounted.player.step, root.querySelector('[data-dragon="step-no"]')?.textContent], "帯の次の釦が段を送らない").toEqual([1, "02/03"]);
+    press("prev");
+    expect(mounted.player.step, "帯の前の釦が段を戻さない").toBe(0);
+    press("next"); press("next"); press("restart");
+    expect([mounted.player.step, root.querySelector('[data-dragon="step-no"]')?.textContent], "帯のやり直しの釦が最初へ戻さない").toEqual([0, "01/03"]);
+    press("toggle");
+    expect(mounted.player.playing, "帯の再生の釦が流さない").toBe(true);
+    press("toggle");
+    expect(mounted.player.playing, "帯の再生の釦が止めない").toBe(false);
+    press("toggle");
+    expect(mounted.player.playing, "帯の再生の釦がもう一度流さない").toBe(true);
+    mounted.destroy();
   });
 });
 

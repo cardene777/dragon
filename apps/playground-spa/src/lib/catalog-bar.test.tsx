@@ -152,6 +152,27 @@ describe("カタログの札の帯 (#3713)", () => {
     expect(card().querySelector(".catalog-preview-head"), "札に帯の外の題が残る").toBeNull();
   });
 
+  it("catalog-bar-holds-playback", () => {
+    const settings = card().querySelector<HTMLElement>('[data-catalog="bar"] .dg-header-settings');
+    expect(settings, "札の帯の2行目が無い").not.toBeNull();
+    const first = settings?.firstElementChild;
+    const playback = first?.matches('[data-dragon="playback"]')
+      ? first
+      : first?.querySelector('[data-dragon="playback"]');
+    expect(playback, "札の帯の2行目の先頭に再生の操作が無い").not.toBeNull();
+    expect([...playback!.querySelectorAll<HTMLButtonElement>("button[data-dragon]")].map((button) => button.dataset.dragon), "再生の釦の並び").toEqual(["restart", "prev", "toggle", "next"]);
+    expect(playback?.querySelector('[data-dragon="step-no"]'), "再生の操作に段の番号が無い").not.toBeNull();
+    expect(settings?.querySelector('select[data-catalog="palette"]'), "再生の操作の後ろに色味の切替が無い").not.toBeNull();
+    expect(settings?.querySelector(".catalog-zoom"), "再生の操作の後ろに拡大縮小が無い").not.toBeNull();
+    expect(card().querySelector('[data-catalog="stage"] button[data-dragon="restart"], [data-catalog="stage"] button[data-dragon="prev"], [data-catalog="stage"] button[data-dragon="toggle"], [data-catalog="stage"] button[data-dragon="next"]'), "図の置き場に再生の釦が残る").toBeNull();
+  });
+
+  it("catalog-shows-no-progress", () => {
+    for (const selector of [".pg-progress", '[data-catalog="progress"]', '[data-dragon="progress"]', '[data-dragon="segment"]']) {
+      expect(card().querySelector(selector), `札に ${selector} が残る`).toBeNull();
+    }
+  });
+
   // コードのボタンを押すと記法の本文を出し、もう一度押すと図に戻る
   it("catalog-bar-code-toggles-source", async () => {
     const code = action("code");

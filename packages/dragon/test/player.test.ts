@@ -7,6 +7,9 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { pageHtml } from "../src/export/html";
+import { planPage } from "../src/export/page";
+import { mountFramedDiagram } from "../src/frame";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PIPE_TYPE } from "../src/look/pipe";
 import { atLoad } from "./at-load";
@@ -681,6 +684,46 @@ describe("止めて置く、1 度だけ流す (#3200)", () => {
   });
 });
 
+describe("再生の置き場と進み具合 (#4114)", () => {
+  it("player-draws-no-progress", () => {
+    prefersReducedMotion(true);
+    const diagram = exampleJson("oauth.json");
+    const plain = mount(diagram);
+    const controls = document.createElement("div");
+    document.body.append(controls);
+    const outside = mount(diagram, { pausedAt: 0, controls } as PlayerOptions);
+    const frameHost = document.createElement("div");
+    document.body.append(frameHost);
+    const framed = mountFramedDiagram(
+      frameHost,
+      "sequence 注文\nbox a as あなた\nbox b as 店\nstep 頼む\n  a -> b: 注文",
+      { pausedAt: 0 },
+    );
+    players.push(framed.player);
+    const exported = pageHtml(
+      planPage(diagram, { lang: "ja" }),
+      "",
+      readFileSync(join(process.cwd(), "packages/dragon/dist/player.global.js"), "utf8"),
+    );
+    for (const [where, root] of [
+      ["直接置いた図", plain.host],
+      ["外の操作欄を渡した図", outside.host],
+      ["帯つきの図", frameHost],
+      ["HTMLの書き出し", exported],
+    ] as const) {
+      if (typeof root === "string") {
+        expect(root, `${where} に dg-seg が残る`).not.toContain("dg-seg");
+        expect(root, `${where} に progress の印が残る`).not.toContain('data-dragon="progress"');
+        expect(root, `${where} に segment の印が残る`).not.toContain('data-dragon="segment"');
+      } else {
+        expect(root.querySelector('[data-dragon="progress"]'), `${where} に progress が残る`).toBeNull();
+        expect(root.querySelector('[data-dragon="segment"]'), `${where} に segment が残る`).toBeNull();
+        expect(root.querySelector(".dg-segs"), `${where} に dg-segs が残る`).toBeNull();
+      }
+    }
+  });
+});
+
 describe("試す図でない図の帯の並び (#3437)", () => {
   // 試す図の並びを変えても、試す図でない図は図の枠のすぐ下に段の説明とゲージの帯を置き、入力の帯を持たない
   it("player-caption-sits-under-frame", () => {
@@ -718,18 +761,16 @@ describe("試作の形の再生の操作 (#3398)", () => {
       expect(size(title), `${name} の段の題が説明文より大きくない`).toBeGreaterThanOrEqual(1.4 * size(body));
       expect(title.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING, `${name} の段の説明文が題の下に無い`).toBeTruthy();
       }
-      // 段ごとに分けた進み具合の帯。済んだ段と今の段とまだの段を分ける
-      const segments = (): string[] =>
-        [...host.querySelectorAll<HTMLElement>('[data-dragon="progress"] [data-dragon="segment"]')].map((el) => el.dataset.state ?? "");
-      const want = (now: number): string[] => diagram.steps.map((_, i) => (i < now ? "done" : i === now ? "now" : "todo"));
-      expect(segments(), `${name} の進み具合の帯の最初の段`).toEqual(want(0));
+      const number = (): string | null | undefined => host.querySelector('[data-dragon="step-no"]')?.textContent;
+      const total = String(diagram.steps.length).padStart(2, "0");
+      expect(number(), `${name} の最初の段の番号`).toBe(`01/${total}`);
       click(host, "next");
       click(host, "next");
-      expect(segments(), `${name} の進み具合の帯の 3 段目`).toEqual(want(2));
+      expect(number(), `${name} の3段目の番号`).toBe(`03/${total}`);
       // やり直しの釦で最初の段へ戻る
       click(host, "restart");
       expect(player.step, `${name} のやり直しの釦で最初の段へ戻らない`).toBe(0);
-      expect(segments(), `${name} のやり直した後の進み具合の帯`).toEqual(want(0));
+      expect(number(), `${name} のやり直した後の段の番号`).toBe(`01/${total}`);
     }
   });
 
