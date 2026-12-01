@@ -2436,9 +2436,13 @@ const MENU_OVERVIEW = await atLoad("左の目次の概要の行を押し、検�
           return { question, clicked, map: state, questionAgain: state };
         }
         await mapRow.click({ timeout: WAIT });
+        // ポインタを外し、開いた印だけの地の色を読む。
+        await page.mouse.move(900, 600);
         const map = await readUntil(() => headState(page), (shown) => shown.hash === "#止める仕組み" && shown.map, WAIT);
         const questionRow = page.locator("nav.pg-menu a.pg-menu-q:visible", { hasText: "何を止める" }).first();
         await questionRow.click({ timeout: WAIT });
+        // ポインタを外し、開いた印だけの地の色を読む。
+        await page.mouse.move(900, 600);
         const questionAgain = await readUntil(() => headState(page), (shown) => shown.sections.join() === "何を止めるのか", WAIT);
         return { question, clicked, map, questionAgain };
       });
