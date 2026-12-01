@@ -42,6 +42,8 @@ interface Options {
   line?: LineStyle;
   /** 段が替わるたびに今の段 (0 から) を受け取る */
   onStep: (step: number) => void;
+  /** 再生の釦と段の番号を置く外の要素。`null`の間は再生の部品を置かない (#4114) */
+  controls?: HTMLElement | null;
   /** 寄って追う図も枠の高さに収める。枠の高さが決まっている置き場だけで使い、図に合わせて伸びる枠では使わない */
   fitHeight?: boolean;
   /** 寄って追う図の窓の下の全体図を、枠の中で見える高さに収める (#3554)。枠の高さが決まっていて図を枠の中で送る置き場 (編集画面) だけで使う */
@@ -55,7 +57,7 @@ const px = (value: string): number => Number.parseFloat(value) || 0;
 export function useFittedFigure(
   host: RefObject<HTMLDivElement | null>,
   diagram: Diagram | null,
-  { palette, theme, lang, line, onStep, fitHeight = false, fitOverview = false, onPlayer }: Options,
+  { palette, theme, lang, line, onStep, controls, fitHeight = false, fitOverview = false, onPlayer }: Options,
 ): Fit | null {
   const [fit, setFit] = useState<Fit | null>(null);
   // 図の種類の部品と、手描きの線を選んだ時は描き替える処理 (#3643) が届くまでは置かない (#3248)
@@ -75,8 +77,8 @@ export function useFittedFigure(
   // 再生の釦の読み上げと全体図の札は頁の言葉で出し、言葉を切り替えたら置き直す (#3001)
   useEffect(() => {
     const el = host.current;
-    if (!el || !diagram || !ready) return;
-    const player = mountDiagram(el, diagram, { palette, theme, lang, ...(line ? { line } : {}), onStep: (step) => stepTo.current(step), fitHeight, fitOverview });
+    if (!el || !diagram || !ready || controls === null) return;
+    const player = mountDiagram(el, diagram, { palette, theme, lang, ...(line ? { line } : {}), ...(controls ? { controls } : {}), onStep: (step) => stepTo.current(step), fitHeight, fitOverview });
     playerTo.current?.(player);
     const frame = el.querySelector<HTMLElement>(".dg-frame");
     /** 枠の中身の大きさと図の原寸から、枠に合わせる倍率を出す。寄って追う図には当てない */
@@ -115,7 +117,7 @@ export function useFittedFigure(
       player.destroy();
       playerTo.current?.(null);
     };
-  }, [host, diagram, ready, palette, theme, lang, line, fitHeight, fitOverview]);
+  }, [host, diagram, ready, palette, theme, lang, line, controls, fitHeight, fitOverview]);
 
   return fit;
 }

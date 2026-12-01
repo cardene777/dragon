@@ -20,7 +20,8 @@ export const HEADER_CSS=`
 [data-dragon-header] .dg-header-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;min-height:var(--dragon-header-height,47px);padding:9px 14px;line-height:inherit}
 [data-dragon-header] .dg-header-title{margin:0;min-width:min(8.5em,100%);flex:1;font-size:var(--dragon-header-font-size,12px);font-weight:650;overflow-wrap:anywhere;line-height:1.6}
 [data-dragon-header] .dg-header-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto;line-height:inherit}
-[data-dragon-header] .dg-header-settings{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:8px 14px;border-top:1px solid var(--h-line);color:var(--h-muted);line-height:inherit}
+[data-dragon-header] .dg-header-settings{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;padding:8px 14px;border-top:1px solid var(--h-line);color:var(--h-muted);line-height:inherit}
+[data-dragon-header] .dg-header-settings>.dg-play:first-child{margin-right:auto}
 [data-dragon-header] .dg-header-settings:empty{display:none}
 [data-dragon-header] :is(button,a){font:inherit;color:inherit}
 [data-dragon-header] .dg-header-actions>:is(button,a),[data-dragon-header] .dg-header-actions>:not(button,a)>button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:5px 10px;border:1px solid var(--h-line);border-radius:var(--dragon-header-radius,6px);background:var(--h-bg);text-decoration:none;white-space:nowrap;cursor:pointer;box-shadow:none;min-width:0;${PLAIN_TEXT}}

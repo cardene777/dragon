@@ -16,7 +16,7 @@
  * 段の本文の帯は本文の最も長い段の高さに保ち、段を送っても図の大きさと位置を変えない (#3049)。
  * 帯の中身の幅が `LOOK.player.narrow` より狭い時は、段を送る釦を指で押せる大きさにして段の番号と上の段に並べ、
  * 題と本文をその下の段の全幅に置く (#3057、#3069)。
- * 試す図 (`try`) は書き手の最初の段だけを持つ原本 (今の原本) で描き、流さずに最初の段の止め絵で置く。図の下に段の説明とゲージの帯を、その下に入力の帯を置き (#3437)、
+ * 試す図 (`try`) は書き手の最初の段だけを持つ原本 (今の原本) で描き、流さずに最初の段の止め絵で置く。図の下に段の説明の帯を、その下に入力の帯を置き (#3437)、
  * 読み手が送るか釦を押すかチップを書き換えるたびに、その出来事の段を今の原本の最後に足して描き直し、足した段を 1 度だけ流す。
  * 動きを嫌う設定では流さずに足した段の止め絵で止める。今の原本は `player.diagram` で読め、置き直すと最初の段に戻る (#3337)。
  * 入力の帯などの操作は試す図の描く部品と同じ塊が持ち、試す図を描けた後に登録簿 (`kinds/registry.ts`) から引いて置く。
@@ -70,6 +70,8 @@ export interface PlayerOptions extends RenderOptions {
   onResize?: (height: number) => void;
   /** 段が替わるたびに今の段 (0 から) を受け取る。置いた時にも最初の段で 1 度呼ぶ。頁の側で段の札や進み具合を出す時に使う (#3031) */
   onStep?: (step: number) => void;
+  /** 再生の釦と段の番号を置く外の要素。書かなければ図の下の帯に置く (#4114) */
+  controls?: HTMLElement;
   /**
    * 図を、図の枠の中で見える高さに収める (#3047)。高さに収めると字が読めない図は寄って追う図にし、寄って追う窓と全体図をその高さに収める。
    * 枠の高さが決まっている置き場 (カタログの拡大の重ね窓) で使う。枠の高さが図に合わせて伸びる置き場で使うと、描くたびに低くなる
@@ -213,10 +215,8 @@ function playerCss(): string {
     `.dg-ov-t{position:absolute;top:0;bottom:0;border-radius:${px(P.overview / 2)};background:var(--mute)}`,
     // 角を落とす色味の再生の枠は、図の枠と同じく右上と左下を落として切り抜き、釦の角を丸めない (#3344)
     `.dg-player[data-corner="cut"] .dg-frame{border-radius:0;clip-path:polygon(0 0,calc(100% - ${px(C)}) 0,100% ${px(C)},100% 100%,${px(C)} 100%,0 calc(100% - ${px(C)}))}`,
-    `.dg-player[data-corner="cut"] .dg-btn,.dg-player[data-corner="cut"] .dg-seg{border-radius:0}`,
-    // 帯は段の番号と大きな段の題、題の下の小さな説明文、操作 (やり直し、前、名前の付いた再生、次、段ごとの進み具合) を持つ (#3398)。
-    // 中身の幅が `wide` より狭い帯は上から操作の段、題、説明文の順に積む。広い帯は釦を題の行の右に置き、進み具合を全幅の細い帯にして帯を低く保つ。
-    // 帯が高いと図に使える高さが減り、低い画面で大きな図が寄って追う図に替わるため。帯の左右の余白は置いた頁が帯に付ける
+    `.dg-player[data-corner="cut"] .dg-btn,.dg-play[data-corner="cut"] .dg-btn{border-radius:0}`,
+    // 帯は段の大きな題と、その下の小さな説明文を持つ。外の置き場を渡さない時は操作と段の番号も図の下に置く (#4114)
     `.dg-bar{container:dg-bar/inline-size}`,
     `.dg-lay{display:flex;flex-direction:column;gap:${px(P.gap)}}`,
     `.dg-say{display:flex;align-items:baseline;gap:${px(P.captionGap)};min-width:0}`,
@@ -228,7 +228,7 @@ function playerCss(): string {
     `.dg-tt{${font(TYPE.stepTitle)};font-size:${px(TYPE.stepTitle.size)};line-height:${P.titleLine};margin:0}`,
     `.dg-tb{${font(TYPE.stepBody)};font-size:${px(TYPE.stepBody.size)};line-height:${P.bodyLine};color:var(--ink2);margin:0;white-space:pre-line}`,
     `.dg-ctl{display:flex;align-items:center;gap:${px(P.gap)};min-width:0}`,
-    `.dg-btns{display:flex;gap:${px(P.segmentGap)};flex:none}`,
+    `.dg-play{display:flex;align-items:center;gap:${px(P.segmentGap)};min-width:0;flex:none;color:var(--ink);${PLAIN_TEXT}}`,
     // 釦は絵柄 (と再生の釦の名前) を縦横の真ん中に置く。字の並ぶ基準の線に置くと、絵柄が釦の真ん中より下に寄る (#3752)
     // 帯の無い図の釦は頁の中に直に在り、置いた頁の`button`の指定 (影、大文字、最小の高さ、余白など) を受ける。
     // 頭の`all:unset`で頁と既定の見た目の全てを外してから dragon の値を置く。重みは型の名前だけの頁の指定より強い (#3799)
@@ -236,37 +236,28 @@ function playerCss(): string {
     `.dg-btn[data-dragon="toggle"]{padding:0 ${px(P.button / 2)};background:var(--c-blue);border-color:var(--c-blue);color:var(--on-c)}`,
     `.dg-btn:focus-visible{outline:${px(P.focus)} solid var(--c-blue);outline-offset:${px(P.focus)}}`,
     iconCss(),
-    // 進み具合は済んだ段を呼び出しの色で塗り切り、今の段を流した時間の分だけ左から塗り進め、まだの段を塗らない (#3752)。
-    // 塗りは段の帯の後ろの飾り (`::after`) を横に伸ばして描き、今の段の割合は再生の時計が `--p` に書く
-    `.dg-segs{display:flex;gap:${px(P.segmentGap)};flex:1;min-width:0}`,
-    `.dg-seg{position:relative;overflow:hidden;flex:1;min-width:${px(P.focus)};height:${px(P.segment)};border-radius:${px(P.segment / 2)};background:var(--line);cursor:pointer}`,
-    `.dg-seg::after{content:"";position:absolute;inset:0;background:var(--c-blue);transform-origin:0 50%;transform:scaleX(0);transition:transform ${P.segmentFill}s linear}`,
-    `.dg-seg[data-state="done"]::after{transform:none}`,
-    `.dg-seg[data-state="now"]::after{transform:scaleX(var(--p,1))}`,
-    "@media (prefers-reduced-motion: reduce){.dg-seg::after{transition:none}}",
     `.dg-sr{position:absolute;width:${hidden};height:${hidden};margin:-${hidden};padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}`,
-    // 積む帯は操作の段 (釦と進み具合) を図のすぐ下に置き、段を送る釦を携帯の最初の画面に収める (#3061)。
+    // 積む帯は操作の段を図のすぐ下に置き、段を送る釦を携帯の最初の画面に収める (#3061)。
     // その下の番号の右に題、その下に説明文を帯の全幅で置く。説明文を番号の右の欄に入れると行が増えて帯が高くなり、
     // 重ね窓の図の枠が低くなる (#3059)。題と説明文を包む箱を外して写しも同じ升に重ねるので、題の升は最も高い題、
     // 説明文の升は最も長い説明文の高さになる (#3049)。題を小さくし、題と説明文から操作の段までを詰めて、図の枠の高さを残す。
     // 番号と題の間は番号の`margin-inline-end`だけで空け、元の`.dg-say`の`gap`が残す列の間を0にする。列の間が残ると間が倍になって
     // 題の欄が細り、段の数を隠した頁では空の番号の列の後に間が残って題が説明文より右から始まる (#4035)
-    `@container dg-bar (width < ${px(P.wide)}){.dg-lay{gap:${px(P.progressGap)}}.dg-ctl{order:-1}.dg-tt{font-size:${px(TYPE.stepTitleStacked.size)}}` +
+    `@container dg-bar (width < ${px(P.wide)}){.dg-ctl{order:-1}.dg-tt{font-size:${px(TYPE.stepTitleStacked.size)}}` +
       `.dg-say{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:0;align-items:baseline}` +
       `.dg-txt,.dg-txt>*{display:contents}.dg-no{grid-area:1/1;margin-inline-end:${px(P.captionGap)}}.dg-tt{grid-area:1/2}.dg-tb{grid-area:2/1/3/3}}`,
     // 狭い帯 (携帯の幅) では、段を送る釦を指で押せる大きさにする (#3057、#3069)。題と説明文の字を小さくし、帯を低く保つ (#3061)
     `@container dg-bar (width < ${px(P.narrow)}){.dg-btn{min-width:${px(P.touch)};height:${px(P.touch)}}` +
       `.dg-tt{font-size:${px(TYPE.stepTitleNarrow.size)}}.dg-tb{font-size:${px(TYPE.stepBodyNarrow.size)};line-height:${P.bodyLineNarrow}}}`,
-    // 広い帯は題と説明文の右に釦、その下の行に全幅の進み具合。題と説明文を隠した頁 (見本帳の欄) では釦が左に寄る。
-    // 釦の段と、段の番号と題と説明文の塊は、互いの縦の真ん中に揃える。説明文が何行でも釦が塊の上の端に寄らない (#3752)
-    `@container dg-bar (width >= ${px(P.wide)}){.dg-lay{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:${px(P.captionGap)};row-gap:${px(P.progressGap)}}.dg-ctl{display:contents}.dg-say{align-self:center}.dg-btns{justify-self:start;align-self:center}.dg-segs{grid-column:1/-1}}`,
+    // 広い帯は題と説明文の右に釦を置き、文が何行でも釦を文の塊の縦の真ん中に揃える (#3752)
+    `@container dg-bar (width >= ${px(P.wide)}){.dg-lay{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:${px(P.captionGap)}}.dg-ctl{display:contents}.dg-say{align-self:center}.dg-play{justify-self:start;align-self:center}}`,
     // 指で触る時は、広い帯でも段を送る釦を指で押せる大きさにする (#3076)。並びは変えない
     `@media (pointer: coarse){.dg-btn{min-width:${px(P.touch)};height:${px(P.touch)}}}`,
     // 配管の図の帯は段の番号と題を出し、段の説明の文は出さない (#3450)。段の動きは図の下の矢印が見せ、説明の文は読み上げの一覧が読む。
     // 説明の文の写しも隠し、帯の高さを最も長い題で決める
     ".dg-player[data-pipe] .dg-tb{display:none}",
     // 拡大の釦と度合いの札。積む帯では操作の段の右の端に置き、釦と並ばない幅では次の行へ送る。
-    // 広い帯では段を送る釦の右に置き、帯を 1 段に保つ
+    // 広い帯でも段を送る釦の右に置き、帯を 1 段に保つ
     `.dg-zm{display:flex;align-items:center;gap:${px(P.segmentGap)};flex:none;margin-left:auto}`,
     `.dg-zl{${font(TYPE.stepNo)};min-width:${px(P.button * 1.5)};text-align:center;color:var(--mute)}`,
     `.dg-zm .dg-btn:disabled{opacity:${ZOOM.dim};cursor:default}`,
@@ -509,29 +500,14 @@ export function mountDiagram(
     toggleButton.replaceChildren(iconOf(play ? "pause" : "play"), doc.createTextNode(label));
   };
   showToggle(true);
-  const buttons = doc.createElement("div");
-  buttons.className = "dg-btns";
+  const playback = doc.createElement("div");
+  playback.className = "dg-play";
+  playback.dataset.dragon = "playback";
+  playback.setAttribute("style", `${FONT_VARS};${paletteVars(palette, rendered.theme)}`);
+  if (palette.corner === "cut") playback.dataset.corner = "cut";
   // 置いた頁の言葉と違っても、釦の名前を名前の言葉の声で読ませる
-  buttons.setAttribute("lang", lang);
-  buttons.append(restartButton, prevButton, toggleButton, nextButton);
-  // 段ごとに分けた進み具合の帯 (#3398)。済んだ段、今の段、まだの段を分けて塗り、押すとその段へ移る。
-  // 段は前と次の釦でも送れるので、帯は読み上げから隠す
-  const progress = doc.createElement("div");
-  progress.className = "dg-segs";
-  progress.dataset.dragon = "progress";
-  progress.setAttribute("aria-hidden", "true");
-  const fillProgress = (): void => {
-    progress.replaceChildren(
-      ...steps.map((_, i) => {
-        const segment = doc.createElement("span");
-        segment.className = "dg-seg";
-        segment.dataset.dragon = "segment";
-        segment.dataset.step = String(i);
-        return segment;
-      }),
-    );
-  };
-  fillProgress();
+  playback.setAttribute("lang", lang);
+  playback.append(restartButton, prevButton, toggleButton, nextButton);
 
   // 見える語り。読み上げには下の一覧を読ませるので、こちらは読み上げから隠す
   const say = doc.createElement("div");
@@ -553,7 +529,9 @@ export function mountDiagram(
   text.append(live);
   // 全部の段の題と本文の写しを今の段と同じ升に重ね、段を送っても図の枠が伸び縮みしない (#3049)
   drawRooms(doc, text, steps);
-  say.append(no, text);
+  if (options.controls) playback.append(no);
+  else say.append(no);
+  say.append(text);
   // 見える語りの 1 つずつも読み上げから隠す
   for (const shown of [no, title, body]) shown.setAttribute("aria-hidden", "true");
   // 配管の図の拡大と縮小の釦と、今の拡大の度合いの札 (#3418)
@@ -571,11 +549,11 @@ export function mountDiagram(
   zoomTools.append(zoomOutButton, zoomLevel, zoomInButton);
   const row = doc.createElement("div");
   row.className = "dg-ctl";
-  row.append(buttons, progress, ...(isPipe ? [zoomTools] : []));
+  row.append(...(options.controls ? [] : [playback]), ...(isPipe ? [zoomTools] : []));
   // 帯の幅で並べ方を替えるため、帯 (幅を測る入れ物) の中に並べる箱を 1 つ置く
   const lay = doc.createElement("div");
   lay.className = "dg-lay";
-  lay.append(say, row);
+  lay.append(say, ...(row.childElementCount > 0 ? [row] : []));
   const bar = doc.createElement("div");
   bar.className = "dg-bar";
   bar.append(lay);
@@ -606,7 +584,7 @@ export function mountDiagram(
   };
   fillList();
 
-  // 試す図は、図の枠、段の説明とゲージの帯、入力の帯の順に置く。段の説明は押した後に図で何が変わったかを書くため、
+  // 試す図は、図の枠、段の説明の帯、入力の帯の順に置く。段の説明は押した後に図で何が変わったかを書くため、
   // 入力の帯を挟まずに図のすぐ下へ置く (#3437)。足した段は `add` が今の原本に足して描き直す。
   // 試す図を描けたので、試す図の塊は届いている
   const controls = session
@@ -621,6 +599,7 @@ export function mountDiagram(
     : undefined;
   // 配管の図の段の矢印と呼び出しの結果は帯の下に置き、段を送る釦を図のすぐ下に保つ (#3418、#3450)。配管の図を描けたので、配管の図の塊は届いている
   const calls: PipeCalls | undefined = isPipe ? kindParts("pipe", lang).mountPipeCalls(doc, styles, lang) : undefined;
+  options.controls?.append(playback);
   root.append(frame, bar, ...(controls ? [controls.tools] : []), ...(calls ? [calls.element] : []), list);
   host.append(root);
 
@@ -1075,31 +1054,12 @@ export function mountDiagram(
     });
     return found;
   };
-  /**
-   * 今の段の進み具合の帯を、段の始まりから今の時刻までの割合で塗る (#3752)。
-   * 止め絵の時刻で塗り切るので、段を送って止めた図は今の段を塗り切り、流している間は止め絵へ向けて塗り進める
-   */
-  const fillNow = (): void => {
-    const span = timeline.steps[step];
-    const segment = progress.children[step] as HTMLElement | undefined;
-    if (!span || !segment) return;
-    const length = (timeline.stills[step] ?? span.end) - span.start;
-    const part = length > 0 ? Math.min(1, Math.max(0, (now() - span.start) / length)) : 1;
-    segment.style.setProperty("--p", part.toFixed(3));
-  };
   const show = (): void => {
     const current = steps[step];
     no.textContent = stepNo(step, count);
     title.textContent = current?.title ?? "";
     body.textContent = current?.body ?? "";
     showToggle(playing);
-    for (const segment of progress.children) {
-      const el = segment as HTMLElement;
-      const i = Number(el.dataset.step);
-      el.dataset.state = i < step ? "done" : i === step ? "now" : "todo";
-      if (i !== step) el.style.removeProperty("--p");
-    }
-    fillNow();
     panTo();
     if (svg && htmlKind) htmlKind.show(svg, step);
     else if (svg) controls?.mark(svg as SVGSVGElement, step);
@@ -1158,7 +1118,6 @@ export function mountDiagram(
     for (const room of text.querySelectorAll(".dg-room")) room.remove();
     drawRooms(doc, text, steps);
     fillList();
-    fillProgress();
     width = frameWidth();
     height = frameHeight();
     visible = overviewHeight();
@@ -1190,7 +1149,6 @@ export function mountDiagram(
     for (const room of text.querySelectorAll(".dg-room")) room.remove();
     drawRooms(doc, text, steps);
     fillList();
-    fillProgress();
     width = frameWidth();
     height = frameHeight();
     visible = overviewHeight();
@@ -1234,9 +1192,8 @@ export function mountDiagram(
     if (s !== step) {
       step = s;
       show();
-    } else fillNow();
-    // 今の段の塗りを書き直す間は、塗りを伸ばす動きの長さと同じにし、塗りを途切れずに伸ばす (#3752)
-  }, LOOK.player.segmentFill * 1000);
+    }
+  }, LOOK.player.clock * 1000);
   const onPrev = (): void => go(step - 1);
   const onNext = (): void => go(step + 1);
   const onToggle = (): void => (playing ? restart(now(), false) : resume());
@@ -1251,10 +1208,6 @@ export function mountDiagram(
    * 配管の図と配管の見た目の時系列図は、止めていれば段 1 の始まりへ戻す。段 1 の止め絵へ戻すと、段 1 で変わった後の値が出る (Tracelyth #131)
    */
   const onRestart = (): void => toStart(playing, fromStill ? startOf() : (timeline.stills[0] ?? 0));
-  const onProgress = (event: Event): void => {
-    const s = Number((event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-dragon=\"segment\"]")?.dataset.step);
-    if (Number.isInteger(s)) go(s);
-  };
   // 手で横に送った時も、全体の線を見ている所に付ける
   const onPan = (): void => follow();
   // 段の番号を押すとその段へ移る。試す図のブロックの中のチップを押すと、書き換える欄を出す
@@ -1319,7 +1272,6 @@ export function mountDiagram(
   nextButton.addEventListener("click", onNext);
   toggleButton.addEventListener("click", onToggle);
   restartButton.addEventListener("click", onRestart);
-  progress.addEventListener("click", onProgress);
   frame.addEventListener("click", onFigure);
   frame.addEventListener("scroll", onPan);
   // 札で見せる図 (#3877) は、Tab で選んだ印の付いた箱を Enter か空白で開き、Escape で閉じる
@@ -1434,7 +1386,6 @@ export function mountDiagram(
       nextButton.removeEventListener("click", onNext);
       toggleButton.removeEventListener("click", onToggle);
       restartButton.removeEventListener("click", onRestart);
-      progress.removeEventListener("click", onProgress);
       frame.removeEventListener("click", onFigure);
       frame.removeEventListener("scroll", onPan);
       frame.removeEventListener("keydown", onFollowKey);
@@ -1443,6 +1394,7 @@ export function mountDiagram(
       stopStills?.();
       notes?.destroy();
       unbindZoom?.();
+      playback.remove();
       root.remove();
     },
   };
