@@ -492,10 +492,10 @@ const documentOf = (path: string): Document => new JSDOM(readFileSync(path, "utf
 const squash = (text: string | null | undefined): string => (text ?? "").replace(/\s+/gu, " ").trim();
 
 /** 見本のmdを書き出して文書にする。書き出せない時は判定の文で落とし、undefined を返す */
-async function exportedGuide(md = writeGuide()): Promise<Document | undefined> {
+async function exportedGuide(md = writeGuide(), lang?: "ja" | "en"): Promise<Document | undefined> {
   const exportPage = await exportPageTool();
   if (!exportPage) return undefined;
-  const path = expectWritten(await exportPage(md));
+  const path = expectWritten(await exportPage(md, lang ? { lang } : undefined));
   return path === "" ? undefined : documentOf(path);
 }
 
@@ -2225,6 +2225,8 @@ const headState = (page: Page) =>
     const curBox = current?.getBoundingClientRect();
     const openRow = [...document.querySelectorAll<HTMLElement>("nav.pg-menu a.pg-menu-q")].find((a) => vis(a) && (a.hasAttribute("data-open") || a.getAttribute("aria-current") === "true")) ?? null;
     const open = openRow ? getComputedStyle(openRow) : null;
+    const overviewRow = [...document.querySelectorAll<HTMLElement>("nav.pg-menu a.pg-menu-map")].find(vis) ?? null;
+    const overview = overviewRow ? getComputedStyle(overviewRow) : null;
     const top = document.querySelector<HTMLElement>(".pg-top");
     const col = top && vis(top) ? top.getBoundingClientRect() : undefined;
     const topicTitle = [...document.querySelectorAll<HTMLElement>("h2.pg-topic-title")].find(vis) ?? null;
@@ -2246,8 +2248,14 @@ const headState = (page: Page) =>
       open: open
         ? { text: sq(openRow?.textContent), background: open.backgroundColor, color: open.color, weight: Number(open.fontWeight), shadow: open.boxShadow, line: `${open.borderLeftWidth} ${open.borderLeftStyle}` }
         : null,
+      overview: overview ? { text: sq(overviewRow?.textContent), background: overview.backgroundColor, weight: Number(overview.fontWeight), open: overviewRow?.hasAttribute("data-open") ?? false } : null,
       sections: [...document.querySelectorAll(".pg-sec")].filter(vis).map((s) => s.id),
       map: [...document.querySelectorAll(".pg-topic-head")].some(vis),
+      bare: document.querySelector(".pg-split")?.hasAttribute("data-bare") ?? false,
+      visibleGroups: [...document.querySelectorAll(".pg-menu-group[data-topic]")].filter(vis).length,
+      searchRows: [...document.querySelectorAll(".pg-sx-r")].filter(vis).map((a) => sq(a.textContent)),
+      searchEmpty: vis(document.querySelector(".pg-sx-none")),
+      quizRows: [...document.querySelectorAll<HTMLElement>("nav.pg-menu [data-quiz]")].map((a) => ({ tag: a.tagName.toLowerCase(), classes: [...a.classList] })),
       h1: vis(document.querySelector(".pg-top h1")),
       column: col ? { left: Math.round(col.left), right: Math.round(col.right) } : null,
       width: document.documentElement.clientWidth,
@@ -2410,6 +2418,68 @@ const HEADED = await atLoad("ヘッダーに章のタブを置いた説明の頁
     },
     { width: 1200, height: 700 },
     writeDocsGuide,
+  ),
+);
+
+/** 左の目次の概要の行を押した時の章の地図、開いた印、検索、目次を持たない頁、携帯の目次を1回の頁で読む (#4117) */
+const MENU_OVERVIEW = await atLoad("左の目次の概要の行を押し、検索と目次を持たない頁を読み、幅390pxで概要の行を選ぶ", () =>
+  openGuide(
+    async (page) => {
+      const step = inOrder();
+      const mapped = await step("1つ目の問いの頁から左の目次の概要を押し、章の地図を開いてから問いへ戻る", async () => {
+        await openPlace(page, "何を止めるのか");
+        const question = await readUntil(() => headState(page), (shown) => shown.sections.join() === "何を止めるのか", WAIT);
+        const mapRow = page.locator("nav.pg-menu a.pg-menu-map:visible").first();
+        const clicked = (await mapRow.count()) > 0;
+        if (!clicked) {
+          const state = await headState(page);
+          return { question, clicked, map: state, questionAgain: state };
+        }
+        await mapRow.click({ timeout: WAIT });
+        // ポインタを外し、開いた印だけの地の色を読む。
+        await page.mouse.move(900, 600);
+        const map = await readUntil(() => headState(page), (shown) => shown.hash === "#止める仕組み" && shown.map, WAIT);
+        const questionRow = page.locator("nav.pg-menu a.pg-menu-q:visible", { hasText: "何を止める" }).first();
+        await questionRow.click({ timeout: WAIT });
+        // ポインタを外し、開いた印だけの地の色を読む。
+        await page.mouse.move(900, 600);
+        const questionAgain = await readUntil(() => headState(page), (shown) => shown.sections.join() === "何を止めるのか", WAIT);
+        return { question, clicked, map, questionAgain };
+      });
+      const bare = await step("用語の章と全体像の頁を開き、左の目次を持たない印と見える章の並びを読む", async () => {
+        const tabs = page.locator("header.pg-head nav.pg-head-tabs a");
+        await tabs.filter({ hasText: "用語" }).first().click({ timeout: WAIT });
+        const glossary = await readUntil(() => headState(page), (shown) => shown.current === "用語" && shown.bare, WAIT);
+        await tabs.first().click({ timeout: WAIT });
+        const whole = await readUntil(() => headState(page), (shown) => shown.current === "全体像" && shown.bare, WAIT);
+        return { glossary, whole };
+      });
+      const search = await step("検索の欄に概要と打ち、問いの当たりと確かめる問いの印を持つ目次の行を読む", async () => {
+        await openPlace(page, "何を止めるのか");
+        await readUntil(() => headState(page), (shown) => shown.sections.join() === "何を止めるのか", WAIT);
+        const input = page.locator(".pg-head .pg-sx input");
+        await input.fill("概要", { timeout: WAIT });
+        const found = await readUntil(() => headState(page), (shown) => shown.searchEmpty || shown.searchRows.length > 0, WAIT);
+        await input.fill("", { timeout: WAIT });
+        return found;
+      });
+      const phone = await step("幅390pxで問いの頁から目次を開き、概要の行を押して章の地図を開く", async () => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await reopen(page, "何を止めるのか");
+        const folded = await readUntil(() => headState(page), (shown) => shown.sections.join() === "何を止めるのか", WAIT);
+        const toggle = page.locator(".pg-menu-toggle:visible").first();
+        if ((await toggle.count()) === 0) return { folded, opened: undefined, picked: undefined };
+        await toggle.click({ timeout: WAIT });
+        const opened = await readUntil(() => headState(page), (shown) => shown.toggle === "true", WAIT);
+        const mapRow = page.locator("nav.pg-menu a.pg-menu-map:visible").first();
+        if ((await mapRow.count()) === 0) return { folded, opened, picked: undefined };
+        await mapRow.click({ timeout: WAIT });
+        const picked = await readUntil(() => headState(page), (shown) => shown.toggle === "false" && shown.hash === "#止める仕組み" && shown.map, WAIT);
+        return { folded, opened, picked };
+      });
+      return { mapped, bare, search, phone };
+    },
+    { width: 1200, height: 700 },
   ),
 );
 
@@ -2631,6 +2701,99 @@ describe("ヘッダーの章のタブ (#4024)", () => {
     const printed = seen.printed.get();
     expect(printed.head, "印刷の形の頁のヘッダー").not.toBeNull();
     expect(printed.head?.shown, "印刷の形で紙に出るヘッダー").toBe(false);
+  });
+});
+
+/** 左の目次から章の地図へ戻る概要の行 (#4117) */
+describe("左の目次の概要の行 (#4117)", () => {
+  it("guide-menu-overview-row-tops-each-chapter", async () => {
+    const doc = await exportedGuide(writeDocsGuide());
+    if (!doc) return;
+    const groups = [...doc.querySelectorAll<HTMLElement>(".pg-menu-group[data-topic]")];
+    const rows = groups.map((group) => {
+      const first = group.querySelector("ol.pg-menu-qs > li:first-child a");
+      return { topic: group.dataset.topic ?? "", map: first?.classList.contains("pg-menu-map") ?? false, text: squash(first?.textContent), href: decodeURIComponent(first?.getAttribute("href") ?? "") };
+    });
+    expect(rows, "問いを持つ章ごとの左の目次の最初の行と章の地図への行き先").toEqual(
+      groups.map((group) => ({ topic: group.dataset.topic ?? "", map: true, text: "概要", href: `#${group.dataset.topic ?? ""}` })),
+    );
+  });
+
+  it("guide-menu-overview-opens-chapter-map", () => {
+    const seen = MENU_OVERVIEW.get();
+    if (!seen) return;
+    const mapped = seen.mapped.get();
+    expect(mapped.clicked, "問いの頁の左の目次に押せる概要の行が無い").toBe(true);
+    expect(
+      { hash: mapped.map.hash, map: mapped.map.map, sections: mapped.map.sections, current: mapped.map.current },
+      "左の目次の概要を押した後のURLの#の後ろと見えている章の地図と問いの節と印の付いたタブ",
+    ).toEqual({ hash: "#止める仕組み", map: true, sections: [], current: "止める仕組み" });
+  });
+
+  it("guide-menu-overview-marks-open-map", () => {
+    const seen = MENU_OVERVIEW.get();
+    if (!seen) return;
+    const mapped = seen.mapped.get();
+    expect(mapped.map.overview, "章の地図の頁を開いた時に印の付いた概要の行が無い").not.toBeNull();
+    expect(mapped.map.overview?.weight ?? 0, "章の地図の頁で開いている概要の行の字の太さ").toBeGreaterThanOrEqual(700);
+    expect(mapped.map.overview?.background, "章の地図の頁で開いている概要の行の地の色").toBe(mapped.question.open?.background);
+    expect(mapped.map.overview?.background, "章の地図の頁で開いている概要の行に地の色が無い").not.toBe("rgba(0, 0, 0, 0)");
+    expect(mapped.questionAgain.overview?.weight ?? 700, "問いの頁を開いた後も概要の行の字が太い").toBeLessThan(700);
+    expect(mapped.questionAgain.overview?.background, "問いの頁を開いた後に概要の行の地が透明に戻らない").toBe("rgba(0, 0, 0, 0)");
+  });
+
+  it("guide-menu-overview-english-name", async () => {
+    const doc = await exportedGuide(writeDocsGuide(), "en");
+    if (!doc) return;
+    const groups = [...doc.querySelectorAll(".pg-menu-group[data-topic]")];
+    expect(
+      groups.map((group) => squash(group.querySelector("ol.pg-menu-qs > li:first-child a.pg-menu-map")?.textContent)),
+      "英語の頁の問いを持つ章ごとの左の目次の最初の概要の行",
+    ).toEqual(groups.map(() => "Overview"));
+  });
+
+  it("guide-phone-menu-overview-closes-on-pick", () => {
+    const seen = MENU_OVERVIEW.get();
+    if (!seen) return;
+    const { folded, opened, picked } = seen.phone.get();
+    expect(folded.toggle, "幅390pxで問いの頁を開いた時の目次の釦の開いた印").toBe("false");
+    expect(opened?.toggle, "幅390pxで目次の釦を押した後の開いた印").toBe("true");
+    expect(
+      { toggle: picked?.toggle, hash: picked?.hash, map: picked?.map, sections: picked?.sections },
+      "幅390pxで目次の概要を選んだ後の、目次の釦の開いた印とURLの#の後ろと見えている章の地図と問いの節",
+    ).toEqual({ toggle: "false", hash: "#止める仕組み", map: true, sections: [] });
+  });
+
+  it("guide-menu-overview-skips-bare-chapters", () => {
+    const seen = MENU_OVERVIEW.get();
+    if (!seen) return;
+    const { glossary, whole } = seen.bare.get();
+    expect(
+      { glossary: { bare: glossary.bare, visibleGroups: glossary.visibleGroups }, whole: { bare: whole.bare, visibleGroups: whole.visibleGroups } },
+      "用語の章と全体像の頁の、左の目次を持たない印と見える章の並びの数",
+    ).toEqual({ glossary: { bare: true, visibleGroups: 0 }, whole: { bare: true, visibleGroups: 0 } });
+  });
+
+  it("guide-menu-overview-not-counted-as-question", () => {
+    const seen = MENU_OVERVIEW.get();
+    if (!seen) return;
+    const search = seen.search.get();
+    expect(search.searchRows, "検索の欄に概要と打った時に問いとして出た当たり").toEqual([]);
+    expect(search.quizRows.length, "左の目次で確かめる問いの印を持つ行の数").toBeGreaterThan(0);
+    expect(search.quizRows.filter((row) => row.tag !== "a" || !row.classes.includes("pg-menu-q")), "左の目次でa.pg-menu-qではないのに確かめる問いの印を持つ行").toEqual([]);
+  });
+
+  it("guide-single-chapter-menu-has-no-overview-row", async () => {
+    const doc = await exportedGuide(writeStackGuide());
+    if (!doc) return;
+    expect(
+      {
+        maps: doc.querySelectorAll("nav.pg-menu a.pg-menu-map").length,
+        overviewRows: [...doc.querySelectorAll("nav.pg-menu a")].filter((a) => squash(a.textContent) === "概要").length,
+        questions: menuOf(doc).flatMap((group) => group.questions.map((q) => q.name)),
+      },
+      "章が1つの頁の左の目次の概要の行と問いの並び",
+    ).toEqual({ maps: 0, overviewRows: 0, questions: ["止める場所", MENU_QUESTIONS[1], "記録の読み手", MENU_QUESTIONS[3], "送り直し"] });
   });
 });
 

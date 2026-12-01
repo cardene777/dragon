@@ -328,8 +328,8 @@ body{font-size:16px}
 .pg-menu-over[aria-current="true"]{background:color-mix(in srgb,var(--pg-ink) 7%,transparent);color:var(--pg-ink)}
 .pg-menu-topic{display:block;padding:3px 12px;font-size:15px;font-weight:700;color:var(--pg-ink);text-decoration:none}
 .pg-menu-topic[aria-current="true"]{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
-.pg-menu-q{display:block;padding:7px 12px;border-radius:4px;color:var(--pg-ink2);text-decoration:none}
-.pg-menu-q[aria-current="true"],.pg-menu-q[data-open]{background:color-mix(in srgb,var(--pg-ink) 7%,transparent);color:var(--pg-ink);font-weight:700}
+.pg-menu-map,.pg-menu-q{display:block;padding:7px 12px;border-radius:4px;color:var(--pg-ink2);text-decoration:none}
+.pg-menu-map[data-open],.pg-menu-q[aria-current="true"],.pg-menu-q[data-open]{background:color-mix(in srgb,var(--pg-ink) 7%,transparent);color:var(--pg-ink);font-weight:700}
 .pg-menu-group .pg-menu-figs{margin:2px 0 6px;padding:0}
 .pg-menu-fig,.pg-menu-head{display:block;padding:5px 12px 5px 28px;border-radius:4px;font-size:15px;line-height:1.5;color:var(--pg-ink2);text-decoration:none}
 .pg-menu-fig[aria-current="true"],.pg-menu-head[aria-current="true"]{color:var(--pg-ink);font-weight:700}
@@ -342,7 +342,7 @@ body{font-size:16px}
 .pg-menu-fold svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
 .pg-menu-fold[aria-expanded="true"] svg{transform:rotate(90deg)}
 @media (prefers-reduced-motion:reduce){.pg-menu-fold svg{transition:none}}
-.pg-menu-over:hover,.pg-menu-q:hover,.pg-menu-fig:hover,.pg-menu-head:hover{background:color-mix(in srgb,var(--pg-ink) 5%,transparent);color:var(--pg-ink)}
+.pg-menu-over:hover,.pg-menu-map:hover,.pg-menu-q:hover,.pg-menu-fig:hover,.pg-menu-head:hover{background:color-mix(in srgb,var(--pg-ink) 5%,transparent);color:var(--pg-ink)}
 .pg-menu a:focus-visible,.pg-menu-toggle:focus-visible,.pg-menu-fold:focus-visible,.pg-theme:focus-visible,.pg-route a:focus-visible,.pg-term:focus-visible,.pg-q-btn:focus-visible,.pg-tc-x:focus-visible{outline:2px solid var(--pg-t-blue);outline-offset:2px}
 .pg-main{min-width:0;padding:14px 0 0}
 .pg-topic{margin:0 0 36px;scroll-margin-top:12px}
@@ -538,6 +538,7 @@ const STYLE_LANG = `
  * `S`は見張りの設定 (`{signal}`) で、2つの言葉を持つ頁 (#3899) は言葉を替えるたびに前の見張りを外して回し直す。回し直す時は、前の回が目次に付けた印と開いた札と探す一覧を外してから始める。
  * 確かめる問いが`data-key`を持つ時は、それを覚える名前にする。
  * 左の目次の矢印 (`pg-menu-fold`、#4086) を押すと、頁を移らずにその頁の見出しか図の題の並びを開け閉めする。頁を開くと、開いた頁の矢印を開き、ほかの矢印を閉じる。
+ * 左の目次の概要の行 (`pg-menu-map`、#4117) を押すと章の地図の頁を開き、その頁を開いている間は`data-open`を付ける。
  * 明暗の切り替え (`pg-theme`、#4086) を押すと、根の`data-theme`をライトとダークで替え、選んだ明暗を端末の頁の記録に残し、釦の名前を替える先の名前にする。
  * 印刷の前か印刷の形に切り替わった時は根をライトにし、印刷の後か画面の形に戻った時に選んでいた明暗へ戻す
  */
@@ -564,6 +565,7 @@ const off=(el,on)=>{if(on)el.setAttribute("data-off","");else el.removeAttribute
 const idOf=(a)=>decode(a.getAttribute("href").slice(1));
 const groups=menu&&wrap?[...menu.querySelectorAll(".pg-menu-group[data-topic]")]:[];
 const pages=menu&&wrap?[...menu.querySelectorAll(".pg-menu-q")]:[];
+const maps=menu&&wrap?[...menu.querySelectorAll(".pg-menu-map")]:[];
 const topicOf=(el)=>!el||!main||!main.contains(el)?null:el.closest(".pg-topic");
 const sx=document.querySelector(".pg-sx");
 const sxIn=sx?sx.querySelector("input"):null;
@@ -576,6 +578,7 @@ const showTab=()=>{const now=tabs.find((a)=>a.getAttribute("aria-current")==="tr
 const show=(topic,sec)=>{for(const h of heads)off(h,!!topic);off(main,!topic);for(const t of main.querySelectorAll(":scope>.pg-topic"))off(t,t!==topic);
 if(topic){const name=topic.querySelector(":scope>.pg-topic-title");if(name)off(name,!!sec);const map=topic.querySelector(":scope>.pg-topic-head");if(map)off(map,!!sec);for(const s of topic.querySelectorAll(":scope>.pg-sec"))off(s,s!==sec)}
 for(const g of groups)g.hidden=!topic||g.dataset.topic!==topic.id;wrap.toggleAttribute("data-bare",!groups.some((g)=>!g.hidden));
+for(const a of maps)a.toggleAttribute("data-open",!!topic&&!sec&&idOf(a)===topic.id);
 for(const a of pages){const on=!!sec&&idOf(a)===sec.id;a.toggleAttribute("data-open",on);const list=a.nextElementSibling;if(list)list.hidden=!on;const f=a.previousElementSibling;if(f&&f.matches(".pg-menu-fold"))f.setAttribute("aria-expanded",String(on))}
 const at=topic?topic.id:tabs[0]?idOf(tabs[0]):"";for(const a of tabs){if(idOf(a)===at)a.setAttribute("aria-current","true");else a.removeAttribute("aria-current")}showTab()};
 const spy=()=>{const line=(phone.matches&&toggle&&!wrap?toggle.offsetHeight+16:0)+(head?head.offsetHeight:0)+(wrap?120:80);const shown=links.map((a,i)=>[a,targets[i]]).filter(([,t])=>t&&!(wrap&&t.closest("[data-off]")));let now=shown.length>0?shown[0][0]:null;for(const [a,t] of shown)if(t.getBoundingClientRect().top<=line)now=a;
@@ -1005,6 +1008,7 @@ function topicHtml(topic: RenderedTopic, lang: PageLang, paging?: TopicPaging): 
  * 問いの下にその頁の`####`の見出しを、見出しを持たない問いはその問いの図の題を並べる (#3998、#4010)。並びは開いている話題と開いた問いの下だけを出す。
  * 2つの言葉を持つ頁 (`langs`、#3899) で頁に分けない時は、頭の探す欄の右に言葉を替える釦を並べる。頁に分けない時は頭の右の端に明暗の切り替えを置く (#4086)。
  * 頁に分けた頁の問いの行は、見出しか図の題を並べる行の左に開閉の矢印を置き、並べない行は矢印の幅だけ空ける (#4086)
+ * 頁に分けた頁では、問いを持つ話題の問いの並びの先頭に、章の地図の頁へ戻る概要の行を置く (#4117)。
  */
 function menuHtml(page: RenderedPage, guide: RenderedGuide, split: boolean, langs: boolean): string {
   const words = WORDS[page.lang];
@@ -1022,7 +1026,10 @@ function menuHtml(page: RenderedPage, guide: RenderedGuide, split: boolean, lang
           return rows.length === 0 ? `<li><span class="pg-menu-gap"></span>${link}</li>` : `<li>${foldHtml(page.lang, name)}${link}<ol class="pg-menu-figs" hidden>${rows.join("")}</ol></li>`;
         })
         .join("");
-      if (split) return questions ? `<div class="pg-menu-group" data-topic="${escapeHtml(topic.id)}" hidden><ol class="pg-menu-qs">${questions}</ol></div>` : "";
+      if (split) {
+        const map = `<li><span class="pg-menu-gap"></span><a class="pg-menu-map" href="#${escapeHtml(topic.id)}">${escapeHtml(words.overview)}</a></li>`;
+        return questions ? `<div class="pg-menu-group" data-topic="${escapeHtml(topic.id)}" hidden><ol class="pg-menu-qs">${map}${questions}</ol></div>` : "";
+      }
       const name = `<a class="pg-menu-topic" href="#${escapeHtml(topic.id)}"${questions ? "" : " data-spy"}>${withoutLinks(topic.name)}</a>`;
       return `<div class="pg-menu-group">${name}${questions ? `<ol>${questions}</ol>` : ""}</div>`;
     })
