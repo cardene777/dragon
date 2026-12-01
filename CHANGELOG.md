@@ -17,7 +17,6 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 - GIF exports now keep the requested frame rate when it does not divide the source frame rate evenly (#4144)
 - `validateDiagram` now refuses source diagrams with a format version newer than the tool before checking their shape (#4135)
 - Seven light-theme text colors now keep at least 4.8:1 contrast, judge verdict labels and failed values use text colors, and still judge tables follow the system dark color scheme (#4140)
-||||||| e141fbc07
 
 ## [0.95.0] - 2026-12-01
 

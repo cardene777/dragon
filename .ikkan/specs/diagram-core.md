@@ -482,4 +482,3 @@
 | 5つの色味の明るい側と暗い側の全てで、試す図と判定の表の見本を描いた頁を`axe-core`の規則`color-contrast`で調べると、違反が0件 | `pnpm exec vitest run packages/dragon/test/palette-contrast-browser.test.ts --reporter=verbose` check `axe-color-contrast-try-and-judge` passes | #4140 |
 | 色を直した後も、全ての色味の明暗それぞれで、色覚の型を模した2色の差と通常の見え方の差が今の下限を満たす | `pnpm exec vitest run packages/dragon/test/look.test.ts --reporter=verbose` check `palettes-keep-cvd-separation` passes | #4140 |
 | 描き方のfileは色と字の大きさを直に書かず、値の表から読む | `pnpm exec vitest run packages/dragon/test/look.test.ts --reporter=verbose` check `renderers-read-values-from-one-table` passes | #4140 |
-||||||| e141fbc07
