@@ -715,6 +715,18 @@
   margin-right: auto;
 }
 
+/* 狭い帯では再生を 1 行にし、色味と倍率を左端に揃える (#4121) */
+@container (max-width: 600px) {
+  .catalog-bar [data-dragon-header] .dg-header-settings {
+    justify-content: flex-start;
+  }
+
+  .catalog-playback {
+    flex-basis: 100%;
+    margin-right: 0;
+  }
+}
+
 .catalog-bar .pg-icon {
   width: 15px;
   height: 15px;
