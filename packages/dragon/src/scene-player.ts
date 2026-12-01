@@ -185,6 +185,7 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
   const lay = doc.createElement("div");
   lay.className = "dg-lay";
   lay.append(say, ...(row.childElementCount > 0 ? [row] : []));
+  if (options.controls) lay.dataset.controlsOutside = "";
   const bar = doc.createElement("div");
   bar.className = "dg-bar";
   bar.append(lay);

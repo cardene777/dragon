@@ -250,7 +250,7 @@ function playerCss(): string {
     `@container dg-bar (width < ${px(P.narrow)}){.dg-btn{min-width:${px(P.touch)};height:${px(P.touch)}}` +
       `.dg-tt{font-size:${px(TYPE.stepTitleNarrow.size)}}.dg-tb{font-size:${px(TYPE.stepBodyNarrow.size)};line-height:${P.bodyLineNarrow}}}`,
     // 広い帯は題と説明文の右に釦を置き、文が何行でも釦を文の塊の縦の真ん中に揃える (#3752)
-    `@container dg-bar (width >= ${px(P.wide)}){.dg-lay{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:${px(P.captionGap)}}.dg-ctl{display:contents}.dg-say{align-self:center}.dg-play{justify-self:start;align-self:center}}`,
+    `@container dg-bar (width >= ${px(P.wide)}){.dg-lay{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:${px(P.captionGap)}}.dg-lay[data-controls-outside]{grid-template-columns:minmax(0,1fr);column-gap:0}.dg-ctl{display:contents}.dg-say{align-self:center}.dg-play{justify-self:start;align-self:center}}`,
     // 指で触る時は、広い帯でも段を送る釦を指で押せる大きさにする (#3076)。並びは変えない
     `@media (pointer: coarse){.dg-btn{min-width:${px(P.touch)};height:${px(P.touch)}}}`,
     // 配管の図の帯は段の番号と題を出し、段の説明の文は出さない (#3450)。段の動きは図の下の矢印が見せ、説明の文は読み上げの一覧が読む。
@@ -262,7 +262,7 @@ function playerCss(): string {
     `.dg-zl{${font(TYPE.stepNo)};min-width:${px(P.button * 1.5)};text-align:center;color:var(--mute)}`,
     `.dg-zm .dg-btn:disabled{opacity:${ZOOM.dim};cursor:default}`,
     ".dg-player[data-pipe] .dg-ctl{flex-wrap:wrap}",
-    `@container dg-bar (width >= ${px(P.wide)}){.dg-player[data-pipe] .dg-lay{grid-template-columns:minmax(0,1fr) auto auto}.dg-zm{grid-area:1/3;align-self:center}}`,
+    `@container dg-bar (width >= ${px(P.wide)}){.dg-player[data-pipe] .dg-lay{grid-template-columns:minmax(0,1fr) auto auto}.dg-player[data-pipe] .dg-lay[data-controls-outside]{grid-template-columns:minmax(0,1fr) auto;column-gap:${px(P.captionGap)}}.dg-zm{grid-area:1/3;align-self:center}.dg-lay[data-controls-outside] .dg-zm{grid-area:1/2}}`,
     `.dg-spot{fill:none;stroke:var(--t-amber);stroke-width:${px(LOOK.stroke.mark)};stroke-dasharray:${LOOK.mark.dash} ${LOOK.mark.gap};pointer-events:none}`,
     // 箱の説明の札 (#3877)。札は図の枠の中の層に置き、箱の下が枠の外へはみ出しても切らない。層は押す動きを図へ通し、札だけが受ける
     ".dg-player[data-notes] .dg-frame{position:relative;overflow:visible}",
@@ -554,6 +554,7 @@ export function mountDiagram(
   const lay = doc.createElement("div");
   lay.className = "dg-lay";
   lay.append(say, ...(row.childElementCount > 0 ? [row] : []));
+  if (options.controls) lay.dataset.controlsOutside = "";
   const bar = doc.createElement("div");
   bar.className = "dg-bar";
   bar.append(lay);

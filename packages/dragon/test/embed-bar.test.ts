@@ -1379,7 +1379,7 @@ describe("携帯の幅の帯 (#3788)", () => {
       // 頁の幅360pxでは、帯の1行目の5つのボタンが字を見せない36px角のアイコンになり、題の下に1段で並ぶ
       const seen = frameResult(NARROW_HEADER.get())[`360-${name}`]!;
       expect(seen.controls.map((c) => c.action)).toEqual(FIVE);
-      expect(seen.row.bottom - seen.row.top, `頁の幅360pxの${name}の帯の1行目の高さ`).toBeLessThanOrEqual(100);
+      expect(seen.height - (seen.settings.bottom - seen.settings.top), `頁の幅360pxの${name}の帯の1行目の高さ`).toBeLessThanOrEqual(100);
       expect([seen.settingsShown, seen.playback], `頁の幅360pxの${name}の帯の2行目の再生の操作`).toEqual([true, 1]);
       expect(seen.settings.left >= seen.frame.left - 0.5 && seen.settings.right <= seen.frame.right + 0.5, `頁の幅360pxの${name}の帯の2行目が頁の幅を超えた`).toBe(true);
       for (const c of seen.controls) {
@@ -1410,7 +1410,7 @@ describe("携帯の幅の帯 (#3788)", () => {
     it("frame-header-keeps-wide-page", () => {
       // 頁の幅1000pxの帯の1行目は今と同じく高さ49pxで、5つのボタンが字とアイコンを見せて1段に並ぶ
       const seen = frameResult(NARROW_HEADER.get())[`1000-${name}`]!;
-      expect(seen.row.bottom - seen.row.top, `頁の幅1000pxの${name}の帯の1行目の高さ`).toBeCloseTo(49, 0);
+      expect(seen.height - (seen.settings.bottom - seen.settings.top), `頁の幅1000pxの${name}の帯の1行目の高さ`).toBeCloseTo(49, 0);
       expect([seen.settingsShown, seen.playback], `頁の幅1000pxの${name}の帯の2行目の再生の操作`).toEqual([true, 1]);
       expect(seen.settings.left >= seen.frame.left - 0.5 && seen.settings.right <= seen.frame.right + 0.5, `頁の幅1000pxの${name}の帯の2行目が頁の幅を超えた`).toBe(true);
       expect(seen.controls.map((c) => [c.action, c.shown])).toEqual([
