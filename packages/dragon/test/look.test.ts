@@ -22,6 +22,40 @@ import "../src/kind-use/sequence";
 
 const PACKAGE = fileURLToPath(new URL("../", import.meta.url));
 const SLOTS = ["c-blue", "c-amber", "c-green", "c-violet", "c-rose"];
+const TEXT_COLORS = [
+  "ink",
+  "ink2",
+  "mute",
+  "t-blue",
+  "t-amber",
+  "t-green",
+  "t-violet",
+  "t-rose",
+  "t-slate",
+  "coint",
+  "carry",
+];
+const GROUNDS = ["page", "bg", "surf", "sunk"];
+
+/** WCAG 2 の相対輝度。色味の字と地は不透明な 6 桁の sRGB の値だけを持つ。 */
+function relativeLuminance(color: string): number {
+  const match = /^#([0-9a-f]{6})$/iu.exec(color);
+  if (match === null) throw new Error(`6桁の不透明な色でない: ${color}`);
+  const channels = [0, 2, 4].map(
+    (offset) => Number.parseInt(match[1]?.slice(offset, offset + 2) ?? "", 16) / 255,
+  );
+  const linear = channels.map((channel) =>
+    channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4,
+  );
+  return 0.2126 * (linear[0] ?? 0) + 0.7152 * (linear[1] ?? 0) + 0.0722 * (linear[2] ?? 0);
+}
+
+function contrast(first: string, second: string): number {
+  const [lighter, darker] = [relativeLuminance(first), relativeLuminance(second)].sort(
+    (a, b) => b - a,
+  );
+  return ((lighter ?? 0) + 0.05) / ((darker ?? 0) + 0.05);
+}
 
 describe("色味", () => {
   it("palette-defaults-to-paper", () => {
@@ -54,6 +88,29 @@ describe("色味", () => {
         }
       }
     }
+  });
+
+  it("palettes-text-contrast-at-least-4-5", () => {
+    const failures: string[] = [];
+    for (const palette of Object.values(draw("PALETTES"))) {
+      for (const theme of ["light", "dark"] as const) {
+        const colors = palette[theme];
+        for (const textName of TEXT_COLORS) {
+          const text = colors[textName];
+          if (text === undefined) continue;
+          for (const groundName of GROUNDS) {
+            const ground = colors[groundName];
+            if (ground === undefined) continue;
+            const ratio = contrast(text, ground);
+            if (ratio < 4.5)
+              failures.push(
+                `${palette.id} ${theme} ${textName} ${text} / ${groundName} ${ground}: ${ratio.toFixed(2)}`,
+              );
+          }
+        }
+      }
+    }
+    expect(failures, `4.5に届かない字と地の組\n${failures.join("\n")}`).toEqual([]);
   });
 
   // 紙と墨の青の役は、見本で選んだ深い青緑を、緑の区画と見分けられる暗さへ寄せた値にする (#4057)
