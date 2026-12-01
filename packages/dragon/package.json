@@ -172,6 +172,7 @@
   "devDependencies": {
     "@tabler/icons": "3.49.0",
     "ajv": "^8.18.0",
+    "axe-core": "4.14.1",
     "fontverter": "^2.0.0",
     "harfbuzzjs": "^1.6.3",
     "playwright-core": "1.61.1",
