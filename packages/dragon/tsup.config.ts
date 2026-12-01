@@ -59,26 +59,6 @@ const CAPTURE_BESIDE = {
   },
 };
 /**
- * 軽い入口が出すHTMLの形の変換 (#4109) を、入口のfileに束ねず隣の `html-form.js` (CommonJSは `html-form.cjs`) に置く。
- * 見本帳を束ねる道具は1つのfileを1つの塊に入れるので、入口に束ねると変換を使わない最初の頁まで変換を読み、最初に読む量の上限を超える。
- * 隣のfileにすると、変換を使う図の頁と使い方の頁の後から読む塊にだけ入る。tsupはCommonJSのbuildにもesbuildの `format` を
- * `esm` で渡すので、書き出すfileの拡張子で見分ける
- */
-const HTML_FORM_BESIDE = {
-  name: "dragon-html-form-beside",
-  setup(build: {
-    initialOptions: { format?: string; outExtension?: Record<string, string> };
-    onResolve(options: { filter: RegExp }, resolve: (args: { importer: string }) => { path: string; external: boolean } | undefined): void;
-  }) {
-    build.onResolve({ filter: /^\.\/html-form\/convert$/ }, (args) => {
-      if (!args.importer.endsWith("/src/light.ts")) return;
-      const format = build.initialOptions.outExtension?.[".js"] === ".cjs" ? "cjs" : build.initialOptions.format;
-      if (format === "esm") return { path: "./html-form.js", external: true };
-      if (format === "cjs") return { path: "./html-form.cjs", external: true };
-    });
-  },
-};
-/**
  * `dragon embed` が頁に埋める script に、絵柄集の表 (`src/blocks/icon/sets-all.ts`、約 1.1MB) を束ねない (#3493、#3792)。
  * 埋めた頁は、図が使う絵柄だけを頁に収めて登録する (`page-icons.ts`)。帯の HTML の書き出しが頁を組む処理 (`export/page.ts`) は、
  * 描く部品の入口 (`render/svg.ts`) を通って表を読む行を持つので、埋める script を束ねる時だけ、その行が読む file を空の module に替える
@@ -129,15 +109,14 @@ export default defineConfig([
   {
     // 軽い入口 (#3248)。種類の部品を種類ごとの塊に分ける。塊と入口が同じ登録簿を読むよう、共有の部品も塊にする。
     // 塊の名前は版ごとに替わるので、前の build の塊が残らないよう自分の置き場だけを消す
-    entry: { index: "src/light.ts", "html-form": "src/html-form/convert.ts" },
+    entry: { index: "src/light.ts" },
     format: ["esm", "cjs"],
-    dts: { resolve: true, entry: { index: "src/light.ts" }, compilerOptions: { composite: false } },
+    dts: { resolve: true, compilerOptions: { composite: false } },
     splitting: true,
     sourcemap: true,
     clean: true,
     shims: true,
     define: SHARED_BLOCKS,
-    esbuildPlugins: [HTML_FORM_BESIDE],
     outDir: "dist/light",
     target: "es2022",
   },

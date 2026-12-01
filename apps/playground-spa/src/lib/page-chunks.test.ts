@@ -23,7 +23,7 @@ const RELEASE_STYLES = [".release-crumb", ".release-eyebrow"] as const;
 const NOT_FOUND_MARKS = ['"data-not-found":"code"', '"data-not-found":"cta"'] as const;
 const NOT_FOUND_STYLES = [".not-found-code", ".not-found-cta"] as const;
 /** 更新履歴の頁と見つからない頁と組み込みの見本の頁だけが使う日本語の字の一部。各頁の `text.ts` が持つ (#3880) */
-const LATER_PAGE_TEXTS = ["版ごとの詳しい変更は", "お探しの頁は移動または削除されたか", "外の頁に置く5つの置き方で並べた"] as const;
+const LATER_PAGE_TEXTS = ["版ごとの詳しい変更は", "お探しの頁は移動または削除されたか", "外の頁に置く4つの置き方で並べた"] as const;
 
 const assets = (): string => join(builtDir(), "assets");
 const read = (name: string): string => readFileSync(join(assets(), name), "utf8");
