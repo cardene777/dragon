@@ -22,7 +22,7 @@
  */
 import * as gifencModule from "gifenc";
 import { BufferTarget, canEncodeVideo, Mp4OutputFormat, Output, QUALITY_MEDIUM, VideoSample, VideoSampleSource } from "mediabunny";
-import { FILM_SCALE, makeFilm, planFilm } from "../export/film";
+import { FILM_SCALE, makeFilm, planFilm, planGifFrames } from "../export/film";
 import { clearJudge, showJudge } from "../render/judge-show";
 import { DEFAULT_LANG, type NotationLang } from "../words";
 import { cycleOf, picture, type Picture, shownAt, type StepParts, stepPicture } from "./picture";
@@ -50,7 +50,7 @@ export async function captureFrames(options: {
   if (options.format === "mp4" && !(await canCaptureMp4())) throw new Error(TEXT.ja.noMp4);
   const fps = options.format === "gif" ? 8 : 24;
   const count = Math.max(1, Math.ceil(options.total * fps));
-  const box = await makeFilm(TOOLS, {width:options.width,height:options.height,scale:1,fps,mp4:options.format==="mp4",gifEvery:options.format==="gif"?1:0});
+  const box = await makeFilm(TOOLS, {width:options.width,height:options.height,scale:1,fps,mp4:options.format==="mp4",gifFrames:options.format==="gif"?planGifFrames(options.total,fps,fps,count):[]});
   try {
   const check = () => options.signal?.throwIfAborted();
   if (options.format === "gif") {
@@ -198,8 +198,8 @@ export async function captureFilm(svg: CaptureFigure, options: FilmOptions = {})
   const plan = planFilm({ total, stills }, { mp4, gif, fps: options.fps, gifFps: options.gifFps });
   const shot = parts ? await stepPicture(svg, lang, parts, steps?.map((step) => step.start)) : await picture(svg as SVGSVGElement, lang, true);
   const background = svg.ownerDocument.defaultView?.getComputedStyle(svg).getPropertyValue("--bg").trim() || "#ffffff";
-  const box = await makeFilm(TOOLS, { width: shot.width, height: shot.height, scale: FILM_SCALE, fps: plan.fps, mp4: plan.mp4, gifEvery: plan.gifEvery });
-  if (plan.gifEvery) {
+  const box = await makeFilm(TOOLS, { width: shot.width, height: shot.height, scale: FILM_SCALE, fps: plan.fps, mp4: plan.mp4, gifFrames: plan.gifFrames });
+  if (plan.gifFrames.length) {
     for (const t of plan.samples) box.sample(await shot.draw(t, FILM_SCALE, background));
     box.seal();
   }
