@@ -43,6 +43,12 @@ interface Converter {
   htmlToMarkdown(html: string, options?: { lang?: Lang }): { ok: true; markdown: string } | { ok: false; errors: HtmlError[] };
 }
 
+/** 頁として包む設定は実装の段で`ConvertOptions`へ加わる。検査は型ではなく、返るHTMLの形で未実装を知らせる。 */
+type PageOptions = Parameters<typeof dragon.diagramToHtml>[1] & { page?: boolean };
+
+const pageHtml = (diagram: dragon.Diagram, options: { lang?: Lang } = {}): string =>
+  dragon.diagramToHtml(diagram, { ...options, page: true } as PageOptions);
+
 const exported = <K extends keyof Converter>(name: K): Converter[K] | undefined => (dragon as unknown as Partial<Converter>)[name];
 
 /** 変換の関数。出ていない時は判定で落とす */
@@ -225,6 +231,22 @@ const ROUND_TRIPS = await atLoad("全ての見本の記法をHTMLの形へ変換
     });
 });
 
+const PAGE_ROUND_TRIPS = await atLoad("全ての見本を頁ごとのHTMLへ変換して記法へ戻す", (): RoundTrip[] =>
+  readdirSync(EXAMPLES)
+    .filter((file) => file.endsWith(".dragon"))
+    .sort()
+    .map((file): RoundTrip => {
+      const text = readFileSync(join(EXAMPLES, file), "utf8");
+      const diagram = parsed(text) as dragon.Diagram | undefined;
+      if (!diagram) return { file, problem: "見本の記法を読めない" };
+      const html = pageHtml(diagram, { lang: "ja" });
+      if (!html.trimStart().startsWith("<!doctype html>")) return { file, problem: "頁ごとのHTMLにならない" };
+      const back = dragon.htmlToDiagram(html, { lang: "ja" });
+      if (!back.ok) return { file, problem: `頁ごとのHTMLを読めない: ${JSON.stringify(back.errors)}` };
+      return isDeepStrictEqual(back.diagram, diagram) ? { file } : { file, problem: "頁から読んだ原本のJSONが元と違う" };
+    }),
+);
+
 describe("記法とHTMLの形の変換 (#3908)", () => {
   it("html-form-from-notation", () => {
     const toHtml = tool("notationToHtml");
@@ -256,6 +278,62 @@ describe("記法とHTMLの形の変換 (#3908)", () => {
     expect(trips.length, "変換した見本の数").toBeGreaterThan(100);
     const problems = trips.flatMap((trip) => (trip.problem === undefined ? [] : [`${trip.file}: ${trip.problem}`]));
     expect(problems, "HTMLの形へ変換して戻すと原本のJSONが変わる見本").toEqual([]);
+  });
+
+  it("html-form-page-wraps-figure", () => {
+    const diagram = parsed(FLOW) as dragon.Diagram | undefined;
+    expect(diagram, "見本の図を読めない").toBeDefined();
+    if (!diagram) return;
+    const page = pageHtml(diagram).trim();
+    expect(page.startsWith("<!doctype html>"), "頁ごとのHTMLが<!doctype html>で始まらない").toBe(true);
+    expect(page.endsWith("</html>"), "頁ごとのHTMLが</html>で終わらない").toBe(true);
+    const body = /<body>\n([\s\S]*?)\n<\/body>/u.exec(page);
+    expect(body, "頁ごとのHTMLに<body>が無い").not.toBeNull();
+    if (!body) return;
+    expect(body[1]?.split("\n").map((line) => line.slice(4)).join("\n"), "<body>の図が図だけのHTMLへ4つの空白を足した形と違う").toBe(dragon.diagramToHtml(diagram));
+  });
+
+  it("html-form-page-head-holds-title-and-lang", () => {
+    const diagram = parsed(FLOW) as dragon.Diagram | undefined;
+    expect(diagram, "見本の図を読めない").toBeDefined();
+    if (!diagram) return;
+    expect(pageHtml(diagram, { lang: "ja" }), "lang: jaの頁が<html lang=\"ja\">を持たない").toContain('<html lang="ja">');
+    expect(pageHtml(diagram, { lang: "en" }), "lang: enの頁が<html lang=\"en\">を持たない").toContain('<html lang="en">');
+    expect(pageHtml({ ...diagram, title: "A & B <C>" }), "頁の題がHTMLとして逃がされない").toContain("<title>A &amp; B &lt;C&gt;</title>");
+  });
+
+  it("html-form-page-script-matches-cdn", () => {
+    const diagram = parsed(FLOW) as dragon.Diagram | undefined;
+    expect(diagram, "見本の図を読めない").toBeDefined();
+    if (!diagram) return;
+    const version = JSON.parse(readFileSync(join(ROOT, "packages/dragon/package.json"), "utf8")) as { version: string };
+    const range = version.version.split(".").slice(0, 2).join(".");
+    const script = `<script type="module" src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@${range}/dist/cdn/dragon.js"></script>`;
+    const head = /<head>\n([\s\S]*?)\n<\/head>/u.exec(pageHtml(diagram));
+    expect(head, "頁ごとのHTMLに<head>が無い").not.toBeNull();
+    if (!head) return;
+    expect(count(head[1] ?? "", script), "<head>のCDNのscriptが1つでない").toBe(1);
+  });
+
+  it("html-form-page-has-no-style", () => {
+    const diagram = parsed(FLOW) as dragon.Diagram | undefined;
+    expect(diagram, "見本の図を読めない").toBeDefined();
+    if (!diagram) return;
+    const page = pageHtml(diagram);
+    const head = /<head>\n([\s\S]*?)\n<\/head>/u.exec(page);
+    expect(head, "頁ごとのHTMLに<head>が無い").not.toBeNull();
+    if (!head) return;
+    expect((head[1] ?? "").split("\n").filter((line) => line.trim() !== ""), "<head>がmeta charset、viewport、title、scriptの4つ以外を持つ").toHaveLength(4);
+    expect(page, "頁がstyleを持つ").not.toContain("<style");
+    expect(page, "頁がstylesheetを持つ").not.toContain("<link");
+    expect(page, "頁がstyle属性を持つ").not.toContain(" style=");
+  });
+
+  it("html-form-page-round-trips-every-example", () => {
+    const trips = PAGE_ROUND_TRIPS.get();
+    expect(trips.length, "頁へ変換した見本の数").toBeGreaterThan(100);
+    const problems = trips.flatMap((trip) => (trip.problem === undefined ? [] : [`${trip.file}: ${trip.problem}`]));
+    expect(problems, "頁ごとのHTMLへ変換して戻すと原本のJSONが変わる見本").toEqual([]);
   });
 
   it("html-form-refuses-unknown-element", () => {

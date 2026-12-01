@@ -111,6 +111,12 @@ const sampleHtml = (): string => {
   return parsed.ok ? diagramToHtml(parsed.diagram) : "";
 };
 
+/** 頁の設定は実装の段で`ConvertOptions`へ加わる。検査は返るHTMLで未実装を知らせる。 */
+const pageSampleHtml = (): string => {
+  const parsed = parseNotation(sampleText());
+  return parsed.ok ? diagramToHtml(parsed.diagram, { page: true } as Parameters<typeof diagramToHtml>[1] & { page?: boolean }) : "";
+};
+
 async function press(el: HTMLElement): Promise<void> {
   await act(async () => {
     el.click();
@@ -286,6 +292,39 @@ describe("カタログの札の帯 (#3713)", () => {
     expect(writeText, "HTMLの形をコピーしてもクリップボードへ写らない").toHaveBeenCalledWith(
       sampleHtml(),
     );
+  });
+
+  it("catalog-bar-code-shows-html-page", async () => {
+    await press(action("code"));
+    const html = card().querySelector<HTMLElement>('[data-catalog="source-html"]');
+    expect(html, "HTMLの形を選ぶ切替が無い").not.toBeNull();
+    if (!html) return;
+    await press(html);
+    const shown = card().querySelector('[data-catalog="source-code"]')?.textContent ?? "";
+    expect(shown.trimStart().startsWith("<!doctype html>"), "コードのHTMLが<!doctype html>で始まらない").toBe(true);
+    expect(shown.trimEnd().endsWith("</html>"), "コードのHTMLが</html>で終わらない").toBe(true);
+    const body = /<body>\n([\s\S]*?)\n<\/body>/u.exec(shown);
+    expect(body, "コードのHTMLに<body>が無い").not.toBeNull();
+    if (!body) return;
+    expect(body[1]?.split("\n").map((line) => line.slice(4)).join("\n"), "コードのHTMLの<body>に見本の図が無い").toBe(sampleHtml());
+    expect(shown, "コードのHTMLが頁として組み立てた字と違う").toBe(pageSampleHtml());
+  });
+
+  it("catalog-bar-copies-html-page", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    await press(action("code"));
+    const html = card().querySelector<HTMLElement>('[data-catalog="source-html"]');
+    expect(html, "HTMLの形を選ぶ切替が無い").not.toBeNull();
+    if (!html) return;
+    await press(html);
+    const shown = card().querySelector('[data-catalog="source-code"]')?.textContent ?? "";
+    expect(shown.trimStart().startsWith("<!doctype html>"), "コピーするHTMLが<!doctype html>で始まらない").toBe(true);
+    const copy = card().querySelector<HTMLElement>('[data-catalog="source"] [data-catalog="copy"]');
+    expect(copy, "HTMLのコードにコピーのボタンが無い").not.toBeNull();
+    if (!copy) return;
+    await press(copy);
+    expect(writeText, "頁ごとのHTMLをコピーしてもクリップボードへ写らない").toHaveBeenCalledWith(shown);
   });
 
   // エクスポートのボタンを押すと、書き出す形を選ぶ窓を開く

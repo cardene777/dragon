@@ -159,6 +159,47 @@ describe("編集画面のHTMLタブ (#4113)", () => {
     }
   });
 
+  it("editor-html-tab-shows-html-page", async () => {
+    const diagram = notationDiagram();
+    const html = await openHtml();
+    expect(html.trimStart().startsWith("<!doctype html>"), "HTMLの書く欄が<!doctype html>で始まらない").toBe(true);
+    expect(html.trimEnd().endsWith("</html>"), "HTMLの書く欄が</html>で終わらない").toBe(true);
+    expect(html, "HTMLの書く欄に今の図の題が<title>で無い").toContain(`<title>${diagram.title}</title>`);
+  });
+
+  it("editor-html-tab-page-edit-redraws", async () => {
+    const diagram = notationDiagram();
+    const stageText = host?.querySelector('[data-playground="stage"]')?.textContent ?? "";
+    const html = await openHtml();
+    expect(html.trimStart().startsWith("<!doctype html>"), "HTMLの書く欄が頁ごとのHTMLで始まらない").toBe(true);
+    const edit = changedHtml(html, diagram, stageText);
+    type(edit.html);
+    await until(() => host?.querySelector('[data-playground="stage"]')?.textContent?.includes(edit.newLabel) ?? false, "頁のHTMLで替えた題の図");
+    expect(host?.querySelector('[data-playground="stage"]')?.textContent, "頁のHTMLで替えた題が図に無い").toContain(edit.newLabel);
+  });
+
+  it("editor-html-tab-page-title-keeps-figure", async () => {
+    const before = host?.querySelector('[data-playground="stage"]')?.textContent ?? "";
+    const html = await openHtml();
+    expect(html.trimStart().startsWith("<!doctype html>"), "HTMLの書く欄が頁ごとのHTMLで始まらない").toBe(true);
+    type(html.replace(/<title>.*?<\/title>/u, "<title>替えた頁の題</title>"));
+    await wait(100);
+    expect(host?.querySelector('[data-playground="stage"]')?.textContent, "頁の<title>だけを替えると図が変わる").toBe(before);
+    expect(host?.querySelectorAll('.pg-gutter > div.is-error').length, "頁の<title>だけを替えると誤りの印が付く").toBe(0);
+  });
+
+  it("editor-html-tab-page-rebuilt-on-open", async () => {
+    const diagram = notationDiagram();
+    const html = await openHtml();
+    expect(html.trimStart().startsWith("<!doctype html>"), "HTMLの書く欄が頁ごとのHTMLで始まらない").toBe(true);
+    type(html.replace(/<title>.*?<\/title>/u, "<title>替えた頁の題</title>"));
+    act(() => tab("notation").click());
+    await until(() => area().value.includes("\n"), "HTMLから戻した記法");
+    act(() => tab("html").click());
+    await until(() => area().value.includes("<title>"), "作り直した頁のHTML");
+    expect(area().value, "HTMLの札を開き直しても図の題へ戻らない").toContain(`<title>${diagram.title}</title>`);
+  });
+
   it("editor-html-tab-returns-same-notation", async () => {
     const diagram = notationDiagram();
     const stageText = host?.querySelector('[data-playground="stage"]')?.textContent ?? "";

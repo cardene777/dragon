@@ -14,12 +14,16 @@ import { describe, expect, it } from "vitest";
 import { atLoad } from "./at-load";
 import { ACTION_LIMIT_MS } from "./page-wait";
 import { fileChromium } from "./page-needs";
+import { diagramToHtml } from "../src/html-form/convert";
+import { parseNotation } from "../src/parser";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CDN = join(ROOT, "dist/cdn");
 const ENTRY = "dragon.js";
 const PAGE = "http://localhost/";
 const LOCAL_ROOT = "http://localhost/cdn/";
+const PACKAGE = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string };
+const CDN_ROOT = `https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@${PACKAGE.version.split(".").slice(0, 2).join(".")}/dist/cdn/`;
 /** 図の字の CSS。jsDelivr の fontsource の版ごとの`index.css` */
 const FONT_CSS = /^https:\/\/cdn\.jsdelivr\.net\/npm\/@fontsource-variable\/(noto-sans-jp|jetbrains-mono)@[^/]+\/index\.css$/u;
 /** 図が置き換わるのを待つ長さ */
@@ -39,6 +43,24 @@ const FIGURE = [
   '    <dg-edge from="app" to="browser">認可の頁へ送る</dg-edge>',
   "  </dg-step>",
   "</dg-sequence>",
+].join("\n");
+
+/** 頁の設定は実装の段で`ConvertOptions`へ加わる。検査は返るHTMLで未実装を知らせる。 */
+const pageHtml = (diagram: Parameters<typeof diagramToHtml>[0]): string =>
+  diagramToHtml(diagram, { page: true } as Parameters<typeof diagramToHtml>[1] & { page?: boolean });
+
+const PAGE_NOTATION = [
+  "sequence ログイン",
+  "",
+  "box browser as ブラウザ",
+  "box app as アプリ",
+  "",
+  "step 押す",
+  "  say 利用者がログインを押す。",
+  "  browser -> app: GET /login",
+  "step 返す",
+  "  say アプリが認可の頁へ送る。",
+  "  app -> browser: 認可の頁へ送る",
 ].join("\n");
 
 /** 頁で見たこと */
@@ -109,5 +131,42 @@ describe("頁に置いたHTMLの形の図 (#3908)", () => {
     expect(seen.steps, "読み上げの一覧が図の段の数を持つ").toBe(2);
     expect(seen.titles, "次の段の釦で 1 段目から 2 段目へ送る").toEqual({ first: "押す", next: "返す" });
     expect(seen.outside, "入口と塊と字の CSS のほかに取りに行った物").toEqual([]);
+  });
+
+  it("html-form-page-draws-in-browser", async () => {
+    const read = parseNotation(PAGE_NOTATION, { lang: "ja" });
+    expect(read.ok, "頁にする見本の記法を読めない").toBe(true);
+    if (!read.ok) return;
+    const html = pageHtml(read.diagram);
+    expect(html.trimStart().startsWith("<!doctype html>"), "頁ごとのHTMLが<!doctype html>で始まらない").toBe(true);
+    const context = await (await fileChromium()).newContext({ viewport: { width: 960, height: 720 } });
+    context.setDefaultTimeout(ACTION_LIMIT_MS);
+    const outside: string[] = [];
+    await context.route("**/*", async (route) => {
+      const url = route.request().url();
+      if (url === PAGE) return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
+      if (url.startsWith(CDN_ROOT)) {
+        const path = join(CDN, url.slice(CDN_ROOT.length));
+        if (!existsSync(path)) return route.fulfill({ status: 404, body: "" });
+        return route.fulfill({ contentType: path.endsWith(".js") ? "text/javascript" : "application/json", body: readFileSync(path) });
+      }
+      if (FONT_CSS.test(url)) return route.fulfill({ contentType: "text/css", body: "" });
+      outside.push(url);
+      return route.abort();
+    });
+    try {
+      const page = await context.newPage();
+      await page.goto(PAGE);
+      await page.waitForFunction(() => document.querySelectorAll("dg-sequence").length === 0 && document.querySelector('[data-dragon="player"] svg') !== null, undefined, { timeout: SETTLE });
+      const counted = await page.evaluate(() => {
+        const players = [...document.querySelectorAll('[data-dragon="player"]')];
+        return { players: players.length, drawn: players.filter((player) => player.querySelector("svg") !== null).length, forms: document.querySelectorAll("dg-sequence").length };
+      });
+      expect(counted, "頁のHTMLが1つの動く図に置き換わる").toEqual({ players: 1, drawn: 1, forms: 0 });
+      expect(await page.locator('[data-dragon="steps"] > li').count(), "読み上げの一覧が原本の段の数を持つ").toBe(read.diagram.steps.length);
+      expect(outside, "頁が外へ取りに行く物").toEqual([]);
+    } finally {
+      await context.close();
+    }
   });
 });
