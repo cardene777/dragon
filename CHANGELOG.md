@@ -15,6 +15,7 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 - A scrollable pipe diagram frame can now receive keyboard focus, has a visible focus outline and a name for screen readers, and lets the browser scroll it with the arrow keys (#4142)
 - MP4 exports now use limited-range 8-bit 4:2:0 AVC video (`yuv420p`) instead of full-range `yuvj420p` (#4143)
 - GIF exports now keep the requested frame rate when it does not divide the source frame rate evenly (#4144)
+- Seven light-theme text colors now keep at least 4.8:1 contrast, judge verdict labels and failed values use text colors, and still judge tables follow the system dark color scheme (#4140)
 
 ## [0.95.0] - 2026-12-01
 
