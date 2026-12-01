@@ -41,3 +41,4 @@
 | 見本帳の図の頁のコードの欄は、今どおり「HTML」でその見本のHTMLの形を出して写せ、「HTMLの頁で開く」で`standalone/dragon.js`が描く頁を開く | 記録した命令の検査`catalog-bar-code-shows-html-form`と`catalog-bar-copies-html-form`と`catalog-opens-html-page-with-standalone`が通る | #4109 |
 | 使い方の頁のHTMLの節の例と、組み込みの見本の頁の`standalone`の札は、今どおり図を描く | 記録した命令の検査`docs-html-example-draws`と`embed-sample-standalone-card-shows-page`が通る | #4109 |
 | `script`の1行の入口が最初に読む量は、今どおり上限の90000バイト以下 | 記録した命令の検査`script-entry-within-budget`が通る | #4109 |
+| 見本帳が最初に読むscriptとCSSは、gzipで上限の187KB以下で、HTMLの形の変換は図の頁と使い方の頁と一緒に後から読む | 記録した命令の検査`page-bundle-within-budget`が通る | #4109 |
