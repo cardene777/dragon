@@ -510,7 +510,8 @@ function arrangeRows(diagram: DiagramModel, lang: NotationLang, frame: number | 
   const chipLevel = new Map<Flow, number>();
 
   const rows: SankeyRow[] = [];
-  let y = pad;
+  // 1 行目に線が在る時は、その上の下りる帯と量の札の間を図の中に取る。線が無ければ今までどおり外周の余白から始める
+  let y = flows.some((f) => f.step === 0) ? Math.max(pad, drop) : pad;
   snapshots.forEach((snapshot, k) => {
     let cum = 0;
     const sections: SankeyRowSection[] = snapshot.map((cell) => {
