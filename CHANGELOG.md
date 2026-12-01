@@ -8,6 +8,7 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ### Fixed
 
+- The checkout player now reports its initial step, validates playback speed like other players, and mounts notation through the light entry without loading the JSON schema check (#4138)
 - Players now ignore step controls after `destroy()` instead of calling `onStep` (#4137)
 
 ## [0.95.0] - 2026-12-01
