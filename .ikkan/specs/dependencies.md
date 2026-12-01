@@ -23,3 +23,5 @@
 | `apps/playground-spa/package.json`のviteの範囲は、下限が6.4.6以上で、6.4.5以前の版を受け付けない | `pnpm exec vitest run packages/dragon/test/vite-version.test.ts`の検査`playground-vite-range-starts-at-6-4-6`が通る | #3754 |
 | 依存を上げた後も、dragonの検査が全て通る | `bash -c 'pnpm build && pnpm typecheck && pnpm test:related'`が終了 0 | #3754 |
 | 依存を上げた後も、`apps/playground-spa`を組み立てられる | `bash -c 'pnpm build && pnpm typecheck && pnpm test:related'`が終了 0 | #3754 |
+| `pnpm-lock.yaml`は、7.1.0より前の`cross-spawn`の版を持たない | `pnpm exec vitest run packages/dragon/test/cross-spawn-version.test.ts --reporter=verbose` check `lock-has-no-cross-spawn-before-7-1-0` passes | #4128 |
+| `package.json`の`pnpm.overrides`は`cross-spawn`の版を固定しない | `pnpm exec vitest run packages/dragon/test/cross-spawn-version.test.ts --reporter=verbose` check `overrides-leave-cross-spawn-free` passes | #4128 |
