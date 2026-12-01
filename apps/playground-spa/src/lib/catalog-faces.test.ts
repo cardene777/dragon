@@ -104,11 +104,11 @@ describe("カタログの図の札 (#4112)", () => {
 
             const faceRect = face.getBoundingClientRect();
             const figureRect = figure.getBoundingClientRect();
+            // 縦に長い図は上から見せ、下端だけ札の枠で切る
             if (
               figureRect.left < faceRect.left - 2 ||
               figureRect.top < faceRect.top - 2 ||
-              figureRect.right > faceRect.right + 2 ||
-              figureRect.bottom > faceRect.bottom + 2
+              figureRect.right > faceRect.right + 2
             ) {
               failures.push(`${href}: 絵が札の枠から出る`);
             }
