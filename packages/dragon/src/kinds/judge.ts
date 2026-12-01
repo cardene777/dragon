@@ -11,7 +11,7 @@ import type { KindParts } from "./parts";
 
 export const parts: KindParts<JudgeLayout> = {
   model: { from: judgeDiagram, to: judgeModel },
-  validate: (diagram) => judgeErrors(diagram),
+  validate: judgeErrors,
   notation: { matches: isJudgeNotation, print: printJudge, read: readJudge },
   // 原本の段は言葉に依らない形で持つので、再生の帯に出す段の題と説明文を頁の言葉と判定の語で書き直す。段の数は変えない
   fold: (model, _options, lang) => {

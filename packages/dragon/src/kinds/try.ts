@@ -2,11 +2,27 @@
  * 試す図の描く部品の組 (#3337、#3656)。並べ方と、寄って追う窓が段ごとに見る所と、全体図に描く部品は図の種類の置き場 (`kinds/try/layout.ts`)、
  * 網と待ち行列と機械の列とチップの描き方と、窓を寄せる所は `render/try.ts` が持つ
  */
+import { messagesFor } from "../messages";
 import { anchoredCenter, drawTry } from "../render/try";
+import type { Diagram, TryItem, TryPart } from "../schema";
+import { tryScenesMessage, validateTryScenes } from "../try-scenes";
+import type { NotationLang } from "../words";
 import type { KindParts } from "./parts";
 import { layoutTry, type TryLayout, tryFocusParts, tryOverview } from "./try/layout";
 
+/** 場面ごとのやり取りと答えを、記法の読み取りと同じ決まりと文で確かめる */
+function validateTry(diagram: Diagram, lang: NotationLang): string[] {
+  if (diagram.try?.shape !== "scenes") return [];
+  const blocks = diagram.blocks;
+  if (!blocks || typeof blocks !== "object") return [];
+  const parts = Array.isArray(blocks.part) ? blocks.part.filter((part): part is TryPart => typeof part === "object" && part !== null && "type" in part) : [];
+  const items = Array.isArray(blocks.item) ? blocks.item.filter((item): item is TryItem => typeof item === "object" && item !== null && "values" in item) : [];
+  const fault = validateTryScenes(parts, items);
+  return fault ? [tryScenesMessage(fault, messagesFor(lang))] : [];
+}
+
 export const parts: KindParts<TryLayout> = {
+  validate: validateTry,
   layout: (diagram, lang, options) => layoutTry(diagram, lang, options.width === undefined ? {} : { width: options.width }),
   draw: (layout, diagram, ctx) => drawTry(layout, diagram, ctx.t, ctx),
   // その段の出来事が触る部品を、出来事が着く所から順に見る
