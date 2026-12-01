@@ -28,6 +28,8 @@ export interface FigureText {
   next: string;
   /** 段の一覧の読み上げの名前 */
   steps: (title: string) => string;
+  /** 配管の図を送る枠の読み上げの名前 */
+  scrollFrame: (title: string) => string;
   /** 札で見せる図 (#3877) の、印の付いた箱の読み上げの名前と、札の閉じるのアイコンの読み上げの名前 */
   openNote: (name: string) => string;
   closeNote: string;
@@ -110,6 +112,7 @@ export const FIGURE_TEXT: Record<NotationLang, FigureText> = {
     play: "動かす",
     next: "次の段",
     steps: (title) => `${title}の段`,
+    scrollFrame: (title) => `${title}の図を送る`,
     openNote: (name) => `${name}の説明を開く`,
     closeNote: "説明を閉じる",
     side: "脇道",
@@ -152,6 +155,7 @@ export const FIGURE_TEXT: Record<NotationLang, FigureText> = {
     play: "Play",
     next: "Next step",
     steps: (title) => `Steps of ${title}`,
+    scrollFrame: (title) => `Scroll the ${title} diagram`,
     openNote: (name) => `Open the note of ${name}`,
     closeNote: "Close the note",
     side: "Side path",

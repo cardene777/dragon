@@ -5,10 +5,9 @@ import { isCheckoutNotation, parseCheckout } from "../checkout/read";
 import { definitionOf, purchaseNotation, validatePurchase, modelOf, diagramOf, checkoutModel } from "../checkout/definition";
 import { mountCheckoutRuntime } from "../checkout/runtime.mjs";
 import { fromModel } from "../model";
-import { markParsed } from "../parsed";
 import { renderDiagram } from "../render/draw";
 import { card } from "../blocks/box/draw";
-import type { Player } from "../player";
+import { checkSpeed, type Player } from "../player";
 
 const mounted = new WeakMap<HTMLElement, Player>();
 export const parts: KindParts<PurchaseLayout> = {
@@ -26,7 +25,7 @@ export const parts: KindParts<PurchaseLayout> = {
     print: diagram => purchaseNotation(definitionOf(diagram)),
     read(text) {
       const read = parseCheckout(text);
-      return read.ok ? { ok:true, diagram:markParsed(fromModel(modelOf(read.definition), 2)) } : read;
+      return read.ok ? { ok:true, diagram:fromModel(modelOf(read.definition), 2) } : read;
     },
   },
   layout: layoutCheckout,
@@ -54,9 +53,10 @@ export const parts: KindParts<PurchaseLayout> = {
     const player: Player = {
       get step(){return input.getState().eventCount;}, get playing(){return false;}, get held(){return false;}, diagram,
       dispatch:event=>input.dispatch(event), getState:()=>input.getState(),
-      next(){},prev(){},play(){},pause(){},hold(){},rewind(){},goTo(){},setSpeed(){},mark(){},destroy:()=>input.destroy(),
+      next(){},prev(){},play(){},pause(){},hold(){},rewind(){},goTo(){},setSpeed(speed){checkSpeed(speed);},mark(){},destroy:()=>input.destroy(),
     };
     mounted.set(host,player);
+    options.onStep?.(0);
     return player;
   },
 };

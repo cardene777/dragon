@@ -173,7 +173,7 @@ export interface Player {
 }
 
 /** 流す速さの倍率を確かめる。0 より大きい有限の数だけを受ける (#3568) */
-function checkSpeed(speed: number): number {
+export function checkSpeed(speed: number): number {
   if (typeof speed !== "number" || !Number.isFinite(speed) || speed <= 0) {
     throw new RangeError(`speed must be a finite number greater than 0, got ${String(speed)}`);
   }
@@ -235,6 +235,7 @@ function playerCss(): string {
     `.dg-btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:${px(P.iconGap)};min-width:${px(P.button)};height:${px(P.button)};padding:0;border-radius:${px(P.radius)};border:${px(LOOK.stroke.hair)} solid var(--line);background:var(--surf);color:var(--ink);${font(TYPE.button)};cursor:pointer;white-space:nowrap}`,
     `.dg-btn[data-dragon="toggle"]{padding:0 ${px(P.button / 2)};background:var(--c-blue);border-color:var(--c-blue);color:var(--on-c)}`,
     `.dg-btn:focus-visible{outline:${px(P.focus)} solid var(--c-blue);outline-offset:${px(P.focus)}}`,
+    `.dg-player .dg-frame:is([data-dragon="pan"],[data-dragon="zoom-frame"]):focus-visible{outline:${px(P.focus)} solid var(--c-blue);outline-offset:${px(P.focus)}}`,
     iconCss(),
     `.dg-sr{position:absolute;width:${hidden};height:${hidden};margin:-${hidden};padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}`,
     // 積む帯は操作の段を図のすぐ下に置き、段を送る釦を携帯の最初の画面に収める (#3061)。
@@ -885,8 +886,17 @@ export function mountDiagram(
    */
   const settle = (): void => {
     if (!svg) return;
+    const canvas = canvasOn();
+    if (isPipe && !canvas) {
+      frame.setAttribute("tabindex", "0");
+      frame.setAttribute("role", "region");
+      frame.setAttribute("aria-label", words.scrollFrame(rendered.diagram.title));
+    } else {
+      frame.removeAttribute("tabindex");
+      frame.removeAttribute("role");
+      frame.removeAttribute("aria-label");
+    }
     if (isPipe) {
-      const canvas = canvasOn();
       const wide = pans();
       frame.dataset.dragon = canvas ? "canvas" : wide ? "pan" : "zoom-frame";
       svg.style.width = px(shownWidth());
