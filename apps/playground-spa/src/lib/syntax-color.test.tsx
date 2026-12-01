@@ -80,6 +80,78 @@ const NOTATION_ROLES = ["kind", "head", "as", "arrow", "key", "value", "comment"
 const JSON_ROLES = ["json-key", "json-string", "json-number", "json-literal"] as const;
 const THEMES = ["light", "dark"] as const;
 const PALETTE_NAMES = Object.keys(dragon.PALETTES);
+const HTML_SAMPLE = '<dg-sequence title="ログインを頼む">\n  <dg-box id="ブラウザ" color="slate">利用者のブラウザ</dg-box>\n</dg-sequence>';
+
+interface CssRule {
+  selectors: string;
+  declarations: string;
+}
+
+/** コメントを除き、入れ子の一番内側に在る CSS の決まりを読む */
+function cssRules(source: string): CssRule[] {
+  const css = source.replace(/\/\*[\s\S]*?\*\//gu, "");
+  const rules: CssRule[] = [];
+  const stack: { selectors: string; bodyStart: number; nested: boolean }[] = [];
+  let partStart = 0;
+  let quote = "";
+  let escaped = false;
+
+  for (let i = 0; i < css.length; i += 1) {
+    const char = css[i] ?? "";
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === quote) quote = "";
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      continue;
+    }
+    if (char === "{") {
+      if (stack.length > 0) stack[stack.length - 1]!.nested = true;
+      stack.push({ selectors: css.slice(partStart, i).trim(), bodyStart: i + 1, nested: false });
+      partStart = i + 1;
+      continue;
+    }
+    if (char !== "}") continue;
+    const block = stack.pop();
+    if (block && !block.nested && !block.selectors.startsWith("@")) {
+      rules.push({ selectors: block.selectors, declarations: css.slice(block.bodyStart, i).trim() });
+    }
+    partStart = i + 1;
+  }
+  return rules;
+}
+
+/** `:is(...)` の中のコンマを残して、選び手の並びだけを分ける */
+function selectorBranches(selectors: string): string[] {
+  const branches: string[] = [];
+  let start = 0;
+  let depth = 0;
+  for (let i = 0; i < selectors.length; i += 1) {
+    const char = selectors[i];
+    if (char === "(" || char === "[") depth += 1;
+    else if (char === ")" || char === "]") depth -= 1;
+    else if (char === "," && depth === 0) {
+      branches.push(selectors.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  branches.push(selectors.slice(start).trim());
+  return branches;
+}
+
+function syntaxCssRules(): CssRule[] {
+  return ["apps/playground-spa/src/playground.css", "apps/playground-spa/src/catalog/catalog.css"].flatMap((path) => cssRules(readFileSync(join(REPO, path), "utf8")));
+}
+
+async function paintedHtmlRoles(): Promise<string[]> {
+  const where = "../editor/highlight-html";
+  const mod = (await import(/* @vite-ignore */ where).catch(() => undefined)) as { paintHtml?: (text: string) => { text: string; role?: string }[][] } | undefined;
+  expect(mod?.paintHtml, "HTMLの色付けが無い").toBeTypeOf("function");
+  return [...new Set((mod?.paintHtml?.(HTML_SAMPLE) ?? []).flat().map((span) => span.role).filter((role): role is string => Boolean(role)))];
+}
 
 /** 色の明るさ (WCAG の相対輝度) */
 function luminance(hex: string): number {
@@ -192,7 +264,7 @@ describe("書く欄の色付け (#3613)", () => {
     const where = "../editor/highlight-html";
     const mod = (await import(/* @vite-ignore */ where).catch(() => undefined)) as { paintHtml?: (text: string) => { text: string; role?: string }[][] } | undefined;
     expect(mod?.paintHtml, "HTMLの色付けが無い").toBeTypeOf("function");
-    const input = '<dg-sequence title="ログインを頼む">\n  <dg-box id="ブラウザ" color="slate">利用者のブラウザ</dg-box>\n</dg-sequence>';
+    const input = HTML_SAMPLE;
     const painted = mod?.paintHtml?.(input) ?? [];
     expect(painted.map((line) => line.map((span) => span.text).join("")), "HTMLの色付けで字が欠ける").toEqual(input.split("\n"));
     const spans = painted.flat();
@@ -206,6 +278,36 @@ describe("書く欄の色付け (#3613)", () => {
     expect(rolesOf('"ブラウザ"'), "HTMLの属性値に役が無い").toEqual(["html-value"]);
     expect(rolesOf('"slate"'), "HTMLの属性値に役が無い").toEqual(["html-value"]);
     expect(rolesOf("利用者のブラウザ"), "HTMLの本文の役が想定外").toEqual(["html-text"]);
+  });
+
+  it("syntax-paint-roles-have-colors", async () => {
+    const roles = [...NOTATION_ROLES, ...JSON_ROLES, "json-punct", "punct", ...(await paintedHtmlRoles()).filter((role) => role !== "html-text")];
+    const rules = syntaxCssRules();
+    const missing = [...new Set(roles)].filter(
+      (role) =>
+        !rules.some(
+          (rule) =>
+            selectorBranches(rule.selectors).some((selector) => selector.includes(".pg-paint") && selector.includes(`[data-syn="${role}"]`)) && /\bcolor\s*:/u.test(rule.declarations),
+        ),
+    );
+    expect(missing, `色の層に色の決まりが無い役: ${missing.join(", ")}`).toEqual([]);
+  });
+
+  it("catalog-html-colors-unchanged", () => {
+    const expected = {
+      "html-tag": ["color: var(--d-syn-head)", "font-weight: 600"],
+      "html-attr": ["color: var(--d-syn-json-key)"],
+      "html-value": ["color: var(--d-syn-json-string)"],
+    } as const;
+    const rules = syntaxCssRules();
+    for (const [role, declarations] of Object.entries(expected)) {
+      const matched = rules.some(
+        (rule) =>
+          selectorBranches(rule.selectors).some((selector) => selector.includes(".catalog-source-code") && selector.includes(`[data-syn="${role}"]`)) &&
+          declarations.every((declaration) => rule.declarations.includes(declaration)),
+      );
+      expect(matched, `見本帳の ${role} の色が元の値と違う`).toBe(true);
+    }
   });
 
   it("syntax-words-from-reader", async () => {
