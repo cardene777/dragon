@@ -295,6 +295,7 @@ export function mountTryScenes(
         })
       : undefined;
   observer?.observe(frame);
+  let gone = false;
   options.onStep?.(0);
 
   const none = (): void => undefined;
@@ -324,6 +325,8 @@ export function mountTryScenes(
       return source;
     },
     destroy() {
+      if (gone) return;
+      gone = true;
       stop();
       observer?.disconnect();
       root.remove();
