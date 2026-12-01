@@ -43,10 +43,7 @@ window.matchMedia ??= ((query: string) => ({
 
 type Span = { text: string; role?: string };
 interface Highlight {
-  paintNotation: (
-    text: string,
-    words: { kinds: readonly string[]; heads: readonly string[] },
-  ) => Span[][];
+  paintNotation: (text: string, words: { kinds: readonly string[]; heads: readonly string[] }) => Span[][];
   paintJson: (text: string) => Span[][];
 }
 
@@ -60,37 +57,22 @@ async function highlight(): Promise<Highlight> {
   } catch {
     mod = undefined;
   }
-  expect(
-    mod?.paintNotation,
-    "記法を役ごとに分ける部品 (`editor/highlight.ts` の `paintNotation`) が無い",
-  ).toBeTypeOf("function");
-  expect(
-    mod?.paintJson,
-    "JSON を役ごとに分ける部品 (`editor/highlight.ts` の `paintJson`) が無い",
-  ).toBeTypeOf("function");
+  expect(mod?.paintNotation, "記法を役ごとに分ける部品 (`editor/highlight.ts` の `paintNotation`) が無い").toBeTypeOf("function");
+  expect(mod?.paintJson, "JSON を役ごとに分ける部品 (`editor/highlight.ts` の `paintJson`) が無い").toBeTypeOf("function");
   return mod as Highlight;
 }
 
 /** 記法の読み取りが持つ語の一覧 */
 function readerWords(): { kinds: readonly string[]; heads: readonly string[] } {
-  const words = (
-    dragon as { NOTATION_WORDS?: { kinds: readonly string[]; heads: readonly string[] } }
-  ).NOTATION_WORDS;
-  expect(
-    words,
-    "`@cardenelabs/dragon` が記法の語の一覧 (`NOTATION_WORDS`) を出さない",
-  ).toBeDefined();
+  const words = (dragon as { NOTATION_WORDS?: { kinds: readonly string[]; heads: readonly string[] } }).NOTATION_WORDS;
+  expect(words, "`@cardenelabs/dragon` が記法の語の一覧 (`NOTATION_WORDS`) を出さない").toBeDefined();
   return words ?? { kinds: [], heads: [] };
 }
 
 /** 役ごとの色の表。名前は役、値は色 */
 function colorsOf(palette: string, theme: "light" | "dark"): Record<string, string> {
-  const make = (
-    siteColors as { syntaxColors?: (p: string, t: "light" | "dark") => Record<string, string> }
-  ).syntaxColors;
-  expect(make, "役ごとの色を引く関数 (`site/site-colors.ts` の `syntaxColors`) が無い").toBeTypeOf(
-    "function",
-  );
+  const make = (siteColors as { syntaxColors?: (p: string, t: "light" | "dark") => Record<string, string> }).syntaxColors;
+  expect(make, "役ごとの色を引く関数 (`site/site-colors.ts` の `syntaxColors`) が無い").toBeTypeOf("function");
   return make?.(palette, theme) ?? {};
 }
 
@@ -103,9 +85,7 @@ const PALETTE_NAMES = Object.keys(dragon.PALETTES);
 function luminance(hex: string): number {
   const h = hex.replace("#", "");
   const full = h.length === 3 ? [...h].map((c) => c + c).join("") : h.slice(0, 6);
-  const [r = 0, g = 0, b = 0] = [0, 2, 4]
-    .map((i) => Number.parseInt(full.slice(i, i + 2), 16) / 255)
-    .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  const [r = 0, g = 0, b = 0] = [0, 2, 4].map((i) => Number.parseInt(full.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 const contrast = (a: string, b: string): number => {
@@ -133,20 +113,13 @@ const area = (): HTMLTextAreaElement => {
   expect(el, "書く欄が無い").not.toBeNull();
   return el as HTMLTextAreaElement;
 };
-const paint = (): HTMLElement | null =>
-  host.querySelector<HTMLElement>('[data-playground="paint"]');
-const spansOf = (role: string): string[] =>
-  [...(paint()?.querySelectorAll<HTMLElement>(`[data-syn="${role}"]`) ?? [])].map(
-    (el) => el.textContent ?? "",
-  );
+const paint = (): HTMLElement | null => host.querySelector<HTMLElement>('[data-playground="paint"]');
+const spansOf = (role: string): string[] => [...(paint()?.querySelectorAll<HTMLElement>(`[data-syn="${role}"]`) ?? [])].map((el) => el.textContent ?? "");
 
 /** 人が打ったのと同じく、書く欄の字を替えて入力の知らせを出す */
 function type(value: string): void {
   // React は書く欄の値の setter を差し替えて変化を見るので、元の setter で書いてから入力を知らせる
-  const setValue = Object.getOwnPropertyDescriptor(
-    HTMLTextAreaElement.prototype,
-    "value",
-  )?.set?.bind(area());
+  const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.bind(area());
   act(() => {
     setValue?.(value);
     area().dispatchEvent(new Event("input", { bubbles: true }));
@@ -157,11 +130,7 @@ beforeAll(async () => {
   host = document.createElement("div");
   document.body.append(host);
   mounted = createRoot(host);
-  act(() =>
-    mounted?.render(
-      <Playground lang="ja" theme="light" palette="paper" onBeforeLang={() => undefined} />,
-    ),
-  );
+  act(() => mounted?.render(<Playground lang="ja" theme="light" palette="paper" onBeforeLang={() => undefined} />));
   await wait(100);
 });
 
@@ -170,15 +139,7 @@ afterAll(() => {
   host.remove();
 });
 
-const SAMPLE = [
-  "// 注釈の行",
-  "sequence 色付けの見本",
-  "box a as 窓口 [color: blue]",
-  "box b",
-  "step 送る",
-  "  code GET /x",
-  "  a -> b: 送る [carry: token]",
-].join("\n");
+const SAMPLE = ["// 注釈の行", "sequence 色付けの見本", "box a as 窓口 [color: blue]", "box b", "step 送る", "  code GET /x", "  a -> b: 送る [carry: token]"].join("\n");
 
 describe("書く欄の色付け (#3613)", () => {
   it("syntax-notation-roles", () => {
@@ -200,19 +161,14 @@ describe("書く欄の色付け (#3613)", () => {
         const colors = colorsOf(palette, theme);
         const values = NOTATION_ROLES.map((role) => colors[role]?.toLowerCase());
         expect(values.every(Boolean), `${palette} ${theme} に色の無い役が在る`).toBe(true);
-        expect(
-          new Set(values).size,
-          `${palette} ${theme} の記法の役の色が重なる: ${values.join(" ")}`,
-        ).toBe(NOTATION_ROLES.length);
+        expect(new Set(values).size, `${palette} ${theme} の記法の役の色が重なる: ${values.join(" ")}`).toBe(NOTATION_ROLES.length);
       }
     }
   });
 
   it("syntax-json-roles", async () => {
     const { paintJson } = await highlight();
-    const spans = paintJson(
-      '{\n  "kind": "sequence",\n  "steps": 3,\n  "open": true,\n  "gone": null\n}',
-    ).flat();
+    const spans = paintJson('{\n  "kind": "sequence",\n  "steps": 3,\n  "open": true,\n  "gone": null\n}').flat();
     const roleOf = (text: string): string | undefined => spans.find((s) => s.text === text)?.role;
     expect(roleOf('"kind"')).toBe("json-key");
     expect(roleOf('"sequence"')).toBe("json-string");
@@ -223,13 +179,8 @@ describe("書く欄の色付け (#3613)", () => {
     for (const palette of PALETTE_NAMES) {
       for (const theme of THEMES) {
         const colors = colorsOf(palette, theme);
-        const three = ["json-key", "json-string", "json-number"].map((role) =>
-          colors[role]?.toLowerCase(),
-        );
-        expect(
-          new Set(three).size,
-          `${palette} ${theme} の JSON の鍵と字の列と数の色が重なる: ${three.join(" ")}`,
-        ).toBe(3);
+        const three = ["json-key", "json-string", "json-number"].map((role) => colors[role]?.toLowerCase());
+        expect(new Set(three).size, `${palette} ${theme} の JSON の鍵と字の列と数の色が重なる: ${three.join(" ")}`).toBe(3);
       }
     }
     act(() => host.querySelector<HTMLButtonElement>('[data-playground="tab-json"]')?.click());
@@ -239,19 +190,13 @@ describe("書く欄の色付け (#3613)", () => {
 
   it("syntax-html-roles", async () => {
     const where = "../editor/highlight-html";
-    const mod = (await import(/* @vite-ignore */ where).catch(() => undefined)) as
-      { paintHtml?: (text: string) => { text: string; role?: string }[][] } | undefined;
+    const mod = (await import(/* @vite-ignore */ where).catch(() => undefined)) as { paintHtml?: (text: string) => { text: string; role?: string }[][] } | undefined;
     expect(mod?.paintHtml, "HTMLの色付けが無い").toBeTypeOf("function");
-    const input =
-      '<dg-sequence title="ログインを頼む">\n  <dg-box id="ブラウザ" color="slate">利用者のブラウザ</dg-box>\n</dg-sequence>';
+    const input = '<dg-sequence title="ログインを頼む">\n  <dg-box id="ブラウザ" color="slate">利用者のブラウザ</dg-box>\n</dg-sequence>';
     const painted = mod?.paintHtml?.(input) ?? [];
-    expect(
-      painted.map((line) => line.map((span) => span.text).join("")),
-      "HTMLの色付けで字が欠ける",
-    ).toEqual(input.split("\n"));
+    expect(painted.map((line) => line.map((span) => span.text).join("")), "HTMLの色付けで字が欠ける").toEqual(input.split("\n"));
     const spans = painted.flat();
-    const rolesOf = (value: string): string[] =>
-      spans.filter((span) => span.text === value).map((span) => span.role ?? "");
+    const rolesOf = (value: string): string[] => spans.filter((span) => span.text === value).map((span) => span.role ?? "");
     expect(rolesOf("dg-sequence"), "HTMLの要素名に役が無い").toEqual(["html-tag", "html-tag"]);
     expect(rolesOf("dg-box"), "HTMLの入れ子の要素名に役が無い").toEqual(["html-tag", "html-tag"]);
     expect(rolesOf("title"), "HTMLの属性名に役が無い").toEqual(["html-attr"]);
@@ -269,25 +214,17 @@ describe("書く欄の色付け (#3613)", () => {
     expect(words.heads.length).toBeGreaterThan(20);
     for (const kind of words.kinds) {
       const [first] = paintNotation(`${kind} 題`, words);
-      expect(first?.[0], `図の種類の名前 ${kind} が種類の役にならない`).toEqual({
-        text: kind,
-        role: "kind",
-      });
+      expect(first?.[0], `図の種類の名前 ${kind} が種類の役にならない`).toEqual({ text: kind, role: "kind" });
     }
     for (const head of words.heads) {
       const lines = paintNotation(`sequence 題\n${head} x`, words);
-      expect(lines[1]?.[0], `行の頭の語 ${head} が頭の語の役にならない`).toEqual({
-        text: head,
-        role: "head",
-      });
+      expect(lines[1]?.[0], `行の頭の語 ${head} が頭の語の役にならない`).toEqual({ text: head, role: "head" });
     }
     // 色付けの code は語の一覧を持たない。行の頭の語のうち、続く字の読み方が違う 2 つ (命令の行と本文の行) だけを名指す
     const named = new Set(["code", "say"]);
     const source = readFileSync(join(REPO, "apps/playground-spa/src/editor/highlight.ts"), "utf8");
     const literals = new Set([...source.matchAll(/["'`]([a-z]+)["'`]/gu)].map((m) => m[1]));
-    const held = [...words.heads, ...words.kinds].filter(
-      (word) => !named.has(word) && literals.has(word),
-    );
+    const held = [...words.heads, ...words.kinds].filter((word) => !named.has(word) && literals.has(word));
     expect(held, "色付けの code が語の一覧の字を持つ").toEqual([]);
   });
 
@@ -297,13 +234,10 @@ describe("書く欄の色付け (#3613)", () => {
     const dir = join(REPO, "packages/dragon/examples");
     const files = readdirSync(dir).filter((name) => name.endsWith(".dragon"));
     expect(files.length).toBeGreaterThan(40);
-    const joined = (lines: Span[][]): string =>
-      lines.map((line) => line.map((s) => s.text).join("")).join("\n");
+    const joined = (lines: Span[][]): string => lines.map((line) => line.map((s) => s.text).join("")).join("\n");
     for (const name of files) {
       const text = readFileSync(join(dir, name), "utf8");
-      expect(joined(paintNotation(text, words)), `${name} の記法の色の層の字が書く欄と違う`).toBe(
-        text,
-      );
+      expect(joined(paintNotation(text, words)), `${name} の記法の色の層の字が書く欄と違う`).toBe(text);
       const read = dragon.parseNotation(text);
       if (!read.ok) continue;
       const json = JSON.stringify(read.diagram, null, 2);
@@ -345,10 +279,7 @@ describe("書く欄の色付け (#3613)", () => {
         const ground = dragon.resolvePalette(palette)[theme].sunk ?? "";
         for (const role of [...NOTATION_ROLES, ...JSON_ROLES]) {
           const color = colors[role] ?? "";
-          expect(
-            contrast(color || "#888888", ground),
-            `${palette} ${theme} の ${role} (${color}) と地 (${ground}) の濃さの比`,
-          ).toBeGreaterThanOrEqual(4.5);
+          expect(contrast(color || "#888888", ground), `${palette} ${theme} の ${role} (${color}) と地 (${ground}) の濃さの比`).toBeGreaterThanOrEqual(4.5);
         }
       }
     }
@@ -356,32 +287,23 @@ describe("書く欄の色付け (#3613)", () => {
 
   it("editor-shelf-part-inserts-lines", async () => {
     type(SAMPLE);
-    act(() =>
-      host.querySelector<HTMLButtonElement>('[data-playground="shelf-tab-parts"]')?.click(),
-    );
+    act(() => host.querySelector<HTMLButtonElement>('[data-playground="shelf-tab-parts"]')?.click());
     await until(() => host.querySelector('[data-playground^="part-"]') !== null, "棚の部品");
     const before = area().value;
     act(() => host.querySelector<HTMLButtonElement>('[data-playground^="part-"]')?.click());
-    expect(area().value.length, "棚の部品を押しても書く欄に行が足されない").toBeGreaterThan(
-      before.length,
-    );
+    expect(area().value.length, "棚の部品を押しても書く欄に行が足されない").toBeGreaterThan(before.length);
   });
 
   it("editor-notice-line-selects-line", async () => {
     type(`${SAMPLE}\n  a -> nowhere: 届かない`);
-    await until(
-      () => host.querySelector('[data-playground="notice-line"]') !== null,
-      "知らせの欄の行番号",
-    );
+    await until(() => host.querySelector('[data-playground="notice-line"]') !== null, "知らせの欄の行番号");
     const button = host.querySelector<HTMLButtonElement>('[data-playground="notice-line"]');
     const line = Number(/\d+/u.exec(button?.textContent ?? "")?.[0] ?? 0);
     expect(line, "知らせの欄の行番号が読めない").toBeGreaterThan(0);
     act(() => button?.click());
     const lines = area().value.split("\n");
     const start = lines.slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0);
-    expect(area().selectionStart, `知らせの ${line} 行目を押しても、その行が選ばれない`).toBe(
-      start,
-    );
+    expect(area().selectionStart, `知らせの ${line} 行目を押しても、その行が選ばれない`).toBe(start);
     expect(area().selectionEnd).toBe(start + (lines[line - 1]?.length ?? 0));
   });
 });
