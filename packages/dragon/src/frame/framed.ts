@@ -32,7 +32,7 @@ export function mountInFrame(host: HTMLElement, source: string, diagram: Diagram
   let player: Player;
   try {
     // 図の再生の部品の見た目は、文書の頭ではなく帯の内側の影の根へ入れる (#3695)
-    player = mount(controls.host, diagram, { ...shown, styles: stylesFor(controls.host, options.nonce) });
+    player = mount(controls.host, diagram, { ...shown, controls: controls.header.settings, styles: stylesFor(controls.host, options.nonce) });
     controls.connect();
   } catch (error) {
     controls.destroy(); controls.frame.remove(); throw error;

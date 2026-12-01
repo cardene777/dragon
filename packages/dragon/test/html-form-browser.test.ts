@@ -45,8 +45,8 @@ const FIGURE = [
 interface Seen {
   /** 再生の部品の数と、図を描いた再生の部品の数と、残ったHTMLの形の図の数 */
   counted: { players: number; drawn: number; forms: number };
-  /** 再生の帯の段の数 */
-  segments: number;
+  /** 読み上げの段の数 */
+  steps: number;
   /** 帯を押す前と、次の段の釦を押した後の段の題 */
   titles: { first: string | null; next: string | null };
   /** 止めた外への通信 */
@@ -81,7 +81,7 @@ const DRAWN = await atLoad("HTMLの形の図を置いた頁を開き、次の段
       const players = [...document.querySelectorAll('[data-dragon="player"]')];
       return { players: players.length, drawn: players.filter((player) => player.querySelector("svg") !== null).length, forms: document.querySelectorAll("dg-sequence").length };
     });
-    const segments = await page.locator('[data-dragon="segment"]').count();
+    const steps = await page.locator('[data-dragon="steps"] > li').count();
     const titleOf = (): Promise<string | null> => page.evaluate(() => document.querySelector('[data-dragon="step-title"]')?.textContent ?? null);
     let first: string | null = null;
     let next: string | null = null;
@@ -94,7 +94,7 @@ const DRAWN = await atLoad("HTMLの形の図を置いた頁を開き、次の段
       await page.waitForFunction((before) => document.querySelector('[data-dragon="step-title"]')?.textContent !== before, first, { timeout: ACTION_LIMIT_MS }).catch(() => undefined);
       next = await titleOf();
     }
-    return { counted, segments, titles: { first, next }, outside };
+    return { counted, steps, titles: { first, next }, outside };
   } finally {
     await context.close();
   }
@@ -106,7 +106,7 @@ describe("頁に置いたHTMLの形の図 (#3908)", () => {
     expect(seen, `入口の file が無い: ${join(CDN, ENTRY)}`).toBeDefined();
     if (!seen) return;
     expect(seen.counted, "HTMLの形の図が1つの動く図に置き換わる").toEqual({ players: 1, drawn: 1, forms: 0 });
-    expect(seen.segments, "再生の帯が図の段の数だけ区切りを持つ").toBe(2);
+    expect(seen.steps, "読み上げの一覧が図の段の数を持つ").toBe(2);
     expect(seen.titles, "次の段の釦で 1 段目から 2 段目へ送る").toEqual({ first: "押す", next: "返す" });
     expect(seen.outside, "入口と塊と字の CSS のほかに取りに行った物").toEqual([]);
   });

@@ -15,6 +15,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, extname, join, resolve } from "node:path";
 import { PNG } from "pngjs";
+import { JSDOM } from "jsdom";
+import { mountFramedDiagram } from "../src/frame";
+import "../src/kind-use/sequence";
 import type { Page } from "playwright-core";
 import { describe, expect, it } from "vitest";
 import { LOOK } from "../src/look/values";
@@ -874,7 +877,7 @@ describe("帯と図の見た目", () => {
   });
 });
 
-/** 再生の帯の中身 (段の番号、釦、進み具合、題、説明の文) を囲む箱の、入れ物の左右と下の縁からの間 (px) */
+/** 再生の部品と段の説明の文を囲む箱の、入れ物の左右と下の縁からの間 (px) */
 interface BarRoom {
   /** 測った中身の数。帯が中身を出していない時は 0 */
   parts: number;
@@ -911,12 +914,12 @@ async function mountSideBySide(page: Page, width: number, source = SOURCE, optio
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** 帯つきの図は帯の枠の`.stage`から、帯の無い図は置いた`#plain`から、再生の帯の中身までの間を測る */
+/** 帯つきの図は`.stage`から段の説明を、帯の無い図は置いた`#plain`から再生の部品と段の説明を測る */
 async function barRooms(page: Page): Promise<{ framed: BarRoom; plain: BarRoom }> {
   return page.evaluate(() => {
     const room = (scope: ParentNode, edge: Element) => {
       const outer = edge.getBoundingClientRect();
-      const boxes = ['[data-dragon="step-no"]', ".dg-btns", '[data-dragon="progress"]', '[data-dragon="step-title"]', '[data-dragon="step-body"]']
+      const boxes = ['[data-dragon="step-no"]', ".dg-play", '[data-dragon="step-title"]', '[data-dragon="step-body"]']
         .map((selector) => scope.querySelector(selector)?.getBoundingClientRect())
         .filter((box): box is DOMRect => box !== undefined && box.width > 0 && box.height > 0);
       return {
@@ -928,7 +931,8 @@ async function barRooms(page: Page): Promise<{ framed: BarRoom; plain: BarRoom }
     };
     const root = document.querySelector(".dragon-frame")!.shadowRoot!;
     const plain = document.getElementById("plain")!;
-    return { framed: room(root, root.querySelector(".stage")!), plain: room(plain, plain) };
+    const stage = root.querySelector(".stage")!;
+    return { framed: room(stage, stage), plain: room(plain, plain) };
   });
 }
 
@@ -1236,16 +1240,16 @@ describe("帯つきの図の線と再生の帯の余白 (#3744)", () => {
   // 760 は帯の中身が 640px より広く 1 段に並べ、480 は積んで並べる (#3398)
   describe.for([{ width: 760 }, { width: 480 }])("幅 $width", ({ width }) => {
     it("frame-bar-keeps-room-from-edges", () => {
-      // 帯つきの図は図を帯の枠の幅いっぱいに置くので、1 fileのHTMLと同じく再生の帯の中身を左右の縁から 16px、下の縁から 12px 離す
+      // 帯つきの図では段の番号と再生の操作が帯へ移ったので、`.stage`の段の題と説明文だけを測る
       const { framed } = width === 760 ? frameResult(SIDE_760.get()).rooms : frameResult(SIDE_480.get()).rooms;
-      expect(framed.parts, "帯つきの図の再生の帯が中身を出していない").toBe(5);
-      expect(framed, `幅 ${width}px で、帯つきの図の再生の帯が帯の枠の縁から離れていない`).toEqual({ parts: 5, left: 16, right: 16, bottom: 12 });
+      expect(framed.parts, "帯つきの図の段の説明が中身を出していない").toBe(2);
+      expect(framed, `幅 ${width}px で、帯つきの図の段の説明がstageの縁から離れていない`).toEqual({ parts: 2, left: 16, right: 16, bottom: 12 });
     });
 
     it("plain-bar-leaves-room-to-page", () => {
-      // 帯の無い図の再生の帯は自分では余白を付けず、置いた頁の余白に任せる (`player.ts`)
+      // 帯の無い図の再生の部品は自分では余白を付けず、置いた頁の余白に任せる (`player.ts`)
       const { plain } = width === 760 ? frameResult(SIDE_760.get()).rooms : frameResult(SIDE_480.get()).rooms;
-      expect(plain, `幅 ${width}px で、帯の無い図の再生の帯が自分で余白を付けた`).toEqual({ parts: 5, left: 0, right: 0, bottom: 0 });
+      expect(plain, `幅 ${width}px で、帯の無い図の再生の部品が自分で余白を付けた`).toEqual({ parts: 4, left: 0, right: 0, bottom: 0 });
     });
   });
 });
@@ -1279,6 +1283,10 @@ interface HeaderControl extends Edges {
 interface HeaderSeen {
   height: number;
   header: Edges;
+  row: Edges;
+  settings: Edges;
+  settingsShown: boolean;
+  playback: number;
   frame: Edges;
   titleBottom: number;
   controls: HeaderControl[];
@@ -1333,9 +1341,15 @@ async function measureHeader(page: Page, width: number, source: string, added = 
           };
         });
       const header = root.querySelector("[data-dragon-header]")!;
+      const row = root.querySelector(".dg-header-row")!;
+      const settings = root.querySelector<HTMLElement>(".dg-header-settings")!;
       return {
         height: header.getBoundingClientRect().height,
         header: edges(header),
+        row: edges(row),
+        settings: edges(settings),
+        settingsShown: settings.checkVisibility(),
+        playback: settings.querySelectorAll('[data-dragon="playback"]').length,
         frame: edges(element),
         titleBottom: root.querySelector(".dg-header-title")!.getBoundingClientRect().bottom,
         controls,
@@ -1362,10 +1376,12 @@ const FIVE = ["code", "editor", "copy", "export", "expand"];
 describe("携帯の幅の帯 (#3788)", () => {
   describe.for(Object.keys(NARROW_SOURCES))("%s", (name) => {
     it("frame-header-fits-narrow-page", () => {
-      // 頁の幅360pxでは、5つのボタンが字を見せない36px角のアイコンになり、題の下に1段で並ぶ
+      // 頁の幅360pxでは、帯の1行目の5つのボタンが字を見せない36px角のアイコンになり、題の下に1段で並ぶ
       const seen = frameResult(NARROW_HEADER.get())[`360-${name}`]!;
       expect(seen.controls.map((c) => c.action)).toEqual(FIVE);
-      expect(seen.height, `頁の幅360pxの${name}の帯の高さ`).toBeLessThanOrEqual(100);
+      expect(seen.height - (seen.settings.bottom - seen.settings.top), `頁の幅360pxの${name}の帯の1行目の高さ`).toBeLessThanOrEqual(100);
+      expect([seen.settingsShown, seen.playback], `頁の幅360pxの${name}の帯の2行目の再生の操作`).toEqual([true, 1]);
+      expect(seen.settings.left >= seen.frame.left - 0.5 && seen.settings.right <= seen.frame.right + 0.5, `頁の幅360pxの${name}の帯の2行目が頁の幅を超えた`).toBe(true);
       for (const c of seen.controls) {
         expect([Math.round(c.right - c.left), Math.round(c.bottom - c.top)], `頁の幅360pxの${c.action}のボタンの大きさ`).toEqual([36, 36]);
         expect(c.shown, `頁の幅360pxで${c.action}のボタンが字を見せる`).toBe("");
@@ -1392,9 +1408,11 @@ describe("携帯の幅の帯 (#3788)", () => {
     });
 
     it("frame-header-keeps-wide-page", () => {
-      // 頁の幅1000pxの帯は今と同じく高さ49pxで、5つのボタンが字とアイコンを見せて1段に並ぶ
+      // 頁の幅1000pxの帯の1行目は今と同じく高さ49pxで、5つのボタンが字とアイコンを見せて1段に並ぶ
       const seen = frameResult(NARROW_HEADER.get())[`1000-${name}`]!;
-      expect(seen.height, `頁の幅1000pxの${name}の帯の高さ`).toBeCloseTo(49, 0);
+      expect(seen.height - (seen.settings.bottom - seen.settings.top), `頁の幅1000pxの${name}の帯の1行目の高さ`).toBeCloseTo(49, 0);
+      expect([seen.settingsShown, seen.playback], `頁の幅1000pxの${name}の帯の2行目の再生の操作`).toEqual([true, 1]);
+      expect(seen.settings.left >= seen.frame.left - 0.5 && seen.settings.right <= seen.frame.right + 0.5, `頁の幅1000pxの${name}の帯の2行目が頁の幅を超えた`).toBe(true);
       expect(seen.controls.map((c) => [c.action, c.shown])).toEqual([
         ["code", "コード"],
         ["editor", "エディタ"],
@@ -1616,6 +1634,52 @@ describe("同梱した字を読まない頁の字 (#3847)", () => {
   });
 });
 
+describe("帯の頭に置く再生の操作 (#4114)", () => {
+  const mountStepped = () => {
+    const window = new JSDOM('<div id="host"></div>').window;
+    window.requestAnimationFrame = (callback) => {
+      callback(0);
+      return 0;
+    };
+    const document = window.document;
+    const mounted = mountFramedDiagram(document.getElementById("host")!, STEPPED, { pausedAt: 0 });
+    return { mounted, root: mounted.frame.frame.shadowRoot! };
+  };
+
+  it("frame-header-holds-playback", () => {
+    const { mounted, root } = mountStepped();
+    const settings = root.querySelector<HTMLElement>(".dg-header-settings");
+    const playback = settings?.firstElementChild as HTMLElement | null;
+    const bar = root.querySelector<HTMLElement>(".dg-bar");
+    expect(playback?.getAttribute("data-dragon"), "帯の2行目の先頭に再生の操作が無い").toBe("playback");
+    expect([...playback!.querySelectorAll<HTMLButtonElement>("button[data-dragon]")].map((b) => b.dataset.dragon), "帯の再生の釦の並び").toEqual(["restart", "prev", "toggle", "next"]);
+    expect(playback?.querySelector('[data-dragon="step-no"]')?.textContent, "帯の最初の段の番号").toBe("01/03");
+    expect(bar?.querySelector('button[data-dragon="restart"],button[data-dragon="prev"],button[data-dragon="toggle"],button[data-dragon="next"]'), "図の下に再生の釦が残る").toBeNull();
+    expect(bar?.querySelector('[data-dragon="step-no"]'), "図の下に段の番号が残る").toBeNull();
+    expect([bar?.querySelector('[data-dragon="step-title"]') !== null, bar?.querySelector('[data-dragon="step-body"]') !== null], "図の下の段の題か本文が消える").toEqual([true, true]);
+    mounted.destroy();
+  });
+
+  it("frame-header-playback-moves-steps", () => {
+    const { mounted, root } = mountStepped();
+    expect(root.querySelector(".dg-header-settings")?.firstElementChild?.getAttribute("data-dragon"), "帯の2行目の先頭に再生の操作が無い").toBe("playback");
+    const press = (name: string) => root.querySelector<HTMLButtonElement>(`button[data-dragon="${name}"]`)?.click();
+    press("next");
+    expect([mounted.player.step, root.querySelector('[data-dragon="step-no"]')?.textContent], "帯の次の釦が段を送らない").toEqual([1, "02/03"]);
+    press("prev");
+    expect(mounted.player.step, "帯の前の釦が段を戻さない").toBe(0);
+    press("next"); press("next"); press("restart");
+    expect([mounted.player.step, root.querySelector('[data-dragon="step-no"]')?.textContent], "帯のやり直しの釦が最初へ戻さない").toEqual([0, "01/03"]);
+    press("toggle");
+    expect(mounted.player.playing, "帯の再生の釦が流さない").toBe(true);
+    press("toggle");
+    expect(mounted.player.playing, "帯の再生の釦が止めない").toBe(false);
+    press("toggle");
+    expect(mounted.player.playing, "帯の再生の釦がもう一度流さない").toBe(true);
+    mounted.destroy();
+  });
+});
+
 /** 再生の帯の検査 (#3752) に使う時系列図。段は3つで、どの段の説明文も幅760pxの広い帯で2行以上に折れる */
 const STEPPED = [
   "sequence 注文",
@@ -1682,30 +1746,6 @@ async function inkOffset(page: Page, box: Box, ink: string, ground: string): Pro
   // 絵柄の画素が無い時は、読み込む段で投げずに件へ返し、件が落とす
   if (!Number.isFinite(left)) return null;
   return { dx: (left + right) / 2 - (box.x + box.w / 2 - clip.x), dy: (top + bottom) / 2 - (box.y + box.h / 2 - clip.y) };
-}
-
-/**
- * 進み具合の帯の段ごとの塗りの割合と、塗りの色。`scope`の選び方の字 (`#plain`か帯の枠) で、帯の無い図か帯つきの図を読む。
- * 塗りの要素 (`::after`) が無い段は0、変形の無い塗りは塗り切った1
- */
-function readFills(page: Page, scope: "framed" | "plain"): Promise<{ state: string; height: number; scale: number; color: string }[]> {
-  return page.evaluate((where) => {
-    const root: ParentNode = where === "framed" ? document.querySelector(".dragon-frame")!.shadowRoot! : document.getElementById("plain")!;
-    return [...root.querySelectorAll<HTMLElement>('[data-dragon="segment"]')].map((seg) => {
-      const fill = getComputedStyle(seg, "::after");
-      const matrix = /^matrix\(([^,]+),/u.exec(fill.transform);
-      const scale = fill.content === "none" || fill.content === "" ? 0 : fill.transform === "none" ? 1 : matrix ? Number(matrix[1]) : Number.NaN;
-      return { state: seg.dataset.state ?? "", height: seg.getBoundingClientRect().height, scale, color: fill.backgroundColor };
-    });
-  }, scope);
-}
-
-/** 再生の釦の地の色。呼び出しの色 (`--c-blue`) で塗る */
-function toggleColor(page: Page, scope: "framed" | "plain"): Promise<string> {
-  return page.evaluate((where) => {
-    const root: ParentNode = where === "framed" ? document.querySelector(".dragon-frame")!.shadowRoot! : document.getElementById("plain")!;
-    return getComputedStyle(root.querySelector<HTMLElement>('button[data-dragon="toggle"]')!).backgroundColor;
-  }, scope);
 }
 
 /**
@@ -1818,44 +1858,12 @@ const CAPTIONS = await atLoad("幅760pxの帯に段の説明文が2行に折れ�
       ];
       return scopes.map(([where, scope]) => {
         const say = scope.querySelector(".dg-say")!.getBoundingClientRect();
-        const buttons = scope.querySelector(".dg-btns")!.getBoundingClientRect();
+        const buttons = scope.querySelector(".dg-play")!.getBoundingClientRect();
         const body = scope.querySelector<HTMLElement>('[data-dragon="step-body"]')!;
         const lines = Math.round(body.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(body).lineHeight));
         return { where, lines, say: (say.top + say.bottom) / 2, buttons: (buttons.top + buttons.bottom) / 2 };
       });
     });
-  }),
-);
-
-/** 段2で止めた図の、帯つきの図と帯の無い図の進み具合の段と再生の釦の地の色 */
-const PAUSED_FILLS = await atLoad("段2で止めた時系列図を並べ、進み具合の帯の塗りを読む", () =>
-  withFrame({ lang: "ja" }, async (page) => {
-    // 塗りが移る動き (120ms) の後に測る
-    await mountSideBySide(page, 760, STEPPED, { pausedAt: 1 });
-    await page.waitForTimeout(400);
-    const out: { where: string; segments: Awaited<ReturnType<typeof readFills>>; blue: string }[] = [];
-    for (const [scope, where] of [["framed", "帯つきの図"], ["plain", "帯の無い図"]] as const) out.push({ where, segments: await readFills(page, scope), blue: await toggleColor(page, scope) });
-    return out;
-  }),
-);
-
-/** 段1の止め絵から流した帯の無い図の、段2へ移った後に2度測った今の段と塗りの割合 */
-const GROWING = await atLoad("段1から半分の速さで流した時系列図の、今の段の帯の塗りを2度測る", () =>
-  withFrame({ lang: "ja" }, async (page) => {
-    // 段1の止め絵から流すと、止め絵の後の残りの時間 (MOTION.still) を流してから段2へ移る。速さを半分にし、段2へ移った後に2度測る
-    await mountSideBySide(page, 760, STEPPED, { pausedAt: 0, speed: 0.5 });
-    await page.locator('#plain button[data-dragon="toggle"]').click();
-    await page.waitForFunction(() => document.querySelector<HTMLElement>('#plain [data-dragon="segment"][data-step="1"]')?.dataset.state === "now", null, { timeout: 4000 });
-    const read = async (): Promise<{ now: number; scale: number }> => {
-      const segments = await readFills(page, "plain");
-      const now = segments.findIndex((seg) => seg.state === "now");
-      return { now, scale: segments[now]?.scale ?? Number.NaN };
-    };
-    await page.waitForTimeout(300);
-    const before = await read();
-    await page.waitForTimeout(400);
-    const after = await read();
-    return { before, after };
   }),
 );
 
@@ -1935,35 +1943,13 @@ describe("再生の帯の釦と進み具合 (#3752)", () => {
   });
 
   it("player-buttons-center-on-caption", () => {
-    // 広い帯の釦の段は、段の番号と題と説明文の塊の真ん中に揃え、説明文が何行でも塊の上の端に寄らない
-    for (const row of frameResult(CAPTIONS.get())) {
+    // 再生の釦を段の説明文に揃えるのは、帯の無い図だけに当てる
+    for (const row of frameResult(CAPTIONS.get()).filter((row) => row.where === "帯の無い図")) {
       expect(row.lines, `${row.where}の段の説明文が2行以上に折れていない`).toBeGreaterThanOrEqual(2);
       expect(Math.abs(row.buttons - row.say), `${row.where}の釦の段が文の塊の真ん中から ${row.buttons - row.say}px ずれた`).toBeLessThanOrEqual(1);
     }
   });
 
-  it("player-progress-fills-done-and-now", () => {
-    // 段2で止めた図は、段1を呼び出しの色で塗り切り、段2をほぼ塗り切り、段3を塗らない
-    for (const { where, segments, blue } of frameResult(PAUSED_FILLS.get())) {
-      expect(segments.map((s) => s.state), `${where}の進み具合の段の状態`).toEqual(["done", "now", "todo"]);
-      expect(segments.map((s) => s.height), `${where}の進み具合の帯の高さ`).toEqual([6, 6, 6]);
-      const [done, now, todo] = segments;
-      expect(done?.scale, `${where}の済んだ段1の塗りの割合`).toBe(1);
-      expect(done?.color, `${where}の済んだ段1の塗りが呼び出しの色でない`).toBe(blue);
-      expect(now?.scale, `${where}の今の段2の塗りの割合`).toBeGreaterThanOrEqual(0.95);
-      expect(todo?.scale, `${where}のまだの段3の塗りの割合`).toBe(0);
-    }
-  });
-
-  it("player-progress-now-grows-while-playing", () => {
-    // 流している今の段の帯は、流した時間の分だけ左から塗り進める
-    const { before, after } = frameResult(GROWING.get());
-    expect(before.scale, "流している今の段の帯を塗っていない").toBeGreaterThan(0);
-    expect(before.scale, "流し始めたばかりの今の段の帯を塗り切った").toBeLessThan(1);
-    expect(after.now, "2度測る間に今の段が替わった").toBe(before.now);
-    expect(after.scale, "400ms後の今の段の塗りが増えていない").toBeGreaterThan(before.scale);
-    expect(after.scale, "400ms後の今の段の帯を塗り切った").toBeLessThan(1);
-  });
 });
 
 /**
@@ -2038,7 +2024,7 @@ async function readPlainButtons(page: Page): Promise<PlainButtons> {
     const all = (name: string, selector: string): ButtonLook[] => [...hostOf(name).querySelectorAll(selector)].map(read);
     return {
       barHeight: Object.fromEntries(names.map((name) => [name, round(hostOf(name).querySelector(".dg-bar")?.getBoundingClientRect().height ?? 0)])) as PlainButtons["barHeight"],
-      bar: Object.fromEntries(names.map((name) => [name, all(name, ".dg-btns button")])) as PlainButtons["bar"],
+      bar: Object.fromEntries(names.map((name) => [name, all(name, ".dg-play button")])) as PlainButtons["bar"],
       zoom: all("pipe", ".dg-zm button"),
       picks: all("scene", '[data-dragon="scene-pick"]'),
       close: all("note", '[data-dragon="note-close"]'),

@@ -9,7 +9,7 @@
  * 図は再生の部品 (`mountDiagram`) で描き、頁の側では SVG を組まない (`useFittedFigure.ts`)。
  * 止めて見せる図 (`data-view="fixed"`) は枠に合わせた倍率 (`fit.ts`) で描き、拡大と縮小はその倍率に掛ける。
  * 寄って追う図は再生の部品が枠の幅で描き直すので、倍率を当てない。窓の下の全体図は枠の中に収まるまで縮めさせる (#3554)。
- * 段を 2 つ以上持つ図は、左上に今の段の札を、下端に段の数で区切った進み具合の帯を出す。
+ * 段を 2 つ以上持つ図は、左上に今の段の札を出す。
  * 字の重なりがある時は、今の段で重なる字を再生の部品に点線で囲ませ、知らせの欄の段の札で頼まれた段へ移って止める (#3178)。
  */
 import { type Diagram, LINE_STYLES, type LineStyle, type Overlap, PALETTES, type Player, printNotation, renderDiagram, type Theme, type Timeline } from "@cardenelabs/dragon/light";
@@ -70,6 +70,7 @@ export function Stage({ diagram, palette, onPalette, theme, lang, kept, fileName
   const t = TEXT[lang];
   const stage = useRef<HTMLElement>(null);
   const host = useRef<HTMLDivElement>(null);
+  const [controls, setControls] = useState<HTMLDivElement | null>(null);
   const [step, setStep] = useState(0);
   const [factor, setFactor] = useState(1);
   const [grid, setGrid] = useState(false);
@@ -85,6 +86,7 @@ export function Stage({ diagram, palette, onPalette, theme, lang, kept, fileName
     lang,
     line,
     onStep: setStep,
+    controls,
     // 図の枠は画面の高さで決まり、寄って追う図は枠の中で送る。窓の下の全体図は枠の中に収める (#3554)
     fitOverview: true,
     onPlayer: (placed) => {
@@ -217,6 +219,7 @@ export function Stage({ diagram, palette, onPalette, theme, lang, kept, fileName
           name={fileName.replace(/\.dragon$/u, "")}
         />
       </div>
+      <div className="pg-stage-play" data-playground="playback-row" ref={setControls} />
 
       <div className="pg-figure" data-playground="figure" data-grid={grid ? "on" : undefined} data-phased={phased ? "on" : undefined} style={figureStyle}>
         {phased && (
@@ -231,13 +234,6 @@ export function Stage({ diagram, palette, onPalette, theme, lang, kept, fileName
       </div>
 
       <div className="pg-stage-foot">
-        {phased && (
-          <div className="pg-progress" data-playground="progress" aria-hidden="true">
-            {diagram?.steps.map((s, i) => (
-              <span key={`${i}-${s.title}`} className="pg-progress-seg" data-playground="progress-seg" data-done={i <= step} />
-            ))}
-          </div>
-        )}
         <p className="pg-hint">
           {t.exportLead} <code>dragon export {fileName}</code> {t.exportTail}
         </p>

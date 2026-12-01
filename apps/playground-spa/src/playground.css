@@ -802,6 +802,21 @@
   padding: 0 14px;
 }
 
+.pg-stage-play {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 52px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--d-border);
+  background: var(--d-surface);
+}
+
+.pg-stage-play:empty {
+  display: none;
+}
+
 .pg-live {
   display: inline-flex;
   align-items: center;
@@ -988,7 +1003,7 @@
 }
 
 /*
- * 段の本文の帯の余白は下にだけ取り、帯の最後の行 (広い帯は進み具合、狭い帯は操作の段) を重ね窓の札の縁から離す (#3051)。
+ * 段の本文の帯の余白は下にだけ取り、帯の最後の行を重ね窓の札の縁から離す (#3051)。
  * 図と帯の間は図の枠の下の余白で足りる。上と下の両方に取るか下を広げると図の枠が低くなり、低い画面で図が縮むか寄って追う図に替わる
  */
 .pg-figure .dg-bar {
@@ -1056,23 +1071,6 @@
   flex-direction: column;
   gap: 7px;
   padding: 10px 16px 12px;
-}
-
-/* 区切りは段の数だけ並べて等分する。幅を数から計算すると、段が増えた時に式と並びが 2 か所に分かれる */
-.pg-progress {
-  display: flex;
-  gap: 6px;
-}
-
-.pg-progress-seg {
-  flex: 1;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--d-border);
-}
-
-.pg-progress-seg[data-done="true"] {
-  background: var(--d-accent);
 }
 
 .pg-hint {

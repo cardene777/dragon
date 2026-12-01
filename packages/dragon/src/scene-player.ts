@@ -11,7 +11,7 @@
  * 札で見せる図 (#3877) は場面の枠ごとに札の層を持ち、押した場面の箱のすぐ下に札を開いて、ほかの場面の札を閉じる。
  * 根に届いた知らせ `dragon-follow` (`detail.scene` が場面の名前) は、その場面を 1 段目から止まる段まで 1 段ずつ流して止める (#3892)。
  * 選ぶ見せ方はその場面を選び、並べる見せ方はほかの場面を薄くして全ての場面を同じ段まで進める。判定の表の例の行を押した時に説明の頁が送る
- * 帯の釦と進み具合と段の番号と題と本文は、再生の部品 (`player.ts`) と同じ class と名前で置き、見た目も再生の部品の規則が描く。
+ * 帯の釦と段の番号と題と本文は、再生の部品 (`player.ts`) と同じ class と名前で置き、見た目も再生の部品の規則が描く。
  * この file は場面を書ける種類の描く部品の組だけが読み、最初に読む量に入れない
  */
 import { type NoteCards, withNoteCards } from "./blocks/pop/cards-store";
@@ -148,7 +148,7 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
   });
   picks?.append(...pickButtons);
 
-  // 帯。釦と進み具合は再生の部品と同じ class と名前で置く
+  // 帯。釦と段の番号は再生の部品と同じ class と名前で置く
   const restartButton = button("restart", words.restart, "restart");
   const prevButton = button("prev", words.prev, "prev");
   const toggleButton = button("toggle", words.pause, "pause");
@@ -158,14 +158,13 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
     toggleButton.setAttribute("aria-label", label);
     toggleButton.replaceChildren(iconOf(play ? "pause" : "play"), doc.createTextNode(label));
   };
-  const buttons = doc.createElement("div");
-  buttons.className = "dg-btns";
-  buttons.setAttribute("lang", lang);
-  buttons.append(restartButton, prevButton, toggleButton, nextButton);
-  const progress = doc.createElement("div");
-  progress.className = "dg-segs";
-  progress.dataset.dragon = "progress";
-  progress.setAttribute("aria-hidden", "true");
+  const playback = doc.createElement("div");
+  playback.className = "dg-play";
+  playback.dataset.dragon = "playback";
+  playback.setAttribute("style", `${FONT_VARS};${paletteVars(palette, rendered.theme)}`);
+  if (palette.corner === "cut") playback.dataset.corner = "cut";
+  playback.setAttribute("lang", lang);
+  playback.append(restartButton, prevButton, toggleButton, nextButton);
   const no = text("div", "dg-no", "step-no");
   const title = text("p", "dg-tt", "step-title");
   const body = text("p", "dg-tb", "step-body");
@@ -177,13 +176,16 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
   const say = doc.createElement("div");
   say.className = "dg-say";
   say.setAttribute("aria-hidden", "true");
-  say.append(no, txt);
+  if (options.controls) playback.append(no);
+  else say.append(no);
+  say.append(txt);
   const row = doc.createElement("div");
   row.className = "dg-ctl";
-  row.append(buttons, progress);
+  if (!options.controls) row.append(playback);
   const lay = doc.createElement("div");
   lay.className = "dg-lay";
-  lay.append(say, row);
+  lay.append(say, ...(row.childElementCount > 0 ? [row] : []));
+  if (options.controls) lay.dataset.controlsOutside = "";
   const bar = doc.createElement("div");
   bar.className = "dg-bar";
   bar.append(lay);
@@ -233,6 +235,7 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
     return { scene, el, frame, svg, caption, reason, step: 0 };
   });
   column.append(...panels.map((p) => p.el));
+  options.controls?.append(playback);
   root.append(...(picks ? [picks] : []), column, bar, list);
   host.append(root);
 
@@ -299,17 +302,6 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
     place(panel, atStart ? (t.steps[0]?.start ?? 0) : (t.stills[panel.step] ?? 0), false);
   };
 
-  const fillProgress = (): void => {
-    progress.replaceChildren(
-      ...Array.from({ length: count }, (_, i) => {
-        const segment = doc.createElement("span");
-        segment.className = "dg-seg";
-        segment.dataset.dragon = "segment";
-        segment.dataset.step = String(i);
-        return segment;
-      }),
-    );
-  };
   /** 読み上げの段の一覧。並べる見せ方は共通の段と場面ごとの段、選ぶ見せ方は選んだ場面の段を並べる */
   const fillList = (): void => {
     const first = panels[0]?.scene;
@@ -329,11 +321,6 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
     title.textContent = current?.title ?? "";
     body.textContent = current?.body ?? "";
     showToggle(playing);
-    for (const segment of progress.children) {
-      const el = segment as HTMLElement;
-      const i = Number(el.dataset.step);
-      el.dataset.state = i < step ? "done" : i === step ? "now" : "todo";
-    }
     panels.forEach((panel, k) => {
       panel.el.hidden = show === "pick" && k !== picked;
       panel.el.dataset.step = String(panel.step);
@@ -442,7 +429,6 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
     dimOthers();
     picked = k;
     count = countOf();
-    fillProgress();
     fillList();
     go(0);
   };
@@ -524,10 +510,6 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
     go(0);
     if (again) play();
   };
-  const onProgress = (event: Event): void => {
-    const s = Number((event.target as HTMLElement | null)?.closest?.<HTMLElement>('[data-dragon="segment"]')?.dataset.step);
-    if (Number.isInteger(s)) go(s);
-  };
   const onPick = (event: Event): void => {
     const k = Number((event.target as HTMLElement | null)?.closest?.<HTMLElement>('[data-dragon="scene-pick"]')?.dataset.index);
     if (Number.isInteger(k)) pick(k);
@@ -536,11 +518,9 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
   nextButton.addEventListener("click", onNext);
   toggleButton.addEventListener("click", onToggle);
   restartButton.addEventListener("click", onRestart);
-  progress.addEventListener("click", onProgress);
   picks?.addEventListener("click", onPick);
   root.addEventListener("dragon-follow", onFollow);
 
-  fillProgress();
   fillList();
   follow();
   for (const panel of panels) still(panel);
@@ -591,9 +571,9 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
       nextButton.removeEventListener("click", onNext);
       toggleButton.removeEventListener("click", onToggle);
       restartButton.removeEventListener("click", onRestart);
-      progress.removeEventListener("click", onProgress);
       picks?.removeEventListener("click", onPick);
       root.removeEventListener("dragon-follow", onFollow);
+      playback.remove();
       root.remove();
     },
   };

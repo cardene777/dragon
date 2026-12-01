@@ -1,7 +1,7 @@
 /**
  * カタログの分類の頁 (#3033)。0.35.0 より前のサイトの分類の頁 (`pages/CategoryPage.tsx`) と同じ形にする。
  *
- * 左に検索と見本の一覧、右に選んだ見本 1 つを置く。右の見本は帯、段の札、動く図、進み具合の帯、段の本文を持つ。
+ * 左に検索と見本の一覧、右に選んだ見本 1 つを置く。右の見本は帯、段の札、動く図、段の本文を持つ。
  * 帯は図を組み込んだ先と同じ帯の頭 (`@cardenelabs/dragon/header`) で作り、1 行目に段の鱗の印と見本の題と、
  * コード、エディタ、コピー、エクスポート、拡大のボタンを並べ、2 行目に色味の切替と、縮小と拡大と全体に合わせるを置く (#3713)。
  * 携帯の幅では部品を指で押せる大きさ (44px) にし、編集画面と同じく全体に合わせるの釦を出さず、
@@ -286,6 +286,7 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
   // 言葉を替えると見本の記法も替わるので、記法が替わった時だけ読み直して描き直す
   const diagram = useMemo(() => diagramOf(text), [text]);
   const host = useRef<HTMLDivElement>(null);
+  const [controls, setControls] = useState<HTMLDivElement | null>(null);
   const [step, setStep] = useState(0);
   const [factor, setFactor] = useState(1);
   const [copied, setCopied] = useState(false);
@@ -296,7 +297,7 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
   // 図か画面の高さが替わったら決めた高さの枠に戻し、測り直して決め直す
   const [tall, setTall] = useState<{ diagram: Diagram | null; room: number; shape: "grow" | "follow" } | null>(null);
   const shape = tall !== null && tall.diagram === diagram && tall.room === room ? tall.shape : null;
-  const fit = useFittedFigure(host, diagram, { palette, theme, lang, onStep: setStep, fitHeight: shape === "follow" });
+  const fit = useFittedFigure(host, diagram, { palette, theme, lang, onStep: setStep, controls, fitHeight: shape === "follow" });
 
   // 決めた高さの枠で測った倍率の図が枠に収まらない時、伸ばした枠が上の帯を除いた画面に収まるなら
   // 枠を図の高さまで伸ばし、収まらないなら決めた高さの枠で寄って追う図にする。
@@ -402,6 +403,7 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
       {bar &&
         createPortal(
           <>
+            {diagram && <div className="catalog-playback" data-catalog="playback" ref={setControls} />}
             <label className="catalog-option">
               <span className="catalog-option-label">{t.palette}</span>
               <span className="catalog-select-field">
@@ -460,20 +462,11 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
         <KindState kind={diagram?.kind} lang={lang} />
         <div className="pg-player" ref={host} />
       </div>
-      {view === "figure" && (phased || now?.body) && (
+      {view === "figure" && now?.body && (
         <div className="catalog-preview-note">
-          {phased && (
-            <div className="pg-progress" data-catalog="progress" aria-hidden="true">
-              {diagram?.steps.map((s, i) => (
-                <span key={`${i}-${s.title}`} className="pg-progress-seg" data-catalog="progress-seg" data-done={i <= step} />
-              ))}
-            </div>
-          )}
-          {now?.body && (
-            <p className="catalog-step-note" data-catalog="step-note">
-              {now.body}
-            </p>
-          )}
+          <p className="catalog-step-note" data-catalog="step-note">
+            {now.body}
+          </p>
         </div>
       )}
 

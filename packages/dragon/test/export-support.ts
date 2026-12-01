@@ -254,8 +254,6 @@ export interface CaptionLayout {
   no: Rect;
   title: Rect;
   body: Rect;
-  /** 段ごとの進み具合の帯 (#3398) */
-  segments: Rect;
 }
 
 /** 書き出した HTML を動きを嫌う設定で幅 `width` で開き、1 段目の段の本文の帯の並べ方を読む (#3057) */
@@ -276,11 +274,10 @@ export async function captionLayout(html: string, width: number): Promise<Captio
           left: (box?.left ?? Number.NaN) + Number.parseFloat(style?.paddingLeft ?? "0"),
           right: (box?.right ?? Number.NaN) - Number.parseFloat(style?.paddingRight ?? "0"),
         },
-        buttons: rect(".dg-btns"),
+        buttons: rect(".dg-play"),
         no: rect('[data-dragon="step-no"]'),
         title: rect('[data-dragon="step-title"]'),
         body: rect('[data-dragon="step-body"]'),
-        segments: rect(".dg-segs"),
       };
     });
   }, { reducedMotion: true });
@@ -344,16 +341,16 @@ export async function miniWorld(html: string, width: number): Promise<Rect> {
   });
 }
 
-/** 進み具合の帯の段の数と、今の段の番号 (0 から) */
-export interface Progress {
+/** 段の数と、今の段の番号 (0 から) */
+export interface StepState {
   count: number;
   now: number;
 }
 
-/** 畳んだ箱を押す前と後の進み具合の帯と、段の番号が見えるか (#3418) */
+/** 畳んだ箱を押す前と後の段の数と今の段と、段の番号が見えるか (#3418) */
 export interface Unfolded {
-  before: Progress;
-  after: Progress;
+  before: StepState;
+  after: StepState;
   numberShown: boolean;
 }
 
@@ -366,16 +363,18 @@ export async function unfoldedSteps(html: string, width: number, at: number): Pr
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.reload();
     await page.locator('[data-dragon="player"] svg[data-dragon="figure"]').waitFor({ state: "attached" });
-    const progress = (): Promise<Progress> =>
+    const state = (): Promise<StepState> =>
       page.evaluate(() => {
-        const segs = [...document.querySelectorAll<HTMLElement>('[data-dragon="progress"] [data-dragon="segment"]')];
-        return { count: segs.length, now: segs.findIndex((s) => s.dataset.state === "now") };
+        const count = document.querySelectorAll('[data-dragon="steps"] > li').length;
+        const shown = document.querySelector('[data-dragon="step-no"]')?.textContent ?? "";
+        const now = Math.max(0, Number.parseInt(shown.split("/")[0] ?? "1", 10) - 1);
+        return { count, now };
       });
     const count = await page.locator('[data-dragon="steps"] > li').count();
-    for (let s = 0; s < count && (await progress()).now !== at; s++) await page.locator('[data-dragon="next"]').click();
-    const before = await progress();
+    for (let s = 0; s < count && (await state()).now !== at; s++) await page.locator('[data-dragon="next"]').click();
+    const before = await state();
     await page.locator("[data-pipe-fold]").first().dispatchEvent("click");
-    const after = await progress();
+    const after = await state();
     const numberShown = await page.evaluate(() => {
       const el = document.querySelector<HTMLElement>('[data-dragon="step-no"]');
       return !!el && getComputedStyle(el).display !== "none" && (el.textContent ?? "").trim() !== "";

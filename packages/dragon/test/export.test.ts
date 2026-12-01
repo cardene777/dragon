@@ -276,18 +276,16 @@ describe("書き出した頁の帯と釦 (#2986、#3421)", () => {
     it(
       "html-export-wide-caption-one-row",
       async () => {
-        // 広い帯は釦を題の行の右に置き、進み具合を説明文の下の全幅の帯にする。縦に積むと帯が高くなり、低い画面で大きな図が寄って追う図に替わる (#3398)
-        const { inner, buttons, title, body, segments } = await captionLayout(oauthHtml(), width);
+        // 広い帯は釦を題の行の右に置き、説明文を題の下に置いて帯を低く保つ (#3398)
+        const { inner, buttons, title, body } = await captionLayout(oauthHtml(), width);
         expect(
           {
             buttonsBesideTitle: buttons.y < title.y + title.h && buttons.y + buttons.h > title.y && buttons.x >= title.x + title.w - 0.5,
             buttonsAtRight: Math.abs(buttons.x + buttons.w - inner.right) <= 1,
             bodyUnderTitle: body.y >= title.y + title.h - 0.5,
-            segmentsUnder: segments.y >= Math.max(body.y + body.h, buttons.y + buttons.h) - 0.5,
-            segmentsFull: Math.abs(segments.x - inner.left) <= 1 && Math.abs(segments.x + segments.w - inner.right) <= 1,
           },
-          `幅 ${width}px で、釦が題の行の右に無いか、進み具合が説明文の下の全幅に無い`,
-        ).toEqual({ buttonsBesideTitle: true, buttonsAtRight: true, bodyUnderTitle: true, segmentsUnder: true, segmentsFull: true });
+          `幅 ${width}px で、釦が題の行の右に無いか、説明文が題の下に無い`,
+        ).toEqual({ buttonsBesideTitle: true, buttonsAtRight: true, bodyUnderTitle: true });
       },
     );
   });
@@ -339,14 +337,14 @@ describe("書き出しの件の分け方 (#3424)", () => {
 
 describe("書き出した配管の図の畳んだ箱 (#3418)", () => {
   it(
-    "export-pipe-opens-inner-steps-by-progress",
+    "export-pipe-opens-inner-steps",
     async () => {
-      // 書き出しが内側の段を 1 段にまとめた後の原本を収めると、押しても段が分かれない。進み具合の帯で確かめる。
+      // 書き出しが内側の段を 1 段にまとめた後の原本を収めると、押しても段が分かれない。段の一覧と番号で確かめる。
       // 配管の図の帯は段の番号と題を出す (#3450)
       const html = readFileSync(done().aggregatorHtml as string, "utf8");
       const seen = await unfoldedSteps(html, 1280, 2);
-      expect(seen.before, "畳んだ箱を押す前の進み具合の帯").toEqual({ count: 8, now: 2 });
-      expect(seen.after, "畳んだ箱を押した後の進み具合の帯").toEqual({ count: 14, now: 3 });
+      expect(seen.before, "畳んだ箱を押す前の段").toEqual({ count: 8, now: 2 });
+      expect(seen.after, "畳んだ箱を押した後の段").toEqual({ count: 14, now: 3 });
       expect(seen.numberShown, "書き出した配管の図に段の番号が出ない").toBe(true);
     },
   );

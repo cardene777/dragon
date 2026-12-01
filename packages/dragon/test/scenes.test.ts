@@ -157,6 +157,8 @@ const panelsOf = (host: ParentNode): HTMLElement[] => [...host.querySelectorAll<
 const panelOf = (host: ParentNode, name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-dragon="scene"][data-scene="${name}"]`);
 /** 場面の枠が見せている段 (0 から) */
 const stepOf = (panel: HTMLElement | null): number => Number(panel?.dataset.step ?? Number.NaN);
+/** 再生の段の番号`NN/MM`が示す全体の段数 */
+const totalSteps = (host: ParentNode): number => Number(host.querySelector('[data-dragon="step-no"]')?.textContent?.split("/")[1] ?? Number.NaN);
 /** 場面の枠の止まる理由の文。見せている時だけ字を返す */
 const shownReason = (panel: HTMLElement | null): string | undefined => {
   const reason = panel?.querySelector<HTMLElement>('[data-dragon="scene-stop"]');
@@ -396,7 +398,7 @@ describe("1 つの図の場面 (#3878)", () => {
     expect(panelsOf(host).every((p) => !p.hidden), "並べる見せ方で隠した場面").toBe(true);
     player.goTo(0);
     // 並べる見せ方の段の数は、最も長い場面の段の数
-    expect(host.querySelectorAll('[data-dragon="segment"]').length, "並べる見せ方の段の数").toBe(Math.max(...COUNTS));
+    expect(totalSteps(host), "並べる見せ方の段の数").toBe(Math.max(...COUNTS));
     const wrongStills = read.scenes[1]?.timeline.stills ?? [];
     /** 段 `step` で、2 つの場面の枠が見せる段と、出している理由の文 */
     const expected: [number, number, number, string | undefined][] = [
@@ -524,7 +526,7 @@ describe("1 つの図の場面 (#3878)", () => {
     expect(player.step, "釦を押した後の段").toBe(0);
     expect(stepOf(panelOf(host, WRONG)), "釦を押した後の宛先が違う送金の場面の段").toBe(0);
     // 段の数は選んだ場面の段の数
-    expect(host.querySelectorAll('[data-dragon="segment"]').length, "宛先が違う送金の場面の段の数").toBe(COUNTS[1]);
+    expect(totalSteps(host), "宛先が違う送金の場面の段の数").toBe(COUNTS[1]);
     // 段を送ると選んだ場面の段だけを進め、止まる段で理由の文を出す
     press(host.querySelector('[data-dragon="next"]'));
     expect(stepOf(panelOf(host, WRONG)), "次へ 1 回の後の宛先が違う送金の場面の段").toBe(1);

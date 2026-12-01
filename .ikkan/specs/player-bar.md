@@ -6,11 +6,9 @@
 | 再生の部品は、図の枠の外に`svg`の要素を置くことを拒み、部品の中の`svg`の要素は図の1つだけになる | `pnpm exec vitest run packages/dragon/test/player.test.ts`の検査`player-bar-keeps-svg-to-figure`が通る | #3752 |
 | 幅760pxと480pxの帯つきの図と帯の無い図で、釦の絵柄の枠が縦横18pxになり、釦を撮った画像の絵柄の画素の外接矩形の真ん中が、釦の真ん中から縦にも横にも1px以内に在る。再生の釦は絵柄と名前を合わせた外接矩形で測る | `pnpm exec vitest run packages/dragon/test/embed-bar.test.ts`の検査`player-icons-centered-in-buttons`が通る | #3752 |
 | 幅760pxの帯つきの図と帯の無い図で、説明文が2行の段の時、釦の段の縦の真ん中が、段の番号と題と説明文の塊の縦の真ん中から1px以内に在る | `pnpm exec vitest run packages/dragon/test/embed-bar.test.ts`の検査`player-buttons-center-on-caption`が通る | #3752 |
-| 段2で止めた図の進み具合は、高さ6pxの帯で、段1の帯を呼び出しの色で塗り切り、段2の帯を95%以上塗り、段3から後の帯を塗らない | `pnpm exec vitest run packages/dragon/test/embed-bar.test.ts`の検査`player-progress-fills-done-and-now`が通る | #3752 |
-| 流している図の進み具合は、今の段の帯を0より多く1より少ない割合で塗り、400ms後に測った割合が前に測った割合より大きい | `pnpm exec vitest run packages/dragon/test/embed-bar.test.ts`の検査`player-progress-now-grows-while-playing`が通る | #3752 |
-| 段を持つ全ての図の再生の操作は、やり直しの釦、名前の付いた再生の釦、段ごとに分けた進み具合の帯を持ち、帯を済んだ段と今の段とまだの段に分ける | `pnpm exec vitest run packages/dragon/test/player.test.ts`の検査`player-r6-controls`が通る | #3752 |
-| 帯つきの図の再生の帯は、段の番号の左の端と次の段の釦の右の端を`.stage`の左右の縁から16px離し、段ごとの進み具合の下の端を`.stage`の下の縁から12px離す | `pnpm exec vitest run packages/dragon/test/embed-bar.test.ts`の検査`frame-bar-keeps-room-from-edges`が通る | #3752 |
-| 帯の無い図の再生の帯は、自分で左右と下の余白を付けることを拒み、置いた頁の余白に任せる | `pnpm exec vitest run packages/dragon/test/embed-bar.test.ts`の検査`plain-bar-leaves-room-to-page`が通る | #3752 |
+| 段を持つ全ての図の再生の操作は、やり直しの釦、名前の付いた再生の釦、段の番号を持ち、段の番号が今の段に追随する | `pnpm exec vitest run packages/dragon/test/player.test.ts`の検査`player-r6-controls`が通る | #3752 |
+| 帯つきの図では、`.stage`の段の題と説明文が左右の縁から16px、下の縁から12px離れる | `pnpm exec vitest run packages/dragon/test/embed-bar.test.ts`の検査`frame-bar-keeps-room-from-edges`が通る | #3752 |
+| 帯の無い図では、段の番号、再生の操作、段の題、説明文が自分で余白を付けず、置いた頁の余白に任せる | `pnpm exec vitest run packages/dragon/test/embed-bar.test.ts`の検査`plain-bar-leaves-room-to-page`が通る | #3752 |
 | 帯の段のボタンの絵柄は、今どおり1.6pxの線で描き、塗らない | `pnpm exec vitest run packages/dragon/test/embed-bar.test.ts`の検査`frame-icons-keep-their-lines`が通る | #3752 |
 | scriptの1行の入口が最初に読むscriptのgzip後の合計が90,000バイト以下に収まる | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-within-budget`が通る | #3752 |
 | 頁がボタンのCSSを持つ時、帯の無い図 (`mountDiagram`) の再生の帯の4つのボタンの計算値と寸法は、頁のCSSが無い時と同じで、頁の指定が入らない | `pnpm exec vitest run packages/dragon/test/embed-bar.test.ts`の検査`plain-bar-buttons-ignore-page-button-css`が通る | #3799 |
@@ -31,3 +29,12 @@
 | 英語の変更の一覧は、日本語の文を持たない | `pnpm exec vitest run packages/dragon/test/release-records.test.ts` check `changelog-english-has-no-japanese-prose` passes | #4074 |
 | 最初に読むscriptのgzip後の合計が、上限の90,000 byteに収まる | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts` check `script-entry-within-budget` passes | #4074 |
 | 見本帳とエディタの頁が最初に読む量は、上限の中に収まる | `pnpm exec vitest run apps/playground-spa/src/lib/playground.test.ts` check `page-bundle-within-budget` passes | #4074 |
+| 記事に置いた図 (`mountFramedDiagram`) は、再生の4つのボタン (最初から、前の段、止める、次の段) と段の番号をヘッダーの下段の左に置き、図の下に再生のボタンを置かない | 記録した命令の検査`frame-header-holds-playback`が通る | #4114 |
+| ヘッダーの再生のボタンを押すと、図の段が最初から、前の段、次の段へ動き、止めると再生が止まり、段の番号が今の段を追う | 記録した命令の検査`frame-header-playback-moves-steps`が通る | #4114 |
+| 見本帳の図の頁は、再生の4つのボタンと段の番号を札の帯の下段の左に置き、配色と拡大の欄を右に残す | 記録した命令の検査`catalog-bar-holds-playback`が通る | #4114 |
+| 編集画面は、再生の4つのボタンと段の番号を図の上の道具の帯の下段の左に置く | 記録した命令の検査`editor-toolbar-holds-playback`が通る | #4114 |
+| 再生の部品は段ごとの進みの棒を描かない。ヘッダーの無い置き方とHTMLの書き出しの頁も同じ | 記録した命令の検査`player-draws-no-progress`が通る | #4114 |
+| 見本帳の図の頁と編集画面は、段ごとの進みの棒を出さない | 記録した命令の検査`catalog-shows-no-progress`と`editor-shows-no-progress`が通る | #4114 |
+| 段の題と説明は今どおり図の下に出る | 記録した命令の検査`player-caption-sits-under-frame`が通る | #4114 |
+| ヘッダーの無い置き方 (`mountDiagram`を直に呼ぶ頁) は、今どおり図の下に再生のボタンを置く | 記録した命令の検査`player-r6-controls`が通る | #4114 |
+| `script`の1行の入口と見本帳が最初に読む量は、今どおり上限 (90000バイトと187KB) 以下に収まる | 記録した命令の検査`script-entry-within-budget`と`page-bundle-within-budget`が通る | #4114 |

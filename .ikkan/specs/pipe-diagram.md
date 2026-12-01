@@ -62,7 +62,7 @@
 | `return`の段で、戻り値の札が呼び出しの管を伝って呼んだ側の名札まで動く | `pnpm exec vitest run packages/dragon/test/pipe-diagram-rules.test.ts`の検査`pipe-return-travels-back-along-call`が通る | #3418 |
 | 枠の幅が390の時、図を枠の幅に合わせて全体を出し、全ての槽の残高と、今の段で動いた値(流れた量、確認の式)を画面で10px以上に見える字で出す。済んだ段の値と計算とイベントと戻り値と槽の下の増減は図に出さず、呼び出しの一覧で読める | `pnpm exec vitest run packages/dragon/test/pipe-diagram-rules.test.ts`の検査`pipe-narrow-shows-balances-and-current-value`が通る | #3418 |
 | 配管の図の再生の枠は、拡大と縮小の釦と拡大の度合いの百分率を持ち、縦に回すホイールで修飾キーの有無に依らず指した所を中心に拡大と縮小ができ、横に回すホイールは拡大せず図を横に送り、拡大した図を引いて動かせ、ダブルクリックで押した所を中心に拡大する (Tracelyth #191) | `pnpm exec vitest run packages/dragon/test/player.test.ts`の検査`player-pipe-zooms-and-pans`が通る | #3418、#3761 |
-| `dragon export`で書き出した見本`aggregator`のHTMLで畳んだ箱を押すと、段の番号を出さないまま進み具合の帯が8つから14に分かれ、今の段が4つ目になる | `pnpm exec vitest run packages/dragon/test/export.test.ts`の検査`export-pipe-opens-inner-steps-by-progress`が通る | #3418 |
+| `dragon export`で書き出した見本`aggregator`のHTMLで畳んだ箱を押すと、段の数が8から14に分かれ、今の段が4つ目になる | `pnpm exec vitest run packages/dragon/test/export.test.ts`の検査`export-pipe-opens-inner-steps`が通る | #3418 |
 | 見本`swap`の5段目と最後の段は、[#3398](https://github.com/cardene777/dragon/issues/3398)で本人が良しとした絵と同じ並び(関係者の左右と上下の順、槽の順、値の管がつなぐ槽)で描かれる | `pnpm exec vitest run packages/dragon/test/pipe-diagram-rules.test.ts`の検査`pipe-swap-keeps-approved-arrangement`が通る | #3418 |
 | 槽の水位はトークンごとに同じ尺で量に比例し、0より多い量は最小の帯より低くならない。`move`の段で送り手の槽が下がって受け手の槽が上がり、流れた分は確定するまで斜線の暫定で描く | `pnpm exec vitest run packages/dragon/test/pipe-diagram.test.ts`の検査`pipe-move-shifts-tank-levels`が通る | #3418 |
 | 槽はつやと5本の目盛りとトークンの名前を持ち、下に3桁ごとに区切った数を出し、トークンごとに液の色を分ける | `pnpm exec vitest run packages/dragon/test/pipe-diagram-r6.test.ts`の検査`pipe-r6-tank-parts`が通る | #3418 |
@@ -74,7 +74,7 @@
 | 槽と値の管とトークンの箱と弁は`blocks/hold/draw.ts`、計器は`blocks/check/draw.ts`、変換器は`blocks/calc/draw.ts`、値の札は`blocks/write/draw.ts`、名札とContractの箱は`blocks/box/draw.ts`が描き、配管の図の描き方(`render/pipe.ts`)はそれらを呼んで組む | `pnpm exec vitest run packages/dragon/test/pipe-diagram-r6.test.ts`の検査`pipe-r6-parts-live-in-blocks`が通る | #3418 |
 | 配管の図の見本の記法と原本のJSONの形は変わらず、記法から読んだJSONが同じ名前のJSONと一致し、記法とJSONを往復しても最初と最後のJSONが一致する | `pnpm exec vitest run packages/dragon/test/pipe-diagram.test.ts`の検査`notation-compiles-pipe-examples-to-json`と`pipe-roundtrip-keeps-json-identical`が通る | #3418 |
 | 図の横幅が枠を超える時、段を進めると枠の中の図がその段に関わる関係者の所へ送られ、手でも動かせ、図の下の細い線が全体のどこを見ているかを示す | `pnpm exec vitest run packages/dragon/test/player.test.ts`の検査`player-pans-wide-figure`が通る | #3418 |
-| 段を持つ全ての図の再生の操作は、やり直しの釦、名前の付いた再生の釦、段ごとに分けた進み具合の帯を持ち、配管の図でない図は大きな段の題と題の下の小さな段の説明文を持つ | `pnpm exec vitest run packages/dragon/test/player.test.ts`の検査`player-r6-controls`が通る | #3418 |
+| 段を持つ全ての図の再生の操作は、やり直しの釦、名前の付いた再生の釦、段の番号を持ち、段の番号が今の段に追随する。配管の図でない図は大きな段の題と題の下の小さな段の説明文を持つ | `pnpm exec vitest run packages/dragon/test/player.test.ts`の検査`player-r6-controls`が通る | #3418 |
 | 配管の図の段に`gist <要点>`の行を書いた記法を読むと、原本の段が`gist`の欄に要点の文を持ち、原本の形の検査がその原本を通し、書き戻すと元の記法と同じ文字列に戻る(日本語と英語) | `pnpm exec vitest run packages/dragon/test/pipe-diagram.test.ts`の検査`pipe-step-gist-roundtrip`が通る | #3464 |
 | 配管の図でない図の段に`gist`の行を書くと、行と列を名指して配管の図だけで書けると知らせる誤りで止まる。1つの段に`gist`を2行書いた時と、要点の文が空の時も、行と列を名指した誤りで止まる。原本のJSONで配管の図でない図の段が`gist`を持つと、原本の形の検査がその欄の場所を名指して断る。英語の誤りの文は仮名と漢字を含まない | `pnpm exec vitest run packages/dragon/test/pipe-diagram.test.ts`の検査`pipe-gist-only-in-pipe`が通る | #3464 |
 | 配管の図の再生の部品は、`gist`を持つ段で、図の下の矢印の後に「要点」の名札と要点の文を持つ札を出し、`gist`を持たない段では札を出さない(見本`swap`の段14は札を出し、段1は出さない)。英語を渡した時の名札は`Key point`。読み上げの段の一覧は、`gist`を持つ段に要点の文を出す | `pnpm exec vitest run packages/dragon/test/player.test.ts`の検査`player-pipe-shows-gist`が通る | #3464 |
