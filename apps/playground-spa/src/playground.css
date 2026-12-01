@@ -561,60 +561,60 @@
   content: " ";
 }
 
-.pg-paint [data-syn="kind"] {
+:is(.pg-paint, .catalog-source-code) [data-syn="kind"] {
   color: var(--d-syn-kind);
   font-weight: 700;
 }
 
-.pg-paint [data-syn="head"] {
+:is(.pg-paint, .catalog-source-code) [data-syn="head"] {
   color: var(--d-syn-head);
   font-weight: 600;
 }
 
-.pg-paint [data-syn="as"] {
+:is(.pg-paint, .catalog-source-code) [data-syn="as"] {
   color: var(--d-syn-as);
 }
 
-.pg-paint [data-syn="arrow"] {
+:is(.pg-paint, .catalog-source-code) [data-syn="arrow"] {
   color: var(--d-syn-arrow);
   font-weight: 700;
 }
 
-.pg-paint [data-syn="key"] {
+:is(.pg-paint, .catalog-source-code) [data-syn="key"] {
   color: var(--d-syn-key);
 }
 
-.pg-paint [data-syn="value"] {
+:is(.pg-paint, .catalog-source-code) [data-syn="value"] {
   color: var(--d-syn-value);
 }
 
-.pg-paint [data-syn="comment"] {
+:is(.pg-paint, .catalog-source-code) [data-syn="comment"] {
   color: var(--d-syn-comment);
   font-style: italic;
 }
 
-.pg-paint [data-syn="code"] {
+:is(.pg-paint, .catalog-source-code) [data-syn="code"] {
   color: var(--d-syn-code);
 }
 
-.pg-paint [data-syn="punct"],
-.pg-paint [data-syn="json-punct"] {
+:is(.pg-paint, .catalog-source-code) [data-syn="punct"],
+:is(.pg-paint, .catalog-source-code) [data-syn="json-punct"] {
   color: var(--d-syn-punct);
 }
 
-.pg-paint [data-syn="json-key"] {
+:is(.pg-paint, .catalog-source-code) [data-syn="json-key"] {
   color: var(--d-syn-json-key);
 }
 
-.pg-paint [data-syn="json-string"] {
+:is(.pg-paint, .catalog-source-code) [data-syn="json-string"] {
   color: var(--d-syn-json-string);
 }
 
-.pg-paint [data-syn="json-number"] {
+:is(.pg-paint, .catalog-source-code) [data-syn="json-number"] {
   color: var(--d-syn-json-number);
 }
 
-.pg-paint [data-syn="json-literal"] {
+:is(.pg-paint, .catalog-source-code) [data-syn="json-literal"] {
   color: var(--d-syn-json-literal);
 }
 
