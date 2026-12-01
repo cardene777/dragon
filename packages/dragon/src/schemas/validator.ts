@@ -36,7 +36,7 @@ function check(input: unknown, lang: NotationLang): Checked {
   const sets = [...tablerErrors(input, m), ...chartErrors(input, lang), ...holdLinkErrors(input, m.oneOf), ...holdNoteErrors(input, lang)];
   if (typeof input === "object" && input !== null && (input as Diagram).kind) {
     const native = readyParts((input as Diagram).kind)?.validate;
-    if (native) sets.push(...native(input as Diagram).map((message) => ({ pointer: "/blocks", message })));
+    if (native) sets.push(...native(input as Diagram, lang).map((message) => ({ pointer: "/blocks", message })));
   }
   if (shape(version1 ? upgrade(input, FORMAT_VERSION) : input)) return sets.length === 0 ? { ok: true } : { ok: false, errors: sets };
   const all = (shape.errors ?? []).map((error: ErrorObject) => (version1 ? toVersion1Error(error) : error));

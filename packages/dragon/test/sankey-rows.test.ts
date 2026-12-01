@@ -17,7 +17,7 @@
  * 見本の file と段ごとの帯の見た目がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { api, type Json, type LineError, pointers } from "./diagram-support";
@@ -25,6 +25,7 @@ import { motionFrom } from "./motion-support";
 import { draw, type Rect, type Rendered } from "./render-support";
 import { carrierHalf } from "../src/layout/scene";
 import { SANKEY_ROWS } from "../src/look/sankey";
+import { describeBreak, diagramBreaks } from "../src/render/layout-check";
 import "../src/kinds/basics";
 import "../src/kind-use/sankey";
 
@@ -199,6 +200,19 @@ const SMALL_TEXT = [
   "",
 ].join("\n");
 
+/** MasteryOS が 1 行目から下りる札のはみ出しを見つけた見本 */
+const MASTERY_ROWS_TEXT = `sankey Where study time goes [shape: rows]
+
+box total as Study time
+box read as Reading
+box drill as Drills
+
+step Split
+  say Most time goes to drills.
+  total -> drill: 70
+  total -> read: 30
+`;
+
 /** 描いた図。描けなければ断りの文を名指して落とす */
 function render(diagram: Json, lang: Lang = "ja", width?: number): RowsRendered {
   let rendered: Rendered | undefined;
@@ -274,6 +288,21 @@ function samples(): { where: string; text: string; source: Source; lang: Lang }[
       ? []
       : [{ where: file, text, source: parsed(text, lang, file), lang }];
   });
+}
+
+/** 見本に在る全ての量の行き先の図を、段ごとの帯の見た目で描く原本 */
+function sankeySamples(): { where: string; source: Source; lang: Lang }[] {
+  return readdirSync(EXAMPLES)
+    .filter((file) => file.endsWith(".dragon"))
+    .sort()
+    .flatMap((file) => {
+      const lang: Lang = file.endsWith(".en.dragon") ? "en" : "ja";
+      const text = fileText(file);
+      expect(text, `${file} が packages/dragon/examples に無い`).toBeDefined();
+      if (text === undefined || !/^sankey /mu.test(text)) return [];
+      const source = parsed(text, lang, file);
+      return [{ where: file, source: { ...source, sankey: { ...source.sankey, shape: "rows" } }, lang }];
+    });
 }
 
 describe("段ごとの帯の見た目の原本の JSON (#3641)", () => {
@@ -611,6 +640,38 @@ describe("段ごとの帯の見た目の描き方 (#3641)", () => {
       motion.doc.querySelectorAll("[data-sankey-drop]").length,
       "描いた下りる帯の部品の数",
     ).toBe(wanted.length);
+  });
+
+  it("sankey-rows-chips-stay-inside-frame", () => {
+    const exampleDiagrams = sankeySamples();
+    const diagrams = [
+      ...exampleDiagrams,
+      {
+        where: "MasteryOS shape/sankey-rows",
+        source: parsed(MASTERY_ROWS_TEXT, "en", "MasteryOS shape/sankey-rows"),
+        lang: "en" as const,
+      },
+    ];
+    const firstRowDrops = diagrams.filter(({ source }) =>
+      source.steps[0]?.events.some((event) => event.type === "edge"),
+    );
+    expect(exampleDiagrams.length, "packages/dragon/examples の量の行き先の図の見本の数").toBeGreaterThan(0);
+    expect(firstRowDrops.length, "1 行目に下りる帯を持つ見本の数").toBeGreaterThan(0);
+
+    const outside: string[] = [];
+    for (const { where, source, lang } of diagrams) {
+      for (const width of [undefined, PHONE, 320]) {
+        const top = diagramBreaks(source as never, lang, undefined, [width]).filter(
+          (b) =>
+            b.kind === "part-outside-frame" &&
+            b.parts.some((part) => part.kind === "frame" && part.side === "top"),
+        );
+        outside.push(
+          ...top.map((b) => `${where} (幅 ${width ?? "既定"}): ${describeBreak(b, lang)}`),
+        );
+      }
+    }
+    expect(outside, `図の枠の上端からはみ出した崩れ\n${outside.join("\n")}`).toEqual([]);
   });
 
   it("sankey-rows-names-below-when-narrow", () => {

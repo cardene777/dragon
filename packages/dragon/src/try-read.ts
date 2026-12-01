@@ -12,6 +12,7 @@ import type { ParseState } from "./blocks/block";
 import { type Attr, fail, type NotationError, readQuoted, skipSpaces } from "./read-kit";
 import type { TryPart } from "./schema";
 import type { SourceLine } from "./tokenize";
+import { tryScenesMessage, validateTryScenes } from "./try-scenes";
 import { askFields, type TryFault, TryRun } from "./try-state";
 
 /** 属性 `attr` の値の位置。値が見つからなければ鍵の位置 */
@@ -75,8 +76,6 @@ function settleScenes(state: ParseState, head: SourceLine): void {
   if (!scenes) throw fail(askLine, at(askLine, `, ${field}`) + 2, m.scenesNoChoices(field));
   const route = parts.find((p): p is Extract<TryPart, { type: "route" }> => p.type === "route");
   const lanes = route?.paths[0] ?? [];
-  const rows = new Map<string, number>();
-  const answers = new Map<string, string[]>();
   for (const item of items) {
     const line = lines?.get(`item:${item.id}`) ?? head;
     const v = item.values;
@@ -87,20 +86,21 @@ function settleScenes(state: ParseState, head: SourceLine): void {
     if (scene === undefined || v[body] === undefined || (!answer && (a === undefined || b === undefined)))
       throw fail(line, at(line, item.id), m.scenesItemFields(item.id, [field, from, to, body]));
     if (answer) {
-      const ids = [...(answers.get(scene) ?? []), item.id];
-      if (ids.length > 1) throw fail(line, at(line, item.id), m.scenesAnswers(scene, ids));
-      answers.set(scene, ids);
       continue;
     }
     for (const lane of [a, b] as string[])
       if (!lanes.includes(lane)) throw fail(line, at(line, `: ${lane}`) + 2, m.scenesItemLane(item.id, lane, lanes));
-    rows.set(scene, (rows.get(scene) ?? 0) + 1);
+  }
+  const fault = validateTryScenes(parts, items);
+  if (!fault) return;
+  const message = tryScenesMessage(fault, m);
+  if (fault.kind === "answers") {
+    const id = fault.ids[1] ?? fault.ids[0] ?? "";
+    const line = lines?.get(`item:${id}`) ?? head;
+    throw fail(line, at(line, id), message);
   }
   const chooseLine = lines?.get(`choose:${field}`) ?? askLine;
-  for (const scene of scenes) {
-    if (!rows.has(scene)) throw fail(chooseLine, at(chooseLine, scene), m.scenesNoRows(scene));
-    if (!answers.has(scene)) throw fail(chooseLine, at(chooseLine, scene), m.scenesNoAnswer(scene));
-  }
+  throw fail(chooseLine, at(chooseLine, fault.scene), message);
 }
 
 /**

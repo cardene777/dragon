@@ -85,12 +85,20 @@ function textOverlapBreaks(overlaps: readonly Overlap[]): LayoutBreak[] {
 }
 
 /** 読めた図 `diagram` の崩れ。描けない図は描く処理の断りを投げる */
-export function diagramBreaks(diagram: Diagram, lang: NotationLang = DEFAULT_LANG, blocks?: UserBlocks): LayoutBreak[] {
+export function diagramBreaks(
+  diagram: Diagram,
+  lang: NotationLang = DEFAULT_LANG,
+  blocks?: UserBlocks,
+  widths?: readonly (number | undefined)[],
+): LayoutBreak[] {
   // 図の頭に書かずに渡した定義 (`dragon check --blocks`、#3508) も描く処理に渡す
-  return checkLayout((width) => {
+  const atWidth = (width: number | undefined): LayoutBreak[] => {
     const drawn = drawDiagram(diagram, { lang, findBreaks: finder, ...(width === undefined ? {} : { width }), ...(blocks === undefined ? {} : { blocks }) });
     return [...(drawn.breaks ?? []), ...textOverlapBreaks(drawn.overlaps)];
-  });
+  };
+  return widths === undefined
+    ? checkLayout(atWidth)
+    : widths.flatMap((width) => atWidth(width).map((b) => (width === undefined ? b : { ...b, width })));
 }
 
 /**
