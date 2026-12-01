@@ -188,6 +188,25 @@ describe("書く欄の色付け (#3613)", () => {
     act(() => host.querySelector<HTMLButtonElement>('[data-playground="tab-notation"]')?.click());
   });
 
+  it("syntax-html-roles", async () => {
+    const mod = (await import("../editor/highlight-html").catch(() => undefined)) as { paintHtml?: (text: string) => { text: string; role?: string }[][] } | undefined;
+    expect(mod?.paintHtml, "HTMLの色付けが無い").toBeTypeOf("function");
+    const input = '<dg-sequence title="ログインを頼む">\n  <dg-box id="ブラウザ" color="slate">利用者のブラウザ</dg-box>\n</dg-sequence>';
+    const painted = mod?.paintHtml?.(input) ?? [];
+    expect(painted.map((line) => line.map((span) => span.text).join("")), "HTMLの色付けで字が欠ける").toEqual(input.split("\n"));
+    const spans = painted.flat();
+    const rolesOf = (value: string): string[] => spans.filter((span) => span.text === value).map((span) => span.role ?? "");
+    expect(rolesOf("dg-sequence"), "HTMLの要素名に役が無い").toEqual(["html-tag", "html-tag"]);
+    expect(rolesOf("dg-box"), "HTMLの入れ子の要素名に役が無い").toEqual(["html-tag", "html-tag"]);
+    expect(rolesOf("title"), "HTMLの属性名に役が無い").toEqual(["html-attr"]);
+    expect(rolesOf("id"), "HTMLの属性名に役が無い").toEqual(["html-attr"]);
+    expect(rolesOf("color"), "HTMLの属性名に役が無い").toEqual(["html-attr"]);
+    expect(rolesOf('"ログインを頼む"'), "HTMLの属性値に役が無い").toEqual(["html-value"]);
+    expect(rolesOf('"ブラウザ"'), "HTMLの属性値に役が無い").toEqual(["html-value"]);
+    expect(rolesOf('"slate"'), "HTMLの属性値に役が無い").toEqual(["html-value"]);
+    expect(rolesOf("利用者のブラウザ"), "HTMLの本文の役が想定外").toEqual(["html-text"]);
+  });
+
   it("syntax-words-from-reader", async () => {
     const { paintNotation } = await highlight();
     const words = readerWords();
