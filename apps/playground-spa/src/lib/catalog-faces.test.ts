@@ -2,11 +2,13 @@
  * カタログの図の札が絵を枠内に収めること (#4112)。
  *
  * `checkout` の操作パネルを含め、実際に描いた図の大きさと字の折返しは jsdom では測れないため、build した頁を実ブラウザで読む。
+ * 頁を開いて待って測る仕事は file を読み込む段で済ませ、件は結果だけを確かめる (#4129)。
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { atLoad } from "../../../../packages/dragon/test/at-load";
 import { PAGE_LIMIT_MS, readUntilEqual, within } from "../../../../packages/dragon/test/page-wait";
 import { fileChromium } from "../../../../packages/dragon/test/page-needs";
 import { BASE, builtDir } from "./playground-support";
@@ -30,7 +32,7 @@ type Page = Awaited<ReturnType<Awaited<ReturnType<typeof fileChromium>>["newPage
 /** build した見本帳の頁を開いて仕事をする */
 async function withSite<T>(run: (page: Page) => Promise<T>): Promise<T> {
   const dir = builtDir();
-  expect(existsSync(join(dir, "index.html")), "build した見本帳の index.html が無い").toBe(true);
+  if (!existsSync(join(dir, "index.html"))) throw new Error("build した見本帳の index.html が無い");
   const context = await (await fileChromium()).newContext({ viewport: { width: 1280, height: 1600 }, locale: "ja-JP" });
   try {
     await context.route("http://localhost/**", (route) => {
@@ -51,9 +53,10 @@ async function withSite<T>(run: (page: Page) => Promise<T>): Promise<T> {
   }
 }
 
-describe("カタログの図の札 (#4112)", () => {
-  it("catalog-kind-card-faces-fit", async () => {
-    await within(
+const FACES = await atLoad(
+  "カタログの図の札を測る頁を開いて、絵と字が枠に収まるか読む",
+  () =>
+    within(
       withSite(async (page) => {
         const fitted = (): Promise<boolean> =>
           page.evaluate(() => {
@@ -129,10 +132,15 @@ describe("カタログの図の札 (#4112)", () => {
           }
           return failures;
         });
-        expect(failures, "札の絵が枠に収まらないか、字が1字ずつ縦に並ぶ").toEqual([]);
+        return failures;
       }),
       PAGE_LIMIT_MS,
       "カタログの図の札を測る頁の仕事",
-    );
+    ),
+);
+
+describe("カタログの図の札 (#4112)", () => {
+  it("catalog-kind-card-faces-fit", () => {
+    expect(FACES.get(), "札の絵が枠に収まらないか、字が1字ずつ縦に並ぶ").toEqual([]);
   });
 });
