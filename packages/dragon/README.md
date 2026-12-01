@@ -238,7 +238,7 @@ step This week
 </pre>
 ```
 
-A `data-still` block gets no player: no buttons, step number, step title and text, or progress bar.
+A `data-still` block gets no player: no buttons, step number, step title, or text.
 It is replaced by an SVG of the last step (`<div class="dragon-figure dragon-still">`).
 A chart draws its values and shows the diagram title where the step title would be.
 A flow diagram draws every line its steps passed through as a solid line.
@@ -624,6 +624,7 @@ It comes from the Node-only entry `@cardenelabs/dragon/node`.
 
 Use the `player` that `mountDiagram` returns to control the diagram (`next`, `prev`, `play`, `pause`, `destroy`).
 The third argument takes settings (`PlayerOptions`), such as the palette and a callback for step changes.
+Pass an `HTMLElement` as `controls` to place the playback buttons and step number there; without it, they stay below the diagram.
 To show a diagram paused on one step, pass that step's number (counting from 0) as `pausedAt`.
 To play it once and stop on the last step, pass `playOnce: true`.
 `still: true` stops on the last step and does not move.
@@ -686,7 +687,7 @@ mountDiagram(host, parsed.diagram, {
 ## Embed it in other tools
 
 Tools and services can embed a diagram with its bar (Code, Editor, Copy, Export, and expand) in their pages in four ways.
-All four draw the same diagram from the same notation, and the player's step controls stay under the diagram.
+All four draw the same diagram from the same notation, and place the player's step controls in the bar's lower row.
 The embedding page in the gallery shows all four side by side, using the same diagram.
 
 ### One script line with the bar
