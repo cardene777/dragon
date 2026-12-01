@@ -8,6 +8,7 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ### Added
 
+- The guide now puts an Overview row at the top of each chapter group in the left contents menu. It opens the same chapter map as the chapter tab in the header and marks the row while that map is open (#4117)
 - The code panel of each gallery sample now colors the notation, JSON, and HTML forms the same way as the editor (#4111)
 - The editor has an HTML tab next to the notation and JSON tabs: it shows the diagram in the HTML form, redraws the diagram as you edit it, and reports mistakes line by line (#4113)
 
