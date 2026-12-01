@@ -84,11 +84,25 @@ async function openHtml(): Promise<string> {
 function changedHtml(
   html: string,
   diagram: dragon.Diagram,
-): { oldLabel: string; newLabel: string; html: string } {
-  const oldLabel = diagram.title;
-  const newLabel = "HTMLで変えた題";
-  expect(html, "最初の見本のHTMLに図の題が無い").toContain(oldLabel);
-  return { oldLabel, newLabel, html: html.replace(oldLabel, newLabel) };
+  stageText: string,
+): { oldLabel: string; newLabel: string; html: string; oldLabelOccursOnceInStage: boolean } {
+  const text = document.createElement("template");
+  text.innerHTML = html;
+  const labels = [
+    ...(diagram.blocks.box ?? []).map((box) => box.name),
+    ...(diagram.blocks.part ?? []).map((part) => part.id),
+  ];
+  const oldLabel = labels.find(
+    (label) => stageText.includes(label) && text.content.textContent?.split(label).length === 2,
+  );
+  expect(oldLabel, "最初の見本にHTMLと図の両方で一度だけ出る名札が無い").toBeDefined();
+  const newLabel = "HTMLで変えた名札";
+  return {
+    oldLabel: oldLabel as string,
+    newLabel,
+    html: html.replace(oldLabel as string, newLabel),
+    oldLabelOccursOnceInStage: stageText.split(oldLabel as string).length === 2,
+  };
 }
 
 afterEach(() => {
@@ -127,7 +141,9 @@ describe("編集画面のHTMLタブ (#4113)", () => {
   });
 
   it("editor-html-tab-edits-redraw", async () => {
-    const edit = changedHtml(await openHtml(), notationDiagram());
+    const diagram = notationDiagram();
+    const stageText = host?.querySelector('[data-playground="stage"]')?.textContent ?? "";
+    const edit = changedHtml(await openHtml(), diagram, stageText);
     type(edit.html);
     await until(
       () =>
@@ -137,11 +153,16 @@ describe("編集画面のHTMLタブ (#4113)", () => {
     );
     const stage = host?.querySelector('[data-playground="stage"]')?.textContent ?? "";
     expect(stage, "HTMLで替えた題が図に無い").toContain(edit.newLabel);
-    expect(stage, "HTMLで替えた後も前の題が図に残る").not.toContain(edit.oldLabel);
+    // 同じ名札が図に複数あれば、前の名札が残らないことは確かめられない。
+    if (edit.oldLabelOccursOnceInStage) {
+      expect(stage, "HTMLで替えた後も前の名札が図に残る").not.toContain(edit.oldLabel);
+    }
   });
 
   it("editor-html-tab-returns-same-notation", async () => {
-    const edit = changedHtml(await openHtml(), notationDiagram());
+    const diagram = notationDiagram();
+    const stageText = host?.querySelector('[data-playground="stage"]')?.textContent ?? "";
+    const edit = changedHtml(await openHtml(), diagram, stageText);
     type(edit.html);
     const read = dragon.htmlToDiagram(edit.html);
     expect(read.ok, "書き替えたHTMLの形が読めない").toBe(true);
