@@ -6,6 +6,8 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ## [Unreleased]
 
+## [0.95.0] - 2026-12-01
+
 ### Added
 
 - `diagramToHtml` now accepts `page: true` to return a complete HTML page that can be opened as-is (#4124)

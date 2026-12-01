@@ -6,6 +6,8 @@ dragon DSL の主要変更履歴。
 
 ## [Unreleased]
 
+## [0.95.0] - 2026-12-01
+
 ### Added
 
 - `diagramToHtml`に`page: true`を渡すと、そのまま開けるHTMLの頁を返すようにした (#4124)
