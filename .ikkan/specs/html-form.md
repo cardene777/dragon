@@ -22,7 +22,7 @@
 | 技の参照`references/embed.md`のHTMLの節が、`<script src="standalone/dragon.js"></script>`と`<dg-`で始まる要素で書いた頁の見本を持ち、その頁の図はHTMLの形として読める | 記録した命令の検査`skill-embed-shows-standalone-page`が通る | #4100 |
 | 技の参照`references/cheatsheet.md`が、同じ1つの図を記法、JSON、HTMLの3つの書き方で並べ、3つを読むと同じ図になる | 記録した命令の検査`skill-cheatsheet-shows-three-forms`が通る | #4100 |
 | 見本帳の図の頁のコードのボタンは、今どおり押すと記法を既定で出し、もう1度押すと図に戻る | 記録した命令の検査`catalog-bar-code-toggles-source`が通る | #4100 |
-| 見本帳の札の帯のコピーは、今どおり見本の記法を写す | 記録した命令の検査`catalog-bar-copies-notation`が通る | #4100 |
+| 見本帳の札の帯のコピーは、今どおり見本の記法を写す | `apps/playground-spa/src/lib/catalog-bar.test.tsx`の検査`catalog-bar-copies-notation`が通る | #4100 #4124 |
 | 全ての見本の記法は、今どおりHTMLの形へ移して読み戻すと同じ図になる | 記録した命令の検査`html-form-round-trips-every-example`が通る | #4100 |
 | 使い方の頁の組み込みの節は、今どおりREADMEの組み込みの節と同じコードを出す | 記録した命令の検査`docs-page-has-embed-section`が通る | #4100 |
 | 技の参照の組み込みの節は、今どおり在る | 記録した命令の検査`plugin-docs-has-embed-section`が通る | #4100 |
@@ -42,3 +42,21 @@
 | 使い方の頁のHTMLの節の例と、組み込みの見本の頁の`standalone`の札は、今どおり図を描く | 記録した命令の検査`docs-html-example-draws`と`embed-sample-standalone-card-shows-page`が通る | #4109 |
 | `script`の1行の入口が最初に読む量は、今どおり上限の90000バイト以下 | 記録した命令の検査`script-entry-within-budget`が通る | #4109 |
 | 見本帳が最初に読むscriptとCSSは、gzipで上限の187KB以下で、HTMLの形の変換は図の頁と使い方の頁と一緒に後から読む | 記録した命令の検査`page-bundle-within-budget`が通る | #4109 |
+| `diagramToHtml`に頁ごとに包む指定を渡すと、`<!doctype html>`で始まって`</html>`で終わる字を返し、`<body>`の中に指定を渡さない時と同じ図の要素を持つ | `packages/dragon/test/html-form.test.ts`の検査`html-form-page-wraps-figure`が通る | #4124 |
+| 頁ごとのHTMLの`<head>`は`<html lang>`に変換の言葉を持ち、`<title>`に図の題を持つ | `packages/dragon/test/html-form.test.ts`の検査`html-form-page-head-holds-title-and-lang`が通る | #4124 |
+| 頁ごとのHTMLの図を描くscriptの1行は、`cdnScript()`と同じ`https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@<版の範囲>/dist/cdn/dragon.js`を読む | `packages/dragon/test/html-form.test.ts`の検査`html-form-page-script-matches-cdn`が通る | #4124 |
+| 頁ごとのHTMLの`<head>`は字の符号、幅の決まり (`viewport`)、題、scriptの1行だけを持ち、`<style>`を持たない | `packages/dragon/test/html-form.test.ts`の検査`html-form-page-has-no-style`が通る | #4124 |
+| 見本帳の全ての見本を頁ごとのHTMLに書いて`htmlToDiagram`で読むと、原本のJSONが元と同じになる | `packages/dragon/test/html-form.test.ts`の検査`html-form-page-round-trips-every-example`が通る | #4124 |
+| 頁ごとのHTMLをブラウザで開くと、scriptの1行が読む`dragon.js`が図を描き、描いた図の段の数が原本の段の数と同じ | `packages/dragon/test/html-form-browser.test.ts`の検査`html-form-page-draws-in-browser`が通る | #4124 |
+| `diagramToHtml`に頁ごとに包む指定を渡さない時は、今どおり図の要素 (`<dg-`) だけを返す | `packages/dragon/test/html-form.test.ts`の検査`html-form-round-trips-every-example`が通る | #4124 |
+| 軽い入口 (`@cardenelabs/dragon/light`) は今どおりHTMLの形の変換を出す | `packages/dragon/test/light-entry.test.ts`の検査`light-entry-converts-html-form`が通る | #4124 |
+| 入口が出す型は今どおり全て入口から読める | `packages/dragon/test/package-entries.test.ts`の検査`entry-types-all-exported`が通る | #4124 |
+| 編集画面のHTMLの札を開くと、書く欄の字が`<!doctype html>`で始まって`</html>`で終わり、`<title>`に今の図の題を持つ | `apps/playground-spa/src/lib/editor-html-tab.test.tsx`の検査`editor-html-tab-shows-html-page`が通る | #4124 |
+| 編集画面のHTMLの札で`<dg-...>`の中の名札を書き換えると、図がその名札で描き直される | `apps/playground-spa/src/lib/editor-html-tab.test.tsx`の検査`editor-html-tab-page-edit-redraws`が通る | #4124 |
+| 編集画面のHTMLの札で`<title>`だけを書き換えても、図の題と図は変わらない | `apps/playground-spa/src/lib/editor-html-tab.test.tsx`の検査`editor-html-tab-page-title-keeps-figure`が通る | #4124 |
+| 編集画面のHTMLの札で`<title>`を書き換えて記法の札へ移り、もう1度HTMLの札を開くと、`<title>`は今の図の題に戻る | `apps/playground-spa/src/lib/editor-html-tab.test.tsx`の検査`editor-html-tab-page-rebuilt-on-open`が通る | #4124 |
+| 編集画面のHTMLの札から記法の札へ戻ると、今どおりHTMLの札を開く前と同じ記法になる | `apps/playground-spa/src/lib/editor-html-tab.test.tsx`の検査`editor-html-tab-returns-same-notation`が通る | #4124 |
+| 編集画面のHTMLの札の誤りは、今どおり書く欄の字の行に印が付く | `apps/playground-spa/src/lib/editor-html-tab.test.tsx`の検査`editor-html-tab-errors-by-line`が通る | #4124 |
+| 見本帳の図の頁のコードの欄の「HTML」を押すと、その見本の頁ごとのHTML (`<!doctype html>`から`</html>`まで) が出る | `apps/playground-spa/src/lib/catalog-bar.test.tsx`の検査`catalog-bar-code-shows-html-page`が通る | #4124 |
+| 見本帳の図の頁のコードの欄で「HTML」を出している時のコピーは、出している頁ごとのHTMLを写す | `apps/playground-spa/src/lib/catalog-bar.test.tsx`の検査`catalog-bar-copies-html-page`が通る | #4124 |
+| 見本帳が最初に読むscriptとCSSは、今どおりgzipで上限以下で、HTMLの形の変換を後から読む | `apps/playground-spa/src/lib/playground.test.ts`の検査`page-bundle-within-budget`が通る | #4124 |

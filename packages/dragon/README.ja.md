@@ -508,6 +508,9 @@ note: pop
 1枚のHTMLで書く資料では、図もHTMLで書ける。
 記法の1行が1つの要素になり、`<pre class="dragon">`の塊と同じscriptの1行が、置いた所に同じ帯と段の図を描く。
 
+`diagramToHtml(diagram, { page: true })`は、`<!doctype html>`から`</html>`までの、そのまま開ける頁を返す。
+編集画面のHTMLの札と見本帳のコードの欄も、同じ頁を出す。
+
 | 記法の行 | HTMLの要素 |
 |---|---|
 | 1行目 (`sequence 注文を受ける`) | `<dg-`と図の種類の名前の要素。`<dg-sequence title="注文を受ける">`が図の全体を包む |

@@ -18,11 +18,15 @@ import { type LineError, type ParseOptions, parseNotation } from "../parser";
 import { printNotation } from "../printer";
 import type { Diagram } from "../schema";
 import { DEFAULT_LANG, type NotationLang } from "../words";
+import { standalonePage } from "./standalone-page";
 
 export type { FormError };
 
 /** 変換の設定。`lang`は誤りの文の言葉、`note`は1行目に`note`を書かない図の箱の説明の見せ方 (頁の頭の`note: pop`) */
 export type ConvertOptions = Pick<ParseOptions, "lang" | "blocks" | "note">;
+
+/** 図をHTMLの形へ書く設定。`page`はそのまま開けるHTMLの頁で図を包む */
+export type HtmlFormOptions = ConvertOptions & { page?: boolean };
 
 /** HTMLの形の図を読んだ結果。`steps`は段の要素を段の順に、`notices`は記法の知らせを要素へ戻した物 */
 export type FigureRead =
@@ -123,14 +127,17 @@ function readsBack(html: string, target: unknown, options: ConvertOptions): bool
 }
 
 /** 原本のJSONの図をHTMLの形に書く */
-export function diagramToHtml(diagram: Diagram, options: ConvertOptions = {}): string {
+export function diagramToHtml(diagram: Diagram, options: HtmlFormOptions = {}): string {
   const whole = plain(diagram) as unknown as Obj;
   const lean = trimmed(whole, options);
+  let html: string;
   if (lean !== whole) {
-    const html = writeFigure(lean);
-    if (readsBack(html, whole, options)) return html;
+    const written = writeFigure(lean);
+    html = readsBack(written, whole, options) ? written : writeFigure(whole);
+  } else {
+    html = writeFigure(whole);
   }
-  return writeFigure(whole);
+  return options.page ? standalonePage(html, diagram.title, options.lang) : html;
 }
 
 /** dragonの記法の図をHTMLの形に書く。記法を読めない時は記法の誤りを返す */

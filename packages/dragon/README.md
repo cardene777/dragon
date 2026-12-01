@@ -527,6 +527,9 @@ The items a user picks and the address to send them to.
 When a report is one HTML file, its diagrams can be written in HTML too.
 Each notation line becomes one element, and the same script line as a `<pre class="dragon">` block draws it where it stands, with the same bar and steps.
 
+`diagramToHtml(diagram, { page: true })` returns a page from `<!doctype html>` through `</html>` that can be opened as-is.
+The editor's HTML tab and the gallery's code panel show the same complete page.
+
 | Notation line | HTML element |
 |---|---|
 | The first line (`sequence Take an order`) | `<dg-` and the diagram kind. `<dg-sequence title="Take an order">` wraps the whole diagram |
