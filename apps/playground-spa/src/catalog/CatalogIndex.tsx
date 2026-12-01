@@ -108,6 +108,9 @@ export function CatalogIndex({ lang, theme, palette }: { lang: Lang; theme: Them
 /** 全体を収めた図の幅が札の絵の枠の幅のこの割合より細い時は、この割合まで広げて上から見せる */
 const TALL = 0.7;
 
+/** 机の幅で種類の頁に置く見本の枠の幅 */
+const CATEGORY_PREVIEW_DESKTOP_WIDTH = 916;
+
 /**
  * 図の種類の札の絵。その種類の最初の見本を、最後の段の止め絵で描く。
  * 種類ごとに図の縦横の比が違うので、描いた図の大きさを測り、札の絵の枠に全体が収まる倍率で縮める。
@@ -126,7 +129,10 @@ function KindFace({ kind, lang, theme, palette }: { kind: Kind; lang: Lang; them
     let scale = 1;
     const fit = (): void => {
       const svg = fig.querySelector("svg");
-      const width = Math.max(fig.offsetWidth, svg ? svg.getBoundingClientRect().width / scale : 0);
+      fig.style.width = "";
+      const drawnWidth = svg ? svg.getBoundingClientRect().width / scale : 0;
+      if (drawnWidth < 1) fig.style.width = `${CATEGORY_PREVIEW_DESKTOP_WIDTH}px`;
+      const width = Math.max(fig.offsetWidth, drawnWidth);
       const height = fig.offsetHeight;
       if (!width || !height) return;
       // 縦に長い図は全体を収めると細い筋になるので、枠の幅の 7 割まで広げて上から見せる
