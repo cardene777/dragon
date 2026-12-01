@@ -47,3 +47,10 @@
 | 幅760pxから1100pxの画面では、記法の欄と図の欄の間のつまみだけを出す | `pnpm exec vitest run apps/playground-spa/src/lib/split-bars.test.tsx --reporter=verbose`の検査`split-middle-shows-code-only`が通る | #3612 |
 | 幅760px以下の縦に積む並びでは、つまみを出さない | `pnpm exec vitest run apps/playground-spa/src/lib/split-bars.test.tsx --reporter=verbose`の検査`split-hidden-when-stacked`が通る | #3612 |
 | 編集画面は棚、記法の欄、図の欄の順に並ぶ | `pnpm exec vitest run apps/playground-spa/src/lib/split-bars.test.tsx --reporter=verbose`の検査`split-keeps-panes-in-order`が通る | #3612 |
+| HTMLの色付けは、HTMLの形の要素の名前、属性の名前、属性の値、本文を別々の役に分けて返す | 記録した命令の検査`syntax-html-roles`が通る | #4111 |
+| カタログの図の頁のコードの欄は、記法とJSONの札で、編集画面と同じ役の色をコードに付けて出す | 記録した命令の検査`catalog-code-colors-notation-and-json`が通る | #4111 |
+| カタログの図の頁のコードの欄は、HTMLの札で、HTMLの色付けの役の色をコードに付けて出す | 記録した命令の検査`catalog-code-colors-html`が通る | #4111 |
+| カタログの図の頁のコードの欄の字は、どの札でも今どおりその見本のコードと1字も違わない | 記録した命令の検査`catalog-code-keeps-text`が通る | #4111 |
+| 「コードを写す」は今どおり色の無いコードを写す | 記録した命令の検査`catalog-bar-copies-html-form`が通る | #4111 |
+| 編集画面の記法とJSONの色付けは今どおり同じ役を返す | 記録した命令の検査`syntax-notation-roles`と`syntax-json-roles`が通る | #4111 |
+| 見本帳が最初に読むscriptとCSSは、今どおりgzipで上限の187KB以下に収まる | 記録した命令の検査`page-bundle-within-budget`が通る | #4111 |
