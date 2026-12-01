@@ -475,3 +475,6 @@
 | 線の形を変える前の記録は、今と同じく全ての見本の値を持つ | `pnpm exec vitest run packages/dragon/test/arcade-bends.test.ts` check `bends-record-lists-every-example` passes | #4076 |
 | 角を落とさない色味の箱の角は、今と同じく角の記録と同じ丸みを保つ | `pnpm exec vitest run packages/dragon/test/arcade-corners.test.ts` check `other-palettes-keep-rounded-corners` passes | #4076 |
 | 全ての見本と部品の図のSVGの指紋は、今の記録と同じ | `pnpm exec vitest run packages/dragon/test/examples-svg.test.ts` check `examples-svg-unchanged` passes | #4076 |
+| 道具より新しい版の原本を`validateDiagram`に渡した時、`ok: false`を返し、`readDiagram`と同じ場所 (`/version`) と同じ誤りの文で断る。英語と日本語のどちらを渡しても同じ | `pnpm exec vitest run packages/dragon/test/version.test.ts --reporter=verbose` check `validate-rejects-newer-than-tool` passes | #4135 |
+| 今の版の原本と版1の原本を`validateDiagram`に渡した時、今と同じ結果 (通る原本は`ok: true`、形の誤りは同じ場所と文) を返す | `pnpm exec vitest run packages/dragon/test/version.test.ts --reporter=verbose` check `validate-keeps-current-and-version-1` passes | #4135 |
+| 道具より新しい版の原本を`readDiagram`に渡した時、今と同じく描かずに版の番号を示して断る | `pnpm exec vitest run packages/dragon/test/version.test.ts --reporter=verbose` check `version-rejects-newer-than-tool` passes | #4135 |
