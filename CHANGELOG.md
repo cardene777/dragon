@@ -9,6 +9,7 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 ### Fixed
 
 - Players now ignore step controls after `destroy()` instead of calling `onStep` (#4137)
+- Rows-style Sankey diagrams now keep descending bands and their amount tags inside the frame when the first row starts with a flow (#4139)
 
 ## [0.95.0] - 2026-12-01
 
