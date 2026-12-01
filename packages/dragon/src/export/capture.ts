@@ -172,7 +172,7 @@ type FilmWindow = Window & { __film: FilmBox };
  */
 export async function film(stage: Stage, plan: FilmPlan): Promise<Film> {
   const { page, width, height } = stage;
-  const size: FilmSize = { width, height, scale: FILM_SCALE, fps: plan.fps, mp4: plan.mp4, gifEvery: plan.gifEvery };
+  const size: FilmSize = { width, height, scale: FILM_SCALE, fps: plan.fps, mp4: plan.mp4, gifFrames: plan.gifFrames };
   await page.evaluate(`(async () => { window.__film = await (${makeFilm.toString()})(window.__tools, ${JSON.stringify(size)}); })()`);
 
   // コマは CDP で撮る (止め絵の撮り方の半分ほどの時間で済む)。
@@ -198,7 +198,7 @@ export async function film(stage: Stage, plan: FilmPlan): Promise<Film> {
       },
       [png, i] as const,
     );
-  if (plan.gifEvery) {
+  if (plan.gifFrames.length) {
     for (const t of plan.samples) await feed(await shoot(t), undefined);
     await page.evaluate(() => (window as unknown as FilmWindow).__film.seal());
   }

@@ -39,8 +39,8 @@ describe("書き出しのコマと形 (#3115)", () => {
     expect(both?.total, "撮る長さが図の 1 周の長さでない").toBe(total);
     expect(both?.fps, "mp4 の既定のコマの数 (1 秒)").toBe(30);
     // GIF は mp4 のコマを 3 つに 1 つ使う = 1 秒 10 コマ
-    expect(both?.gifEvery, "mp4 と撮る時の GIF のコマの間引き").toBe(3);
+    expect(both?.gifFrames.slice(0, 3), "mp4 と撮る時の GIF のコマの間引き").toEqual([{ source: 0, delay: 10 }, { source: 3, delay: 10 }, { source: 6, delay: 10 }]);
     expect(gifOnly?.fps, "GIF だけの既定のコマの数 (1 秒)").toBe(10);
-    expect(gifOnly?.gifEvery, "GIF だけを撮る時の間引き").toBe(1);
+    expect(gifOnly?.gifFrames.slice(0, 3), "GIF だけを撮る時の間引き").toEqual([{ source: 0, delay: 10 }, { source: 1, delay: 10 }, { source: 2, delay: 10 }]);
   });
 });

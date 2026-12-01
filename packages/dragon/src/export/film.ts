@@ -15,6 +15,13 @@ export const FILM_SCALE = 2;
 /** 既定の 1 秒のコマの数。mp4 は 30 コマ、GIF は 10 コマ */
 export const FILM_RATES = { fps: 30, gifFps: 10 } as const;
 
+export interface GifFramePlan {
+  /** 書く元のコマの番号 */
+  source: number;
+  /** GIF の 1/100 秒単位の間隔 */
+  delay: number;
+}
+
 export interface FilmPlan {
   /** 1 周の秒 */
   total: number;
@@ -23,10 +30,19 @@ export interface FilmPlan {
   /** 撮るコマの数 */
   frames: number;
   mp4: boolean;
-  /** GIF は撮ったコマのこの数に 1 枚を使う。0 なら GIF を作らない */
-  gifEvery: number;
+  /** GIF に書く元のコマと、1/100 秒単位の間隔 */
+  gifFrames: GifFramePlan[];
   /** GIF の色の表を作る絵の時刻 (秒)。最初の絵と段ごとの止め絵 */
   samples: number[];
+}
+
+/** GIF の k 枚目を k / gifFps 秒に最も近い元のコマへ置き、1/100 秒の丸めを次のコマへ持ち越す */
+export function planGifFrames(total: number, fps: number, gifFps: number, sourceFrames: number): GifFramePlan[] {
+  const count = fps === gifFps ? sourceFrames : Math.round(total * gifFps);
+  return Array.from({ length: count }, (_, k) => ({
+    source: Math.min(sourceFrames - 1, Math.round((k * fps) / gifFps)),
+    delay: Math.round(((k + 1) * 100) / gifFps) - Math.round((k * 100) / gifFps),
+  }));
 }
 
 /**
@@ -39,12 +55,13 @@ export function planFilm(
 ): FilmPlan {
   const gifFps = want.gifFps ?? FILM_RATES.gifFps;
   const fps = want.mp4 ? (want.fps ?? FILM_RATES.fps) : gifFps;
+  const frames = Math.round(timeline.total * fps);
   return {
     total: timeline.total,
     fps,
-    frames: Math.round(timeline.total * fps),
+    frames,
     mp4: want.mp4,
-    gifEvery: want.gif ? Math.max(1, Math.round(fps / gifFps)) : 0,
+    gifFrames: want.gif ? planGifFrames(timeline.total, fps, gifFps, frames) : [],
     samples: [0, ...timeline.stills],
   };
 }
@@ -80,7 +97,7 @@ export interface FilmSize {
   scale: number;
   fps: number;
   mp4: boolean;
-  gifEvery: number;
+  gifFrames: readonly GifFramePlan[];
 }
 
 /**
@@ -104,7 +121,7 @@ export interface FilmBox {
  */
 export async function makeFilm(tools: FilmTools, size: FilmSize): Promise<FilmBox> {
   const { mb, gif } = tools;
-  const { width, height, scale, fps, mp4, gifEvery } = size;
+  const { width, height, scale, fps, mp4, gifFrames } = size;
   let add: (image: CanvasImageSource, i: number) => Promise<void> = () => Promise.resolve();
   let close: () => Promise<Uint8Array | undefined> = () => Promise.resolve(undefined);
   let cancel: () => Promise<void> = () => Promise.resolve();
@@ -176,8 +193,7 @@ export async function makeFilm(tools: FilmTools, size: FilmSize): Promise<FilmBo
     smallContext.drawImage(image, 0, 0, width, height);
     return smallContext.getImageData(0, 0, width, height).data;
   };
-  const encoder = gifEvery ? gif.GIFEncoder() : undefined;
-  const delay = (gifEvery / fps) * 1000;
+  const encoder = gifFrames.length ? gif.GIFEncoder() : undefined;
   const sampled: Uint8ClampedArray[] = [];
   // 色の表。最後の 1 色は透明に使う
   let colors: number[][] = [];
@@ -200,7 +216,8 @@ export async function makeFilm(tools: FilmTools, size: FilmSize): Promise<FilmBo
     return index;
   };
   let previous: Uint8ClampedArray | undefined;
-  const writeGif = (data: Uint8ClampedArray): void => {
+  let gifFrame = 0;
+  const writeGif = (data: Uint8ClampedArray, delay: number): void => {
     const clear = colors.length;
     const index = toIndex(data);
     const before = previous;
@@ -240,7 +257,13 @@ export async function makeFilm(tools: FilmTools, size: FilmSize): Promise<FilmBo
     },
     async push(image, i) {
       await add(image, i);
-      if (gifEvery && i % gifEvery === 0) writeGif(read(image));
+      let frame = gifFrames[gifFrame];
+      if (frame?.source !== i) return;
+      const data = read(image);
+      while (frame?.source === i) {
+        writeGif(data, frame.delay * 10);
+        frame = gifFrames[++gifFrame];
+      }
     },
     async finish() {
       const video = await close();
