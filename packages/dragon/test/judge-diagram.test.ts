@@ -238,7 +238,7 @@ describe("判定の表 (#3879)", () => {
     if (!placed) return;
     const { host, player } = placed;
     // 段は規則の列ごとに 1 つと、判定の 1 つ
-    expect(host.querySelectorAll('[data-dragon="segment"]').length, "段の数").toBe(RULES.length + 1);
+    expect(host.querySelectorAll('[data-dragon="steps"] > li').length, "段の数").toBe(RULES.length + 1);
     const figure = host.querySelector<HTMLElement>('[data-dragon="judge"]');
     expect(figure, "再生の部品の枠に判定の表が無い").not.toBeNull();
     /** 照らしたセルの列。全ての行で同じでなければ落とす */
