@@ -8,6 +8,8 @@
  * 分類の頁を jsdom に描き、後から読む見本が届いた後の札の中身と、ボタンを押した後の中身を読む。
  * jsdom は画像を描けないので、書き出す入口は代わりの物に替える。画像を描くことは書き出す入口の検査が Chromium で確かめる。
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createFigureHeader } from "@cardenelabs/dragon/header";
 import { diagramToHtml } from "../../../../packages/dragon/src/html-form/convert";
 import { parseNotation } from "@cardenelabs/dragon/light";
@@ -22,6 +24,7 @@ import { toHash } from "../share";
 import { PATHS } from "../site/routes";
 import { atLoad } from "../../../../packages/dragon/test/at-load";
 import { whenReady } from "../site/later";
+import { root as REPO } from "./playground-support";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -64,6 +67,7 @@ window.matchMedia = (query: string) => {
 
 /** 札を描く分類。頁を開いた時は分類の最初の見本を選ぶ */
 const KIND = "sequence";
+const PACKAGE = JSON.parse(readFileSync(join(REPO, "packages/dragon/package.json"), "utf8")) as { version: string };
 /** 札に出る見本。分類の見本は後から読む見本が届いてから決まる */
 let SAMPLE: ReturnType<typeof samplesOf>[number];
 
@@ -113,7 +117,7 @@ const sampleHtml = (): string => {
 
 const pageSampleHtml = (lang: "ja" | "en"): string => {
   const parsed = parseNotation(sampleText());
-  vi.stubGlobal("__DRAGON_VERSION__", "0.94.0");
+  vi.stubGlobal("__DRAGON_VERSION__", PACKAGE.version);
   return parsed.ok ? diagramToHtml(parsed.diagram, { page: true, lang }) : "";
 };
 
