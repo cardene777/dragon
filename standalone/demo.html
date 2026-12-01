@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/dragon/" />
+    <title>dragon standalone demo</title>
+    <style>
+      html, body { margin: 0; background: transparent; }
+    </style>
+  </head>
+  <body>
+    <div id="root"><dg-sequence title="注文を受ける" data-header>
+  <dg-box id="shop">お店</dg-box>
+  <dg-box id="api">注文の窓口</dg-box>
+
+  <dg-step title="注文する">
+    <dg-body>注文を送る</dg-body>
+    <dg-edge from="shop" to="api">注文を送る</dg-edge>
+  </dg-step>
+
+  <dg-step title="受け付ける">
+    <dg-body>受付の番号を返す</dg-body>
+    <dg-edge from="api" to="shop">受付の番号を返す</dg-edge>
+  </dg-step>
+</dg-sequence></div>
+    <script>
+      if (new URLSearchParams(location.search).get("lang") === "en") {
+        document.documentElement.lang = "en";
+        document.getElementById("root").innerHTML = "\u003cdg-sequence title=\"Take an order\" data-header>\n  \u003cdg-box id=\"shop\">Shop\u003c/dg-box>\n  \u003cdg-box id=\"api\">Order API\u003c/dg-box>\n\n  \u003cdg-step title=\"Place the order\">\n    \u003cdg-body>Send the order\u003c/dg-body>\n    \u003cdg-edge from=\"shop\" to=\"api\">Send the order\u003c/dg-edge>\n  \u003c/dg-step>\n\n  \u003cdg-step title=\"Accept it\">\n    \u003cdg-body>Return the order number\u003c/dg-body>\n    \u003cdg-edge from=\"api\" to=\"shop\">Return the order number\u003c/dg-edge>\n  \u003c/dg-step>\n\u003c/dg-sequence>";
+      }
+    </script>
+    <script src="standalone/dragon.js"></script>
+  </body>
+</html>
