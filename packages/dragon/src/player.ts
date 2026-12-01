@@ -1056,6 +1056,7 @@ export function mountDiagram(
     return found;
   };
   const show = (): void => {
+    if (gone) return;
     const current = steps[step];
     no.textContent = stepNo(step, count);
     title.textContent = current?.title ?? "";
@@ -1071,12 +1072,14 @@ export function mountDiagram(
     options.onStep?.(step);
   };
   const restart = (t: number, play: boolean): void => {
+    if (gone) return;
     at = t;
     playing = play;
     place();
     show();
   };
   const go = (target: number): void => {
+    if (gone) return;
     held = false;
     step = Math.min(count - 1, Math.max(0, target));
     const span = timeline.steps[step] as Span;
@@ -1088,6 +1091,7 @@ export function mountDiagram(
    * 配管の図と配管の見た目の時系列図は、止め絵からはその段の始まりから流す (Tracelyth #99)
    */
   const resume = (): void => {
+    if (gone) return;
     ({ step, at } = resumeFrom(at, step, timeline, once, fromStill));
     held = false;
     restart(at, true);
@@ -1200,6 +1204,7 @@ export function mountDiagram(
   const onToggle = (): void => (playing ? restart(now(), false) : resume());
   /** 段 1 へ戻す。流す時は時刻 0 から流し、止める時は時刻 `still` で止める */
   const toStart = (play: boolean, still: number): void => {
+    if (gone) return;
     held = false;
     step = 0;
     restart(play ? 0 : still, play);
@@ -1267,6 +1272,7 @@ export function mountDiagram(
   };
   // 見る人が送った後は、段が進んでも枠を関係者の所へ送らない (Tracelyth #183)。図の外で送った時に置いた側が呼ぶ `hold` も同じ処理を使う
   const hold = (): void => {
+    if (gone) return;
     held = true;
   };
   prevButton.addEventListener("click", onPrev);
@@ -1371,6 +1377,7 @@ export function mountDiagram(
       restart(t, playing);
     },
     mark: (rects: readonly Rect[]) => {
+      if (gone) return;
       marked = rects;
       drawMarks();
     },
@@ -1379,6 +1386,8 @@ export function mountDiagram(
       return session ? (JSON.parse(JSON.stringify(session)) as unknown) : diagram;
     },
     destroy: () => {
+      if (gone) return;
+      gone = true;
       if (timer !== undefined) win?.clearInterval(timer);
       stopTween();
       observer?.disconnect();
@@ -1391,7 +1400,6 @@ export function mountDiagram(
       frame.removeEventListener("scroll", onPan);
       frame.removeEventListener("keydown", onFollowKey);
       frame.removeEventListener("keydown", onNoteKey);
-      gone = true;
       stopStills?.();
       notes?.destroy();
       unbindZoom?.();
