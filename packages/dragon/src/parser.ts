@@ -686,7 +686,10 @@ import { notationReader } from "./kinds/registry";
 export function parseNotation(notation: string, options: ParseOptions = {}): Parsed {
   const lang = options.lang ?? DEFAULT_LANG;
   const native = notationReader(notation);
-  if (native) return native.read(notation, lang, options.note);
+  if (native) {
+    const read = native.read(notation, lang, options.note);
+    return read.ok ? { ...read, diagram: markParsed(read.diagram) } : read;
+  }
   try {
     // 引数で渡した定義と図の頭の定義は、読んでいる間だけ有効にする (#3399)
     // 読んだ図には印を付け、描く時の原本の形の検査を省く (#3400)

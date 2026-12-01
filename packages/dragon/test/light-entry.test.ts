@@ -282,6 +282,8 @@ describe("記法から読んだ図は描く時の検査を省く (#3400)", () =>
  */
 /** 試す図の見本の記法 */
 const TRY_EXAMPLE = readFileSync(join(EXAMPLES, "tx-block.dragon"), "utf8");
+/** 購入を試す図の見本の記法 */
+const CHECKOUT_EXAMPLES = ["purchase-shoes.dragon", "purchase-shoes.en.dragon"].map((file) => ({ file, text: readFileSync(join(EXAMPLES, file), "utf8") }));
 
 function tryOnPage(source: string): string {
   return `
@@ -324,6 +326,37 @@ const TRIED = await atLoad("記法から読んだ試す図を新しい Node で�
   ),
 );
 
+const CHECKOUTS_IN_NODE = await atLoad("記法から読んだ購入を試す図を新しい Node で置く", () =>
+  inFreshNode<{ results: { file: string; parsed: boolean; mounted?: boolean; steps?: number[]; error?: string }[]; validator: unknown }>(`
+    const { JSDOM } = await import("jsdom");
+    const dom = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true });
+    for (const key of ["window", "document", "Node", "Element", "HTMLElement", "SVGElement", "Event", "MouseEvent", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame"]) globalThis[key] ??= key === "window" ? dom.window : dom.window[key];
+    const samples = ${JSON.stringify(CHECKOUT_EXAMPLES)};
+    out.results = [];
+    for (const sample of samples) {
+      const host = dom.window.document.createElement("div");
+      dom.window.document.body.append(host);
+      const steps = [];
+      let player;
+      try {
+        await light.loadFor(sample.text);
+        const parsed = light.parseNotation(sample.text);
+        const result = { file: sample.file, parsed: parsed.ok };
+        if (parsed.ok) {
+          player = light.mountDiagram(host, parsed.diagram, { onStep: (step) => steps.push(step) });
+          result.mounted = host.shadowRoot?.querySelector("svg") !== null;
+          result.steps = steps;
+        }
+        out.results.push(result);
+      } catch (e) { out.results.push({ file: sample.file, parsed: false, error: e.message }); }
+      player?.destroy();
+      host.remove();
+    }
+    out.validator = ${VALIDATOR_LOADED};
+    dom.window.close();
+  `),
+);
+
 // 原本の JSON から作った試す図も、同じく子の Node で置く仕事を file を読み込む段で済ませる (#3816)
 const TRIED_JSON = await atLoad("原本の JSON から作った試す図を新しい Node で置く", async () => {
   const whole = await wholeForNode<Entry>();
@@ -353,6 +386,19 @@ describe("記法から読んだ試す図は、置いた後に写した図も検�
     const out = TRIED_JSON.get();
     expect(out.mounted, "loadFor を待たずに原本の JSON の試す図を置けた (検査を通していない)").toBeUndefined();
     expect(out.error ?? "", "原本の形の検査を読んでいないことを名指さない").toMatch(/schema check.*loadFor|loadFor.*schema check/u);
+  });
+});
+
+describe("記法から読んだ購入を試す図は、ビルドした軽い入口で原本の検査を省いて置ける (#4138)", () => {
+  it("light-mounts-parsed-checkout-without-validator", () => {
+    const out = CHECKOUTS_IN_NODE.get();
+    for (const result of out.results) {
+      expect(result.error, `${result.file}をビルドした軽い入口で置けない`).toBeUndefined();
+      expect(result.parsed, `${result.file}を読めない`).toBe(true);
+      expect(result.mounted, `${result.file}を置けない`).toBe(true);
+      expect(result.steps, `${result.file}を置いた時に最初の段を1度だけ知らせない`).toEqual([0]);
+    }
+    expect(out.validator, "記法から読んだ購入を試す図を置くために原本の形の検査を読んだ").toBe(false);
   });
 });
 
