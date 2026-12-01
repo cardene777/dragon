@@ -54,3 +54,10 @@
 | 「コードを写す」は今どおり色の無いコードを写す | 記録した命令の検査`catalog-bar-copies-html-form`が通る | #4111 |
 | 編集画面の記法とJSONの色付けは今どおり同じ役を返す | 記録した命令の検査`syntax-notation-roles`と`syntax-json-roles`が通る | #4111 |
 | 見本帳が最初に読むscriptとCSSは、今どおりgzipで上限の187KB以下に収まる | 記録した命令の検査`page-bundle-within-budget`が通る | #4111 |
+| 編集画面の札に記法とJSONとHTMLが在り、HTMLの札を選ぶと今の図のHTMLの形を出す | 記録した命令の検査`editor-html-tab-shows-html-form`が通る | #4113 |
+| HTMLの札で書き換えると、書き換えたHTMLの形の図が描き直される | 記録した命令の検査`editor-html-tab-edits-redraw`が通る | #4113 |
+| HTMLの札で書き換えた後に記法の札へ戻ると、同じ図の記法が出る | 記録した命令の検査`editor-html-tab-returns-same-notation`が通る | #4113 |
+| HTMLの札で書いたHTMLの形の誤りは、記法の札と同じく行ごとの知らせで出る | 記録した命令の検査`editor-html-tab-errors-by-line`が通る | #4113 |
+| HTMLの札の字は、HTMLの色付け (#4111) の役の色を付けて出す | 記録した命令の検査`editor-html-tab-colors`が通る | #4113 |
+| 記法とJSONの札の色付けは今どおり同じ役を返す | 記録した命令の検査`syntax-notation-roles`と`syntax-json-roles`が通る | #4113 |
+| 見本帳が最初に読むscriptとCSSは、今どおりgzipで上限の187KB以下に収まり、HTMLの形の変換はHTMLの札を選んだ時に後から読む | 記録した命令の検査`page-bundle-within-budget`が通る | #4113 |
