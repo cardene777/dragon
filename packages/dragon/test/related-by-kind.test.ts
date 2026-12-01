@@ -132,9 +132,10 @@ describe("図の種類の描く所を変えた時に選ぶ検査の数 (#3763)",
   // 試す頁のCSSの検査 (`try-page-css.test.ts`、#3965) は、どの種類も読む`export-support`から頁を書き出すので、どの種類を変えても選ぶ。
   // 置くだけで描くscriptの検査 (`standalone.test.ts`、#4099) は、どの種類も読む`all-kinds`から既定の入口を読むので、どの種類を変えても選ぶ。
   // 配管の図とベン図と順の図の上限を3つずつ上げた (#4099)
-  it("related-pipe-draw-picks-at-most-152", () => {
+  // 組み上げた見本帳で全ての種類の図を描く検査 (`catalog-faces.test.ts`、#4112、`editor-html-tab.test.tsx`、#4113、`editor-playback.test.tsx`、#4114) の分も、配管の図とベン図と順の図の上限を3つずつ上げた (#4133)
+  it("related-pipe-draw-picks-at-most-155", () => {
     const chosen = pick(`${PACKAGE_DIR}/src/render/pipe.ts`);
-    expect(chosen.length, `render/pipe.ts で選んだ検査の file が ${chosen.length}`).toBeLessThanOrEqual(152);
+    expect(chosen.length, `render/pipe.ts で選んだ検査の file が ${chosen.length}`).toBeLessThanOrEqual(155);
   });
 
   // 全ての種類の全体図の部品を数える検査 (`overview-all-kinds.test.ts`、#3852) は、どの種類を変えても選ぶので、ベン図と順の図の上限を 1 つずつ上げた。
@@ -156,9 +157,10 @@ describe("図の種類の描く所を変えた時に選ぶ検査の数 (#3763)",
   // 選べる図の場面の見た目の2つの検査 (#3873) も選ぶので、上限を2つ上げた (理由は配管の図の上限の上に書いた、#4083)
   // 説明の頁の明暗の切り替えの検査 (#4086) も選ぶので、上限を1つ上げた (理由は配管の図の上限の上に書いた)
   // 操作を受け入れる検査と試す頁のCSSの検査と置くだけで描くscriptの検査 (#4052、#3965、#4099) も選ぶので、上限を3つ上げた (理由は配管の図の上限の上に書いた)
-  it("related-venn-draw-picks-at-most-134", () => {
+  // 組み上げた見本帳で全ての種類の図を描く3つの検査 (#4112、#4113、#4114) と、ベン図を描く所を読む検査 (`player.test.ts`、#4114) も選ぶので、上限を4つ上げた (見本帳の検査の理由は配管の図の上限の上に書いた、#4133)
+  it("related-venn-draw-picks-at-most-138", () => {
     const chosen = pick(`${PACKAGE_DIR}/src/render/venn.ts`);
-    expect(chosen.length, `render/venn.ts で選んだ検査の file が ${chosen.length}`).toBeLessThanOrEqual(134);
+    expect(chosen.length, `render/venn.ts で選んだ検査の file が ${chosen.length}`).toBeLessThanOrEqual(138);
   });
 
   // jsDelivr の入口を読む検査 (`pipe-ahead.test.ts`、#3753) は、入口が読む軽い入口が時系列図の登録を最初から読むので選ばれる
@@ -175,9 +177,10 @@ describe("図の種類の描く所を変えた時に選ぶ検査の数 (#3763)",
   // 選べる図の場面の見た目の2つの検査 (#3873) も選ぶので、上限を2つ上げた (理由は配管の図の上限の上に書いた、#4083)
   // 説明の頁の明暗の切り替えの検査 (#4086) も選ぶので、上限を1つ上げた (理由は配管の図の上限の上に書いた)
   // 操作を受け入れる検査と試す頁のCSSの検査と置くだけで描くscriptの検査 (#4052、#3965、#4099) も選ぶので、上限を3つ上げた (理由は配管の図の上限の上に書いた)
-  it("related-sequence-layout-picks-at-most-182", () => {
+  // 組み上げた見本帳で全ての種類の図を描く3つの検査 (#4112、#4113、#4114) も選ぶので、上限を3つ上げた (理由は配管の図の上限の上に書いた、#4133)
+  it("related-sequence-layout-picks-at-most-185", () => {
     const chosen = pick(`${PACKAGE_DIR}/src/kinds/sequence/layout.ts`);
-    expect(chosen.length, `kinds/sequence/layout.ts で選んだ検査の file が ${chosen.length}`).toBeLessThanOrEqual(182);
+    expect(chosen.length, `kinds/sequence/layout.ts で選んだ検査の file が ${chosen.length}`).toBeLessThanOrEqual(185);
   });
 
   it("related-pipe-draw-skips-other-kind-tests", () => {
