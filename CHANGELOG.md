@@ -20,6 +20,7 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 ### Fixed
 
 - The gallery's catalog card of the checkout diagram now draws the diagram scaled into the card instead of breaking its text one character per line (#4112)
+- On a phone-width gallery diagram page, the palette and zoom controls in the header's lower row now line up with the playback buttons on the left instead of stacking against the right edge (#4121)
 
 ## [0.94.0] - 2026-12-01
 
