@@ -136,7 +136,7 @@ describe("編集画面のHTMLタブ (#4113)", () => {
     const html = await openHtml();
     expect(tab("html").getAttribute("aria-selected"), "HTMLのタブが選ばれない").toBe("true");
     expect(html, "HTMLの書く欄が今描いている図のHTMLの形と違う").toBe(
-      dragon.diagramToHtml(diagram),
+      dragon.diagramToHtml(diagram, { page: true, lang: "ja" }),
     );
   });
 

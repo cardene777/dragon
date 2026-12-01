@@ -111,10 +111,10 @@ const sampleHtml = (): string => {
   return parsed.ok ? diagramToHtml(parsed.diagram) : "";
 };
 
-/** 頁の設定は実装の段で`ConvertOptions`へ加わる。検査は返るHTMLで未実装を知らせる。 */
-const pageSampleHtml = (): string => {
+const pageSampleHtml = (lang: "ja" | "en"): string => {
   const parsed = parseNotation(sampleText());
-  return parsed.ok ? diagramToHtml(parsed.diagram, { page: true } as Parameters<typeof diagramToHtml>[1] & { page?: boolean }) : "";
+  vi.stubGlobal("__DRAGON_VERSION__", "0.94.0");
+  return parsed.ok ? diagramToHtml(parsed.diagram, { page: true, lang }) : "";
 };
 
 async function press(el: HTMLElement): Promise<void> {
@@ -214,7 +214,7 @@ describe("カタログの札の帯 (#3713)", () => {
     expect(
       card().querySelector('[data-catalog="source-code"]')?.textContent,
       "HTMLの形を選んでも見本の原本から書いたHTMLが出ない",
-    ).toBe(sampleHtml());
+    ).toBe(pageSampleHtml("ja"));
   });
 
   it("catalog-code-colors-notation-and-json", async () => {
@@ -253,7 +253,7 @@ describe("カタログの札の帯 (#3713)", () => {
     expect(html, "HTMLの形を選ぶ切替が無い").not.toBeNull();
     if (!html) return;
     await press(html);
-    expect(source(), "HTMLのコードの字が変わる").toBe(sampleHtml());
+    expect(source(), "HTMLのコードの字が変わる").toBe(pageSampleHtml("ja"));
   });
 
   // エディタのボタンは、その見本の記法を入れたエディタを開く
@@ -290,7 +290,7 @@ describe("カタログの札の帯 (#3713)", () => {
     if (!copy) return;
     await press(copy);
     expect(writeText, "HTMLの形をコピーしてもクリップボードへ写らない").toHaveBeenCalledWith(
-      sampleHtml(),
+      pageSampleHtml("ja"),
     );
   });
 
@@ -307,7 +307,7 @@ describe("カタログの札の帯 (#3713)", () => {
     expect(body, "コードのHTMLに<body>が無い").not.toBeNull();
     if (!body) return;
     expect(body[1]?.split("\n").map((line) => line.slice(4)).join("\n"), "コードのHTMLの<body>に見本の図が無い").toBe(sampleHtml());
-    expect(shown, "コードのHTMLが頁として組み立てた字と違う").toBe(pageSampleHtml());
+    expect(shown, "コードのHTMLが頁として組み立てた字と違う").toBe(pageSampleHtml("ja"));
   });
 
   it("catalog-bar-copies-html-page", async () => {

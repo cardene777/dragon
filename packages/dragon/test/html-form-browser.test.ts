@@ -10,7 +10,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { atLoad } from "./at-load";
 import { ACTION_LIMIT_MS } from "./page-wait";
 import { fileChromium } from "./page-needs";
@@ -24,6 +24,7 @@ const PAGE = "http://localhost/";
 const LOCAL_ROOT = "http://localhost/cdn/";
 const PACKAGE = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string };
 const CDN_ROOT = `https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@${PACKAGE.version.split(".").slice(0, 2).join(".")}/dist/cdn/`;
+const CDN_EXACT_ROOT = `https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@${PACKAGE.version}/dist/cdn/`;
 /** 図の字の CSS。jsDelivr の fontsource の版ごとの`index.css` */
 const FONT_CSS = /^https:\/\/cdn\.jsdelivr\.net\/npm\/@fontsource-variable\/(noto-sans-jp|jetbrains-mono)@[^/]+\/index\.css$/u;
 /** 図が置き換わるのを待つ長さ */
@@ -45,9 +46,10 @@ const FIGURE = [
   "</dg-sequence>",
 ].join("\n");
 
-/** 頁の設定は実装の段で`ConvertOptions`へ加わる。検査は返るHTMLで未実装を知らせる。 */
-const pageHtml = (diagram: Parameters<typeof diagramToHtml>[0]): string =>
-  diagramToHtml(diagram, { page: true } as Parameters<typeof diagramToHtml>[1] & { page?: boolean });
+const pageHtml = (diagram: Parameters<typeof diagramToHtml>[0]): string => {
+  vi.stubGlobal("__DRAGON_VERSION__", PACKAGE.version);
+  return diagramToHtml(diagram, { page: true });
+};
 
 const PAGE_NOTATION = [
   "sequence ログイン",
@@ -122,6 +124,43 @@ const DRAWN = await atLoad("HTMLの形の図を置いた頁を開き、次の段
   }
 });
 
+const PAGE_DRAWN = await atLoad("頁ごとのHTMLを開く", async () => {
+  if (!existsSync(join(CDN, ENTRY))) return undefined;
+  const read = parseNotation(PAGE_NOTATION, { lang: "ja" });
+  if (!read.ok) throw new Error("頁にする見本の記法を読めない");
+  const html = pageHtml(read.diagram);
+  if (!html.trimStart().startsWith("<!doctype html>")) throw new Error("頁ごとのHTMLが<!doctype html>で始まらない");
+  const context = await (await fileChromium()).newContext({ viewport: { width: 960, height: 720 } });
+  context.setDefaultTimeout(ACTION_LIMIT_MS);
+  const outside: string[] = [];
+  await context.route("**/*", async (route) => {
+    const url = route.request().url();
+    if (url === PAGE) return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
+    const cdnRoot = [CDN_ROOT, CDN_EXACT_ROOT].find((root) => url.startsWith(root));
+    if (cdnRoot) {
+      const path = join(CDN, url.slice(cdnRoot.length));
+      if (!existsSync(path)) return route.fulfill({ status: 404, body: "" });
+      return route.fulfill({ contentType: path.endsWith(".js") ? "text/javascript" : "application/json", body: readFileSync(path) });
+    }
+    if (FONT_CSS.test(url)) return route.fulfill({ contentType: "text/css", body: "" });
+    outside.push(url);
+    return route.abort();
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(PAGE);
+    await page.waitForFunction(() => document.querySelectorAll("dg-sequence").length === 0 && document.querySelector('[data-dragon="player"] svg') !== null, undefined, { timeout: SETTLE });
+    const counted = await page.evaluate(() => {
+      const players = [...document.querySelectorAll('[data-dragon="player"]')];
+      return { players: players.length, drawn: players.filter((player) => player.querySelector("svg") !== null).length, forms: document.querySelectorAll("dg-sequence").length };
+    });
+    const steps = await page.locator('[data-dragon="steps"] > li').count();
+    return { counted, steps, sourceSteps: read.diagram.steps.length, outside };
+  } finally {
+    await context.close();
+  }
+});
+
 describe("頁に置いたHTMLの形の図 (#3908)", () => {
   it("html-form-draws-in-page", () => {
     const seen = DRAWN.get();
@@ -133,40 +172,12 @@ describe("頁に置いたHTMLの形の図 (#3908)", () => {
     expect(seen.outside, "入口と塊と字の CSS のほかに取りに行った物").toEqual([]);
   });
 
-  it("html-form-page-draws-in-browser", async () => {
-    const read = parseNotation(PAGE_NOTATION, { lang: "ja" });
-    expect(read.ok, "頁にする見本の記法を読めない").toBe(true);
-    if (!read.ok) return;
-    const html = pageHtml(read.diagram);
-    expect(html.trimStart().startsWith("<!doctype html>"), "頁ごとのHTMLが<!doctype html>で始まらない").toBe(true);
-    const context = await (await fileChromium()).newContext({ viewport: { width: 960, height: 720 } });
-    context.setDefaultTimeout(ACTION_LIMIT_MS);
-    const outside: string[] = [];
-    await context.route("**/*", async (route) => {
-      const url = route.request().url();
-      if (url === PAGE) return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
-      if (url.startsWith(CDN_ROOT)) {
-        const path = join(CDN, url.slice(CDN_ROOT.length));
-        if (!existsSync(path)) return route.fulfill({ status: 404, body: "" });
-        return route.fulfill({ contentType: path.endsWith(".js") ? "text/javascript" : "application/json", body: readFileSync(path) });
-      }
-      if (FONT_CSS.test(url)) return route.fulfill({ contentType: "text/css", body: "" });
-      outside.push(url);
-      return route.abort();
-    });
-    try {
-      const page = await context.newPage();
-      await page.goto(PAGE);
-      await page.waitForFunction(() => document.querySelectorAll("dg-sequence").length === 0 && document.querySelector('[data-dragon="player"] svg') !== null, undefined, { timeout: SETTLE });
-      const counted = await page.evaluate(() => {
-        const players = [...document.querySelectorAll('[data-dragon="player"]')];
-        return { players: players.length, drawn: players.filter((player) => player.querySelector("svg") !== null).length, forms: document.querySelectorAll("dg-sequence").length };
-      });
-      expect(counted, "頁のHTMLが1つの動く図に置き換わる").toEqual({ players: 1, drawn: 1, forms: 0 });
-      expect(await page.locator('[data-dragon="steps"] > li').count(), "読み上げの一覧が原本の段の数を持つ").toBe(read.diagram.steps.length);
-      expect(outside, "頁が外へ取りに行く物").toEqual([]);
-    } finally {
-      await context.close();
-    }
+  it("html-form-page-draws-in-browser", () => {
+    const seen = PAGE_DRAWN.get();
+    expect(seen, `入口の file が無い: ${join(CDN, ENTRY)}`).toBeDefined();
+    if (!seen) return;
+    expect(seen.counted, "頁のHTMLが1つの動く図に置き換わる").toEqual({ players: 1, drawn: 1, forms: 0 });
+    expect(seen.steps, "読み上げの一覧が原本の段の数を持つ").toBe(seen.sourceSteps);
+    expect(seen.outside, "頁が外へ取りに行く物").toEqual([]);
   });
 });

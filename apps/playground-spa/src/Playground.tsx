@@ -380,7 +380,7 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
     if (outcome.ok) {
       accept(outcome.diagram);
       setJson(asJson(outcome.diagram));
-      if (htmlTabModule) setHtml(htmlTabModule.diagramToHtml(outcome.diagram));
+      if (htmlTabModule) setHtml(htmlTabModule.diagramToHtml(outcome.diagram, { page: true, lang: to }));
     } else setBlocked(outcome.problem);
   };
 
@@ -446,7 +446,7 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
   const switchTab = (next: Tab): void => {
     if (next === "html") {
       void loadHtmlTab().then((loaded) => {
-        setHtml(drawn ? loaded.diagramToHtml(drawn) : "");
+        setHtml(drawn ? loaded.diagramToHtml(drawn, { page: true, lang }) : "");
         setBlocked(null);
         setTab("html");
       });

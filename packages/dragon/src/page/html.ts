@@ -19,12 +19,12 @@
  * 色と字は dragon の図と同じ紙の色味 (`paper` の明るい色) と同梱の字を使う。
  */
 import { PALETTES, COLOR_ORDER, FONT_VARS, LOOK, TYPE, type TextStyle } from "../look/values";
+import { cdnScript } from "../cdn-script";
 import { escapeHtml } from "./markdown";
 import type { Layout, PageHeader } from "./read";
 import { LANG_NAMES, type PageLang, WORDS } from "./text";
 
-/** package の版。build が入れる (`tsup.config.ts`) */
-declare const __DRAGON_VERSION__: string;
+export { cdnScript };
 
 /** HTML にした見出しの下の中身 */
 export interface RenderedTab {
@@ -130,12 +130,6 @@ export interface RenderedPage {
   /** `layout: guide` の頁だけが持つ */
   guide?: RenderedGuide;
 }
-
-/** 頁が読む dragon の入口。版の範囲 (`@0.77`) で読み、同じ範囲の直した版が届く */
-export const cdnScript = (): string => {
-  const range = __DRAGON_VERSION__.split(".").slice(0, 2).join(".");
-  return `https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@${range}/dist/cdn/dragon.js`;
-};
 
 /** 頁の色の変数。dragon の図と同じ紙の色味の`theme`の色から引く。暗い色は説明の頁の明暗の切り替えが使う (#4086) */
 const colorVars = (theme: "light" | "dark"): string => {

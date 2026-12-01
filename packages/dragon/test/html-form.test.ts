@@ -15,7 +15,7 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { atLoad } from "./at-load";
 // 全ての種類の見本を変換するので、全ての種類を読む
 import * as dragon from "./all-kinds";
@@ -43,11 +43,12 @@ interface Converter {
   htmlToMarkdown(html: string, options?: { lang?: Lang }): { ok: true; markdown: string } | { ok: false; errors: HtmlError[] };
 }
 
-/** 頁として包む設定は実装の段で`ConvertOptions`へ加わる。検査は型ではなく、返るHTMLの形で未実装を知らせる。 */
-type PageOptions = Parameters<typeof dragon.diagramToHtml>[1] & { page?: boolean };
+const PACKAGE_VERSION = (JSON.parse(readFileSync(join(ROOT, "packages/dragon/package.json"), "utf8")) as { version: string }).version;
 
-const pageHtml = (diagram: dragon.Diagram, options: { lang?: Lang } = {}): string =>
-  dragon.diagramToHtml(diagram, { ...options, page: true } as PageOptions);
+const pageHtml = (diagram: dragon.Diagram, options: { lang?: Lang } = {}): string => {
+  vi.stubGlobal("__DRAGON_VERSION__", PACKAGE_VERSION);
+  return dragon.diagramToHtml(diagram, { ...options, page: true });
+};
 
 const exported = <K extends keyof Converter>(name: K): Converter[K] | undefined => (dragon as unknown as Partial<Converter>)[name];
 

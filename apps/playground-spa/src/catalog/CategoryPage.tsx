@@ -331,7 +331,7 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
     // 範囲の端で押しても戻りが遅れないよう、範囲に収めた倍率から係数を出し直す
     setFactor(zoomed(fit.scale, factor * by) / fit.scale);
   };
-  const body = source === "notation" ? text : source === "json" && diagram ? JSON.stringify(diagram, null, 2) : source === "html" && diagram ? diagramToHtml(diagram) : "";
+  const body = source === "notation" ? text : source === "json" && diagram ? JSON.stringify(diagram, null, 2) : source === "html" && diagram ? diagramToHtml(diagram, { page: true, lang }) : "";
   const painted: Span[][] = source === "notation" ? paintNotation(body, NOTATION_WORDS) : source === "json" ? paintJson(body) : paintHtml(body);
   const copy = (): void => {
     void navigator.clipboard?.writeText(body).then(

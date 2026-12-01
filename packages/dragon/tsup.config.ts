@@ -136,7 +136,7 @@ export default defineConfig([
     sourcemap: true,
     clean: true,
     shims: true,
-    define: SHARED_BLOCKS,
+    define: { ...SHARED_BLOCKS, __DRAGON_VERSION__: JSON.stringify(VERSION) },
     esbuildPlugins: [HTML_FORM_BESIDE],
     outDir: "dist/light",
     target: "es2022",
