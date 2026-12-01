@@ -11,7 +11,7 @@ import { FORMAT_VERSION, fromModel, isVersion1, toModel, upgrade } from "./model
 import { LINK_MESSAGES, LINK_URL } from "./blocks/link/block";
 import { isParsed } from "./parsed";
 import { READ_MESSAGES } from "./read-messages";
-import { type CheckOptions, type Diagram, type FieldError, validateDiagram } from "./schema";
+import { type CheckOptions, type Diagram, type FieldError, newerVersionError, validateDiagram } from "./schema";
 import { isUserPath, userBlockUseMessages } from "./user-blocks";
 import { DEFAULT_LANG, type NotationLang } from "./words";
 
@@ -19,17 +19,6 @@ import { DEFAULT_LANG, type NotationLang } from "./words";
 export { FORMAT_VERSION };
 
 export type Read = { ok: true; diagram: Diagram; warnings: string[] } | { ok: false; errors: FieldError[] };
-
-function newerThanTool(input: unknown): number | undefined {
-  if (typeof input !== "object" || input === null) return undefined;
-  const version = (input as { version?: unknown }).version;
-  return typeof version === "number" && version > FORMAT_VERSION ? version : undefined;
-}
-
-const newerError = (version: number, lang: NotationLang): FieldError => ({
-  pointer: "/version",
-  message: READ_MESSAGES[lang].newer(version, FORMAT_VERSION),
-});
 
 const SAFE_URL = new RegExp(LINK_URL, "u");
 
@@ -57,8 +46,8 @@ function unsafeValues(diagram: Diagram, lang: NotationLang): FieldError[] {
  */
 export function readDiagram(input: unknown, options: CheckOptions = {}): Read {
   const lang = options.lang ?? DEFAULT_LANG;
-  const newer = newerThanTool(input);
-  if (newer !== undefined) return { ok: false, errors: [newerError(newer, lang)] };
+  const newer = newerVersionError(input, lang);
+  if (newer !== undefined) return { ok: false, errors: [newer] };
   if (isParsed(input)) {
     const unsafe = unsafeValues(input as Diagram, lang);
     unsafe.push(...(readyParts((input as Diagram).kind)?.validate?.(input as Diagram, lang) ?? []).map(message=>({pointer:"/blocks",message})));

@@ -51,6 +51,7 @@ import type { ErCell, ErField, ErFormula, ErLookup, ErTable } from "./blocks/tab
 import type { VennCount, VennNone, VennSet } from "./blocks/circle/block";
 import type { Gauge, GaugeSet } from "./blocks/gauge/block";
 import type { CardDelete, CardItem, CardMake, CardMove, CardRefuse } from "./blocks/card/block";
+import { FORMAT_VERSION } from "./model";
 import { READ_MESSAGES } from "./read-messages";
 import { DEFAULT_LANG, type NotationLang } from "./words";
 
@@ -533,6 +534,13 @@ export interface FieldError {
 
 export type Checked = { ok: true } | { ok: false; errors: FieldError[] };
 
+/** 道具より新しい版の原本なら、版の欄の誤りを返す */
+export function newerVersionError(input: unknown, lang: NotationLang): FieldError | undefined {
+  if (typeof input !== "object" || input === null) return undefined;
+  const version = (input as { version?: unknown }).version;
+  return typeof version === "number" && version > FORMAT_VERSION ? { pointer: "/version", message: READ_MESSAGES[lang].newer(version, FORMAT_VERSION) } : undefined;
+}
+
 export interface CheckOptions {
   /** 誤りの文の言葉。渡さなければ英語 (#3338) */
   lang?: NotationLang;
@@ -582,12 +590,14 @@ export function registerValidator(given: Validator): void {
 export const validatorLoaded = (): boolean => validator !== undefined;
 
 /**
- * 原本の JSON を検査する。版が道具より新しいかは見ない (`readDiagram` が見る)。
+ * 原本の JSON を検査する。道具より新しい版は形の検査より先に断る。
  * 軽い入口で原本の形の検査を読む前に呼ぶと、読んでいないことを名指す誤りを投げる。
  * 版1の原本は版2の形へ移して検査し、誤りは版1の欄の場所で返す。同じ場所の同じ文の誤りは 1 つにまとめる
  */
 export function validateDiagram(input: unknown, options: CheckOptions = {}): Checked {
   const lang = options.lang ?? DEFAULT_LANG;
+  const newer = newerVersionError(input, lang);
+  if (newer !== undefined) return { ok: false, errors: [newer] };
   if (validator === undefined) throw new Error(READ_MESSAGES[lang].validatorNotLoaded);
   return validator.check(input, lang);
 }
