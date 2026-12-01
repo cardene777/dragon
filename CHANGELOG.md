@@ -19,6 +19,7 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ### Fixed
 
+- Editor: the HTML tab now colors element names, attributes, and values by their roles (#4123)
 - The gallery's catalog card of the checkout diagram now draws the diagram scaled into the card instead of breaking its text one character per line (#4112)
 - On a phone-width gallery diagram page, the palette and zoom controls in the header's lower row now line up with the playback buttons on the left instead of stacking against the right edge (#4121)
 

@@ -618,6 +618,23 @@
   color: var(--d-syn-json-literal);
 }
 
+:is(.pg-paint, .catalog-source-code) [data-syn="html-tag"] {
+  color: var(--d-syn-head);
+  font-weight: 600;
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="html-attr"] {
+  color: var(--d-syn-json-key);
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="html-value"] {
+  color: var(--d-syn-json-string);
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="html-text"] {
+  color: inherit;
+}
+
 .pg-text {
   position: relative;
   flex: 1;
