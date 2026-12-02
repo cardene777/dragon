@@ -15,18 +15,24 @@ import { LOOK, TYPE } from "./look/values";
 import type { DiagramModel, Step } from "./schema";
 import { keepApart, labelOf, nextRound, type Picks, pressSteps, type StageSpec, startPicks, waitingStep } from "./stage";
 import { ensureTryCss, type TryControls } from "./try-player";
+import type { Styles } from "./adopt-css";
 import { TRY_TEXT } from "./try-text";
 import type { NotationLang } from "./words";
 
 const px = (v: number): string => `${v}px`;
 
-/** 押す釦を図の色で塗る。操作を置く時に頁へ 1 度だけ入れる */
-function ensureStageCss(doc: Document): void {
-  if (doc.getElementById("dragon-stage-css")) return;
+const stageCss = (): string => {
   const tint = `var(--c-${TRY_LOOK.color.part})`;
+  return `.dg-ask[data-stage] .dg-act[data-dragon="press"]{border-color:${tint};background:${tint};color:var(--on-c)}`;
+};
+
+/** 押す釦を図の色で塗る。操作を置く時に 1 度だけ入れる。口`styles`を渡された時は口で図を置いた所の根へ入れる (#3695) */
+function ensureStageCss(doc: Document, styles: Styles | undefined): void {
+  if (styles) return styles.adopt("dragon-stage-css", stageCss());
+  if (doc.getElementById("dragon-stage-css")) return;
   const style = doc.createElement("style");
   style.id = "dragon-stage-css";
-  style.textContent = `.dg-ask[data-stage] .dg-act[data-dragon="press"]{border-color:${tint};background:${tint};color:var(--on-c)}`;
+  style.textContent = stageCss();
   doc.head.appendChild(style);
 }
 
@@ -36,12 +42,13 @@ function ensureStageCss(doc: Document): void {
  */
 export function mountStageControls(
   doc: Document,
+  styles: Styles | undefined,
   model: DiagramModel,
   lang: NotationLang,
   set: (steps: Step[], from?: number) => boolean,
 ): TryControls {
-  ensureTryCss(doc);
-  ensureStageCss(doc);
+  ensureTryCss(doc, styles);
+  ensureStageCss(doc, styles);
   const spec = model.try?.stage;
   if (spec === undefined) throw new Error("mountStageControls は舞台を持つ試す図にだけ置く");
   const words = TRY_TEXT[lang];

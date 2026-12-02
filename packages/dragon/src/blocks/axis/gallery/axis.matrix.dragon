@@ -1,0 +1,22 @@
+matrix 軸 [shape: scatter, table: none]
+
+axis 手間 [from: 小さい, to: 大きい]
+axis 危うさ [from: 低い, to: 高い, reverse: yes]
+
+box now as 今やる
+box plan as 計画する
+box wait as 様子を見る
+box drop as やらない
+
+item login as ログインを速く [x: 2, y: 2]
+item old as 古い画面を作り直す [x: 8, y: 7]
+
+step 横の軸
+  say axisの1行目が横の軸で、0から10の目盛りを左から右へ引く。
+    fromに左の端の字、toに右の端の字を書く。
+  line: login
+
+step 縦の軸
+  say axisの2行目が縦の軸で、下から上へ引く。
+    reverse: yesを書くと大きい値を下に置き、危うさの低い課題が上に来る。
+  line: old

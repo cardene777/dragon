@@ -23,8 +23,8 @@
 | `packages/dragon/src/timeline.ts` | 段ごとの時刻の表 | 動きを持つ種類は、段の長さをここで決める |
 | `packages/dragon/src/layout/<種類>.ts` | 置き方 | 字の幅は英語の見本でも確かめる |
 | `packages/dragon/src/render/<種類>.ts` | 描き方 | 色と字の大きさを直に書かない。`renderers-read-values-from-one-table` が落ちる |
-| `packages/dragon/src/render/draw.ts` | 種類ごとの描き分けの本体 | 新しい種類の分かれ道を足す。種類の部品は `kindParts` で登録簿から引き、直に読まない |
-| `packages/dragon/src/kinds/<種類>.ts` | その種類の描く部品をまとめて出す | 種類ごとに 1 つ置く |
+| `packages/dragon/src/render/draw.ts` | 種類ごとの描き分けの本体 | 新しい種類の分かれ道を足さない。本体は種類の名前で登録簿から引いた部品の組 (`partsOf`) だけを呼ぶ。本体に後から読む種類の名前の字を書くと `draw-names-no-later-kind` が落ちる (#3656) |
+| `packages/dragon/src/kinds/<種類>.ts` | その種類の並べ方と札の時刻の直しと描き方と段で動く物を、部品の組 (`parts`) にまとめて出す | 種類ごとに 1 つ置き、組の形は `packages/dragon/src/kinds/parts.ts` の `KindParts` に合わせる。描き方は図の層ごとの字を返し、本体が持たない処理は組の側に置く |
 | `packages/dragon/src/kinds/<種類>/` | 図の種類の置き場。並べ方 (`layout.ts`) と受け付ける付け方 (`kind.ts`) | この 2 つの file だけを置き、並べ方は描き方を読まない。置き場を足したら `node packages/dragon/scripts/build-blocks.mjs` で一覧 (`packages/dragon/src/kinds/index.ts`) を書き出し直す。食い違うと `blocks.test.ts` が落ちる |
 | `packages/dragon/src/kinds/registry.ts` と `packages/dragon/src/kinds/all.ts` と `packages/dragon/src/light.ts` | 種類の登録簿と全部入りの登録と後から読む入口 | 3 つとも新しい種類を足す。足さないと軽い入口で読めない |
 | `packages/dragon/src/render/parts.ts` | 種類をまたいで使う描き方の部品 | 使い回す時だけ触る |
@@ -44,7 +44,8 @@
 | `apps/playground-spa/src/editor/shelf-items.ts` | 編集画面の棚 | 新しい種類の書き始めの形を足す |
 | `apps/playground-spa/src/examples.ts` | 見本の並び (`EXAMPLE_KEYS`) | 新しい見本の名前を並びに足す。最初に読む見本 (`FIRST_SCREEN_EXAMPLES`) のほかは、ここで記法を読まない |
 | `apps/playground-spa/src/examples-later.ts` | 後から読む見本の記法 | 見本の file を読む行を足す。最初に読む script に入れると `first-load-carries-no-catalog-notation` が落ちる |
-| `apps/playground-spa/src/text.ts` | 見本帳と編集画面が最初に読む言葉 | 日本語と英語の両方に種類の名前 (`shelf.kinds`) だけを足す。この表は最初に読む script に入るので、種類の説明と記法の早見の説明をここに書くと `first-load-carries-no-catalog-text` か `first-load-carries-no-syntax-text` が落ちる (#3565) |
+| `apps/playground-spa/src/text.ts` | 見本帳と編集画面が最初に読む言葉 | 日本語の種類の名前 (`shelf.kinds`) だけを足す。この表は最初に読む script に入るので、種類の説明と記法の早見の説明をここに書くと `first-load-carries-no-catalog-text` か `first-load-carries-no-syntax-text` が落ちる (#3565) |
+| `apps/playground-spa/src/english.ts` | 英語の画面の字と最初の画面の見本の英語の記法 | 英語の種類の名前 (`shelf.kinds`) を足す。英語で開いた時と英語に替えた時に読む英語の塊に入る (#3646)。書かないと型検査が落ちる |
 | `apps/playground-spa/src/catalog/text.ts` | カタログの頁だけが使う言葉 | 日本語と英語の両方に種類の説明 (`kinds`) を足す。カタログの頁と一緒に後から読む塊に入る。書かないと型検査が落ちる |
 | `apps/playground-spa/src/editor/syntax-text.ts` | 編集画面の棚の記法の早見の説明 | `shelf-items.ts` の早見に行の形 (`SyntaxId`) を足したら、日本語と英語の両方に説明を足す。記法の見出しを開いた時に後から読む。書かないと型検査が落ちる |
 | `apps/playground-spa/src/docs/content.ts` | 使い方の頁の本文 | 記法と同じ PR で書き方の節を足す |
@@ -62,6 +63,7 @@
 |---|---|---|
 | `packages/dragon/src/blocks/<名前>/` | ブロックの置き場。名前と並びと付け方と語と使う行の宣言 (`block.ts`)、原本の形の欠片 (`shape.ts`)、読む処理と書き戻す処理と日英の誤りの文 (`read.ts`)、描き方 (`draw.ts`)、見本帳の分 (`gallery/` の名前の `text.ts`、部品の頁の説明の `desc.ts`、棚の部品の `shelf.ts`、使い方の頁の段落の `docs.ts`、`GRAMMAR.md` の表の行の `rule.ts`、見本を探す関数の `uses.ts`、部品の図の `<名前>.<種類>.dragon` と `.en.dragon`) | 持たない欄は `none(<理由>)` を、`gallery/` では `{ none: <理由> }` を置く。`gallery/` の file は `import type` と同じ置き場の file だけを読み、棚の部品の組み立ては見本帳が渡す道具 (`ShelfKit`) だけを使う。置き場を足したら `pnpm build:packages` (最初に `node packages/dragon/scripts/build-blocks.mjs` を回す) で一覧と `GRAMMAR.md` の表を書き出し直す。食い違うと `blocks.test.ts` と `block-gallery.test.ts` が落ちる。行の頭の語で読まない行を読むブロックは `block.ts` の `lines` に行の形を、図の種類の決まりを持つブロックは `always` を書く。書かないと軽い入口の `loadFor` がそのブロックの読み方を読まず、`light-load-for-reads-every-later-example` が落ちる |
 | `packages/dragon/src/schema.ts` | 原本の型 | 段の中で起きること (`DiagramEvent`) か原本の欄 (`DiagramBlocks`) を足すブロックだけ触る。型はブロックの `block.ts` に置き、ここでは並びに足して出す |
+| `packages/dragon/src/schemas/validator.ts` | 形に書けない決まりの検査 | 原本の形 (`shape.ts`) で書けない決まりを持つブロックだけ触る。検査の関数はブロックの置き場に置き、ここでは塊 (`VALIDATOR`) に足して、`schema.ts` の `validateDiagram` が誤りを集める所で呼ぶ |
 | `packages/dragon/src/render/<種類>.ts` | 描き方の本体から、ブロックの描き方を呼ぶ所 | 時系列図と構成図と状態遷移図は `render/draw.ts`、ほかの種類は種類の名前の file が呼ぶ。色と字の大きさを直に書かない。`renderers-read-values-from-one-table` が落ちる |
 | `packages/dragon/src/words.ts` | 記法の語のうち、ブロックの外へ出す語 | 行の頭の語と属性はブロックの `words` から並びの順に混ぜるので触らない。名札に使えない名前や行の中の語のように、入口から出す語だけを足す。ほかの種類では名札として読む |
 | `packages/dragon/test/<名前>.test.ts` | ブロックの検査 | 読んで書き戻す検査と、ほかの種類では名札として読む検査を置く |

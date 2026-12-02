@@ -12,10 +12,9 @@ import { attrs } from "../../print-kit";
 import { type Attr, fail, isOneOf, readAttrs } from "../../read-kit";
 import type { SourceLine } from "../../tokenize";
 import { type BlockReading, type ParseState, ranked } from "../block";
-import { EDGE } from "../edge/block";
+import { CALL_ATTRS, CALL_KINDS, EDGE, ETH, type PipeCall, type PipeCallKind } from "../definition-values";
 import { line, readLine } from "../edge/read";
 import { BLOCKS } from "../index";
-import { CALL_ATTRS, CALL_KINDS, ETH, type PipeCall, type PipeCallKind } from "./block";
 
 export interface ReturnMessages {
   callShape: string;
@@ -66,7 +65,10 @@ function readCall(source: SourceLine, state: ParseState): void {
   const text = source.text;
   const { from, to, label, at } = readLine(source, edge, state);
   if (at < text.length && text[at] !== "[") throw fail(source, at, m.callShape);
-  const marks = at < text.length ? readAttrs(source, at, CALL_ATTRS, m, ["fold"]) : new Map<string, Attr>();
+  const marks = at < text.length ? readAttrs(source, at, [...CALL_ATTRS, "op"], m, ["fold"]) : new Map<string, Attr>();
+  // 線を起こした操作の番号 (#3720) は時系列図の線だけが書けるので、配管の図の呼び出しの行に書いた番号はその文で断る
+  const op = marks.get("op");
+  if (op) throw fail(source, op.at, m.opBad);
   const kind = marks.get("call");
   if (kind && kind.value === "create") throw fail(source, valueAt(source, kind), m.callCreate);
   if (kind && !isOneOf(CALL_KINDS, kind.value)) throw fail(source, valueAt(source, kind), m.callKind(kind.value));

@@ -12,6 +12,666 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
   A stage has no part lines. The reader picks values in drop-downs (`choose`) and presses one button (`press`). Only the lines whose `[when: ]` holds for the picks play as steps: cards run between boxes, boxes add ledger rows and change their status, and a one-line `answer` comes last. Boxes sit side by side in bands (`group`), `{field}` fills in the picked value or the box that stands for it, and `{others}` the values nobody picked. With `keep`, each press stacks ledger rows, older rows fold into "n more", and a Reset button goes back to the start. The new example is `canton-network` in `packages/dragon/examples/`.
 
+### Fixed
+
+- Narrow diagrams now keep their smallest text at 10.5px or larger by following the action instead of shrinking the whole figure, and pipe diagrams start at a readable zoom (#4141)
+- The checkout player now reports its initial step, validates playback speed like other players, and mounts notation through the light entry without loading the JSON schema check (#4138)
+- Players now ignore step controls after `destroy()` instead of calling `onStep` (#4137)
+- Rows-style Sankey diagrams now keep descending bands and their amount tags inside the frame when the first row starts with a flow (#4139)
+- Try diagram JSON validation now refuses a scenes shape when any scene has no answer item, with the same language-specific error as notation reading (#4136)
+- A scrollable pipe diagram frame can now receive keyboard focus, has a visible focus outline and a name for screen readers, and lets the browser scroll it with the arrow keys (#4142)
+- MP4 exports now use limited-range 8-bit 4:2:0 AVC video (`yuv420p`) instead of full-range `yuvj420p` (#4143)
+- GIF exports now keep the requested frame rate when it does not divide the source frame rate evenly (#4144)
+- `validateDiagram` now refuses source diagrams with a format version newer than the tool before checking their shape (#4135)
+- Seven light-theme text colors now keep at least 4.8:1 contrast, judge verdict labels and failed values use text colors, and still judge tables follow the system dark color scheme (#4140)
+
+## [0.95.0] - 2026-12-01
+
+### Added
+
+- `diagramToHtml` now accepts `page: true` to return a complete HTML page that can be opened as-is (#4124)
+- The guide now puts an Overview row at the top of each chapter group in the left contents menu. It opens the same chapter map as the chapter tab in the header and marks the row while that map is open (#4117)
+- The code panel of each gallery sample now colors the notation, JSON, and HTML forms the same way as the editor (#4111)
+- The editor has an HTML tab next to the notation and JSON tabs: it shows the diagram in the HTML form, redraws the diagram as you edit it, and reports mistakes line by line (#4113)
+- `PlayerOptions.controls` puts the playback buttons and the step number into an element outside the player, such as a header row (#4114)
+
+### Changed
+
+- The editor's HTML tab and the gallery's code panel now show complete per-diagram HTML pages (#4124)
+- Framed diagrams, the gallery's diagram page, and the editor now show the playback buttons and the step number on the left of the header's lower row; the step title and body stay under the diagram, and the per-step progress bar is removed everywhere. A diagram placed with `mountDiagram` without a header keeps the buttons under the diagram (#4114)
+
+### Fixed
+
+- Editor: the HTML tab now colors element names, attributes, and values by their roles (#4123)
+- The gallery's catalog card of the checkout diagram now draws the diagram scaled into the card instead of breaking its text one character per line (#4112)
+- On a phone-width gallery diagram page, the palette and zoom controls in the header's lower row now line up with the playback buttons on the left instead of stacking against the right edge (#4121)
+
+## [0.94.0] - 2026-12-01
+
+### Added
+
+- The light entry `@cardenelabs/dragon/light` now also exports `diagramToHtml` and `htmlToDiagram` (#4109)
+- HTML is now a third way to write a diagram beside notation and source JSON. The gallery shows and copies the HTML form, opens each sample as an offline standalone page, and documents the same diagram in all three forms (#4100)
+- A `standalone/` folder now draws every diagram kind without npm, a CDN, or network access. It includes optional fonts and Tabler icons, supports bar exports, and is attached to GitHub Releases as `dragon-standalone-<version>.zip` (#4099)
+- A button of a try diagram that gathers from two or more queues can take a different count from each queue. Write `take: "1, 2"` with the counts in the order of `from`, and pressing it takes that many chips from the top of each queue into one block or record. It cannot be pressed while any queue holds fewer than its count, and the reason, the hint beside each queue, and the text of the pressed step show the count of each queue. `take: 2` keeps taking the same count from every queue (#4052)
+
+### Fixed
+
+- The buttons and fields of a try diagram placed straight on a page no longer take the page's `button`, `input`, and `select` rules. A page rule such as a shadow, upper case letters, or wider letter spacing made the send, build, apply, and close buttons and the text and choice fields look different from the diagram and grow wider. They now drop every page rule first and then take dragon's own look, like the buttons of the player bar (#3965)
+
+## [0.93.1] - 2026-11-29
+
+### Fixed
+
+- In the wide scenes look of a try diagram (`[shape: scenes]`), the name of an arrow going back to the left now sits above the arrow, like the name of an arrow going right. Below the arrow, it sat between two arrows next to the name of the next exchange, so it was easy to read which name belonged to which arrow the wrong way (#4092)
+
+## [0.93.0] - 2026-11-29
+
+### Added
+
+- Guide pages (`layout: guide`) have a light and dark switch at the right end of the header, or at the top of the menu on a page with one topic and no header. It turns the page and its figures dark together, the browser keeps the choice, and the page always prints light (#4086)
+- The menu of a guide page has fold arrows again on the page rows that list headings or figure titles. The arrow of the open page points down, and clicking an arrow folds or unfolds its list without leaving the page (#4086)
+
+### Changed
+
+- A guide page draws the page, its figures, and the topic map stills light even when the computer shows dark, so light and dark no longer mix on one page (#4086)
+- A question row in the menu of a guide page has no mark until every check question of its section is opened, and then shows a green check at its right end. The rings of the topic's question list stay as they were (#4086)
+
+## [0.92.0] - 2026-11-29
+
+### Added
+
+- A try diagram takes `[shape: scenes]` on the first line, as in `try <title> [shape: scenes]`, for a figure whose exchanges change order with the scene the reader picks. One path of the `route` names 2 to 4 parties, `ask` has the five fields tag, scene, sender, receiver and content with a `choose` line for the scene, and each exchange and each scene's answer is an `item`. The reader picks a scene and sends it, and only that scene's exchanges are drawn in order, numbered and colored by sender with the same boxes, lifelines and arrows as a sequence diagram, and then the scene's one-sentence answer and its reason appear. A narrow frame stacks the party names and one "sender → receiver" card per exchange instead. Picking another scene clears the exchanges, the player shows no step bar, and images and print draw the scene of the author's last step. `dragon check` names the line of each source the look cannot draw, and the gallery has a reply-ways sample (#3873)
+
+### Changed
+
+- The previous and next buttons of the player bar now show a skip mark, a filled triangle with a bar at its tip, instead of a thin stroked V. They match the filled play, pause, and restart icons and do not look like the play triangle. `docs/design/base/GRAMMAR.md` now puts these buttons under the rule for direction marks (#4074)
+- The lineup board no longer draws the small thin gray `>` between lanes, in a row or stacked at a narrow width; the order reads from the lanes left to right (top to bottom when stacked) and the cards that move. The gap between lanes stays 16px, and the `LineupArrow` type and the `arrows` field of the lineup layout are removed (#4060)
+- In the follow view, the mark on a tag that names a box cut off at the window edge is now a filled triangle in the tag color pointing to the side the box goes on, instead of a thin stroked V. `docs/design/base/GRAMMAR.md` now says not to use a small thin `>` that is not on a line as a direction mark (#4060)
+
+## [0.91.0] - 2026-11-28
+
+### Added
+
+- A lineup diagram takes `[note: pop]` on the first line, as a flow diagram does, and clicking a gauge with a value opens the breakdown card just below it, with a round i mark right after the gauge name. The card lists each step that sets a value, up to the step on screen, and the printed form lists every step. Lane values and the legend of the chips stay as they are, so only the gauges get cards. A `note: pop` line at the top of a Markdown page now reaches lineup diagrams too (#4040)
+- `dragon export guide.md guide.en.md` takes a Japanese and an English guide page (`layout: guide`) and writes one page that reads in both. A globe button right of the search box opens a list of `日本語` and `English`, and picking one switches the text and figures in place, keeping the open topic, question, `####` heading, figure, or term card. The page first opens in the language of the section its link points to, then in the language picked last, and otherwise in the browser's language, and check marks are shared by both languages. The export stops and names the file and line when the two files differ in the number of topics, question sections, `####` headings, check questions, or terms. The page script now draws figures that a page adds after loading when the page sends `dragon-blocks`, in the page language at that moment (#3899)
+- On a guide page (`layout: guide`), each check question has a ring on its left, and opening its answer fills it with a green check that stays when the answer is hidden. A question section with check questions has the same ring at the right end of its row in the topic's question list and in the menu, and it gets the check once every check question of the section is opened. The browser keeps the marks for each page, so they stay when the page is opened again, and a `Clear marks` button under the question list removes them. A browser that cannot keep them still shows the marks until the page is closed, and the printed form shows no marks. The dragon skill's `page` reference describes it and the skill raises the version of its `page` content to 1.2.0 (#3898)
+- A guide page (`layout: guide`) with two or more topics has a search box at the right end of its header. Typing a word lists, under the box, the questions whose title, menu name, or one-sentence answer holds the word, grouped by topic, and then the terms whose name or meaning holds it, with every place of the word marked. The search ignores case and full-width letters. Clicking a question opens its page, clicking a term opens the `Terms` topic at its card and outlines the card in blue, the arrow keys and Enter pick a row, and Escape or a click outside closes the list. When nothing matches, the list says so. On a phone a magnifier button right of the title opens the box, and a page with one topic and no terms puts the box at the top of the menu. The dragon skill's `page` reference describes it and the skill raises the version of its `page` content to 1.1.0 (#3897)
+- A still block (`data-still`) can name its palette with `data-palette`, and the still draws in that palette. A name that is not a palette draws in `clear`, the same as no name. A guide page (`layout: guide`) names `paper` for the map at the head of each topic, so it draws like the other figures on the page, and a page made with `dragon embed` draws the same. The dragon skill's `embed` reference describes it and the skill raises the version of its `embed` content to 1.4.0 (#4057)
+
+### Changed
+
+- In the default `paper` palette, the first color handed to regions and boxes (`blue`) is now a deep teal instead of blue. The light theme draws lines and fills in `#26706e` and text in `#1a504f`, and the dark theme draws lines and fills in `#86d0cc` and text in `#a3dcd9`. The note mark ring, the player's play button and step bar, and the first chapter color of a guide page change with it. The five region colors still stay above the same separation floors for the three color vision types. The `clear`, `night`, `arcade`, and `sea` palettes keep their colors (#4057)
+
+### Fixed
+
+- Printing a guide page (`layout: guide`) no longer puts a step count like `01/05` under each step still. The print stills read the same `--dragon-step-no` the player's step bar reads, so other pages keep the count (#4054)
+
+## [0.90.0] - 2026-11-28
+
+### Added
+
+- In a flow diagram with `[note: pop]` on the first line, a gauge with a value gets a round i mark after its name, and clicking it opens a breakdown card just below it. The card lists each step that sets the gauge, up to the step on screen, with the step name, a small bar of the gauge at the end of that step, the change and the value. A held amount adds its confirmed and held breakdown, a value over the limit is red, and the printed form lists every step (#3896)
+- On a guide page (`layout: guide`), a judge table case can name a scene with `[scene: <scene name>]`. Clicking the row right of the case name makes the scene figure in the same question (`###`) section pick that scene, play it from the first step one step at a time to the step where it stops, and show the reason. The clicked row keeps a mark, and the page scrolls to the scene figure when it is off screen. A stacked scene figure dims the other scenes and moves every scene to the same step. `dragon check` and `dragon export` refuse the case line when no scene figure of the same section has the scene, or when two or more do. The dragon skill's `judge` reference describes it and the skill raises the version of its `judge` content to 1.1.0 (#3892)
+- A gauge `set` can hold part of the amount with `set <gauge>: <confirmed> [hold: <held>]`. The bar paints the confirmed amount in the full color and the held amount after it in a pale shade of the same color, and a row under the bar lists `confirmed 40` and `held 30` with a square in each color. The value shows the sum, and the sum is compared with the limit. A `set` without `hold` clears the held amount, so confirming or canceling the hold is one `set` line. `hold` on a gauge without `limit`, or a `hold` below 0 or not a number, is refused with the line named. The dragon skill's `cheatsheet` describes it and the skill raises the version of its `cheatsheet` content to 1.1.0 (#3895)
+
+### Changed
+
+- In a judge table without `[note: pop]`, the rule notes are no longer squeezed into the narrow rule headings but listed below the table with the rule number and name, in the page and in the exported picture. A table split into blocks in the picture lists them after the last block (#4008)
+- Text that the layout wraps in an SVG figure (lineup diagrams and exported judge table pictures) is never wrapped narrower than 16 full-width characters a line. The layout widens the area instead. When the last wrapped line holds fewer than 4 characters, the text is wrapped again after the last punctuation of the line before, or the lines are evened out. `dragon check --layout` reports text wrapped narrower than 16 characters (#4009)
+- A lineup diagram draws the step text above the figure with a line break where the author split `say` into lines, as the player's step body does. The 16-character floor and the rewrap of a short last line apply to each split line (#4016)
+- On a guide page (`layout: guide`) with two or more topics, which splits into pages, the chapters are now tabs in a header beside the title, and the menu on the left lists only the pages of the open chapter and the `####` headings of the open page. The open page is marked with a gray background and bold text instead of blue. The `1-1` numbers and the fold arrows are gone from the title, the chapter map, the previous and next links, and the menu, and the chapter title is drawn in the body text color with a gray line instead of blue. The menu page rows and the body text are 16px, and the menu heading rows are 15px. The overview page shows no left menu and centers the body. When the tabs do not fit beside the title, they move under it, the tab row scrolls sideways on a phone, and at 860px wide or less the left menu folds into a menu button above the body that closes when a page is picked. Figures on a guide page no longer show the `01/03` step count (#4024)
+- On a guide page (`layout: guide`), each heading level has its own shape, and every level is larger than the 16px body text. The page title (h1) is 30px light text on a dark band, the chapter title (h2) is 25px with a 2px underline in the text color, the page title (h3) is 22px with a 4px bar in the chapter color on its left, a `####` heading (h4) is 18px on a pale band, a `#####` heading (h5) is 17px with a dashed underline, and a `######` heading (h6) is 16px. At 760px wide or less, h1 to h3 step down to 25px, 22px, and 20px. Printing keeps the h1 band and the h4 band on paper. Headings inside an included document keep their shape (#4029)
+
+### Fixed
+
+- `dragon export` no longer stops with an error on a lineup diagram with scenes. A diagram with scenes holds the frame still, as the player shows each scene in its own frame, and is exported as the stacked scenes (#4018)
+- In a stacked diagram with scenes, the vertical dashed line that ran the full height of each scene and crossed step text, line labels, and the arrows between lanes is replaced by a tag reading "splits here" in the scene's color on the top edge of the box or lane where the scene splits off. A lineup scene no longer draws an empty "Next" heading on a step with no later steps in that scene (#4019)
+- The dragon skill's `page` reference describes the guide page as 0.89.0 draws it: a page with two or more topics splits into an overview page and one page per topic, opened from the menu on the left, with no tabs. It no longer says the topics follow one another on one page or that the screenshots show the first tab, and the skill raises the version of its `page` content to 1.0.1 (#4003)
+- `exportPage` from the Node entry (`@cardenelabs/dragon/node`) no longer refuses a Markdown file with a judge table or a flow diagram with a decision (`choice`). It now reads every diagram kind, as `dragon export` does, and writes the same page (#4026)
+- The scripts a page loads first are back under the 90,000 byte budget after gzip. The gauge words (the default over-the-limit label and the confirmed and held words of the breakdown row) moved from the first-loaded word table to the gauge, which only the flow and lineup parts load later (#4043)
+- The dragon skill's `page` reference no longer describes the old guide page, with sections numbered like `2-1` and a menu that lists every question. It now describes the header with the title and the tabs for the overview and each topic, the menu on the left that lists only the questions of the open topic and the `####` headings of the open page, the overview page without a menu, the menu button at 860px wide or less, and the shape of each heading level, and the skill raises the version of its `page` content to 1.0.2 (#4036)
+- The npm README (`packages/dragon/README.md`) no longer describes the old guide page (`layout: guide`), with sections numbered like `2-1`, no tabs at the top, and a menu that lists every topic and question. Its Guide page section now describes the header with the title and the tabs for the overview and each topic, the menu on the left that lists only the questions of the open topic and the `####` headings of the open page, marked with a gray background and bold text, the overview page without a menu, the menu button at 860px wide or less, and the shape of each heading level. The Japanese README is fixed the same way (#4044)
+- The scripts and CSS the catalog page loads first are back under the 186KB budget after gzip. The lineup words and the words the pipe player shows under the figure moved from the first-loaded word table to the lineup and pipe parts, which load later, and two lineup words that nothing used were removed (#4046)
+
+## [0.89.0] - 2026-11-27
+
+### Added
+
+- A judge table now takes `[note: pop]` on its first line, or `note: pop` in the settings row of a Markdown page, to show the notes of rules and cases on cards. A rule heading or case name with `note` gets a round i mark right after the name, and clicking that cell opens a card just below it. A rule card holds the rule number, the rule name, and the whole note, and a case card holds the case name and the whole note. In a pop table, a rule or case line with `note` also takes `example`, shown as a gray band at the bottom of the card, and the case note is no longer drawn under the name. The card closes when you click outside it or its close icon, move to another step, or scroll the table sideways, and printing lists every card below the table. The exported picture draws the same i marks (#3890)
+- A judge rule now takes `note`. In a table without `[note: pop]`, the note is drawn in small text under the rule value (#3890)
+
+### Changed
+
+- An explainer page (`layout: guide`) with two or more topics no longer has tabs at the top: the menu on the left lists the overview, every topic, and its questions. Under the open question the menu lists the `####` headings of that page instead of the figure titles, and clicking one scrolls to it. The arrow before a topic or a question opens and closes its list, and opening a page opens the lists of its topic and question. A question page without `####` headings still lists its figure titles (#4010)
+- A judge table's verdict now holds only the word (`block` or the word you set) and no longer lists the numbers and names of the failed rules under it, in the page and in the exported picture. The ✕ cells show which rules stopped the case. The i mark of note cards on boxes is now the same slanted i shape as the judge table mark, centered in its circle (#3890)
+
+## [0.88.0] - 2026-11-27
+
+### Changed
+
+- An explainer page (`layout: guide`) with topic tabs now splits each tab into pages: the tab opens on the list of questions and answers, and a question in the menu or a row of the list shows only that question. The left menu no longer shows question numbers, and lists the figure titles under the open question; clicking one scrolls to the figure. Each page ends with links to the previous and next pages, in the order overview, then each topic's list and its questions (#3998)
+- In a pipe diagram, the previous value and the provisional or final word of a value card rewritten with `write` now sit inside the card, under the big value, instead of on the tank number row about 74px below the card. A dashed frame that holds only value cards is now as tall as its cards instead of as tall as a frame with tanks (#3990)
+
+### Fixed
+
+- In a pipe diagram with `layout mesh`, the meter of a `check` on a box that is not a token box stayed at the left edge of the diagram. It now sits on the call tube that enters the checked box, and the formula chip of a mesh check sits on the left of its meter instead of in a card tray away from it (#3990)
+
+## [0.87.0] - 2026-11-26
+
+### Changed
+
+- A guide page (`layout: guide`) with two or more topics no longer shows each question on its own page. It shows the overview and one tab per topic at the top, and a topic tab shows every question of that topic in the order written. A topic tab starts with a list of the question numbers, short names, and one-sentence answers, and the side menu lists only the questions of the open topic. Write `link: #<topic id>` on a box of the overview figure to open that topic's tab from the box; that tab then starts with a still of the overview where only the linked boxes keep their colors. Each tab ends with links to the previous and next topics. A still figure (`data-still`) with `data-focus` keeps the colors of only the boxes whose link is that value and draws the others faint (#3991)
+
+## [0.86.0] - 2026-11-26
+
+### Changed
+
+- In a `mind` diagram, the lines from one idea to its children on the same side no longer leave the idea's edge at separate spots, which made a branch with many leaves look like a row of parallel lines stuck into its box. They now leave the middle of the edge as one short trunk in the idea's color, 35% of the way to the children, and split from the tip of the trunk into curves in each child's color. Lines from the centre to its branches take the same form on each side. The trunk is drawn with the first child on that side, and later children draw only their curve from the tip. `dragon check --layout` reads these lines as gathering into the parent, as it does for tree diagrams, so a branch with six leaves gets no warning (#3960)
+
+## [0.85.0] - 2026-11-26
+
+### Changed
+
+- A guide page (`layout: guide`) with two or more topics no longer stacks every topic on one long page. It opens on a first page with the title, the text before the first topic, the overview, and the topics in order, and shows each question on its own page. A topic without questions, such as the glossary, is one page. The menu and the links at the end of each page to the previous and next pages change the page without reloading, and the address keeps the place, so a link to a question opens its page. A guide page with one topic still stacks every section, and a printed guide page still shows every topic in order (#3983)
+
+## [0.84.0] - 2026-11-26
+
+### Added
+
+- A `<pre class="dragon">` block with `data-step="3"` opens paused on step 3, counting from 1 as the step bar does. The reader can still play it or move between steps. A number larger than the step count pauses on the last step, and a value that is not a whole number from 1 turns the block into an error message (#3831)
+
+### Changed
+
+- Sequence and architecture diagrams now keep the labels of earlier steps in faint gray until the last step, like state and flow diagrams, so a diagram paused on a middle step shows the names of every line before it. The faint labels of all four kinds sit on a patch of the figure background, so a lifeline no longer runs through them. A faint label goes away when a later step puts its own label in the same place (#3831)
+
+### Fixed
+
+- `mountDiagram` with `still: true` alone now stops on the last step and shows every line label, as the README says, instead of playing in a loop. With `pausedAt` it still stops on that step, and with `playOnce` it plays once (#3831)
+- A printed page no longer leaves the title bar of a figure alone at the bottom of a sheet with the figure on the next one, and no longer leaves half a sheet blank after a tall step. The title bar of a figure, the titles of guide topics and sections, the one-sentence answer, and the paragraph right before a figure now stay on the same sheet as what follows them, and each printed step of a figure, with its number, title, and text, fits in half the height of the sheet, so a sheet holds two steps. A step drawn taller than that is scaled down with its proportions kept. A figure with scenes now prints every scene, not only the one shown on screen, with each scene name on the same sheet as its first step (#3975)
+
+## [0.83.0] - 2026-11-26
+
+### Added
+
+- A pipe diagram now draws an undo tag by the box that fails in a `revert <box>: <reason>` step. The tag has a rose border, the same cross circle as a failed check's lamp on the left, and the reason on the right, and it shows only during the failing step, 8px to 24px from the box's edge where the space is free. A `revert <box>` with no reason writes the same word as the undone tank's tag (`Undone`, which `words.pipe.tags.rolled` can replace). The tag is part of the figure, so the reason stays readable when the step caption and the step bar are hidden. When calls fail one after another from the inside out in the same step, only the box where the failure started gets the tag, and that box gets none when it wrote a failing `check` during the call, since the gauge's cross and formula already mark it. Diagrams that write `revert` after `check ... [fail]` look the same as before (#3974)
+
+## [0.82.0] - 2026-11-26
+
+### Changed
+
+- Guide pages (`layout: guide`) now list every topic and question in a menu on the left, instead of topic tabs with a question list at the top of each tab, and stack the topics one after another on one page. Each section is numbered `<topic>-<question>`, such as `2-1`, so the numbers start again in each topic, and the terms file becomes a `Terms` topic at the end without a number. The menu stays on screen and marks the question being read, and on phone widths it folds above the text behind a button. A `###` title can end with `[menu: <short name>]` to show a short name in the menu, and `[menu: ]` with no name stops the export with the line named. A dragon figure before the first `##` becomes an overview at the top of the page, with the text written after the figure shown under it, followed by the topics in order. A printed page hides the menu and starts each topic on a new page (#3961, #3969)
+
+### Fixed
+
+- Buttons of a diagram placed on a page without the bar (`mountDiagram`) no longer take the page's own `button` styles. The step buttons, the zoom buttons of a pipe diagram, the scene buttons, and the close button of a box card used to get the page's shadow, uppercase text, minimum height, margin, and transform, and the step bar grew taller. They now reset every inherited and page style first, so they look the same on any page. Page rules stronger than a plain `button` selector, such as `.site button` or `!important`, still reach them; use the framed diagram on such pages (#3799)
+
+## [0.81.1] - 2026-11-26
+
+### Fixed
+
+- In a mesh pipe diagram, the `delegatecall()` tag of a delegate call (`[call: delegate]`) whose pipe runs sideways above the boxes no longer sits on the middle of its pipe. When the tag was placed, the top edge of the diagram blocked the spots above the pipe and the boxes blocked the spots below it, so the tag fell back onto the pipe, as in a `CounterProxy` that borrows `CounterV2.increment`. When only the top edge blocks a spot beside the pipe, the whole diagram now moves down to make room and the tag sits above the pipe, at least 8px clear of the pipe edge. Diagrams whose tag already found a spot keep their layout (#3962)
+- Printing a page no longer loses most of it. A guide page (`layout: guide`) prints the sections of every tab in written order instead of only the open tab, starts each tab after the first on a new sheet, and puts the tab name at the top. On every page that places a diagram, the player bar and the buttons of the bar above the diagram are left out, a diagram with steps prints the still of every step in order with its step number, title, and `say` text, and `note: pop` box cards are listed below the diagram with their box names instead of opening on top of it. A scenes diagram prints every step of each scene the same way. Blocks in hidden tabs are drawn before printing (#3956)
+- In the follow view, a step whose moving parts do not fit the window now zooms the window out, at most down to the scale where box names are 10.5px, instead of leaving the box its line points to outside the window. This happens on phone widths in state, architecture, mind, and other diagrams. When everything still does not fit at that scale, the window keeps the box that the step's first line points to and its label, then the step badge, and puts a name tag on each line end it cuts. Architecture diagrams now get these tags too. The frame in the overview grows with the zoomed window. Steps that fit, sequence diagrams, and kinds that choose their own window keep the window as before. In the arcade palette the tags have square corners like other small parts (#3871)
+
+## [0.81.0] - 2026-11-26
+
+### Added
+
+- `dragon export --format svg` writes an SVG of any diagram: the still of the last step, with the fonts it draws embedded as `data:` URLs. An export without `--format` still writes mp4, GIF, HTML, and PNG (#3891)
+- Pictures of a judge table put each case name and note on a band above its ✓ and ✕ row instead of a case column, so the table fits in 728px with every text at 10.5px or more. A table still wider splits its rule columns into stacked tables, each with the case bands, and the verdict column in the last one. The PNG, GIF, mp4, and SVG of `dragon export`, and of the export menu and image copy in the playground editor and catalog, use this form. It is drawn only with SVG elements and no `foreignObject`, so tools other than browsers show it too. `renderDiagram(diagram, { picture: true })` draws it, and `@cardenelabs/dragon/capture` takes its root (#3891)
+- The export menu and image copy in the bar of embedded diagrams (pages made by `dragon embed`, the one-line jsDelivr entry, `mountDragon`, `@cardenelabs/dragon/frame`, and `@cardenelabs/dragon/light/frame`) draw a judge table in the band form too, and so does the export of `mountDragon` with `header: false`. Their PNG, GIF, mp4, and SVG fit in 728px. The GIF and mp4 light one rule column per step instead of recording the reader's playback. `capturePng` of `@cardenelabs/dragon/capture` takes `background`, the color painted behind the picture (#3945)
+
+### Fixed
+
+- A cards diagram whose amount cards are all `[total: none]` no longer draws a total band. The band used to show 0 in every column, as if every owner held nothing. A column with no card that adds to its total now shows 0 in the unit of the first card that adds to a total, not in the unit of a `[total: none]` card (#3944)
+- In a pipe diagram, the `delegatecall()` tag of a delegate call (`[call: delegate]`) no longer lands on its pipe over the `ok` chip of the return. Since 0.80.0 the tag avoided the log cards at the spots the layout gives them before drawing moves them, so a tag beside an open pipe fell back onto the pipe; in a Diamond `diamondCut` diagram it covered the `ok` chip by 23px. The tag now avoids log cards only where they stay put, and when the spots beside the pipe are taken it also tries spots 40px to 64px away and past the ends of the pipe before it sits on the pipe. Log cards and call cards moved while drawing keep off the tag, and the tag of the `vault-proxy` sample now sits beside its short pipe (#3949)
+- `dragon check --layout` without `--lang` now draws the diagram text in the language `dragon export` uses: the title and `say` lines for a notation file, the body for a Markdown file, and `<html lang>` for an HTML file. A Japanese diagram used to be measured with the English `Start` label and could get a warning that its export does not have. Messages stay in English (#3943)
+
+## [0.80.1] - 2026-11-25
+
+### Fixed
+
+- `dragon export` of a judge table stopped with `Cannot take screenshot with 0 width` and wrote nothing. The PNG now measures the drawn table and shows every column and verdict, at any `--width`. `--step` lights the columns up to the chosen step. The GIF and mp4 light one rule column per step and the verdict column last (#3923)
+- Exporting a judge table from the export menu of the playground editor or the catalog saved no file for any format. PNG and SVG now show the whole table with no column lit, the SVG wraps the table in a `foreignObject`, and the GIF and mp4 light one column per step. `@cardenelabs/dragon/capture` takes the root element of a judge table as well as an SVG (#3937)
+- Each scene of a diagram with scenes (`[scenes: stack]` and `[scenes: pick]`) is no longer drawn wider than its own width either, so a tall flow with scenes keeps 13px box names on a 728px page. (#3938)
+- A diagram shown whole (`fixed`) is no longer drawn wider than its own width when its frame is wider, and sits in the middle of the frame. A tall flow on a 728px page used to grow until its box names were about 30px, and now keeps the same 13px text as the other kinds. Still figures from `dragon embed` and `data-still` blocks keep their own width the same way, and `chooseView` no longer reports text larger than the box name's own size. (#3934)
+
+## [0.80.0] - 2026-11-25
+
+### Added
+
+- An owner card diagram (`cards`) stacks cards in a column per owner and follows cards being made, deleted, moved and refused, step by step. `item <id> as <name> in <column>, <column>` puts a copy of a card in every column listed, `delete` strikes a card through and keeps it, and `refuse <card or column>: <reason>` shows a refused panel and changes nothing. A column's `[mark: <word>]` and a card's `[mark: <column>]` show a mark in chosen columns, and the band under the columns shows each column's total by unit, with `[total: none]` cards left out and the old amount struck through when a total changes (#3846)
+- Sequence, architecture, state, git, time, tree and flow diagrams can now show a box's `note` on a card instead of under its name, with `[note: pop]` on the first line. Only a box with `note` gets a round i mark at its top right, a long note no longer widens the box, and clicking the box opens a card just below it with the box name and the whole `note`. `example: <example>` on such a box adds a gray example band at the bottom of the card. The card closes when you click outside it or its close icon, or move to another step, and every card is drawn open below its box when the page is printed. `[note: under]` keeps the note under the name, and another value of `note`, or `example` in a diagram without `[note: pop]` or on a box without `note`, is refused with the line named. A Markdown page made by `dragon export` takes `note: pop` in its top lines to make cards the default of every diagram on the page, and a diagram with `[note: under]` keeps its notes under the names. The light entry does not load the code that opens cards up front, and loads it when a diagram with cards is mounted. The types `NoteMode` and `SceneNote` are exported too (#3877)
+- A pipe diagram (`pipe`) can now replace the text under a token box's name with `note`, as in `box usdc as USDC [note: Holding]`. A box without it still shows `balanceOf`, so a diagram of an asset outside the EVM can name the form that holds the asset. A long text widens the box to fit. Only a token box, a box whose name is a unit on a `hold` line, takes `note`: the editor and `dragon check` stop a `note` on a person or contract box with an error, and the JSON check refuses its `sub` the same way (#3803)
+- On a page made by `dragon embed`, the Export menu on a `data-header` block's bar now lists the same seven formats as the one-line jsDelivr page, PNG, SVG, HTML, GIF, MP4, notation and JSON, and saves each of them with the network off. The bundled script now carries the GIF and MP4 encoders, and the saved HTML embeds the page's own bundled script as its player, so it opens offline and draws in the device's fonts like the page. The bundled script grows by about 266KB (about 78KB gzipped), because it leaves out the Tabler icon table and keeps only the icons the page uses (#3792)
+- A page that loads only the light entry can put a diagram with the bar from the new entry `@cardenelabs/dragon/light/frame`. It exports the same names as `@cardenelabs/dragon/frame` and reads and draws with the light entry, so the default entry stays off the page; it mounts after `loadFor`, and notation of a kind not loaded yet is refused with the kind named. A page with the one-line jsDelivr entry can set the order of the bar buttons and the bar look in a bar settings block, `<script type="application/json" id="dragon-header">`, with the same keys as the SDK's `mountDragon` (`buttons` and `look`), and a block it cannot read turns the `data-header` blocks into the error text. `dragon export` writes that block from `header-buttons` and `header-<color field>` lines at the top of the md, and stops with the line named for an unknown button or a color with `;` or `<` (#3789)
+- A chart draws a line chart with `[shape: line]`, showing how amounts change over time with the same `item` and `set` lines. Each item is one line in its own color with its name in the legend at the top, each step is one point on the time axis labeled with the step title, and the value axis runs from 0 up to the largest value rounded up to a step of 1, 2, 2.5 or 5 times a power of 10. Going to the next step draws each line from the previous point to the new one and shows the step's value beside the point, and a still figure draws every line in full with the chart title at the top. `dragon check` names a line chart with a single step, an item that never gets a value, and `set none` with their line and column, and the JSON check names the same fields. The examples `bakery-sales` compare a bakery's daily sales at the counter and online over a week (#3802)
+- A still figure paints its background, line outlines, and label plates with `--dragon-figure-background` when the page sets it, so the figure matches the page's card on light and dark pages. A donut writes a middle name that does not fit inside the ring on two lines and makes it smaller only when two lines still do not fit, and a still step band (`cycle` with `[shape: band]`) leaves out the room for step numbers and writes each step name inside its chevron. The dragon skill's `chart` and `layout` references give the lengths that fit, and the skill raises the versions of its `embed`, `chart`, and `layout` contents (#3809)
+- The dragon skill declares its references in `musubi.json`, so other skills can follow the notation, the ways to place a diagram, the layout fixes, the block guide, the setup, and each kind's guide through musubi, by content names that its `SKILL.md` lists. The skill's table of destinations also names `data-still` for a report or explainer page (#3807)
+- A block with `data-still` is replaced by a still figure: an SVG of the last step with no player, no step numbers, chart titles in place of step titles, a sans-serif fallback, the `clear` palette by default, and colors that follow the page's `data-theme` and the device's dark scheme. `renderDiagram` returns the same SVG with `figure: true`, and `dragon embed` draws still blocks as SVGs and adds no bundled script when no moving block is left (#3801)
+- A judge table (`judge`) is a new diagram kind that checks cases against rules. Write `judge <title>`, then `rule <id> as <name> [value: <value>]` for each column and `case <name> [note: <note>]` for each row, and `fail <rule>: <failed value>` under a case for each rule it fails. Only those cells get ✕ with the failed value, the other cells get ✓, and dragon does not compare values. The table is an HTML table, so its text never shrinks, and a wide table scrolls sideways with the case column kept on the left. Playing checks one rule column per step and shows the verdicts at the last step, `block` with the failed rule numbers and names or `pass`. `[pass: <word>, block: <word>]` on the first line replaces the verdict words, and `[stop]` on a `fail` line leaves the later columns of that case as "—". Printing fills every cell and verdict. A `fail` for an undeclared rule, the same rule failed twice in one case, a `fail` before the first `case`, and a table without rules or cases are refused with the line named. The JSON keeps the rules and cases in the root `judge` field. The playground gains a judge table page with four examples: transfers, an airdrop, sign-ups and refunds (#3879)
+- A Markdown page made by `dragon export` can now be a guide page with `layout: guide` in its top lines. Each `##` becomes a topic tab, each `###` a numbered section stacked in that tab, and the top of each tab lists the questions it answers, made from the `###` titles. Clicking a question scrolls to its section. A quote right after a `###` title is shown as the answer under the title, and a `<details>` block with `<summary>` becomes a check question whose answer opens and hides on a click. Terms go in a Markdown file of their own, with a `###` heading per term, a meaning, and a quote as the example. A `![Terms](glossary.md)` line before the first `##` loads it as a `Terms` tab, and a link such as `[order](glossary.md#order)` becomes an underline that opens a card with the term, the meaning, and the example. A term written twice, or a link to a term the file does not have, stops the export with the line named. Printing draws every term card, box card, and check answer open. The layouts `entry`, `sidebar`, and `tabs` do not change, and raw HTML other than `<details>` and `<summary>` is still shown as text (#3876)
+- A flow or a lineup diagram can now show an amount with a limit as a bar, with `gauge <id> as <name> [on: <box>, limit: <limit>, unit: <unit>]` before the first step. A step moves the bar with `set <gauge>: <total>`, and a step without it keeps the value. A gauge sits right under its `on` box, or in the band at the top without `on`, and gauges stack in the order declared. A step that changes the value shows a `+40` or `−20` tag. Over the limit, a dotted line marks the limit, the part over it is red, and an over the limit tag shows under the gauge. `[over: <text>]` changes the tag. A gauge without `limit` shows only the value and the unit. Other diagram kinds and a lineup with `[shape: layers]` or `[shape: stairs]` refuse `gauge` (#3880)
+- Flow (`flow`) and lineup (`lineup`) diagrams can hold up to three scenes. Write the boxes and the steps shared by all scenes once, write each scene's own steps from the point where they split between `scene <name>` and `end`, and `stop <reason>` in a step stops that scene there and shows the reason. `[scenes: stack]` on the first line (the default) lines the scenes up top to bottom with each box at the same horizontal place, plays all scenes together, draws shared steps' lines in gray and a scene's own steps in its color, and marks where they split with a vertical dashed line. `[scenes: pick]` shows a button per scene name; pressing one goes back to that scene's first step and moves only that scene. When printed, both show every scene at its last step, stacked, and a `[note: pop]` card opens just below the box clicked in that scene. A fourth `scene`, a `scenes` value other than `stack` and `pick`, `scene` in another kind of diagram, `stop` outside a scene, and a `scene` not closed with `end` are refused with the line named. The JSON model holds the show and the scenes in a root `scenes` field, and the result of `renderDiagram` holds each scene's drawing in `scenes`. The types `DiagramScene`, `DiagramScenes`, `SceneShow`, `SceneMark` and `RenderedScene` are exported too. Drawing scenes and their player load later with the flow and lineup parts, so the first load does not grow (#3878)
+- Diagrams and pages can now be written in HTML from the start. Each notation line becomes one element and a diagram is wrapped in `<dg-<kind>>`. Element and attribute names come from the JSON field names, and a field with capitals becomes a lowercase attribute joined by `-`, such as `label-side`. The `dragon convert` command and the functions `notationToHtml`, `htmlToNotation`, `htmlToDiagram`, `diagramToHtml`, `markdownToHtml` and `htmlToMarkdown` convert between the notation and HTML. A Markdown page becomes `<dragon-page>` with its top lines as attributes, `##` and `###` become `<section>` with headings, and guide pages (`layout: guide`) convert too. The one-line script entry also draws HTML-form diagrams, reading them from a later chunk so a page with only notation blocks loads no more than before. `dragon check` and `dragon check --layout` read HTML files and name the HTML line and element in errors. `class`, `style` and `data-` attributes on a diagram element are left to the page and not read into the diagram (#3908)
+- The dragon skill now plans the figures before it writes any. It splits the topic into the questions a reader asks, picks 2 to 4 figures for each question from a table of question types (how it works, pass or block, difference, one case step by step, amount) with the kinds and parts that answer them, and writes the figures one at a time. A new cheatsheet holds the smallest form of every kind and of note cards, scenes, judge tables and gauges on one page, and the table of kinds moves there from `SKILL.md`. The skill builds one HTML page from a guide page (`layout: guide`) with `dragon export`, takes screenshots of each figure and of the page 728px and 390px wide and fixes what they show before handing them over, and keeps two worked example pages that pass `dragon check --layout` with nothing printed. The skill adds the contents `cheatsheet`, `plan`, `page`, `example-library-loans` and `example-support-desk`, and raises the version of `notation` (#3909)
+
+### Changed
+
+- Every part of the English notation guide now keeps sentences to 30 words or fewer, not only the diagram kinds part. The long sentences in the line forms and errors parts are split without changing the notation, the headings, the tables, or the examples (#3889)
+- The Japanese READMEs now show pictures drawn from the Japanese examples, so the boxes, the step titles, and the player bar read in Japanese. `pnpm readme:images` draws the English pictures under `docs/readme` and the Japanese ones under `docs/readme/ja`, and `--lang ja` or `--lang en` redraws one language only. The badges are shared by both languages (#3887)
+- The diagram kinds part of the English notation guide (`packages/dragon/examples/quick-start.en.md`) now keeps every sentence to 30 words or fewer, as the English READMEs do. Long sentences are split without changing the notation, the headings, or the examples, and a check counts the sentences the same way for the guide and the READMEs (#3884)
+- The READMEs now open with a picture of a diagram in light and dark themes, badges for the npm version, the license, and the catalog, and a table that compares dragon with mermaid. A gallery shows every kind of diagram as a picture and links to its section of the notation guide. The notation for each kind moved from the READMEs to a new Diagram kinds section of the notation guide (`packages/dragon/examples/quick-start.en.md`), and the English READMEs were rewritten in plainer English. `pnpm readme:images` redraws the pictures and badges from the examples (#3881).
+- `dragon export` no longer follows a pipe diagram (`pipe`) when given `--width`; it writes the whole diagram in the fixed view. The player has always shown pipe diagrams fixed, but the export alone made a following video at widths such as 760, which cut box names and balances at the window edge and left the overview empty. The rule now lives in one place, `chooseView`, and both the player and the export read it. A pipe video exported with a width shows the whole diagram (#3852)
+
+### Fixed
+
+- The playback bar under a diagram drew its restart, previous, play and next buttons, and the zoom buttons of a pipe diagram, with 14px characters (`↺`, `‹`, `›`, `❚❚`, `−`, `+`) that sat below the middle of each button, and on a wide bar the buttons lined up with the top of the step caption instead of its middle. The buttons now draw 18px icons made of CSS shapes, without an `svg` outside the figure, in the middle of each button, and on a wide bar the button row is centered on the step number, title and text. The progress is a 6px bar per step: finished steps are filled with the accent color, the current step fills from the left as it plays, and later steps stay in the line color (#3752)
+- In a diagram written in English, every value in the strip under the diagram was drawn in the monospace font, so a prose value such as `refunded` looked the same as a hash such as `8b04f71`. A value without Japanese now picks its font by the line label rule (#3850): a value made of words uses the same font as Japanese values, and a value with a code sign, one that starts with a digit, a word mixing lowercase letters and digits such as a hash, a value cut short with `…`, a version starting with `v` such as `v2.4.0`, and a path such as `m/44'/60'` stay monospace. Wrapping the whole value in backticks draws it in the monospace font without the backticks, and a field's width and the place of its tag are measured in the chosen font. The examples wrap the branch names `main` and `feature`, the commit names of the squash diagram, and the path root `m` in backticks (#3856)
+- A pipe diagram without token boxes drawn with `layout top`, `layout ledger`, or `layout bottom` no longer leaves an empty band above the people where the token boxes and their card wallets would go. In the catalog's ETH transfer diagram, the space from the top edge to the call card was 330px with `top`, 220px with `ledger`, and 90px with `bottom`. Without token boxes nothing is kept above the people, the call card sits above the contract it calls, and the space from the top edge to the card is 20px, the same as with `mesh` and `bus`. A diagram without token boxes drawn with `layout auto` picks `bottom` and gets the same fix. Diagrams with token boxes keep their placement (#3860)
+- The catalog no longer loads the table of part examples, which only the catalog pages use to find the examples of a part, in the script it loads first. The first screen checks a part address against the block list it already has, and the part page reads the part from the catalog chunk it loads later. The script and CSS it loads first shrink from 186.2KB to 183.3KB after gzip and fit the 186KB budget again (#3868)
+- The guide page's embed section now shows the fifth code of the README's embed section, which reads the id of a pressed box with `closest('[data-node]')`, with the same text, so the page and the README show the same five codes again (#3868)
+- In a diagram written in English, every line label was drawn in the monospace font, so a prose label such as `Approve` looked the same as a code label such as `transfer(Bob, 100)`. A label without Japanese is now drawn in the monospace font only when it has a code sign (`()`, `_`, `/`, `0x`, or a capital inside a word) or starts with a digit; other labels use the same font as Japanese labels. Wrapping the whole label in backticks draws a command with no sign in the monospace font, without the backticks. Label widths are measured in the font they are drawn in. `strip` values keep the monospace font, and the examples now wrap the `git rebase main` and `git switch main` labels in backticks (#3850)
+- In a pipe diagram with the mesh layout, a pipe from a tank that has the same owner's tanks on both sides no longer starts on the rounded bottom corner and looks detached from the tank. The gap next to the tank widens from 16px to 48px only where a pipe passes, and the pipe leaves from the flat side. Only when other pipes already use both sides of the tank does the pipe leave from the end of the flat bottom (26px from the center), and the balance, change, and state text it would cross moves sideways. In the ledger, bus, top, and bottom layouts, a pipe between two ETH tanks also leaves the bottom 26px from the center (#3781)
+- On a page that does not load the bundled fonts, diagram text and the bar's title and text no longer fall back to the browser's default font, which is a serif (Mincho) font for Japanese. The font variables `--sans` and `--mono` now name the bundled fonts first and end with the device's gothic fonts and `sans-serif`, and with monospace fonts and `monospace`. Every diagram, the bar, the still figure, and the HTML page read this one list. With Noto Sans JP loaded, diagrams draw in the same fonts as before. Layout still measures text with the bundled fonts, so text in a fallback font can be a few pixels wider (#3847)
+- In a pipe diagram, the tag on a `delegatecall` pipe is no longer hidden behind a box and a log card. On the last step of the `vault-proxy` example, the top of the tag sat under the VaultProxy box and its right end under a log card, so only `delegateca` could be read. When there is no spot beside the pipe clear of boxes, tanks, gauges, log cards and dotted lines, the tag now sits on its own pipe and is drawn above the lit pipes of every step, and log cards and call cards keep clear of it. `dragon check --layout` also reports, as the break kind `chip-over-part`, a call tag, a log card or a call card that overlaps a box, a tank, a gauge, the valve of a token box, the tag of a returned value or another such tag (#3854)
+- In a narrow frame, the overview of a following donut chart (`chart` with `[shape: donut]`) no longer shows only the frame of the part you are looking at. The overview draws the ring segments of the items that have a value at the last step in their colors, and each legend row as a card in its item's color. A new check lays out the examples of every diagram kind at five widths and requires at least one overview part for every example that can follow, so a newly added kind cannot land with an empty overview (#3852)
+- At phone width (390), the overview of a following `sankey`, `venn`, `er`, `chart` or `cycle` diagram no longer shows only the frame of the part you are looking at with nothing else in it, which left you unable to tell where in the whole diagram you were. The overview now draws the diagram in small: the curved bands and bars of a `sankey`, the circles and names of a `venn` with overlaps blended as in the diagram, the tables, header rows and relation lines of an `er`, the plot area, lines and points of a line `chart`, and the chevrons and return line of a band `cycle`. The step-by-step bars, treemap, dots, funnel and clock shapes draw their own parts too, and an `er` diagram that follows at width 760 gets the same overview. Circles and curves are drawn as smooth circles and paths, and the overview of the other kinds, such as `mind`, is unchanged (#3849)
+- At phone width (390), a following `mind`, `sankey` or `state` diagram no longer cuts the box at the far end of a line drawn in the step (the parent of the added idea in `mind`, the source of the added band in `sankey`, both states of the line in `state`) at the window edge, which left you unable to read where the added parts come from. The window moves toward that box while keeping the added parts in view, and a box that is still cut gets a tag with its full name inside the window frame. The tag covers the visible part of the box with the same shadow so no edge of the cut box shows outside it, is drawn under the step badges, and shows only while its step is held. Steps whose line-end boxes already fit, and windows at width 760, stay as they were (#3836)
+
+- At phone width (390 or less), the amount chips of the step-by-step bars of a sankey diagram (`[shape: rows]`) no longer overlap each other, and the score chips on the axes of a scored two-axis matrix (`[shape: scatter]`) no longer overlap the names of the points. When two amount chips of one step would overlap, the later chip stops one chip higher and the gap above that row grows by one chip. When a score chip would touch the name of a point shown at that step, the chip moves to the left of the vertical axis or below the horizontal one for that step. Chips and names keep their size, and diagrams that did not overlap at the default width are drawn as before. The record of breaks in the examples is empty again (#3791)
+- `dragon check --layout` and `checkLayoutText` also report two texts seen at the same step that are drawn on top of each other, as the break kind `texts-overlap` on the `step` line. The message is the one `dragon export` prints for the same overlap, and a line that runs across a text is still reported once, as `line-crosses-text`. The layout check of the examples and the script that rewrites its record read one list of examples, which now also holds the `.dragon` files in folders under `examples`, the diagrams in the md files, and the `.dragon` examples of the docs page, and the `.json` diagrams of the docs page are drawn from the diagram and checked for no breaks. The two overlaps found (step 4 of `day-hours` and step 3 of the scatter diagram in `quick-start.md`, both at width 390) stay in the record until a later issue (#3791) fixes them. The `layout` reference of the dragon skill explains `texts-overlap` and how to fix it, and the skill raises the version of its `layout` content (#3790)
+- On pages with the one-line jsDelivr entry and pages made by `dragon embed`, a `data-header` block loads the bar together with the parts its notation uses and draws the diagram once inside the bar, instead of drawing a plain diagram, removing it, and drawing it again, so the text below no longer moves when the bar appears. The SDK's `mountDragon` and `mountFramedDiagram` write notation errors in the bar's language, so they are in Japanese on a `<html lang="ja">` page (#3789)
+- A still figure writes the shape of its last step as plain values instead of keyframes stopped at that moment, so a donut keeps one arc per item and bars keep their lengths on a page that turns animations off, such as one with `* { animation: none !important; }` for reduced motion. Moving diagrams keep their keyframes. A line chart puts each value above, below, right of, or left of its point, in that order, where it crosses no line, point, or other value and stays between the legend and the zero line, and a still line chart shows the value of every step (#3812)
+- The catalog loads the release notes page and the page shown for unknown addresses after its first screen, like the guide and catalog pages, instead of in the script it loads first. The script and CSS it loads first shrink from 186.2KB to 185.4KB after gzip and fit the 186KB budget again. The two pages look the same and are read in the background once the first screen is drawn (#3832)
+
+## [0.79.7] - 2026-11-24
+
+### Added
+
+- **Every drawn box and group carries its notation id in `data-node`** (#3795)
+
+  `box api as API server` draws an element with `data-node="api"`, and `group src as Sender` draws one with `data-node="src"`. A page that places a diagram can read the id of the pressed box with `closest('[data-node]')`, so two boxes with the same name are no longer mixed up. Lines and labels carry no id. The shared boxes, groups, sequence heads, pipe parties and token boxes, lineup lanes, and matrix areas carry it, and the embed docs and the README show how to read it.
+
+## [0.79.6] - 2026-11-23
+
+### Fixed
+
+- **A following sequence diagram whose height fits the window no longer shows the row of head boxes twice** (#3834)
+
+  When the window shows the whole height of the diagram, it pins no head row, shows the head boxes of the diagram with their icons, and follows only sideways. When a diagram pins the head row and the part from the bottom of the head boxes to the bottom of the diagram is lower than the room under the head row, the window shrinks to that height so the edges of the head boxes do not show under the head row. A sequence diagram with a chosen look (`[shape: pipe]`) and a diagram well taller than the window look the same as before.
+
+## [0.79.5] - 2026-11-21
+
+### Fixed
+
+- **Mesh pipe diagrams keep the boxes and the people in the same place when only the caller, the arguments or the ticket's holder changes** (#3826)
+
+  0.79.4 decided the gap under the boxes by whether a ticket was tied to a person, which depends on the call being drawn, so switching the call of a catalog figure moved the boxes and the people by 34px. The gap under the boxes is now decided by the turns of every path from a person to a box, as in 0.79.2, so every mesh figure keeps the 72px gap and the same figure stays still across calls.
+
+## [0.79.4] - 2026-11-21
+
+### Fixed
+
+- **Mesh pipe diagrams keep room for an allowance ticket above the person it belongs to, and tie the ticket to that person again** (#3819)
+
+  0.79.3 pulled the boxes closer to the people row when no pipe turns under them, which left less room than a ticket's height, so in figures such as an ERC-20 `approve` or `transferFrom` the ticket slid away and lost its line to the person. A mesh figure with a ticket tied to a person now keeps the 0.79.2 gap of 72px under the boxes, while figures without such a ticket stay as close as in 0.79.3. A ticket is also placed where it overlaps the person sideways and can be tied with a short line before any spot that cannot, so the ticket in the multicall figure is now tied to Bob as well.
+
+## [0.79.3] - 2026-11-21
+
+### Fixed
+
+- **Mesh pipe diagrams bring a call pipe into the middle of a token box's side with as few bends as possible** (#3813)
+
+  When the caller's circle sits outside the width of the box, the call pipe rises to the box's vertical middle and turns once into the middle of the nearer side, instead of entering near the bottom corner. A caller right under the box still goes straight up into its bottom edge. Pipes entering the same side are spaced evenly around the middle, and the farther caller enters higher so the pipes do not cross. A box with no pipe turning under it sits 34px closer to the people row. When a pipe through the middle would leave no room for the card holder left of the boxes and the top right is also taken, the pipe drops just below the card holder. The holder on the left also tries the top of the box row when its own box is lower, so it no longer slides down onto a tank's balance text.
+
+## [0.79.2] - 2026-11-20
+
+### Changed
+
+- **Pipe diagrams round the corners of their pipes, draw value pipes as an outlined tube, put tank names above the glass, and make the liquid wave** (#3783)
+
+  Value pipes, call pipes and flow lines now bend through the same shared line path as the other diagrams, with the shared 12px radius; the arcade palette keeps square bends. A value pipe is a 14px ink stroke with an 11px bore, leaving a 1.5px rim on each side. A tank name sits outside, above the glass, with 8px between the bottom of its text box and the top of the glass. When the name shares the row with the input and output tags, the name goes to the left edge and the tags to the right edge. The top of the liquid is cut into a wave that drifts sideways, and stays still when reduced motion is requested.
+
+## [0.79.1] - 2026-11-20
+
+### Fixed
+
+- **In the mesh layout of a pipe diagram, a pipe between two tanks that are not next to each other leaves from the side of the tank** (#3775)
+
+  The pipe used to leave from the bottom of the tank, 9px in from the corner, to keep clear of the balance text under the tank. That point sat on the rounded corner, so the end of the pipe looked detached from the tank. The pipe now leaves from a side of the tank and goes down outside it. When the people between the two tanks hold no tank and no plate, the two sides are joined by one straight pipe, as two tanks next to each other already are. A tank with no free side still sends the pipe from its bottom.
+
+## [0.79.0] - 2026-11-20
+
+### Added
+
+- **The player takes `canvas` and `fitNarrow` for pipe diagrams** (#3761)
+
+  With `canvas: true`, a frame 600px wide or wider puts a pipe diagram in a canvas window: the frame does not scroll, a drag moves the figure in any direction, the wheel zooms around the pointer, and choosing a step moves the figure so the current step comes into the window. The page sets the height of the window. A narrower frame scrolls as before. With `fitNarrow: true` next to `fitWide`, a figure narrower than a frame 600px wide or wider starts widened to the frame, up to its natural size.
+
+- **`PipeCallTag`, `PipeEnclosure`, `PipeScore` and `PipeTicket` are exported as types** (#3761)
+
+### Changed
+
+- **Pipe diagrams are placed and drawn the way the patch Tracelyth applied to 0.68.1 placed and drew them** (#3761)
+
+  Tracelyth used dragon with a patch that held the fixes of 38 of its issues. The fixes are now in dragon, so Tracelyth can use dragon without the patch. With `layout top` and `layout bottom`, a value pipe leaves and enters a tank through a port on the left or right edge of the tank, drops into the gap next to the nearest tank before it runs under the row, and the bends of nearby lines take separate heights so that no two lines share a run. Value pipes no longer carry chevrons. A written value counts from the old value to the new value with the old value struck through, and a move counts the amounts of both tanks. A return chip that does not fit on its call pipe widens the gap between the two parties, or between their rows for a vertical pipe, and the diagram is placed once more. The zoom buttons draw line icons instead of characters. In the player, a vertical wheel over the figure zooms around the pointer with or without Ctrl or Command and does not scroll the page, and a wheel turned more sideways than vertically scrolls the figure sideways.
+
+## [0.78.0] - 2026-11-19
+
+### Added
+
+- **`dragon export notes.md` writes one HTML page from a Markdown file, with the headings split into pages and tabs** (#3755)
+
+  `#` is the page title, the text before the first `##` is the entry, `##` is a group, `###` is an item with its own page, `####` is a tab in the entry and in an item page, and `#####` is a tab inside a tab. The default layout (`layout: entry`) shows the entry with one card per item, grouped by `##`, and a card moves to the item's page without reloading; the item page leads back to the entry and to the items before and after it. `layout: sidebar` keeps a table of contents on the left, and `layout: tabs` puts the groups in tabs on top and the items of a group in tabs below them. The address of the page keeps the item and the tab that are open, so reloading opens them again. A box in a diagram moves to an item when its link names the item's place, such as `[link: #take-the-order]`, made from the heading text the way GitHub makes heading anchors. A line that holds only `![name](path)` puts a `.md` file in the page as Markdown, a `.dragon` file as a diagram and any other text file as a named code block, and reads only files in the folder of the Markdown file and below. Raw HTML is shown as text. The words the page adds follow the language of the text, and `--lang` picks them. A notation error, a link to a missing place, an include outside the folder, an unknown `layout` or a `###` before the first `##` stops the export with the file and line, and the export refuses the diagram options such as `--fps`. The same work is `exportPage` from `@cardenelabs/dragon/node`, and the worked example is in `packages/dragon/examples/page/`.
+
+- **A box link and a step source can name a place on the same page that starts with `#`** (#3755)
+
+  `[link: #order]` is accepted in the notation and in the source JSON, next to paths that start with `/` and URLs that start with `http://` or `https://`. Other forms such as `javascript:` are still refused.
+
+### Changed
+
+- **A pipe diagram in an HTML file from `dragon export`, in a page from `dragon embed` and in the gallery is drawn the first time without searching for its line paths** (#3748)
+
+  The first time a new process drew a pipe diagram, it placed the parts and searched for the paths of the lines, which held up the main thread. `dragon export` for HTML, `dragon embed` and the gallery build now place each pipe diagram while they write the page, store the layout of the first view and of each view with one folded box opened, and pass the stored layouts to the drawing, which `renderDiagram` takes as `layouts`. A stored layout carries a key made from the diagram, the language, the words and a fingerprint of every file in `packages/dragon/src`; a layout whose key does not match is not used, and the diagram is placed on the spot as before. In 464 drawings of the 58 pipe examples with eight forms of the `layout` line, the layout and the SVG drawn from the stored layouts match those placed on the spot.
+
+### Fixed
+
+- **A diagram block hidden when the page loads is drawn when it is shown, and a diagram hidden and shown again keeps its motion in step with the player** (#3755)
+
+  The script line drew every block when the page loaded, so a block inside a tab hidden with `display: none` was drawn into a frame with no width and stayed empty when the tab opened. A block that has no width then is now drawn when it first gets a width. A drawn diagram that was hidden and shown again restarted its motion from the beginning while the player's clock kept running, so the picture showed an earlier step than the step number; the player now places the picture at the clock's time when the frame gets its width back.
+
+- **Step numbers stay hidden inside an ancestor hidden with `visibility: hidden`** (#3755)
+
+  The step number marks set `visibility: visible` while they moved, which showed them through a tab hidden with `visibility: hidden`. They now take their visibility from the ancestor while they are shown, so a visible diagram shows them as before.
+
+## [0.77.1] - 2026-11-18
+
+### Changed
+
+- **A pipe diagram with an opened box finds the places of its call cards faster** (#3737)
+
+  Looking for free places for the call cards took most of the time to draw a pipe diagram with an opened box. The search now keeps, for each column of candidate places, only the parts that overlap it sideways, checks overlaps before the distance to the lines, and measures the distance only to the line points near the card. The formulas and the order of the sums are unchanged, so every card stays where it was. In 588 drawings of the pipe examples (the seven `layout` choices, the sets of opened boxes, the widths, and with and without a still frame), the card places, the SVG and the whole layout match those drawn before the change. Drawing `aggregator` with box 2 opened takes 0.33 seconds of CPU time once warmed up instead of 0.89 seconds, and 1.18 seconds instead of 1.87 seconds the first time in a new process.
+
+### Fixed
+
+- **A diagram with the bar draws its text without an outline, and its player bar keeps clear of the frame's edges** (#3744)
+
+  In a diagram placed with the bar by a script line with `data-header`, `mountDragon` or `<dragon-diagram>`, the rule that draws the bar's button icons with 1.6px lines also matched the diagram's SVG, so the diagram's text and background took a 1.6px outline in the text color. The text looked bold and smeared, and a dark line showed between the diagram and the player bar. The rule now applies only to the icons in the bar's header, which keep their 1.6px lines, and the diagram draws the same lines as without the bar. Like a shared HTML file, a diagram with the bar now leaves 16px on the left and right of the player bar and the call results and 12px under the player, so the step number, the next button and the progress marks no longer touch the frame's edges or get cut by its rounded corners. A diagram without the bar still leaves that room to the page.
+
+## [0.77.0] - 2026-11-17
+
+### Added
+
+- **A `route` line in pipe diagrams that passes the call paths the placement keeps open, and a placement that keeps cards and lines apart and leaves no empty band for any number of people and boxes** (#3721)
+
+  `route bob -> usdc`, one pair per line after the `layout` line, makes `layout top` and `layout bottom` keep that call path open, so dropping steps moves no person, box or tank. A diagram without route lines keeps open only the calls from people that appear in its steps. The source keeps the pairs in the `routes` field. Each line gets its own track so no two lines overlap, lines cross at right angles, and value pipes enter tanks from the top. Log cards sit in a band above the call lines in the order they were emitted, tied to the emitting box with a dotted line, and the band takes two rows when the cards do not fit in one. Value pipes carry a chevron every 44px, the old value of a value plate is no longer struck through and sits just under the plate with the word `Was` and its status, and the In and Out tags of a swap sit above the owner's dashed frame. A contract that stores values is drawn as a cabinet even when no step calls it, and a token table whose value changed is not drawn faint. The dark theme draws faint parts stronger than the light theme. The player's `fitWide` starts at the size where names read at 10.5px only when fitting the whole figure would make them smaller. The notation check also reports overlapping boxes and tanks (`parts-overlap`), value pipes over text (`line-over-text`) and empty bands of 200px or more (`empty-band`).
+
+- **A pipe look for sequence diagrams (`[shape: pipe]`) and the operation number of a line (`[op: <number>]`), taken from the fixes Tracelyth applied** (#3720)
+
+  `[shape: pipe]` on the first line of a sequence diagram draws it with the parts of the pipe diagram: each lifeline is a pipe, each box sits on top of its pipe, `hold <owner>: <amount> <token>` lines before the first step put the balances under the boxes, and each step draws a band for the current step and arrows for the money it moves. A sequence diagram without the attribute keeps the current look and refuses `hold`. With `@cardenelabs/dragon/light`, `loadFor` or `loadLook("pipe")` loads this look as a separate chunk, so the gallery's first load does not grow. A line of a sequence diagram takes `[op: <number>]` in either look, and the drawn line carries the step and the number in `data-op`. `op` on a line of another kind of diagram is refused with its line and column. Tracelyth's `[carry: none, op: <number>]` reads as it is.
+
+- **A `layout` line in pipe diagrams that chooses how to place the token boxes and tanks** (#3720)
+
+  `layout top` and `layout bottom` put the token boxes above or below the row of people, `layout ledger`, `layout mesh` and `layout bus` set the tanks in one row per token, and `layout auto` tries `top` and `bottom` and the box orders (up to 4 token boxes) and picks the one with the fewest crossing lines. The places come only from the `box` and `hold` lines, so changing who calls or the arguments moves no box or tank, and people and boxes outside the calls are drawn faint. A token box lists each holder's balance on a row marked with the holder's initial, and a row whose value changed shows the old value, an arrow and the new value. A write that is not a transfer, such as an approval, is drawn as a line between the two parties with a tag that keeps clear of the check needle, the call cards and the wallets.
+
+- **Player options to start before step 1 and to start the whole figure and zoom out further** (#3720)
+
+  `pausedAtStart` and `rewind()` stop at the values before step 1 changes them. `fitWide` starts a figure wider than its frame with the whole figure in view, `minZoom` lets the reader zoom out below the starting size, and `startZoom` and `onZoom` pass the zoom in and out. Once the reader drags or zooms the figure, moving to the next step no longer moves the frame to the parties, and choosing a step moves it again.
+
+- **Pipe diagrams can mint, burn, and move NFT and ERC-1155 token IDs** (#3722)
+
+  `mint usdc: 100 -> alice` fills only the receiver's tank, and `burn usdc: 100 alice` drains only the holder's tank, so a diagram no longer needs a zero address party with a balance. In the JSON source they are a `move` without `from` or without `to`. For NFTs and ERC-1155, the token ID follows `#` and the count goes before it (`move art: #1 alice -> bob`, `move items: 2 #1 alice -> bob`, `mint art: #3 -> alice`, `burn art: #3 alice`); without a count it is one. Balances with an ID are written the same way (`hold alice: #1 ART`, `hold alice: 5 #1 ITEMS`), each ID gets its own tank such as `ART #1`, and a move draws the line from the holder to the receiver. A `#` with no ID after it is refused when read. Value names that start with `#` are written back in `"`. Moving an amount with `move usdc: 100 alice -> bob` reads and draws as before.
+
+### Changed
+
+- **Pipe diagrams place valves at the middle of their straight runs and let calls leave from the bottom of a contract** (#3720)
+
+  A valve is looked for from the middle of the straight run it sits on outward. A call may leave a contract from the bottom edge, and the gap between two stacked parties widens by the width of a return tag when the tag has no free place on the call pipe between them. A phone-wide frame draws the same arrangement as a wide one, and the player moves to the current step. A shared HTML file draws a diagram with holdings without stopping.
+
+### Fixed
+
+- **A box's slot frame fits the carriers it holds at the moment, even when a wider carrier passes the same box in another step** (#3723)
+
+  The frame around a box's slot (`rect.dg-slot`) wraps the carriers sitting in the box during each span, with the slot padding on both sides. A box that holds only a thin letter in one step and a long-labelled tag in another shows the narrow frame while it holds the letter, instead of the tag's width in every step. The box width and the place of the slot still follow the widest carrier, so the box does not jump between steps. A box that only one kind of carrier passes draws its frame at the same place and size as before.
+
+## [0.76.0] - 2026-11-15
+
+### Changed
+
+- **The dragon mark is the scale icon alone, and the catalog cards have the same bar as an embedded diagram** (#3713)
+
+  The mark left of the title in a diagram's bar draws the scale icon only and no longer has the `dragon` text; its accessible name stays. The gallery header mark and the favicon draw the same scale. On a catalog kind page, the example card replaces its title, the Diagram and Code tabs and the Enlarge button with the bar: the first row has the mark, the title and the Code, Editor, Copy, Export and expand buttons, and the second row has the palette picker and the zoom controls. Copy offers the notation, an image and the editor URL, Export offers PNG, SVG, GIF, MP4 and HTML, and expand opens the same enlarged view as before. At narrow widths the bar keeps the mark and the title on one row.
+
+## [0.75.0] - 2026-11-15
+
+### Added
+
+- **`embedUrl` for the gallery's embed page, and how to embed a diagram in the README, the docs page, a sample page and the plugin** (#3701)
+
+  `embedUrl(source, { base, lang })` from `@cardenelabs/dragon` returns the URL of the gallery page `/embed` with the notation compressed after `#z=` (or after `#n=` where the browser cannot compress), so a page that cannot run the package can open the diagram with its bar in an iframe. The README (English and Japanese) has a section on embedding a diagram in other tools: one script line with `data-header`, the SDK function `mountDragon`, the Web Component `<dragon-diagram>` and an iframe from `embedUrl`, with the `look`, `buttons`, `header`, `lang` and `nonce` settings and the four events. The gallery's docs page has the same section with the same code and a copy button on each code block, and its link opens a new sample page `/embedding` that places one diagram in all four ways side by side. The one-line script sample there loads the built script entry copied into the gallery. The plugin's skill points tools that want the bar to a new reference, `references/embed.md`.
+
+- **A Web Component `<dragon-diagram>` and an embed page in the gallery that other pages open in an iframe** (#3700)
+
+  `defineDragonElement()` from `@cardenelabs/dragon/embed` registers `<dragon-diagram>`. The element reads the notation from its text, puts a diagram with the bar in its shadow root, and drops the bar with `header="false"`. It passes the nearest `lang` attribute from the element up and its `nonce` to the diagram, redraws when the attributes or the text change, and removes the diagram when it is taken off the page. The four events reach the page outside the element. The gallery page `/embed` draws the notation after `#z=` or `#n=` in its URL with the bar, takes the bar language from `?lang=ja` or `?lang=en` (English otherwise), and sends the same four events to the page that placed the iframe with `postMessage` as `{ source: "dragon", type, detail }`. A diagram placed with `header: false` now puts the player styles in the root it was placed in, so they also reach a shadow root.
+
+- **The one-line script entry puts the bar on blocks with `data-header`** (#3699)
+
+  A `<pre class="dragon" data-header>` block now becomes a diagram with the same bar as `mountFramedDiagram`: Code, Editor, Copy, Export and expand. Blocks without the attribute stay plain diagrams. The entry draws the diagram first and then loads the bar as a separate chunk, so pages without `data-header` load no more than before. Exporting HTML, GIF or MP4 from the bar loads `dist/cdn/capture.js`, which bundles the video encoders, only when you export.
+
+- **An SDK entry for tools and services that put diagrams on their pages (`@cardenelabs/dragon/embed`, `mountDragon`)** (#3698)
+
+  `mountDragon(host, source, options)` puts a diagram with the bar by default. The `look` option fits the bar color, the bar font, font size, button corners and height, and the line and background of the frame around the diagram to the page. The `buttons` option drops and reorders the bar buttons and adds your own buttons, whose `onClick` receives the placed diagram. `header: false` puts only the diagram, and the returned object still exports (`export`), opens the editor (`openEditor`) and copies (`copy`). The element you placed it in sends four events with `bubbles` and `composed`: `dragon-render` (drawn or not), `dragon-step` (the step changed), `dragon-export` (exported) and `dragon-share` (opened the editor or copied). The names the entry exports are listed in `src/embed/names.json`, and a test fails when the entry and the list differ. `mountFramedDiagram` takes the same `look`, `buttons` and `notify` options.
+
+### Changed
+
+- **The one-line script entry loads 3.3 KB less before the first diagram** (#3706)
+
+  Block definitions now sit in one first-load file instead of 18 small ones, so a page with only a sequence diagram loads 86,664 bytes (gzip) in 22 files instead of 89,992 bytes in 39.
+
+- **The editor button packs the notation into the URL, and copies a notation too long for a URL before it opens the editor** (#3697)
+
+  The Editor button in the bar now compresses the notation in the browser with `deflate-raw` and puts it after `#z=` in the editor URL, so longer diagrams still open in the editor with the same text. When the packed URL would still be longer than 8000 characters (`EDITOR_URL_LIMIT`), the button copies the notation to the clipboard first, opens the editor at `#paste`, and the bar asks you to paste it there; the editor opens with an empty notation field that says to paste. The editor still opens the uncompressed `#n=` URLs. Nothing is sent to a server: the notation stays after the `#`, which browsers do not send. `packedEditorUrl`, `readEditorHash`, `readPackedEditorHash`, `editorHashKind`, `editorPasteUrl`, `EDITOR_URL_LIMIT` and `EDITOR_PASTE_HASH` are exported. The SDK's `editorUrl()` and `openEditor()` now return promises, and the Editor URL in the copy menu is the packed one.
+
+- **The bar on a framed diagram gets the dragon mark, copy and export menus, and the language of the page it sits on (`mountFramedDiagram`)** (#3695)
+
+  The bar now puts the dragon mark left of the title, which opens the gallery in a new tab, and lines up boxed Code, Editor, Copy, Export and an icon-only expand button. Copy writes the notation, a PNG of the diagram or the editor URL to the clipboard. Export groups PNG and SVG under Images, HTML, GIF and MP4 under Motion, and dragon notation (`.dragon`) and JSON under Notation, and lets you pick the size (1x, 2x, 3x) and the background (fill, transparent) for images. Only one menu opens at a time, and clicking anywhere else closes it. The bar speaks the `lang` option, else the `lang` attribute above where it sits, else English. The bar, the player, pipe calls, try inputs and checkout styles now go into the frame's shadow root through `adoptedStyleSheets` instead of `<style>` elements in the page head, so the player inside the frame is styled and pages that block `<style>` elements still work; browsers without `adoptedStyleSheets` get `<style>` elements carrying the `nonce` option. Text inside the frame falls back to sans-serif fonts instead of a serif face when the bundled fonts are not loaded.
+
+### Fixed
+
+- **The checkout diagram's wording reads naturally, and waiting shows as motion** (#3691)
+
+  While the seller recalculates the purchase conditions, the payment is processed or the order is looked up, the heading and the action button show a spinner. Waiting for the buyer's approval, and a lost response before the lookup starts, do not spin. With reduced motion the spinner stops and the waiting circle and text stay. Looking up the order now goes through its own state: the purchase conditions cannot be changed during the lookup, repeating the lookup does not add orders or payments, and a late reply after the session changed is ignored. The notices and log lines no longer break sentences with extra commas.
+
+- **The gallery catalog shows the checkout diagram at its natural height and scrolls to its bottom** (#3693, #3696)
+
+  The checkout diagram in the catalog was cut off at the bottom of its frame. It now shows at the height it needs on its own background, and the page scrolls to its last line.
+
+## [0.74.0] - 2026-11-14
+
+### Added
+
+- **A colored icon you have can go on a box in its own colors (`paint`, `view`, `dragon icon`)** (#3633)
+
+  An icon was one `path` filled in the color of its box, so the multi-colored icons a cloud provider hands out could not keep their colors. A block definition based on icon can now take colored shapes as `paint <color> "<path>"` lines and the view box of the original SVG as a `view <x> <y> <width> <height>` line. When drawn, the view box is scaled into the 20 by 20 square of an icon and each shape is filled in its own color, not the box color. A color takes only `#` and hex digits and a shape only path syntax, so a definition stays data only. A colored icon can go on the boxes of every diagram kind that takes icons. `dragon icon <file.svg>` turns an SVG you have into definition lines, and refuses shapes not filled with one color (gradients, patterns, embedded images, text) and elements with a transform or a stroke, naming the element. The architecture page now says to use the latest icons from the provider and not to abbreviate a box name the first time it appears. The gallery gets the `photo-delivery` example (receive, shrink and deliver photos) in Japanese and English.
+
+- **A Sankey diagram can make the whole amount one square and split it into areas by amount, step by step (`[shape: treemap]`)** (#3642)
+
+  A Sankey diagram shows amounts by the width of its bands, so it could not compare by area how much of one whole each part takes up. Start the first line with `sankey <title> [shape: treemap]`, and with the same `box` lines and lines inside the steps, the whole amount becomes one square and each step draws a cut that carves out its target sections. A section's area is its share of the total of the boxes with no source. The part not split yet is cut across its longer side by the share of the amount, and lines written in the same step from the same source carve out one strip as large as their total, divided in the order the lines are written. A cut stays between the edges of the square it splits. When a target section is split again, its frame and name chip stay and the inside below the chip is divided into the child sections. Sections show their name and amount, and no amount chip is drawn. What a box with no source has not handed out yet is a gray section that reads like `48GB left`. When a name does not fit in its section, the section shows only the amount and the name is listed under the square with a color mark. The gallery gets the `phone-storage` example (what fills a phone's storage) in Japanese and English.
+
+- **A Sankey diagram can stack how the amount is split, one full-width bar per step (`[shape: rows]`)** (#3641)
+
+  A Sankey diagram grows bands from a source bar to its target bars, so it could not show in one bar how the whole amount is split at a given step. Start the first line with `sankey <title> [shape: rows]`, and with the same `box` lines and lines inside the steps, one full-width bar per step stacks from the top. Each row is split into the sections that the lines so far have cut, and a section is as wide as its share of the total of the boxes with no source. Each line cuts its target section out of the source section, from the left and in the order written. Sections that split off in that step and the sections of the last row show their name and amount, and sections carried over from the step before are faint bars with no text. What a box with no source has not handed out yet is a gray bar that reads like `16h left`, not a dashed frame. The band coming down from the row above and the amount chip are drawn only for the sections that split off in that step. When a name does not fit in its section, the section shows only the amount and the name is listed under that row's bar with a color mark. The gallery gets the `day-hours` example (how a day's 24 hours are spent) in Japanese and English.
+
+- **A lineup diagram can set its layers as stairs and show the time spent so far on a scale (`[shape: stairs]`)** (#3640)
+
+  The layers look stacked its layers as bands of the same left edge, and the time each layer took could only be written as a `note`. Start the first line with `lineup <title> [shape: stairs]`, and the layers sit top to bottom in the order written, each lower layer shifted right by the same width, with the same `box`, `item`, `line`, and `note` lines as the layers look. The chip steps down one layer per `line` and walks no line between layers. With `[time: <length>]` on every layer `box`, a scale of the time spent so far sits to the right of the stairs, with numbers from 0 in round steps (1, 2, or 5 times a power of 10) in the largest unit written on the boxes. At each step the needle of the scale moves to the time spent through the layer the chip went down to, including that layer, with a card such as `1min 3s`. Write a length on every layer or on none, and `0s` for a layer that takes no time. At a phone width the stairs fill the width and the scale lies horizontally under the diagram. The gallery gets the `video-publish` example in Japanese and English.
+
+- **A cycle diagram can unroll its ring into a band that runs the steps left to right, one band per round (`[shape: band]`)** (#3639)
+
+  A cycle diagram set its steps on a ring or a dial, so what happened in an earlier round did not stay on the diagram. Start the first line with `cycle <title> [shape: band]`, and the steps run left to right in the order written as chevrons of equal width, with one band per round stacked top to bottom. A round that has not started yet stays faint, and the head of each band shows the strip title and the field values of that round. The chip of a line runs along the middle of the band from chevron to chevron, and the chevron it reaches stays lit. The chip of the line from the last step to the first one follows a return arrow from the right end down to the left end of the next band. With `[time: <length>]` on every step `box`, a scale over the band marks when each step starts, counted from 0 in the largest unit that writes every mark as a whole number or with one decimal. Write a length on every step or on none. `turn` cannot be written. At a phone width the chevrons shrink with the step numbers inside, and a list of numbers, names and lengths sits below the bands. The gallery gets the `farm-year` example in Japanese and English.
+
+- **A cycle diagram can show how long each step of a round takes on a clock dial (`[shape: clock]`)** (#3638)
+
+  A cycle diagram only set its steps evenly on a ring, so there was no way to show how much of a round each step takes. Start the first line with `cycle <title> [shape: clock]` and give each step `box` a length such as `[time: 25min]`, and the steps sit on a clock dial clockwise from 12 o'clock as arcs whose angles are their share of the total length. A length is a number other than 0 and a unit (`ms`, `s`, `min`, `h` or `d`). Three to six numbers sit around the dial from 0 at a step of 1, 2 or 5 times a power of 10, in the largest unit written. One hand turns, for each line in a step, from where it pointed to the start of the receiving step, and the chip of the line rides the tip of the hand. The arcs entered in the current round, until the hand passes 12 o'clock, stay lit in their step colors. A step too short to hold its number on the arc has the number led out of the dial with a short line. `[shape: clock, turn: left]` turns the dial counterclockwise. `time` and `turn` without `[shape: clock]`, a box without `time` in the clock look, a `shape` other than `clock`, a `turn` other than `left`, and a `time` that is 0, not a number or has no unit are refused when the notation is read. At phone width the dial fills the width, step numbers sit outside it in place of the names, and a list of numbers, names and lengths sits below. The catalog has an example in Japanese and English of a schedule of focus and rest, and the editor shelf has the clock head line.
+
+- **A two-axis matrix can plot items as dots at their scores (`[shape: scatter]`)** (#3637)
+
+  A two-axis matrix only put each item's card into one of the four areas, so there was no way to show where in an area an item sits or how close two items are. Give an item scores from 0 to 10 with at most one decimal place as `[x: <across>, y: <up>]`, and `line: <item>` in a step places it without naming an area, into the area its scores fall in; 5 or more counts as the large side on each axis. Start the first line with `matrix <title> [shape: scatter]` to rule both axes from 0 to 10 and plot each item as a dot at its scores, with guide lines from the dot of the step to the axes, its scores in chips on the axes, and a table of the items and their scores on the left. Items with the same scores share one dot. `[shape: scatter, table: none]` leaves the table out and puts each step number in a corner of the area that clears the area name and the dots. `reverse: yes` on an axis line puts large values on the left or at the bottom in either look. Scores outside 0 to 10, scores with two or more decimal places, only one of `x` and `y`, `line: <item>` for an item without scores, and `line <area>: <item>` with an area that does not match the scores are refused when the notation is read. `table` without `[shape: scatter]` is refused when the notation is read and when a JSON source is checked, and `table` outside a two-axis matrix is refused when the notation is read, as is `[shape: scatter]` on a chart, naming the two-axis matrix. At phone width the table sits on top with the plot below it. The catalog has an example in Japanese and English that plots the next features by effort and impact, and the editor shelf has the scatter head line.
+
+- **A checkout diagram where readers change the conditions of a purchase (`checkout`), and entries that put a shared header on article figures (`@cardenelabs/dragon/frame`, `@cardenelabs/dragon/header`)** (#3677)
+
+  `checkout` is a native diagram kind. It separates parties, order flow, product, delivery, budget, approval, payment, order and scenarios into notation blocks, and uses the same parsing, printing and rendering entries as the other kinds. To put a figure with a source view and controls in an article, use `mountFramedDiagram` from `@cardenelabs/dragon/frame`. The top row holds the title, the source, open in dragon, export and zoom, and the bottom row holds controls such as playback and palette. A site with its own light player can place only the header with `createFigureHeader` from `@cardenelabs/dragon/header`, which loads neither the renderer nor the video encoder. The example `examples/checkout/acp-purchase.dragon` and four purchase examples (quantity, retry, shoes and standard) were added in Japanese and English.
+
+## [0.73.0] - 2026-11-13
+
+### Added
+
+- **Diagrams can be drawn with hand-drawn pen lines (`--line pen`, `line: "pen"`)** (#3643)
+
+  Every line was drawn with a ruler, so there was no way to give a diagram a hand-drawn look. Pick how lines are drawn when drawing, as with the palette: `dragon export --line pen`, `line: "pen"` for `renderDiagram`, `mountDiagram` and `captureHtml`, or the line picker next to the palette swatches in the editor. Box edges, lines, arrows, step number rings, commit marks, small labels, branch bands and group frames become one gently wobbling pen line each. Icons, text and the diagram frame stay as they are, the layout and text positions do not move, line ends, bends and sharp corners stay where they were, so arrow tips still touch their boxes, and the same diagram wobbles the same way every time it is drawn. The notation does not say how lines are drawn. `--line` takes `ruler` (default) or `pen` and refuses any other value with exit code 2 before writing anything. The HTML page draws the diagram again with the same line style, and the docs page has a section on how lines are drawn with a pen sample.
+
+- **Charts and set overlap diagrams can count with dots (`[shape: dots]`), and donut and bar charts take `set none`** (#3635)
+
+  A chart showed counts as shares or lengths and a set overlap diagram as numbers in regions, but there was no way to show how many people or things are there as that many marks. Start the first line with `chart <title> [shape: dots]` or `venn <title> [shape: dots]`, and the box of the whole holds empty dots from before the first step; in the step that sets an item or a set, that many dots move from the box to its cluster. A set overlap diagram makes a cluster for each set and each overlap, and a dot in two or more sets is painted in slices of their colors. The diagram picks how many each dot stands for (1, 2 or 5 times a power of 10) so that the dots come to about 100 and shows it at the top of the box, and `[shape: dots, unit: <count>]` chooses it. A step with more than 200 dots is refused when the notation is read, and `unit` without `[shape: dots]` is refused both when the notation is read and when a JSON source is checked. Donuts, bars and dots take `set none: <count>` for the count in none of the items: a donut or a bar draws it as a grey arc or bar after the items, and dots leave those dots grey in the box. A funnel still refuses `set none` as it refuses an item that is not declared. At phone width the box of the whole sits on top with the clusters below it. The catalog has two examples in Japanese and English: the devices 1,000 people use most, and checked wallet addresses split by NFT, DeFi and DAO. The editor shelf has both head lines.
+
+- **A lineup diagram can cap a lane with `[limit: <n>]` and lay its lanes out as stops on one line with `[shape: stations]`** (#3624)
+
+  There was no way to say how many cards a lane may hold, so the count had to be rewritten by hand with a `note <lane>: 2/3` line in every step. Write `[limit: <n>]` on a box, and the count reads `2/3` by itself: the board draws `n` ticks under the lane head and fills one for each card, and a `line` that puts more chips than the limit in the lane is refused with the limit named. Write `lineup <title> [shape: stations]` to put the lanes on one line as stops, with the cards stacked under each stop, the stretches a card passed forward colored in that step, a send-back running under the line, and dashed slots for the free seats of a stop with a limit. The stations look refuses `seal`, `open`, `pick` and `stamp`, because it does not draw them. `line <lane>:` with nothing after the `:` empties a lane. Two samples, `release-flow` and `contract-audit`, show the stations look, and the editor's shelf lists the stations head line.
+
+- **The browser entry (`@cardenelabs/dragon/capture`) also makes the single-file HTML page with `captureHtml`, and the editor's export menu has HTML** (#3667)
+
+  The browser entry could make PNG, SVG, GIF and MP4, but the HTML page that `dragon export --format html` writes could only be made in Node. `captureHtml(source, { lang?, palette?, theme?, blocks? })` takes the notation and returns the HTML text. The page is built by the code `dragon export` uses, now shared between the two (`export/page.ts` and `export/html.ts`), so the same notation gives the same page except for the `@font-face` rules. The fonts are the whole font files from the page's `@font-face` rules whose range covers the characters the page and the player bar can draw, because the browser has no tool to cut fonts down; a font file that cannot be read is refused with its family and range named. The player script (`player.global.js`) is not bundled into the entry: it is fetched from next to the entry on the first call only, and loading the entry does not fetch it. The entry now carries the renderer to build the page, so it grows from about 37 KB to about 3 MB; it is still loaded only when the export button is pressed. The playground editor's export menu lists HTML after MP4 and saves `<name>.html`, drawn with the editor's palette and language.
+
+### Changed
+
+- **A lineup diagram is drawn as a board of pale vertical columns, and a card that moves back to an earlier lane is shown as a send-back** (#3624)
+
+  Lanes were rows of small chips with the count in a corner, so it was hard to see which lane a card sat in and when work went back. Each box is now a pale vertical column from left to right, with a colored dot, the name and the card count in its head, and the chips are cards stacked from the top with their number and name. `note <lane>: <text>` shows a value chip under the name instead of the text in the corner, and a pool with `[order: none]` shows a "No order" pill. When a card moves back to a lane declared earlier, the step draws a return line with a "Sent back" label, a back mark on the card and a dashed trace in the lane it left. A colored card that appears in a step gets an "Added" tag, and a card that leaves every lane leaves a "Gone" trace. On a phone-width frame the columns stack from the top with two cards to a row. The kanban sample now uses `[limit: 3]` and ends with a send-back step.
+
+## [0.72.0] - 2026-11-12
+
+### Added
+
+- **A chart can draw a funnel with `[shape: funnel]`, where the count shrinks stage by stage** (#3621)
+
+  A bar chart could list the counts of stages, such as visitors on the way to a purchase, but could not show how many left between one stage and the next. Start the first line with `chart <title> [shape: funnel]`, declare the stages from the top with the same `item` lines and write each count with `set` inside a step; no new word is added. A stage's bar appears in the step that sets it, left-aligned and as long as its value compared with the first stage. The gap to the stage above stays as a pale bar with the number who left, and the rate kept from the stage above shows beside the count. The last step adds a row with the share of the first stage that made it to the last one. A value larger than the stage above is refused in Japanese and English both when the notation is read and when a JSON source is checked, and a stage that never gets a value is refused when the notation is read. The catalog has two examples in Japanese and English: visitors of an online shop on the way to buying, and new wallet users on the way to their first send. The editor shelf has the funnel head line.
+
+- **A Sankey diagram (`sankey`) follows where one amount goes and how much** (#3626)
+
+  There was no diagram kind for how one amount splits into its destinations, such as a token allocation or where a salary goes, and the shares had to be shown as a donut that cannot show where each part goes next. Start the first line with `sankey <title>` and declare the sources and targets with `box` lines. A `<source> -> <target>: <amount>` line inside a step grows a band from the source bar to the target bar in that step, and an amount chip crosses it. The number at the start of the label is the amount (`40%` reads as 40, `1,200 yen` as 1200), and the band takes the share of the source bar that its amount makes up. Boxes no line goes into sit in the left column and each target sits in a column to the right of its source. A target's bar fills in as each band reaches it, and its name and amount appear when the first band arrives. A label that does not start with a number, a line whose flow leads back to a box it came from and a box sending out more than comes in are refused in Japanese and English. In other diagram kinds `sankey` still reads as an ordinary box id. The catalog has four examples in Japanese and English: a token allocation, a fee split, where a salary goes and where a year of sales goes. The light entry loads the Sankey renderer and the band reading only when a Sankey diagram is read, so the first-load size stays within its budget.
+
+- **A lineup diagram can stack its boxes as layers with `[shape: layers]`** (#3625)
+
+  There was no way to draw one request or transaction going down through layers, such as app, wallet, L2 and L1, or browser, CDN, API and database, and lanes laid side by side hid that the boxes are stacked. Write `lineup <title> [shape: layers]`, and the boxes become horizontal bands from top to bottom in the order written, with the layer's name, its `note` and its number on the left of each band. No new words are added: `line <layer>: <chip>` in a step is the layer the chip is in, drawing that band strongest and the bands it has passed lighter, and `note <layer>: <text>` stamps the mark of that layer until the next `note` on it. A chip's `note` shows as a second line on its card. On a narrow frame the mark and the card move under the name and description of each layer. A layers lineup takes up to 8 layers and draws no arrows between them, and it refuses `[order: none]`, `role`, `seal`, `open`, `pick` and `stamp` in Japanese and English, because the layers look does not draw them. A lineup without `[shape: layers]` reads and draws as before. The catalog has two examples in Japanese and English: an L2 transaction until it is final and a web request from the page to the store. The layers layout, its reading and its error messages load only with the lineup diagram.
+
+- **A browser entry (`@cardenelabs/dragon/capture`) turns a diagram drawn on the page into PNG, SVG, GIF and MP4, and `editorUrl` makes a link that opens the notation in the editor** (#3644)
+
+  A page that draws a diagram, such as a blog that shows an "open in dragon" link and an export button next to each figure, had no way to export or link the diagram with only the package. `editorUrl(source, { base? })`, from the main and the light entry, returns `<base>editor#n=<base64url of the notation>`, and the default base is the published editor. The playground share link is made by the same function. The new entry `@cardenelabs/dragon/capture` takes the `<svg>` element drawn on the page. `captureGif`, `captureMp4` and `captureFilm` record one cycle of the motion and return GIF and MP4 Blobs, `capturePng` returns a PNG Blob of the current moment at twice the size, and `captureSvg` returns the SVG text with its fonts embedded. `canCaptureMp4()` tells whether the browser can make MP4. Frame planning and frame packing are shared with `exportDiagram`, so the same diagram gets the same frame count and size. Only the woff2 files that cover the drawn text are embedded as `data:` URLs, and a font file that cannot be read is refused with its family and range named. The main and the light entry do not load the encoders (`gifenc` and `mediabunny`); only the capture entry does. The playground editor has an "Export" button at the right end of the tool bar that opens a small menu of PNG, SVG, GIF and MP4 and loads the capture entry only when pressed.
+
+- **A two-axis matrix (`matrix`) sorts items into four areas by two measures** (#3622)
+
+  There was no diagram kind for sorting items by two measures, such as tasks by urgency and importance or risks by likelihood and impact, and the four areas had to be faked with boxes in an architecture diagram. Start the first line with `matrix <title>`, write `axis <name> [from: <low end>, to: <high end>]` for the horizontal and then the vertical axis, exactly four areas as `box <id> as <name>` (top left, top right, bottom left and bottom right in the order written) and the items as `item <id> as <name>`, all before the first step. The horizontal arrow runs below the areas and the vertical arrow left of them, each with its name and both ends, and the items wait in a "Not placed yet" list left of the areas in the order written. `line <area>: <item>, <item>` in a step slides the cards from the list into that area and lights the area up in that step; a placed card stays until a later step places it elsewhere. A matrix without exactly two axes or four areas, and a `line` that names an unknown area or item or the same item twice, are refused in Japanese and English. The catalog has four examples in Japanese and English: this week's tasks by urgency and importance, the risks before opening a shop, token listings by volume and trust, and choosing a chain by fees and speed. The light entry loads the matrix renderer and its reading only when a two-axis matrix is read, so the first-load size stays within its budget.
+
+- **A set overlap diagram (`venn`) draws how two or three groups overlap** (#3620)
+
+  There was no diagram kind for how many fall in each overlap of a few groups, such as how a wallet is used or what hobbies people have, and circles had to be faked with boxes. Start the first line with `venn <title>` and declare 2 or 3 sets with `item <id> as <name>` lines. In a step, `set <id>: <count>` writes the total of a set and makes its circle appear in that step, with the name and the total outside the circle. `set <id> & <id>: <count>` writes the count in an overlap and lights its region with a count chip in that step, and each region shows the count that is only in it, worked out from the totals and the overlaps. `set none: <count>` shows the count in none of the sets in a frame around the circles. A diagram with fewer than 2 or more than 3 sets, and an overlap larger than one of its sets, are refused in Japanese and English. In other diagram kinds `venn` and `none` still read as ordinary box ids. The catalog has four examples in Japanese and English: how a wallet is used, how L2 chains are used, overlapping hobbies and what developers are good at. The light entry loads the renderer and the set reading only when a set overlap diagram is read.
+
+- **A mind map (`mind`) spreads ideas out from one topic in the middle** (#3619)
+
+  There was no diagram kind for writing ideas out from one topic, such as the features of an app or the parts of a plan, and they had to be squeezed into a tree or an architecture diagram. Start the first line with `mind <title>` and write `idea <id> as <name> of <parent>` lines inside steps. The idea without `of` is the topic in the middle, an idea of the topic is a branch and an idea of a branch is a leaf. Branches go round clockwise from the upper left in the order written, and the leaves of a branch sit in a column outside it. Ideas start faint and turn solid at the step that writes them, and the curved line from the parent is drawn from the parent's side. `[color: <color>]` on a branch passes its color to its lines and leaves, and a branch without a color gets one no other branch has taken. A parent that has not been written yet, a second topic, no topic at all and a fourth level are refused in Japanese and English. The catalog has four examples in Japanese and English: the features of a budget app, a summer trip plan, a DAO grant proposal for developers and what makes a wallet easy to use. The light entry loads the mind map renderer only when a mind map is read, so the first-load size stays within its budget.
+
+- **A table relation diagram (`er`) draws how one value goes through rows of linked tables** (#3618)
+
+  There was no diagram kind for a mechanism that looks up rows of another table by a key value and gathers values, such as an order total or an NFT sale, and tables had to be faked with boxes and lines. Start the first line with `er <title>`, declare 1 to 6 tables with `table <id> as <name>` lines and their fields with `field <name>: <value>` lines under them; the tables sit left to right in one row in the order written. `[key]` on a field is the key mark (PK), and `[ref: <table>.<field>]` links it to a field of another table (FK), drawn as a line from the linking field to the field it points at with a three-pronged end on the many side and a bar on the one side. A link between tables that are not next to each other runs under the tables. In a step, `pick <table>.<field>` lights the row and its table frame, `<table>.<field> -> <table>.<field> [tag: <value>]` runs a value chip along the link to its middle, `set <table>.<field>: <value>` rewrites a value, and `note <table>.<field>: <text>` shows a formula card under the table that stays in later steps. A line between fields that are not linked, a link to a missing table or field, and a table count outside 1 to 6 are refused in Japanese and English. The catalog has four examples in Japanese and English: an order total, a library loan, an NFT sale and a token transfer. The light entry loads the renderer and the table reading only when a table relation diagram is read.
+
+- **A git graph can delete a branch with `delete <branch>`** (#3632)
+
+  A step in a git graph takes `delete <branch>`. From that step on, the branch ref is no longer drawn while its band stays, and a commit that no branch can reach any more turns into a dotted circle. Reading the notation stops with an error for a branch that was never declared, for the branch `HEAD` points at, and for a commit added to a deleted branch. In other diagram kinds `delete` still reads as an ordinary box id. The `squash` example now deletes `feature` with `delete feature` after moving `HEAD` back to main, instead of writing `feature: deleted` in the strip. The usage page, the catalog parts and the package README describe the new line.
+
+- **`dragon check --layout` reports a stamp over text in a lineup diagram, and a span frame or the needle crossing text in a time diagram** (#3631)
+
+  While adding examples in #3615, three overlaps showed up in the exported PNGs that `dragon check --layout` did not report. In a lineup diagram, the stamp pressed on a card covered the remark written under the card in the same step. In a time diagram, the dotted edge of a span frame (`span ... [shape: box]`) and the needle where a step ends crossed the period text of a task bar. The check now reports a stamp that covers text as `chip-over-part`, and a span frame edge or the needle that crosses text without a tag as `line-crosses-text`, the same kinds it already used for a tag over a part and a line across text. The report names the step, the stamp, span frame or needle, and the text, for example `The stamp "Paid" covers "Alice is 3rd"`, `The span frame "Overlap" crosses "Day 1–12"` and `The needle crosses "Day 1–12"`. The needle is checked where it stops at the end of each step. The current examples and the catalog figures report no new break.
+
+- **A cycle diagram (`cycle`) draws a flow that goes around the same steps again and again** (#3623)
+
+  There was no diagram kind for a flow that returns to its first step and starts the next round, such as an Ethereum slot or a sprint, and it had to be drawn as a straight line of steps. Start the first line with `cycle <title>` and declare 2 to 8 steps with `box` lines; they sit on a ring clockwise from the top in the order written, and arc arrows join each step to the next. A `<id> -> <id> [tag: <text>]` line inside a step runs its chip along the arc to the next step, and the arc it ran stays lit in the color of the receiving step. A line from the last step to the first one starts the next round, and a line that skips a step, goes backward, returns to the same step or carries a label is refused in Japanese and English. The step number sits beside the box the chip reached. `strip <title>: <field>, <field>` goes in the middle of the ring instead of under the diagram, with the first field large and a changed value shown in that step's color. The catalog has four examples in Japanese and English: an Ethereum slot, a two-week sprint, PDCA for a shop floor and restaking rewards. The light entry loads the cycle renderer only when a cycle diagram is read, so the first-load size stays within its budget.
+
+- **Every diagram kind in the catalog has at least four examples** (#3615)
+
+  The catalog had 27 examples, and the state, tree, lineup and try kinds had only one, while architecture, git, chart and flow had two. 21 examples were added in Japanese and English, so each of the 11 kinds now has four or more. Kinds whose examples leaned toward Web3 got general topics, and kinds that leaned toward general topics got Web3 ones: state (transaction status, a subscription, a support ticket), tree (a tournament, a site map, HD wallet key derivation), lineup (a clinic queue, a kanban board, a rollup batch), try (checkout lanes, stock reservation, a multisig approval), architecture (an online shop, video delivery), chart (gas fees by hour, staking rewards), flow (approving before a deposit, deciding on a return), git (a hotfix brought back to main, a squash merge) and time (getting a new shop ready to open). Every added example draws with no layout break in both languages. The site font now holds the characters the new examples use.
+
+- **In the playground editor you can drag the borders between the shelf, the notation and the diagram to change their widths** (#3612)
+
+  The editor placed the shelf at 240px, the notation at 300px and the diagram in the rest, and had no way to change these widths. The vertical bar you could see on the notation pane was its scroll bar. A handle now sits on the border between the shelf and the notation and on the border between the notation and the diagram. Each handle is the border line with a small upright grip always shown in its middle, and it turns the accent colour while you point at it, drag it or move to it with the keyboard. Dragging a handle changes the width of the pane on its left, and the editor keeps the widths the next time you open it. On a handle, the left and right arrow keys move it by 16px, or 64px with Shift. The diagram never gets narrower than 320px, the notation than 240px, or the shelf than 180px. At 1100px wide and below, where the shelf folds into a drawer, only the handle between the notation and the diagram is shown, and at 760px and below, where the diagram and the notation are stacked, no handle is shown.
+
+- **Each part page in the catalog has a "Ways to write it" section** (#3616)
+
+  A part page showed one figure of the part per diagram kind and did not show what its settings (attribute keys) change. A part that takes settings now has a "Ways to write it" section above the per-kind figures, with one row per setting. Each row shows the notation lines that write the setting on the left and, on the right, the part's figure stopped at the step where the setting is first written. The list of settings comes from the words the part covers, and across all parts it matches the notation reader's list of attributes. The lines and figures come from the parts' existing notation files, so no notation files were added.
+
+- **The playground editor colours the notation and the JSON by the role of each word** (#3613)
+
+  Every character in the editor was the same colour, so the diagram kind, the `->` of a line and the settings all looked alike. A colour layer now sits under the text area. In the notation it draws eight roles in different colours: the diagram kind, the word that starts a line, `as`, the `->` of a line, a setting's key, a setting's value, comments, and the command after `code`. In the JSON it colours keys, strings, numbers, and `true`, `false` and `null`. The colours come from the light and dark values of the site's five palettes, and a colour is moved toward the text colour only when its contrast with the editor background is below 4.5. The words that start a line and the diagram kinds come from `NOTATION_WORDS`, a new export of the package, so adding a block adds its colour too. The colour layer holds exactly the text in the editor and stays aligned while you type and scroll. While you compose Japanese text with an input method, the text being composed is shown by the text area itself.
+
+### Changed
+
+- **The drawing core looks up each diagram kind that loads later by its name, so adding a kind no longer makes the script that the one-line entry loads first bigger** (#3656)
+
+  The drawing core picked the layout, the label timing and the drawing of each diagram kind that loads later with one branch per kind, so every new kind added a branch to the script that `dist/cdn/dragon.js` loads first. Each of those kinds now hands one set of parts to the kind registry (`parts` in `kinds/<kind>.ts`, shaped by `KindParts` in `kinds/parts.ts`), holding its layout, its label timing, its drawing and what the follow view looks at in each step. The core looks the set up by the kind name and calls it, and names none of these kinds. The cycle diagram and the table relation diagram now share one function that shows a label from the moment its line starts until its step ends. Every diagram draws exactly as before. On a page that draws only a sequence diagram, the script loaded first went from 88,355 to 87,162 bytes gzipped.
+
+- **The one-line script entry reads less on a page that draws only a sequence diagram** (#3657)
+
+  The cycle, table relation, mind map, set overlap and two-axis matrix kinds each split a part of the main script into another file that every page read first, because their later-loaded code read it too: the count limits of their blocks, how a strip draws its values and how a color is read. Each file is compressed on its own, so the first load had grown to 90,202 bytes in 44 files, over its 90,000-byte limit. The later-loaded code now reads its count limits from a file of its own, the cycle diagram is handed the strip values by the drawing code, and an idea checks its color against the color list like the other later-loaded blocks. The first load is back under the limit, and the diagrams draw the same as before.
+
+- **The catalog no longer loads the English text, the English versions of the first three examples or the editor's shelf templates on its first screen** (#3646)
+
+  The script the catalog loads first carried the page text in both Japanese and English, both language versions of the three examples on the first screen (`intro`, `oauth`, `ccip`), and the templates the editor's shelf builds its part and notation lines from, even on pages that show none of them. The English text and the English versions of the three examples now live in `english.ts`, a chunk of their own that the page loads when it opens in English or switches to English. A page that opens in English draws nothing until that chunk arrives, so Japanese text never flashes on it, and switching to English keeps the current language on screen until the chunk arrives. If the English chunk cannot be loaded, the page opens in Japanese. The shelf templates now live in `editor/shelf-items.ts`, a chunk the shelf loads when the editor opens; the parts and notation tabs show the loading message until it arrives, then list the same lines in the same order as before. The Japanese text and the Japanese examples stay in the first script. The script and CSS loaded first went from 188,348 to 181,313 bytes gzipped, under the unchanged 188,416-byte limit.
+
+- **The catalog opens with the diagram kinds, each with a picture** (#3614)
+
+  The catalog page listed the text-only part cards first, and the 11 diagram kind cards came below them (about 2,470px from the top at 1440px wide). The kind cards had only a title and a description, with no picture of the diagram. The kinds section now sits right under the page head, and each card shows the first example of its kind stopped at the last step. At 1440px wide the first card starts 445px from the top. Diagram kinds differ in shape, so the picture measures the drawn diagram and shrinks it until the whole diagram fits the card; a tall diagram (try and flow) that would become a thin strip is widened to 70% of the card and shown from the top. The parts and kind-only parts sections follow the kinds section. Clicking a card still opens that kind's page.
+
+## [0.71.0] - 2026-11-11
+
+### Added
+
+- **`dragon export` draws a diagram with the block definitions you pass with `--blocks`** (#3606)
+
+  An example that uses an added block without defining it at its head could be checked with `dragon check --blocks` but could not be exported. `dragon export <diagram> --blocks <file>` now draws the diagram with the definitions in the file, and the HTML page carries them in the source's `define`, so the page draws the same blocks. A missing file or a file that is not a block definitions file is refused with the same message as `dragon check --blocks`. The skill's guide to offering a block now exports the example this way so you can look at it before opening the pull request.
+
+- **`dragon check --layout` reports a line hidden behind a box** (#3607)
+
+  A line that ran across a box without crossing its name was not reported. It is now reported as `line-behind-box`.
+
+### Fixed
+
+- **A line to a box in another row no longer runs over the boxes in between** (#3607)
+
+  In an architecture diagram, when all three routes to a box in another row and column hit a box in between, the line ran straight down over it. The line now runs outside the outermost column on the side of the box it enters and comes in from the side of that box. When that outer route is blocked too, it goes down between the columns.
+
+- **Layout breaks in 16 diagrams of the catalog** (#3607)
+
+  In a pipe diagram, two boxes now stay far enough apart for a returned value's chip to fit on the pipe, and a pipe from a round tag leaves the middle of the tag. A pair of back-and-forth lines moves the line with `[side: ...]` to that side, so its name is not drawn between the two lines. In a tree diagram, back-and-forth lines no longer lie on top of each other, and their step numbers stay clear of the carried items. In a state diagram, the names a line gets in different steps line up in step order beside the line. All 282 diagrams of the catalog now pass `dragon check --layout`.
+
+- **An added line block keeps its dashes in the MP4 and GIF of a follow view** (#3606)
+
+  A diagram shown in the follow view is drawn again at the window width for the video, and that drawing did not see the added blocks, so a dashed line block came out as a plain line. This also happened when the definitions were at the head of the diagram.
+
+### Changed
+
+- **A narrow pipe diagram with an opened box is laid out faster** (#3603)
+
+  When the pipes are laid out at a narrow width, the layout stops trying more orders of drawing the pipes once an order does not do better than the best one so far. The pipes and their places are the same in all 28 pipe examples.
+
+## [0.70.0] - 2026-11-10
+
+### Added
+
+- **A pipe diagram can be drawn in the caller's own words** (#3584)
+
+  The words under the tank amounts (Pending, Final, Undone), the labels on the sender's and receiver's tanks (In, Out), and the text of a folded box were fixed for each language. Pass `words.pipe` to `renderDiagram` or `mountDiagram` to replace any of them; `{steps}`, `{parties}`, and `{name}` in the folded box text and title become the numbers and the party name. Words you leave out keep the words of `lang`, and a diagram drawn without `words` is the same as before.
+
 ## [0.69.0] - 2026-11-09
 
 ### Added

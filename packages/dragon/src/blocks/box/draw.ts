@@ -8,16 +8,15 @@
  * 配管の図の値の表 (`look/pipe.ts`) は後から読む塊にあるので、この 2 つは寸法と字の形を呼ぶ側から受け取り、表を読まない。
  */
 import type { PipeParty } from "../../kinds/pipe/layout";
-import { textWidth } from "../../layout/measure";
 import type { PIPE_LOOK, PIPE_TYPE } from "../../look/pipe";
 import { contentCenter, type Rect, type SceneBox } from "../../layout/scene";
 import { LOOK, MOTION, TYPE } from "../../look/values";
 import { frameShape, partRadius } from "../../render/corner";
 import { ALWAYS, type Ink, type Shown } from "../../render/ink";
 import type { Motion } from "../../render/motion";
-import { activeKf, type Ctx, esc, r1, rangeKf, write } from "../../render/parts";
+import { activeKf, type Ctx, esc, nodeAttr, r1, rangeKf, write } from "../../render/parts";
 import type { Span } from "../../timeline";
-import { heldIn } from "../carry/timing";
+import { heldFrames } from "../carry/timing";
 import { cs } from "../color/draw";
 import { userBlockReader, userBoxOf } from "../../user-blocks";
 import { drawsIcon, glyph } from "../icon/draw";
@@ -44,7 +43,6 @@ export type SubChange = [number, string, string];
 
 /**
  * 箱の下の小さな字。基準線を `y` に置き、起きたことに合わせて書き換わる。
- * `right` を渡すと、箱の真ん中でなく字の右端を `right` に揃える (列の図の列の右上の字、#3239)。
  * `x` は字の真ん中の x で、形を持つ箱は中身を並べる真ん中 (`content`) を渡す (#3520)
  */
 export function subLines(
@@ -53,7 +51,6 @@ export function subLines(
   changes: SubChange[],
   y: number,
   ink?: Ink[],
-  right?: number,
   x: number = box.cx,
 ): string {
   const seq: SubChange[] = [[0, box.sub ?? "", "dg-ss"], ...changes];
@@ -73,10 +70,7 @@ export function subLines(
         [k === 0 ? 0 : t, next === undefined ? Number.POSITIVE_INFINITY : next - MOTION.untilFade],
       ];
       const style = cls === "dg-ss" ? TYPE.boxSub : TYPE.boxSubStrong;
-      const drawn =
-        right === undefined
-          ? write(ink, cls, x, y, text, style, shown, "middle")
-          : write(ink, cls, right - textWidth(text, style), y, text, style, shown);
+      const drawn = write(ink, cls, x, y, text, style, shown, "middle");
       return `<g${anim ? ` class="dg-a" style="${anim}"` : ""}>${drawn}</g>`;
     })
     .join("");
@@ -113,7 +107,7 @@ export function card(
   const inked = ctx.ink.length;
   // 形を持つ箱は、名前と下の字と絵柄の行を形の内側に収めた真ん中に並べる (#3520)
   const [tx, ty] = contentCenter(box);
-  const subs = subLines(box, ctx.m, changes, ty + ctx.boxText.sub, ctx.ink, undefined, tx);
+  const subs = subLines(box, ctx.m, changes, ty + ctx.boxText.sub, ctx.ink, tx);
   const act = lit
     ? lit.length > 0
       ? rangeKf(
@@ -125,10 +119,18 @@ export function card(
       ? activeKf(ctx, on)
       : undefined;
   // 置き場を持つ箱は絵柄を左へ寄せ、右に置き場の場所を空ける (#3176)。
-  // 点線の枠は運ぶ物が座っている間だけ見せ、空の間は消す。最後の段に空の四角が残ると作りかけに見えるため (#3518)
+  // 点線の枠は運ぶ物が座っている間だけ見せ、空の間は消す。最後の段に空の四角が残ると作りかけに見えるため (#3518)。
+  // 枠の幅はその間に座る物に沿わせ、幅の違う物が出入りする箱は幅ごとの枠を持つ (#3723)。物が座らない箱は今までどおり見えない枠を 1 つ置く
   const ix = box.iconX ?? tx;
-  const slot = box.slot
-    ? `<g class="dg-a" style="${rangeKf(ctx.m, heldIn(box.slot, ctx.seats))}"><rect class="dg-slot" x="${r1(box.slot.x)}" y="${r1(box.slot.y)}" width="${r1(box.slot.w)}" height="${r1(box.slot.h)}" rx="${partRadius(ctx.corner, LOOK.slot.radius)}"/></g>`
+  const slotRect = box.slot;
+  const held = slotRect ? heldFrames(slotRect, ctx.seats, LOOK.slot.pad) : [];
+  const slot = slotRect
+    ? (held.length > 0 ? held : [{ x: slotRect.x, w: slotRect.w, shown: [] }])
+        .map(
+          (f) =>
+            `<g class="dg-a" style="${rangeKf(ctx.m, f.shown)}"><rect class="dg-slot" x="${r1(f.x)}" y="${r1(slotRect.y)}" width="${r1(f.w)}" height="${r1(slotRect.h)}" rx="${partRadius(ctx.corner, LOOK.slot.radius)}"/></g>`,
+        )
+        .join("")
     : "";
   let mark = "";
   if (drawsIcon(box.icon)) {
@@ -147,7 +149,7 @@ export function card(
   const name = ctx.boxName?.(box, ctx.ink, tx, base) ?? write(ctx.ink, "dg-sn", tx, base, box.name, TYPE.boxName, ALWAYS, "middle");
   // 足した箱のブロックの箱は、その定義の色の役で描く (#3399)
   const markup =
-    `<g style="${cs(userBoxOf(box.id)?.color ?? box.color)}">${cardFrame(box, ctx, act, box.y, box.h)}` +
+    `<g${nodeAttr(box.id)} style="${cs(userBoxOf(box.id)?.color ?? box.color)}">${cardFrame(box, ctx, act, box.y, box.h)}` +
     `${slot}${mark}${name}${subs}</g>`;
   // 箱の中に書いた字 (名前、下の字、絵柄) に箱の名札を付け、崩れの確かめが箱の形の外へはみ出す字を探せるようにする (#3484)
   for (const ink of ctx.ink.slice(inked)) ink.box = box.id;
@@ -162,7 +164,7 @@ export function headCard(box: SceneBox, ctx: Ctx, on: number[], changes: SubChan
   const { pad, h, nameY, subY } = LOOK.follow.head;
   const subs = subLines(box, ctx.m, changes, pad + subY);
   const act = on.length > 0 ? activeKf(ctx, on) : undefined;
-  return `<g style="${cs(box.color)}">${cardFrame(box, ctx, act, pad, h)}<text class="dg-sn" x="${r1(box.cx)}" y="${r1(pad + nameY)}" text-anchor="middle">${esc(box.name)}</text>${subs}</g>`;
+  return `<g${nodeAttr(box.id)} style="${cs(box.color)}">${cardFrame(box, ctx, act, pad, h)}<text class="dg-sn" x="${r1(box.cx)}" y="${r1(pad + nameY)}" text-anchor="middle">${esc(box.name)}</text>${subs}</g>`;
 }
 
 /** 配管の図の名札を描く時に呼ぶ側が渡す、配管の図の値の表 (#3398) */
@@ -176,13 +178,14 @@ export interface PipeLook {
  * その段の出来事に出る者 (`on`) は外に光の輪を出す。`attrs` は部品の印。
  * 名前は他の図の箱の名前と同じ `dg-sn` も持つ。置いた頁は図の名前をこの印で読み、図を縮める下限の字の大きさもこの字で測る
  */
-export function avatar(p: PipeParty, on: boolean, ctx: Ctx, shown: Shown[], attrs: string, look: PipeLook, fill: string): string {
+export function avatar(p: PipeParty, on: boolean, ctx: Ctx, shown: Shown[], attrs: string, look: PipeLook, _fill: string): string {
   const { P, T } = look;
   const cx = p.x + p.w / 2;
   const cy = p.y + p.h / 2;
   return (
     `<g${attrs} class="dg-pp-who${on ? " dg-pp-on" : ""}"><circle class="dg-pp-halo" cx="${r1(cx)}" cy="${r1(cy)}" r="${P.avatar.halo}"/>` +
-    `<circle class="dg-pp-avu" fill="${fill}" cx="${r1(cx)}" cy="${r1(cy)}" r="${P.avatar.r}"/>` +
+    // 丸の色は描く部品の決まり (`.dg-pp-avu`) が持つ (Tracelyth #168)
+    `<circle class="dg-pp-avu" cx="${r1(cx)}" cy="${r1(cy)}" r="${P.avatar.r}"/>` +
     `<text class="dg-pp-glyph" x="${r1(cx)}" y="${r1(cy + P.avatar.initialY)}" text-anchor="middle">${esc(([...p.name][0] ?? "").toUpperCase())}</text>` +
     `${write(ctx.ink, "dg-sn dg-pp-pname", p.label.x, p.label.base, p.label.text, T.party, shown)}</g>`
   );

@@ -1,6 +1,6 @@
 # Third-party notices
 
-dragon ships icon data derived from the following project.
+dragon ships icon data and fonts derived from the following projects.
 
 ## Tabler Icons
 
@@ -33,3 +33,21 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+The standalone folder also ships font files from the following packages.
+
+## Noto Sans JP Variable
+
+Package: `@fontsource-variable/noto-sans-jp` 5.3.1
+
+Use: Japanese and Latin diagram text in `standalone/fonts/`.
+
+License: SIL Open Font License 1.1. The full text is copied to `standalone/fonts/noto-sans-jp-LICENSE`.
+
+## JetBrains Mono Variable
+
+Package: `@fontsource-variable/jetbrains-mono` 5.3.0
+
+Use: diagram code text in `standalone/fonts/`.
+
+License: SIL Open Font License 1.1. The full text is copied to `standalone/fonts/jetbrains-mono-LICENSE`.

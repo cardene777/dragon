@@ -1,49 +1,46 @@
 /**
  * 原本の JSON から図を描く本体。置き場所と時刻の表を作り、部品を重なりの順に並べて SVG にする。
- * chart、flow、git、lineup、pipe、state、time、tree、try の部品は登録簿から引くので、読んでいない種類は描けない (`kinds/registry.ts`、#3248)。
- * 時系列図と構成図の並べ方は、図の種類の置き場 (`kinds/<種類>/`) の一覧 `KIND_FOLDERS` から引く (#3345)。
+ * 後から読む種類の並べ方と札の時刻の直しと描き方と段で動く物は、種類の名前で登録簿から引いた部品の組 (`kinds/parts.ts`) から呼ぶので、読んでいない種類は描けない (`kinds/registry.ts`、#3248)。
+ * 本体は種類の名前を並べた分かれ道を持たず、種類を足しても本体の字は増えない (#3656)。
+ * 時系列図と構成図の並べ方は、種類の登録の file (`kind-use/<種類>.ts`) が登録した物を登録簿から引く (#3345、#3763)。
  * 置き場へ移したブロックの部品は、ブロックの置き場の描き方 (`blocks/<名前>/draw.ts`) から引く。動きの名前は呼んだ順に番号が付くので、呼ぶ順は変えない。
  *
  * 動きは全て SVG の中の CSS の keyframes が回す。1 周の長さは `--T`、止める時刻は `--at`、
  * 止めるか流すかは `--play` の変数で外から変えられる (頁に置く `player.ts` がこれを使う)。
  * 色と字は値の表から CSS の変数として 1 度だけ書き、部品はその変数だけを読む。
  * 止め絵を選ぶと (`still`)、最後の段の止め絵に全ての段の線の名前と箱の中の処理を出し、流れ全体を 1 枚で読ませる (#3200)。
+ * 頁に止めて置く図 (`figure`) は keyframes を組まず、最後の段の止め絵の時刻の値を部品の style に書き込む (#3812)。
  */
-import { drawUserBlocks, isUserPath, type UserBlock, type UserBlocks, userBlock, userBlockUseMessages, withUserBlocks } from "../user-blocks";
+import { drawUserBlocks, isUserPath, type UserBlock, type UserBlocks, userBlock, userBlockReader, userBlockUseMessages, withUserBlocks } from "../user-blocks";
 import { action } from "../blocks/act/draw";
 import { boxTextY, card, headCard } from "../blocks/box/draw";
 import { carrier } from "../blocks/carry/draw";
 import { type CarrierTime, seatsOf } from "../blocks/carry/timing";
 import { cs } from "../blocks/color/draw";
 import { edge } from "../blocks/edge/draw";
-import { fadeBefore, label } from "../blocks/edge-label/draw";
+import { fadeBefore, fadeUnder, label } from "../blocks/edge-label/draw";
 import { TABLER_MESSAGES, tablerError } from "../blocks/icon/sets";
 import { band } from "../blocks/group/draw";
 import { lifeline } from "../blocks/lifeline/draw";
 import { linkTo } from "../blocks/link/draw";
 import { subChanges } from "../blocks/note/draw";
+import { NOTE_CSS, noteMark, placeNotes, takeNotes } from "../blocks/pop/draw";
 import { ghostCard, path, side } from "../blocks/side-path/draw";
 import { endMark } from "../blocks/start-finish/draw";
 import { fieldChanges, strip } from "../blocks/strip/draw";
 import { FIGURE_TEXT } from "../figure-text";
-import type { ChartLayout } from "../kinds/chart/layout";
-import type { GitLayout } from "../kinds/git/layout";
-import type { LineupLayout } from "../kinds/lineup/layout";
-import type { PipeLayout } from "../kinds/pipe/layout";
+import type { PipeWordsInput, StoredPipeLayout } from "../kinds/pipe/layout";
 import { textWidth } from "../layout/measure";
 import {
   type Layout,
+  type Point,
   type Rect,
   rewrapStrip,
   type SceneField,
   type SceneStrip,
+  unionRect,
 } from "../layout/scene";
-import type { TimeLayout } from "../kinds/time/layout";
-import type { TreeLayout } from "../kinds/tree/layout";
-import type { TryLayout } from "../kinds/try/layout";
-import { KIND_FOLDERS } from "../kinds/index";
-import type { Kind } from "../kinds/kind";
-import { kindParts } from "../kinds/registry";
+import { eagerLayout, partsOf } from "../kinds/registry";
 import { FONTS } from "../look/fonts";
 import {
   type ColorKey,
@@ -55,36 +52,36 @@ import {
   isColorValue,
   KIND_PALETTE,
   LOOK,
-  MOTION,
   type Palette,
   paletteVars,
+  PLAIN_TEXT,
+  READABLE_PX,
   resolvePalette,
+  SMALLEST_TEXT_SIZE,
+  stillThemeCss,
   type Theme,
   TYPE,
 } from "../look/values";
 import { readDiagram } from "../version";
 import { toModel } from "../model";
-import type { Diagram, DiagramModel, ViewMode } from "../schema";
+import type { Diagram, DiagramModel, SceneShow, ViewMode } from "../schema";
 import { buildTimeline, type Span, type Timeline } from "../timeline";
 import { DEFAULT_LANG, type NotationLang } from "../words";
 import { badge, cssFont as font, cssMix as mix, type Ctx, doneMark, esc, sansOf } from "./parts";
 import { frameShape, partRadius, sharpJoins } from "./corner";
+import { architectureEnds } from "./follow-ends-store";
+import { type SequenceLook, sequenceLookFor } from "./look-store";
+import { drawLines, type LineStyle } from "./pen-store";
 import type { BreakFinder, LayoutBreak, PipePiece } from "./breaks";
-import { findOverlaps, type Framed, type Ink, type Overlap, type Trace } from "./ink";
+import { findOverlaps, type Framed, type Ink, type Overlap, type Stroke, type Trace } from "./ink";
 import { Motion } from "./motion";
-
-/** 置き場を持つ図の種類を、図の種類の名前で引く表 */
-const FOLDERS: Readonly<Partial<Record<string, Kind>>> = KIND_FOLDERS;
-
-const isChartLayout = (layout: Layout): layout is ChartLayout => layout.kind === "chart";
-const isGitLayout = (layout: Layout): layout is GitLayout => layout.kind === "git";
-const isLineupLayout = (layout: Layout): layout is LineupLayout => layout.kind === "lineup";
-const isPipeLayout = (layout: Layout): layout is PipeLayout => layout.kind === "pipe";
-const isTimeLayout = (layout: Layout): layout is TimeLayout => layout.kind === "time";
-const isTreeLayout = (layout: Layout): layout is TreeLayout => layout.kind === "tree";
-const isTryLayout = (layout: Layout): layout is TryLayout => layout.kind === "try";
+import { r1 } from "./round";
 
 export interface RenderOptions {
+  /** Native input diagrams align their SVG ports to the controls' measured rectangles. */
+  anchors?: Readonly<Record<string, Rect>>;
+  overlay?: boolean;
+
   /** 色味の名前。書かないか知らない名前なら紙と墨 */
   palette?: string;
   /**
@@ -108,8 +105,46 @@ export interface RenderOptions {
    * 箱の下の 1 行に出す処理は、その箱で最後に起きた処理か書き換えの字を出す。違う段の名前が重なっても置き直さず、最後の段の重なり (`overlaps`) に出す
    */
   still?: boolean;
+  /**
+   * 頁に止めて置く図 (#3801)。最後の段の止め絵の時刻を図の中に書き込み、再生の部品が無くても最後の段の形を描く。
+   * 段の番号の丸を出さず、量の図は段の名前の所に図の題を出す。字の並びは一般の sans-serif と monospace に落ちる。
+   * 色味を渡さない時は、頁の白い地に馴染む `clear` で描く (配管の図は今どおり `sea`)。
+   * 色は頁の `data-theme="dark"` の時と、`data-theme="light"` でない頁で暗い `prefers-color-scheme` の時に暗い色に変わる。
+   * 頁が `--dragon-figure-background` を渡すと、図の地をその色で塗る。手順の帯 (`cycle` の `[shape: band]`) は番号の丸の空きを取らず、手順の名前を山形の中に書く (#3809)
+   */
+  figure?: boolean;
+  /**
+   * 頁に止めて置く図 (`figure`) で、飛び先 (`link:`、#3199) がこの値の箱だけに色を残し、ほかの箱を薄く描く (#3991)。
+   * 説明の頁の話題のタブの頭が、全体像の図のうちその話題を説明する箱を示すのに使う。`figure` でない図では効かない
+   */
+  focus?: string;
+  /**
+   * 書き出す絵の形で描く (#3891)。HTML で描く種類 (判定の表) は、頁の表の代わりに SVG の要素だけで描いた絵を返す。
+   * 判定の表は例を帯に置き、幅 728px に収まらない表は規則の列を分けて縦に積む。SVG で描く種類はこの指定で変わらない
+   */
+  picture?: boolean;
   /** 原本の頭に書かずに渡す、使う人が足すブロックの定義 (#3399)。`readBlocks` が読んだ物。原本の `define` と同じ名前の定義は原本の物を使う */
   blocks?: UserBlocks;
+  /**
+   * 図の中に描く語を、描く言葉 (`lang`) の語の代わりに渡す (#3584)。画面を持つ側が自分の語で描くために使う。
+   * `pipe` は配管の図の槽の下の語と、入力と出力の札と、内側の段をまとめた枠の文。一部だけ渡せ、渡さない語は `lang` の語で描く
+   */
+  words?: DiagramWords;
+  /**
+   * 線の描き方 (#3643)。`ruler` (既定) は定規の線、`pen` は箱の縁と線と矢印と輪をゆるく揺れる手描きのペンの線で描く。
+   * 絵柄の線と字と図の地の枠は変えず、図の形と字の位置も変えない。揺れは線の形から決めるので、同じ図は何度描いても同じ形になる
+   */
+  line?: LineStyle;
+  /**
+   * 配管の図の、build の時に組んで収めた並べ方 (#3748)。書き出した頁と見本帳が渡す。
+   * 図と言葉と語と code の指紋から作った鍵が合う並べ方が在れば、道を探さずにその並べ方で描く。合わなければその場で組む
+   */
+  layouts?: readonly StoredPipeLayout[];
+}
+
+/** 図の種類ごとの、呼ぶ側が渡す語 (#3584) */
+export interface DiagramWords {
+  pipe?: PipeWordsInput;
 }
 
 /**
@@ -143,6 +178,21 @@ export interface Rendered {
   overlaps: Overlap[];
   /** 描いた図の崩れ (#3484)。`findBreaks` を渡して描いた時だけ持つ */
   breaks?: LayoutBreak[];
+  /**
+   * 場面を書いた図 (#3878) の、場面ごとに描いた図。書いた順に並べ、場面を書かない図は持たない。
+   * 場面を書いた図の `svg` と `layout` は、場面ごとの図を場面の名前と止まる理由と一緒に上から縦に並べた図
+   */
+  scenes?: RenderedScene[];
+  /** 場面の見せ方 (#3878)。場面を書いた図だけが持つ */
+  sceneShow?: SceneShow;
+}
+
+/** 場面ごとに描いた図 (#3878)。場面の名前と止まる理由と場面の色と、全ての場面に共通の段の数を持つ */
+export interface RenderedScene extends Rendered {
+  name: string;
+  stop?: string;
+  color: ColorKey;
+  common: number;
 }
 
 const S = LOOK.stroke;
@@ -152,7 +202,8 @@ const PAST = `color-mix(in srgb,var(--mute) ${X.past}%,var(--bg))`;
 
 /** 部品の見た目。どの値も値の表から読む。 */
 const PART_CSS = [
-  ".dg{display:block;width:100%;height:auto;overflow:visible}",
+  // 字の大きさは字の幅の表で測るので、置いた頁の字の間と大文字を受け継がない (#3787)
+  `.dg{display:block;width:100%;height:auto;overflow:visible;${PLAIN_TEXT}}`,
   ".dg .dg-a{animation-duration:var(--T);animation-timing-function:linear;animation-iteration-count:infinite;animation-fill-mode:both;animation-delay:calc(var(--at,0) * -1s);animation-play-state:var(--play,running)}",
   ".dg .dg-popc{transform-box:fill-box;transform-origin:center}",
   ".dg-bg{fill:var(--bg)}",
@@ -298,6 +349,17 @@ const PART_CSS = [
   `.dg-mm-vp{fill:color-mix(in srgb,var(--ink) ${X.view}%,transparent);stroke:var(--ink);stroke-width:${S.badgeRing};vector-effect:non-scaling-stroke}`,
 ].join("");
 
+/**
+ * 全体図の円と塗った形と線の見た目 (#3849)。全体図にそれを描く寄って追う図にだけ書き、ほかの図の SVG を変えない。
+ * 円の地は半透明に塗り、重なった所を元の図と同じく混ざった色に見せる
+ */
+const MINI_SHAPE_CSS = [
+  `.dg-mm-dot{fill:${mix(X.mini)}}`,
+  `.dg-mm-disc{fill:var(--c);fill-opacity:${LOOK.mini.disc};stroke:var(--c);stroke-opacity:${LOOK.mini.discEdge};stroke-width:.6}`,
+  `.dg-mm-area{fill:var(--c);fill-opacity:${LOOK.mini.area}}`,
+  `.dg-mm-line{fill:none;stroke:${mix(X.mini)};stroke-width:${LOOK.mini.line};stroke-linecap:round;stroke-linejoin:round}`,
+].join("");
+
 /** 同じ原本と同じ見た目からは同じ名前になるよう、中身から短い名前を作る (keyframes の名前が頁の中で混ざらないため)。 */
 function nameOf(text: string): string {
   let h = 0x811c9dc5;
@@ -340,9 +402,44 @@ export interface FollowFrame {
 }
 
 /**
+ * 等幅の字では … の3つの点が1文字の幅に詰まって _ に見え、... は3文字分の幅を取って点が大きく離れるので、
+ * 等幅の字で描く字の … は、点だけを普通の字の ... で描く (Tracelyth #234, #236)。字の幅は textWidth が普通の字の ... の幅で測る。
+ * 字体は図の CSS の class から読み、同じ重みの規則は後の規則が勝ち、字体の規則を持たない要素は親の字体を継ぐ
+ */
+function monoDots(body: string, css: string): string {
+  if (!body.includes("…")) return body;
+  const rules: { classes: string[]; family: string }[] = [];
+  for (const [, selectors, decl] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const family = /var\(--(mono|sans)\)/.exec(decl as string)?.[1];
+    if (!family) continue;
+    for (const s of (selectors as string).split(",")) {
+      const last = s.trim().split(/[\s>+~]+/).pop() ?? "";
+      if (/^(?:\.[\w-]+)+$/.test(last)) rules.push({ classes: last.slice(1).split("."), family });
+    }
+  }
+  const familyOf = (attrs: string, parent: string | undefined): string | undefined => {
+    const own = /\bstyle="[^"]*var\(--(mono|sans)\)/.exec(attrs)?.[1];
+    if (own) return own;
+    const classes = new Set((/\bclass="([^"]*)"/.exec(attrs)?.[1] ?? "").split(/\s+/));
+    let found = parent;
+    for (const r of rules) if (r.classes.every((c) => classes.has(c))) found = r.family;
+    return found;
+  };
+  const stack: { tag: string; family: string | undefined }[] = [];
+  return body.replace(/<(\/?)([a-zA-Z][\w-]*)([^>]*)>|[^<]+/g, (part: string, close?: string, tag?: string, attrs?: string) => {
+    const top = stack.at(-1);
+    if (tag === undefined) return top?.family === "mono" && (top.tag === "text" || top.tag === "tspan") ? part.replaceAll("…", MONO_DOTS) : part;
+    if (close) stack.pop();
+    else if (!(attrs as string).endsWith("/")) stack.push({ tag, family: familyOf(attrs as string, top?.family) });
+    return part;
+  });
+}
+const MONO_DOTS = '<tspan style="font-family:var(--sans)">...</tspan>';
+
+/**
  * 図を描く。`follow` を渡すと、寄って追う窓と隅の全体図で描く。`ink` を渡すと、描いた字の四角と見えている間をそこへ記録する (#3175)。
  * `framed`には、時間軸の囲みの枠の内に収める部品を記録する (#3527)。
- * `pieces` を渡すと、配管の図の描いた部品をそこへ記録する (#3523)
+ * `pieces` を渡すと、配管の図の描いた部品をそこへ記録する (#3523)。`strokes`には、時間軸の図の針と範囲の囲みの線を記録する (#3631)
  */
 export function drawSvg(
   diagram: DiagramModel,
@@ -355,6 +452,8 @@ export function drawSvg(
   traces: Trace[] = [],
   framed: Framed[] = [],
   pieces?: PipePiece[],
+  strokes: Stroke[] = [],
+  figure?: StillFigure,
 ): string {
   // 札の言葉で全体図の地の幅が変わりうるので、同じ頁に置いた別の言葉の図と名前を分ける。
   // 色は色味の名前でなく色の値から名前を作り、色の値を重ねた図 (#3198) と同じ色味の名前の図の変数の規則を分ける
@@ -362,14 +461,14 @@ export function drawSvg(
   const id = nameOf(
     `${JSON.stringify(diagram)}|${vars}|${follow ? `${follow.width}|${follow.lang}` : ""}`,
   );
-  const m = new Motion(`dg${id}`, timeline.total, timeline.last);
-  // 木の図の運ぶ物は着いた所で消える。通った跡が行き先を残し、兄弟の箱から同じ親へ着いた運ぶ物が重ならないため
-  const carried: CarrierTime[] = isTreeLayout(layout)
-    ? timeline.carriers.map((time) => ({ ...time, start: time.depart, end: time.arrive + MOTION.fade }))
-    : timeline.carriers;
-  // 手順の図は、判断をひし形で、本筋に無い箱を点線の縁と薄い名前で描き、点が着いた判断を塗る。段で動く線を青で引いて段の印の点を走らせ、
-  // 段が終わった線を濃い墨の色で残す (#3561)。見た目の規則も手順の図の SVG にだけ書く
-  const flowParts = layout.kind === "flow" ? kindParts("flow") : undefined;
+  // 止めて置く図 (#3801) は keyframes を組まず、最後の段の止め絵の時刻の値を書き込む (#3812)
+  const m = new Motion(`dg${id}`, timeline.total, timeline.last, figure?.at);
+  // 後から読む種類の部品の組。最初から読む種類 (時系列図と構成図) は持たない (#3656)
+  const parts = partsOf(layout.kind);
+  // 種類の行に `[shape: pipe]` を書いた時系列図は、後から読んだ見た目の部品の組が列の頭と線と札と段の番号と処理の札を描く (#3720)
+  const look = sequenceLookFor(diagram, follow?.lang ?? DEFAULT_LANG);
+  // 運ぶ物の見えている間は、種類の部品が描く間だけ直せる (木の図の運ぶ物は着いた所で消える)
+  const carried: CarrierTime[] = parts?.carried?.(timeline) ?? timeline.carriers;
   const ctx: Ctx = {
     m,
     t: timeline,
@@ -379,13 +478,15 @@ export function drawSvg(
     ink,
     traces,
     framed,
+    strokes,
     ...(pieces ? { pieces } : {}),
     boxText: boxTextY(layout.boxes),
     corner: palette.corner,
+    ...(theme === "dark" ? { dark: true } : {}),
+    ...(figure ? { figure: true } : {}),
     seats: seatsOf(layout.edges, carried),
-    ...flowParts?.flowHooks(m, timeline),
+    ...parts?.hooks?.(m, timeline),
   };
-  const on = involved(diagram);
   // 時系列図の処理は生存線の上の札に出し、他の図の種類は箱の下の字に出す
   const subs = subChanges(diagram, timeline, layout.kind !== "sequence");
 
@@ -398,6 +499,12 @@ export function drawSvg(
     top: [] as string[],
   };
   for (const region of layout.regions) L.band.push(band(region, ink, ctx.corner));
+  // 並べる見せ方の場面の図 (#3878) は、分かれる箱か帯の上の縁に場面の色の札を掛ける (#4019)。札は箱の縁に重ねるので箱より上の層に描く
+  const fork = layout.scene?.badge;
+  if (fork && layout.scene)
+    L.top.push(
+      `<g class="dg-scene-fork" data-dragon="scene-fork" style="--c:var(--c-${layout.scene.color})"><rect x="${r1(fork.x)}" y="${r1(fork.y)}" width="${r1(fork.w)}" height="${r1(fork.h)}" rx="${r1(fork.h / 2)}"/><text x="${r1(fork.x + fork.w / 2)}" y="${r1(fork.y + fork.h / 2 + TYPE.sceneFork.size * 0.35)}" text-anchor="middle">${esc(fork.text)}</text></g>`,
+    );
   const ghostColor = layout.boxes.find((b) => b.ghost)?.color ?? "slate";
   if (layout.side) L.band.push(side(layout.side, ghostColor, ink, ctx.corner));
   // 脇道へ入る道は脇道の状態の色、それ以外の道は送る側の色で描く
@@ -408,137 +515,105 @@ export function drawSvg(
   for (const e of layout.ends) L.node.push(endMark(e, ghostColor, ink));
   // 状態遷移図は、段で変わった値を今の状態の色で描き、帯の通った状態の点を着いた時刻に塗る (#3171)。
   // 手順の図も同じく、済んだ線と番号を灰にし、印が着いた箱を光らせる (#3561)
-  const isState = layout.kind === "state" || layout.kind === "flow";
+  const isState = parts?.states === true;
   const arrivals = new Map(
     (timeline.states ?? []).flatMap((s) =>
       s.lit[0] ? [[s.box, s.lit[0].start] as [string, number]] : [],
     ),
   );
-  // 時間軸の図の物差しの欄は、満ち具合の動きで棒を伸ばす (#3165)
+  // 物差しの欄 (時間軸の図だけが書ける) は、種類の部品が満ち具合の動きで棒を伸ばす (#3165)
   const meters = new Map((timeline.meters ?? []).map((meter) => [meter.field, meter.keys]));
   const gauge = (field: SceneField): string | undefined =>
-    field.meter
-      ? kindParts("time").meterField(
-          { ...field, meter: field.meter },
-          meters.get(field.name) ?? [[0, 0]],
-          ctx,
-        )
-      : undefined;
-  const drawStrip = (s: SceneStrip): string =>
-    strip(s, fieldChanges(diagram, timeline, layout), ctx, isState, arrivals, gauge);
+    field.meter ? parts?.meter?.({ ...field, meter: field.meter }, meters.get(field.name) ?? [[0, 0]], ctx) : undefined;
+  // 値の移り変わりは本体が 1 度だけ出し、中身の帯と種類の描き方に渡す。種類の部品に中身の帯を描く処理を読ませない (#3657)
+  const fields = fieldChanges(diagram, timeline, layout);
+  const drawStrip = (s: SceneStrip): string => strip(s, fields, ctx, isState, arrivals, gauge);
   // 寄って追う図の表は窓の下に置くので、窓の中身には描かない (#3270)
   if (layout.strip && !follow) L.band.push(drawStrip(layout.strip));
-  for (const line of layout.lifelines) L.base.push(lifeline(line.x, line.y1, line.y2));
-  // 枝分かれの図の線と commit と札は、枝分かれの図を描く部品が描く (#3164)
-  if (isGitLayout(layout)) {
-    const git = kindParts("git").drawGit(layout, diagram, timeline, ctx);
-    L.base.push(git.links);
-    L.lit.push(git.lines);
-    L.node.push(git.commits);
-    L.top.push(git.tags);
+  for (const line of look ? [] : layout.lifelines) L.base.push(lifeline(line.x, line.y1, line.y2));
+  if (look) look.draw(layout, timeline, ctx, L);
+  // 後から読む種類の物は、種類の部品の組が描いて図の層ごとに返す。見た目の規則もその種類の図の SVG にだけ書く (#3656)
+  const drawn = parts?.draw?.(layout, diagram, ctx, subs, follow !== undefined, fields);
+  for (const layer of ["base", "lit", "node", "top"] as const) {
+    const text = drawn?.[layer];
+    if (text) L[layer].push(text);
   }
-  // 木の図の木の線と通った跡と木の箱と札は、木の図を描く部品が描く (#3233)。木の線を走る線は通った跡が見せるので、ほかの線と同じ線で描かない
-  const treeLayout = isTreeLayout(layout) ? layout : undefined;
-  const tree = treeLayout
-    ? kindParts("tree").drawTree(treeLayout, diagram, timeline, ctx)
-    : undefined;
-  if (tree) {
-    L.base.push(tree.links);
-    L.lit.push(tree.trails);
-    L.node.push(tree.nodes);
-  }
-  const runs = new Set((treeLayout?.runs ?? []).map((r) => `${r.step}/${r.event}`));
-  // 列の図の列とチップと封と札は、列の図を描く部品が描く (#3239)。
-  // 列の図の見た目の規則も列の図を描く部品が持ち、列の図の SVG にだけ書く。ほかの図の SVG と最初に読む script に入れない (#3351)
-  const lineupLayout = isLineupLayout(layout) ? layout : undefined;
-  const lineup = lineupLayout
-    ? kindParts("lineup").drawLineup(lineupLayout, diagram, timeline, ctx, subs)
-    : undefined;
-  if (lineup) {
-    // 寄って追う窓は見出しの文 (図の題、段の題、説明) を描かない。図の幅で組んだ文は窓で切れ、段の題と説明は部品の帯が出すため (#3365)
-    if (!follow) L.base.push(lineup.heading);
-    L.base.push(lineup.lanes);
-    L.node.push(lineup.chips);
-  }
-  // 試す図の網と待ち行列と機械の列とチップは、試す図を描く部品が描く (#3337)。見た目の規則も試す図の SVG にだけ書く
-  const tryDrawn = isTryLayout(layout)
-    ? kindParts("try").drawTry(layout, diagram, timeline, ctx)
-    : undefined;
-  if (tryDrawn) {
-    L.base.push(tryDrawn.base);
-    L.lit.push(tryDrawn.lit);
-    L.node.push(tryDrawn.node);
-    L.top.push(tryDrawn.top);
-  }
-  // 配管の図は段ごとに図の全てを 1 枚の絵に描くので、描く部品が全ての層を持つ (#3389)。見た目の規則も配管の図の SVG にだけ書く
-  const pipeDrawn = isPipeLayout(layout) ? kindParts("pipe").drawPipe(layout, timeline, ctx) : undefined;
-  if (pipeDrawn) L.base.push(pipeDrawn.base);
-  // 量の図の輪と弧と棒と字は、量の図を描く部品が描く (#3560)。段の番号はほかの図の種類と同じくここで描く。見た目の規則も量の図の SVG にだけ書く
-  const chartDrawn = isChartLayout(layout) ? kindParts("chart").drawChart(layout, diagram, ctx) : undefined;
-  if (chartDrawn) L.base.push(chartDrawn.base);
-  // 時間軸の図の目盛りと印と拡大の帯の箱と節目は、時間軸の図を描く部品が描く (#3165)。拡大の帯の線は他の図と同じ線で描く。
-  // 作業の棒 (#3562) の見た目の規則は、作業を持つ時間軸の図の SVG にだけ書く
-  const timeLayout = isTimeLayout(layout) ? layout : undefined;
-  const timeDrawn = timeLayout ? kindParts("time").drawTime(timeLayout, diagram, timeline, ctx, subs) : undefined;
-  if (timeDrawn) {
-    L.base.push(timeDrawn.base);
-    L.lit.push(timeDrawn.lit);
-    L.node.push(timeDrawn.node);
-    L.top.push(timeDrawn.top);
-  }
-  const wired = new Set((timeLayout?.wires ?? []).map((w) => `${w.step}/${w.event}`));
-  for (const e of layout.edges) {
-    const time = timeline.edges.find((t) => t.step === e.step && t.event === e.event);
-    if (
-      !time ||
-      (timeLayout && !wired.has(`${e.step}/${e.event}`)) ||
-      runs.has(`${e.step}/${e.event}`)
-    )
-      continue;
-    // 木の図の箱は段ごとに現れるので、木の線を走らない線の点線は、両端の木の箱が現れてから出す (#3240)
-    const since = Math.max(tree?.appear.get(e.from) ?? 0, tree?.appear.get(e.to) ?? 0);
-    const drawn = edge(e, time, ctx, isState, since);
-    L.base.push(drawn.base);
-    L.lit.push(drawn.lit);
-  }
-  if (flowParts) L.top.push(flowParts.stepMarks(layout, ctx));
-  const states = new Map((timeline.states ?? []).map((s) => [s.box, s]));
+  const on = drawn?.on ?? involved(diagram);
   // 飛び先を持つ箱は、箱の札をその飛び先への link で包む (#3199)。時間軸の図の箱は時間軸の図を描く部品が包む
   const links = new Map(
     diagram.boxes.flatMap((b) =>
       b.link === undefined ? [] : [[b.id, b.link] as [string, string]],
     ),
   );
+  // 色を残す飛び先を渡した止めて置く図 (#3991) は、その飛び先を持たない箱と、両端がそういう箱の線と線の名前を薄く描く
+  const focus = figure?.focus;
+  const faint = (markup: string): string => `<g data-dim="1" opacity="0.28">${markup}</g>`;
+  const keptBox = (id: string): boolean => focus === undefined || links.get(id) === focus;
+  const keptEdge = (e: { from: string; to: string }): boolean => keptBox(e.from) || keptBox(e.to);
+  for (const e of look ? [] : layout.edges) {
+    const time = timeline.edges.find((t) => t.step === e.step && t.event === e.event);
+    // 種類の部品は、共通の線を描かない線と、線を出し始める時刻を決められる
+    const since = drawn?.edge ? drawn.edge(e) : 0;
+    if (!time || since === undefined) continue;
+    // 並べる見せ方の場面の図 (#3878) は、段が済んだ線も灰に替えず、共通の段の灰色と場面の色のまま残す
+    const line = edge(e, time, ctx, isState && layout.scene === undefined, since);
+    L.base.push(keptEdge(e) ? line.base : faint(line.base));
+    L.lit.push(keptEdge(e) ? line.lit : faint(line.lit));
+  }
+  if (drawn?.after) L.top.push(drawn.after());
+  const states = new Map((timeline.states ?? []).map((s) => [s.box, s]));
   const linked = (id: string, markup: string): string => linkTo(links.get(id), markup);
-  for (const box of timeLayout || lineupLayout ? [] : layout.boxes) {
+  const dimmed = (id: string, markup: string): string => (keptBox(id) ? markup : faint(markup));
+  // 札で見せる図 (#3877) の札を持つ箱は、箱の札ごと押せる組で包み、右上に i の印を描く
+  const notes = new Map((layout.noteCards ?? []).map((note) => [note.box, note]));
+  // 色を残す飛び先を渡した止めて置く図 (#3991) は押しても札を開かないので、i の印を描かない
+  const noted = (id: string, markup: string, y?: number): string => {
+    const note = figure?.focus === undefined ? notes.get(id) : undefined;
+    return note ? noteMark(note, markup, y) : markup;
+  };
+  for (const box of parts?.ownBoxes || look ? [] : layout.boxes) {
     if (box.ghost) {
-      L.node.push(linked(box.id, ghostCard(box, ink, ctx.corner)));
+      L.node.push(dimmed(box.id, linked(box.id, ghostCard(box, ink, ctx.corner))));
       continue;
     }
     const state = states.get(box.id);
     L.node.push(
-      linked(
+      dimmed(
         box.id,
-        card(
-          box,
-          ctx,
-          on.get(box.id) ?? [],
-          subs.get(box.id) ?? [],
-          isState ? (state?.lit ?? []) : undefined,
+        linked(
+          box.id,
+          noted(
+            box.id,
+            card(
+              box,
+              ctx,
+              on.get(box.id) ?? [],
+              subs.get(box.id) ?? [],
+              isState ? (state?.lit ?? []) : undefined,
+            ),
+          ),
         ),
       ),
     );
-    if (state?.done !== undefined) L.node.push(doneMark(box, state.done, ctx));
+    if (state?.done !== undefined) L.node.push(dimmed(box.id, doneMark(box, state.done, ctx)));
   }
-  for (const b of layout.badges)
+  for (const b of look ? [] : layout.badges)
     if (!(follow && onStrip(layout, b))) L.badge.push(badge(b, ctx, isState));
-  for (const l of layout.labels) {
+  // 薄く残す名前は、後の段の名前が同じ所に重なる段が始まるまでで消す (#3831)
+  const coveredAt = (l: (typeof layout.labels)[number]): number | undefined => {
+    const later = layout.labels.filter((o) => o.step > l.step && o.x < l.x + l.w && l.x < o.x + o.w && o.y < l.y + l.h && l.y < o.y + o.h).map((o) => o.step);
+    return later.length > 0 ? timeline.steps[Math.min(...later)]?.start : undefined;
+  };
+  for (const l of look ? [] : layout.labels) {
     const time = timeline.labels.find((t) => t.step === l.step && t.event === l.event);
-    if (time) L.top.push(label(l, fadeBefore(l, time, timeline.steps), ctx));
+    if (!time) continue;
+    const drawnLabel = label(l, fadeUnder(fadeBefore(l, time, timeline.steps), coveredAt(l)), ctx);
+    const owner = focus === undefined ? undefined : layout.edges.find((e) => e.step === l.step && e.event === l.event);
+    L.top.push(owner && !keptEdge(owner) ? faint(drawnLabel) : drawnLabel);
   }
   // 止め絵を選んだ図は、全ての段の名前を出す間にも処理の札を出す。その間に見えている札は繰り返す前まで延ばす (#3200)
   const { whole } = timeline;
-  for (const a of layout.actions) {
+  for (const a of look ? [] : layout.actions) {
     const time = timeline.events.find((t) => t.step === a.step && t.event === a.event);
     if (!time) continue;
     const until = (timeline.steps[a.step] as Span).end;
@@ -552,18 +627,24 @@ export function drawSvg(
     const e = layout.edges.find((x) => x.step === time.step && x.event === time.event);
     if (e) L.top.push(carrier(e, time, ctx));
   }
-  const content = Object.values(L)
-    .map((parts) => parts.join(""))
-    .join("");
+  const layers = Object.values(L).map((parts) => parts.join(""));
+  const content = layers.join("");
+  // 寄って追う窓の線の端の箱の札 (#3836) は番号の丸の下に描くので、番号の丸より下の層の字の長さを渡す
+  const under = layers.slice(0, Object.keys(L).indexOf("badge")).join("").length;
 
   const { near, far, nearY, farY } = LOOK.shadow;
   const shadow = `<filter id="dg-sh-${id}" x="-20%" y="-30%" width="140%" height="180%"><feDropShadow dx="0" dy="${nearY}" stdDeviation="${near}" style="flood-color:var(--sh);flood-opacity:var(--shA)"/><feDropShadow dx="0" dy="${farY}" stdDeviation="${far}" style="flood-color:var(--sh);flood-opacity:var(--shB)"/></filter>`;
-  // 寄って追う時系列図は、頭の箱を窓の上端に貼る頭の列にも描く (#3118)。頭の列の箱はアイコンを外した 2 段 (#3120)。止めて見せる図では描かない
-  const heads =
-    follow && layout.kind === "sequence"
+  // 寄って追う時系列図は、頭の箱を窓の上端に貼る頭の列にも描く (#3118)。頭の列の箱はアイコンを外した 2 段 (#3120)。止めて見せる図では描かない。
+  // 見た目を選んだ時系列図は、見た目の部品の組が列の頭と器と札を留める帯を描く (#3720)
+  const heads = !follow
+    ? ""
+    : look
+      ? look.band(layout, timeline, m, LOOK.follow.head.pad, ctx.corner)
+      : layout.kind === "sequence"
       ? layout.boxes
           .map((box) =>
-            linked(box.id, headCard(box, ctx, on.get(box.id) ?? [], subs.get(box.id) ?? [])),
+            // 頭の列の箱の印は、頭の箱の上端から同じ間の所に置く (#3877)
+            linked(box.id, noted(box.id, headCard(box, ctx, on.get(box.id) ?? [], subs.get(box.id) ?? []), LOOK.follow.head.pad + LOOK.note.inset)),
           )
           .join("")
       : "";
@@ -584,25 +665,37 @@ export function drawSvg(
     `<rect class="dg-bg" width="${layout.width}" height="${layout.height}" rx="${LOOK.region.radius}"/>`,
   );
   const view = follow
-    ? followView(layout, timeline, diagram, m, id, content, follow, heads, drawTable, ctx.corner)
-    : { body: `${bg}${content}`, w: layout.width, h: layout.height };
-  const css = `.dg-${id}{${FONT_VARS};--T:${timeline.total}s;${vars}}${PART_CSS}${lineup?.css ?? ""}${tryDrawn?.css ?? ""}${pipeDrawn?.css ?? ""}${timeDrawn?.css ?? ""}${chartDrawn?.css ?? ""}${flowParts?.flowCss(id) ?? ""}${sharpJoins(ctx.corner, id)}${m.frames.join("")}`;
+    ? followView(layout, timeline, diagram, m, id, content, under, follow, heads, drawTable, ctx.corner, look)
+    : { body: `${bg}${content}`, w: layout.width, h: layout.height, css: "" };
+  const still = figure ? figureCss(id, figure, look ? look.vars(figure.dark, "dark") : "", palette[theme].bg ?? "") : "";
+  // 印の見た目の規則は札で見せる図にだけ書き、ほかの図の SVG を変えない (#3877)。分かれ目の札の規則も、札を掛ける場面の図にだけ書く (#3878、#4019)
+  const forkCss = fork ? `.dg-scene-fork rect{fill:var(--bg);stroke:var(--c);stroke-width:${LOOK.scene.fork.line}}.dg-scene-fork text{${font(TYPE.sceneFork)};fill:var(--c)}` : "";
+  const css = `.dg-${id}{${FONT_VARS};--T:${timeline.total}s;${vars}${look ? `;${look.vars(palette, theme)}` : ""}}${still}${PART_CSS}${notes.size > 0 ? NOTE_CSS : ""}${forkCss}${view.css}${look?.css ?? ""}${drawn?.css ?? ""}${sharpJoins(ctx.corner, id)}${m.frames.join("")}`;
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" class="dg dg-${id}" viewBox="0 0 ${Math.ceil(view.w)} ${Math.ceil(view.h)}" width="${Math.ceil(view.w)}" height="${Math.ceil(view.h)}" role="img" aria-label="${esc(diagram.title)}" data-dragon="figure" data-view="${follow ? "follow" : "fixed"}"${isLineupLayout(layout) ? ` data-lineup-arrangement="${layout.arrangement}"` : ""}>` +
-    `<style>${css}</style><defs>${shadow}</defs>${view.body}</svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" class="dg dg-${id}" viewBox="0 0 ${Math.ceil(view.w)} ${Math.ceil(view.h)}" width="${Math.ceil(view.w)}" height="${Math.ceil(view.h)}" role="img" aria-label="${esc(diagram.title)}" data-dragon="figure" data-view="${follow ? "follow" : "fixed"}"${drawn?.attrs ?? ""}>` +
+    `<style>${css}</style><defs>${shadow}</defs>${monoDots(view.body, css)}</svg>`
   );
 }
 
-/** 四角を全部囲む四角。 */
-function union(rects: Rect[]): Rect {
-  const x = Math.min(...rects.map((r) => r.x));
-  const y = Math.min(...rects.map((r) => r.y));
-  return {
-    x,
-    y,
-    w: Math.max(...rects.map((r) => r.x + r.w)) - x,
-    h: Math.max(...rects.map((r) => r.y + r.h)) - y,
-  };
+/** 頁に止めて置く図 (#3801) の止め絵の時刻と、暗い頁で使う色味 */
+export interface StillFigure {
+  /** 最後の段の止め絵の時刻 (秒) */
+  at: number;
+  /** 頁が暗い時に描く色味 */
+  dark: Palette;
+  /** 色を残す箱の飛び先。ほかの箱を薄く描く (#3991) */
+  focus?: string;
+}
+
+/**
+ * 止めて置く図の見た目の規則 (#3801)。図の根に止め絵の時刻を書き込み、動きを止めたまま最後の段の形を描く。
+ * 字の並びは全ての図と同じ字の変数 (`FONT_VARS`) が持ち、同梱した字を読まない頁でも明朝に落ちない (#3847)。
+ * 頁の `data-theme="dark"` と、`data-theme="light"` でない頁の暗い `prefers-color-scheme` で、暗い色味の色に替える。
+ * 地の色 (`--bg`) は頁が `--dragon-figure-background` を渡した時にその色を読み、図の地も `--bg` で塗る縁取りや札の地も頁の枠の色に揃える (#3809)。
+ * 渡さない頁では色味の地の色のまま描く
+ */
+function figureCss(id: string, figure: StillFigure, lookDark: string, lightBg: string): string {
+  return stillThemeCss(`.dg-${id}`, lightBg, figure.dark, `--at:${figure.at};--play:paused;`, lookDark);
 }
 
 /** 番号の丸が値の表の上に在るか。表の値だけが変わる段の丸は表の隅に置かれる */
@@ -610,16 +703,10 @@ function onStrip(layout: Layout, badge: { y: number }): boolean {
   return layout.strip !== undefined && badge.y >= layout.strip.y;
 }
 
-/** 列の図の見出しの文 (図の題と、段ごとの題と説明) の下の端 */
-function lineupHeadingBottom(layout: LineupLayout): number {
-  const texts = [layout.heading, ...layout.headlines.flatMap((h) => (h.say ? [h.title, h.say] : [h.title]))];
-  return Math.max(...texts.map((t) => t.y + t.h));
-}
-
 /** 段で動く物が占める所。 */
 function focusOf(layout: Layout, diagram: DiagramModel, step: number): Rect | undefined {
   const rects = focusParts(layout, diagram, step);
-  return rects.length === 0 ? undefined : union(rects);
+  return rects.length === 0 ? undefined : unionRect(rects);
 }
 
 /**
@@ -633,27 +720,10 @@ function badgeFocus(badge: { x: number; y: number }, parts: Rect[], vw: number, 
     Math.hypot(Math.max(0, p.x - bx, bx - p.x - p.w), Math.max(0, p.y - by, by - p.y - p.h));
   let held: Rect = { x: bx - room, y: by - room, w: room * 2, h: room * 2 };
   for (const p of [...parts].sort((a, b) => away(a) - away(b))) {
-    const next = union([held, p]);
+    const next = unionRect([held, p]);
     if (next.w <= vw && next.h <= vh) held = next;
   }
   return held;
-}
-
-/**
- * 動く物を全部囲んだ所の真ん中 (#3337)。囲んだ所が窓 (`vw` × `vh`) より大きい時は、最初の物が窓から外れない所までに留める。
- * 動く物が無ければ `undefined`
- */
-function anchoredCenter(parts: Rect[], vw: number, vh: number): [number, number] | undefined {
-  const first = parts[0];
-  if (!first) return undefined;
-  const all = union(parts);
-  // 窓の幅 `size` で `[lo, lo + len]` を外さない真ん中の範囲に、全部を囲んだ所の真ん中 `c` を収める。窓より大きい物は真ん中に置く
-  const keep = (c: number, lo: number, len: number, size: number): number =>
-    len > size ? lo + len / 2 : Math.min(lo + size / 2, Math.max(lo + len - size / 2, c));
-  return [
-    keep(all.x + all.w / 2, first.x, first.w, vw),
-    keep(all.y + all.h / 2, first.y, first.h, vh),
-  ];
 }
 
 /** 段で動く物を 1 つずつ。 */
@@ -673,34 +743,8 @@ function focusParts(layout: Layout, diagram: DiagramModel, step: number): Rect[]
     ...layout.labels.filter((l) => l.step === step),
     ...layout.actions.filter((a) => a.step === step),
   );
-  // 木の図は、その段で現れる木の箱と木の線と、線の両端の木の箱を見る (#3233)
-  if (isTreeLayout(layout)) {
-    const ends = new Set(
-      (diagram.steps[step]?.events ?? []).flatMap((e) => (e.type === "edge" ? [e.from, e.to] : [])),
-    );
-    rects.push(...layout.nodes.filter((n) => n.step === step || ends.has(n.id)));
-    for (const l of layout.links.filter((x) => x.step === step)) {
-      const xs = l.points.map((p) => p[0]);
-      const ys = l.points.map((p) => p[1]);
-      rects.push({
-        x: Math.min(...xs),
-        y: Math.min(...ys),
-        w: Math.max(...xs) - Math.min(...xs),
-        h: Math.max(...ys) - Math.min(...ys),
-      });
-    }
-  }
-  // 列の図は、その段で変わる列を見る (#3239)
-  if (isLineupLayout(layout)) {
-    const changed = new Set(
-      (diagram.steps[step]?.events ?? []).flatMap((e) => ("box" in e ? [e.box] : [])),
-    );
-    rects.push(...layout.lanes.filter((lane) => changed.has(lane.id)));
-  }
-  // 試す図は、その段の出来事が触る部品を、出来事が着く所から順に見る (#3337)
-  if (isTryLayout(layout)) rects.push(...kindParts("try").tryFocusParts(layout, diagram, step));
-  // 配管の図は、その段に関わる関係者の列を見る (#3389)
-  if (isPipeLayout(layout)) rects.push(...layout.focus.filter((f) => f.step === step));
+  // 後から読む種類は、種類の部品の組がその段で動く物を挙げる (#3656)
+  rects.push(...(partsOf(layout.kind)?.focus?.(layout, diagram, step) ?? []));
   for (const event of diagram.steps[step]?.events ?? []) {
     const ids =
       event.type === "edge"
@@ -728,8 +772,14 @@ function focusParts(layout: Layout, diagram: DiagramModel, step: number): Rect[]
  * 時系列図は頭の箱 `heads` を窓の上端の頭の列に貼り、窓が横に動く時だけ一緒に動かす。頭の箱は図の上端に在り、線を追う窓からは外れるため。
  * 窓は頭の列の下の残りの高さで動く物を真ん中に見せる (#3118)。
  * 頭の列の箱はアイコンを外した 2 段にして低く貼り、線は図の頭の箱の下から見せ始める (#3120)。
+ * 見た目を選んだ時系列図は頭の列に列の頭と頭の下の器と札を留め、線は器と札の下から見せ始め、全体図を出さず窓を縦に長く取る (Tracelyth #91、#93)。
+ * 見た目を選ばない時系列図は、窓が図の高さを全部見せる時は頭の列を貼らず、図の頭の箱をアイコンごと窓に見せて横にだけ追う。
+ * 頭の列を貼る時は、図の頭の箱の下から図の下端までを頭の列の下に見せ、窓がそれより高い時は窓を詰める。どちらも箱の行を 2 重に映さないため (#3834)。
  * 値の表は図の一番下に在り、窓が近づくまで映らず、窓より広い表は右側が切れる。全体図と同じ理由で窓の外に出し、
  * 窓と全体図の下に図の枠の幅で組み直す (#3270)。窓と全体図は表を除いた図の高さ `worldH` の中だけを見る。
+ * 線の端の箱を挙げる種類 (考えを広げる地図、量の行き先の図、状態遷移図) は、段で引いた線の端の箱を窓に入れる所へ寄せ直し、
+ * 窓の端で切れる箱に名前の札を窓の枠の内に出す (#3836)。寄せ直しと札は種類の部品の組の `ends` が持ち、後から読む塊に置く。
+ * 札は番号の丸と処理の札の下に描き、窓と一緒に動く中身の層 (番号の丸より下の層の字の長さ `under` の所) に入れる。
  */
 function followView(
   layout: Layout,
@@ -738,11 +788,13 @@ function followView(
   m: Motion,
   id: string,
   content: string,
+  under: number,
   follow: FollowFrame,
   heads: string,
   drawTable: (s: SceneStrip, from: SceneStrip) => string,
   corner: Corner,
-): { body: string; w: number; h: number } {
+  look: SequenceLook | undefined,
+): { body: string; w: number; h: number; css: string } {
   const F = LOOK.follow;
   const M = LOOK.mini;
   const frameWidth = Math.max(1, follow.width);
@@ -770,11 +822,13 @@ function followView(
       beside: mh > mw,
     };
   };
-  const natural = sized(Math.min(worldH, Math.max(F.minH, full * F.aspect)));
+  // 見た目を選んだ時系列図の窓は電話の縦の画面を使い、留めた列の頭と器の下に今のステップの行を収める (#86 の問い3と問い4の案A、Tracelyth #93)
+  const natural = sized(Math.min(worldH, Math.max(F.minH, full * (look ? look.followAspect : F.aspect))));
   // 携帯の幅では縦長の全体図の列が枠の幅の 3 割を取り、窓が図の横の 3 割ほどしか見せない。その時は全体図を出さない。
   // 横長の全体図は窓の下に出して幅を取らないので、狭い枠でも出す。
   // ただし値の表を持つ図は、窓の下に全体図と表が重なって段を送る釦を最初の画面の外へ押し出すので、狭い枠では全体図を出さない (#3274)
-  const bare = frameWidth < F.narrow && (natural.beside || layout.strip !== undefined);
+  // 見た目を選んだ時系列図は、選んだ絵 (#86 の問い3と問い4) と同じく全体図の小窓を出さない (Tracelyth #91)
+  const bare = look !== undefined || (frameWidth < F.narrow && (natural.beside || layout.strip !== undefined));
   const tableH = layout.strip ? rewrapStrip(layout.strip, 0, 0, full).h + M.inset : 0;
   // 窓の右の全体図は窓の高さの中に収まり、窓の下の全体図と表は窓の高さに足される
   const room =
@@ -793,48 +847,47 @@ function followView(
     follow.height === undefined && follow.visible !== undefined && !fitted.beside && !bare
       ? follow.visible - fitted.vh - M.inset - M.pad * 2 - M.title
       : Number.POSITIVE_INFINITY;
-  const { vh, mw, k, mh, bw, bgW, bgH, beside } =
+  const { vh: fullVh, mw, k, mh, bw, bgW, bgH, beside } =
     fitted.mh > spare ? sized(fitted.vh, (Math.max(spare, fitted.mh / 2) / worldH) * layout.width) : fitted;
   // 右の全体図の列は枠の余りに置き、窓は図の原寸の幅まで広げる。枠が図より狭い時は今までどおり枠の幅から列を引く
   const vw = beside && !bare ? Math.min(layout.width, frameWidth - bgW - M.inset) : full;
   const clampX = (x: number): number => Math.min(layout.width - vw / 2, Math.max(vw / 2, x));
   // 時系列図は窓の上端に頭の列を貼るので、動く物は頭の列の下の残りの高さ `below` に見せる (#3118)。
   // 線は図の頭の箱の下 `top` から見せ始め、図の頭の箱は頭の列の下か窓の上に隠す (#3120)
-  // 列の図は描かない見出しの文の下 `top` から見せ始める (#3365)
-  const top =
-    heads !== ""
-      ? Math.max(...layout.boxes.map((b) => b.y + b.h)) + F.headRoom
-      : isLineupLayout(layout)
-        ? lineupHeadingBottom(layout)
-        : 0;
-  const strip = heads === "" ? 0 : F.head.pad * 2 + F.head.h;
+  // 後から読む種類は、見せ始める高さを種類の部品の組が決める (列の図は描かない見出しの文の下、#3365)
+  const parts = partsOf(layout.kind);
+  // 見た目を選んだ時系列図の留める帯は、列の頭の下の器と札まで入れる (Tracelyth #93)
+  const headLow = look ? look.shelf(layout) : Math.max(...layout.boxes.map((b) => b.y + b.h));
+  // 見た目を選ばない時系列図は、窓が図の高さを全部見せる時に頭の列を貼らない。窓が縦に動かず図の頭の箱が常に窓に入るので、
+  // 貼ると頭の列の下に図の頭の箱が映り、箱の行が 2 重になる (#3834)
+  const pinned = look !== undefined || worldH > fullVh ? heads : "";
+  const top = pinned !== "" ? headLow + F.headRoom : (parts?.top?.(layout) ?? 0);
+  const strip = pinned === "" ? 0 : look ? look.bandHeight(layout, F.head.pad) : F.head.pad * 2 + F.head.h;
+  // 頭の列を貼る時、図の頭の箱の下から図の下端までが頭の列の下の残りより低ければ、窓をその高さまで詰める。
+  // 詰めないと窓が図の下端で止まって上に寄り、頭の列の下に図の頭の箱の下の端が映る (#3834)
+  const vh = pinned !== "" && !look && worldH - headLow < fullVh - strip ? strip + worldH - headLow : fullVh;
   const below = vh - strip;
-  /** 頭の列の下の残りの窓の真ん中の高さを、図の頭の箱の下と図の下端で止める */
-  const clampY = (y: number): number => Math.min(worldH - below / 2, Math.max(top + below / 2, y));
+  /**
+   * 頭の列の下の残りの窓の真ん中の高さを、図の頭の箱の下と図の下端で止める。
+   * 見た目を選んだ時系列図は、図が窓の高さに収まる時も元の列の頭を留めた帯の下に隠すため、上の限りを下の限りより優先し、窓の下に余りが出るのを許す (Tracelyth #86)
+   */
+  const clampY = (y: number): number =>
+    look ? Math.max(top + below / 2, Math.min(worldH - below / 2, y)) : Math.min(worldH - below / 2, Math.max(top + below / 2, y));
   const r = LOOK.badge.r;
   let prev: [number, number] = [layout.width / 2, worldH / 2];
-  // 頭の列の下の残りの窓の真ん中。窓の真ん中は、これより頭の列の高さの半分だけ上に在る
-  const middles = timeline.steps.map((_, s) => {
-    // 時間軸の図は、針と印の列を必ず窓に入れる (#3165)。番号の丸へ寄せ直すと、針が窓から外れるため
-    if (isTimeLayout(layout)) {
-      const f = kindParts("time").timeFocus(
-        layout,
-        timeline,
-        s,
-        focusParts(layout, diagram, s),
-        vw,
-        below,
-      );
-      prev = [f.x + f.w / 2, f.y + f.h / 2];
-      return [clampX(prev[0]), clampY(prev[1])] as [number, number];
-    }
-    // 試す図は、出来事が着く所 (送った先の待ち行列、作ったブロック、書き換えたブロック) を窓から外さずに寄せる (#3337)。
-    // 網は図の幅いっぱいに広がるので、全部を囲んだ所の真ん中へ寄せると、狭い窓では送った先の待ち行列が窓から外れる
-    if (isTryLayout(layout)) {
-      prev = anchoredCenter(focusParts(layout, diagram, s), vw, below) ?? prev;
+  /** 段 `s` の頭の列の下の残りの窓の真ん中 */
+  const aimAt = (s: number): [number, number] => {
+    // 寄せる所を種類の部品の組が決める種類 (時間軸の図の針と印の列 #3165、試す図の出来事が着く所 #3337) は、番号の丸へ寄せ直さない
+    if (parts?.aim) {
+      prev = parts.aim(layout, timeline, s, focusParts(layout, diagram, s), vw, below) ?? prev;
       return [clampX(prev[0]), clampY(prev[1])] as [number, number];
     }
     const f = focusOf(layout, diagram, s);
+    // 見た目を選んだ時系列図は、見た目の部品の組が窓の真ん中を決め、番号の丸へ寄せ直さない (Tracelyth #91)
+    if (look) {
+      prev = look.follow(layout, s, f, prev, vw, below);
+      return [clampX(prev[0]), clampY(prev[1])] as [number, number];
+    }
     prev = f ? [f.x + f.w / 2, f.y + f.h / 2] : prev;
     const at: [number, number] = [clampX(prev[0]), clampY(prev[1])];
     // 動く物を全部囲んだ所が窓より大きいと、その端に在る番号の丸が窓から外れる。その段だけ丸の近くへ寄せ直す (#3046)。
@@ -851,22 +904,100 @@ function followView(
     // 動く物の無い次の段は、寄せ直した窓のまま止める
     prev = [near.x + near.w / 2, near.y + near.h / 2];
     return [clampX(prev[0]), clampY(prev[1])] as [number, number];
+  };
+  // 線の端の箱を挙げる種類は、段で引いた線の端の箱を窓に入れる所へ寄せ直し、窓の端で切れる箱に名前の札を出す (#3836)。
+  // 種類の部品の組を持たない構成図は、置き場に置いた部品で挙げる (#3871)
+  const ends = (parts?.ends ?? (layout.kind === "architecture" ? architectureEnds() : undefined))?.(layout, diagram, {
+    vw,
+    vh: below,
+    strip,
+    top,
+    sh: `filter="url(#dg-sh-${id})"`,
+    clamp: ([x, y]) => [clampX(x), clampY(y)],
+    moving: (s) => focusParts(layout, diagram, s),
+    corner,
+  });
+  /**
+   * 段 `s` で窓を引く倍率と、引いた窓の真ん中 (#3871)。段で動く物が今の大きさの窓に収まる段は `undefined` を返し、今の寄せ方のまま寄る。
+   * 引くのは図の中の一番小さい字が読める大きさ (`READABLE_PX`) になる所までで、段で動く物と線の端の箱と番号の丸の全てが入るならそこで止める。
+   * 全てが入らない段は、段の最初の線の先の箱と線の札を先に入れ、次に番号の丸を、残りは番号の丸に近い順に入る間だけ入れ、
+   * 囲んだ所を窓に残したまま全てを囲んだ所の真ん中へ寄せる。引いた窓が図より広い向きは図の真ん中に置く
+   */
+  const zoomAt = (s: number): { k: number; at: [number, number] } | undefined => {
+    const moving = focusParts(layout, diagram, s);
+    if (moving.length === 0) return undefined;
+    const u0 = unionRect(moving);
+    if (u0.w <= vw && u0.h <= below) return undefined;
+    const b = layout.badges.find((x) => x.step === s && !onStrip(layout, x) && x.y >= top);
+    const near = ends?.boxes(s) ?? { ends: [], named: [] };
+    const disc = b ? [{ x: b.x - r, y: b.y - r, w: r * 2, h: r * 2 }] : [];
+    const all = [...moving, ...near.ends, ...disc];
+    const u = unionRect(all);
+    const room = F.zoomRoom;
+    const k = Math.max(
+      Math.min(1, READABLE_PX / SMALLEST_TEXT_SIZE),
+      Math.min(1, vw / (u.w + room * 2), below / (u.h + room * 2)),
+    );
+    const [W, H] = [vw / k, below / k];
+    const away = (p: Rect): number => (b ? Math.hypot(Math.max(0, p.x - b.x, b.x - p.x - p.w), Math.max(0, p.y - b.y, b.y - p.y - p.h)) : 0);
+    const near1 = (list: Rect[]): Rect[] => [...list].sort((p, q) => away(p) - away(q));
+    const first = layout.edges.filter((e) => e.step === s).sort((p, q) => p.event - q.event)[0];
+    const lead = first ? [...layout.boxes.filter((x) => x.id === first.to), ...layout.labels.filter((l) => l.step === s && l.event === first.event)] : [];
+    let held: Rect | undefined;
+    for (const p of [...(lead.length > 0 ? [unionRect(lead)] : []), ...disc, ...near1([...layout.labels.filter((l) => l.step === s), ...near.named, ...all])]) {
+      const next = held ? unionRect([held, p]) : p;
+      if (next.w + room * 2 <= W && next.h + room * 2 <= H) held = next;
+    }
+    const f = held ?? u;
+    // 囲んだ所を窓に残せる範囲で全てを囲んだ所の真ん中へ寄せ、全てを囲んだ所が窓より大きい向きは、窓をその外へはみ出させない
+    const axis = (want: number, lo: number, size: number, span: number, ulo: number, usize: number): number => {
+      const a = lo + size + room - span / 2;
+      const z = lo - room + span / 2;
+      const c = a <= z ? Math.min(z, Math.max(a, want)) : lo + size / 2;
+      return usize > span ? Math.min(ulo + usize - span / 2, Math.max(ulo + span / 2, c)) : c;
+    };
+    // 引いた窓が図より広い向きは図の真ん中に置く。値の表を持つ図の縦は、窓が表の在った所を映さないよう窓の下の端を表の上に揃える (#3270)
+    const keep = (v: number, lo: number, hi: number, span: number, bottom = false): number =>
+      hi - lo <= span ? (bottom ? hi - span / 2 : (lo + hi) / 2) : Math.min(hi - span / 2, Math.max(lo + span / 2, v));
+    return {
+      k,
+      at: [keep(axis(u.x + u.w / 2, f.x, f.w, W, u.x, u.w), 0, layout.width, W), keep(axis(u.y + u.h / 2, f.y, f.h, H, u.y, u.h), top, worldH, H, layout.strip !== undefined)],
+    };
+  };
+  // 時系列図 (頭の列を窓の上端に留める) と、寄せる所を種類か見た目が決める図は窓を引かない (#3871)
+  const zooms = timeline.steps.map((_, s) => (look || parts?.aim || layout.kind === "sequence" ? undefined : zoomAt(s)));
+  const ks = zooms.map((z) => z?.k ?? 1);
+  // 頭の列の下の残りの窓の真ん中。窓の真ん中は、これより頭の列の高さの半分だけ上に在る
+  const middles = timeline.steps.map((_, s): [number, number] => {
+    const z = zooms[s];
+    if (z) {
+      // 引いた段の窓の真ん中を、次の動く物の無い段が留まる所にする
+      prev = z.at;
+      return z.at;
+    }
+    if (!ends) return aimAt(s);
+    // 寄せ直した所を次の段が留まる所にする
+    prev = ends.aim(aimAt(s), s);
+    return prev;
   });
   const centers = middles.map(([x, y]): [number, number] => [x, y - strip / 2]);
   const c0 = centers[0] as [number, number];
+  // 4 つ目の値は窓の中身の倍率で、窓を引いた段 (#3871) は 1 より小さい
+  const k0 = ks[0] as number;
   const cam: [number, number, number, number?, string?][] = [
-    [0, c0[0], c0[1]],
-    [(timeline.steps[0] as Span).start, c0[0], c0[1]],
+    [0, c0[0], c0[1], k0],
+    [(timeline.steps[0] as Span).start, c0[0], c0[1], k0],
   ];
   centers.forEach((c, s) => {
     if (s === 0) return;
     const before = centers[s - 1] as [number, number];
     const start = (timeline.steps[s] as Span).start;
-    cam.push([start, before[0], before[1], 1, EASE.inOut], [start + F.ease, c[0], c[1]]);
+    cam.push([start, before[0], before[1], ks[s - 1], EASE.inOut], [start + F.ease, c[0], c[1], ks[s]]);
   });
   const cl = centers[centers.length - 1] as [number, number];
-  cam.push([timeline.last, cl[0], cl[1], 1, EASE.inOut], [timeline.total, c0[0], c0[1]]);
-  const camKf = m.move(cam.map(([t, cx, cy, s, e]) => [t, vw / 2 - cx, vh / 2 - cy, s, e]));
+  cam.push([timeline.last, cl[0], cl[1], ks[ks.length - 1], EASE.inOut], [timeline.total, c0[0], c0[1], k0]);
+  // 窓の真ん中の図の上の点 (cx, cy) を窓の真ん中に映す。倍率 s の中身は左上を原点に縮むので、動かす量にも s を掛ける
+  const camKf = m.move(cam.map(([t, cx, cy, s = 1, e]) => [t, vw / 2 - cx * s, vh / 2 - cy * s, s, e]));
 
   // 右に出す時は窓の上端に揃え、下に出す時は窓の右端から内へ寄せる
   const bgX = beside ? vw + M.inset : vw - bgW - M.inset;
@@ -878,7 +1009,10 @@ function followView(
    * 全体図の地と札と、今見ている所の枠。窓と同じ動きで枠を動かす。
    * 時系列図の枠は頭の列の下の線を見せる所だけを囲む。頭の箱は頭の列に常に出ているため (#3122)
    */
-  const overview = (): { clip: string; body: string } => {
+  const overview = (): { clip: string; body: string; css: string } => {
+    // 図の上の点の並びを、全体図の上の点の並び (`x,y` を空白で区切る) にする
+    const miniPoints = (points: readonly Point[]): string => points.map(([x, y]) => `${r1(mx + x * k)},${r1(my + y * k)}`).join(" ");
+    const own = parts?.overview?.(layout) ?? [];
     const shapes = [
       ...layout.regions.map(
         (r) =>
@@ -888,20 +1022,23 @@ function followView(
         (b) =>
           `<rect class="dg-mm-card" style="${cs(b.color)}" x="${mx + b.x * k}" y="${my + b.y * k}" width="${b.w * k}" height="${b.h * k}" rx="${partRadius(corner, M.card)}"/>`,
       ),
-      ...(isTreeLayout(layout) ? layout.nodes : []).map(
-        (n) =>
-          `<rect class="dg-mm-card" style="${cs(n.color)}" x="${mx + n.x * k}" y="${my + n.y * k}" width="${n.w * k}" height="${n.h * k}" rx="${partRadius(corner, M.card)}"/>`,
-      ),
-      // 試す図は、待ち行列の枠を地に、網の節と出ているブロックを札に描く (#3337)
-      ...(isTryLayout(layout) ? kindParts("try").tryOverview(layout) : []).map(
-        ({ rect: t, band, color }) =>
-          `<rect class="${band ? "dg-mm-band" : "dg-mm-card"}" style="${cs(color)}" x="${mx + t.x * k}" y="${my + t.y * k}" width="${t.w * k}" height="${t.h * k}" rx="${partRadius(corner, band ? M.band : M.card)}"/>`,
-      ),
+      // 後から読む種類は、全体図に描く部品を種類の部品の組が挙げる (試す図は待ち行列の枠を地に、網の節と出ているブロックを札に描く、#3337)。
+      // 円と塗った形と線は、量の帯の曲線と集まりの円と結びの線を縮めても元の図と同じ形に見せるために描く (#3849)
+      ...own.map((s) => {
+        const style = `style="${cs(s.color)}"`;
+        if ("disc" in s) return `<circle class="${s.band ? "dg-mm-disc" : "dg-mm-dot"}" ${style} cx="${r1(mx + s.disc.cx * k)}" cy="${r1(my + s.disc.cy * k)}" r="${r1(s.disc.r * k)}"/>`;
+        if ("area" in s) return `<path class="dg-mm-area" ${style} d="M${miniPoints(s.area)}Z"/>`;
+        if ("line" in s) return `<polyline class="dg-mm-line" ${style} points="${miniPoints(s.line)}"/>`;
+        const t = s.rect;
+        return `<rect class="${s.band ? "dg-mm-band" : "dg-mm-card"}" ${style} x="${mx + t.x * k}" y="${my + t.y * k}" width="${t.w * k}" height="${t.h * k}" rx="${partRadius(corner, s.band ? M.band : M.card)}"/>`;
+      }),
     ].join("");
+    // 窓を引いた段 (#3871) の枠は、窓が映す図の広さ (窓の幅と高さを倍率で割った広さ) に合わせて広げる
     const vp = m.move(
-      cam.map(([t, cx, cy, , e]) => [t, mx + (cx - vw / 2) * k, my + (cy - vh / 2) * k, 1, e]),
+      cam.map(([t, cx, cy, s = 1, e]) => [t, mx + (cx - vw / 2 / s) * k, my + (cy - vh / 2 / s) * k, 1 / s, e]),
     );
     return {
+      css: own.some((shape) => !("rect" in shape)) ? MINI_SHAPE_CSS : "",
       clip: `<clipPath id="dg-mm-${id}">${frameShape(corner, "", { x: mx, y: my, w: mw, h: mh }, `<rect x="${mx}" y="${my}" width="${mw}" height="${mh}" rx="4"/>`)}</clipPath>`,
       body:
         frameShape(
@@ -914,23 +1051,24 @@ function followView(
         `<g clip-path="url(#dg-mm-${id})"><rect class="dg-mm-world" x="${mx}" y="${my}" width="${mw}" height="${mh}"/>${shapes}<rect class="dg-mm-vp dg-a"${strip === 0 ? "" : ` y="${strip * k}"`} width="${vw * k}" height="${(vh - strip) * k}" rx="${partRadius(corner, 2)}" style="${vp}"/></g>`,
     };
   };
-  const mini = bare ? { clip: "", body: "" } : overview();
+  const mini = bare ? { clip: "", body: "", css: "" } : overview();
   // 頭の列は窓の中身の上に重ね、窓と同じ時刻と緩急で横にだけ動かす (#3118)
   const head =
     strip === 0
       ? ""
       : `<g class="dg-hd"><rect class="dg-hd-bg" width="${vw}" height="${strip}"/><line class="dg-sep" x1="0" y1="${strip}" x2="${vw}" y2="${strip}"/>` +
-        `<g class="dg-a" style="${m.move(cam.map(([t, cx, , s, e]) => [t, vw / 2 - cx, 0, s, e]))}">${heads}</g></g>`;
+        `<g class="dg-a" style="${m.move(cam.map(([t, cx, , s, e]) => [t, vw / 2 - cx, 0, s, e]))}">${pinned}</g></g>`;
+  const tags = ends ? ends.tags(middles, m, timeline, ks) : "";
   const body =
     `<defs><clipPath id="dg-vp-${id}">${frameShape(corner, "", { x: 0, y: 0, w: vw, h: vh }, `<rect width="${vw}" height="${vh}" rx="${LOOK.region.radius}"/>`)}</clipPath>${mini.clip}</defs>` +
-    `<g clip-path="url(#dg-vp-${id})"><rect class="dg-vp-bg" width="${vw}" height="${vh}"/><g class="dg-a" style="${camKf}">${content}</g>${head}</g>` +
+    `<g clip-path="url(#dg-vp-${id})"><rect class="dg-vp-bg" width="${vw}" height="${vh}"/><g class="dg-a" style="${camKf}">${content.slice(0, under)}${tags}${content.slice(under)}</g>${head}</g>` +
     `${frameShape(corner, ' class="dg-vp-frame"', { x: 0.5, y: 0.5, w: vw - 1, h: vh - 1 }, `<rect class="dg-vp-frame" x="0.5" y="0.5" width="${vw - 1}" height="${vh - 1}" rx="${LOOK.region.radius}"/>`)}${mini.body}`;
   const w = beside && !bare ? vw + M.inset + bgW : full;
   // 全体図を出さない時は、窓のすぐ下に表を置く
   const bottom = beside || bare ? vh : bgY + bgH;
-  if (!layout.strip) return { body, w, h: bottom };
+  if (!layout.strip) return { body, w, h: bottom, css: mini.css };
   const table = rewrapStrip(layout.strip, 0, bottom + M.inset, full);
-  return { body: body + drawTable(table, layout.strip), w, h: table.y + table.h };
+  return { body: body + drawTable(table, layout.strip), w, h: table.y + table.h, css: mini.css };
 }
 
 /**
@@ -952,6 +1090,14 @@ export function paletteOf(options: RenderOptions, theme: Theme): Palette {
   return { ...palette, [theme]: { ...palette[theme], ...options.colors } };
 }
 
+/**
+ * 寄って追う形の SVG を描く (Tracelyth #91)。`renderDiagram` が返した図の原本と並びと時刻の表を渡す。`palette` はパレットの名前かパレット。
+ * 再生の部品が狭い枠に置いた図をこの形で描くので、全体図の小窓と列の頭の留め方を画面を開かずに確かめるのに使う
+ */
+export function followSvg(diagram: DiagramModel, layout: Layout, timeline: Timeline, palette: string | Palette, theme: Theme, follow: FollowFrame): string {
+  return drawSvg(diagram, layout, timeline, typeof palette === "string" ? resolvePalette(palette) : palette, theme, follow);
+}
+
 /** 原本の JSON から図を描く。原本が形に合わない時は、誤りの場所を添えて断る。 */
 export function renderDiagram(input: unknown, options: RenderOptions = {}): Rendered {
   return drawDiagram(input, options);
@@ -960,13 +1106,32 @@ export function renderDiagram(input: unknown, options: RenderOptions = {}): Rend
 /** `renderDiagram` の中身。package の中の崩れの検査は、崩れを数える関数を足してここを呼ぶ (#3494) */
 export function drawDiagram(input: unknown, options: DrawOptions = {}): Rendered {
   const lang = options.lang ?? DEFAULT_LANG;
+  return withDrawnBlocks(readOrFail(input, lang), options.blocks, lang, (diagram) => renderRead(diagram, options, lang));
+}
+
+/**
+ * 描いた図を、足したブロックの定義を有効にしたまま描き直す (#3606)。
+ * 足した箱の形と足した線の模様は描く間だけ引けるので (`userBoxOf`、`userEdgeOf`)、描き終えた後に窓の幅で描き直す書き出しは、ここを通して描く。
+ * `blocks` には `renderDiagram` に渡したのと同じ定義を渡す
+ */
+export function redrawWithBlocks<T>(input: unknown, options: { blocks?: UserBlocks; lang?: NotationLang }, run: () => T): T {
+  const lang = options.lang ?? DEFAULT_LANG;
+  return withDrawnBlocks(readOrFail(input, lang), options.blocks, lang, run);
+}
+
+/** 原本を読む。読めない時は描けない訳の文で断る */
+function readOrFail(input: unknown, lang: NotationLang): Diagram {
   const read = readDiagram(input, { lang });
   if (!read.ok)
     throw new Error(
       FIGURE_TEXT[lang].cannotDraw(read.errors.map((e) => `${e.pointer} ${e.message}`).join(" / ")),
     );
-  // 使う人が足したブロックの定義は、描く間だけ有効にする。原本の頭の定義が、引数で渡した同じ名前の定義に勝つ (#3399)
-  return withUserBlocks([options.blocks, read.diagram.define], () => renderRead(useUserBlocks(read.diagram, lang), options, lang));
+  return read.diagram;
+}
+
+/** 使う人が足したブロックの定義は、描く間だけ有効にする。原本の頭の定義が、引数で渡した同じ名前の定義に勝つ (#3399) */
+function withDrawnBlocks<T>(diagram: Diagram, blocks: UserBlocks | undefined, lang: NotationLang, run: (drawn: Diagram) => T): T {
+  return withUserBlocks([blocks, diagram.define], () => run(useUserBlocks(diagram, lang)));
 }
 
 /**
@@ -987,6 +1152,9 @@ function useUserBlocks(diagram: Diagram, lang: NotationLang): Diagram {
     if (found.base !== want) fail(m.wrongBase(name, found.base, want));
     // 引数 blocks で渡した定義は原本の形の検査を通らないので、SVG に入る path をここで確かめる (#3400)
     if (found.path !== undefined && !isUserPath(found.path)) fail(`${name}: ${m.badPath}`);
+    // 色付きの絵柄 (#3633) の色と path も、描く前に描き方で確かめる。描き方は定義を読む処理と一緒に読み、読む前は足した箱の形と同じく絵柄を描かない
+    const reader = userBlockReader();
+    if (found.paints && reader && reader.paint(name, 0, 0, 1) === undefined) fail(`${name}: ${m.badPath}`);
     const error = found.icon && tablerError(found.icon, TABLER_MESSAGES[lang]);
     if (error) fail(error);
     return found;
@@ -1010,51 +1178,44 @@ function useUserBlocks(diagram: Diagram, lang: NotationLang): Diagram {
 function renderRead(source: Diagram, options: DrawOptions, lang: NotationLang): Rendered {
   const read = { diagram: source };
   // 並べ方と描き方は版1と同じ欄の形を読み、図の id もこの形の字から作る (#3346)。
+  // 後から読む種類は、種類の名前で引いた部品の組が並べる前の直しと並べ方を持つ (#3656)。
   // 配管の図は `[fold]` の呼び出しの内側の段を、開くと頼まれていなければ 1 つの段にまとめてから並べる (#3389)
-  const model = toModel(read.diagram);
-  const diagram = model.kind === "pipe" ? kindParts("pipe", lang).foldPipe(model, options.open ?? [], lang) : model;
-  // 置き場を持つ図の種類は、置き場の並べ方で並べる (#3345)。後から読む図の種類 (#3347) と置き場の無い図の種類は登録簿から並べ方を引き、
-  // 知らない種類は構成図の並べ方で並べる
-  const folder = FOLDERS[diagram.kind];
-  const layout = folder?.layout
-    ? folder.layout(diagram, lang)
-    : diagram.kind === "state"
-      ? kindParts("state", lang).layoutState(diagram, lang)
-      : diagram.kind === "flow"
-        ? kindParts("flow", lang).layoutFlow(diagram, lang)
-      : diagram.kind === "git"
-        ? kindParts("git", lang).layoutGit(diagram)
-        : diagram.kind === "time"
-          ? kindParts("time", lang).layoutTime(diagram, lang)
-          : diagram.kind === "tree"
-            ? kindParts("tree", lang).layoutTree(diagram)
-            : diagram.kind === "lineup"
-              ? kindParts("lineup", lang).layoutLineup(diagram, {
-                  lang,
-                  ...(options.width === undefined ? {} : { width: options.width }),
-                })
-              : diagram.kind === "try"
-                ? kindParts("try", lang).layoutTry(diagram, lang, {
-                    ...(options.width === undefined ? {} : { width: options.width }),
-                  })
-                : diagram.kind === "pipe"
-                  ? kindParts("pipe", lang).layoutPipe(diagram, {
-                      lang,
-                      ...(options.width === undefined ? {} : { width: options.width }),
-                    })
-                  : diagram.kind === "chart"
-                    ? kindParts("chart", lang).layoutChart(diagram, {
-                        ...(options.width === undefined ? {} : { width: options.width }),
-                      })
-                    : KIND_FOLDERS.architecture.layout(diagram, lang);
-  // 色味を指定しない図は、図の種類の既定の色味で描く (#3398)
-  const kindPalette = options.palette === undefined ? KIND_PALETTE[diagram.kind] : undefined;
+  // 止めて置く図 (#3801) は、種類の部品の組が持つ止めて置く時の直し (量の図は段の名前の所に図の題を出す) を、並べる前に当てる
+  const given = toModel(read.diagram);
+  const parts = partsOf(given.kind, lang);
+  // 場面を書いた図 (#3878) は、場面を書ける種類の部品の組の場面の描き方が、場面ごとの図と縦に並べた図を描く
+  if (given.scenes && parts?.scenes) return parts.scenes.render(given, options, lang);
+  const model = options.figure === true ? (parts?.figure?.(given) ?? given) : given;
+  // 札で見せる図 (#3877) は、箱の説明を名前の下の字から札へ移してから並べる。箱は説明の字の幅まで広がらない
+  const { diagram, notes } = takeNotes(parts?.fold?.(model, options, lang) ?? model);
+  // 後から読む図の種類 (#3347) は部品の組の並べ方で並べ、時系列図は登録簿に登録した並べ方で並べ (#3345、#3763)、
+  // 構成図と知らない種類は構成図の並べ方で並べる。種類の行に `[shape: pipe]` を書いた時系列図は、見た目の部品の組の並べ方で並べる (#3720)
+  const look = sequenceLookFor(diagram, lang);
+  const laid = look
+    ? look.layout(diagram, lang)
+    : parts
+      ? parts.layout(diagram, lang, options)
+      : eagerLayout(diagram.kind === "sequence" ? "sequence" : "architecture", lang)(diagram, lang);
+  // 札を持つ箱の印は、並べた箱の右上に置く (#3877)。並べ方が持つ目盛りの札 (#3896) の後ろに足す
+  const placed = [...(laid.noteCards ?? []), ...placeNotes(notes, laid.boxes)];
+  const layout = placed.length > 0 ? { ...laid, noteCards: placed } : laid;
+  const rendered = drawLaid(diagram, layout, options, lang);
+  return diagram === model || diagram.steps.length === model.steps.length ? rendered : { ...rendered, source: model };
+}
+
+/**
+ * 並べた図を、図の種類の既定の色味と札の時刻の直しで描く。場面を書いた図 (#3878) の場面の描き方も、場面ごとの図をここで描く。
+ * 色味を指定しない図は、図の種類の既定の色味で描く (#3398)。頁に止めて置く図 (#3801) は、頁の白い地に馴染む澄んだ色味 (`clear`) を既定にする
+ */
+export function drawLaid(diagram: DiagramModel, layout: Layout, options: DrawOptions, lang: NotationLang): Rendered {
+  const parts = partsOf(diagram.kind, lang);
+  const kindPalette = options.palette === undefined ? (KIND_PALETTE[diagram.kind] ?? (options.figure === true ? "clear" : undefined)) : undefined;
   const drawn = kindPalette === undefined ? options : { ...options, palette: kindPalette };
   const timeline = buildTimeline(diagram, options.still === true);
-  // 手順の図の段の印の点と運ぶ物と光る間は、手順の図の描く部品が時刻の表を直す (#3561)
-  const timed = diagram.kind === "flow" ? kindParts("flow", lang).flowTimes(diagram, timeline) : timeline;
-  const rendered = renderLayout(diagram, layout, timed, drawn);
-  return diagram === model || diagram.steps.length === model.steps.length ? rendered : { ...rendered, source: model };
+  // 札の時刻は部品の組が直す。手順の図は段の印の点と運ぶ物と光る間を直し (#3561)、
+  // 回り続ける図と表どうしの関係の図の札は、走り出しを待たずに出て段の終わりに消える (#3623、#3618)
+  const timed = parts?.times?.(diagram, timeline) ?? timeline;
+  return renderLayout(diagram, layout, timed, drawn);
 }
 
 /**
@@ -1073,9 +1234,23 @@ export function renderLayout(
   const traces: Trace[] = [];
   const framed: Framed[] = [];
   const pieces: PipePiece[] = [];
-  const svg = drawSvg(diagram, layout, timeline, palette, theme, undefined, ink, traces, framed, pieces);
-  // 箱の札は、時間軸の図と列の図では描く部品が別に描くので、崩れの確かめも箱の札を描いた図の種類の箱だけを見る
-  const carded = isTimeLayout(layout) || isLineupLayout(layout) ? [] : layout.boxes.filter((box) => !box.ghost);
+  const strokes: Stroke[] = [];
+  // 止めて置く図 (#3801) は、最後の段の止め絵の時刻と、頁が暗い時の色味を渡す
+  const figure: StillFigure | undefined =
+    options.figure === true
+      ? { at: timeline.stills[timeline.steps.length - 1] ?? 0, dark: paletteOf(options, "dark"), ...(options.focus === undefined ? {} : { focus: options.focus }) }
+      : undefined;
+  // HTML で描く種類 (判定の表、#3879) は SVG を描かず、種類の部品が HTML の字を返す。字を記録しないので、重なりと崩れも数えない
+  const html = partsOf(layout.kind)?.html;
+  // 手描きの線は描き終えた SVG の形を描き替える。崩れは描いた時に記録した字と線から数えるので、描き替えても変わらない
+  const htmlFigure = figure ? { className: `dg-still-${nameOf(`${paletteVars(palette, theme)}|${paletteVars(figure.dark, "dark")}`)}`, dark: figure.dark } : undefined;
+  const svg = html
+    ? options.picture === true && html.picture
+      ? html.picture(layout, palette, theme)
+      : html.markup(layout, palette, theme, htmlFigure)
+    : drawLines(drawSvg(diagram, layout, timeline, palette, theme, undefined, ink, traces, framed, pieces, strokes, figure), options.line, options.lang ?? DEFAULT_LANG);
+  // 箱の札を種類の部品の組が描く図の種類 (時間軸の図と列の図) は、崩れの確かめも共通の描き方が箱の札を描いた図の種類の箱だけを見る
+  const carded = partsOf(layout.kind)?.ownBoxes ? [] : layout.boxes.filter((box) => !box.ghost);
   const breaks = options.findBreaks?.({
     inks: ink,
     traces,
@@ -1086,6 +1261,7 @@ export function renderLayout(
     edges: layout.edges,
     layout,
     ...(pieces.length > 0 ? { pieces } : {}),
+    ...(strokes.length > 0 ? { strokes } : {}),
   });
   return {
     svg,

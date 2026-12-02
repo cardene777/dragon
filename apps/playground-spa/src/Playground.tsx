@@ -19,25 +19,38 @@ import {
   diagramKind,
   loadFor,
   loadValidator,
+  NOTATION_WORDS,
   parseNotation,
   printNotation,
   readDiagram,
   renderDiagram,
   type Theme,
 } from "@cardenelabs/dragon/light";
-import { type ReactElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, Fragment, type ReactElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { paintJson, paintNotation, type Span } from "./editor/highlight";
 import { fieldNotices, jsonErrorLine, lineNotices, type Notice } from "./editor/notices";
-import { insertLines, type PartId, partLines } from "./editor/shelf-items";
 import { Shelf } from "./editor/Shelf";
+import { LATER_SHELF } from "./editor/shelf-first";
+import type { PartId } from "./editor/shelf-items";
+import { MIN_WIDTHS, type Pane, readWidths, resizeTo, saveWidths, shownWidths, type Widths } from "./editor/split";
+import { SplitHandle } from "./editor/SplitHandle";
 import { Stage } from "./editor/Stage";
+import { useEditorBand } from "./editor/useEditorBand";
 import { type ExampleKey, exampleText, FIRST_EXAMPLE, firstScreenText, LATER_EXAMPLES, NEW_FILE_NAME, TEMPLATE, whichExample } from "./examples";
-import { fromHash, toHash } from "./share";
+import { fromHash, fromPackedHash, hashKind, toHash } from "./share";
 import { definitionsFailed, definitionsReady, kindFailed, kindReady, onDefinitionsSettled, onKindSettled, onValidatorSettled, validatorFailed, validatorReady } from "./site/kinds";
 import { useLater } from "./site/later";
 import { type CountedPart, type Lang, TEXT } from "./text";
 
-type Tab = "notation" | "json";
+type Tab = "notation" | "json" | "html";
+
+type HtmlTabModule = typeof import("./editor/html-tab");
+
+let htmlTabModule: HtmlTabModule | undefined;
+
+/** HTMLの変換と色分けを、HTMLのタブを初めて選んだ時に読む */
+const loadHtmlTab = async (): Promise<HtmlTabModule> => (htmlTabModule ??= await import("./editor/html-tab"));
 
 interface Problem {
   /** 誤りを出す言葉。記法の誤りも JSON の誤りも頁の言葉 (#3137) */
@@ -136,9 +149,18 @@ function fromJson(text: string, pageLang: Lang): Outcome {
     const line = jsonErrorLine(message, text);
     return { ok: false, problem: { lang: pageLang, notices: [{ ...(line !== undefined ? { line } : {}), text: TEXT[pageLang].notJson(message) }] } };
   }
-  const waiting = waitValidator(pageLang);
+  // 定義 (`define`) を持つ原本は、記法に書き戻す処理が定義を読む処理と一緒に届くので、その塊も待つ (#3633)
+  const defines = typeof value === "object" && value !== null && "define" in value;
+  const waiting = waitValidator(pageLang) ?? (defines ? waitDefinitions("blocks 1", pageLang) : undefined);
   if (waiting) return waiting;
   return check(value, pageLang, text);
+}
+
+/** HTMLの形を読む。誤りはHTMLの行と頁の言葉で出す */
+function fromHtml(text: string, pageLang: Lang): Outcome {
+  const read = htmlTabModule!.htmlToDiagram(text, { lang: pageLang });
+  if (!read.ok) return { ok: false, problem: { lang: pageLang, notices: lineNotices(read.errors) } };
+  return check(read.diagram, pageLang);
 }
 
 /** 書き出す file の名前。空なら新規の名前にし、`.dragon` で終わらなければ付ける */
@@ -181,8 +203,13 @@ interface Start {
   outcome: Outcome;
 }
 
-/** URL の `#` の後ろに書いた中身があればそれを、無ければ頁の言葉の最初の見本を開く */
+/**
+ * URL の `#` の後ろに書いた中身があればそれを、無ければ頁の言葉の最初の見本を開く。
+ * 縮めた記法 (`#z=`) は読み終えてから書く欄に入れ、記法を写して開いた URL (`#paste`) は書く欄を空にする (#3697)
+ */
 function start(lang: Lang): Start {
+  const kind = hashKind(location.hash);
+  if (kind === "packed" || kind === "paste") return { text: "", example: null, outcome: fromNotation("", lang) };
   const shared = fromHash(location.hash);
   const text = shared ?? firstScreenText(FIRST_EXAMPLE, lang);
   return { text, example: shared === undefined ? FIRST_EXAMPLE : (whichExample(text)?.key ?? null), outcome: fromNotation(text, lang) };
@@ -207,6 +234,7 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
   const [tab, setTab] = useState<Tab>("notation");
   const [text, setText] = useState(first.text);
   const [json, setJson] = useState("");
+  const [html, setHtml] = useState("");
   const [example, setExample] = useState<ExampleKey | null>(first.example);
   const [drawn, setDrawn] = useState<Diagram | null>(first.outcome.ok ? first.outcome.diagram : null);
   const [blocked, setBlocked] = useState<Problem | typeof KIND_WAITING | null>(first.outcome.ok ? null : first.outcome.problem);
@@ -225,6 +253,10 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
   const [jump, setJump] = useState<{ step: number; count: number } | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const gutter = useRef<HTMLDivElement>(null);
+  /** 書く欄の下に敷いた色の層 (#3613) */
+  const paint = useRef<HTMLPreElement>(null);
+  /** 日本語の入力で字を組んでいる間。組んでいる字は書く欄の字で見せ、色の層を隠す */
+  const [composing, setComposing] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   /** 部品を足した後に見せる行。描き直した後に書く欄を送る */
   const reveal = useRef<number | null>(null);
@@ -255,6 +287,49 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
    */
   const hints = tab === "notation" && read.ok ? lineNotices(read.notices ?? []) : [];
 
+  /*
+   * 棚と記法の欄の幅 (#3612)。人が引いた幅を手元に残し、編集画面の幅に収まる幅で並べる。
+   * 引いている間に何度も描き直すので、最新の幅は描き直しを待たずに読めるよう ref にも持つ
+   */
+  const editor = useRef<HTMLDivElement>(null);
+  const band = useEditorBand();
+  const withShelf = band === "wide";
+  const [asked, setAsked] = useState<Widths>(readWidths);
+  const askedNow = useRef(asked);
+  const [total, setTotal] = useState(0);
+  useLayoutEffect(() => {
+    const el = editor.current;
+    if (!el) return;
+    setTotal(el.clientWidth);
+    const watch = new ResizeObserver(() => setTotal(el.clientWidth));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const shown = shownWidths(asked, total, withShelf);
+  const resizePane = (pane: Pane, next: number): void => {
+    const widths = resizeTo(askedNow.current, pane, next, editor.current?.clientWidth ?? 0, withShelf);
+    askedNow.current = widths;
+    setAsked(widths);
+  };
+  const keepWidths = (): void => saveWidths(askedNow.current);
+  /** つまみが読み上げに渡す、左の欄の最も広い幅 */
+  const widest = (pane: Pane): number | undefined => {
+    if (total <= 0) return undefined;
+    const other = pane === "shelf" ? shown.code : withShelf ? shown.shelf : 0;
+    return total - MIN_WIDTHS.stage - other;
+  };
+  const splitHandle = (pane: Pane): ReactElement => (
+    <SplitHandle
+      pane={pane}
+      label={t.split[pane]}
+      width={shown[pane]}
+      min={MIN_WIDTHS[pane]}
+      max={widest(pane)}
+      onResize={(next) => resizePane(pane, next)}
+      onDone={keepWidths}
+    />
+  );
+
   useLayoutEffect(() => {
     const line = reveal.current;
     if (line === null || !area.current) return;
@@ -277,9 +352,10 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
     else setBlocked(outcome.problem);
   };
 
-  const writeJson = (next: string): void => {
-    setJson(next);
-    const outcome = fromJson(next, lang);
+  const writeSource = (next: string, source: Exclude<Tab, "notation">): void => {
+    if (source === "json") setJson(next);
+    else setHtml(next);
+    const outcome = source === "json" ? fromJson(next, lang) : fromHtml(next, lang);
     if (!outcome.ok) {
       setBlocked(outcome.problem);
       return;
@@ -304,6 +380,7 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
     if (outcome.ok) {
       accept(outcome.diagram);
       setJson(asJson(outcome.diagram));
+      if (htmlTabModule) setHtml(htmlTabModule.diagramToHtml(outcome.diagram, { page: true, lang: to }));
     } else setBlocked(outcome.problem);
   };
 
@@ -350,10 +427,11 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
 
-  /** 部品の行を記法に足す。宣言は最初の段の前、段の中の行は最後の段に入る */
+  /** 部品の行を記法に足す。宣言は最初の段の前、段の中の行は最後の段に入る。棚は雛形の塊が届いてから部品を並べるので、押せる時は届いている */
   const addPart = (id: PartId): void => {
-    if (!base) return;
-    const added = insertLines(text, partLines(id, base, lang));
+    const shelf = LATER_SHELF.state();
+    if (!base || shelf.status !== "ready") return;
+    const added = shelf.value.insertLines(text, shelf.value.partLines(id, base, lang));
     if (tab !== "notation") setTab("notation");
     writeNotation(added.text);
     reveal.current = added.line;
@@ -366,6 +444,14 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
   };
 
   const switchTab = (next: Tab): void => {
+    if (next === "html") {
+      void loadHtmlTab().then((loaded) => {
+        setHtml(drawn ? loaded.diagramToHtml(drawn, { page: true, lang }) : "");
+        setBlocked(null);
+        setTab("html");
+      });
+      return;
+    }
     setTab(next);
     if (next === "json") {
       // JSON の側には最後に描けた図を出す。記法の誤りはこの側の誤りではない
@@ -379,9 +465,9 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
 
   /** 帯が言葉を `next` に替える前に呼ぶ。言葉そのものは帯が替える */
   const switchLang = (next: Lang): void => {
-    // JSON の側に誤りが出ている間は、書いた JSON を見本に替えずに残し、誤りを替えた頁の言葉で出し直す
-    if (tab === "json" && problem) {
-      const outcome = fromJson(json, next);
+    // JSONかHTMLの側に誤りが出ている間は、書いた字を見本に替えずに残し、誤りを替えた頁の言葉で出し直す
+    if (tab !== "notation" && problem) {
+      const outcome = tab === "json" ? fromJson(json, next) : fromHtml(html, next);
       if (!outcome.ok) setBlocked(outcome.problem);
       return;
     }
@@ -402,11 +488,29 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
     }
   };
 
+  // 縮めた記法の URL で開いた時は、読み終えた記法を書く欄に入れる。読めない時は最初の見本を開く (#3697)
+  const writeShared = useRef<(next: string | undefined) => void>(() => undefined);
+  useLayoutEffect(() => {
+    writeShared.current = (next) =>
+      next === undefined ? replace(firstScreenText(FIRST_EXAMPLE, lang), FIRST_EXAMPLE, `${FIRST_EXAMPLE}.dragon`, lang) : writeNotation(next);
+  });
+  useEffect(() => {
+    if (hashKind(location.hash) !== "packed") return undefined;
+    let live = true;
+    void fromPackedHash(location.hash).then((next) => {
+      if (live) writeShared.current(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const [pasteAsked] = useState(() => hashKind(location.hash) === "paste");
+
   // 図の種類の塊が届いたら、書いてある中身を読み直す。待っていた種類の図に替わり、読めなかった種類は誤りを出す (#3248)
   const reread = useRef<() => void>(() => undefined);
   useLayoutEffect(() => {
     reread.current = () => {
-      const outcome = tab === "json" ? fromJson(json, lang) : fromNotation(text, lang);
+      const outcome = tab === "json" ? fromJson(json, lang) : tab === "html" ? fromHtml(html, lang) : fromNotation(text, lang);
       if (outcome.ok) accept(outcome.diagram);
       else setBlocked(outcome.problem);
     };
@@ -423,7 +527,20 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
     return () => onBeforeLang(null);
   });
 
-  const value = tab === "notation" ? text : json;
+  const value = tab === "notation" ? text : tab === "json" ? json : html;
+  /** 書く欄の字を語の役ごとに分けた物。色の層が描く (#3613) */
+  const painted = useMemo((): Span[][] => {
+    if (tab === "notation") return paintNotation(value, NOTATION_WORDS);
+    if (tab === "json") return paintJson(value);
+    return htmlTabModule!.paintHtml(value);
+  }, [tab, value]);
+  // 字が替わって色の層の高さが変わった後も、書く欄と同じ所まで送っておく
+  useLayoutEffect(() => {
+    if (paint.current && area.current) {
+      paint.current.scrollTop = area.current.scrollTop;
+      paint.current.scrollLeft = area.current.scrollLeft;
+    }
+  }, [painted]);
   // 図の側と同じ言葉で描いた時の重なり。誤りの間は最後に描けた図の重なりになるが、欄は誤りを出すので見せない
   const overlaps = useMemo(() => (drawn ? renderDiagram(drawn, { lang }).overlaps : []), [drawn, lang]);
   const lines = value.split("\n").length;
@@ -438,7 +555,7 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
     };
 
   return (
-    <div className="pg">
+    <div className="pg" ref={editor} style={{ "--pg-shelf": `${shown.shelf}px`, "--pg-code": `${shown.code}px` } as CSSProperties}>
       <Shelf
         lang={lang}
         base={base}
@@ -450,6 +567,7 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
         onPart={addPart}
       />
       {shelfOpen && <button type="button" className="pg-shelf-scrim" aria-label={t.shelf.close} onClick={() => setShelfOpen(false)} />}
+      {band === "wide" && splitHandle("shelf")}
 
       <section className="pg-code" data-playground="editor-pane" data-folded={folded}>
         <div className="pg-bar">
@@ -465,9 +583,9 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
             <span className="pg-icon" data-icon="list" aria-hidden="true" />
           </button>
           <div className="pg-tabs" role="tablist">
-            {(["notation", "json"] as const).map((k) => (
+            {(["notation", "json", "html"] as const).map((k) => (
               <button key={k} type="button" role="tab" data-playground={`tab-${k}`} aria-selected={tab === k} onClick={() => switchTab(k)}>
-                {k === "notation" ? t.notation : "JSON"}
+                {k === "notation" ? t.notation : k === "json" ? "JSON" : "HTML"}
               </button>
             ))}
           </div>
@@ -502,7 +620,7 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
             {folded ? t.unfold : t.fold} {folded ? "▴" : "▾"}
           </button>
         </div>
-        <div className="pg-code-body" hidden={folded}>
+        <div className="pg-code-body" hidden={folded} data-composing={composing ? "true" : undefined}>
           <div className="pg-gutter" ref={gutter} aria-hidden="true">
             {Array.from({ length: lines }, (_, i) => (
               <div key={i} className={errorLines.has(i + 1) ? "is-error" : undefined}>
@@ -510,19 +628,44 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
               </div>
             ))}
           </div>
-          <textarea
-            ref={area}
-            className="pg-text"
-            data-playground="editor"
-            aria-label={t.editor}
-            spellCheck={false}
-            wrap="off"
-            value={value}
-            onChange={(e) => (tab === "notation" ? writeNotation(e.target.value) : writeJson(e.target.value))}
-            onScroll={(e) => {
-              if (gutter.current) gutter.current.scrollTop = e.currentTarget.scrollTop;
-            }}
-          />
+          <div className="pg-field">
+            <pre ref={paint} className="pg-paint" data-playground="paint" aria-hidden="true">
+              {painted.map((spans, i) => (
+                <Fragment key={i}>
+                  {i > 0 && "\n"}
+                  {spans.map((span, j) =>
+                    span.role ? (
+                      <span key={j} data-syn={span.role}>
+                        {span.text}
+                      </span>
+                    ) : (
+                      <Fragment key={j}>{span.text}</Fragment>
+                    ),
+                  )}
+                </Fragment>
+              ))}
+            </pre>
+            <textarea
+              ref={area}
+              className="pg-text"
+              data-playground="editor"
+              aria-label={t.editor}
+              placeholder={pasteAsked && tab === "notation" ? t.pasteHere : undefined}
+              spellCheck={false}
+              wrap="off"
+              value={value}
+              onChange={(e) => (tab === "notation" ? writeNotation(e.target.value) : writeSource(e.target.value, tab))}
+              onScroll={(e) => {
+                if (gutter.current) gutter.current.scrollTop = e.currentTarget.scrollTop;
+                if (paint.current) {
+                  paint.current.scrollTop = e.currentTarget.scrollTop;
+                  paint.current.scrollLeft = e.currentTarget.scrollLeft;
+                }
+              }}
+              onCompositionStart={() => setComposing(true)}
+              onCompositionEnd={() => setComposing(false)}
+            />
+          </div>
         </div>
         <div className="pg-notices" data-playground="status" data-state={problem ? "error" : waitingKind ? "waiting" : "ok"} role="status">
           {problem && said ? (
@@ -608,6 +751,7 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
           )}
         </div>
       </section>
+      {band !== "stacked" && splitHandle("code")}
 
       <Stage
         diagram={drawn}

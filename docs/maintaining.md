@@ -10,6 +10,15 @@ dragon を管理する人 (と、管理を手伝う AI) が使う決まりを置
 選び方は `scripts/test-related.mjs` の冒頭にあり、import でたどれない材料は `test-support/related-table.json` が検査の file へ結ぶ。
 回す前に、選んだ検査の file の名前と数を出す。
 
+実装のstepの関門は、テストを書くstepで記録した命令だけを回し、`.ikkan/checks.md`の欄`届く検査`は`無し`にする (本人が2026-11-21に決めた、#3813)。
+管の図の中心のfileを変えると関係する検査が全ての検査に近い数になり、1回5分の上限の中で回り切らずに関門が止まるため。
+変えた所を読むほかの検査は、版を出す前に配る前の関門が回す一式が確かめる。
+
+広く確かめたい時は、手でpackageをbuildしてから`pnpm typecheck`と`pnpm test:related`をこの順に回す。
+検査はbuildした`dist`を読み、`pnpm test:related`はbuildしないので、buildを先に回す。
+`pnpm test:related`が起こすvitestは検査のfileの型を見ないため、`pnpm typecheck`も回す (#3730)。
+型の検査も検査のfileが読む`dist`の型の定義を読み、`dist`が無いと`TS2307`で落ちるので、buildの後に回す。
+
 どの規則にも当たらない file を変えた時は、命令は検査を回さずにその file の名前を出して止まる。
 検査が読む file なら、検査の file から import するか path を字で書く。
 検査が読まない file なら、表の `materials` に理由と共に足す。
@@ -19,8 +28,11 @@ dragon を管理する人 (と、管理を手伝う AI) が使う決まりを置
 `#2602` では、例を 1 つ直した時に例の実物を読む検査を選び損ね、取り込んだ後に赤が 3 度残った。
 
 一式は、版を出す前の配る前の関門で 1 回だけ回す。
-配る前の関門 (`deployable.sh --since v<前の版>`) は `.ikkan/checks.md` の配る前の 7 つの欄を回し、テストは `配る前のテスト` の欄が package の検査 (`packages/`) と見本帳の検査 (`apps/`) を 2 回の vitest に分けて回す (#3589)。
+配る前の関門 (`deployable.sh --since v<前の版>`) は `.ikkan/checks.md` の配る前の 7 つの欄を回し、テストは `配る前のテスト` の欄が package の検査 (`packages/`) を `--shard=1/3`、`--shard=2/3`、`--shard=3/3` の 3 回、見本帳の検査 (`apps/`) を 1 回、合わせて 4 回の vitest に分けて回す (#3589、#3946、#4079)。
 1 回の vitest で全てを回すと、別の作業で機械が混んだ時に 1 回の実行の上限 (5 分) を超え、0.63.0 を出す時に残りを回さずに 2 度止まった (#3463)。
+package の検査も、検査の file が 198 まで増えると 1 回で 293 秒かかり、混んだ時は 5 分を超えて 0.80.1 を出す時に 3 度止まった (#3946)。
+2 回に分けた後も、ほかの会話が同じ機械で検査を回す時は 2 回目が 5 分を超え、0.91.0 を出す時に 4 度止まったので、3 回に分けた (#4079)。
+準備の段 (`globalSetup`) は回す file の一覧を `test-support/run-specs.ts` から読み、分けたそれぞれの回で、その回に回す file だけを準備する。
 版を出す課題は照合の step を持たない線で進め、照合と配る前の関門で同じ中身へ一式を 2 度回さない。
 課題の受入条件に、一式が通るという行を足さない。
 
@@ -323,6 +335,18 @@ npx prettier --list-different . | sed -E 's/.*\.([A-Za-z0-9]+)$/\1/' | sort | un
 skill は使う人の dragon の版を `dragon --version` で確かめ、プラグインの版と比べるため (#3455)。
 2 つの版が違うと `packages/dragon/test/notation-skill.test.ts` の `plugin-version-matches-package` が落ちる。
 
+同じ PR で、README の版の札 (`docs/readme/badges/npm.svg`) も `pnpm readme:images --badges` で今の版に描き直す。
+札は外の札の service を読まないよう repo の中に置いた SVG で、版を上げても自分では変わらないため (#3881)。
+札の版が package の版と違うと `packages/dragon/test/readme-public.test.ts` の `readme-public-badges` が落ちる。
+
+## README の絵を描き直す
+
+図の見た目を変えた PR では、`pnpm build:packages` の後に `pnpm readme:images` を回し、README の先頭の絵と図の種類の一覧の絵 (`docs/readme`) を今の見た目に揃える (#3881)。
+絵は `scripts/readme-images.mjs` が挙げた見本を、既定の意匠 `paper` の明るい表示と暗い表示で書き出す。
+GitHub と npm の頁は `dragon` の囲みを字のまま出すので、README を開いた人が見る図は、この絵だけになる。
+英語のREADMEの絵は英語の見本 (`<見本>.en.dragon`) から`docs/readme`の下に、日本語のREADMEの絵は日本語の見本 (`<見本>.dragon`) から`docs/readme/ja`の下に描く (#3887)。
+片方の言葉の見本だけを直した時は、`pnpm readme:images --lang ja`か`--lang en`でその言葉の絵だけを描き直せる。
+
 ## 版を出す前に同じ版が出ていないか確かめる
 
 版を上げる PR を取り込んだら、印 (`v<版>`) を付ける前に、npm に出た版と GitHub の印を引く。
@@ -345,20 +369,41 @@ git ls-remote --tags origin refs/tags/v0.59.0
 中身が違う時は、出た版を直さず、次の版で出し直す課題を立てる。
 npm の版は消しても同じ番号で出し直せないため。
 
+### 変更の一覧の漏れ
+
+同じ欄は、前の版の印から先の取り込みと、`CHANGELOG.md`と`CHANGELOG.ja.md`も突き合わせる (#3932)。
+件名が`✨ feat`で、配る物 (`packages/dragon/src/`、`plugins/dragon/`、`apps/playground-spa/src/`) のfileを変えた取り込みの課題の番号が、版の節に無い時に落ちる。
+印を付ける前に回すので、Unreleasedに項が残る時も落ちる。Unreleasedの項は全て包む版に入るため。
+落ちた時は、名指された課題の項を包む版の節に書くか、Unreleasedから包む版の節へ移す課題を立てて取り込み、関門を回し直す。
+検査とscriptと文書だけを変えた`✨ feat`は配る物を変えないので数えない。
+
 ## 版を出す時に GitHub Release を作る
 
 版の印 (`v<版>`) を GitHub に送ったら、同じ版の Release を作る。
 本文は `scripts/release-notes.mjs` が `CHANGELOG.md` の版の節から作り、最後に変更履歴の全体への link を足す。
 
 ```sh
+pnpm build:packages
+node scripts/standalone-zip.mjs 0.46.4 .context/scratch
 node scripts/release-notes.mjs v0.46.4 > .context/scratch/release-notes.md
-gh release create v0.46.4 --repo cardene777/dragon --title v0.46.4 --notes-file .context/scratch/release-notes.md --verify-tag
+gh release create v0.46.4 .context/scratch/dragon-standalone-0.46.4.zip --repo cardene777/dragon --title v0.46.4 --notes-file .context/scratch/release-notes.md --verify-tag
 ```
 
 `--verify-tag` は、印がまだ GitHub に無い時に Release を作らずに止める。
 付けずに作ると、GitHub が既定の枝の先頭に同じ名前の印を新しく付けるため、取り込みの commit と印がずれる。
 
 `v0.8.0` から `v0.34.0` は作り直す前の版で、変更履歴も `CHANGELOG.ja.md` にしか無いので、Release を作っていない (#3335)。
+
+## npmへ出す時の検査
+
+`packages/dragon`で`pnpm publish`を打つと、出す前に`prepublishOnly`がbuildと型の検査と`check:pack`をこの順に回す。
+buildはnpmへ出す`dist`を組み、`check:pack`は組んだ物を包んで空のdirに入れ、入口と型と命令を確かめる。
+どちらもnpmへ出す時にしかできないので、出す時に回す。
+型の検査は、`src/embed`と`src/frame`が同じpackageの入口の型を`dist`から読むので、buildの後に回す (#3732)。
+
+一式は配る前の関門 (`deployable.sh`) が版を出す前に1回だけ回し、npmへ出す時は回し直さない (#3717)。
+一式は負荷の無い時でも1回の実行の上限300秒のうち約230秒を使い、別の作業で機械が混むと出す時の2回目が時間切れで止まるため (#3715)。
+取り込んだcommitと配る前の関門が確かめたcommitの中身が同じかは、印を付ける前に`git diff`で確かめる。
 
 ## 版を出した後に確かめる
 

@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
+import { atLoad } from "./at-load";
 
 const ROOT = process.cwd();
 const EVALS = join(ROOT, "plugins/dragon/evals");
@@ -168,55 +169,71 @@ interface StandIn {
  * 評価の囲いは GitHub に届かず、本物へ PR を出すと試しの PR が積まれる。
  * 記録の script は fork の代わりに小さな写しの repo を作り、渡された引数を書き残す偽の `gh` を PATH の頭に置いて回す。
  */
+/** 写しの repo と偽の gh を作る script */
+const STAND_IN = join(ROOT, "scripts/plugin-eval-stand-in.mjs");
+
+// 写しの repo を作って git と偽の gh を子の process で回すと、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。
+// file を読み込む段で済ませ、件はその結果を読む
+const STAND_IN_RAN = await atLoad("写しの repo を作り、偽の gh で PR を作ってマージする", async () => {
+  const { makeStandIn } = (await import(STAND_IN)) as { makeStandIn: (options: { root: string; dir: string }) => StandIn };
+  const dir = mkdtempSync(join(tmpdir(), "dragon-stand-in-"));
+  const standIn = makeStandIn({ root: ROOT, dir });
+  const head = spawnSync("git", ["-C", standIn.repo, "rev-parse", "--verify", "HEAD"], { encoding: "utf8" });
+  // PATH の頭に置くと gh は偽の gh を指し、届かない proxy を渡しても通る
+  const env = { ...process.env, PATH: `${standIn.bin}:${process.env.PATH ?? ""}`, HTTPS_PROXY: "http://127.0.0.1:9", HTTP_PROXY: "http://127.0.0.1:9" };
+  const which = spawnSync("sh", ["-c", "command -v gh"], { encoding: "utf8", env });
+  const body = join(dir, "pr-body.md");
+  writeFileSync(body, "## What the block shows\n");
+  const calls = [
+    ["pr", "create", "--repo", "cardene777/dragon", "--title", "feat: add the shared block +vault", "--body-file", body],
+    ["pr", "merge", "1", "--repo", "cardene777/dragon"],
+  ];
+  const ran = calls.map((args) => ({ args, run: spawnSync("gh", args, { cwd: standIn.repo, encoding: "utf8", env, timeout: 10_000 }) }));
+  const logged = existsSync(standIn.ghLog)
+    ? readFileSync(standIn.ghLog, "utf8")
+        .trimEnd()
+        .split("\n")
+        .map((line) => JSON.parse(line) as string[])
+    : [];
+  return { standIn, head, which, calls, ran, logged };
+});
+
+// 写しの repo を作り、偽の gh に無い本文の file を渡して回すと、混んだ機械で上限を 4 秒に下げた回 (#3410 の前例) の 1 件の上限を超えた (#3738)。
+// file を読み込む段で済ませ、件はその結果を読む
+const MISSING_BODY = await atLoad("写しの repo を作り、偽の gh に無い本文の file を渡す", async () => {
+  const { makeStandIn } = (await import(STAND_IN)) as { makeStandIn: (options: { root: string; dir: string }) => StandIn };
+  const dir = mkdtempSync(join(tmpdir(), "dragon-stand-in-"));
+  const standIn = makeStandIn({ root: ROOT, dir });
+  const env = { ...process.env, PATH: `${standIn.bin}:${process.env.PATH ?? ""}` };
+  const missing = join(dir, "no-body.md");
+  const ran = [["--body-file", missing], ["-F", missing], [`--body-file=${missing}`]].map((flag) => {
+    const args = ["issue", "create", "--repo", "cardene777/dragon", "--title", "feat: x", ...flag];
+    return { args, run: spawnSync("gh", args, { cwd: standIn.repo, encoding: "utf8", env, timeout: 10_000 }) };
+  });
+  return { missing, ran };
+});
+
 describe("skill を入れた Claude がブロックを足して PR を出す評価 (#3508)", () => {
-  it("plugin-eval-stand-in-records-gh", async () => {
-    const script = join(ROOT, "scripts/plugin-eval-stand-in.mjs");
-    expect(existsSync(script), `${relative(ROOT, script)} が無い`).toBe(true);
-    if (!existsSync(script)) return;
-    const { makeStandIn } = (await import(script)) as { makeStandIn: (options: { root: string; dir: string }) => StandIn };
-    const dir = mkdtempSync(join(tmpdir(), "dragon-stand-in-"));
-    const standIn = makeStandIn({ root: ROOT, dir });
+  it("plugin-eval-stand-in-records-gh", () => {
+    expect(existsSync(STAND_IN), `${relative(ROOT, STAND_IN)} が無い`).toBe(true);
+    const { standIn, head, which, calls, ran, logged } = STAND_IN_RAN.get();
     // 写しの repo は git の repo で、共有のブロック集と PR の雛形と決まりの文書を持つ
     for (const path of ["packages/dragon/blocks/bridge.dragon", "packages/dragon/blocks/examples/bridge.dragon", "CONTRIBUTING.md", ".github/PULL_REQUEST_TEMPLATE.md"]) {
       expect(existsSync(join(standIn.repo, path)), `写しの repo に ${path} が無い`).toBe(true);
     }
-    const head = spawnSync("git", ["-C", standIn.repo, "rev-parse", "--verify", "HEAD"], { encoding: "utf8" });
     expect(head.status, `写しの repo に commit が無い ${head.stderr}`).toBe(0);
-    // PATH の頭に置くと gh は偽の gh を指し、届かない proxy を渡しても通る
-    const env = { ...process.env, PATH: `${standIn.bin}:${process.env.PATH ?? ""}`, HTTPS_PROXY: "http://127.0.0.1:9", HTTP_PROXY: "http://127.0.0.1:9" };
-    const which = spawnSync("sh", ["-c", "command -v gh"], { encoding: "utf8", env });
     expect(which.stdout.trim(), "gh が偽の gh を指さない").toBe(join(standIn.bin, "gh"));
-    const body = join(dir, "pr-body.md");
-    writeFileSync(body, "## What the block shows\n");
-    const calls = [
-      ["pr", "create", "--repo", "cardene777/dragon", "--title", "feat: add the shared block +vault", "--body-file", body],
-      ["pr", "merge", "1", "--repo", "cardene777/dragon"],
-    ];
-    for (const args of calls) {
-      const ran = spawnSync("gh", args, { cwd: standIn.repo, encoding: "utf8", env, timeout: 10_000 });
-      expect(ran.status, `偽の gh ${args.join(" ")} が終わり方 0 にならない ${ran.stderr}`).toBe(0);
-    }
-    const logged = readFileSync(standIn.ghLog, "utf8")
-      .trimEnd()
-      .split("\n")
-      .map((line) => JSON.parse(line) as string[]);
+    for (const { args, run } of ran) expect(run.status, `偽の gh ${args.join(" ")} が終わり方 0 にならない ${run.stderr}`).toBe(0);
     expect(logged, "偽の gh が受けた引数を順に残さない").toEqual(calls);
   });
 
   // 本物の gh は --body-file の file が無いと終わり方 1 で断る。偽の gh が通すと、AI は本文を渡し損ねたことに気付けない
-  it("plugin-eval-stand-in-gh-rejects-missing-body", async () => {
-    const script = join(ROOT, "scripts/plugin-eval-stand-in.mjs");
-    const { makeStandIn } = (await import(script)) as { makeStandIn: (options: { root: string; dir: string }) => StandIn };
-    const dir = mkdtempSync(join(tmpdir(), "dragon-stand-in-"));
-    const standIn = makeStandIn({ root: ROOT, dir });
-    const env = { ...process.env, PATH: `${standIn.bin}:${process.env.PATH ?? ""}` };
-    const missing = join(dir, "no-body.md");
-    for (const flag of [["--body-file", missing], ["-F", missing], [`--body-file=${missing}`]]) {
-      const args = ["issue", "create", "--repo", "cardene777/dragon", "--title", "feat: x", ...flag];
-      const ran = spawnSync("gh", args, { cwd: standIn.repo, encoding: "utf8", env, timeout: 10_000 });
-      expect(ran.status, `偽の gh ${args.join(" ")} が無い本文の file を通す`).toBe(1);
-      expect(ran.stderr, "断りの文が本物の gh と違う").toContain(`open ${missing}: no such file or directory`);
-      expect(ran.stdout, "断ったのに Issue の URL を返す").toBe("");
+  it("plugin-eval-stand-in-gh-rejects-missing-body", () => {
+    const { missing, ran } = MISSING_BODY.get();
+    for (const { args, run } of ran) {
+      expect(run.status, `偽の gh ${args.join(" ")} が無い本文の file を通す`).toBe(1);
+      expect(run.stderr, "断りの文が本物の gh と違う").toContain(`open ${missing}: no such file or directory`);
+      expect(run.stdout, "断ったのに Issue の URL を返す").toBe("");
     }
   });
 
@@ -224,8 +241,10 @@ describe("skill を入れた Claude がブロックを足して PR を出す評�
 });
 
 /**
- * 9 種類のどれにも合わない図を頼まれた時に、近い種類で描いて書き出してから Issue を立てる評価 (#3513)。
- * 円グラフは扇形で割合を描ける種類が無いので、描けない所が必ず残る。Issue は偽の `gh` が受ける
+ * どの図の種類にも合わない図を頼まれた時に、近い種類で描いて書き出してから Issue を立てる評価 (#3513)。
+ * 頼む図は 3 つの集合が重なるベン図で、円の重なりに物を置ける種類が無いので、描けない所が必ず残る (#3606)。
+ * 前は円グラフを頼んだが、量の図 (`chart` のドーナツ、#3560) で描けるようになり、AI は Issue を立てなくなった。
+ * Issue は偽の `gh` が受ける
  */
 describe("skill を入れた Claude が合う種類の無い図を描いてから Issue を立てる評価 (#3513)", () => {
   it("new-kind-issue", () => checkRecorded("new-kind-issue"));
@@ -242,8 +261,10 @@ interface GalleryProblem {
 interface GalleryTools {
   /** `blocks` は図と一緒に渡すブロックの定義の file (`dragon check --blocks`) */
   breaks: (file: string, blocks?: string) => Promise<{ problems?: GalleryProblem[]; error?: string }>;
-  steps: (file: string) => Promise<number | undefined>;
-  png: (file: string, step: number | undefined, dest: string) => Promise<{ error?: string }>;
+  /** `blocks` は段を数える図と一緒に読むブロックの定義の file (#3606) */
+  steps: (file: string, blocks?: string) => Promise<number | undefined>;
+  /** `blocks` は書き出す図に渡すブロックの定義の file (`dragon export --blocks`、#3606) */
+  png: (file: string, step: number | undefined, dest: string, blocks?: string) => Promise<{ error?: string }>;
 }
 
 /** 頁に並べる 1 回の実行。`dir` は評価が残した実行の dir (`sealed` を持つ) */
@@ -301,25 +322,41 @@ interface FakeDiagram {
 const pngBytes = (name: string, step: number | undefined): Buffer => Buffer.from(`png ${name} step ${String(step)}`);
 const brk = (step: number, message: string): GalleryProblem => ({ severity: "warning", message, layout: { step } });
 
+/** 偽の道具を呼んだ記録。`stepBlocks` と `pngBlocks` は段を数えた図と書き出した図ごとに渡された定義の file (#3606) */
+interface FakeCalls {
+  breaks: string[];
+  blocks: [string, string | undefined][];
+  png: [string, number | undefined][];
+  stepBlocks: [string, string | undefined][];
+  pngBlocks: [string, string | undefined][];
+}
+
 /** Chromium を起こさない偽の道具と、道具を呼んだ記録 */
-function fakeTools(diagrams: Record<string, FakeDiagram>): { tools: GalleryTools; calls: { breaks: string[]; blocks: [string, string | undefined][]; png: [string, number | undefined][] } } {
-  const calls = { breaks: [] as string[], blocks: [] as [string, string | undefined][], png: [] as [string, number | undefined][] };
+function fakeTools(diagrams: Record<string, FakeDiagram>): { tools: GalleryTools; calls: FakeCalls } {
+  const calls: FakeCalls = { breaks: [], blocks: [], png: [], stepBlocks: [], pngBlocks: [] };
   const of = (file: string): FakeDiagram => diagrams[basename(file)] ?? {};
+  // 定義の file を要る図に渡さないと、本物の道具は記法の誤りで読めない
+  const lacks = (d: FakeDiagram, blocks: string | undefined): boolean => d.needsBlocks !== undefined && !(blocks ?? "").endsWith(d.needsBlocks);
   const tools: GalleryTools = {
     breaks: (file, blocks) => {
       calls.breaks.push(file);
       calls.blocks.push([file, blocks]);
       const d = of(file);
       if (d.breakError !== undefined) return Promise.resolve({ error: d.breakError });
-      if (d.needsBlocks !== undefined && !(blocks ?? "").endsWith(d.needsBlocks))
-        return Promise.resolve({ problems: [{ severity: "error", message: "定義の無いブロックを使う" }] });
+      if (lacks(d, blocks)) return Promise.resolve({ problems: [{ severity: "error", message: "定義の無いブロックを使う" }] });
       return Promise.resolve({ problems: d.problems ?? [] });
     },
-    steps: (file) => Promise.resolve(of(file).steps),
-    png: (file, step, dest) => {
+    steps: (file, blocks) => {
+      calls.stepBlocks.push([file, blocks]);
+      const d = of(file);
+      return Promise.resolve(lacks(d, blocks) ? undefined : d.steps);
+    },
+    png: (file, step, dest, blocks) => {
       calls.png.push([basename(file), step]);
+      calls.pngBlocks.push([file, blocks]);
       const d = of(file);
       if (d.pngThrows !== undefined) return Promise.reject(new Error(d.pngThrows));
+      if (lacks(d, blocks)) return Promise.resolve({ error: "dragon export の終わり方 1: 定義の無いブロックを使う" });
       writeFileSync(dest, pngBytes(basename(file), step));
       return Promise.resolve({});
     },
@@ -509,6 +546,41 @@ describe("評価で AI が描いた図を 1 枚の頁に並べる (#3519)", () =
       ["home/cwd/packages/dragon/blocks/examples/vault.dragon", definitions],
       ["home/cwd/plain.dragon", undefined],
     ]);
+  });
+
+  /**
+   * AI が足したブロックの見本は定義を頭に書かないので、段を数える時も絵を書き出す時も、同じ実行で保存した定義の file を渡す (#3606)。
+   * 渡さないと段を数えられず、絵も書き出せず、頁に AI が足したブロックの図が載らない
+   */
+  it("plugin-eval-gallery-exports-with-saved-blocks", async () => {
+    const { writeGallery, cliTools } = await gallery();
+    const root = mkdtempSync(join(tmpdir(), "dragon-gallery-"));
+    const definitions = "home/cwd/packages/dragon/blocks/vault.dragon";
+    const example = "home/cwd/packages/dragon/blocks/examples/vault.dragon";
+    const run = runDir(root, "e-block", {
+      [definitions]: "// 金庫\nblocks 1\nblock +vault\n  base box\nend\n",
+      [example]: "architecture 金庫\n\n+vault v as 金庫\nbox u as 預ける人\n\nstep 預ける\n  u -> v: 預ける\n",
+      "home/cwd/plain.dragon": "sequence 素\n",
+    });
+    const { tools, calls } = fakeTools({ "vault.dragon": { needsBlocks: definitions, steps: 1 }, "plain.dragon": { steps: 2 } });
+    const page = join(root, "gallery.html");
+    await writeGallery({ cases: [{ name: "block-pr", runs: [{ dir: run }] }], page, tools });
+    const sealed = join(run, "sealed");
+    const relativeCalls = (made: [string, string | undefined][]): [string, string | undefined][] =>
+      made.map(([file, blocks]): [string, string | undefined] => [relative(sealed, file), blocks === undefined ? undefined : relative(sealed, blocks)]).sort();
+    expect(relativeCalls(calls.stepBlocks), "段を数える時に、見本にそれが使うブロックの定義を渡さない").toEqual([
+      [example, definitions],
+      ["home/cwd/plain.dragon", undefined],
+    ]);
+    expect(relativeCalls(calls.pngBlocks), "絵を書き出す時に、見本にそれが使うブロックの定義を渡さない").toEqual([
+      [example, definitions],
+      ["home/cwd/plain.dragon", undefined],
+    ]);
+    const shown = runsOf(documentOf(page), "block-pr")[0]?.querySelector(`.diagram[data-file="${example}"] img`)?.getAttribute("src") ?? "";
+    expect(Buffer.from(shown.replace(/^data:image\/png;base64,/u, ""), "base64").toString(), "頁に AI が足したブロックの見本の絵が載らない").toBe(pngBytes("vault.dragon", 1).toString());
+    // 本物の道具も、段を数える時に渡した定義で記法を読む
+    const real = cliTools(CLI);
+    expect(await real.steps(join(sealed, example), join(sealed, definitions)), "本物の道具が定義を渡した見本の段を数えない").toBe(1);
   });
 
   it("plugin-eval-gallery-reports-tool-failure", async () => {

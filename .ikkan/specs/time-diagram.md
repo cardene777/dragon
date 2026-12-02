@@ -37,7 +37,7 @@
 | 時間軸の図でない図の寄って追う窓は今のまま | `pnpm exec vitest run packages/dragon/test/follow-badge.test.ts`の検査`follow-window-shows-step-badge`が通る | #3284 |
 | 見本`finality`を日本語と英語で描いた時、段3、段9、段10の止め絵で、針の頭と終わりの点と全ての目盛りの字が、時間軸の囲みの枠の線から4px以上内側に収まる | `pnpm exec vitest run packages/dragon/test/time-axis-inside.test.ts`の検査`time-axis-needle-inside-panel`が通る | #3527 |
 | 見本`withdraw`を日本語と英語で描いた時、段4の止め絵で、右端の目盛りの字 (「10 日」と「10 d」) と最後の目盛りの線が、時間軸の囲みの枠の線から4px以上内側に収まる | `pnpm exec vitest run packages/dragon/test/time-axis-inside.test.ts`の検査`time-axis-last-tick-inside-panel`が通る | #3527 |
-| 時間軸の節目の字が囲みの枠を越える図に`dragon check --layout`を打つと、字が見え始める段の`step`の行を名指し、段の番号とその字と時間軸の囲みを名指す`warning`の行を出し、終わり方は0 | `pnpm exec vitest run packages/dragon/test/time-axis-inside.test.ts`の検査`layout-check-finds-time-text-on-panel-edge`が通る | #3527 |
+| 時間軸の節目の字が囲みの枠を越える図に`dragon check --layout`を打つと、字が見え始める段の`step`の行を名指し、段の番号とその字と時間軸の囲みを名指す`warning`の行を出し、終わり方は0 | `pnpm exec vitest run packages/dragon/test/kind-cli.test.ts`の検査`layout-check-finds-time-text-on-panel-edge`が通る | #3527 |
 | 針か時刻の目盛りの線が時間軸の囲みの枠を越えるか、枠の線から4px未満に近づく時、崩れの知らせは針か目盛りの線と時間軸の囲みを名指し、続く段の同じ崩れを最初に見える段の1件にまとめる | `pnpm exec vitest run packages/dragon/test/time-axis-inside.test.ts`の検査`layout-check-names-needle-and-ticks`が通る | #3527 |
 | 見本の崩れの一覧に`finality`と`withdraw`の新しい崩れが載らず、見本の崩れが一覧と合う | `pnpm exec vitest run packages/dragon/test/layout-check.test.ts`の検査`layout-check-examples-match-recorded`が通る | #3527 |
 | 時間軸の図の今の描き方 (10段の動き、目盛りの等間隔、時刻の字の言葉、日の目盛りの軸) を保つ | `pnpm exec vitest run packages/dragon/test/time-diagram.test.ts`の検査`finality-renders-10-steps`と`time-axis-places-units-evenly`と`time-axis-labels-follow-language`と`withdraw-renders-day-axis`が通る | #3527 |
@@ -60,7 +60,7 @@
 | 作業の棒の描画も、色、字、余白、動きの値を共通の値の表からだけ読み、描画のfileに色の値と字の大きさを直接書かない | `pnpm test`の検査`renderers-read-values-from-one-table`が通る | #3562 |
 | 軽い入口が作業を持つ時間軸の図を読んで描く | `pnpm exec vitest run packages/dragon/test/light-entry.test.ts`の検査`light-load-for-reads-every-later-example`と`light-entry-draws-same-svg`が通る | #3562 |
 | repoの全ての`.dragon`のfileを`parseNotation`が誤り無く読み、見本帳と編集画面に載せた全ての見本で、どの段でも字が重ならない | `pnpm test`の検査`every-dragon-file-parses`と`overlaps-none-in-every-example`が通る | #3562 |
-| 使い方の頁と`README.md`と`packages/dragon/README.md`と手引き (`packages/dragon/examples/quick-start.md`と`quick-start.en.md`) とAIのskillの`references/kinds/time.md`に`task`の行の書き方が載り、`CHANGELOG.md`と`CHANGELOG.ja.md`のUnreleasedのAddedに工程表の棒が載る | `pnpm exec vitest run packages/dragon/test/time-task.test.ts`の検査`docs-describe-time-task`が通る | #3562 |
+| 使い方の頁と手引き (`packages/dragon/examples/quick-start.md`と`quick-start.en.md`) とAIのskillの`references/kinds/time.md`に`task`の行の書き方が載り、`CHANGELOG.md`と`CHANGELOG.ja.md`のUnreleasedのAddedに工程表の棒が載る | `pnpm exec vitest run packages/dragon/test/time-task.test.ts`の検査`docs-describe-time-task`が通る | #3562 #3881 |
 | 使い方の頁と`CHANGELOG.md`の前の形との対応表の頭の語が、読む部品の語と一致し、AIのskillの記法の囲みが全て読める | `pnpm test`の検査`skill-fences-parse`が通る | #3562 |
 | 見本帳が最初に読むscriptとCSSが上限に収まる | `pnpm test`の検査`page-bundle-within-budget`が通る | #3562 |
 | `release-plan`を描いた時、軸の字が左から`1日`、`5日`、`10日`、`14日`の順に出て、`0日`が出ない | `pnpm exec vitest run packages/dragon/test/time-task.test.ts`の検査`task-axis-uses-bar-numbers`が通る | #3574 |

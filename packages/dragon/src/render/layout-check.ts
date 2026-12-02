@@ -2,6 +2,7 @@
  * `dragon check --layout` の中身 (#3484)。記法から図を描き、崩れを既定の幅と携帯の幅の両方で数えて、知らせる文を作る。
  *
  * 崩れの数え方は `breaks.ts` が持つ。ここは幅ごとに描いて突き合わせ、携帯の幅でだけ出る崩れに幅を付ける。
+ * 描いた結果の字どうしの重なり (`overlaps`) も崩れの1つの種類として足す (#3790)。書き出しの命令が知らせる重なりを、崩れを確かめる命令も知らせるため。
  * 列の図と試す図と配管の図は幅で組み方を変えるので、既定の幅で崩れない図も携帯の幅で崩れることがある。
  */
 import { capital, FIGURE_TEXT, spaced } from "../figure-text";
@@ -11,9 +12,12 @@ import { tokenize } from "../tokenize";
 import type { UserBlocks } from "../user-blocks";
 import { DEFAULT_LANG, type NotationLang } from "../words";
 import { diamondPoints, type Point } from "../layout/scene";
+import { WRAP } from "../look/values";
 import { userBlockReader } from "../user-blocks";
 import { type BreakFinder, breakKey, findBreaks, type FrameSide, type LayoutBreak, type LayoutPart } from "./breaks";
 import { drawDiagram } from "./draw";
+import type { Overlap, OverlapSpot } from "./ink";
+import { EMPTY_BAND } from "./pipe-breaks";
 
 /**
  * 描いた物から崩れを数える関数 (#3494)。描く処理に渡し、描いた後に呼ばせる。
@@ -59,13 +63,48 @@ export function checkLayout(render: (width: number | undefined) => LayoutBreak[]
   return [...wide, ...narrow.filter((b) => !known.has(breakKey(b))).map((b) => ({ ...b, width: NARROW_WIDTH }))];
 }
 
-/** 読めた図 `diagram` の崩れ。描けない図は描く処理の断りを投げる */
-export function diagramBreaks(diagram: Diagram, lang: NotationLang = DEFAULT_LANG, blocks?: UserBlocks): LayoutBreak[] {
-  // 図の頭に書かずに渡した定義 (`dragon check --blocks`、#3508) も描く処理に渡す
-  return checkLayout((width) => drawDiagram(diagram, { lang, findBreaks: finder, ...(width === undefined ? {} : { width }), ...(blocks === undefined ? {} : { blocks }) }).breaks ?? []);
+/** 重なる字の呼び方。段の番号の丸は段の番号で、図の部品は部品の種類で、ほかの字は字そのもので呼ぶ。書き出しの命令の文 (`describeOverlap`) と同じ呼び方 */
+const spotPart = (spot: OverlapSpot): LayoutPart => (spot.badge ? { kind: "badge", step: Number(spot.text) } : (spot.part ?? { kind: "text", text: spot.text }));
+
+/**
+ * 描いた結果の重なり `overlaps` のうち、字どうしの重なりを崩れ (`texts-overlap`) にする (#3790)。段は 1 から数える。
+ * 線が札を持たない字を横切る重なりは、崩れの `line-crosses-text` が既に数えるので足さない。
+ * 同じ 2 つの字が続く段にわたって重なる時は、ほかの崩れと同じく最初に見える段の 1 件にする
+ */
+function textOverlapBreaks(overlaps: readonly Overlap[]): LayoutBreak[] {
+  const lastStep = new Map<string, number>();
+  return overlaps.flatMap((overlap): LayoutBreak[] => {
+    if (overlap.kind !== "texts") return [];
+    const parts: [LayoutPart, LayoutPart] = [spotPart(overlap.spots[0]), spotPart(overlap.spots[1])];
+    const key = JSON.stringify(parts);
+    const step = overlap.step + 1;
+    const last = lastStep.get(key);
+    lastStep.set(key, step);
+    return last === step - 1 ? [] : [{ kind: "texts-overlap", step, parts }];
+  });
 }
 
-/** 記法 `text` の崩れ。記法に誤りがあれば描かずに空を返す (誤りは `parseNotation` か `dragon check` が出す) */
+/** 読めた図 `diagram` の崩れ。描けない図は描く処理の断りを投げる */
+export function diagramBreaks(
+  diagram: Diagram,
+  lang: NotationLang = DEFAULT_LANG,
+  blocks?: UserBlocks,
+  widths?: readonly (number | undefined)[],
+): LayoutBreak[] {
+  // 図の頭に書かずに渡した定義 (`dragon check --blocks`、#3508) も描く処理に渡す
+  const atWidth = (width: number | undefined): LayoutBreak[] => {
+    const drawn = drawDiagram(diagram, { lang, findBreaks: finder, ...(width === undefined ? {} : { width }), ...(blocks === undefined ? {} : { blocks }) });
+    return [...(drawn.breaks ?? []), ...textOverlapBreaks(drawn.overlaps)];
+  };
+  return widths === undefined
+    ? checkLayout(atWidth)
+    : widths.flatMap((width) => atWidth(width).map((b) => (width === undefined ? b : { ...b, width })));
+}
+
+/**
+ * 記法 `text` の崩れ。記法に誤りがあれば描かずに空を返す (誤りは `parseNotation` か `dragon check` が出す)。
+ * 崩れは描いた時に記録した字と線から数える。手描きの線 (#3643) は描き終えた形を描き替えるだけなので、線の描き方は崩れを変えない
+ */
 export function checkLayoutText(text: string, options: ParseOptions = {}): LayoutBreak[] {
   const parsed = parseNotation(text, options);
   return parsed.ok ? diagramBreaks(parsed.diagram, options.lang ?? DEFAULT_LANG, options.blocks) : [];
@@ -82,6 +121,8 @@ export const stepLines = (text: string): number[] => tokenize(text).flatMap((lin
  * 囲みと列と帯の枠線の呼び方と、番号の丸が枠線に乗る文も持つ (#3525)。線の名前が枠線をまたぐ崩れも同じ文で知らせる (#3554)。
  * 配管の図の弁と計器と管の呼び方、札が部品に重なる、管が箱の縁の後ろを通る、2 本の管が重なって通る (#3523)。
  * ドーナツの輪の内側の呼び方も持ち、輪の真ん中の段の名前が収まらない崩れは図の枠からのはみ出しと同じ文で知らせる (#3560)。
+ * 列の図の札に押した印と時間軸の範囲の囲みの呼び方と、針と囲みが字を横切る文も持つ (#3631)。印が字に重なる崩れは札が重なる文で知らせる。
+ * 字どうしの重なり (#3790) は、書き出しの命令と同じ文 (`FIGURE_TEXT` の `textsOverlap`) で知らせるので、この表に置かない。
  * 崩れを探す処理だけが読むので、描くだけの頁が最初に読む字の表 (`FIGURE_TEXT`) に置かない。置くと見本帳が最初に読む量の上限を超える (#3515)。
  * 線の呼び方と崩れの幅は、字の重なりの文と同じ表に残す
  */
@@ -109,8 +150,19 @@ interface BreakText {
   behindBox: (pipe: string, box: string) => string;
   merged: (a: string, b: string) => string;
   nearBorder: (line: string, part: string) => string;
+  behindLine: (line: string, box: string) => string;
   touchesBorder: (text: string, box: string) => string;
   ring: string;
+  stampOf: (text: string) => string;
+  spanOf: (text: string) => string;
+  crosses: (part: string, text: string) => string;
+  tankOf: (name: string) => string;
+  flowOf: (name: string) => string;
+  overlaps: (a: string, b: string) => string;
+  overText: (line: string, text: string) => string;
+  emptyBand: (a: string, b: string) => string;
+  roomOf: (chars: number) => string;
+  wrappedNarrow: (text: string, room: string) => string;
 }
 
 const BREAK_TEXT: Record<NotationLang, BreakText> = {
@@ -138,8 +190,19 @@ const BREAK_TEXT: Record<NotationLang, BreakText> = {
     behindBox: (pipe, box) => `${spaced(pipe)}が${box}の縁の後ろを通る`,
     merged: (a, b) => `${spaced(a)}と${spaced(b)}が重なって通る`,
     nearBorder: (line, part) => `${spaced(line)}が${part}の枠に沿って近すぎる`,
+    behindLine: (line, box) => `${spaced(line)}が${box}の裏を通る`,
     touchesBorder: (text, box) => `${spaced(text)}が${box}の枠に接する`,
     ring: "ドーナツの輪の内側",
+    stampOf: (text) => `印「${text}」`,
+    spanOf: (text) => `範囲の囲み「${text}」`,
+    crosses: (part, text) => `${spaced(part)}が${spaced(text)}を横切る`,
+    tankOf: (name) => `槽「${name}」`,
+    flowOf: (name) => `値の管「${name}」`,
+    overlaps: (a, b) => `${spaced(a)}と${spaced(b)}が重なる`,
+    overText: (line, text) => `${spaced(line)}が${spaced(text)}の上を通る`,
+    emptyBand: (a, b) => `${spaced(a)}と${spaced(b)}の間に、何も描かない帯が高さ${EMPTY_BAND}px以上空く`,
+    roomOf: (chars) => `${chars}字の幅`,
+    wrappedNarrow: (text, room) => `${spaced(text)}を${room}で折り、1行に${WRAP.least}字入らない`,
   },
   en: {
     slotOf: (box) => `the carry slot of "${box}"`,
@@ -165,8 +228,19 @@ const BREAK_TEXT: Record<NotationLang, BreakText> = {
     behindBox: (pipe, box) => capital(`${pipe} runs behind the edge of ${box}`),
     merged: (a, b) => capital(`${a} and ${b} run on top of each other`),
     nearBorder: (line, part) => capital(`${line} runs too close along the border of ${part}`),
+    behindLine: (line, box) => capital(`${line} runs behind ${box}`),
     touchesBorder: (text, box) => capital(`${text} touches the border of ${box}`),
     ring: "the inside of the donut ring",
+    stampOf: (text) => `the stamp "${text}"`,
+    spanOf: (text) => `the span frame "${text}"`,
+    crosses: (part, text) => capital(`${part} crosses ${text}`),
+    tankOf: (name) => `the tank "${name}"`,
+    flowOf: (name) => `the value pipe "${name}"`,
+    overlaps: (a, b) => capital(`${a} and ${b} overlap`),
+    overText: (line, text) => capital(`${line} runs over ${text}`),
+    emptyBand: (a, b) => capital(`an empty band of ${EMPTY_BAND}px or more is left between ${a} and ${b}`),
+    roomOf: (chars) => `a width of ${chars} characters`,
+    wrappedNarrow: (text, room) => capital(`${text} is wrapped at ${room}, too narrow for ${WRAP.least} characters a line`),
   },
 };
 
@@ -212,6 +286,16 @@ export function describeBreak(b: LayoutBreak, lang: NotationLang = DEFAULT_LANG)
         return w.borderOf(part.name);
       case "ring":
         return w.ring;
+      case "stamp":
+        return w.stampOf(part.text);
+      case "span":
+        return w.spanOf(part.text);
+      case "tank":
+        return w.tankOf(part.name);
+      case "flow":
+        return w.flowOf(part.name);
+      case "room":
+        return w.roomOf(part.chars);
     }
   };
   const [a, b2] = b.parts;
@@ -232,6 +316,8 @@ export function describeBreak(b: LayoutBreak, lang: NotationLang = DEFAULT_LANG)
                   ? w.onLine(name(a), name(b2))
                 : b.kind === "line-crosses-text" && a.kind === "line"
                   ? t.lineCrosses(a.from, a.to, name(b2))
+                  : b.kind === "line-crosses-text"
+                    ? w.crosses(name(a), name(b2))
                   : b.kind === "chip-over-part"
                     ? w.covers(name(a), name(b2))
                     : b.kind === "pipe-behind-box"
@@ -240,10 +326,22 @@ export function describeBreak(b: LayoutBreak, lang: NotationLang = DEFAULT_LANG)
                         ? w.merged(name(a), name(b2))
                         : b.kind === "line-near-border"
                           ? w.nearBorder(name(a), name(b2))
-                          : b.kind === "text-touches-border"
-                            ? w.touchesBorder(name(a), name(b2))
-                            : b.kind === "badge-on-frame" || b.kind === "label-on-frame"
-                              ? w.onBorder(name(a), name(b2))
-                              : w.runClose(name(a), name(b2));
+                          : b.kind === "line-behind-box"
+                            ? w.behindLine(name(a), name(b2))
+                            : b.kind === "text-touches-border"
+                              ? w.touchesBorder(name(a), name(b2))
+                              : b.kind === "badge-on-frame" || b.kind === "label-on-frame"
+                                ? w.onBorder(name(a), name(b2))
+                                : b.kind === "parts-overlap"
+                                  ? w.overlaps(name(a), name(b2))
+                                  : b.kind === "line-over-text"
+                                    ? w.overText(name(a), name(b2))
+                                    : b.kind === "empty-band"
+                                      ? w.emptyBand(name(a), name(b2))
+                                      : b.kind === "texts-overlap"
+                                        ? t.textsOverlap(name(a), name(b2))
+                                        : b.kind === "text-wrapped-narrow"
+                                          ? w.wrappedNarrow(name(a), name(b2))
+                                          : w.runClose(name(a), name(b2));
   return b.width === undefined ? said : `${said} ${t.atWidth(b.width)}`;
 }

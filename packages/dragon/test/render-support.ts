@@ -1,10 +1,12 @@
 /**
  * 図を描いて動かす部分の検査が共に使う道具 (#2985)。
  *
- * 入口は `@cardenelabs/dragon` (= `dist`) から引く。`diagram-support.ts` の `api()` と同じく、
+ * 入口は種類を登録しない入口 (`src/core.ts`) から引き、検査は使う種類の登録の file (`src/kind-use/<種類>.ts`) を自分で読む (#3763)。`diagram-support.ts` の `api()` と同じく、
  * 入口がまだ出ていない時は「出ていない」と判定に出してから止める。
  */
-import * as dragon from "@cardenelabs/dragon";
+// 組み立てが本体に埋める共有のブロック集と絵柄集を、src を読む検査にも置く (#3763)
+import "./built-globals";
+import * as dragon from "../src/core";
 import { expect } from "vitest";
 
 export type Theme = "light" | "dark";
@@ -21,6 +23,8 @@ export interface LaidBox extends Rect {
   id: string;
   /** 箱の名前。時系列図では頭の箱に出る */
   name: string;
+  /** 運ぶ物の置き場 (#3176)。運ぶ物を出し入れする箱だけが持つ */
+  slot?: Rect;
 }
 
 /** 線の名前の札。`step` と `event` は原本の `steps[step].events[event]` を指す。 */
@@ -145,10 +149,12 @@ export interface RenderOptions {
   lang?: Lang;
   /** 最後の段の止め絵に、全ての段の線の名前と箱の中の処理を出す (#3200) */
   still?: boolean;
-  /** 描く枠の幅。列の図は、箱を横に並べると箱の名前が読めない幅で縦に組む (#3351) */
+  /** 描く枠の幅。列の図は、箱を横に並べると一番小さい字が読めない幅で縦に組む (#3351) */
   width?: number;
   /** 配管の図 (#3389) で開いて描く `[fold]` の呼び出しの番号 */
   open?: readonly number[];
+  /** 線の描き方 (#3643)。`ruler` は定規の線、`pen` は手描きのペンの線 */
+  line?: "ruler" | "pen";
 }
 
 export interface PlayerOptions extends RenderOptions {
@@ -173,7 +179,7 @@ interface DrawApi {
 
 export function draw<K extends keyof DrawApi>(name: K): DrawApi[K] {
   const value = (dragon as unknown as Partial<DrawApi>)[name];
-  expect(value, `${name} が @cardenelabs/dragon から出ていない`).toBeDefined();
+  expect(value, `${name} が src/core から出ていない`).toBeDefined();
   return value as DrawApi[K];
 }
 

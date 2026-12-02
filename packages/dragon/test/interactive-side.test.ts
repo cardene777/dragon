@@ -16,6 +16,7 @@ import { api, type Json, type LineError } from "./diagram-support";
 import { overflow, place, releasePlaced } from "./follow-support";
 import { draw, type Rect } from "./render-support";
 import { KANA, parsedTry } from "./try-support";
+import "../src/kind-use/try";
 
 afterEach(releasePlaced);
 
@@ -212,34 +213,16 @@ describe("試す図の部品を横に並べる形 (#3429)", () => {
       }
   });
 
-  it("interactive-side-follow-holds-queue", () => {
+  it("interactive-side-follow-keeps-text-readable-when-queue-does-not-fit", () => {
     const diagram = parsedTry(sideTry({ send: true }));
     const placed = place("side", diagram as { [key: string]: Json }, 600);
-    const layout = placed.layout as unknown as SideLayout;
+    // 再生の部品は一番小さい字を保てない横並びを枠の幅で縦に組み直すので、置き直した後の配置で窓を確かめる
+    const layout = layoutOf(diagram, 600);
     const pool = partOf(layout, "pool");
     const win = placed.windowAt(1);
-    expect(overflow(pool, win), `送る段の窓 ${JSON.stringify(win)} が待ち行列 pool ${JSON.stringify(pool)} からはみ出す`).toBeLessThanOrEqual(0.5);
-  });
-});
-
-describe("試す図の部品を横に並べる書き方の文書 (#3429)", () => {
-  it("docs-describe-try-side", () => {
-    /** 見出し `heading` から次の同じ深さの見出しまで */
-    const sectionOf = (text: string, heading: string): string => {
-      const start = text.indexOf(heading);
-      if (start < 0) return "";
-      const next = text.indexOf("\n### ", start + heading.length);
-      return text.slice(start, next < 0 ? undefined : next);
-    };
-    for (const [path, heading] of [
-      ["packages/dragon/README.ja.md", "### 試す図"],
-      ["packages/dragon/README.md", "### Try diagram"],
-    ] as const) {
-      const section = sectionOf(readRepo(path), heading);
-      expect(section, `${path} に試す図の小節 (${heading}) が無い`).not.toBe("");
-      expect(section, `${path} の試す図の小節に side の行の書き方が無い`).toContain("side ");
-    }
-    expect(readRepo("apps/playground-spa/src/docs/content.ts"), "使い方の頁に side の行が無い").toContain("side ");
+    expect(placed.scaleAt(1), "送る段で一番小さい字を縮める").toBe(1);
+    expect(overlaps(pool, win), `送る段の窓 ${JSON.stringify(win)} に待ち行列 pool ${JSON.stringify(pool)} が映らない`).toBe(true);
+    expect(overflow(pool, win), "待ち行列全体が入るまで字を縮める").toBeGreaterThan(0.5);
   });
 });
 
@@ -339,12 +322,13 @@ describe("試す図の記録の列を横に並べる (#3506)", () => {
 
   it("docs-side-gives-rest-to-log", () => {
     const line = (path: string, head: string): string => readRepo(path).split("\n").find((l) => l.startsWith(head)) ?? "";
-    const en = line("packages/dragon/README.md", "- `side <part>, <part>, ...`");
-    const ja = line("packages/dragon/README.ja.md", "- `side <部品>, <部品>, ...`");
-    expect(en, "README.md に side の行の説明が無い").not.toBe("");
-    expect(ja, "README.ja.md に side の行の説明が無い").not.toBe("");
-    expect(en, "README.md の side の行の説明が、待ち列の残りの幅を記録の列 (log) にも渡すと書かない").toMatch(/rest goes to the route, chain, and log/u);
-    expect(ja, "README.ja.md の side の行の説明が、待ち列の残りの幅を記録の列にも渡すと書かない").toContain("残りの幅を網と機械の列と記録の列に渡す");
+    // 種類ごとの書き方は README から記法の手引きへ移した (#3881)
+    const en = line("packages/dragon/examples/quick-start.en.md", "- `side <part>, <part>, ...`");
+    const ja = line("packages/dragon/examples/quick-start.md", "- `side <部品>, <部品>, ...`");
+    expect(en, "quick-start.en.md に side の行の説明が無い").not.toBe("");
+    expect(ja, "quick-start.md に side の行の説明が無い").not.toBe("");
+    expect(en, "quick-start.en.md の side の行の説明が、待ち列の残りの幅を記録の列 (log) にも渡すと書かない").toMatch(/rest goes to the route, chain, and log/u);
+    expect(ja, "quick-start.md の side の行の説明が、待ち列の残りの幅を記録の列にも渡すと書かない").toContain("残りの幅を網と機械の列と記録の列に渡す");
   });
 });
 

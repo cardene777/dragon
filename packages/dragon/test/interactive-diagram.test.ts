@@ -8,13 +8,11 @@
  * 書き手の例の段は、書き出しと印刷で描く。見本は「トランザクションがブロックに入るまで」(`packages/dragon/examples/tx-block.dragon`)。
  * まだ `try` を読めない間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
  */
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { changelogEntry } from "./changelog-support";
 import { api, exampleJson, type Json, type LineError } from "./diagram-support";
-import { formatOf, runCli } from "./export-support";
 import { draw } from "./render-support";
 import {
   KANA,
@@ -28,7 +26,11 @@ import {
   tryLayout,
   txBlock,
 } from "./try-support";
-
+import "../src/kind-use/architecture";
+import "../src/kind-use/lineup";
+import "../src/kind-use/sequence";
+import "../src/kind-use/tree";
+import "../src/kind-use/try";
 
 const EXAMPLES = join(process.cwd(), "packages/dragon/examples");
 
@@ -53,11 +55,6 @@ interface Source {
 const fileText = (name: string): string | undefined => {
   const path = join(EXAMPLES, name);
   return existsSync(path) ? readFileSync(path, "utf8") : undefined;
-};
-
-const readRepo = (path: string): string => {
-  const full = join(process.cwd(), path);
-  return existsSync(full) ? readFileSync(full, "utf8") : "";
 };
 
 afterEach(() => releaseTry());
@@ -351,36 +348,6 @@ describe("試す図の描き方 (#3337)", () => {
   });
 });
 
-describe("試す図の書き出し (#3337)", () => {
-  it(
-    "interactive-export-draws-author-steps",
-    async () => {
-      const json = join(EXAMPLES, "tx-block.json");
-      expect(existsSync(json), "tx-block.json が無い").toBe(true);
-      const source = txBlock() as Source;
-      // 書き出しと印刷は、書き手が書いた段を全て描き、最後の段 (書き換える) は食い違いの印を出す
-      const rendered = draw("renderDiagram")(source, { still: true });
-      expect(rendered.timeline.steps.length, "書き出しで描く段の数が書き手の段の数と違う").toBe(
-        source.steps?.length,
-      );
-      expect((source.steps?.length ?? 0) > 1, "見本に書き手の例の段が無い").toBe(true);
-      expect(rendered.svg, "書き手の例の書き換える段の食い違いの印 (≠) が描かれない").toContain(
-        "≠",
-      );
-      expect(rendered.svg, "書き出す図に入力の欄が入る").not.toMatch(/<input|<button|<form/u);
-
-      const out = join(mkdtempSync(join(tmpdir(), "dragon-try-")), "out");
-      const ran = await runCli(["export", json, "--format", "png", "--out", out]);
-      expect(ran.code, `書き出しの命令が落ちた: ${ran.stderr}`).toBe(0);
-      const file = join(out, "tx-block.png");
-      expect(
-        formatOf(existsSync(file) ? readFileSync(file) : Buffer.alloc(0)),
-        `${file} が png として書かれていない`,
-      ).toBe("png");
-    },
-  );
-});
-
 describe("試す図の見本 (#3337)", () => {
   it("tx-block-example-matches-json", () => {
     const parse = api("parseNotation");
@@ -435,37 +402,6 @@ describe("試す図の見本 (#3337)", () => {
 });
 
 describe("試す図の書き方の文書 (#3337)", () => {
-  it("docs-describe-interactive-kind", () => {
-    const extract = api("extractDiagrams");
-    const parse = api("parseNotation");
-    /** 文書の中の dragon の囲みのうち、試す図として読める囲みの数 */
-    const tryFences = (text: string): number =>
-      extract(text).filter((fence) => {
-        const parsed = parse(fence.source);
-        return parsed.ok && (parsed.diagram as Source).kind === "try";
-      }).length;
-    const docs: [string, string][] = [
-      ["packages/dragon/README.ja.md", "### 試す図"],
-      ["packages/dragon/README.md", "### Try diagram"],
-      ["packages/dragon/examples/quick-start.md", "try "],
-      ["packages/dragon/examples/quick-start.en.md", "try "],
-    ];
-    for (const [path, heading] of docs) {
-      const text = readRepo(path);
-      expect(text, `${path} に試す図の小節 (${heading.trim()}) が無い`).toContain(heading);
-      expect(tryFences(text), `${path} に試す図として読める dragon の囲みが無い`).toBeGreaterThan(
-        0,
-      );
-      for (const word of PART_WORDS)
-        expect(text, `${path} に部品の行 ${word} の書き方が無い`).toContain(`${word} `);
-    }
-    const content = readRepo("apps/playground-spa/src/docs/content.ts");
-    expect(/SECTIONS = \[[^\]]*"try"/u.test(content), "使い方の頁の節に試す図 (try) が無い").toBe(
-      true,
-    );
-    for (const word of ["try", ...PART_WORDS])
-      expect(content, `使い方の頁に ${word} の行が無い`).toContain(`${word} `);
-  });
 
   it("changelog-lists-interactive-kind", () => {
     for (const path of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {

@@ -1,0 +1,14 @@
+<dg-sequence title="注文を受ける" data-header>
+  <dg-box id="shop">お店</dg-box>
+  <dg-box id="api">注文の窓口</dg-box>
+
+  <dg-step title="注文する">
+    <dg-body>注文を送る</dg-body>
+    <dg-edge from="shop" to="api">注文を送る</dg-edge>
+  </dg-step>
+
+  <dg-step title="受け付ける">
+    <dg-body>受付の番号を返す</dg-body>
+    <dg-edge from="api" to="shop">受付の番号を返す</dg-edge>
+  </dg-step>
+</dg-sequence>

@@ -5,22 +5,28 @@
  * 槽の下に 3 桁ごとに区切った大きな数 (今の残高) を書き、変わった段から確定するまで、その下に増えた分か減った分と暫定の語を添える。確定した段は確定の語を添える (#3418)。
  * 暫定の槽は増えた分を斜線で、減った分を点線の枠で示し、前の水位に点線を引く。確定した槽は緑の縁、取り消した槽は桃色の縁で描く。
  * 値の管は、持ち主の槽の横の口どうしを結ぶ折れ線で描く (#3418)。トークンの Contract は箱で描き、管の弁の真上に置いて軸で結ぶ。
- * `move` と `[value]` で流れた分は管に沿った点線と向きの印で描き、流れた段は斜線の液の塊が管を通り抜ける。暫定か確定かは管に残さず、点線か実線かと槽の斜線で示す。
- * 弁は 2 つの三角を向かい合わせた形で、取っ手が開くと管の向きに倒れる。弁と計器と名札は呼び出しの管と値の管の両方が使う。
+ * `move` と `[value]` で流れた分は通った道の淡い跡で描き、流れた段は管に液が満ちて 2 本の筋が流れる (Tracelyth #221)。暫定か確定かは管に残さず、跡の色と槽の斜線で示す。
+ * 弁は 2 つの三角を向かい合わせた形で描き、軸と取っ手は描かない。弁と計器と名札は呼び出しの管と値の管の両方が使う。
  * 角を落とす色味 (#3344) では、槽とトークンの箱の右上と左下を落とし、つやと取っ手の角を丸めない。
  * この file は配管の図を描く部品 (`render/pipe.ts`) と配管の図のブロックの描き方だけが読み、見本帳を開いた時に読む塊に入れない
  */
-import type { PipeFlow, PipeLevel, PipeParty, PipeState, PipeTank, PipeText } from "../../kinds/pipe/layout";
+import type { PipeFlow, PipeLedger, PipeLevel, PipeParty, PipeState, PipeTank, PipeText } from "../../kinds/pipe/layout";
+import { simplifyPath } from "../../kinds/pipe/layout";
 import type { Point, Rect } from "../../layout/scene";
-import { PIPE_LOOK, PIPE_TYPE } from "../../look/pipe";
-import { valveLever, valvePivot } from "../../pipe-valve";
-import { EASE, MOTION, type TextStyle } from "../../look/values";
+import { FLOW_MOVE, PIPE_LOOK, PIPE_TYPE } from "../../look/pipe";
+import { type Corner, EASE, MOTION, type TextStyle } from "../../look/values";
 import { frameShape, partRadius } from "../../render/corner";
 import type { Shown } from "../../render/ink";
-import type { Frame } from "../../render/motion";
+import type { Frame, Motion } from "../../render/motion";
 import { type Ctx, r1, write } from "../../render/parts";
 import { cs } from "../color/draw";
+import { dashMovers, maskOf, pipeLine, streamId, type StreamRun } from "../return/draw";
 import { undoneMark } from "../revert/draw";
+
+/**
+ * 移す額の札が管を流れる動き (Tracelyth #168)。値は値の表 (`look/pipe.ts`) が持ち、配管の図の並べ方と描き方がここから読む
+ */
+export { FLOW_MOVE };
 
 const P = PIPE_LOOK;
 const T = PIPE_TYPE;
@@ -78,7 +84,7 @@ export function sizedText(ctx: Ctx, cls: string, t: PipeText, style: TextStyle, 
 const rect = (cls: string, r: Rect, radius: number, extra = ""): string =>
   `<rect class="${cls}" x="${r1(r.x)}" y="${r1(r.y)}" width="${r1(Math.max(0, r.w))}" height="${r1(Math.max(0, r.h))}" rx="${radius}"${extra}/>`;
 /** 箱の形。角を落とす色味では右上と左下を落とした形で描く */
-const frame = (ctx: Ctx, cls: string, r: Rect, radius: number, extra = ""): string => frameShape(ctx.corner, ` class="${cls}"${extra}`, r, rect(cls, r, radius, extra));
+export const frame = (ctx: Ctx, cls: string, r: Rect, radius: number, extra = ""): string => frameShape(ctx.corner, ` class="${cls}"${extra}`, r, rect(cls, r, radius, extra));
 
 /**
  * 槽。ガラスと、中に入れる水 (`inside`) と、液の深さの陰と、つやと目盛りとトークンの名前。
@@ -103,12 +109,44 @@ export function tank(t: PipeTank, edge: "final" | "rolled" | "", inside: string,
   );
 }
 
+// 槽の数が変わる時に、液面が動く間に前の値から次の値へ数えて見せる途中の値 (Tracelyth #221)。
+// 数として読めない値と、桁が多く浮動小数で正しく数えられない値は数えず、空の並びを返して今までどおり入れ替える
+const COUNT_FRAMES = 8;
+export function countSteps(fromText: string | undefined, toText: string | undefined): string[] {
+  const read = (s: string | undefined): { n: number; places: number } | undefined => {
+    const raw = String(s ?? "").replace(/,/g, "");
+    if (!/^-?\d+(\.\d+)?$/.test(raw)) return undefined;
+    return { n: Number(raw), places: raw.includes(".") ? (raw.split(".")[1] as string).length : 0 };
+  };
+  const from = read(fromText),
+    to = read(toText);
+  if (!from || !to || from.n === to.n) return [];
+  const places = Math.max(from.places, to.places);
+  if (places > 6 || Math.abs(from.n) > 1e15 || Math.abs(to.n) > 1e15) return [];
+  const show = (n: number): string => {
+    const [whole, frac] = Math.abs(n).toFixed(places).split(".") as [string, string | undefined];
+    return `${n < 0 ? "-" : ""}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}${frac ? `.${frac}` : ""}`;
+  };
+  const out: string[] = [];
+  for (let k = 1; k < COUNT_FRAMES; k++) {
+    const e = 1 - Math.pow(1 - k / COUNT_FRAMES, 3);
+    const v = show(from.n + (to.n - from.n) * e);
+    if (v !== show(from.n) && v !== show(to.n) && v !== out[out.length - 1]) out.push(v);
+  }
+  return out;
+}
+// 数え上げの途中の値を、前の値と重ねず瞬時に切り替えて出す。最後の値だけはステップの終わりにほかの絵と同じ速さで消す
+export function countShown(m: Motion, from: number, to: number, fadeOut: boolean): string {
+  return m.kf([[0, { opacity: 0 }], [from, { opacity: 0 }], [from + 0.01, { opacity: 1 }], [to, { opacity: 1 }, EASE.inOut], [Math.min(to + (fadeOut ? MOTION.fade : 0.01), m.total), { opacity: 0 }], [m.total, { opacity: 0 }]]);
+}
+
 /**
  * 水と、槽の下の数と、増えた分か減った分と語。`at` を渡すと、その時刻に水が段の始まりの水位 (`from`) から今の水位へ動く。
  * 暫定で増えた分は斜線の帯が下から伸び、暫定で減った分は液が縮んで点線の枠が残り、ほかは水面がそのまま上下する。
- * 水は切り抜きの下の端より下まで伸ばし、下がる時にも底が空かないようにする
+ * 水は切り抜きの下の端より下まで伸ばし、下がる時にも底が空かないようにする。
+ * `bare` を立てると槽の下の数を描かない。数え上げる槽は数を別に描くため (Tracelyth #221)
  */
-export function level(lv: PipeLevel, t: PipeTank, ctx: Ctx, shown: Shown[], attrs: string, at?: number): string {
+export function level(lv: PipeLevel, t: PipeTank, ctx: Ctx, shown: Shown[], attrs: string, at?: number, bare = false): string {
   const bottom = t.y + t.h - P.tank.pad;
   const deep = t.h;
   const tone = `--pp-t:var(--pp-tone${t.tone})`;
@@ -141,60 +179,88 @@ export function level(lv: PipeLevel, t: PipeTank, ctx: Ctx, shown: Shown[], attr
   else if (lv.h > 0) parts.push(body(now));
   const water = `<g clip-path="url(#${clipId(ctx, t)})">${parts.join("")}</g>`;
   const marks: string[] = [];
+  // 前の水位の印は槽の内側だけに引く (Tracelyth #168)
   if (old !== undefined && lv.state === "provisional")
-    marks.push(`<line class="dg-pp-mark" x1="${r1(t.x - P.tank.markOut)}" y1="${r1(old)}" x2="${r1(t.x + t.w + P.tank.markOut)}" y2="${r1(old)}"/>`);
-  if (old !== undefined && lv.state === "rolled") marks.push(undoneMark(t.x - P.tank.markOut, t.x + t.w + P.tank.markOut, old));
+    marks.push(`<line class="dg-pp-mark" x1="${r1(t.x + P.tank.pad)}" y1="${r1(old)}" x2="${r1(t.x + t.w - P.tank.pad)}" y2="${r1(old)}"/>`);
+  if (old !== undefined && lv.state === "rolled") marks.push(undoneMark(t.x + P.tank.pad, t.x + t.w - P.tank.pad, old));
   const sub =
     (lv.delta ? write(ctx.ink, "dg-pp-dlt", lv.delta.x, lv.delta.base, lv.delta.text, T.delta, shown) : "") +
     (lv.tag ? write(ctx.ink, "dg-pp-tagw", lv.tag.x, lv.tag.base, lv.tag.text, T.tag, shown) : "");
   return (
     `<g${attrs} class="dg-pp-lv dg-pp-lv-${lv.state}" style="${cs(STATE_COLOR[lv.state])}">${water}${marks.join("")}` +
-    `${sizedText(ctx, "dg-pp-num", lv.text, T.amount, shown)}${sub}</g>`
+    `${bare ? "" : sizedText(ctx, "dg-pp-num", lv.text, T.amount, shown)}${sub}</g>`
   );
 }
 
-/** 値の管。持ち主の槽の横の口どうしを結ぶ折れ線を、外の管と中の管の 2 本で描く。`attrs` は部品の印 (`data-pipe-value` など) */
-export function valuePipe(points: readonly Point[], attrs = ""): string {
-  const d = `M ${points.map((p) => `${r1(p[0])} ${r1(p[1])}`).join(" L ")}`;
-  return `<g${attrs}><path class="dg-pp-pcase" d="${d}"/><path class="dg-pp-pcore" d="${d}"/></g>`;
+/**
+ * 値の管。持ち主の槽の横の口どうしを結ぶ折れ線を、壁 (`dg-pp-pcase`) と空洞 (`dg-pp-pbore`) の 2 本の線で描き、流れる値は空洞の中を通す (Tracelyth #168)。
+ * `attrs` は部品の印 (`data-pipe-value` など)
+ */
+export function valuePipe(points: readonly Point[], corner: Corner, attrs = ""): string {
+  const d = pipeLine(points, corner);
+  return `<g${attrs}><path class="dg-pp-pcase" d="${d}"/><path class="dg-pp-pbore" d="${d}"/></g>`;
 }
 
 /**
- * 弁。2 つの三角を向かい合わせた形と、軸と取っ手。`vertical` は縦に走る管の弁。
- * 取っ手は閉じた時に管と直角に立ち、開いた時に管の向きに倒れる。`turn` を渡すと取っ手がその style の動きで回り、`open` を渡すとその style の間だけ弁が開いた色になる。
- * `under` は軸と取っ手を管の下 (縦の管は左) に立てる。
- * `ctx` は取っ手の角の形を読む。
- * `attrs` は取っ手の印 (`data-pipe-lever` など)
+ * 弁。2 つの三角を向かい合わせた形。`vertical` は縦に走る管の弁。軸と取っ手は描かず、胴だけを描く (Tracelyth #168)。
+ * `attrs` は部品の印で、弁と開いた色の胴が持つ。`open` を渡すとその style の間だけ弁が開いた色になる
  */
-export function valve(x: number, y: number, vertical: boolean, opened: boolean, attrs: string, ctx: Ctx, turn = "", open = "", under = false): string {
+export function valve(x: number, y: number, vertical: boolean, attrs = "", open = ""): string {
   const V = P.valve;
   const body = vertical
     ? `M ${r1(x - V.half)} ${r1(y - V.r)} L ${r1(x + V.half)} ${r1(y - V.r)} L ${r1(x)} ${r1(y)} Z M ${r1(x - V.half)} ${r1(y + V.r)} L ${r1(x + V.half)} ${r1(y + V.r)} L ${r1(x)} ${r1(y)} Z`
     : `M ${r1(x - V.r)} ${r1(y - V.half)} L ${r1(x - V.r)} ${r1(y + V.half)} L ${r1(x)} ${r1(y)} Z M ${r1(x + V.r)} ${r1(y - V.half)} L ${r1(x + V.r)} ${r1(y + V.half)} L ${r1(x)} ${r1(y)} Z`;
-  const [px, py] = valvePivot(x, y, vertical, under);
-  const angle = leverAngle(vertical, opened, under);
-  const origin = `transform-origin:${r1(px)}px ${r1(py)}px`;
-  const lever = `<rect class="dg-pp-lever" x="${r1(px - V.leverH / 2)}" y="${r1(py - V.leverH / 2)}" width="${V.lever}" height="${V.leverH}" rx="${partRadius(ctx.corner, V.leverH / 2)}"/>`;
-  const turned = turn ? `<g${attrs} class="dg-a" style="${origin};${turn}">${lever}</g>` : `<g${attrs} transform="rotate(${angle} ${r1(px)} ${r1(py)})">${lever}</g>`;
   return (
-    `<g class="dg-pp-vlv"><line class="dg-pp-vstem" x1="${r1(x)}" y1="${r1(y)}" x2="${r1(px)}" y2="${r1(py)}"/>${turned}` +
-    `<circle class="dg-pp-pivot" cx="${r1(px)}" cy="${r1(py)}" r="${V.pivot}"/><path class="dg-pp-vbody" d="${body}"/>` +
-    (open ? `<path class="dg-pp-vbody dg-pp-vopen dg-a" style="${open}" d="${body}"/>` : opened ? `<path class="dg-pp-vbody dg-pp-vopen" d="${body}"/>` : "") +
+    `<g class="dg-pp-vlv"${attrs}><path class="dg-pp-vbody" d="${body}"/>` +
+    (open ? `<path class="dg-pp-vbody dg-pp-vopen dg-a"${attrs} style="${open}" d="${body}"/>` : "") +
     `</g>`
   );
 }
 
-/** 取っ手の向き (度)。閉じた取っ手は管と直角、開いた取っ手は管の向き。向きの決め方は弁の形と共に `pipe-valve.ts` が持つ */
-export const leverAngle = (vertical: boolean, opened: boolean, under = false): number => valveLever(vertical, opened, under);
-
-/** トークンの箱。名前と、弁から箱へ上る軸。箱の中の値は値の札の描き方 (`write/draw.ts`) が描く。名前は関係者の名前と同じく `dg-sn` も持つ */
-export function tokenBox(p: PipeParty, on: boolean, valveAt: Point | undefined, ctx: Ctx, shown: Shown[], attrs: string): string {
+/**
+ * トークンの箱。名前と、名前の下の小さな字 (書き手の `note` か `balanceOf`、Tracelyth #175、#3803) と、弁から箱へ上る軸。箱の中の値は値の札の描き方 (`write/draw.ts`) が描く。
+ * 名前は関係者の名前と同じく `dg-sn` も持つ。`bare` を立てると箱の枠を描かず名前だけを描く (帳簿型の箱、Tracelyth #168)
+ */
+export function tokenBox(p: PipeParty, on: boolean, valveAt: Point | undefined, ctx: Ctx, shown: Shown[], attrs: string, bare = false): string {
   const cx = p.x + p.w / 2;
   const stem = valveAt ? `<line class="dg-pp-tstem" x1="${r1(cx)}" y1="${r1(valveAt[1] - P.bus.valveUp)}" x2="${r1(cx)}" y2="${r1(p.y + p.h / 2)}"/>` : "";
+  const sub = p.sub ? write(ctx.ink, "dg-pp-tsub", p.sub.x, p.sub.base, p.sub.text, T.boxSub, shown) : "";
   return (
-    `<g${attrs} class="dg-pp-tokv${on ? " dg-pp-on" : ""}">${stem}${frame(ctx, "dg-pp-act", p, P.token.radius)}` +
-    `${write(ctx.ink, "dg-sn dg-pp-actn", p.label.x, p.label.base, p.label.text, T.party, shown)}</g>`
+    `<g${attrs} class="dg-pp-tokv${on ? " dg-pp-on" : ""}">${stem}${bare ? "" : frame(ctx, "dg-pp-act", p, P.token.radius)}` +
+    `${write(ctx.ink, "dg-sn dg-pp-actn", p.label.x, p.label.base, p.label.text, T.party, shown)}${sub}</g>`
   );
+}
+
+/** 帳簿型の囲みと、囲みの上の辺から張り出した所を 1 つの輪郭にする (Tracelyth #168)。角は半径 10 で丸める */
+export function ledgerOutline(l: PipeLedger): string {
+  const e = l.enclosure;
+  const t = l.tab;
+  // 張り出しが囲みの縁と揃う側は段を作らないので、重なる点と一直線の上の点を除く
+  const raw: Point[] = [
+    [e.x, e.y + e.h],
+    [e.x, e.y],
+    [t.x, e.y],
+    [t.x, t.y],
+    [t.x + t.w, t.y],
+    [t.x + t.w, e.y],
+    [e.x + e.w, e.y],
+    [e.x + e.w, e.y + e.h],
+  ];
+  const pts = simplifyPath(raw);
+  const r = 10;
+  const at = (p: Point, q: Point, d: number): Point => {
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const k = Math.min(d, len / 2) / len;
+    return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+  };
+  const parts = pts.map((p, i) => {
+    const prev = pts[(i + pts.length - 1) % pts.length] as Point;
+    const next = pts[(i + 1) % pts.length] as Point;
+    const a = at(p, prev, r);
+    const b = at(p, next, r);
+    return `${i === 0 ? "M" : "L"} ${r1(a[0])} ${r1(a[1])} Q ${r1(p[0])} ${r1(p[1])} ${r1(b[0])} ${r1(b[1])}`;
+  });
+  return `${parts.join(" ")} Z`;
 }
 
 /** 点の並びの上の、始まりから `d` 進んだ所 */
@@ -214,38 +280,53 @@ export function pointAlong(points: readonly Point[], d: number): Point {
 }
 
 /**
- * 流れた分。管に沿った点線と向きの印。暫定の分は点線、確定した分は実線、取り消した分は桃色で描く。
- * `at` を渡すと、その時刻に斜線の液の塊が管の始まりから終わりへ通り抜ける。塊は `data-pipe-slug` と段の番号を持つ。`attrs` は部品の印。
- * 塊は管の道筋を長さ 1 と数えた破線の 1 本で、破線のずれを動かして送る。折れた管でも向きを計算せずに道筋どおり曲がるため (試作の4配管と同じ作り)
+ * 流れた分。通った道を淡い跡 (`dg-pp-tpast`) で描く。暫定の分、確定した分、取り消した分は跡の色で分ける。`attrs` は部品の印。
+ * `at` を渡すと、その時刻から跡が道の頭から伸び、管の液は流れの先まで満ちた後、元の側から引いて行き先へ抜け、中を 2 本の筋が流れる (Tracelyth #221)。
+ * `plan` は流れの先が道の頭から進んだ割合 (0 から 1) の時刻の組。移す額の札と同じ時刻に角を通し、札を流れの先に載せる (Tracelyth #168)
  */
-export function flow(f: PipeFlow, ctx: Ctx, attrs: string, at?: number): string {
-  const d = `M ${f.points.map((p) => `${r1(p[0])} ${r1(p[1])}`).join(" L ")}`;
-  const a = P.flow.chevron;
-  const { x, y, dir, vertical } = f.arrow;
-  const chevron = vertical
-    ? `M ${r1(x - a)} ${r1(y - a * dir * 0.7)} l ${a} ${r1(a * dir * 1.15)} l ${a} ${r1(-a * dir * 1.15)}`
-    : `M ${r1(x - a * dir * 0.7)} ${r1(y - a)} l ${r1(a * dir * 1.15)} ${a} l ${r1(-a * dir * 1.15)} ${a}`;
+export function flow(f: PipeFlow, ctx: Ctx, attrs: string, at?: number, plan?: readonly (readonly [number, number])[]): string {
+  const d = pipeLine(f.points, ctx.corner);
   const tone = `--pp-t:var(--pp-tone${f.tone})`;
-  let blob = "";
-  if (at !== undefined) {
-    // 塊が管の始まりの手前に隠れている時のずれと、終わりの先へ抜けた時のずれ
-    const before = P.flow.slug;
-    const after = -1;
-    const end = at + MOTION.pipe.slug;
-    const frames: Frame[] = [
-      [0, { opacity: 0, "stroke-dashoffset": before }],
-      [at, { opacity: 0, "stroke-dashoffset": before }, EASE.inOut],
-      [at + MOTION.pipe.slug * 0.15, { opacity: 1 }],
-      [end - MOTION.pipe.slug * 0.15, { opacity: 1 }],
-      [end, { "stroke-dashoffset": after }],
-      [end + MOTION.fade, { opacity: 0 }],
-      [ctx.m.total, { opacity: 0, "stroke-dashoffset": after }],
-    ];
-    blob = `<path class="dg-pp-slug dg-a" data-pipe-slug="" data-pipe-step="${f.step}" pathLength="1" stroke="url(#${defId(ctx, `h${f.tone}`)})" style="${tone};${ctx.m.kf(frames)}" d="${d}"/>`;
-  }
+  const head = `<g${attrs} class="dg-pp-trace dg-pp-trace-${f.state}" style="${tone};${cs(STATE_COLOR[f.state])}">`;
+  if (at === undefined) return `${head}<path class="dg-pp-tpast" d="${d}"/></g>`;
+  const id = streamId();
+  // 跡は流れの先まで伸びる。`plan` を渡した流れは札と同じ時刻に角を通す
+  const frames: Frame[] = plan
+    ? [[0, { "stroke-dashoffset": 1 }], ...plan.map(([t, frac]): Frame => [t, { "stroke-dashoffset": +(1 - frac).toFixed(4) }]), [ctx.m.total, { "stroke-dashoffset": 0 }]]
+    : [
+        [0, { "stroke-dashoffset": 1 }],
+        [at, { "stroke-dashoffset": 1 }, EASE.inOut],
+        [Math.min(at + FLOW_MOVE.travel, ctx.m.total), { "stroke-dashoffset": 0 }],
+        [ctx.m.total, { "stroke-dashoffset": 0 }],
+      ];
+  const reveal = ctx.m.kf(frames);
+  const g: StreamRun = { m: ctx.m, t0: at, tEnd: Math.min(ctx.m.total, at + 8), w: 1.4 };
+  const look = "--k:var(--pp-t);--w:1.4";
+  // 管の液は流れの先まで満ちた後、元の側から引いて行き先へ抜ける。通った道は淡い跡として残す (Tracelyth #221)
+  const full = plan ? (plan[plan.length - 1] as readonly [number, number])[0] : Math.min(at + FLOW_MOVE.travel, ctx.m.total);
+  const gone = Math.min(full + 0.2 + FLOW_MOVE.travel, ctx.m.total);
+  const liquid = ctx.m.kf(
+    plan
+      ? [
+          [0, { "stroke-dashoffset": 1 }],
+          ...plan.map(([t, frac]): Frame => [t, { "stroke-dashoffset": +(1 - frac).toFixed(4) }]),
+          [Math.min(full + 0.2, ctx.m.total), { "stroke-dashoffset": 0 }, EASE.inOut],
+          [gone, { "stroke-dashoffset": -1 }],
+          [ctx.m.total, { "stroke-dashoffset": -1 }],
+        ]
+      : [
+          [0, { "stroke-dashoffset": 1 }],
+          [at, { "stroke-dashoffset": 1 }, EASE.inOut],
+          [full, { "stroke-dashoffset": 0 }],
+          [Math.min(full + 0.2, ctx.m.total), { "stroke-dashoffset": 0 }, EASE.inOut],
+          [gone, { "stroke-dashoffset": -1 }],
+          [ctx.m.total, { "stroke-dashoffset": -1 }],
+        ],
+  );
+  const wet = `${id}-w`;
   return (
-    `<g${attrs} class="dg-pp-trace dg-pp-trace-${f.state}" style="${tone};${cs(STATE_COLOR[f.state])}">` +
-    `<path class="dg-pp-tline" d="${d}"/><path class="dg-pp-chev" d="${chevron}"/>${blob}</g>`
+    `${head}${maskOf(id, d, reveal)}<g mask="url(#${id})"><path class="dg-pp-tpast" d="${d}"/></g>` +
+    `${maskOf(wet, d, liquid)}<g mask="url(#${wet})" style="${look}"><path class="dg-pp-mtrack" d="${d}"/>${dashMovers(d, g)}</g></g>`
   );
 }
 

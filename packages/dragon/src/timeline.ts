@@ -18,6 +18,7 @@
  * 押すはチップがブロックへ移り終えるまで、書き換えるは値が変わり終えるまでを引く間にする。同じ段の出来事は前の出来事が済んでから起こす。
  * 配管の図 (#3389) の出来事は、段の中で書いた順に決まった間 (`MOTION.pipe`) ずつずらして起こし、描く部品がその時刻に部品を替える。
  * 量の図 (#3560) の値の出来事は、段の中の全ての値を段の始まりから同時に変え、弧と棒が `MOTION.chart.move` 秒で新しい値へ動き終えるまでを引く間にする。
+ * 集合の重なりの図 (#3620) の数の出来事も同じ間で、円と区画の数がその間に現れる。
  * 札を動かす線が運ぶ枝の札は運ぶ物の表に載せない。札は同じ時刻にいくつも出ていて、どの札も主役ではないので、
  * 枝分かれの図を描く部品が札ごとに動かす。線に書いた運ぶ物 (`tag` と `carry`) だけを表に載せる。
  * 手順の図 (#3561) の運ぶ物を書かない線は、封筒の代わりに段の印の点が走る。点が走る間 (`marks`) と、運ぶ物と光る間の手順の図の分は、
@@ -25,7 +26,7 @@
  */
 import { type CarrierTime, carrierTimes, type Departure } from "./blocks/carry/timing";
 import { ratioOf } from "./layout/scene";
-import { MOTION } from "./look/values";
+import { MOTION, PIPE_FIRST } from "./look/values";
 import type { DiagramModel } from "./schema";
 import { STATE_ENDS } from "./words";
 
@@ -123,6 +124,12 @@ const LINEUP_LENGTH = { line: MOTION.lineup.slide, seal: MOTION.lineup.seal, ope
 /** 配管の図の出来事の種類 (#3389)。段の中で書いた順に 1 つずつ起こす */
 const PIPE_EVENTS: ReadonlySet<string> = new Set(["call", "return", "revert", "move", "write", "check", "emit", "calc"]);
 
+/**
+ * 段の後も線の名前を最後の段まで薄く残す種類。状態遷移図 (#3171) と手順の図に、時系列図と構成図を足した (#3831)。
+ * 途中の段で止めても、今より前の矢印の名前を 1 枚で読める
+ */
+const FAINT_PAST: ReadonlySet<string> = new Set(["state", "flow", "sequence", "architecture"]);
+
 /** 試す図の出来事の長さ。送る出来事は網を通る時に網を運ばれる長さを足す (`tryTrip`) */
 export function tryLength(type: "ask" | "press" | "item", trip: boolean): number {
   const T = MOTION.try;
@@ -186,17 +193,19 @@ function plan(step: DiagramModel["steps"][number], needle?: Needle, trip = false
     if (event.type === "now" || (needle && pulled(event))) return;
     // 列の図の役が動く出来事 (#3351) は、段の始まりから終わりまで役の札を光らせるだけで、段の中の時刻を取らない
     if (event.type === "role") return;
-    // 量の図の値の出来事 (#3560) は、段の全ての値を同じ時刻に変え、弧と棒が動き終えるまで段を留める
-    if (event.type === "set") {
+    // 量の図の値の出来事 (#3560) と集合の重なりの図の数の出来事 (#3620) は、段の全ての値を同じ時刻に変え、弧と棒と円が動き終えるまで段を留める
+    if (event.type === "set" || event.type === "count" || event.type === "none") {
       out.events.push({ event: e, at: MOTION.edgeAt });
       out.busy = Math.max(out.busy, MOTION.edgeAt + MOTION.chart.move);
       return;
     }
     // 配管の図の出来事 (#3389) は、前の出来事から決まった間を置いて起こす
     if (PIPE_EVENTS.has(event.type)) {
+      // 移す額の札が道を進んで止まり終えるまで、次の出来事を待たせる (Tracelyth #168)
+      const hold = event.type === "move" ? Math.max(beat, PIPE_FIRST.moveTravel + PIPE_FIRST.movePause + 0.3) : beat;
       out.events.push({ event: e, at: cursor });
-      out.busy = Math.max(out.busy, cursor + beat);
-      cursor += beat;
+      out.busy = Math.max(out.busy, cursor + hold);
+      cursor += hold;
       return;
     }
     // 試す図の出来事 (#3337) は、前の出来事が済んでから起こす
@@ -231,8 +240,9 @@ function plan(step: DiagramModel["steps"][number], needle?: Needle, trip = false
       out.busy = Math.max(out.busy, b);
       return;
     }
-    // 枝分かれの図の commit を積む出来事と枝を切る出来事と、木の図の葉と親を出す出来事は、親から引く線と同じ間で引く
-    if (event.type === "commit" || event.type === "branch" || event.type === "leaf" || event.type === "node") {
+    // 枝分かれの図の commit を積む出来事と枝を切る出来事と枝を消す出来事 (#3632) と、木の図の葉と親を出す出来事と、考えを広げる地図の考え (#3619) は、
+    // 親から引く線と同じ間で引く。枝を消す出来事は、消える札と点線の丸に変わる commit がこの間を使う
+    if (event.type === "commit" || event.type === "branch" || event.type === "delete" || event.type === "leaf" || event.type === "node" || event.type === "idea") {
       const a = cursor;
       const b = a + MOTION.draw;
       out.edges.push({ event: e, a, b, carries: false, coin: false, named: false });
@@ -320,7 +330,7 @@ export function buildTimeline(diagram: DiagramModel, still = false): Timeline {
     for (const label of named) {
       if (whole && label.end > whole.start) label.end = whole.end;
       else {
-        if ((diagram.kind === "state" || diagram.kind === "flow") && label.end < faint) label.after = { start: label.end, end: faint };
+        if (FAINT_PAST.has(diagram.kind) && label.end < faint) label.after = { start: label.end, end: faint };
         if (whole) label.again = whole;
       }
     }

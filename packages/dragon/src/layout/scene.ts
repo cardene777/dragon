@@ -8,6 +8,7 @@ import type { Family } from "../look/fonts";
 import { APART, COLOR_ORDER, type ColorKey, LOOK, TYPE } from "../look/values";
 import type { Carry, DiagramModel, DiagramEvent, LabelSide } from "../schema";
 import { userBlockReader } from "../user-blocks-registry";
+import { isCodeText, plainText, valueWidth } from "./code-text";
 import { hasWide, textWidth } from "./measure";
 
 export type Point = [number, number];
@@ -73,6 +74,10 @@ export interface SceneEdge {
   settle?: Point;
   /** 走り出す前に運ぶ物が待つ点 (#3176)。運ぶ物はここから線の始まりへ出て線を走る。無ければ線の始まり */
   wait?: Point;
+  /** 線を起こした操作の番号 (#3720)。時系列図の線だけが持ち、描いた線が `data-op` で持つ */
+  op?: number;
+  /** 線の太さ (px)。お金の矢印のように呼び出しより太い線だけが持つ (Tracelyth #86) */
+  width?: number;
 }
 
 export interface SceneLabel extends Rect {
@@ -185,6 +190,69 @@ export interface Layout {
   ends: SceneEnd[];
   /** 状態遷移図の脇道の囲み。通らない状態が無ければ無い */
   side?: SceneSide;
+  /** 箱の説明を押すと出る札で見せる図 (#3877) の、札を持つ箱の印と札の中身。札で見せない図と、`note` を持つ箱の無い図は持たない */
+  noteCards?: SceneNote[];
+  /** 場面を並べて見せる図 (#3878) の、1 つの場面の印。並べる見せ方の場面の図だけが持つ */
+  scene?: SceneMark;
+}
+
+/**
+ * 並べる見せ方の場面の図 (#3878) の印。線は段が済んでも灰にせず、共通の段の線を灰色、場面の段の線を場面の色 (`color`) のまま残す。
+ * 場面が 2 つ以上の時は、分かれる所の箱の左に縦の点線 (`fork`) を引く
+ */
+export interface SceneMark {
+  /** 場面の色 */
+  color: ColorKey;
+  /** 全ての場面に共通の段の数 */
+  common: number;
+  /** 場面が分かれる箱か帯の上の縁に掛ける札 (#4019)。札の四角と字と、札が付く箱 */
+  badge?: { x: number; y: number; w: number; h: number; text: string; box: string };
+}
+
+/** 札で見せる図の、札を持つ箱 1 つの印と札の中身 (#3877) */
+export interface SceneNote {
+  /** 箱の名札 */
+  box: string;
+  /** 札の上に小さく書く箱の名前 */
+  name: string;
+  /** 札の本文。箱の `note` の全文 */
+  text: string;
+  /** 札の下の灰色の帯の例。箱に `example` を書いた時だけ持つ */
+  example?: string;
+  /** 箱の右上の内側に描く印の丸の真ん中 */
+  x: number;
+  y: number;
+  /** 目盛りの札 (#3896) の内訳。目盛りの札だけが持ち、`box` は目盛りの札の名札、`name` は目盛りの名前、`text` は空 */
+  gauge?: GaugeNote;
+}
+
+/**
+ * 目盛りを押すと出る内訳の札 (#3896) の中身。字は並べ方が描く言葉で作っておき、札を作る処理は並べるだけにする。
+ * `limit` は見出しの「上限 100 USDC」の字で、上限を書かない目盛りは持たない。`color` は目盛りの色。
+ * `bar` は行の棒の置き場の幅に対する、上限までの棒の地の幅 (%) で、上限を書かない目盛りは持たない
+ */
+export interface GaugeNote {
+  color: ColorKey;
+  limit?: string;
+  bar?: number;
+  rows: GaugeNoteRow[];
+}
+
+/**
+ * 内訳の札の 1 行。目盛りに `set` を書いた段 1 つ分。`step` は段の番号 (0 から)、`title` は段の名前、`delta` は増えた量の字、`value` はその時の値の字。
+ * `split` は予約を持つ段の確定と予約の字、`over` は上限を超えた段。`fill` と `held` と `beyond` は上限までの棒の地に対する、確定の塗りと、総量までの淡い塗りと、
+ * 上限を超えた分の長さ (%) で、上限を書かない目盛りの行は持たない
+ */
+export interface GaugeNoteRow {
+  step: number;
+  title: string;
+  delta: string;
+  value: string;
+  split?: readonly [string, string];
+  over: boolean;
+  fill?: number;
+  held?: number;
+  beyond?: number;
 }
 
 export type EdgeEvent = Extract<DiagramEvent, { type: "edge" }>;
@@ -348,6 +416,18 @@ export function seatCarriers(edges: SceneEdge[], boxes: Map<string, SceneBox>, r
     if (settle) edge.settle = settle;
     if (wait) edge.wait = wait;
   }
+}
+
+/** 四角を全部囲む四角。 */
+export function unionRect(rects: Rect[]): Rect {
+  const x = Math.min(...rects.map((r) => r.x));
+  const y = Math.min(...rects.map((r) => r.y));
+  return {
+    x,
+    y,
+    w: Math.max(...rects.map((r) => r.x + r.w)) - x,
+    h: Math.max(...rects.map((r) => r.y + r.h)) - y,
+  };
 }
 
 /** 2 つの四角の隙間。重なる時は負。縦か横のどちらかで離れていれば、その離れ方の大きい方。 */
@@ -568,21 +648,51 @@ export const backOf = (edge: SceneEdge, back: SceneEdge): boolean =>
   back.points.length === edge.points.length &&
   [...back.points].reverse().every(([x, y], i) => Math.hypot(x - (edge.points[i] as Point)[0], y - (edge.points[i] as Point)[1]) <= LOOK.edge.inset + 0.5);
 
+/** 線を引いた段の、書き手が書いた名前の側 (`side`)。`pullApart` に渡す */
+export const askedSide =
+  (diagram: DiagramModel) =>
+  (e: SceneEdge): LabelSide | undefined => {
+    const source = diagram.steps[e.step]?.events[e.event];
+    return source?.type === "edge" ? source.labelSide : undefined;
+  };
+
 /**
- * 同じ2つの箱を行きと帰りで結び、同じ道を逆に通る線を、左右に離して引く (#3175、#3521)。構成図と状態遷移図が使う。
+ * 同じ2つの箱を行きと帰りで結び、同じ道を逆に通る線を、左右に離して引く (#3175、#3521)。構成図と状態遷移図と手順の図と木の図が使う。
  * 2本の線の真ん中どうしの間は、崩れの検査が並んだ線に求める間 (`APART.line`) に光った線の太さを足した値にする。
  * 2本の線の縁どうしの間も、検査の下限を下回らない。
- * 縦寄りの区間は横へ、横寄りの区間は縦へずらし、名前の早い箱から出る線を右か下へ、もう一方を左か上へずらす。
+ * 縦寄りの区間は横へ、横寄りの区間は縦へずらす。書き手が名前の側 (`asked`) を書いた線はその側へ、相手の線を反対の側へずらす (#3607)。
+ * 側を書いた線が無い組と、2本とも同じ側を書いた組は、名前の早い箱から出る線を右か下へ、もう一方を左か上へずらす。
  * 曲がり目は縦と横の両方へずらす。
  * 返す表は、ずらした線ごとに名前を置く側 (一番長い区間でずらした側) を持つ。
  * もう一方の線の側に名前を置くと、どちらの線の名前か取り違えるため
  */
-export function pullApart(edges: SceneEdge[]): Map<SceneEdge, LabelSide> {
+export function pullApart(
+  edges: SceneEdge[],
+  asked: (e: SceneEdge) => LabelSide | undefined,
+): Map<SceneEdge, LabelSide> {
   const sides = new Map<SceneEdge, LabelSide>();
   // 組は先に全て見つけてからずらす。ずらしながら探すと、ずらした線と組の相手が同じ道でなくなる
   const paired = edges.filter((e) => e.points[1] !== undefined && edges.some((o) => backOf(e, o)));
+  /** 書き手が書いた側へずらす向き。右か下は 1、左か上は -1、書いていないか線の向きに合わない側は 0 */
+  const want = (e: SceneEdge): number => {
+    const side = asked(e);
+    const vertical = longest(e.points).vertical;
+    return side === (vertical ? "right" : "below")
+      ? 1
+      : side === (vertical ? "left" : "above")
+        ? -1
+        : 0;
+  };
+  const signs = new Map(
+    paired.map((e): [SceneEdge, number] => {
+      const back = paired.find((o) => backOf(e, o));
+      const [mine, theirs] = [want(e), back ? want(back) : 0];
+      if (mine !== theirs) return [e, mine !== 0 ? mine : -theirs];
+      return [e, e.from < e.to ? 1 : -1];
+    }),
+  );
   for (const edge of paired) {
-    const d = ((edge.from < edge.to ? 1 : -1) * (APART.line + LOOK.stroke.edgeOn)) / 2;
+    const d = ((signs.get(edge) as number) * (APART.line + LOOK.stroke.edgeOn)) / 2;
     const points = edge.points;
     // 区間ごとに横寄りか。横寄りの区間は縦へ、縦寄りの区間は横へずらす
     const flat = points.slice(1).map(([x, y], k) => Math.abs(y - (points[k] as Point)[1]) < Math.abs(x - (points[k] as Point)[0]));
@@ -779,7 +889,17 @@ export function nearestLine(rect: Rect, own: Point[], lines: Point[][], offset: 
   return gap <= besideReach(offset) && lines.every((line) => lineGap(line, rect) >= gap * apart);
 }
 
-export const labelStyle = (text: string) => (hasWide(text) ? TYPE.labelJa : TYPE.label);
+/** 描く札の字。backtick の囲みは描かない (#3850) */
+export const labelText = plainText;
+
+/**
+ * 線の札の字 (#3850)。コードの札は等幅の字 (`label`) で、英語の地の文の札は日本語の札と同じ字 (`labelJa`) で描く。
+ * 等幅の字は和文を持たないので、日本語を含む札は印があっても `labelJa` で描く
+ */
+export const labelStyle = (text: string) => (hasWide(text) ? TYPE.labelJa : isCodeText(text) ? TYPE.label : TYPE.labelJa);
+
+/** 札の字の幅。囲みを外した字を、描く字で測る (#3850) */
+export const labelWidth = (text: string): number => textWidth(labelText(text), labelStyle(text));
 
 const OPPOSITE: Record<LabelSide, LabelSide> = { above: "below", below: "above", left: "right", right: "left" };
 
@@ -789,7 +909,7 @@ const OPPOSITE: Record<LabelSide, LabelSide> = { above: "below", below: "above",
  * `flip` を立てると、同じ離れで反対の側も探す (#3175)。片側だけを遠くまで探すと、図の端の外へ出るため
  */
 export function placeLabel(request: LabelRequest, obstacles: Obstacles): SceneLabel {
-  const w = textWidth(request.text, labelStyle(request.text)) + LOOK.label.padX * 2;
+  const w = labelWidth(request.text) + LOOK.label.padX * 2;
   const h = LOOK.label.h;
   const segment = longest(request.points);
   const mx = (segment.a[0] + segment.b[0]) / 2;
@@ -868,7 +988,7 @@ export function placeLabel(request: LabelRequest, obstacles: Obstacles): SceneLa
   const found = obstacles.nearest
     ? (tiers((rect) => free(rect) && clear(rect)) ?? (frames.length > 0 ? tiers(free) : undefined) ?? find(free, searchMax))
     : find((rect) => free(rect) && across(rect), searchMax);
-  return { ...(found ?? first), step: request.step, event: request.event, text: request.text, family: labelStyle(request.text).family, color: request.color };
+  return { ...(found ?? first), step: request.step, event: request.event, text: labelText(request.text), family: labelStyle(request.text).family, color: request.color };
 }
 
 /**
@@ -893,7 +1013,7 @@ function fieldWidth(diagram: DiagramModel, name: string): number {
   for (const step of diagram.steps) {
     for (const event of step.events) {
       if (event.type !== "strip" || event.field !== name) continue;
-      if (event.value !== undefined) value = Math.max(value, textWidth(event.value, hasWide(event.value) ? TYPE.fieldValueJa : TYPE.fieldValue));
+      if (event.value !== undefined) value = Math.max(value, valueWidth(event.value));
       if (event.tag !== undefined) tag = Math.max(tag, textWidth(event.tag, TYPE.tag) + LOOK.strip.tagPadX * 2);
     }
   }

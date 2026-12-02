@@ -9,6 +9,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { builtDir, firstLoadFiles, root } from "./playground-support";
+// src の全ての file を読んで確かめるので、どの file を変えてもこの検査が選ばれるよう、全ての種類を読む助けの file に型だけでつなぐ (#3763)
+import type {} from "../../../../packages/dragon/test/all-kinds";
 
 const SRC = join(root, "packages/dragon/src");
 
@@ -47,7 +49,11 @@ const LATER_KINDS = laterKinds();
 /** 後から読む塊の小さすぎる字数。部品が最初に読む側へ漏れると、塊は入口だけの大きさになる */
 const CHUNK_AT_LEAST = 2_000;
 
+/** 描画の src の全ての file を並べた回数。種類やブロックごとに読み直すと、混んだ機械で 1 件の上限 (10 秒) を超えた (#3733) */
+let wholeReads = 0;
+
 function sourcesUnder(dir: string): string[] {
+  if (dir === SRC) wholeReads++;
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return sourcesUnder(path);
@@ -56,15 +62,20 @@ function sourcesUnder(dir: string): string[] {
 }
 
 /**
+ * 描画の src の全ての file と中身。file を読み込む時に 1 度だけ読み、種類とブロックごとに読み直さない (#3733)。
+ * 字の並びは改行を含まないので、file ごとに探しても、全ての file をつないで探した時と同じ答えになる
+ */
+const SOURCES = sourcesUnder(SRC).map((path) => ({ path, text: readFileSync(path, "utf8") }));
+
+/** `own` の外の src の file のどれかが `text` を持つか */
+const elsewhere = (own: readonly string[], text: string): boolean => SOURCES.some((source) => !own.includes(source.path) && source.text.includes(text));
+
+/**
  * その種類の部品の file だけが持つ字の並び。minify しても字の並びは残るので、script の中に部品が入っているかを字の並びで見る。
  * 手で選ぶと部品を直した時に空振りするので、元の file から導く
  */
 function markersOf(kind: string): string[] {
   const own = (LATER_KINDS[kind] ?? []).map((file) => join(SRC, file));
-  const others = sourcesUnder(SRC)
-    .filter((path) => !own.includes(path))
-    .map((path) => readFileSync(path, "utf8"))
-    .join("\n");
   const found = own.flatMap((path) => {
     const code = readFileSync(path, "utf8")
       .replace(/\/\*[\s\S]*?\*\//gu, "")
@@ -73,7 +84,7 @@ function markersOf(kind: string): string[] {
       .join("\n");
     return [...code.matchAll(/["`]([^"`\\\n$]*data-[^"`\\\n$]*)["`]/gu)].map((m) => m[1] ?? "");
   });
-  return [...new Set(found)].filter((text) => text.trim().length > 0 && !others.includes(text));
+  return [...new Set(found)].filter((text) => text.trim().length > 0 && !elsewhere(own, text));
 }
 
 /**
@@ -92,21 +103,24 @@ function readingMarkers(): { block: string; markers: string[] }[] {
     const own = join(blocksDir, block, "read.ts");
     // 束ねた script は注釈を残さないので、注釈を外した字から探す
     const code = readFileSync(own, { encoding: "utf8", flag: "r" }).replace(/\/\*[\s\S]*?\*\//gu, "").replace(/^\s*\/\/.*$/gmu, "");
-    const others = sourcesUnder(SRC)
-      .filter((path) => path !== own)
-      .map((path) => readFileSync(path, "utf8"))
-      .join("\n");
     // 字の並びは、誤りの文の引用の中の、引用の始まりか `${...}` の後ろから、次の `${` か引用の終わりまでの 8 字以上の日本語を含む部分
     const found = [...code.matchAll(/[`"}]([^`"$\\\n]*[\u3040-\u30ff\u4e00-\u9fff][^`"$\\\n]*)/gu)].map((m) => (m[1] ?? "").trim());
-    return { block, markers: [...new Set(found)].filter((text) => text.length >= 8 && !others.includes(text)) };
+    return { block, markers: [...new Set(found)].filter((text) => text.length >= 8 && !elsewhere([own], text)) };
   });
 }
 
 const assets = (): string => join(builtDir(), "assets");
-/** その種類の塊の file の名前。無ければ `undefined` */
+/**
+ * その種類の塊の file の名前。無ければ `undefined`。
+ * 種類の名前で始まる塊が 2 つ以上在る時は、名前の順ではなく最も大きい塊を取る。
+ * 持ち主ごとのカードの図は `cards-` で始まる塊を 2 つ持ち、名前の指紋が変わると順が入れ替わって小さい方を読んだ (#3920)
+ */
 const chunkOf = (kind: string): string | undefined => {
   const first = new Set(firstLoadFiles(builtDir()));
-  return readdirSync(assets()).find((name) => name.startsWith(`${kind}-`) && name.endsWith(".js") && !first.has(name));
+  const size = (name: string): number => statSync(join(assets(), name)).size;
+  return readdirSync(assets())
+    .filter((name) => name.startsWith(`${kind}-`) && name.endsWith(".js") && !first.has(name))
+    .sort((a, b) => size(b) - size(a))[0];
 };
 
 /** その種類の塊の名前。無ければ落とす */
@@ -163,5 +177,9 @@ describe("図の種類の描く部品を後から読む (#3248)", () => {
         `後から読む塊に在る ${block} の読み方の字の並びの数`,
       ).toBeGreaterThan(0);
     }
+  });
+
+  it("kind-chunks-read-sources-once", () => {
+    expect(wholeReads, "描画の src の全ての file を読み直した回数").toBe(1);
   });
 });

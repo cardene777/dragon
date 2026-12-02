@@ -10,11 +10,13 @@
  * 判断から同じ段に書いた 2 本の線は、先に書いた線が本筋を進み、後に書いた線の先の箱は本筋に無い箱と同じ所へ置く。段で辿り着くので点線の縁と薄い字にはしない (#3579)。
  */
 import { type MainWalk, walkLine } from "../../blocks/choice/block";
+import { gaugeNotes, planGauges, roomUnder, stackHeight, topBand, underBox, widest, withGauges } from "../../blocks/gauge/layout";
 import { FIGURE_TEXT } from "../../figure-text";
 import { type ColorKey, LOOK, TYPE } from "../../look/values";
 import type { Box, DiagramModel } from "../../schema";
 import { type NotationLang, STATE_ENDS } from "../../words";
 import { textBox, textWidth } from "../../layout/measure";
+import { twoRows } from "../../layout/rows";
 import {
   badgeBlocked,
   badgeOnPath,
@@ -29,6 +31,8 @@ import {
   edgesOf,
   type EdgeEvent,
   labelStyle,
+  labelText,
+  labelWidth,
   type Layout,
   layoutStrip,
   lineBadges,
@@ -39,6 +43,7 @@ import {
   markText,
   placeLabel,
   type Point,
+  askedSide,
   pullApart,
   type Rect,
   type SceneBox,
@@ -52,36 +57,6 @@ import {
 } from "../../layout/scene";
 
 const isEnd = (id: string): boolean => (STATE_ENDS as readonly string[]).includes(id);
-
-/** 後ろで折ってよい助詞。和文の問いは助詞の後で折り、助詞を行の頭に送らない */
-const PARTICLES = new Set([..."はがをにでとへもの"]);
-/** 後ろで折ってよい読点 */
-const COMMAS = new Set([..."、，"]);
-/** 前で折らない字。閉じ括弧と句読点と、問いの終わりの印を行の頭に送らない */
-const CLOSING = new Set([..."、。，．）」』！？!?,.)"]);
-/** 平仮名か。助詞と同じ字の平仮名は語の中にも出るので、前と後ろがどちらも平仮名の所では折らない */
-const isKana = (ch: string | undefined): boolean => ch !== undefined && /\p{Script=Hiragana}/u.test(ch);
-
-/**
- * 問いを 2 行に折れる所ごとの 2 行。欧文は空白で、和文は読点の後と、漢字か片仮名か英字の後に続く助詞か、漢字か片仮名か英字の前に来る助詞の後で折る。
- * 折った後の行が空になる所と、次の行が閉じる字で始まる所では折らない
- */
-function twoRows(question: string): string[][] {
-  const chars = [...question];
-  const out: string[][] = [];
-  for (let k = 1; k < chars.length; k++) {
-    const prev = chars[k - 1] as string;
-    const next = chars[k] as string;
-    const space = /\s/u.test(next);
-    const particle = PARTICLES.has(prev) && k >= 2 && !(isKana(chars[k - 2]) && isKana(next));
-    if (!space && !particle && !COMMAS.has(prev)) continue;
-    const first = chars.slice(0, k).join("").trimEnd();
-    const second = chars.slice(k).join("").trimStart();
-    if (first === "" || second === "" || CLOSING.has([...second][0] as string)) continue;
-    out.push([first, second]);
-  }
-  return out;
-}
 
 /** 線の両端が同じ 2 つの線か */
 const same = (a: { from: string; to: string }, b: { from: string; to: string }): boolean => a.from === b.from && a.to === b.to;
@@ -150,6 +125,12 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
   };
   const fits = new Map(all.boxes.map((b) => [b.id, fitOf(b.id)]));
   const fit = (id: string): BoxFit => fits.get(id) ?? { w: B.minW, h: B.h };
+  // 量の目盛り (#3880)。箱の下に積む目盛りの高さを箱の後ろの間に足し、図の上の帯の目盛りの高さを最初の箱の上に空ける。
+  // 箱の下の目盛りは、箱の真ん中から下りる線と線の上の段の番号の丸に掛けないよう、真ん中から `clear` だけ右から始める
+  const G = LOOK.gauge;
+  const plans = planGauges(diagram, all.boxes.map((b) => b.id), lang, diagram.note === "pop");
+  const under = (id: string): number => roomUnder(plans.under.get(id));
+  const band = plans.top.length > 0 ? stackHeight(plans.top) + G.band : 0;
 
   const boxOf = (id: string, x: number, y: number): SceneBox => {
     const source = all.boxes.find((b) => b.id === id);
@@ -178,18 +159,37 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
   const index = (id: string): number => main.indexOf(id);
   const skipKeys = [...new Set(lines.filter((l) => index(l.from) >= 0 && index(l.to) >= 0 && index(l.to) !== index(l.from) + 1 && l.from !== l.to).map((l) => `${l.from}>${l.to}`))];
   const leftRoom = skipKeys.length > 0 ? F.skip + (skipKeys.length - 1) * F.lane : 0;
+  // 本筋で隣り合う 2 つを結ぶ線に段ごとに違う名前を 3 つ以上付けると、済んだ名前も薄く残るので、名前を線の右に段の順に縦に積む (#4038)。
+  // 今の間では線の右と左に 1 つずつしか置けず、3 つ目の名前は線から離れる。積んだ名前が上と下の箱から `gap` 離れて入るまで間を広げる。
+  // 名前が 2 つまでの線は、右と左に 1 つずつ置く今の形のままにする
+  const stacks = new Map<string, string[]>();
+  for (const { edge } of steps) {
+    if (edge.label === undefined || index(edge.from) < 0 || index(edge.to) !== index(edge.from) + 1) continue;
+    const key = `${edge.from}>${edge.to}`;
+    const names = stacks.get(key) ?? [];
+    if (!names.includes(edge.label)) names.push(edge.label);
+    stacks.set(key, names);
+  }
+  for (const [key, names] of stacks) if (names.length < 3) stacks.delete(key);
+  /** 名前を縦に積んだ高さ。名前の間は `LOOK.label.soft` 空ける */
+  const stackH = (names: readonly string[]): number => names.length * LOOK.label.h + (names.length - 1) * LOOK.label.soft;
+  /** 本筋で `id` と次の箱の間に足す長さ */
+  const roomAfter = (id: string): number => {
+    const names = stacks.get(`${id}>${main[index(id) + 1]}`);
+    return names ? Math.max(0, stackH(names) + gap * 2 - F.gap) : 0;
+  };
   const mainW = Math.max(B.minW, ...main.map((id) => fit(id).w));
   const cx = margin + leftRoom + mainW / 2;
   const startTo = lines.find((l) => l.from === "start")?.to;
   // 始まりの印から最初の箱へ下りる間を、最初の箱の上に空ける
-  let y = margin + (startTo !== undefined && (startTo === main[0] || !main.includes(startTo)) ? T.start + F.drop : 0);
+  let y = margin + band + (startTo !== undefined && (startTo === main[0] || !main.includes(startTo)) ? T.start + F.drop : 0);
   const boxes: SceneBox[] = [];
   for (const id of main) {
     boxes.push(boxOf(id, cx - fit(id).w / 2, y));
-    y += fit(id).h + F.gap;
+    y += fit(id).h + under(id) + F.gap + roomAfter(id);
   }
   const byId = new Map(boxes.map((b) => [b.id, b]));
-  const mainRight = Math.max(cx, ...boxes.map((b) => b.x + b.w));
+  const mainRight = Math.max(cx, ...boxes.map((b) => b.x + b.w), ...boxes.map((b) => (plans.under.has(b.id) ? b.cx + G.clear + widest(plans.under.get(b.id)) : 0)));
   const mainLeft = Math.min(cx, ...boxes.map((b) => b.x));
   const mainBottom = boxes.length > 0 ? Math.max(...boxes.map((b) => b.y + b.h)) : margin;
 
@@ -226,10 +226,12 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
       const placed = boxOf(id, left + (colW - fit(id).w) / 2, top);
       boxes.push(placed);
       byId.set(id, placed);
-      floor = top + h + F.stack;
+      floor = top + h + under(id) + F.stack;
     }
-    left += colW + F.side;
+    // 箱の下の目盛りが列の幅より右へ出る列は、次の列をその分だけ右に置く
+    left += Math.max(colW, ...inColumn.map((id) => (plans.under.has(id) ? colW / 2 + G.clear + widest(plans.under.get(id)) : 0))) + F.side;
   }
+  const gauges = [...topBand(plans.top, margin, margin), ...boxes.flatMap((b) => { const own = plans.under.get(b.id); return own ? underBox(own, b, b.cx + G.clear) : []; })];
 
   // 始まりの印は始まりから入る箱の上。本筋の途中の箱へ入る時は、その箱の左に置く
   const ends: SceneEnd[] = [];
@@ -243,7 +245,7 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
   for (const box of boxes.filter((b) => lines.some((l) => l.from === b.id && l.to === "finish"))) {
     ends.push(
       exitsRight(box.id)
-        ? { kind: "finish", x: box.cx, y: box.y + box.h + T.below, r: T.end.r, ghost: false, text: words.end, box: box.id }
+        ? { kind: "finish", x: box.cx, y: box.y + box.h + under(box.id) + T.below, r: T.end.r, ghost: false, text: words.end, box: box.id }
         : { kind: "finish", x: box.x + box.w + F.beside, y: box.cy, r: T.end.r, ghost: false, text: words.end, box: box.id },
     );
   }
@@ -330,7 +332,7 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
     };
   });
   // 同じ 2 つを行きと帰りで結ぶ線は、崩れの検査の下限より広く左右に離す (原本の JSON にだけ書ける)
-  const outward = pullApart(sceneEdges);
+  const outward = pullApart(sceneEdges, askedSide(diagram));
   const paths: ScenePath[] = notTaken.map((p) => ({ from: p.from, to: p.to, points: route(p.from, p.to) }));
 
   /** 線の名前と段の番号の色。線そのものは段で動く色で引くが、名前と番号は今どおり着く先の箱の色で出す */
@@ -341,6 +343,15 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
   const marks: Rect[] = ends.flatMap((e) => (e.text === "" ? [] : [textBox(e.text, ...markText(e), TYPE.regionNote)]));
   const badgeRects = [...lineBadges(sceneEdges, diagram.steps.length, badgeAt).values()].map((b) => badgeRect(b.point));
   const others = (own: Point[]): Point[][] => [...sceneEdges.map((o) => o.points), ...paths.map((o) => o.points)].filter((line) => line !== own);
+  /** 積む線の名前 `text` の札の左上。線の右の、目盛りの下から次の箱の上までの間の真ん中を中心に、段の順に積む (#4038) */
+  const stackBase = (e: SceneEdge, text: string): { x: number; y: number } | undefined => {
+    const names = stacks.get(`${e.from}>${e.to}`);
+    const from = byId.get(e.from);
+    const to = byId.get(e.to);
+    if (!names || !from || !to) return undefined;
+    const mid = (from.y + from.h + under(e.from) + to.y) / 2;
+    return { x: from.cx + LOOK.label.side, y: mid - stackH(names) / 2 + names.indexOf(text) * (LOOK.label.h + LOOK.label.soft) };
+  };
   for (const e of sceneEdges) {
     const source = diagram.steps[e.step]?.events[e.event];
     if (source?.type !== "edge" || source.label === undefined) continue;
@@ -353,13 +364,15 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
       labels.push({ x: same2.x, y: same2.y, w: same2.w, h: same2.h, step: e.step, event: e.event, text: same2.text, family: same2.family, color: nameColor(e) });
       continue;
     }
-    const w = textWidth(source.label, labelStyle(source.label)) + LOOK.label.padX * 2;
+    const w = labelWidth(source.label) + LOOK.label.padX * 2;
     const below = loop ? { side: "below" as const, base: loopLabelBase(e.points, w) } : {};
     const side = source.labelSide ?? (e.to === "finish" ? undefined : outward.get(e));
+    // 積む線の名前は積んだ所から置く。側を指示した名前は指示の側に置く
+    const stack = side === undefined ? stackBase(e, source.label) : undefined;
     labels.push(
       placeLabel(
-        { step: e.step, event: e.event, text: source.label, points: e.points, color: nameColor(e), ...(side ? { side } : loop ? {} : { flip: true }), ...below },
-        { hard: boxes, soft: [...marks, ...labels], touch: badgeRects, lines: others(e.points) },
+        { step: e.step, event: e.event, text: source.label, points: e.points, color: nameColor(e), ...(side ? { side } : loop ? {} : { flip: true }), ...below, ...(stack ? { base: stack } : {}) },
+        { hard: [...boxes, ...gauges], soft: [...marks, ...labels], touch: badgeRects, lines: others(e.points) },
       ),
     );
   }
@@ -369,19 +382,30 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
     const path = paths[i] as ScenePath;
     if (p.label === undefined || path.points.length === 0) return;
     const style = labelStyle(p.label);
-    const rect = placeLabel({ step: -1, event: i, text: p.label, points: path.points, color: "slate", flip: true }, { hard: boxes, soft: [...marks, ...labels, ...placed], touch: badgeRects, lines: others(path.points) });
+    const rect = placeLabel({ step: -1, event: i, text: p.label, points: path.points, color: "slate", flip: true }, { hard: [...boxes, ...gauges], soft: [...marks, ...labels, ...placed], touch: badgeRects, lines: others(path.points) });
     placed.push(rect);
-    path.label = { x: rect.x, y: rect.y, w: rect.w, h: rect.h, text: p.label, family: style.family };
+    path.label = { x: rect.x, y: rect.y, w: rect.w, h: rect.h, text: labelText(p.label), family: style.family };
   });
 
   const layout: Layout = { kind: "flow", width: 0, height: 0, regions: [], boxes, lifelines: [], edges: sceneEdges, labels, actions: [], badges: [], paths, ends };
-  // 名前が左か上へ出たら、全体を右か下へ寄せる。始まりの印の左で待つ札と終わりの印の脇に留まる札も、図の中に収める
+  withGauges(layout, gauges);
+  // 名前が左か上へ出たら、全体を右か下へ寄せる。始まりの印の左で待つ札と終わりの印の脇に留まる札も、図の中に収める。
+  // 目盛りは共通の寄せ方 (`shiftContent`) が知らない欄なので、箱と同じだけここで寄せる
   const seatsBefore = carrierSeats(sceneEdges);
   const lefts = [...boxes.map((b) => b.x), ...labels.map((l) => l.x), ...paths.flatMap((p) => [...p.points.map((q) => q[0]), ...(p.label ? [p.label.x] : [])]), ...sceneEdges.flatMap((e) => e.points.map((q) => q[0])), ...ends.map((e) => e.x - e.r), ...seatsBefore.map((r) => r.x)];
   const tops = [...labels.map((l) => l.y), ...paths.flatMap((p) => (p.label ? [p.label.y] : [])), ...ends.map((e) => e.y - e.r), ...seatsBefore.map((r) => r.y)];
   const shift = Math.max(0, margin - Math.min(...lefts));
   const drop = tops.length > 0 ? Math.max(0, margin - Math.min(...tops)) : 0;
-  if (shift > 0 || drop > 0) shiftContent(layout, shift, drop);
+  if (shift > 0 || drop > 0) {
+    shiftContent(layout, shift, drop);
+    for (const g of gauges) {
+      g.x += shift;
+      g.y += drop;
+    }
+  }
+  // 札で見せる図の、値を書いた目盛りの内訳の札 (#3896)。寄せた後の目盛りから作る
+  const gaugeCards = gaugeNotes(diagram, gauges, lang);
+  if (gaugeCards.length > 0) layout.noteCards = gaugeCards;
   const endRight = (e: SceneEnd): number => e.x + (e.text === "" ? e.r : T.text + textWidth(e.text, TYPE.regionNote));
   const seats = carrierSeats(sceneEdges);
   const rights = [
@@ -391,6 +415,7 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
     ...sceneEdges.flatMap((e) => e.points.map((p) => p[0])),
     ...paths.flatMap((p) => [...p.points.map((q) => q[0]), ...(p.label ? [p.label.x + p.label.w] : [])]),
     ...seats.map((r) => r.x + r.w),
+    ...gauges.map((g) => g.x + g.w),
   ];
   const bottoms = [
     ...boxes.map((b) => b.y + b.h),
@@ -399,6 +424,7 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
     ...sceneEdges.flatMap((e) => e.points.map((p) => p[1])),
     ...paths.flatMap((p) => [...p.points.map((q) => q[1]), ...(p.label ? [p.label.y + p.label.h] : [])]),
     ...seats.map((r) => r.y + r.h),
+    ...gauges.map((g) => g.y + g.h),
   ];
   const width = Math.max(Math.max(...rights) + margin, stripNeed(diagram) + margin * 2);
   const bottom = Math.max(...bottoms);
@@ -419,7 +445,7 @@ export function layoutFlow(diagram: DiagramModel, lang: NotationLang): Layout {
       if (!line) return cornerBadge(step.events, s, layout);
       return { step: s, x: line.point[0], y: line.point[1], color: nameColor(line.edge) };
     }),
-    badgeBlocked(layout, endParts),
+    badgeBlocked(layout, [...endParts, ...gauges]),
     (before, after) => lineOf(before.step) !== undefined && lineOf(before.step) === lineOf(after.step),
   );
   return layout;

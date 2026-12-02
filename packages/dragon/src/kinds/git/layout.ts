@@ -14,6 +14,9 @@
  * merge commit (`merge`) は取り込む先の先端と取り込む枝の先端の 2 つを親に持ち、取り込む先の札だけが進む。
  * 札を動かす線 (`<札> -> <commit>`) は、枝の札ならその枝を、HEAD なら HEAD を枝から離して動かす。
  * 枝から離れた HEAD が指す commit へ枝の札が来ると、HEAD はその枝に戻る。HEAD の札は枝から離れた間だけ出す。
+ * 札を動かす線は、動いた札の段から着いた札の段まで引く。着いた札が同じ段のうちに枝へ戻って消えるか先へ進む時は、
+ * 段の終わりにその札が居る所 (枝に戻った HEAD は戻った枝の札) まで引き、端に何も無い所を残さない (#3648)。
+ * 枝を消す (`delete`) と、その枝の札は図から消え、帯は残る (#3632)。
  * どの札からも辿れなくなった commit は、その段で点線の丸に変わる。
  *
  * 箱は commit の並びの右に縦に並べ、中身の帯は図の下に置く。
@@ -40,6 +43,7 @@ import {
   pathLength,
   placeLabel,
   type Point,
+  labelWidth,
   type Rect,
   type SceneBadge,
   type SceneBox,
@@ -248,6 +252,12 @@ function walk(diagram: DiagramModel): Walked {
           tips.set(e.branch, e.from);
           attached = e.branch;
           headAt = e.from;
+        });
+      } else if (e.type === "delete") {
+        // 枝を消すと、その枝の札は図から消える。帯は残す (#3632)
+        if (!tips.has(e.branch)) return;
+        settle(s, k, () => {
+          tips.set(e.branch, null);
         });
       } else if (e.type === "edge") {
         const ref = e.from;
@@ -538,6 +548,18 @@ export function layoutGit(diagram: DiagramModel): GitLayout {
     return { x: c.cx - w / 2, y: c.cy - base - slot.row * G.row - C.tagH / 2, w, h: C.tagH };
   };
   const center = (r: Rect): Point => [r.x + r.w / 2, r.y + r.h / 2];
+  /**
+   * 札を動かす線の端の四角。着いた札が段の終わりまでその段に留まる時はその四角。
+   * 同じ段のうちに消えるか先へ進む時は、段の終わりにその札が出ている四角で、枝に戻った HEAD は戻った枝の札の四角 (#3648)。
+   * 段の終わりに札が出ていない時 (同じ段で枝を消した時) は着いた段の四角のまま
+   */
+  const lineEnd = (m: Walked["moves"][number], to: Rect): Rect => {
+    const slot = m.to;
+    if (!slot || walked.tags.some((t) => t.ref === m.ref && t.step === m.step && t.slot.commit === slot.commit && t.slot.row === slot.row)) return to;
+    const name = m.ref === HEAD ? (walked.refs.find((r) => r.name === HEAD)?.attached?.[m.step] ?? HEAD) : m.ref;
+    const end = walked.tags.find((t) => t.ref === name && t.step === m.step);
+    return end ? tagRect(name, end.slot) : to;
+  };
   // 札を動かす線は札と同じ墨の灰で引く。札は枝の色を持たず、同じ札の通り道に重なる線どうしを 1 本に見せるため
   const moves: GitMove[] = walked.moves.map((m) => {
     const from = m.from ? tagRect(m.ref, m.from) : undefined;
@@ -552,7 +574,7 @@ export function layoutGit(diagram: DiagramModel): GitLayout {
       ...(to ? { to } : {}),
       ...(m.to ? { target: m.to.commit } : {}),
       ...(carried ? { carried: true } : {}),
-      ...(m.line && from && to ? { line: elbow(center(from), center(to)) } : {}),
+      ...(m.line && from && to ? { line: elbow(center(from), center(lineEnd(m, to))) } : {}),
       color: "slate",
     };
   });
@@ -773,7 +795,7 @@ function labelsOf(diagram: DiagramModel, layout: GitLayout): SceneLabel[] {
     const target = layout.commits.find((c) => c.id === source.to);
     if (!target) continue;
     const top = layout.lanes[0]?.id === target.branch;
-    const w = textWidth(source.label, hasWide(source.label) ? TYPE.labelJa : TYPE.label) + LOOK.label.padX * 2;
+    const w = labelWidth(source.label) + LOOK.label.padX * 2;
     const [mx] = move.line.reduce((sum, p) => [sum[0] + p[0] / (move.line as Point[]).length, 0], [0, 0]);
     const rows = Math.max(0, ...layout.tags.filter((t) => t.step === move.step && Math.abs(t.x + t.w / 2 - target.cx) < 0.5).map((t) => target.cy - t.y));
     // 置く側を書いた名前は、その側の線の脇から探す

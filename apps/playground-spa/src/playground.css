@@ -3,6 +3,8 @@
  *
  * 配置と見た目は 0.35.0 より前のサイトの編集画面 (`styles/editor.css` と `styles/phase-chrome.css`) を写した。
  * 左に棚、中に書く欄、右に図の 3 列で、幅 1440 で棚 240、書く欄 300、図が残り (約 900) になる。
+ * 棚と書く欄の幅は境目のつまみで引いて変えられ、`Playground.tsx` が `--pg-shelf` と `--pg-code` に置く (#3612)。
+ * つまみは幅 0 の列に置き、境目の線は今までどおり棚と書く欄の右の線が描く。
  * 図の列は、CCIP (幅 1056) を箱の名前の字 11px で収めるのに 894px 要るので、横の余白を持たない。
  *
  * 色はサイトの値の表 (`site/site.css` の `--d-*`) を使う。
@@ -12,10 +14,86 @@
 .pg {
   position: relative;
   display: grid;
-  grid-template-columns: 240px 300px minmax(0, 1fr);
-  grid-template-areas: "shelf code stage";
+  grid-template-columns: var(--pg-shelf, 240px) 0 var(--pg-code, 300px) 0 minmax(0, 1fr);
+  grid-template-areas: "shelf split-shelf code split-code stage";
   height: calc(100dvh - var(--d-topbar-h));
   background: var(--d-bg);
+}
+
+/* 引いている間は、指が欄の上に出ても引く形の指を保ち、字を選ばない */
+.pg:has(.pg-split[data-dragging]) {
+  cursor: col-resize;
+  user-select: none;
+}
+
+/* ── 欄の境目のつまみ (#3612)。線の真ん中に縦長の握りを常に出し、掴める所を見せる ── */
+
+.pg-split {
+  position: relative;
+  z-index: 5;
+  min-width: 0;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.pg-split[data-pane="shelf"] {
+  grid-area: split-shelf;
+}
+
+.pg-split[data-pane="code"] {
+  grid-area: split-code;
+}
+
+/* 掴める幅。左の欄の右の線 (つまみの左の 1px) を真ん中に、9px を取る */
+.pg-split::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  width: 9px;
+}
+
+.pg-split:is(:hover, :focus-visible, [data-dragging])::before {
+  background: linear-gradient(var(--d-accent), var(--d-accent)) 4px 0 / 1px 100% no-repeat;
+}
+
+/* 握り。線の真ん中に 6 × 32px で置き、地の色の輪で線から浮かせる */
+.pg-split::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -4px;
+  width: 6px;
+  height: 32px;
+  margin-top: -16px;
+  border-radius: 3px;
+  background: var(--d-border-strong);
+  box-shadow: 0 0 0 2px var(--d-surface);
+  pointer-events: none;
+  transition:
+    background-color 0.12s,
+    height 0.12s,
+    margin-top 0.12s;
+}
+
+.pg-split:is(:hover, :focus-visible, [data-dragging])::after {
+  height: 40px;
+  margin-top: -20px;
+  background: var(--d-accent);
+}
+
+/* 指で触る時は掴める幅を 23px に広げる。線は同じく真ん中の 1px */
+@media (pointer: coarse) {
+  .pg-split::before {
+    left: -12px;
+    width: 23px;
+  }
+
+  .pg-split:is(:hover, :focus-visible, [data-dragging])::before {
+    background-position: 11px 0;
+  }
 }
 
 .pg-gap {
@@ -102,6 +180,12 @@
 }
 .pg-icon[data-icon="list"] {
   mask-image: url("./editor/icons/list.svg");
+}
+.pg-icon[data-icon="line-ruler"] {
+  mask-image: url("./editor/icons/line-ruler.svg");
+}
+.pg-icon[data-icon="line-pen"] {
+  mask-image: url("./editor/icons/line-pen.svg");
 }
 
 /* ── 左の棚 ── */
@@ -451,19 +535,132 @@
   font-weight: 700;
 }
 
+/* 書く欄と、その下に敷く色の層 (#3613)。2 つは同じ字の形と余白で重ね、書く欄の字は透かして色の層の字を見せる */
+.pg-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.pg-paint {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 12px 14px 12px 10px;
+  overflow: hidden;
+  color: var(--d-text-primary);
+  font: inherit;
+  white-space: pre;
+  tab-size: 2;
+  pointer-events: none;
+}
+
+/* 書く欄は字が改行で終わっても空の行を 1 つ持つので、色の層にも同じ行を足して送れる量を揃える */
+.pg-paint::after {
+  content: " ";
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="kind"] {
+  color: var(--d-syn-kind);
+  font-weight: 700;
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="head"] {
+  color: var(--d-syn-head);
+  font-weight: 600;
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="as"] {
+  color: var(--d-syn-as);
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="arrow"] {
+  color: var(--d-syn-arrow);
+  font-weight: 700;
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="key"] {
+  color: var(--d-syn-key);
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="value"] {
+  color: var(--d-syn-value);
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="comment"] {
+  color: var(--d-syn-comment);
+  font-style: italic;
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="code"] {
+  color: var(--d-syn-code);
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="punct"],
+:is(.pg-paint, .catalog-source-code) [data-syn="json-punct"] {
+  color: var(--d-syn-punct);
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="json-key"] {
+  color: var(--d-syn-json-key);
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="json-string"] {
+  color: var(--d-syn-json-string);
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="json-number"] {
+  color: var(--d-syn-json-number);
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="json-literal"] {
+  color: var(--d-syn-json-literal);
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="html-tag"] {
+  color: var(--d-syn-head);
+  font-weight: 600;
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="html-attr"] {
+  color: var(--d-syn-json-key);
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="html-value"] {
+  color: var(--d-syn-json-string);
+}
+
+:is(.pg-paint, .catalog-source-code) [data-syn="html-text"] {
+  color: inherit;
+}
+
 .pg-text {
+  position: relative;
   flex: 1;
   min-width: 0;
   margin: 0;
   padding: 12px 14px 12px 10px;
   border: 0;
   background: transparent;
-  color: var(--d-text-primary);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--d-text-primary);
   font: inherit;
   white-space: pre;
   overflow: auto;
   resize: none;
   tab-size: 2;
+}
+
+/* 日本語の入力で字を組んでいる間は、組んでいる字と下線を書く欄の字で見せる */
+.pg-code-body[data-composing] .pg-text {
+  color: var(--d-text-primary);
+  -webkit-text-fill-color: var(--d-text-primary);
+}
+
+.pg-code-body[data-composing] .pg-paint {
+  visibility: hidden;
 }
 
 .pg-text:focus,
@@ -622,6 +819,21 @@
   padding: 0 14px;
 }
 
+.pg-stage-play {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 52px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--d-border);
+  background: var(--d-surface);
+}
+
+.pg-stage-play:empty {
+  display: none;
+}
+
 .pg-live {
   display: inline-flex;
   align-items: center;
@@ -679,6 +891,13 @@
     0 0 0 4px var(--d-text-primary);
 }
 
+/* 線の描き方の 2 つの釦 (#3643)。色味の丸の隣に、道具の釦と同じ形で並べる */
+.pg-lines {
+  display: flex;
+  gap: 2px;
+  margin-left: 10px;
+}
+
 .pg-tool-sep {
   width: 1px;
   height: 18px;
@@ -704,6 +923,55 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+
+/*
+ * 図を書き出す形を選ぶ窓と、書き出せなかった時の文 (#3644)。道具の列は横に送るのではみ出した物を切るので、
+ * 列の中に置いたまま画面の位置 (`position: fixed`) で釦の下に出す。位置は釦を押した時に script が書く
+ */
+.pg-export-menu,
+.pg-export-failed {
+  position: fixed;
+  z-index: 20;
+  border: 1px solid var(--d-border-strong);
+  border-radius: var(--d-r-1);
+  background: var(--d-surface);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--d-text-primary) 18%, transparent);
+}
+
+.pg-export-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 96px;
+  padding: 4px;
+}
+
+.pg-export-item {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: var(--d-r-1);
+  background: transparent;
+  color: var(--d-text-primary);
+  font-family: var(--mono), monospace;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pg-export-item:hover,
+.pg-export-item:focus-visible {
+  background: var(--d-accent-soft);
+  color: var(--d-accent);
+}
+
+.pg-export-failed {
+  max-width: min(360px, calc(100vw - 16px));
+  margin: 0;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  color: var(--d-text-primary);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 /* 格子は罫ではなく点で出す。図の中身 (生存線や線) が線なので、罫だと同じ種類の物が競り合う */
@@ -752,7 +1020,7 @@
 }
 
 /*
- * 段の本文の帯の余白は下にだけ取り、帯の最後の行 (広い帯は進み具合、狭い帯は操作の段) を重ね窓の札の縁から離す (#3051)。
+ * 段の本文の帯の余白は下にだけ取り、帯の最後の行を重ね窓の札の縁から離す (#3051)。
  * 図と帯の間は図の枠の下の余白で足りる。上と下の両方に取るか下を広げると図の枠が低くなり、低い画面で図が縮むか寄って追う図に替わる
  */
 .pg-figure .dg-bar {
@@ -822,23 +1090,6 @@
   padding: 10px 16px 12px;
 }
 
-/* 区切りは段の数だけ並べて等分する。幅を数から計算すると、段が増えた時に式と並びが 2 か所に分かれる */
-.pg-progress {
-  display: flex;
-  gap: 6px;
-}
-
-.pg-progress-seg {
-  flex: 1;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--d-border);
-}
-
-.pg-progress-seg[data-done="true"] {
-  background: var(--d-accent);
-}
-
 .pg-hint {
   margin: 0;
   font-size: 11.5px;
@@ -857,14 +1108,18 @@
   .pg-live-dot {
     animation: none;
   }
+
+  .pg-split::after {
+    transition: none;
+  }
 }
 
-/* ── 幅 1100 以下。棚を引き出しに畳み、書く欄と図に全幅を渡す ── */
+/* ── 幅 1100 以下。棚を引き出しに畳み、書く欄と図に全幅を渡す。つまみは書く欄と図の間だけ ── */
 
 @media (max-width: 1100px) {
   .pg {
-    grid-template-columns: 300px minmax(0, 1fr);
-    grid-template-areas: "code stage";
+    grid-template-columns: var(--pg-code, 300px) 0 minmax(0, 1fr);
+    grid-template-areas: "code split-code stage";
   }
 
   /* 本体を押し出さずに重ねる。畳んだ間は Tab の順と読み上げからも外す */
@@ -967,6 +1222,11 @@
     height: 44px;
   }
 
+  /* 図を書き出す形も、指で押す的の目安の 44px の高さにする (#3644) */
+  .pg-export-item {
+    min-height: 44px;
+  }
+
   .pg-item {
     line-height: 30px;
   }
@@ -1013,6 +1273,13 @@
       display: none;
     }
   }
+
+  /* 線の描き方の 2 つの釦 (#3643) は 44px が 2 つと隙間で 100px 要る。帯の幅が 830px より狭い時は外し、選んでいた描き方のまま描く */
+  @container pg-stage (width < 830px) {
+    .pg-stage-bar .pg-lines {
+      display: none;
+    }
+  }
 }
 
 /*
@@ -1036,9 +1303,9 @@
 @media (max-width: 439px) {
   /*
    * 道具の帯は並べるのに 487px 要り、拡大の釦と倍率が画面の外に出ていた (#3063)。
-   * 実況表示の札と色味の丸を出さず、残りを 1 列に収める。図の色味はサイトの上の帯の切替で替える
+   * 実況表示の札と色味の丸と線の描き方の釦 (#3643) を出さず、残りを 1 列に収める。図の色味はサイトの上の帯の切替で替える
    */
-  .pg-stage-bar :is(.pg-live, .pg-swatches) {
+  .pg-stage-bar :is(.pg-live, .pg-swatches, .pg-lines) {
     display: none;
   }
 

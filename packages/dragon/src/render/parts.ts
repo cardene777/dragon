@@ -17,11 +17,19 @@ import { type Corner, EASE, LOOK, MOTION, type TextStyle } from "../look/values"
 import type { Span, Timeline } from "../timeline";
 import { r1 } from "./round";
 import type { PipePiece } from "./breaks";
-import { ALWAYS, type Framed, type Ink, type Shown, type Trace } from "./ink";
+import { ALWAYS, type Framed, type Ink, type Shown, type Stroke, type Trace } from "./ink";
 import type { Frame, Motion } from "./motion";
 
 export const esc = (s: string): string =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/**
+ * 箱と囲みを描いた要素に付ける、記法の id (`box <id>` と `group <id>`) を持つ属性 (#3795)。
+ * 図を置いた頁は箱を押した時に `closest('[data-node]')` で押した箱の id を読む。名前の字で探すと同じ名前の箱を取り違えるため。
+ * 線と札には付けない。押した所の外側を辿った時に、線の札から箱を引かないため
+ */
+export const NODE_ATTR = "data-node";
+/** 要素の開きの札に足す ` data-node="<id>"` */
+export const nodeAttr = (id: string): string => ` ${NODE_ATTR}="${esc(id)}"`;
 /** 座標を小数 2 桁に丸める。角の形 (`corner.ts`) も読むため、置き場は `round.ts` が持つ */
 export { r1 };
 
@@ -84,12 +92,18 @@ export interface Ctx {
   traces: Trace[];
   /** 時間軸の囲みの枠の内に収める部品の記録 (#3527)。枠に掛かる部品を数える */
   framed: Framed[];
+  /** 箱を結ぶ線でないのに字を横切る部品 (時間軸の図の針と範囲の囲み) の記録 (#3631)。札を持たない字を横切る部品を数える */
+  strokes: Stroke[];
   /** 配管の図の描いた部品の記録 (#3523)。崩れの確かめが、返した値の札と弁の重なりや管どうしの重なりを数える */
   pieces?: PipePiece[];
   /** 箱の名前と下の字の基準線を、箱の真ん中からどれだけ下げるか (`boxTextY`) */
   boxText: BoxTextY;
   /** 色味の角の形。角を落とす色味は図の箱と囲みと図の枠の右上と左下を落とし、小さな部品の角を丸めない (#3344) */
   corner: Corner;
+  /** 暗い色味で描くか (#3721)。配管の図は薄く描く部品を明るい色味より濃くし、暗い地でも同じだけ見えるようにする */
+  dark?: boolean;
+  /** 頁に止めて置く図か (#3801)。段を送らないので、段の番号の丸を描かない */
+  figure?: boolean;
   /** 運ぶ物が置き場に座っている所と間 (#3518)。箱の置き場の枠は、運ぶ物が座っている間だけ見せる */
   seats: Seat[];
   /**
@@ -100,6 +114,9 @@ export interface Ctx {
   /** 箱の名前の字の書き方 (#3561)。手順の図の部品を読んだ図だけが持ち、本筋に無い箱の薄い名前と、問いを折った判断の行を書く。基準線を `y` に置く */
   boxName?: (box: SceneBox, ink: Ink[], x: number, y: number) => string;
 }
+
+/** 動く物の速さの緩急。走り始めと着く前をゆっくりにする。運ぶ物と、時計の文字盤の見た目の針 (#3638) が同じ緩急で動く */
+export const easeInOut = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 /** 和文を含む字の、和文の字で描く時の字の形 */
 export const sansOf = (t: TextStyle): TextStyle => ({ ...t, family: "sans" });
@@ -170,14 +187,17 @@ export function doneMark(box: SceneBox, at: number, ctx: Ctx): string {
  * `grey` を立てると (状態遷移図、#3171)、済んだ段の縁取りを線と同じ灰にする。
  * 同じ所に後の段の番号が来る時 (`until`) は、その段が始まる時に素早く消して数字を入れ替える (#3184)。
  * 見えていない間は `visibility` も隠し、同じ所に重ねたまだ来ていない段の番号が、押した時に前の段の番号を遮らないようにする。
+ * 見える間は `visibility` を祖先から受け継ぎ、`visibility: hidden` の祖先 (隠したタブなど) の中では動く間も隠れたままにする (#3755)。
  */
 export function badge(b: SceneBadge, ctx: Ctx, grey = false): string {
+  // 止めて置く図は段を送らないので、段の番号を出さない (#3801)
+  if (ctx.figure) return "";
   const { m } = ctx;
   const span = ctx.t.steps[b.step] as Span;
   const a = span.start;
   const e = span.end;
   const { r, ring: rr } = LOOK.badge;
-  const shown = { visibility: "visible" };
+  const shown = { visibility: "inherit" };
   const hidden = { visibility: "hidden" };
   const swap = b.until === undefined ? undefined : (ctx.t.steps[b.until] as Span).start;
   // 次の段がすぐ入れ替える時は、塗った番号のまま素早く消し、縁取りを出さない

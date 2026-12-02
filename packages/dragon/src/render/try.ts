@@ -13,7 +13,7 @@ import { queueFrames } from "../blocks/queue/draw";
 import { routeNet } from "../blocks/route/draw";
 import { hasWide, textBox } from "../layout/measure";
 import { drawStage } from "./stage";
-import type { Point } from "../layout/scene";
+import { type Point, type Rect, unionRect } from "../layout/scene";
 import type { TryLayout, TryMoment } from "../kinds/try/layout";
 import { EASE, LOOK, MOTION, type TextStyle, TYPE } from "../look/values";
 import type { DiagramModel } from "../schema";
@@ -21,6 +21,7 @@ import type { Span, Timeline } from "../timeline";
 import type { Shown } from "./ink";
 import type { Frame } from "./motion";
 import { type Ctx, cssFont as font, cssMix as mix, esc, r1, sansOf, write } from "./parts";
+import { drawScenes } from "./try-scenes";
 
 const S = LOOK.stroke;
 const X = LOOK.mix;
@@ -141,6 +142,8 @@ export function drawTry(
   ctx: Ctx,
 ): { base: string; lit: string; node: string; top: string; css: string } {
   if (layout.stage !== undefined) return drawStage(layout.stage, timeline, ctx);
+  // 場面を選ぶ見た目の図 (#3873) は、場面の図の描き方が物とやり取りを描く。網と待ち行列の見た目の規則は書かない
+  if (layout.scenes) return drawScenes(layout.scenes, ctx);
   const { m } = ctx;
   const moments = layout.moments;
   const spanOf = (s: number): Span => timeline.steps[s] as Span;
@@ -328,4 +331,21 @@ export function drawTry(
     top: top.join(""),
     css: (layout.logs ? TRY_CSS + LOG_CSS : TRY_CSS) + ((diagram.try?.checks ?? []).length > 0 ? GATE_CSS : ""),
   };
+}
+
+/**
+ * 寄って追う窓が寄せる所 (#3337)。動く物を全部囲んだ所の真ん中で、囲んだ所が窓 (`vw` × `vh`) より大きい時は、最初の物が窓から外れない所までに留める。
+ * 網は図の幅いっぱいに広がるので、全部を囲んだ所の真ん中へ寄せると、狭い窓では送った先の待ち行列が窓から外れる。動く物が無ければ `undefined`
+ */
+export function anchoredCenter(parts: Rect[], vw: number, vh: number): [number, number] | undefined {
+  const first = parts[0];
+  if (!first) return undefined;
+  const all = unionRect(parts);
+  // 窓の幅 `size` で `[lo, lo + len]` を外さない真ん中の範囲に、全部を囲んだ所の真ん中 `c` を収める。窓より大きい物は真ん中に置く
+  const keep = (c: number, lo: number, len: number, size: number): number =>
+    len > size ? lo + len / 2 : Math.min(lo + size / 2, Math.max(lo + len - size / 2, c));
+  return [
+    keep(all.x + all.w / 2, first.x, first.w, vw),
+    keep(all.y + all.h / 2, first.y, first.h, vh),
+  ];
 }

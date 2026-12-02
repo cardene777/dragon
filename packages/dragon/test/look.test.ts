@@ -10,12 +10,52 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { changelogEntry } from "./changelog-support";
 import { closestPair, type Sight } from "./color-vision";
-import { exampleJson, smallSequence } from "./diagram-support";
+import { api, exampleJson, smallSequence } from "./diagram-support";
+import { MONO_STACK, SANS_STACK } from "./font-stacks";
 import { ARCADE_COLORS, draw, figureClass, figureVars, type Lang } from "./render-support";
+// src の全ての file を読んで確かめるので、どの file を変えてもこの検査が選ばれるよう、全ての種類を読む助けの file に型だけでつなぐ (#3763)
+import type {} from "./all-kinds";
+import "../src/kind-use/architecture";
+import "../src/kind-use/sequence";
 
 const PACKAGE = fileURLToPath(new URL("../", import.meta.url));
 const SLOTS = ["c-blue", "c-amber", "c-green", "c-violet", "c-rose"];
+const TEXT_COLORS = [
+  "ink",
+  "ink2",
+  "mute",
+  "t-blue",
+  "t-amber",
+  "t-green",
+  "t-violet",
+  "t-rose",
+  "t-slate",
+  "coint",
+  "carry",
+];
+const GROUNDS = ["page", "bg", "surf", "sunk"];
+
+/** WCAG 2 の相対輝度。色味の字と地は不透明な 6 桁の sRGB の値だけを持つ。 */
+function relativeLuminance(color: string): number {
+  const match = /^#([0-9a-f]{6})$/iu.exec(color);
+  if (match === null) throw new Error(`6桁の不透明な色でない: ${color}`);
+  const channels = [0, 2, 4].map(
+    (offset) => Number.parseInt(match[1]?.slice(offset, offset + 2) ?? "", 16) / 255,
+  );
+  const linear = channels.map((channel) =>
+    channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4,
+  );
+  return 0.2126 * (linear[0] ?? 0) + 0.7152 * (linear[1] ?? 0) + 0.0722 * (linear[2] ?? 0);
+}
+
+function contrast(first: string, second: string): number {
+  const [lighter, darker] = [relativeLuminance(first), relativeLuminance(second)].sort(
+    (a, b) => b - a,
+  );
+  return ((lighter ?? 0) + 0.05) / ((darker ?? 0) + 0.05);
+}
 
 describe("色味", () => {
   it("palette-defaults-to-paper", () => {
@@ -49,7 +89,62 @@ describe("色味", () => {
       }
     }
   });
+
+  it("palettes-text-contrast-at-least-4-5", () => {
+    const failures: string[] = [];
+    for (const palette of Object.values(draw("PALETTES"))) {
+      for (const theme of ["light", "dark"] as const) {
+        const colors = palette[theme];
+        for (const textName of TEXT_COLORS) {
+          const text = colors[textName];
+          if (text === undefined) continue;
+          for (const groundName of GROUNDS) {
+            const ground = colors[groundName];
+            if (ground === undefined) continue;
+            const ratio = contrast(text, ground);
+            if (ratio < 4.5)
+              failures.push(
+                `${palette.id} ${theme} ${textName} ${text} / ${groundName} ${ground}: ${ratio.toFixed(2)}`,
+              );
+          }
+        }
+      }
+    }
+    expect(failures, `4.5に届かない字と地の組\n${failures.join("\n")}`).toEqual([]);
+  });
+
+  // 紙と墨の青の役は、見本で選んだ深い青緑を、緑の区画と見分けられる暗さへ寄せた値にする (#4057)
+  it("paper-light-blue-role-is-teal", () => {
+    const paper = draw("resolvePalette")("paper");
+    expect([paper.light["c-blue"], paper.light["t-blue"]], "紙と墨の明るい表示の青の役の線と字").toEqual(["#26706e", "#1a504f"]);
+  });
+
+  // 暗い表示は、明るい表示の青緑と同じ役を、黒地から浮く淡い青緑で描く (#4057)
+  it("paper-dark-blue-role-is-pale-teal", () => {
+    const paper = draw("resolvePalette")("paper");
+    expect([paper.dark["c-blue"], paper.dark["t-blue"]], "紙と墨の暗い表示の青の役の線と字").toEqual(["#86d0cc", "#a3dcd9"]);
+  });
+
+  it("paper-figure-draws-teal-first", () => {
+    const parsed = api("parseNotation")(TEAL_NOTATION, { lang: "ja" });
+    expect(parsed.ok, "記法を読めない").toBe(true);
+    if (!parsed.ok) return;
+    const { svg, palette } = draw("renderDiagram")(parsed.diagram);
+    expect(palette, "色味を書かない図の色味").toBe("paper");
+    // 色を書かない1番目の区画は、配る順の1番目の青の役を読む
+    expect(svg, "1番目の区画の色").toMatch(/data-node="受付" style="--c:var\(--c-blue\);--ct:var\(--t-blue\)"/u);
+    // 説明の印の丸も青の役を読む
+    expect(svg, "説明の印の丸").toContain('class="dg-nbc"');
+    expect(svg, "説明の印の丸の塗り").toContain(".dg-nbc{fill:var(--c-blue)}");
+    // 図の色の変数は、青の役に暗めの青緑を持つ
+    expect(svg, "図の色の変数").toContain("--c-blue:#26706e");
+  });
 });
+
+/** 色を書かない区画1つに、説明を持つ箱を置いた図 (#4057) */
+const TEAL_NOTATION =
+  "architecture 受け付けの流れ [note: pop]\n\ngroup 受付 as 受け付け\n  box 店 [note: 代金を確かめる]\n  box 銀行\nend\n\n" +
+  "step 頼む\n  say 店が銀行に代金を頼む。\n  店 -> 銀行: 代金\n";
 
 /** 仮名と漢字。英語の断りの文に入らない */
 const KANA_KANJI = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
@@ -178,15 +273,36 @@ describe("字", () => {
 
     const rendered = draw("renderDiagram")(smallSequence());
     expect(rendered.fonts).toEqual(fonts);
-    // 描いた SVG は同梱した 2 つの字を変数で 1 度だけ名指し、字を使う所はどれもその変数を読む。
-    // 端末の字の名前を持たないので、同梱した字が無い時に端末の字へ黙って落ちない
+    // 描いた SVG は字の変数を 1 度ずつ持ち、同梱した 2 つの字を先に名指して代わりの字と総称の字を並べる (#3847)。
+    // 書き出す SVG も同じ並びを持ち、同梱した字を読まない頁でもブラウザの既定の字 (日本語では明朝) に落ちない。
+    // 字を使う所はどれもその変数を読み、字の名前は変数の他に書かない
     const svg = rendered.svg;
-    expect(svg).toMatch(new RegExp(`--sans:\\s*"${fonts.sans}"\\s*[;}]`));
-    expect(svg).toMatch(new RegExp(`--mono:\\s*"${fonts.mono}"\\s*[;}]`));
+    expect(svg.match(/--sans:/g)?.length, "--sans を名指す数").toBe(1);
+    expect(svg.match(/--mono:/g)?.length, "--mono を名指す数").toBe(1);
+    expect(/--sans:([^;}]+)/.exec(svg)?.[1], "描いた SVG の --sans の並び").toBe(SANS_STACK);
+    expect(/--mono:([^;}]+)/.exec(svg)?.[1], "描いた SVG の --mono の並び").toBe(MONO_STACK);
     expect(svg).not.toMatch(/font-family\s*=/);
     for (const m of svg.matchAll(/font-family\s*:\s*([^;}]+)/g)) expect(m[1]?.trim()).toMatch(/^var\(--(sans|mono)\)$/);
     for (const m of svg.matchAll(/(?:^|[;{\s])font\s*:\s*([^;}]+)/g)) expect(m[1]?.trim()).toMatch(/var\(--(sans|mono)\)$/);
-    expect(svg).not.toMatch(/system-ui|sans-serif|monospace|Hiragino|Menlo|Meiryo|Yu Gothic/);
+    const outside = svg.replace(`--sans:${SANS_STACK}`, "").replace(`--mono:${MONO_STACK}`, "");
+    expect(outside, "字の変数の外に字の名前").not.toMatch(/Noto Sans|JetBrains|system-ui|sans-serif|monospace|Hiragino|Arial|Menlo|Consolas|Courier|Meiryo|Yu Gothic/);
+  });
+
+  it("font-stack-order-matches-decision", () => {
+    // 字の並びは src の 1 か所 (`look/values.ts`) だけが持ち、帯、帯つきの図、止めて置く図、HTML の頁もその並びを読む (#3847)。
+    // 並びが 2 つあると、図を置く形ごとに出る字が食い違う
+    const src = join(PACKAGE, "src");
+    const sources = readdirSync(src, { recursive: true, encoding: "utf8" })
+      .filter((name) => /\.(?:ts|mjs)$/u.test(name))
+      .map((name) => ({ name: `src/${name.replaceAll("\\", "/")}`, code: readFileSync(join(src, name), "utf8") }));
+    expect(sources.filter(({ code }) => /--(?:sans|mono):/u.test(code)).map(({ name }) => name), "字の変数を定める file").toEqual(["src/look/values.ts"]);
+    const values = sources.find(({ name }) => name === "src/look/values.ts")?.code ?? "";
+    expect(values.match(/--sans:/gu)?.length, "look/values.ts が --sans を定める数").toBe(1);
+    expect(sources.filter(({ code }) => code.includes("FONT_STACK_VARS")).map(({ name }) => name), "別の並びを読む file").toEqual([]);
+    // 並びは同梱した字、代わりの字、総称の字の順。欧文の Arial を日本語のゴシックより先に置く
+    const svg = draw("renderDiagram")(smallSequence()).svg;
+    expect(/--sans:([^;}]+)/.exec(svg)?.[1]).toBe(SANS_STACK);
+    expect(/--mono:([^;}]+)/.exec(svg)?.[1]).toBe(MONO_STACK);
   });
 
   it("rendered-text-at-least-10-5px", () => {
@@ -196,6 +312,47 @@ describe("字", () => {
       const sizes = [...svg.matchAll(/(?:^|[;{\s])font\s*:\s*\d+\s+([\d.]+)px/g), ...svg.matchAll(/font-size\s*[:=]\s*"?([\d.]+)/g)].map((m) => Number(m[1]));
       expect(sizes.length, `${name} の字の大きさ`).toBeGreaterThan(0);
       for (const size of sizes) expect(size, `${name} に ${size}px の字`).toBeGreaterThanOrEqual(10.5);
+    }
+  });
+});
+
+describe("向きの印 (#4060)", () => {
+  it("direction-marks-docs", () => {
+    // 線に付かない細い線だけの小さな > を向きの印に使わない決まりを、見た目の決まりと変更の記録に書く
+    const root = join(PACKAGE, "..", "..");
+    const grammar = readFileSync(join(root, "docs/design/base/GRAMMAR.md"), "utf8");
+    const placing = grammar.split(/^## /mu).find((s) => s.startsWith("置き方")) ?? "";
+    expect(placing, "GRAMMAR.md に置き方の節が無い").not.toBe("");
+    const rule = placing.split("\n").find((l) => l.startsWith("- ") && l.includes("向きの印")) ?? "";
+    expect(rule, "置き方の節に向きの印の決まりの行が無い").not.toBe("");
+    for (const word of ["`>`", "線に付かない", "塗った三角", "並び"]) expect(rule, `向きの印の決まりの行が「${word}」を書かない`).toContain(word);
+    for (const [file, words] of [
+      ["CHANGELOG.md", [/between (?:the )?lanes/iu, /filled triangle/iu]],
+      ["CHANGELOG.ja.md", [/帯の間/u, /塗った三角/u]],
+    ] as const) {
+      // 版を出すと項は Unreleased から版の節へ移るので、課題の番号を持つ節を読む (#4082)
+      const entry = changelogEntry(join(root, file), 4060);
+      expect(entry, `${file} に (#4060) の項を持つ節が無い`).not.toBe("");
+      for (const word of words) expect(entry, `${file} の (#4060) の項を持つ節が ${word} を書かない`).toMatch(word);
+    }
+  });
+
+  it("player-step-icons-docs", () => {
+    // 再生の帯の前へと次へのボタンも向きの印の決まりに入り、段送りの印で描くことを、見た目の決まりと変更の記録に書く (#4074)
+    const root = join(PACKAGE, "..", "..");
+    const grammar = readFileSync(join(root, "docs/design/base/GRAMMAR.md"), "utf8");
+    const placing = grammar.split(/^## /mu).find((s) => s.startsWith("置き方")) ?? "";
+    const rule = placing.split("\n").find((l) => l.startsWith("- ") && l.includes("向きの印")) ?? "";
+    expect(rule, "置き方の節に向きの印の決まりの行が無い").not.toBe("");
+    for (const word of ["再生の帯", "段送りの印", "縦の棒"]) expect(rule, `向きの印の決まりの行が「${word}」を書かない`).toContain(word);
+    for (const [file, words] of [
+      ["CHANGELOG.md", [/previous and next buttons/iu, /skip mark/iu]],
+      ["CHANGELOG.ja.md", [/前へと次へのボタン/u, /段送りの印/u]],
+    ] as const) {
+      // 版を出すと項は Unreleased から版の節へ移るので、課題の番号を持つ節を読む (#4082)
+      const entry = changelogEntry(join(root, file), 4074);
+      expect(entry, `${file} に (#4074) の項を持つ節が無い`).not.toBe("");
+      for (const word of words) expect(entry, `${file} の (#4074) の項を持つ節が ${word} を書かない`).toMatch(word);
     }
   });
 });

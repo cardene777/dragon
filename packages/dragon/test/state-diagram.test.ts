@@ -15,6 +15,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { api, type Json, type LineError, patched, pointers, smallSequence } from "./diagram-support";
 import { covers, draw, gap, type Layout, type Rect, type Rendered, sampleTimes, type Span, type Timeline } from "./render-support";
+import "../src/kind-use/architecture";
+import "../src/kind-use/sequence";
+import "../src/kind-use/state";
 
 
 const EXAMPLES = join(process.cwd(), "packages/dragon/examples");
@@ -502,14 +505,13 @@ describe("状態遷移図の描き方 (#3163)", () => {
     }
   });
 
-  it("order-opens-fixed", () => {
+  it("order-chooses-view-from-smallest-text", () => {
     const source = orderJson() as unknown as Source;
     expect(source.view, "注文の図が見せ方を書いている").toBeUndefined();
     const rendered = render(source as unknown as Json);
     const choose = draw("chooseView");
-    for (const width of [rendered.layout.width, 720]) {
-      expect(choose(rendered as unknown as Rendered, width).mode, `${width}px の枠で注文の図の見せ方`).toBe("fixed");
-    }
+    expect(choose(rendered as unknown as Rendered, rendered.layout.width).mode, "元の幅で注文の図の見せ方").toBe("fixed");
+    expect(choose(rendered as unknown as Rendered, 720).mode, "720px の枠で注文の図の見せ方").toBe("follow");
   });
 });
 

@@ -117,13 +117,38 @@ export function isColorValue(value: unknown): value is string {
 
 /** 色味の値を CSS の変数として並べる。 */
 export function paletteVars(palette: Palette, theme: Theme): string {
+  // 今のステップの帯の地 (`--wash`) は、読む時系列図の見た目 (`render/sequence.ts`) が自分の要素に置く (#3761)
   return Object.entries(palette[theme])
     .map(([key, value]) => `--${key}:${value}`)
     .join(";");
 }
 
-/** 字の変数。同梱した 2 つの字を 1 度だけ名指し、字を使う所はどれもこの変数を読む。 */
-export const FONT_VARS = `--sans:"${FONTS.sans}";--mono:"${FONTS.mono}"`;
+/** 頁に止めて置く図の明暗の規則。頁が明暗を名指す時はその値を使い、名指さない頁では端末の暗い表示に従う */
+export function stillThemeCss(selector: string, lightBg: string, darkPalette: Palette, light = "", darkLook = ""): string {
+  const pageBg = (bg: string): string => `--bg:var(--dragon-figure-background,${bg})`;
+  const dark = `${paletteVars(darkPalette, "dark")}${darkLook ? `;${darkLook}` : ""};${pageBg(darkPalette.dark.bg ?? "")}`;
+  return `${selector}{${light}${pageBg(lightBg)}}:root[data-theme="dark"] ${selector}{${dark}}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) ${selector}{${dark}}}`;
+}
+
+/**
+ * 字の並び (#3847)。同梱した 2 つの字を先に名指し、その後に代わりの字を並べて総称の字で終える。
+ * 同梱した字を読まない頁でも、図の字と帯の字がブラウザの既定の字 (日本語では明朝) に落ちない。
+ * 欧文の字 (`Arial`) を日本語のゴシックより先に置く。字の幅の見積もりは同梱した字の幅の表のままなので、
+ * 欧文の幅が同梱した字に近い字を先に選ばせる
+ */
+export const FONT_STACKS = {
+  sans: `"${FONTS.sans}","Noto Sans JP","Noto Sans CJK JP",Arial,"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic",Meiryo,sans-serif`,
+  mono: `"${FONTS.mono}","JetBrains Mono",Menlo,Consolas,"Liberation Mono","Courier New",monospace`,
+} as const;
+
+/** 字の変数。字を使う所はどれもこの変数を読む (#3847) */
+export const FONT_VARS = `--sans:${FONT_STACKS.sans};--mono:${FONT_STACKS.mono}`;
+
+/**
+ * 置いた頁の字の間と大文字の指定を戻す性質 (#3787)。定義は`plain-text.ts`に置き、描く本体と再生の部品と帯の枠はここから読む。
+ * 1行の入口のbuildで、値だけの小さな塊に分かれて最初に読むfileが1つ増えないよう、この表と同じ塊に入れる
+ */
+export { PLAIN_TEXT } from "./plain-text";
 
 /** 区画や箱を分ける色の役。灰 (slate) と硬貨 (coin) は分類の色として順に配らない。 */
 export const COLOR_ORDER = ["blue", "amber", "green", "violet", "rose"] as const;
@@ -135,7 +160,7 @@ export interface TextStyle {
   family: Family;
 }
 
-const text = (size: number, weight: number, family: Family = "sans"): TextStyle => ({
+export const text = (size: number, weight: number, family: Family = "sans"): TextStyle => ({
   size,
   weight,
   family,
@@ -241,7 +266,28 @@ export const TYPE = {
   timeTask: text(10.5, 650),
   emptyText: text(11, 700),
   meterLine: text(10.5, 700, "mono"),
+  /**
+   * 押すと出る札 (#3877)。札の上の箱の名前、札の本文、札の下の例の帯の字。印の i は字でなく線で描く (`noteGlyph`、#3890)。
+   * 本文は段の説明文と同じ大きさにし、箱の名前は箱の名前の下の字と同じ大きさで札の頭に小さく置く
+   */
+  noteName: text(11, 650),
+  noteBody: text(14, 500),
+  noteExample: text(12.5, 500),
+  /**
+   * 量の目盛り (#3880)。目盛りの名前、「値 / 上限 単位」の字、増えた量の札の字、上限を超えた札の字。
+   * 列の図は一番小さい字が読める幅で横に並べるので、目盛りの字もその幅の縮みで 10.5 を下回らない大きさにする
+   */
+  gaugeName: text(11.5, 600),
+  gaugeValue: text(12, 700, "mono"),
+  gaugeTag: text(11.5, 700, "mono"),
+  gaugeOver: text(11.5, 700),
+  gaugeSplit: text(11.5, 700, "mono"),
+  /** 並べる見せ方の場面の図で、場面が分かれる箱か帯の上の縁に掛ける札の字 (#4019) */
+  sceneFork: text(12, 700),
 } as const;
+
+/** 図の中に描く字のうち一番小さい元の大きさ。見せ方と狭い幅の並べ方は、箱の名前でなくこの値を使う。 */
+export const SMALLEST_TEXT_SIZE = Math.min(...Object.values(TYPE).map((style) => style.size));
 
 /** 置き場所と部品の大きさ。単位は図の座標 (字が原寸の時の px)。 */
 export const LOOK = {
@@ -266,6 +312,88 @@ export const LOOK = {
     nameMid: 5,
     subY: 27,
     subMid: 20,
+  },
+  /**
+   * 押すと出る札 (#3877)。`badge` は箱の右上の印の丸の半径、`inset` は箱の右上の角から丸の真ん中までの縦横の間。
+   * 札は幅 `card` で、箱の下端から `gap` だけ下に置く。`padX` と `padY` は札の内側の余白、`close` は右上の閉じるのアイコンの釦の大きさ、
+   * `icon` はその絵柄の大きさ。`nameGap` は名前と本文の間、`exampleGap` は本文と例の帯の間、`bodyLine` は本文の行の高さ。
+   * 影は `shadowY` だけ下へずらし `shadow` だけぼかした、影の色を `shadowMix` % にした色
+   */
+  note: {
+    badge: 7.5,
+    /** 判定の表 (#3890) の、名前と名前のすぐ右の i の丸の間 */
+    markGap: 5,
+    inset: 13,
+    card: 300,
+    gap: 8,
+    padX: 16,
+    padY: 14,
+    radius: 12,
+    close: 24,
+    icon: 14,
+    nameGap: 4,
+    exampleGap: 12,
+    bodyLine: 1.6,
+    shadowY: 8,
+    shadow: 24,
+    shadowMix: 22,
+  },
+  /**
+   * 1 つの図の場面 (#3878)。`colors` は場面を書いた順の場面の色、`common` は並べる見せ方の共通の段の線の灰。
+   * 分かれる所の札 (`fork`、#4019) は、分かれる箱か帯の上の縁に高さ `h` で掛け、字の左右に `padX` の余白を取り、箱の左の端から `inset` だけ右に置く。
+   * 箱へ上から入る線の矢じりに掛かる時は、矢じりから `arrow` だけ離して矢じりの左へ、左に入らない時は右へずらす。縁の太さは `line`。
+   * 縦に並べた図は、場面の名前の行の高さ `head`、止まる理由の行の高さ `reason`、場面の間 `gap` で場面を上から積む。
+   * 再生の部品は場面の枠を `panelGap` だけ離して積み、名前と段の題の間を `captionGap`、図と止まる理由の間を `stopGap` にする
+   */
+  scene: {
+    colors: ["blue", "rose", "violet"],
+    common: "slate",
+    fork: { h: 22, padX: 10, inset: 10, arrow: 12, line: 1.5 },
+    /** 判定の表の例の行から追う場面のほかの場面の濃さ (#3892) */
+    dim: 0.35,
+    head: 28,
+    reason: 30,
+    gap: 16,
+    panelGap: 16,
+    captionGap: 8,
+    stopGap: 6,
+  },
+  /**
+   * 判定の表 (#3879) の HTML の表の寸法 (px)。字は縮めずにこの大きさで描くので、どの字も読める大きさ (`READABLE_PX`) を下回らない。
+   * `text` は表の字、`caseName` は例の名前の字、`small` は規則の値と説明と添え書きと外れた値の字、`verdict` は判定の語の字、
+   * `no` は規則の番号の字、`dash` は照らせない「—」の字。判定の札は語だけを持つ (#3890)。
+   * `padY` と `padX` はセルの内側の余白、`radius` は表の枠の角の丸み、`line` は枠と区切りの線の太さ、`icon` は✓と✕の升の縦横、`mark` は印のセルの幅の下限。
+   * `badge` と `badgeX` と `badgeGap` は規則の番号の丸の高さと左右の余白と名前との間。
+   * `pillY` と `pillX` は判定の札の内側の余白、`pill` は札の両端を丸める角の丸み、`stroke` は✓と✕の線の太さ。
+   * `picture` は書き出す絵の形 (#3891) の寸法。`width` は絵の幅 (記事の本文ほどの枠) で、収まらない表は規則の列を分けて `blockGap` の間を空けて縦に積む。
+   * `noteGap` は帯の例の名前と添え書きの間、`markTop` は帯の下の印の行の上の余白、`lead` は字の大きさに掛けて行の高さにする割合、
+   * `mid` は行の真ん中から字の基準線までの字の大きさに対する割合。
+   * `notes` は札で見せない表の規則の `note` を表の下に並べる形 (#4008) の寸法。`top` は表と並びの間、`gap` は項の間、`nameGap` は規則の名前と `note` の間
+   */
+  judge: {
+    text: 14,
+    caseName: 13.5,
+    small: 12,
+    no: 12,
+    verdict: 13,
+    dash: 16,
+    padY: 8,
+    padX: 10,
+    radius: 10,
+    icon: 20,
+    badge: 20,
+    badgeX: 5,
+    badgeGap: 5,
+    pillY: 3,
+    pillX: 12,
+    pill: 999,
+    mark: 28,
+    line: 1,
+    stroke: 2.6,
+    picture: { width: 728, blockGap: 12, noteGap: 8, markTop: 4, lead: 1.5, mid: 0.35 },
+    notes: { top: 12, gap: 4, nameGap: 8 },
+    /** 場面を追う例の行 (#3892) を押した時に、例のセルの左の縁に引く印の太さ */
+    current: 3,
   },
   region: {
     pad: 18,
@@ -300,6 +428,9 @@ export const LOOK = {
     tail: 10,
     selfW: 34,
     selfH: 18,
+    // 呼ばれた側の生存線に立てる帯の幅と、お金の矢印 (硬貨で運ぶ線) の太さ (Tracelyth #86)
+    bar: 10,
+    money: 5,
   },
   /**
    * 状態遷移図 (#3163)。状態は `columns` つずつ並べて次の段へ折り返し、段の間 (`rowGap`) の真ん中を、段をまたぐ線が通る。
@@ -540,6 +671,40 @@ export const LOOK = {
     trail: { r: 5.4, step: 16 },
     now: { r: 3, gap: 7 },
   },
+  /**
+   * 量の目盛り (#3880)。`below` は箱の下の端から 1 つ目の目盛りまで、`stack` は積んだ目盛りの間、`band` は図の上の帯の下の空き、
+   * `clear` は手順の図で箱の真ん中から下りる線と目盛りの左の端の間 (線の上の段の番号の丸に掛けない)。
+   * 1 行目は名前と「値 / 上限 単位」の字 (`textH`)、2 行目は棒 (`barH`) と増えた量の札 (`chipH`)、超える段が在る目盛りは 3 行目に上限を超えた札 (`overH`) を置く。
+   * `minBar` は棒の最も短い長さ、`limitOver` は上限の点線が棒の上下にはみ出す長さ
+   */
+  gauge: {
+    below: 8,
+    stack: 8,
+    band: 18,
+    clear: 16,
+    textH: 16,
+    rowGap: 4,
+    barH: 8,
+    chipH: 18,
+    chipPadX: 6,
+    chipGap: 6,
+    nameGap: 12,
+    minBar: 96,
+    overGap: 4,
+    overH: 18,
+    overPadX: 7,
+    limitOver: 3,
+    radius: 4,
+    stroke: 1.2,
+    // 予約した量の淡い塗りの、目盛りの色の割合と、棒の下の内訳の行 (#3895)。行は棒の行から `splitGap` 空け、色の四角 (`swatch`) と字を並べる
+    heldMix: 30,
+    splitGap: 4,
+    splitH: 16,
+    swatch: 10,
+    swatchRadius: 2,
+    swatchGap: 5,
+    splitItemGap: 14,
+  },
   /** `time` から始まる値は時間軸の図 (#3165) の、目盛りの印の枠、拡大の枠、時刻の線、範囲の括弧と囲み、節目へ下ろす点線、節目の丸、針、物差しの線の印 */
   stroke: {
     git: 2.25,
@@ -577,8 +742,18 @@ export const LOOK = {
     stamp: 2,
   },
   shadow: { near: 0.8, far: 4, nearY: 1, farY: 3 },
-  /** 寄って追う見せ方の全体図。`band` は区画と待ち行列の枠の地の角の丸み、`card` は箱と節とブロックの札の角の丸み */
-  mini: { w: 168, pad: 8, title: 14, inset: 12, radius: 10, band: 3, card: 1.5 },
+  /**
+   * 手描きのペンの線 (#3643)。線に沿った 2 つの波 (`waves` は波の長さと重みの組) を足した量だけ、線の向きと直角にずらす。
+   * 揺れの大きさは `amp` で、長さ `full` より短い線は長さに比べて小さくし、`short` の割合より小さくしない。`least` 以下の長さの線は揺らさない。
+   * `step` ごとに点を置いて滑らかに繋ぐ。開いた線の端から `end`、折れ目と尖った角から `corner` の間で揺れを 0 まで細める。
+   * 尖った角は、向きが `turn` (rad) を超えて変わる所
+   */
+  pen: { waves: [[150, 0.7], [60, 0.3]], amp: 1.7, full: 260, short: 0.3, least: 4, step: 10, end: 12, corner: 14, turn: 0.5 },
+  /**
+   * 寄って追う見せ方の全体図。`band` は区画と待ち行列の枠の地の角の丸み、`card` は箱と節とブロックの札の角の丸み。
+   * `disc` と `discEdge` は集まりの円の地の塗りと縁の濃さで、重なった所は元の図と同じく色が混ざる。`area` は量の帯の塗りの濃さ、`line` は結びの線と折れ線の太さ (#3849)
+   */
+  mini: { w: 168, pad: 8, title: 14, inset: 12, radius: 10, band: 3, card: 1.5, disc: 0.3, discEdge: 0.7, area: 0.45, line: 1 },
   /**
    * 寄って追う見せ方の窓の高さの、幅に対する割合と下限。
    * `fitMinH` は見える高さに収める時 (#3047) の窓の高さの下限で、これより低い枠では収めずに枠の中で送る。
@@ -586,7 +761,8 @@ export const LOOK = {
    * `badgeRoom` は番号の丸が窓から外れる段で窓を寄せ直す時に、丸の周りに空ける幅 (#3046)。
    * `headRoom` は時系列図の図の頭の箱の下端から、窓に線を見せ始める所までの幅 (#3118)。
    * `head` は時系列図の窓の上端に貼る頭の列の頭の箱で、アイコンを外した名前と下の字の 2 段 (#3120)。
-   * `pad` は頭の列の上下の余白、`h` は箱の高さ、`nameY` と `subY` は箱の上端から名前と下の字の基準線まで
+   * `pad` は頭の列の上下の余白、`h` は箱の高さ、`nameY` と `subY` は箱の上端から名前と下の字の基準線まで。
+   * `zoomRoom` は段で動く物が窓に収まらずに窓を引く段 (#3871) で、窓に入れる物を囲んだ所の周りに空ける幅
    */
   follow: {
     aspect: 0.75,
@@ -597,6 +773,7 @@ export const LOOK = {
     badgeRoom: 8,
     headRoom: 10,
     head: { pad: 8, h: 40, nameY: 17, subY: 31 },
+    zoomRoom: 8,
   },
   /** 色を混ぜる割合 (%) */
   /** `time` から始まる値は時間軸の図 (#3165) の、区切りの地、範囲の囲みの地、空きの枠の地、拡大の点線、作業の棒のまだ塗らない所 (#3562) の濃さ。`chip` と `seal` から始まる値は列の図 (#3239) の、色を持たないチップの地と封の縞の濃さ */
@@ -663,20 +840,23 @@ export const LOOK = {
      * 狭いと釦 4 つに題の欄を取られて説明文が細かく折れ、積んだ帯より高くなって図の枠が低くなる
      */
     wide: 640,
-    /**
-     * 段ごとに分けた進み具合の帯の高さと間と、広い帯で題と説明文の行から帯までの間 (#3398)。
-     * 帯を太くするか間を広げると図の枠が低くなり、1280 × 720 の重ね窓で構成図が寄って追う図に替わる (#3051)
-     */
-    segment: 4,
+    /** 再生、段送り、拡大の釦を並べる間 */
     segmentGap: 6,
-    progressGap: 5,
+    /** 再生の時計が今の段を確かめる間 (秒) */
+    clock: 0.12,
+    /**
+     * 段を送る釦と拡大の釦の絵柄 (#3752)。`svg`の要素を使わず、縦横 `icon` の枠の中にCSSの形 (縁と塗りと回転) で描く。
+     * 図を置いた頁が`svg`の全てに大きさを当てても、絵柄は膨らまない (#3499)。
+     * `line` は山形と輪と横棒の線の太さ、`gap` は再生の釦の絵柄と名前の間
+     */
+    icon: 18,
+    iconLine: 1.5,
+    iconGap: 6,
     /** 段の題と説明文の行の高さ (字の大きさに対する割合)。広げると帯が高くなる (#3051) */
     titleLine: 1.15,
     bodyLine: 1.4,
     /** 狭い帯 (携帯の幅) の説明文の行の高さ */
     bodyLineNarrow: 1.3,
-    /** 済んだ段の帯に混ぜる呼び出しの色の割合 */
-    segmentPast: 55,
     /** 段の番号と題の間 */
     captionGap: 16,
     /** 横に送る図の下の、全体のどこを見ているかを示す線の高さと、図との間 (#3398) */
@@ -767,15 +947,38 @@ export const MOTION = {
   /**
    * 配管の図 (#3389)。段の中の出来事を 1 つずつ `beat` 秒ずつずらして起こし、出来事の多い段 (畳んだ箱の段) は全部で `most` 秒に収める。
    * 出来事の時刻から、水位が変わる長さ `level`、液の塊が管を通り抜ける長さ `slug`、弁の取っ手が回る長さ `lever`、計器の針が振れる長さ `needle`、
-   * 通ったかの印が出るまで `lamp` (#3398)
+   * 通ったかの印が出るまで `lamp` (#3398)、液面の波が 1 つ分横へ流れる長さ `wave` (#3783)
    */
-  pipe: { beat: 0.55, most: 3.3, level: 0.7, slug: 0.9, lever: 0.6, needle: 0.9, lamp: 0.4 },
+  pipe: { beat: 0.55, most: 3.3, level: 0.7, slug: 0.9, lever: 0.6, needle: 0.9, lamp: 0.4, wave: 2.8 },
   /** 量の図 (#3560)。段を送った時に、弧と棒が前の段の値から新しい値へ動く長さ `move` */
   chart: { move: 0.8 },
 } as const;
 
-/** 見せ方を決める字の大きさ。全体を枠に収めた時の箱の名前がこれを下回ると寄って追う。 */
+/** 見せ方を決める字の大きさ。全体を枠に収めた時の一番小さい字がこれを下回ると寄って追う。 */
 export const READABLE_PX = 10.5;
+/** 図の幅と高さに収める枠 (`fitWide` と `fitNarrow`) で、人の名前の字を描く大きさの下限 (px)。関数のモーダルで広い図の名前が読めなくなるのを防ぐ (Tracelyth #230) */
+export const FILL_NAME_PX = 8;
+/**
+ * 字を折る決まり (#4009、`docs/adr/0017-wrapped-text-keeps-16-chars.md`)。並べ方で幅を測って折る字は、1 行に `least` 字 (字の大きさの `least` 倍) 入らない幅で折らない。
+ * 折った最後の行が `last` 字に満たない時は、前の行の最後の句読点の後で折り直し、句読点が無ければ行数を変えずに行の長さを均す。
+ * 字数は全角に直した数で、半角は 2 字で全角 1 字に数える
+ */
+export const WRAP = { least: 16, last: 4 } as const;
+
+/**
+ * 配管の図の値のうち、最初に読む処理が使う物 (#3720)。`narrowPx` は再生の部品が狭い枠で一番小さい字を読める大きさにする字の大きさ (px)、
+ * `busCase` と `chipOff` は崩れの確かめが流れの札を管から離す間、`moveTravel` と `movePause` は時系列の計画が移す額の札を待つ秒。
+ * 配管の図の見た目の値 (`look/pipe.ts`) は後から読む塊に入れるので、最初に読む処理はここから読み、`look/pipe.ts` も同じ値をここから持つ
+ */
+export const PIPE_FIRST = { narrowPx: 10.5, busCase: 24, chipOff: 10, moveTravel: 1.5, movePause: 0.45 } as const;
+
+/**
+ * 配管の図の拡大 (#3418)。度合いの下限と上限、釦 1 回の倍率、ダブルクリックの倍率と 100% へ戻す度合い、
+ * 100% の図を枠の幅に収める枠の幅の上限、ホイールの 1px で変わる度合いの割合、引いて動かすと見る動きの下限 (px)、
+ * 押せない拡大の釦の濃さ。
+ * 再生の部品 (`player.ts`) と、後から読む塊に入る拡大の動きの受け手 (`pipe-player.ts`、#3720) の両方が読むので、ここに置く
+ */
+export const ZOOM = { min: 1, max: 4, step: 1.25, double: 1.6, reset: 2.5, fit: 600, wheel: 0.002, drag: 3, dim: 0.4 } as const;
 
 /** 動きの緩急。 */
 export const EASE = {
