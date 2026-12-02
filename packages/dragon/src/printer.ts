@@ -44,7 +44,6 @@ import { FORMAT_VERSION, isVersion1, toModel, upgrade } from "./model";
 import type { Diagram, DiagramEvent, DiagramModel, Step, TryPart } from "./schema";
 import { parseNotation } from "./parser";
 import { derivedBody, lineText, type NameOf } from "./short-form";
-import { stageReader } from "./stage-registry";
 import { type UserBlocks, userBlockReader } from "./user-blocks";
 import { DEFAULT_LANG } from "./words";
 
@@ -144,18 +143,14 @@ export interface PrintOptions {
 import { readyParts } from "./kinds/registry";
 export function printNotation(source: Diagram, options: PrintOptions = {}): string {
   const current = isVersion1(source) ? (upgrade(source, FORMAT_VERSION) as unknown as Diagram) : source;
-  const native = readyParts(current.kind)?.notation?.print;
-  if (native) return native(current);
+  const native = readyParts(current.kind)?.notation?.print?.(current);
+  if (native !== undefined) return native;
+  // 舞台 (#3593) は試す図の部品の組が書き戻す。試す図の種類を読んでいなければ、読む時と同じ誤りで止める
+  if ((current.blocks as { stage?: unknown } | undefined)?.stage !== undefined) throw new Error(messagesFor(DEFAULT_LANG).blockNotLoaded("stage"));
   // 書き戻す処理は読んだブロックの物だけを回すので、読んでいないブロックの欄は黙って落ちる。書く前に、原本が使う全てのブロックを読んだかを見る
   const missing = blocksUsedBy(current).find((name) => !readingLoaded(name));
   if (missing !== undefined) throw new Error(messagesFor(DEFAULT_LANG).blockNotLoaded(missing));
   const diagram = toModel(current);
-  if (diagram.try?.stage !== undefined) {
-    // 舞台を書き戻す処理は後から読む (#3593)。読んでいなければ、読む時と同じ誤りで止める
-    const reader = stageReader();
-    if (reader === undefined) throw new Error(messagesFor(DEFAULT_LANG).blockNotLoaded("stage"));
-    return reader.printStage(diagram.title, diagram.try.stage);
-  }
   if (options.short === false || (KIND_FOLDERS as unknown as Readonly<Record<string, Kind | undefined>>)[diagram.kind]?.short !== true) return printModel(diagram, KEEP_ALL);
   const nameOf: NameOf = (id) => diagram.boxes.find((box) => box.id === id)?.name ?? id;
   const omit: Omissions = {

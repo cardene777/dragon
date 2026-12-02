@@ -4,13 +4,13 @@
  */
 import { messagesFor } from "../messages";
 import type { Parsed } from "../parser";
-import { fail, NotationError } from "../read-kit";
+import { NotationError } from "../read-kit";
 import { anchoredCenter, drawTry } from "../render/try";
 import type { Diagram, TryItem, TryPart } from "../schema";
 import { tryScenesMessage, validateTryScenes } from "../try-scenes";
 import { isStageText } from "../stage-heads";
-import { stageReader } from "../stage-registry";
-import { isBlankOrComment, type SourceLine, tokenize } from "../tokenize";
+import { parseStage, printStage as printStageLines } from "../stage-read";
+import { tokenize } from "../tokenize";
 import { DEFAULT_LANG, type NotationLang } from "../words";
 import type { KindParts } from "./parts";
 import { layoutTry, type TryLayout, tryFocusParts, tryOverview } from "./try/layout";
@@ -28,24 +28,26 @@ function validateTry(diagram: Diagram, lang: NotationLang): string[] {
 
 /**
  * 試す図の舞台 (#3593) の記法を読む。舞台はブロックの登録を通さずに読む。
- * 舞台を読む処理は後から読み (軽い入口は `loadFor` が読む)、読んでいなければ最初の行で止める。
- * 見分ける処理と読む処理を試す図の塊に置き、script の1行の入口が最初に読む量に入れない
+ * 見分ける処理と読む処理は試す図の塊に置き、script の1行の入口が最初に読む量に入れない。軽い入口は試す図の種類を読んだ時に一緒に読む
  */
 function readStage(text: string, lang: NotationLang = DEFAULT_LANG): Parsed {
-  const lines = tokenize(text);
   try {
-    const reader = stageReader();
-    if (reader === undefined) throw fail(lines.find((source) => !isBlankOrComment(source)) as SourceLine, 0, messagesFor(lang).blockNotLoaded("stage"));
-    return { ok: true, diagram: reader.parseStage(lines, lang) };
+    return { ok: true, diagram: parseStage(tokenize(text), lang) };
   } catch (error) {
     if (!(error instanceof NotationError)) throw error;
     return { ok: false, errors: [{ line: error.line, column: error.column, message: error.message }] };
   }
 }
 
+/** 舞台の図を記法へ書き戻す。舞台を持たない試す図は `undefined` を返し、共通の書き戻しに任せる */
+function printStage(diagram: Diagram): string | undefined {
+  const stage = diagram.blocks?.stage;
+  return stage === undefined ? undefined : printStageLines(diagram.title, stage);
+}
+
 export const parts: KindParts<TryLayout> = {
   validate: validateTry,
-  notation: { matches: isStageText, read: readStage },
+  notation: { matches: isStageText, read: readStage, print: printStage },
   layout: (diagram, lang, options) => layoutTry(diagram, lang, options.width === undefined ? {} : { width: options.width }),
   draw: (layout, diagram, ctx) => drawTry(layout, diagram, ctx.t, ctx),
   // その段の出来事が触る部品を、出来事が着く所から順に見る

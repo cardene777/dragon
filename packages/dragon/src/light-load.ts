@@ -22,7 +22,6 @@ import { isParsed } from "./parsed";
 import { type Diagram, registerValidator, type SequenceShape, validatorLoaded } from "./schema";
 import { iconSetLoaded, registerTabler, usesTabler } from "./blocks/icon/sets";
 import { definesBlocks, registerUserBlockReader, userBlockReader } from "./user-blocks";
-import { registerStageReader, stageReader } from "./stage-registry";
 import { architectureEnds, registerArchitectureEnds } from "./render/follow-ends-store";
 import { lookOf, registerSequenceLook, sequenceLookLoaded } from "./render/look-store";
 import { type LineStyle, penLoaded, registerPen } from "./render/pen-store";
@@ -95,12 +94,11 @@ async function loadBlocks(names: readonly string[]): Promise<void> {
 
 /**
  * 種類の描く部品と、その種類の個別ブロックの読み方を全て読む。時系列図と構成図の部品は初めから持つ。
- * 読んだ後はその種類の原本の JSON も描けるよう、原本の形の検査も読む (#3400)。試す図は舞台の記法を読む処理も読む (#3593)。
- * 読み込みが落ちると拒否され、次に呼ぶと読み直す
+ * 読んだ後はその種類の原本の JSON も描けるよう、原本の形の検査も読む (#3400)。読み込みが落ちると拒否され、次に呼ぶと読み直す
  */
 export async function loadKind(kind: string | undefined): Promise<void> {
   if (!isLater(kind)) return loadValidator();
-  await Promise.all([loadParts(kind), loadBlocks(LATER_BLOCKS.filter((name) => blockKinds(name).includes(kind))), loadValidator(), kind === "try" ? loadStageReader() : undefined]);
+  await Promise.all([loadParts(kind), loadBlocks(LATER_BLOCKS.filter((name) => blockKinds(name).includes(kind))), loadValidator()]);
 }
 
 /** Tabler の絵柄を持つ共有のブロックの名前 (#3489)。build が共有のブロック集から選んで入れる (`tsup.config.ts`) */
@@ -120,22 +118,16 @@ async function loadUserBlocks(defines: boolean): Promise<void> {
   if (defines && userBlockReader() === undefined) registerUserBlockReader((await import("./user-blocks-read")).USER_BLOCK_READER);
 }
 
-/** 試す図の舞台 (#3593) の記法を読む処理を読む。読んでいれば何もしない */
-async function loadStageReader(): Promise<void> {
-  if (stageReader() === undefined) registerStageReader((await import("./stage-read")).STAGE_READER);
-}
-
 /**
- * 試す図の舞台の記法か、舞台 (`blocks.stage`) を持つ原本なら、舞台を読む処理を読む。
+ * 試す図の舞台 (#3593) の記法か、舞台 (`blocks.stage`) を持つ原本なら、舞台を読んで書き戻す試す図の部品の組を読む。
  * 舞台かを見分ける処理は試す図の記法の時だけ後から読み、script の1行の入口が最初に読む量に入れない
  */
 async function loadStage(source: string | object): Promise<void> {
-  if (stageReader() !== undefined) return;
   const stage =
     typeof source === "string"
       ? diagramKind(source) === "try" && (await import("./stage-heads")).isStageText(source)
       : (source as { blocks?: { stage?: unknown } }).blocks?.stage !== undefined;
-  if (stage) await loadStageReader();
+  if (stage) await loadParts("try");
 }
 
 /**

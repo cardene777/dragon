@@ -33,7 +33,6 @@ import {
   startPicks,
   waitingStep,
 } from "./stage";
-import type { StageReader } from "./stage-registry";
 import { isBlankOrComment, type SourceLine } from "./tokenize";
 import type { NotationLang } from "./words";
 
@@ -480,5 +479,3 @@ export function printStage(title: string, stage: StageSpec): string {
   return `${blocks.map((lines) => lines.join("\n")).join("\n\n")}\n`;
 }
 
-/** 舞台を読む処理と書き戻す処理の組。入口がこれを登録する (`stage-registry.ts`) */
-export const STAGE_READER: StageReader = { parseStage, printStage };
