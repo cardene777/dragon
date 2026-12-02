@@ -57,6 +57,7 @@ import {
   PLAIN_TEXT,
   READABLE_PX,
   resolvePalette,
+  stillThemeCss,
   type Theme,
   TYPE,
 } from "../look/values";
@@ -693,13 +694,7 @@ export interface StillFigure {
  * 渡さない頁では色味の地の色のまま描く
  */
 function figureCss(id: string, figure: StillFigure, lookDark: string, lightBg: string): string {
-  const pageBg = (bg: string): string => `--bg:var(--dragon-figure-background,${bg})`;
-  const dark = `${paletteVars(figure.dark, "dark")}${lookDark ? `;${lookDark}` : ""};${pageBg(figure.dark.dark.bg ?? "")}`;
-  return (
-    `.dg-${id}{--at:${figure.at};--play:paused;${pageBg(lightBg)}}` +
-    `:root[data-theme="dark"] .dg-${id}{${dark}}` +
-    `@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .dg-${id}{${dark}}}`
-  );
+  return stillThemeCss(`.dg-${id}`, lightBg, figure.dark, `--at:${figure.at};--play:paused;`, lookDark);
 }
 
 /** 番号の丸が値の表の上に在るか。表の値だけが変わる段の丸は表の隅に置かれる */
@@ -1244,10 +1239,11 @@ export function renderLayout(
   // HTML で描く種類 (判定の表、#3879) は SVG を描かず、種類の部品が HTML の字を返す。字を記録しないので、重なりと崩れも数えない
   const html = partsOf(layout.kind)?.html;
   // 手描きの線は描き終えた SVG の形を描き替える。崩れは描いた時に記録した字と線から数えるので、描き替えても変わらない
+  const htmlFigure = figure ? { className: `dg-still-${nameOf(`${paletteVars(palette, theme)}|${paletteVars(figure.dark, "dark")}`)}`, dark: figure.dark } : undefined;
   const svg = html
     ? options.picture === true && html.picture
       ? html.picture(layout, palette, theme)
-      : html.markup(layout, palette, theme)
+      : html.markup(layout, palette, theme, htmlFigure)
     : drawLines(drawSvg(diagram, layout, timeline, palette, theme, undefined, ink, traces, framed, pieces, strokes, figure), options.line, options.lang ?? DEFAULT_LANG);
   // 箱の札を種類の部品の組が描く図の種類 (時間軸の図と列の図) は、崩れの確かめも共通の描き方が箱の札を描いた図の種類の箱だけを見る
   const carded = partsOf(layout.kind)?.ownBoxes ? [] : layout.boxes.filter((box) => !box.ghost);
