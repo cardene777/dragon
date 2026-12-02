@@ -13,7 +13,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { atLoad, type Loaded } from "./at-load";
 import { ACTION_LIMIT_MS, PAGE_LIMIT_MS, within } from "./page-wait";
 import { exporter } from "./export-support";
@@ -561,55 +561,60 @@ describe("入力の帯の欄の幅 (#3485)", () => {
   );
 });
 
-describe("舞台の見本を Chromium で触る (#3593)", () => {
-  const file = join(process.cwd(), "packages/dragon/examples/canton-network.dragon");
-  // 見本の書き出しは使う字を切り出して埋めるので、混んだ機械で 4 秒ほどかかる (実測)。触る検査の上限に入れないよう、先に 1 度だけ書き出す
+const STAGE_FILE = join(process.cwd(), "packages/dragon/examples/canton-network.dragon");
+// 見本の書き出しは使う字を切り出して埋めるので、混んだ機械で 4 秒ほどかかる (実測)。触る検査の上限に入れないよう、先に 1 度だけ書き出す
+// 書き出せない時は、落とす訳を触る検査の名前の下に出すため、読み込む段では落とさずに持つ
+const STAGE_PLAYED = await atLoad("舞台の見本を Chromium で触る", async () => {
+  if (!existsSync(STAGE_FILE)) return { failure: "", measured: [] };
   let html = "";
-  // 書き出せない時は、落とす訳を触る検査の名前の下に出すため、ここでは落とさずに持つ
-  let failure = "";
-  beforeAll(async () => {
-    if (!existsSync(file)) return;
-    try {
-      html = await htmlOf(parsedTry(readFileSync(file, "utf8")));
-    } catch (error) {
-      failure = error instanceof Error ? error.message : String(error);
-    }
-  });
+  try {
+    html = await htmlOf(parsedTry(readFileSync(STAGE_FILE, "utf8")));
+  } catch (error) {
+    return { failure: error instanceof Error ? error.message : String(error), measured: [] };
+  }
+  const measured = [];
+  for (const width of [1440, 390]) {
+    const { result } = await withPage(
+      html,
+      width,
+      async (page) => {
+        const controls = await page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('[data-dragon="player"] select, [data-dragon="player"] button[data-dragon="press"], [data-dragon="player"] button[data-dragon="reset"]')].map((control) => {
+            const box = control.getBoundingClientRect();
+            return { name: control.dataset.field ?? control.textContent ?? "", left: box.left, right: box.right, width: box.width, height: box.height };
+          }),
+        );
+        await page.locator('button[data-dragon="press"]').click();
+        const answered = await page
+          .waitForFunction(
+            () =>
+              [...document.querySelectorAll<SVGGElement>('svg[data-dragon="figure"] [data-answer]')].some(
+                (g) => g.dataset.tone !== "wait" && Number(getComputedStyle(g).opacity) > 0.9 && (g.textContent ?? "").includes("届きません"),
+              ),
+            undefined,
+            { timeout: 5000 },
+          )
+          .then(() => true)
+          .catch(() => false);
+        return { controls, answered, viewport: await page.evaluate(() => document.documentElement.clientWidth) };
+      },
+      { reducedMotion: "reduce" },
+    );
+    measured.push({ width, result });
+  }
+  return { failure: "", measured };
+});
 
+describe("舞台の見本を Chromium で触る (#3593)", () => {
   // 舞台の見本は、広い枠でも携帯の幅でも選ぶ欄 3 つと送る釦とやり直す釦が枠に収まり、押すと答えの一文が出る
   it(
     "stage-export-plays-in-browser",
-    async () => {
-      expect(existsSync(file), "packages/dragon/examples に canton-network.dragon が無い").toBe(true);
-      if (!existsSync(file)) return;
+    () => {
+      expect(existsSync(STAGE_FILE), "packages/dragon/examples に canton-network.dragon が無い").toBe(true);
+      if (!existsSync(STAGE_FILE)) return;
+      const { failure, measured } = STAGE_PLAYED.get();
       expect(failure, "canton-network.dragon を書き出せない").toBe("");
-      for (const width of [1440, 390]) {
-        const { result } = await withPage(
-          html,
-          width,
-          async (page) => {
-            const controls = await page.evaluate(() =>
-              [...document.querySelectorAll<HTMLElement>('[data-dragon="player"] select, [data-dragon="player"] button[data-dragon="press"], [data-dragon="player"] button[data-dragon="reset"]')].map((control) => {
-                const box = control.getBoundingClientRect();
-                return { name: control.dataset.field ?? control.textContent ?? "", left: box.left, right: box.right, width: box.width, height: box.height };
-              }),
-            );
-            await page.locator('button[data-dragon="press"]').click();
-            const answered = await page
-              .waitForFunction(
-                () =>
-                  [...document.querySelectorAll<SVGGElement>('svg[data-dragon="figure"] [data-answer]')].some(
-                    (g) => g.dataset.tone !== "wait" && Number(getComputedStyle(g).opacity) > 0.9 && (g.textContent ?? "").includes("届きません"),
-                  ),
-                undefined,
-                { timeout: 5000 },
-              )
-              .then(() => true)
-              .catch(() => false);
-            return { controls, answered, viewport: await page.evaluate(() => document.documentElement.clientWidth) };
-          },
-          { reducedMotion: "reduce" },
-        );
+      for (const { width, result } of measured) {
         const names = result.controls.map((control) => control.name);
         expect(names, `幅 ${width}px の選ぶ欄と釦`).toEqual(["仕組み", "送り手", "送り先", "送る", "やり直す"]);
         for (const control of result.controls) {
@@ -623,60 +628,65 @@ describe("舞台の見本を Chromium で触る (#3593)", () => {
   );
 });
 
-describe("検査の場面の見本を Chromium で触る (#3597)", () => {
-  const file = join(process.cwd(), "packages/dragon/examples/canton-checks.dragon");
-  // 舞台の見本と同じく、字を切り出して埋める書き出しは触る検査の上限に入れず、先に 1 度だけ行う
+const INSPECT_FILE = join(process.cwd(), "packages/dragon/examples/canton-checks.dragon");
+// 舞台の見本と同じく、字を切り出して埋める書き出しは触る検査の上限に入れず、先に 1 度だけ行う
+// 書き出せない時は、落とす訳を触る検査の名前の下に出すため、読み込む段では落とさずに持つ
+const INSPECT_PLAYED = await atLoad("検査の場面の見本を Chromium で触る", async () => {
+  if (!existsSync(INSPECT_FILE)) return { failure: "", measured: [] };
   let html = "";
-  // 書き出せない時は、落とす訳を触る検査の名前の下に出すため、ここでは落とさずに持つ
-  let failure = "";
-  beforeAll(async () => {
-    if (!existsSync(file)) return;
-    try {
-      html = await htmlOf(parsedTry(readFileSync(file, "utf8")));
-    } catch (error) {
-      failure = error instanceof Error ? error.message : String(error);
-    }
-  });
+  try {
+    html = await htmlOf(parsedTry(readFileSync(INSPECT_FILE, "utf8")));
+  } catch (error) {
+    return { failure: error instanceof Error ? error.message : String(error), measured: [] };
+  }
+  const measured = [];
+  for (const width of [1440, 390]) {
+    const { result } = await withPage(
+      html,
+      width,
+      async (page) => {
+        const controls = await page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('[data-dragon="player"] select, [data-dragon="player"] button[data-dragon="press"], [data-dragon="player"] button[data-dragon="look"]')].map((control) => {
+            const box = control.getBoundingClientRect();
+            return { name: control.dataset.field ?? control.textContent ?? "", left: box.left, right: box.right, width: box.width, height: box.height };
+          }),
+        );
+        const answered: Record<string, boolean> = {};
+        for (const look of ["circuit", "paper", "iso"]) {
+          await page.locator(`button[data-dragon="look"][data-look="${look}"]`).click();
+          await page.locator('button[data-dragon="press"]').click();
+          answered[look] = await page
+            .waitForFunction(
+              (want) =>
+                document.querySelector(`svg[data-dragon="figure"] [data-look="${want}"]`) !== null &&
+                [...document.querySelectorAll<SVGGElement>('svg[data-dragon="figure"] [data-answer]')].some(
+                  (g) => g.dataset.tone !== "wait" && Number(getComputedStyle(g).opacity) > 0.9 && (g.textContent ?? "").includes("返します"),
+                ),
+              look,
+              { timeout: 2500 },
+            )
+            .then(() => true)
+            .catch(() => false);
+        }
+        return { controls, answered, viewport: await page.evaluate(() => document.documentElement.clientWidth) };
+      },
+      { reducedMotion: "reduce" },
+    );
+    measured.push({ width, result });
+  }
+  return { failure: "", measured };
+});
 
+describe("検査の場面の見本を Chromium で触る (#3597)", () => {
   // 検査の場面の見本は、広い枠でも携帯の幅でも選ぶ欄と検査する釦と見た目の切替が枠に収まり、どの見た目でも押すと答えの一文が出る
   it(
     "inspect-export-plays-in-browser",
-    async () => {
-      expect(existsSync(file), "packages/dragon/examples に canton-checks.dragon が無い").toBe(true);
-      if (!existsSync(file)) return;
+    () => {
+      expect(existsSync(INSPECT_FILE), "packages/dragon/examples に canton-checks.dragon が無い").toBe(true);
+      if (!existsSync(INSPECT_FILE)) return;
+      const { failure, measured } = INSPECT_PLAYED.get();
       expect(failure, "canton-checks.dragon を書き出せない").toBe("");
-      for (const width of [1440, 390]) {
-        const { result } = await withPage(
-          html,
-          width,
-          async (page) => {
-            const controls = await page.evaluate(() =>
-              [...document.querySelectorAll<HTMLElement>('[data-dragon="player"] select, [data-dragon="player"] button[data-dragon="press"], [data-dragon="player"] button[data-dragon="look"]')].map((control) => {
-                const box = control.getBoundingClientRect();
-                return { name: control.dataset.field ?? control.textContent ?? "", left: box.left, right: box.right, width: box.width, height: box.height };
-              }),
-            );
-            const answered: Record<string, boolean> = {};
-            for (const look of ["circuit", "paper", "iso"]) {
-              await page.locator(`button[data-dragon="look"][data-look="${look}"]`).click();
-              await page.locator('button[data-dragon="press"]').click();
-              answered[look] = await page
-                .waitForFunction(
-                  (want) =>
-                    document.querySelector(`svg[data-dragon="figure"] [data-look="${want}"]`) !== null &&
-                    [...document.querySelectorAll<SVGGElement>('svg[data-dragon="figure"] [data-answer]')].some(
-                      (g) => g.dataset.tone !== "wait" && Number(getComputedStyle(g).opacity) > 0.9 && (g.textContent ?? "").includes("返します"),
-                    ),
-                  look,
-                  { timeout: 2500 },
-                )
-                .then(() => true)
-                .catch(() => false);
-            }
-            return { controls, answered, viewport: await page.evaluate(() => document.documentElement.clientWidth) };
-          },
-          { reducedMotion: "reduce" },
-        );
+      for (const { width, result } of measured) {
         const names = result.controls.map((control) => control.name);
         expect(names, `幅 ${width}px の選ぶ欄と釦`).toEqual(["View の問題", "検査する", "回路", "書類", "立体"]);
         for (const control of result.controls) {
