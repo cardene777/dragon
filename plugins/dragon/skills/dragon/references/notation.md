@@ -1,6 +1,7 @@
 # Notation shared by every kind
 
 This file covers the syntax every kind shares. The lines that only one kind takes are in that kind's file under `references/kinds/`.
+The smallest form of every kind and part, on one page, is in [cheatsheet](cheatsheet.md). Read it first when you plan the figures.
 Back to the workflow: [SKILL.md](../SKILL.md).
 
 ## The four rules
@@ -23,10 +24,10 @@ Lines starting with `//` and blank lines are not read.
 
 ## Head line
 
-`<kind> <title>`. The kinds are `sequence`, `architecture`, `state`, `git`, `time`, `tree`, `lineup`, `try`, `pipe`, `chart` and `flow`.
+`<kind> <title>`. The kinds are `sequence`, `architecture`, `state`, `git`, `time`, `tree`, `lineup`, `try`, `pipe`, `chart`, `flow`, `cycle`, `er`, `mind`, `venn`, `matrix`, `sankey` and `cards`.
 
 - Only `sequence`, `architecture` and `state` can leave out the title. Write a title anyway unless it is a short-form draft.
-- `chart` needs its shape on the head line: `chart <title> [shape: donut]` or `chart <title> [shape: bar]`. Only `chart` takes `shape` here.
+- `chart` needs its shape on the head line: `chart <title> [shape: donut]`, `chart <title> [shape: bar]`, `chart <title> [shape: funnel]`, `chart <title> [shape: dots]` or `chart <title> [shape: line]`. `lineup` can take `[shape: layers]` to draw its boxes as stacked layers, `[shape: stairs]` to set those layers as stairs with a scale of the time spent from the `[time: <length>]` of each box, or `[shape: stations]` to lay its lanes out as stops on one line ([lineup](kinds/lineup.md)), `venn` can take `[shape: dots]` to count with dots ([venn](kinds/venn.md)), `matrix` can take `[shape: scatter]` to plot scored items as dots, with `table: none` to leave out its table ([matrix](kinds/matrix.md)), and `cycle` can take `[shape: clock]` to set its steps on a clock dial by their `[time: <length>]`, with `turn: left` to turn it counterclockwise, or `[shape: band]` to run its steps left to right on a band per round ([cycle](kinds/cycle.md)), and `sankey` can take `[shape: rows]` to stack one full-width bar per step, split into the sections the lines so far have cut, or `[shape: treemap]` to cut one square of the whole into areas by amount ([sankey](kinds/sankey.md)), and `sequence` can take `[shape: pipe]` to draw its lifelines as pipes with the parts of the pipe diagram ([sequence](kinds/sequence.md)). Only `chart`, `lineup`, `venn`, `matrix`, `cycle`, `sankey` and `sequence` take `shape` here, only `chart` and `venn` with `[shape: dots]` take `unit` ([chart](kinds/chart.md)), only `matrix` with `[shape: scatter]` takes `table`, and only `cycle` with `[shape: clock]` takes `turn`.
 - `[view: fixed]` keeps the whole diagram still and moves only what is inside. `[view: follow]` moves the frame to where things happen and shows a small overview. Leave it out and dragon picks by text size.
 
 ## Boxes and groups
@@ -46,13 +47,15 @@ end
 ## Lines
 
 ```text
-<from> -> <to>: <label> [carry: coin, tag: <text>, side: below]
+<from> -> <to>: <label> [carry: coin, tag: <text>, side: below, op: <number>]
 ```
 
 - The label is optional. A label may contain `,`; it ends at `[` or the end of the line.
+- A label made of words is drawn in the text font. A label with a code sign (`()`, `_`, `/`, `0x`, or a capital inside a word such as `sendRawTransaction`) or one that starts with a digit is drawn in the monospace font. To draw a command with no sign in the monospace font, wrap the whole label in backticks (`` `git rebase main` ``); the backticks are not drawn.
 - `carry` is what travels: an envelope when left out, `coin` for money, `none` for nothing.
 - `tag` writes a short value on a tag that travels along the line.
 - `side` is `above`, `below`, `left` or `right`. Write it only when the automatic label place overlaps something, for example `[side: below]` on replies in a sequence diagram.
+- `op` is the number of the operation that raised the line. Only lines of a `sequence` diagram take it, and the drawn line carries `data-op="<step>/<number>"`.
 - `git`, `tree`, `time` and `pipe` give `->` their own meaning. Read the kind file.
 
 ## Steps
@@ -80,6 +83,7 @@ strip <title>: <field>, <field>, <field>
 
 Declare a strip before the first step to show values that change over the steps. Inside a step, `set <field>: <value>` fills a field and `set <field> [tag: <text>]` adds a tag to it.
 A strip works in every kind except `pipe`, `try` and `chart`. In `chart`, `set <id>: <value>` is the value of an item instead.
+A strip value picks its font by the same rule as a line label. A value made of words, such as `refunded`, is drawn in the text font. A value with a code sign, one that starts with a digit, a word mixing lowercase letters and digits such as a hash (`8b04f71`, `tx3`), a value cut short with `…`, a version starting with `v` (`v2.4.0`), and a path with `/` between a letter and a digit (`m/44'/60'`) are drawn in the monospace font. To draw a name with no sign, such as a branch name, in the monospace font, wrap the whole value in backticks (`` set HEAD: `main` ``); the backticks are not drawn.
 
 ## Attribute values
 
@@ -89,8 +93,19 @@ A strip works in every kind except `pipe`, `try` and `chart`. In `chart`, `set <
 | `icon` | `app`, `block`, `bolt`, `box`, `branch`, `card`, `cart`, `chain`, `check`, `clock`, `cloud`, `code`, `db`, `doc`, `env`, `exe`, `flag`, `globe`, `idx`, `key`, `layers`, `lock`, `net`, `off`, `on`, `paint`, `pool`, `refresh`, `router`, `server`, `shield`, `sign`, `tree`, `truck`, `undo`, `user`, `x`, `yen`, a `+name` icon block, or `tabler:<name>` for a Tabler outline icon (for example `tabler:building-bridge-2`) |
 | `carry` | `coin`, `none` |
 | `side` | `above`, `below`, `left`, `right` |
+| `op` on a `sequence` line | a number |
 | `view` | `fixed`, `follow` |
-| `shape` on the `chart` head line | `donut`, `bar` |
+| `shape` on the `chart` head line | `donut`, `bar`, `funnel`, `dots`, `line` |
+| `shape` on the `lineup` head line | `layers`, `stations` or `stairs` |
+| `shape` on the `venn` head line | `dots` |
+| `shape` on the `matrix` head line | `scatter` |
+| `shape` on the `cycle` head line | `clock` or `band` |
+| `shape` on the `sequence` head line | `pipe` |
+| `turn` on the `cycle` head line | `left` |
+| `time` on a `cycle` box | a number other than 0 and `ms`, `s`, `min`, `h` or `d` |
+| `time` on a `lineup` box with `[shape: stairs]` | a number of 0 or more and `ms`, `s`, `min`, `h` or `d` |
+| `table` on the `matrix` head line | `none` |
+| `reverse` on `axis` lines | `yes` |
 
 Pick colors by meaning and keep them consistent in one diagram: for example `slate` for people and clients, `blue` for your system, `green` for success, `rose` for failure, `amber` for waiting or money.
 `lineup` takes no icons.
@@ -104,13 +119,20 @@ Wrap a value that contains `,` or `]` in `"`, and write `"` and `\` inside it as
 |---|---|
 | `step`, `say`, `code`, `source` | all |
 | `gist` | `pipe` |
-| `box` | all except `try` (which declares its own parts) and `chart` (which declares items) |
-| `note` | all except `pipe`, `try` and `chart` |
+| `box` | all except `try` (which declares its own parts), `chart` (which declares items), `er` (which declares tables), `mind` (which writes ideas) and `venn` (which declares sets) |
+| `note` on boxes | all except `pipe`, `try`, `chart`, `er`, `mind`, `venn` and `sankey` (in `cards` it is the caption next to the column name) |
 | `act`, `link`, `carry`, `->` lines between boxes | `architecture`, `flow`, `git`, `sequence`, `state`, `time`, `tree` |
-| `icon` | all except `lineup`, `try` and `chart` |
-| `color` on boxes | all except `pipe`, `try` and `chart` |
-| `strip` and `set` | `architecture`, `flow`, `git`, `lineup`, `sequence`, `state`, `time`, `tree` |
+| `link`, `carry`, `->` lines to the next step on the ring (no `act`) | `cycle` |
+| `->` lines with the amount as the label (no `act`, `link`, `carry`, `tag` or `side`) | `sankey` |
+| `item <id> as <name> in <column>, <column>`, `item <id> in <column>` to move, `delete <card>`, `refuse <card or column>: <reason>`, `mark` on boxes and cards, `->` calls from a column to a card (no `act`, `link`, `carry`, `tag` or `side`) | `cards` |
+| `icon` | all except `lineup`, `try`, `chart`, `er`, `mind`, `venn`, `matrix`, `sankey` and `cards` |
+| `color` on boxes | all except `pipe`, `try`, `chart`, `er`, `mind`, `venn`, `matrix` and `cards` |
+| `strip` and `set` | `architecture`, `cycle`, `flow`, `git`, `lineup`, `sequence`, `state`, `time`, `tree` |
 | `choice` | `flow` |
+| `idea` (with its own `color`) | `mind` |
+| `axis`, `item`, `line <area>: <item>`, `line: <item>` (exactly four `box` lines as the areas) | `matrix` |
+| `table`, `field`, `pick`, `set <table>.<field>`, `note <table>.<field>`, `carry` and `->` lines between linked fields | `er` |
+| `item`, `set <id>: <count>`, `set <id> & <id>: <count>` and `set none: <count>` | `venn` |
 | `group ... end` | `architecture` |
 
 ## The short form

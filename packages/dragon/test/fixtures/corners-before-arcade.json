@@ -3,33 +3,41 @@
     "dg-bg rx=14": 1,
     "(none) rx=13": 5,
     "dg-pp-housing rx=27": 4,
-    "dg-pp-lever rx=4": 48,
+    "dg-pp-tokbg rx=6": 16,
     "dg-pp-act rx=6": 16,
     "dg-pp-glass rx=18": 35,
     "dg-pp-shine rx=3.5": 40,
     "dg-pp-cabr rx=12": 16,
     "dg-pp-lab rx=4": 24,
+    "dg-pp-tpill rx=11": 18,
     "dg-pp-ring rx=10": 2,
-    "dg-pp-chip dg-pp-chip-provisional rx=4": 12,
+    "dg-pp-lcard rx=10": 16,
+    "box rx=10": 14,
+    "tag rx=9": 14,
     "dg-pp-card dg-pp-fold rx=8": 1,
     "dg-pp-glass dg-pp-glass-on rx=18": 5,
-    "dg-pp-chip dg-pp-chip-final rx=4": 2
+    "dg-pp-gulp rx=16": 2,
+    "(none) rx=12": 7
   },
   "aggregator.json": {
     "dg-bg rx=14": 1,
     "(none) rx=13": 5,
     "dg-pp-housing rx=27": 4,
-    "dg-pp-lever rx=4": 48,
+    "dg-pp-tokbg rx=6": 16,
     "dg-pp-act rx=6": 16,
     "dg-pp-glass rx=18": 35,
     "dg-pp-shine rx=3.5": 40,
     "dg-pp-cabr rx=12": 16,
     "dg-pp-lab rx=4": 24,
+    "dg-pp-tpill rx=11": 18,
     "dg-pp-ring rx=10": 2,
-    "dg-pp-chip dg-pp-chip-provisional rx=4": 12,
+    "dg-pp-lcard rx=10": 16,
+    "box rx=10": 14,
+    "tag rx=9": 14,
     "dg-pp-card dg-pp-fold rx=8": 1,
     "dg-pp-glass dg-pp-glass-on rx=18": 5,
-    "dg-pp-chip dg-pp-chip-final rx=4": 2
+    "dg-pp-gulp rx=16": 2,
+    "(none) rx=12": 7
   },
   "api.en.json": {
     "(none) rx=10": 4,
@@ -38,7 +46,8 @@
     "dg-halo rx=12": 3,
     "dg-ic rx=7": 3,
     "dg-on rx=12": 3,
-    "dg-st rx=12": 3
+    "dg-st rx=12": 3,
+    "dg-cap-ground rx=10": 4
   },
   "api.json": {
     "(none) rx=10": 4,
@@ -47,51 +56,94 @@
     "dg-halo rx=12": 3,
     "dg-ic rx=7": 3,
     "dg-on rx=12": 3,
-    "dg-st rx=12": 3
+    "dg-st rx=12": 3,
+    "dg-cap-ground rx=10": 4
   },
   "auction.en.json": {
+    "dg-a dg-lb-lit rx=16": 5,
+    "dg-a dg-lb-moved rx=10": 35,
     "dg-bg rx=14": 1,
-    "dg-halo rx=6": 3,
-    "dg-ln-card rx=6": 3,
-    "dg-ln-cc rx=3": 17,
-    "dg-ln-cf rx=3": 26,
-    "dg-ln-cg rx=3": 17,
+    "dg-halo rx=16": 1,
+    "dg-halo rx=6": 2,
+    "dg-lb-band rx=16": 5,
+    "dg-lb-bar rx=2": 43,
+    "dg-lb-card dg-lb-faint rx=10": 19,
+    "dg-lb-card dg-lb-strong rx=10": 17,
+    "dg-lb-card rx=10": 7,
+    "dg-lb-count rx=7": 9,
+    "dg-lb-dot rx=3": 5,
+    "dg-lb-fill rx=10": 17,
+    "dg-lb-noorder rx=11": 2,
+    "dg-lb-tag rx=11": 14,
+    "dg-lb-value dg-lb-valnew rx=8": 3,
+    "dg-lb-value rx=8": 3,
     "dg-ln-lit rx=6": 2,
     "dg-ln-lock rx=1.5": 3,
     "dg-ln-lockbox rx=3": 3,
     "dg-ln-mark rx=3": 1,
     "dg-ln-no rx=3": 21,
-    "dg-ln-pool rx=6": 2,
     "dg-ln-role rx=6": 2,
     "dg-ln-sealbg rx=4": 3,
-    "dg-ln-slot rx=3": 24,
     "dg-ln-stamp rx=4": 1,
     "dg-ln-sw rx=1.5": 3,
     "dg-ln-sw0 rx=1.5": 1,
     "dg-ln-tag rx=3": 21,
-    "dg-on rx=6": 1
+    "dg-on rx=16": 1
   },
   "auction.json": {
+    "dg-a dg-lb-lit rx=16": 5,
+    "dg-a dg-lb-moved rx=10": 35,
     "dg-bg rx=14": 1,
-    "dg-halo rx=6": 3,
-    "dg-ln-card rx=6": 3,
-    "dg-ln-cc rx=3": 17,
-    "dg-ln-cf rx=3": 26,
-    "dg-ln-cg rx=3": 17,
+    "dg-halo rx=16": 1,
+    "dg-halo rx=6": 2,
+    "dg-lb-band rx=16": 5,
+    "dg-lb-bar rx=2": 43,
+    "dg-lb-card dg-lb-faint rx=10": 19,
+    "dg-lb-card dg-lb-strong rx=10": 17,
+    "dg-lb-card rx=10": 7,
+    "dg-lb-count rx=7": 9,
+    "dg-lb-dot rx=3": 5,
+    "dg-lb-fill rx=10": 17,
+    "dg-lb-noorder rx=11": 2,
+    "dg-lb-tag rx=11": 14,
+    "dg-lb-value dg-lb-valnew rx=8": 3,
+    "dg-lb-value rx=8": 3,
     "dg-ln-lit rx=6": 2,
     "dg-ln-lock rx=1.5": 3,
     "dg-ln-lockbox rx=3": 3,
     "dg-ln-mark rx=3": 1,
     "dg-ln-no rx=3": 21,
-    "dg-ln-pool rx=6": 2,
     "dg-ln-role rx=6": 2,
     "dg-ln-sealbg rx=4": 3,
-    "dg-ln-slot rx=3": 24,
     "dg-ln-stamp rx=4": 1,
     "dg-ln-sw rx=1.5": 3,
     "dg-ln-sw0 rx=1.5": 1,
     "dg-ln-tag rx=3": 21,
-    "dg-on rx=6": 1
+    "dg-on rx=16": 1
+  },
+  "budget-app.en.json": {
+    "dg-bg rx=14": 1,
+    "dg-mind-card rx=14": 8,
+    "dg-mind-card rx=18": 4,
+    "dg-mind-card rx=24": 1,
+    "dg-mind-now dg-a rx=14": 8,
+    "dg-mind-now dg-a rx=18": 4,
+    "dg-mind-now dg-a rx=24": 1,
+    "dg-mind-ol dg-mind-o2 rx=14": 8,
+    "dg-mind-ol rx=18": 4,
+    "dg-mind-ol rx=24": 1
+  },
+  "budget-app.json": {
+    "dg-bg rx=14": 1,
+    "dg-mind-card rx=14": 8,
+    "dg-mind-card rx=18": 4,
+    "dg-mind-card rx=24": 1,
+    "dg-mind-now dg-a rx=14": 8,
+    "dg-mind-now dg-a rx=18": 4,
+    "dg-mind-now dg-a rx=24": 1,
+    "dg-mind-ol dg-mind-o2 rx=14": 8,
+    "dg-mind-ol rx=18": 4,
+    "dg-mind-ol rx=24": 1
   },
   "ccip.en.json": {
     "(none) rx=10": 6,
@@ -104,9 +156,10 @@
     "dg-halo rx=12": 12,
     "dg-ic rx=7": 12,
     "dg-on rx=12": 12,
-    "dg-slot rx=7": 12,
+    "dg-slot rx=7": 13,
     "dg-st rx=12": 12,
-    "dg-strip rx=14": 1
+    "dg-strip rx=14": 1,
+    "dg-cap-ground rx=10": 6
   },
   "ccip.json": {
     "(none) rx=10": 6,
@@ -119,9 +172,24 @@
     "dg-halo rx=12": 12,
     "dg-ic rx=7": 12,
     "dg-on rx=12": 12,
-    "dg-slot rx=7": 12,
+    "dg-slot rx=7": 13,
     "dg-st rx=12": 12,
-    "dg-strip rx=14": 1
+    "dg-strip rx=14": 1,
+    "dg-cap-ground rx=10": 6
+  },
+  "eth-slot.en.json": {
+    "dg-bg rx=14": 1,
+    "dg-car rx=9": 4,
+    "dg-halo rx=12": 4,
+    "dg-on rx=12": 4,
+    "dg-st rx=12": 4
+  },
+  "eth-slot.json": {
+    "dg-bg rx=14": 1,
+    "dg-car rx=9": 4,
+    "dg-halo rx=12": 4,
+    "dg-on rx=12": 4,
+    "dg-st rx=12": 4
   },
   "finality.en.json": {
     "(none) rx=10": 2,
@@ -134,7 +202,7 @@
     "dg-halo rx=12": 10,
     "dg-ic rx=7": 7,
     "dg-on rx=12": 10,
-    "dg-slot rx=7": 11,
+    "dg-slot rx=7": 12,
     "dg-st rx=12": 11,
     "dg-strip rx=14": 1,
     "dg-tm-bx rx=6": 1,
@@ -158,7 +226,7 @@
     "dg-halo rx=12": 10,
     "dg-ic rx=7": 7,
     "dg-on rx=12": 10,
-    "dg-slot rx=7": 11,
+    "dg-slot rx=7": 12,
     "dg-st rx=12": 11,
     "dg-strip rx=14": 1,
     "dg-tm-bx rx=6": 1,
@@ -178,7 +246,8 @@
     "dg-halo rx=12": 2,
     "dg-ic rx=7": 2,
     "dg-on rx=12": 2,
-    "dg-st rx=12": 2
+    "dg-st rx=12": 2,
+    "dg-cap-ground rx=10": 1
   },
   "intro.json": {
     "(none) rx=10": 1,
@@ -187,35 +256,40 @@
     "dg-halo rx=12": 2,
     "dg-ic rx=7": 2,
     "dg-on rx=12": 2,
-    "dg-st rx=12": 2
+    "dg-st rx=12": 2,
+    "dg-cap-ground rx=10": 1
   },
   "login-all-paths.en.json": {
     "(none) rx=10": 5,
     "dg-bg rx=14": 1,
     "dg-halo rx=12": 3,
     "dg-on rx=12": 3,
-    "dg-st rx=12": 3
+    "dg-st rx=12": 3,
+    "dg-cap-ground rx=10": 5
   },
   "login-all-paths.json": {
     "(none) rx=10": 5,
     "dg-bg rx=14": 1,
     "dg-halo rx=12": 3,
     "dg-on rx=12": 3,
-    "dg-st rx=12": 3
+    "dg-st rx=12": 3,
+    "dg-cap-ground rx=10": 5
   },
   "login-check.en.json": {
     "(none) rx=10": 3,
     "dg-bg rx=14": 1,
     "dg-halo rx=12": 2,
     "dg-on rx=12": 2,
-    "dg-st rx=12": 3
+    "dg-st rx=12": 3,
+    "dg-cap-ground rx=10": 3
   },
   "login-check.json": {
     "(none) rx=10": 3,
     "dg-bg rx=14": 1,
     "dg-halo rx=12": 2,
     "dg-on rx=12": 2,
-    "dg-st rx=12": 3
+    "dg-st rx=12": 3,
+    "dg-cap-ground rx=10": 3
   },
   "merge.en.json": {
     "dg-band rx=14": 3,
@@ -271,6 +345,38 @@
     "dg-strip rx=14": 1,
     "dg-tree-card rx=9": 8
   },
+  "note-transfer.en.json": {
+    "dg-bg rx=14": 1,
+    "dg-cd-band rx=12": 1,
+    "dg-cd-call rx=11": 2,
+    "dg-cd-card rx=10": 24,
+    "dg-cd-cell dg-a rx=7": 2,
+    "dg-cd-empty rx=10": 3,
+    "dg-cd-lane rx=16": 4,
+    "dg-cd-mark rx=10": 12,
+    "dg-cd-on dg-a rx=10": 6,
+    "dg-cd-ref rx=12": 2,
+    "dg-cd-tag rx=10": 6,
+    "dg-cd-veil dg-a rx=10": 2,
+    "dg-cd-veil rx=10": 4,
+    "dg-cd-why rx=12": 2
+  },
+  "note-transfer.json": {
+    "dg-bg rx=14": 1,
+    "dg-cd-band rx=12": 1,
+    "dg-cd-call rx=11": 2,
+    "dg-cd-card rx=10": 24,
+    "dg-cd-cell dg-a rx=7": 2,
+    "dg-cd-empty rx=10": 3,
+    "dg-cd-lane rx=16": 4,
+    "dg-cd-mark rx=10": 12,
+    "dg-cd-on dg-a rx=10": 6,
+    "dg-cd-ref rx=12": 2,
+    "dg-cd-tag rx=10": 6,
+    "dg-cd-veil dg-a rx=10": 2,
+    "dg-cd-veil rx=10": 4,
+    "dg-cd-why rx=12": 2
+  },
   "oauth.en.json": {
     "(none) rx=10": 12,
     "(none) rx=11": 4,
@@ -283,7 +389,8 @@
     "dg-ic rx=7": 4,
     "dg-on rx=12": 4,
     "dg-st rx=12": 4,
-    "dg-strip rx=14": 1
+    "dg-strip rx=14": 1,
+    "dg-cap-ground rx=10": 12
   },
   "oauth.json": {
     "(none) rx=10": 12,
@@ -297,7 +404,26 @@
     "dg-ic rx=7": 4,
     "dg-on rx=12": 4,
     "dg-st rx=12": 4,
-    "dg-strip rx=14": 1
+    "dg-strip rx=14": 1,
+    "dg-cap-ground rx=10": 12
+  },
+  "order-total.en.json": {
+    "dg-bg rx=14": 1,
+    "dg-car rx=9": 3,
+    "dg-er-frame rx=12": 8,
+    "dg-er-mk rx=4": 7,
+    "dg-er-note rx=12": 1,
+    "dg-er-pick dg-a rx=6": 7,
+    "dg-st rx=12": 4
+  },
+  "order-total.json": {
+    "dg-bg rx=14": 1,
+    "dg-car rx=9": 3,
+    "dg-er-frame rx=12": 8,
+    "dg-er-mk rx=4": 7,
+    "dg-er-note rx=12": 1,
+    "dg-er-pick dg-a rx=6": 7,
+    "dg-st rx=12": 4
   },
   "order.en.json": {
     "(none) rx=10": 10,
@@ -311,7 +437,8 @@
     "dg-side rx=14": 1,
     "dg-slot rx=7": 8,
     "dg-st rx=12": 8,
-    "dg-strip rx=14": 1
+    "dg-strip rx=14": 1,
+    "dg-cap-ground rx=10": 10
   },
   "order.json": {
     "(none) rx=10": 10,
@@ -325,7 +452,8 @@
     "dg-side rx=14": 1,
     "dg-slot rx=7": 8,
     "dg-st rx=12": 8,
-    "dg-strip rx=14": 1
+    "dg-strip rx=14": 1,
+    "dg-cap-ground rx=10": 10
   },
   "os-share.en.json": {
     "dg-bg rx=14": 1,
@@ -346,7 +474,8 @@
     "dg-ic rx=7": 3,
     "dg-on rx=12": 3,
     "dg-st rx=12": 3,
-    "dg-strip rx=14": 1
+    "dg-strip rx=14": 1,
+    "dg-cap-ground rx=10": 5
   },
   "payment.json": {
     "(none) rx=10": 5,
@@ -359,7 +488,8 @@
     "dg-ic rx=7": 3,
     "dg-on rx=12": 3,
     "dg-st rx=12": 3,
-    "dg-strip rx=14": 1
+    "dg-strip rx=14": 1,
+    "dg-cap-ground rx=10": 5
   },
   "rebase.en.json": {
     "(none) rx=10": 2,
@@ -405,7 +535,8 @@
     "dg-halo rx=12": 2,
     "dg-ic rx=7": 2,
     "dg-on rx=12": 2,
-    "dg-st rx=12": 2
+    "dg-st rx=12": 2,
+    "dg-cap-ground rx=10": 4
   },
   "retry.json": {
     "(none) rx=10": 4,
@@ -415,129 +546,182 @@
     "dg-halo rx=12": 2,
     "dg-ic rx=7": 2,
     "dg-on rx=12": 2,
-    "dg-st rx=12": 2
+    "dg-st rx=12": 2,
+    "dg-cap-ground rx=10": 4
   },
   "swap-retry.en.json": {
     "dg-bg rx=14": 1,
     "(none) rx=13": 7,
     "dg-pp-housing rx=27": 4,
-    "dg-pp-lever rx=4": 110,
+    "dg-pp-tokbg rx=6": 22,
     "dg-pp-act rx=6": 22,
     "dg-pp-glass rx=18": 70,
     "dg-pp-shine rx=3.5": 77,
     "dg-pp-pbox rx=6": 13,
     "dg-pp-cabr rx=12": 33,
     "dg-pp-lab rx=4": 54,
+    "dg-pp-tpill rx=11": 34,
     "dg-pp-ring rx=10": 4,
-    "dg-pp-chip dg-pp-chip-provisional rx=4": 14,
+    "dg-pp-lcard rx=10": 25,
+    "box rx=10": 16,
+    "tag rx=9": 16,
+    "(none) rx=12": 14,
     "dg-pp-glass dg-pp-glass-on rx=18": 7,
-    "dg-pp-chip dg-pp-chip-final rx=4": 2
+    "dg-pp-gulp rx=16": 2
   },
   "swap-retry.json": {
     "dg-bg rx=14": 1,
     "(none) rx=13": 7,
     "dg-pp-housing rx=27": 4,
-    "dg-pp-lever rx=4": 110,
+    "dg-pp-tokbg rx=6": 22,
     "dg-pp-act rx=6": 22,
     "dg-pp-glass rx=18": 70,
     "dg-pp-shine rx=3.5": 77,
     "dg-pp-pbox rx=6": 13,
     "dg-pp-cabr rx=12": 33,
     "dg-pp-lab rx=4": 54,
+    "dg-pp-tpill rx=11": 34,
     "dg-pp-ring rx=10": 4,
-    "dg-pp-chip dg-pp-chip-provisional rx=4": 14,
+    "dg-pp-lcard rx=10": 25,
+    "box rx=10": 16,
+    "tag rx=9": 16,
+    "(none) rx=12": 14,
     "dg-pp-glass dg-pp-glass-on rx=18": 7,
-    "dg-pp-chip dg-pp-chip-final rx=4": 2
+    "dg-pp-gulp rx=16": 2
   },
   "swap-revert.en.json": {
     "dg-bg rx=14": 1,
     "(none) rx=13": 4,
     "dg-pp-housing rx=27": 3,
-    "dg-pp-lever rx=4": 50,
+    "dg-pp-tokbg rx=6": 20,
     "dg-pp-act rx=6": 20,
     "dg-pp-glass rx=18": 38,
     "dg-pp-shine rx=3.5": 40,
     "dg-pp-cabr rx=12": 20,
+    "dg-pp-lcard rx=10": 12,
     "dg-pp-lab rx=4": 16,
+    "dg-pp-tpill rx=11": 21,
     "dg-pp-ring rx=10": 1,
-    "dg-pp-chip dg-pp-chip-provisional rx=4": 6,
+    "box rx=10": 7,
+    "tag rx=9": 7,
     "dg-pp-glass dg-pp-glass-on rx=18": 2,
-    "dg-pp-chip dg-pp-chip-rolled rx=4": 1
+    "dg-pp-gulp rx=16": 1,
+    "(none) rx=12": 4
   },
   "swap-revert.json": {
     "dg-bg rx=14": 1,
     "(none) rx=13": 4,
     "dg-pp-housing rx=27": 3,
-    "dg-pp-lever rx=4": 50,
+    "dg-pp-tokbg rx=6": 20,
     "dg-pp-act rx=6": 20,
     "dg-pp-glass rx=18": 38,
     "dg-pp-shine rx=3.5": 40,
     "dg-pp-cabr rx=12": 20,
+    "dg-pp-lcard rx=10": 12,
     "dg-pp-lab rx=4": 16,
+    "dg-pp-tpill rx=11": 21,
     "dg-pp-ring rx=10": 1,
-    "dg-pp-chip dg-pp-chip-provisional rx=4": 6,
+    "box rx=10": 7,
+    "tag rx=9": 7,
     "dg-pp-glass dg-pp-glass-on rx=18": 2,
-    "dg-pp-chip dg-pp-chip-rolled rx=4": 1
+    "dg-pp-gulp rx=16": 1,
+    "(none) rx=12": 4
   },
   "swap-two-hops.en.json": {
     "dg-bg rx=14": 1,
     "(none) rx=13": 6,
     "dg-pp-housing rx=27": 3,
-    "dg-pp-lever rx=4": 117,
+    "dg-pp-tokbg rx=6": 39,
     "dg-pp-act rx=6": 39,
     "dg-pp-glass rx=18": 72,
     "dg-pp-shine rx=3.5": 78,
     "dg-pp-cabr rx=12": 39,
     "dg-pp-lab rx=4": 59,
+    "dg-pp-lcard rx=10": 29,
+    "dg-pp-tpill rx=11": 50,
     "dg-pp-ring rx=10": 3,
-    "dg-pp-chip dg-pp-chip-provisional rx=4": 22,
+    "box rx=10": 25,
+    "tag rx=9": 25,
     "dg-pp-glass dg-pp-glass-on rx=18": 6,
-    "dg-pp-chip dg-pp-chip-final rx=4": 3
+    "dg-pp-gulp rx=16": 3,
+    "(none) rx=12": 11
   },
   "swap-two-hops.json": {
     "dg-bg rx=14": 1,
     "(none) rx=13": 6,
     "dg-pp-housing rx=27": 3,
-    "dg-pp-lever rx=4": 117,
+    "dg-pp-tokbg rx=6": 39,
     "dg-pp-act rx=6": 39,
     "dg-pp-glass rx=18": 72,
     "dg-pp-shine rx=3.5": 78,
     "dg-pp-cabr rx=12": 39,
     "dg-pp-lab rx=4": 59,
+    "dg-pp-lcard rx=10": 29,
+    "dg-pp-tpill rx=11": 50,
     "dg-pp-ring rx=10": 3,
-    "dg-pp-chip dg-pp-chip-provisional rx=4": 22,
+    "box rx=10": 25,
+    "tag rx=9": 25,
     "dg-pp-glass dg-pp-glass-on rx=18": 6,
-    "dg-pp-chip dg-pp-chip-final rx=4": 3
+    "dg-pp-gulp rx=16": 3,
+    "(none) rx=12": 11
   },
   "swap.en.json": {
     "dg-bg rx=14": 1,
     "(none) rx=13": 4,
     "dg-pp-housing rx=27": 3,
-    "dg-pp-lever rx=4": 84,
+    "dg-pp-tokbg rx=6": 28,
     "dg-pp-act rx=6": 28,
     "dg-pp-glass rx=18": 52,
     "dg-pp-shine rx=3.5": 56,
     "dg-pp-cabr rx=12": 28,
     "dg-pp-lab rx=4": 50,
+    "dg-pp-lcard rx=10": 24,
+    "dg-pp-tpill rx=11": 43,
     "dg-pp-ring rx=10": 2,
-    "dg-pp-chip dg-pp-chip-provisional rx=4": 14,
+    "box rx=10": 16,
+    "tag rx=9": 16,
     "dg-pp-glass dg-pp-glass-on rx=18": 4,
-    "dg-pp-chip dg-pp-chip-final rx=4": 2
+    "dg-pp-gulp rx=16": 2,
+    "(none) rx=12": 7
   },
   "swap.json": {
     "dg-bg rx=14": 1,
     "(none) rx=13": 4,
     "dg-pp-housing rx=27": 3,
-    "dg-pp-lever rx=4": 84,
+    "dg-pp-tokbg rx=6": 28,
     "dg-pp-act rx=6": 28,
     "dg-pp-glass rx=18": 52,
     "dg-pp-shine rx=3.5": 56,
     "dg-pp-cabr rx=12": 28,
     "dg-pp-lab rx=4": 50,
+    "dg-pp-lcard rx=10": 24,
+    "dg-pp-tpill rx=11": 43,
     "dg-pp-ring rx=10": 2,
-    "dg-pp-chip dg-pp-chip-provisional rx=4": 14,
+    "box rx=10": 16,
+    "tag rx=9": 16,
     "dg-pp-glass dg-pp-glass-on rx=18": 4,
-    "dg-pp-chip dg-pp-chip-final rx=4": 2
+    "dg-pp-gulp rx=16": 2,
+    "(none) rx=12": 7
+  },
+  "task-priority.en.json": {
+    "dg-bg rx=14": 1,
+    "dg-mx-area rx=14": 4,
+    "dg-mx-card rx=10": 7,
+    "dg-mx-cl rx=10": 7,
+    "dg-mx-cn dg-a rx=10": 7,
+    "dg-mx-co rx=10": 7,
+    "dg-mx-glow dg-a rx=14": 4,
+    "dg-mx-list rx=14": 1
+  },
+  "task-priority.json": {
+    "dg-bg rx=14": 1,
+    "dg-mx-area rx=14": 4,
+    "dg-mx-card rx=10": 7,
+    "dg-mx-cl rx=10": 7,
+    "dg-mx-cn dg-a rx=10": 7,
+    "dg-mx-co rx=10": 7,
+    "dg-mx-glow dg-a rx=14": 4,
+    "dg-mx-list rx=14": 1
   },
   "tickets.en.json": {
     "dg-bg rx=14": 1,
@@ -548,6 +732,18 @@
     "dg-bg rx=14": 1,
     "dg-ch-bt rx=3": 3,
     "dg-ch-bar dg-a rx=3": 3
+  },
+  "token-allocation.en.json": {
+    "dg-bg rx=14": 1,
+    "dg-car rx=9": 6,
+    "dg-sk-bar dg-a rx=3": 6,
+    "dg-sk-bar rx=3": 1
+  },
+  "token-allocation.json": {
+    "dg-bg rx=14": 1,
+    "dg-car rx=9": 6,
+    "dg-sk-bar dg-a rx=3": 6,
+    "dg-sk-bar rx=3": 1
   },
   "tx-block.en.json": {
     "dg-bg rx=14": 1,
@@ -577,31 +773,45 @@
     "dg-bg rx=14": 1,
     "(none) rx=13": 2,
     "dg-pp-housing rx=27": 2,
+    "(none) rx=12": 5,
     "dg-pp-glass rx=18": 16,
     "dg-pp-shine rx=3.5": 18,
     "dg-pp-pbox rx=6": 29,
-    "dg-pp-lever rx=4": 27,
     "dg-pp-cabr rx=12": 27,
-    "dg-pp-lab rx=4": 22,
+    "dg-pp-lab rx=4": 21,
     "dg-pp-ring rx=16": 1,
-    "dg-pp-chip dg-pp-chip-provisional rx=4": 2,
+    "box rx=10": 3,
+    "tag rx=9": 3,
     "dg-pp-glass dg-pp-glass-on rx=18": 2,
-    "dg-pp-chip dg-pp-chip-final rx=4": 1
+    "(none) rx=5": 1
   },
   "vault-proxy.json": {
     "dg-bg rx=14": 1,
     "(none) rx=13": 2,
     "dg-pp-housing rx=27": 2,
+    "(none) rx=12": 5,
     "dg-pp-glass rx=18": 16,
     "dg-pp-shine rx=3.5": 18,
     "dg-pp-pbox rx=6": 29,
-    "dg-pp-lever rx=4": 27,
     "dg-pp-cabr rx=12": 27,
-    "dg-pp-lab rx=4": 22,
+    "dg-pp-lab rx=4": 21,
     "dg-pp-ring rx=16": 1,
-    "dg-pp-chip dg-pp-chip-provisional rx=4": 2,
+    "box rx=10": 3,
+    "tag rx=9": 3,
     "dg-pp-glass dg-pp-glass-on rx=18": 2,
-    "dg-pp-chip dg-pp-chip-final rx=4": 1
+    "(none) rx=5": 1
+  },
+  "wallet-usage.en.json": {
+    "dg-bg rx=14": 1,
+    "dg-vn-chip dg-a rx=12": 4,
+    "dg-vn-chip rx=12": 1,
+    "dg-vn-frame rx=18": 1
+  },
+  "wallet-usage.json": {
+    "dg-bg rx=14": 1,
+    "dg-vn-chip dg-a rx=12": 4,
+    "dg-vn-chip rx=12": 1,
+    "dg-vn-frame rx=18": 1
   },
   "wallet.en.json": {
     "(none) rx=10": 5,
@@ -612,7 +822,8 @@
     "dg-halo rx=12": 4,
     "dg-ic rx=7": 4,
     "dg-on rx=12": 4,
-    "dg-st rx=12": 4
+    "dg-st rx=12": 4,
+    "dg-cap-ground rx=10": 5
   },
   "wallet.json": {
     "(none) rx=10": 5,
@@ -623,7 +834,8 @@
     "dg-halo rx=12": 4,
     "dg-ic rx=7": 4,
     "dg-on rx=12": 4,
-    "dg-st rx=12": 4
+    "dg-st rx=12": 4,
+    "dg-cap-ground rx=10": 5
   },
   "withdraw.en.json": {
     "(none) rx=10": 1,
@@ -646,5 +858,25 @@
     "dg-tm-bx rx=6": 1,
     "dg-tm-m dg-a rx=1.5": 9,
     "dg-tm-slot rx=1.5": 10
+  },
+  "purchase-quantity.json": {
+    "dg-bg rx=14": 1,
+    "dg-st rx=12": 4,
+    "dg-env rx=3": 3
+  },
+  "purchase-retry.json": {
+    "dg-bg rx=14": 1,
+    "dg-st rx=12": 4,
+    "dg-env rx=3": 3
+  },
+  "purchase-shoes.json": {
+    "dg-bg rx=14": 1,
+    "dg-st rx=12": 4,
+    "dg-env rx=3": 3
+  },
+  "purchase-standard.json": {
+    "dg-bg rx=14": 1,
+    "dg-st rx=12": 4,
+    "dg-env rx=3": 3
   }
 }

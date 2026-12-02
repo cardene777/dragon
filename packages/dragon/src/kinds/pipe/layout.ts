@@ -15,17 +15,22 @@
  * 決まりの表 (`pipe-rules.ts`) は組んだ置き場所を後から測る。組み方は表を読まず、表の値が守れる間を空けて置く。
  * 狭い枠では、図を枠の幅に縮めても槽の残高と今の段の値が読める大きさの字で組み直す。
  * 並べ方は描き方を読まない。描く部品は `render/pipe.ts` とブロックの描き方が持つ (#3418)。
+ * 書き出した頁と見本帳は、build の時に組んだ並べ方を収めて渡す (`stored`、#3748)。鍵が合えば道を探さずにその並べ方で描く。
  */
-import { ETH } from "../../blocks/return/block";
+import { ETH } from "../../blocks/definition-values";
 import { joinWords } from "../../figure-text";
+import { grouped, linkDelta, UNDONE_TAG } from "../../layout/amount";
 import { textWidth } from "../../layout/measure";
 import type { Layout, Point, Rect } from "../../layout/scene";
-import { PIPE_LOOK, PIPE_TYPE } from "../../look/pipe";
+import { FLOW_MOVE, PIPE_LOOK, PIPE_ROWS, PIPE_TYPE } from "../../look/pipe";
 import type { TextStyle } from "../../look/values";
 import { type Ask, type Dir, type End, gridLines, type Laid, type Obstacle, Router, simplify, unjog } from "../../pipe-route";
-import { checkPasses, isFault, keyOf, minus, PipeRun, rateOf } from "../../pipe-run";
+import { checkPasses, isFault, keyOf, minus, PipeRun, rateOf, tankHolds, tankToken } from "../../pipe-run";
+import { Shifter } from "../../pipe-shift";
 import { valveRects } from "../../pipe-valve";
-import type { CheckOp, DiagramModel, PipeCallKind, PipeCheck, PipeFold, Step } from "../../schema";
+import { sha256 } from "../../sha256";
+import { SRC_FINGERPRINT } from "../../src-fingerprint";
+import type { CheckOp, DiagramModel, PipeCallKind, PipeCheck, PipeFold, PipeHold, Step } from "../../schema";
 import { DEFAULT_LANG, type NotationLang } from "../../words";
 
 
@@ -41,30 +46,81 @@ export interface PipeWords {
   tags: Record<Exclude<PipeState, "none">, string>;
   /** 始めた人が払った槽の印と、受け取った槽の印 */
   io: { in: string; out: string };
+  /**
+   * 2人をキーに持つ値を、使う側が持つ券として書く字 (Tracelyth #221)。`amount` は額の値の何をしてよいか、`flag` は真偽の値の何をしてよいか、
+   * `left` は2行目の頭の字、`yes` と `no` は真偽の値の今の字
+   */
+  ticket: { amount: (unit: string) => string; flag: (box: string) => string; left: string; yes: string; no: string };
   fold: (steps: number, parties: number) => string;
   open: string;
   foldTitle: (name: string) => string;
   join: (titles: readonly string[]) => string;
+  /** 記録の札の見出し (Tracelyth #107) */
+  log: string;
 }
 
 export const PIPE_TEXT: Record<NotationLang, PipeWords> = {
   ja: {
-    tags: { provisional: "暫定", final: "確定", rolled: "取り消し" },
+    // リバートで戻った値の札は、Tracelythの用語集の語 (リバート) で書く (Tracelyth #111)
+    tags: { provisional: "暫定", final: "確定", rolled: UNDONE_TAG.ja },
+    log: "ログ",
     io: { in: "入力", out: "出力" },
+    // 2人をキーに持つ値は、使う側が持つ券として書く (Tracelyth #221)。額は「持ち主のUSDCを引き出せる」、真偽は「持ち主のGameItemsを動かせる」
+    ticket: { amount: (unit) => `の${unit}を引き出せる`, flag: (box) => `の${box}を動かせる`, left: "残り", yes: "できる", no: "できない" },
     fold: (steps, parties) => `内側の${steps}段と${parties}人`,
     open: "押すと開く",
     foldTitle: (name) => `${name}の内側をまとめて進む`,
     join: (titles) => `${titles.join("。")}。`,
   },
   en: {
-    tags: { provisional: "Pending", final: "Final", rolled: "Undone" },
+    tags: { provisional: "Pending", final: "Final", rolled: UNDONE_TAG.en },
+    log: "Log",
     io: { in: "In", out: "Out" },
+    ticket: { amount: (unit) => `'s ${unit} it can pull`, flag: (box) => `'s ${box} it can move`, left: "Left", yes: "Yes", no: "No" },
     fold: (steps, parties) => `${steps} ${steps === 1 ? "step" : "steps"} and ${parties} ${parties === 1 ? "party" : "parties"} inside`,
     open: "Click to open",
     foldTitle: (name) => `Inside ${name}, folded`,
     join: (titles) => `${titles.join(". ")}.`,
   },
 };
+
+/**
+ * 呼ぶ側が渡す配管の図の語 (#3584)。画面を持つ側が自分の語 (成功、リバートなど) で描くために、`RenderOptions` の `words.pipe` で渡す。
+ * 一部だけ渡せ、渡さない語は描く言葉の語 (`PIPE_TEXT`) で描く。数と名前が入る文は `{steps}`、`{parties}`、`{name}` の所に差し込む
+ */
+export interface PipeWordsInput {
+  /** 槽の下の数に添える語。`provisional` は暫定、`final` は確定、`rolled` は取り消し */
+  tags?: Partial<Record<Exclude<PipeState, "none">, string>>;
+  /** 始めた人が払った槽の札 (`in`) と、受け取った槽の札 (`out`) */
+  io?: Partial<Record<"in" | "out", string>>;
+  /** 内側の段をまとめた枠の文。`{steps}` に内側の段の数、`{parties}` に内側の関係者の数を差し込む */
+  fold?: string;
+  /** まとめた枠を押すと開くことを知らせる語 */
+  open?: string;
+  /** まとめた段の題。`{name}` に呼ばれた関係者の名前を差し込む */
+  foldTitle?: string;
+}
+
+/** `{鍵}` の所に値を差し込む。値を持たない鍵は書いたまま残す */
+const fill = (template: string, values: Record<string, string | number>): string =>
+  template.replace(/\{(\w+)\}/gu, (whole, key: string) => (key in values ? String(values[key]) : whole));
+
+/** 描く言葉の語に、呼ぶ側が渡した語を重ねる (#3584) */
+export function pipeWords(lang: NotationLang, given?: PipeWordsInput): PipeWords {
+  const base = PIPE_TEXT[lang];
+  if (!given) return base;
+  const { fold, foldTitle } = given;
+  return {
+    tags: { ...base.tags, ...given.tags },
+    io: { ...base.io, ...given.io },
+    ticket: base.ticket,
+    fold: fold === undefined ? base.fold : (steps, parties) => fill(fold, { steps, parties }),
+    open: given.open ?? base.open,
+    foldTitle: foldTitle === undefined ? base.foldTitle : (name) => fill(foldTitle, { name }),
+    join: base.join,
+    log: base.log,
+  };
+}
 
 /** 比べ方の字。`>=` は `≥` のように、読む時の字にする */
 export const OP_TEXT: Record<CheckOp, string> = { ">=": "≥", "<=": "≤", "==": "=", "!=": "≠", ">": ">", "<": "<" };
@@ -91,6 +147,10 @@ export interface PipeParty extends Rect {
   row?: number;
   /** 名前の字。丸の名札は丸の下、箱は箱の中に書く */
   label: PipeText;
+  /** 残高の行を持つトークンの箱の、名前の下の字。書き手の `note` か、書かない箱は `balanceOf` (Tracelyth #175、#3803) */
+  sub?: PipeText;
+  /** 決めた形で並べたトークンの箱が扱うトークン */
+  token?: string;
   /** 槽か値の札を持つか */
   holder: boolean;
 }
@@ -113,6 +173,8 @@ export interface PipeTank extends Rect {
   title: PipeText;
   /** 液の色の番号。トークンごとに 3 つの色を順に使う */
   tone: number;
+  /** 数を槽で描く値 (`[tank]`) の槽か (Tracelyth #207) */
+  gauge?: boolean;
 }
 /** 段ごとの槽 */
 export interface PipeGlass extends PipeTank {
@@ -133,6 +195,8 @@ export interface PipeLevel extends Rect, PipeAt {
   base?: Rect;
   /** 段の始まりの水位。この段で変わった槽だけが持つ */
   from?: Rect;
+  /** 段 1 で変わる槽の、変わる前に見せる最初の持ち分の水位と数字 (Tracelyth #131) */
+  before?: Omit<PipeLevel, "before">;
 }
 /** トークンごとの管の横に走る所。トークンの箱を載せる管の所で、弁 (`valve`) はトークンの Contract の弁。`ETH` の管と、トークンの箱を描かない管は弁を持たない */
 export interface PipeBus {
@@ -142,11 +206,11 @@ export interface PipeBus {
   x2: number;
   valve?: { party: string; x: number; y: number };
 }
-/** 値の管の口。槽の左か右の縁の上の点 */
+/** 値の管の口。槽の左か右の縁の上の点。決めた形で並べた図では、槽とトークンの箱の下か上の縁の上の点も持つ */
 export interface PipePort {
   party: string;
   token: string;
-  side: "left" | "right";
+  side: "left" | "right" | "bottom" | "top";
   x: number;
   y: number;
 }
@@ -158,10 +222,15 @@ export interface PipeValuePipe {
   token: string;
   from: string;
   to: string;
+  /** 決めた形で並べた図の、管の根の槽を持つ者 */
+  holder?: string;
   points: Point[];
-  ports: [PipePort, PipePort];
+  /** 帳簿型の、枝の上の弁の真ん中 */
+  valve?: { x: number; y: number };
+  /** 両端の口。槽へ書く値の管 (Tracelyth #207) は口を持たない */
+  ports: [PipePort, PipePort] | [];
   tone: number;
-  group: string;
+  group?: string;
 }
 /** 値の管を持たないトークンの箱を、持ち主の槽へ結ぶ短い管 */
 export interface PipeStub {
@@ -191,7 +260,7 @@ export interface PipeChip extends Rect, PipeAt {
   token?: string;
   /**
    * 流れた量の札が名指す流れ (`PipeFlow` の `id`、#3528)。崩れの確かめが、札と流れの管の離れを測る。
-   * 狭い枠の図の下の帯に並べた札は、管から離して置くと決めた札なので持たない
+   * 狭い枠の図の下の帯に並べた札と、箱の下の札入れに入れた札は、管から離して置くと決めた札なので持たない
    */
   flow?: number;
   /** 札の色の役。`state` は流れた量とイベントの印、`ok` は計器の式の結果 */
@@ -206,8 +275,8 @@ export interface PipeBusAt extends PipeBus {
   step: number;
 }
 export interface PipeFlow extends PipeAt {
-  /** 流れた分の番号。同じ流れた分を段をまたいで引く */
-  id: number;
+  /** 流れた分の番号。同じ流れた分を段をまたいで引く。槽へ書く値の差の玉 (Tracelyth #207) は書き込みの番号の字 (`w0`) */
+  id: number | string;
   step: number;
   token: string;
   from: string;
@@ -220,7 +289,10 @@ export interface PipeFlow extends PipeAt {
   tone: number;
   /** この段で流れたか。流れた段は斜線の液の塊が管を通り抜ける */
   fresh: boolean;
+  /** 槽へ書く値の差の玉に書く差の字 (`+1`、Tracelyth #207) */
+  label?: string;
 }
+
 export interface PipeCallLane {
   index: number;
   step: number;
@@ -236,6 +308,8 @@ export interface PipeCallLane {
   points: Point[];
   /** 光る管の道。呼んだ者の名札を出た所から、枝の端まで */
   lit: Point[];
+  /** 呼び出しに書いた関数の字 */
+  label?: string;
   value?: string;
   close?: { step: number; event: number; how: "return" | "revert" };
 }
@@ -282,6 +356,27 @@ export interface PipePlate extends Rect, PipeAt {
   arrow?: PipeText;
   /** 前の値に添える語。トークンの箱の外の値だけが持つ */
   tag?: PipeText;
+  /** 前の値の前に置く語 (`前`、#3721)。今の並べ方は置かない */
+  before?: PipeText;
+  /** トークンの箱の残高の行か (Tracelyth #171、#175) */
+  row?: boolean;
+  /** 残高の行の頭の、持つ人の頭文字の印 */
+  badge?: PipeBadge;
+  /** 値の行の頭の、キーの人の頭文字の印。2人をキーに持つ値は2つ */
+  badges?: PipeBadge[];
+  /** 2人をキーに持つ値の行の、2つの印を結ぶ矢印 */
+  keyArrow?: PipeText;
+  /** 残高の行の後の最初の値の行の上に引く区切りの線 */
+  divider?: { x1: number; x2: number; y: number };
+  /** 値が変わったステップの、前の値と矢印と今の値を入れる札 */
+  pill?: Rect;
+}
+/** 行の頭の頭文字の印。`cx` と `cy` は丸の真ん中、`r` は半径 */
+export interface PipeBadge {
+  cx: number;
+  cy: number;
+  r: number;
+  text: string;
 }
 export interface PipeWrite {
   step: number;
@@ -290,6 +385,13 @@ export interface PipeWrite {
   to: string;
   name: string;
   points: Point[];
+  /** 数を槽で描く値 (`[tank]`) への書き込みか (Tracelyth #207)。`amount` は書いた差 */
+  gauge?: boolean;
+  amount?: string;
+  /** 槽へ書く値の差の字と色の番号と、差の玉を流す段 */
+  label?: string;
+  tone?: number;
+  flowSteps?: (PipeAt & { state: PipeState; fresh: boolean })[];
 }
 /** 計器。`on` は載せる管 (`call` は呼び出しの管、`value` は値の管、`party` は呼ばれない者の名札の横)。式は図の中の札 (`formula`) が持つ */
 export interface PipeGauge extends Rect {
@@ -310,6 +412,8 @@ export interface PipeGauge extends Rect {
   lamp: { x: number; y: number; r: number };
   /** 値の管から計器までの軸 */
   stem?: { y1: number; y2: number };
+  /** 網型で、箱の並びの端の箱の横に吊るした計器の側 (Tracelyth #225) */
+  side?: "left" | "right";
 }
 export interface PipeEventChip extends Rect, PipeAt {
   /** 出した順の番号。同じ札を段をまたいで引く */
@@ -320,6 +424,8 @@ export interface PipeEventChip extends Rect, PipeAt {
   state: PipeState;
   text: PipeText;
   args?: PipeText;
+  /** 札の帯に置いた札から発した箱へ結ぶ点線 (#3721)。今の並べ方は引かない */
+  tether?: Point[];
 }
 /** 変換器。`calc` を行う関係者の 2 つの槽の間に、全ての段で置き、計算した段だけ `active` */
 export interface PipeConverter extends Rect {
@@ -342,6 +448,10 @@ export interface PipeConverter extends Rect {
 export interface PipeHousing extends Rect {
   party: string;
   row: number;
+  /** 決めた形で並べた図の、1つの槽だけを囲う囲いの槽のトークン */
+  token?: string;
+  /** コントラクトの箱と1つの枠 (`enclosures`) で囲み、点線の枠を描かない囲いか */
+  enclosed?: boolean;
 }
 /** 名札から自分の槽へ下りる点線 */
 export interface PipeTie {
@@ -364,6 +474,114 @@ export interface PipeRing {
   party: string;
   step: number;
   event: number;
+}
+/**
+ * 使う側が持つ券の字 (Tracelyth #221)。`mark` は持ち主の印、`title` は1行目の何をしてよいか、
+ * `lead` は2行目の頭の字、`was` と `now` は2行目の前の値と今の値
+ */
+export interface PipeTicket {
+  mark: string;
+  title: string;
+  lead: string;
+  was?: string;
+  now: string;
+}
+/** 2人を結ぶ線の札と増減の札 (#107) */
+export interface PipeLinkLabel extends Rect {
+  text: string;
+}
+/** 2人を結ぶ線のステップごとの状態。`changed` は値が変わったか、`delta` は差の札の字、`undo` は差の札がリバートの札か */
+export interface PipeLinkState extends PipeAt {
+  state: PipeState;
+  text: string;
+  changed: boolean;
+  delta?: string;
+  undo?: boolean;
+  ticket?: PipeTicket;
+}
+/**
+ * 2人をキーに持つ値の線 (#107)。`owner` と `name` は値の持ち主と名前、`points` は `from` の頭から上がり、横に走り、`to` の頭へ下りる 4 点。
+ * `label` は線の札 (券の時は `ticket` を持つ)、`delta` は差の札
+ */
+export interface PipeLink extends PipeAt {
+  from: string;
+  to: string;
+  owner: string;
+  name: string;
+  state: PipeState;
+  changed: boolean;
+  undo?: boolean;
+  points: [Point, Point, Point, Point];
+  label: PipeLinkLabel & { ticket?: PipeTicket };
+  delta?: PipeLinkLabel;
+  /** 札から線の折れ目へ下ろす短い線 (x1, y1, x2, y2)。描く時に札の置き場所から決める (Tracelyth #215) */
+  tie?: [number, number, number, number];
+}
+/** 置き直した形の測り。`crossings` は線どうしが交わる数、`length` は線の長さの和 */
+export interface PipeScore {
+  crossings: number;
+  length: number;
+}
+/**
+ * 決めた形で置き直した図 (Tracelyth #87)。`shape` は形、`faded` は薄く描く人、`order` は箱を並べた順、
+ * `cards` は札を置く側、`ceiling` と `ceilings` は札を置ける上の端
+ */
+export interface PipeFixed {
+  shape: "top" | "bottom" | "ledger" | "mesh" | "bus";
+  faded: string[];
+  score: PipeScore;
+  order: string[];
+  cards?: "above" | "below";
+  ceiling?: { y: number };
+  ceilings?: Record<string, { y: number }>;
+  /** 置き方が通り道を空けた、人から箱への呼び出しの組 (#3721)。今の置き直しは持たない */
+  routes?: [string, string][];
+  /** 札の帯とログの点線の帯の下端 (#3721)。今の置き直しは持たない */
+  band?: { bottom: number };
+}
+/** 帳簿型の、トークンの箱と持つ人の槽を囲う枠と見出しの札と、枝を集める横の管 */
+export interface PipeLedger {
+  token: string;
+  box: string;
+  enclosure: Rect;
+  tab: Rect;
+  manifold: { x1: number; x2: number; y: number };
+}
+/** 母線型の、トークンの箱から右へ延びる母線 */
+export interface PipeBusLine {
+  token: string;
+  box: string;
+  x1: number;
+  x2: number;
+  y: number;
+}
+/** 値の管の横の線が縦の線をまたぐ所 (Tracelyth #168)。`over` は上を通る管、`under` は切れる管の番号 (`valuePipes`) */
+export interface PipeBridge {
+  x: number;
+  y: number;
+  over: number;
+  under: number;
+}
+/** 槽の値を持つコントラクトの箱と入れ物を囲う枠 */
+export interface PipeEnclosure extends Rect {
+  party: string;
+}
+/** `delegatecall` の管に添える札。`call` は呼び出しの番号 */
+export interface PipeCallTag extends Rect {
+  call: number;
+  from: string;
+  to: string;
+  text: string;
+}
+/**
+ * 落ちの連なりの元の箱に添える取り消しの札 (#3974)。左に桃色の×の印、右に落ちた理由 (理由を書かない `revert` は取り消しの語) を書き、落ちた段だけ出す。
+ * 元の箱が呼び出しの開いている間に落ちた `check` を書いた落ちは、計器の×と式の札が印になるので持たない
+ */
+export interface PipeRevertTag extends Rect {
+  party: string;
+  step: number;
+  event: number;
+  text: string;
 }
 export interface PipeLayout extends Layout {
   kind: "pipe";
@@ -400,12 +618,179 @@ export interface PipeLayout extends Layout {
   narrow: boolean;
   /** 段ごとに動く関係者を囲む所。再生の部品が横に送る時と、寄って追う窓が段ごとに見る */
   focus: (Rect & { step: number })[];
+  /** 今の呼び出しの関数と引数を出す札。`call` は呼び出しの `from>to`、`shown` は札が出ている時刻の区間 (秒) */
+  callCards?: PipeCallCard[];
+  /** トークンの箱の下に、requireの式と移した額とログを並べる札入れ */
+  wallets?: Rect[];
+  /** 札入れの中のログの札。`states` は札が順に取る状態の語 (暫定、確定、リバート) */
+  logCards?: PipeLogCard[];
+  /**
+   * 記録の札の見出しの語と状態の語 (#3720)。描く言葉の語 (`PIPE_TEXT`) に、呼ぶ側が渡した語 (`words.pipe.tags`、#3584) を重ねた物。
+   * 槽の下の札と同じ語で描き、描く処理は語を自分で持たない
+   */
+  logWords: { head: string; states: PipeWords["tags"] };
+  /** 移す額の札がトークンの箱で受け渡される1回。`from` と `to` は札が出る点と届く点、`hidden` は札が箱の中に在る時刻の区間 (秒) */
+  gulps?: PipeGulp[];
+  /** 2人をキーに持つ値の線 (#107)。ステップごとに1本 */
+  links: PipeLink[];
+  /** 帳簿型の枠と見出しと横の管 */
+  ledgers?: PipeLedger[];
+  /** 母線型の母線 */
+  busLines?: PipeBusLine[];
+  /** 値の管がほかの値の管をまたぐ所 */
+  bridges?: PipeBridge[];
+  /** 決めた形で置き直した時の形と測り */
+  fixed?: PipeFixed;
+  /** `delegatecall` の管の札 */
+  callTags?: PipeCallTag[];
+  /** 槽の値を持つコントラクトの箱と入れ物を囲う枠 */
+  enclosures?: PipeEnclosure[];
+  /** 落ちた箱の取り消しの札 (#3974)。札を持たない図は欄を持たない */
+  revertTags?: PipeRevertTag[];
+  /**
+   * 組む段 (`compose`) が仕上げる段 (`finishPipe`) へ渡す、置く前の取り消しの札。置き直し (`placeTop`、`placeRows`) が箱を動かした後に置くため、
+   * 座標を持たずに渡し、仕上げる段が `revertTags` に置き換えて消す
+   */
+  undone?: Pick<PipeRevertTag, "party" | "step" | "event" | "text">[];
+}
+
+/** 記録の札と呼び出しの札の引数の 1 行。名前を持たない引数は `name` が空 */
+export interface PipeArgRow {
+  name: string;
+  value: string;
+}
+/** 描いた呼び出しの札。`call` は `呼んだ人>呼ばれた人`、`shown` は札を出す時刻の窓 */
+export interface PipeCallCard extends Rect {
+  call: string;
+  title: string;
+  rows: PipeArgRow[];
+  shown: [number, number][];
+}
+/** 描いた記録の札。`states` は段を通して替わった状態の語 (暫定、確定、リバート) を替わった順に持つ */
+export interface PipeLogCard extends Rect {
+  party: string;
+  title: string;
+  states: string[];
+  rows: PipeArgRow[];
+  /** 札を発した段と、その段で発した出来事の番号 (#3721)。札の帯は段の順、段の中は発した順に左から並ぶ */
+  step?: number;
+  event?: number;
+  /** 札から発した箱へ結ぶ点線 (#3721)。札の下の縁から出て、発した箱の上の縁に着く */
+  tether?: Point[];
+}
+/** 移す額の札がトークンの箱 (`box`) に入って出る所。`hidden` は札が箱の中に隠れている時刻の窓 */
+export interface PipeGulp {
+  step: number;
+  token: string;
+  box: string;
+  w: number;
+  from: Point;
+  to: Point;
+  hidden: [number, number];
+}
+
+/** ログの札の字の形 (#3721)。描く処理 (`render/pipe.ts`) が札の大きさを測る */
+export const LOG_TYPE = {
+  tag: { ...PIPE_TYPE.chip, size: 11, weight: 700 },
+  k: { ...PIPE_TYPE.chip, size: 12, weight: 600 },
+  f: { ...PIPE_TYPE.chip, size: 13, weight: 700 },
+  n: { ...PIPE_TYPE.chip, size: 12, weight: 500 },
+  v: { ...PIPE_TYPE.chip, size: 12, weight: 700 },
+} satisfies Record<string, TextStyle>;
+
+/** 引数を一番外の , で分ける。[ ] と ( ) と " " の中の , は値の一部として残す (配列の引数 `path: [usdc, weth]`) */
+export function splitArgs(body: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let quote = false;
+  let start = 0;
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i];
+    if (c === '"' && body[i - 1] !== "\\") quote = !quote;
+    else if (quote) continue;
+    else if (c === "[" || c === "(") depth++;
+    else if (c === "]" || c === ")") depth--;
+    else if (c === "," && depth === 0) {
+      parts.push(body.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(body.slice(start));
+  return parts.map((x) => x.trim());
+}
+
+/** 参加者の id を名前にする。配列の値は要素ごとに名前にする */
+export function partyNameOf(layout: Pick<PipeLayout, "parties">, v: string): string {
+  return /^\[.*\]$/su.test(v) ? `[${splitArgs(v.slice(1, -1)).map((x) => partyNameOf(layout, x)).join(", ")}]` : (layout.parties.find((p) => p.id === v)?.name ?? v);
+}
+
+/** 引数の並びを、名前と値の行にする。参加者の id は名前にする */
+export function argRowsOf(layout: Pick<PipeLayout, "parties">, body: string): PipeArgRow[] {
+  const partyName = (v: string): string => partyNameOf(layout, v);
+  return body.trim() === ""
+    ? []
+    : splitArgs(body).map((x) => {
+        const k = x.indexOf(":");
+        return k < 0 ? { name: "", value: partyName(x) } : { name: x.slice(0, k).trim(), value: partyName(x.slice(k + 1).trim()) };
+      });
+}
+
+/** ログの札の大きさと引数の行と、見出しに出す発した者の名前 (#3721)。引数を持たない段の札は、同じ出来事を発した段の引数を引く */
+export function logCardSize(layout: Pick<PipeLayout, "parties" | "events" | "logWords">, e: PipeEventChip): { w: number; h: number; rows: PipeArgRow[]; party: string } {
+  const args = e.args?.text ?? layout.events.find((x) => x !== e && x.party === e.party && x.name === e.name && x.emitted === e.emitted && x.args)?.args?.text ?? "";
+  const rows = argRowsOf(layout, args);
+  const party = layout.parties.find((p) => p.id === e.party)?.name ?? e.party;
+  const states: Record<PipeEventChip["state"], string> = { ...layout.logWords.states, none: "" };
+  const head =
+    textWidth(layout.logWords.head, LOG_TYPE.tag) + 14 + 8 + textWidth(`${party}.`, LOG_TYPE.k) + textWidth(e.name, LOG_TYPE.f) + 12 + textWidth(states[e.state] ?? "", LOG_TYPE.tag);
+  const nameW = Math.max(0, ...rows.map((r) => textWidth(r.name, LOG_TYPE.n)));
+  const valW = Math.max(0, ...rows.map((r) => textWidth(r.value, LOG_TYPE.v)));
+  return { w: Math.max(head, nameW + 22 + valW) + 24, h: 32 + (rows.length > 0 ? rows.length * 21 + 8 : 0), rows, party };
+}
+/** 呼び出しの札の字。頭の呼ばれた者 (`k`)、関数名 (`f`)、引数の名前 (`n`) と値 (`v`) */
+export const CALL_TYPE = {
+  k: { ...PIPE_TYPE.chip, size: 13, weight: 600 },
+  f: { ...PIPE_TYPE.chip, size: 14, weight: 700 },
+  p: { ...PIPE_TYPE.chip, size: 13, weight: 500 },
+  n: { ...PIPE_TYPE.chip, size: 13, weight: 500 },
+  v: { ...PIPE_TYPE.chip, size: 13, weight: 700 },
+} satisfies Record<string, TextStyle>;
+/**
+ * 呼び出しの札の大きさと中身 (#3721)。`label` は呼び出しの文 (`run(amount: 5)`)、`to` は呼ばれた者。
+ * 頭 (`呼ばれた者.関数名`) が 200px を超える札は、呼ばれた者と関数名を 2 行に分ける (`two`)。描く処理が札の大きさを測る
+ */
+export function callCardSize(layout: Pick<PipeLayout, "parties">, label: string, to: string): { w: number; h: number; two: boolean; who: string; fn: string; rows: PipeArgRow[] } {
+  const hit = /^([^()]+?)\s*\((.*)\)\s*$/u.exec(label);
+  const fn = hit ? (hit[1] ?? "").trim() : label.trim();
+  const rows = hit ? argRowsOf(layout, hit[2] ?? "") : [];
+  const who = partyNameOf(layout, to);
+  const W = (t: string, style: TextStyle): number => textWidth(t, style);
+  const head = W(`${who}.`, CALL_TYPE.k) + W(fn, CALL_TYPE.f);
+  const two = head > 200;
+  const nameW = Math.max(0, ...rows.map((v) => W(v.name, CALL_TYPE.n)));
+  const valW = Math.max(0, ...rows.map((v) => W(v.value, CALL_TYPE.v)));
+  const w = Math.max(two ? Math.max(W(who, CALL_TYPE.k), W(fn, CALL_TYPE.f)) : head, nameW + 22 + valW) + 14 * 2;
+  const h = (two ? 52 : 36) + (rows.length > 0 ? rows.length * 25 + 8 : 0);
+  return { w, h, two, who, fn, rows };
 }
 
 export interface PipeLayoutOptions {
   lang?: NotationLang;
+  /** 呼ぶ側が渡す語 (#3584)。渡さない語は `lang` の語で描く */
+  words?: PipeWordsInput;
   /** 描く枠の幅。`PIPE_LOOK.narrow.frame` より狭い枠では、槽の残高と今の段の値を大きな字で出す */
   width?: number;
+  /** build の時に組んで収めた並べ方 (#3748)。鍵 (`pipeLayoutKey`) が合う物が在れば、組まずにその並べ方を使う */
+  stored?: readonly StoredPipeLayout[];
+}
+
+/**
+ * 収めた並べ方 (#3748)。書き出した頁と見本帳が、組んだ並べ方を JSON にして持ち、描く時に渡す。
+ * 鍵は code の指紋と言葉と語と図から作るので、どれかが違う頁では使わずにその場で組む
+ */
+export interface StoredPipeLayout {
+  key: string;
+  layout: PipeLayout;
 }
 
 // ---- 字
@@ -426,7 +811,7 @@ export const middleBase = (top: number, h: number, style: TextStyle): number => 
  * 畳んだ呼び出しの内側の `[fold]` の呼び出しは、外の箱に入るので畳まない。
  * 箱ごとに、内側の段にだけ出て、まとめなかった段に出ない関係者を `hidden` に持つ。宣言しただけで段に出ない関係者は内側に数えない
  */
-export function foldPipe(diagram: DiagramModel, open: readonly number[] = [], lang: NotationLang = DEFAULT_LANG): DiagramModel {
+export function foldPipe(diagram: DiagramModel, open: readonly number[] = [], lang: NotationLang = DEFAULT_LANG, given?: PipeWordsInput): DiagramModel {
   interface Opened {
     index: number;
     step: number;
@@ -449,7 +834,7 @@ export function foldPipe(diagram: DiagramModel, open: readonly number[] = [], la
       }
     }
   });
-  const words = PIPE_TEXT[lang];
+  const words = pipeWords(lang, given);
   const names = new Map(diagram.boxes.map((b) => [b.id, b.name]));
   const steps: Step[] = [];
   const folds: PipeFold[] = [];
@@ -477,11 +862,11 @@ export function foldPipe(diagram: DiagramModel, open: readonly number[] = [], la
   return { ...diagram, steps, pipe: { holds: diagram.pipe?.holds ?? [], folds } };
 }
 
-/** 出来事に出る関係者。呼び出しの両端と、行の頭の者と、`move` の送り手と受け手 */
+/** 出来事に出る関係者。呼び出しの両端と、行の頭の者と、`move` の送り手と受け手 (発行は受け手だけ、焼却は送り手だけ) */
 export function partiesOf(e: Step["events"][number]): string[] {
   if (e.type === "call") return [e.from, e.to];
   if (!("box" in e)) return [];
-  return e.type === "move" ? [e.box, e.from, e.to] : [e.box];
+  return e.type === "move" ? [e.box, ...(e.from !== undefined ? [e.from] : []), ...(e.to !== undefined ? [e.to] : [])] : [e.box];
 }
 
 // ---- 段ごとの値を当てる
@@ -550,8 +935,10 @@ export interface Simulated {
   emits: EmitRec[];
   checks: CheckRec[];
   calcs: CalcRec[];
-  writes: { step: number; event: number; from: string; to: string; name: string }[];
-  reverts: { step: number; event: number; party: string; reason?: string }[];
+  /** 値の書き換え。`gauge` は槽で描く値 (`[tank]`) への書き換えで、`amount` は書いて変わった差 (Tracelyth #207) */
+  writes: { step: number; event: number; from: string; to: string; name: string; gauge?: boolean; amount?: string }[];
+  /** 落ちた呼び出し。`tag` は落ちの連なりの元で、落ちた `check` を書いていない落ち (取り消しの札を持つ、#3974) */
+  reverts: { step: number; event: number; party: string; reason?: string; tag?: true }[];
   returns: { step: number; event: number; call: number; value: string }[];
   snaps: Snap[];
   tokens: Map<string, string>;
@@ -568,6 +955,11 @@ export function simulate(diagram: DiagramModel, foldSteps: ReadonlySet<number>):
   const sets: Set<string>[] = [new Set()];
   const finals = new Set<string>();
   const opened: CallRec[] = [];
+  /**
+   * 開いている呼び出しごとの落ちの印 (#3974)。`opened` と同じ順に積む。`failed` は呼ばれた者が開いている間に落ちた `check` を書いたか、
+   * `fell` は内側の呼び出しが最後に落ちて閉じた段 (無ければ -1)。同じ段で内側の落ちの後に落ちる呼び出しは、落ちの連なりの続き
+   */
+  const falls: { failed: boolean; fell: number }[] = [];
   const valueOf = (k: string): string | undefined => (k.startsWith("b") ? run.balances.get(k.slice(1)) : k.startsWith("v") ? run.values.get(k.slice(1)) : undefined);
   const stored = (k: string): boolean => k.startsWith("b") || k.startsWith("v");
 
@@ -600,6 +992,7 @@ export function simulate(diagram: DiagramModel, foldSteps: ReadonlySet<number>):
           out.calls.push(rec);
           if (run.call(e)) break;
           opened.push(rec);
+          falls.push({ failed: false, fell: -1 });
           sets.push(new Set());
           if (e.value !== undefined) {
             const id = out.flows.length;
@@ -617,8 +1010,11 @@ export function simulate(diagram: DiagramModel, foldSteps: ReadonlySet<number>):
           if (isFault(closed)) break;
           const rec = opened.pop();
           if (rec) rec.close = { step: s, event: ei, how: e.type };
+          const fall = falls.pop();
+          const outer = falls[falls.length - 1];
           const inside = sets.pop() ?? new Set<string>();
           if (e.type === "return") {
+            if (outer) outer.fell = -1;
             for (const k of inside) (sets[sets.length - 1] as Set<string>).add(k);
             if (e.value !== undefined && rec) out.returns.push({ step: s, event: ei, call: rec.index, value: e.value });
             if (run.frames.length === 0) {
@@ -641,25 +1037,34 @@ export function simulate(diagram: DiagramModel, foldSteps: ReadonlySet<number>):
               changed.set(k, ei);
             }
             if ([...inside].some(stored)) statusEvent = ei;
-            out.reverts.push({ step: s, event: ei, party: e.box, ...(e.reason !== undefined ? { reason: e.reason } : {}) });
+            // 取り消しの札は落ちの連なりの元だけが持つ。同じ段で内側の落ちを受けて落ちる外の呼び出しは連なりの続きで、
+            // 落ちた check を書いた元は計器の×と式の札が印になる (#3974)
+            const tag = fall !== undefined && fall.fell !== s && !fall.failed;
+            out.reverts.push({ step: s, event: ei, party: e.box, ...(e.reason !== undefined ? { reason: e.reason } : {}), ...(tag ? { tag: true as const } : {}) });
+            if (outer) outer.fell = s;
           }
           break;
         }
         case "move": {
           if (run.move(e)) break;
-          const token = run.tokens.get(e.box) ?? "";
+          const token = tankToken(run.tokens.get(e.box) ?? "", e.tokenId);
+          if (e.from !== undefined) touch(`b${keyOf(e.from, token)}`, ei);
+          if (e.to !== undefined) touch(`b${keyOf(e.to, token)}`, ei);
+          // 発行と焼却は片方の槽だけを変え、管を流れる分を持たない (#3722)
+          if (e.from === undefined || e.to === undefined) break;
           const id = out.flows.length;
           out.flows.push({ id, step: s, event: ei, token, from: e.from, to: e.to, amount: e.amount });
-          touch(`b${keyOf(e.from, token)}`, ei);
-          touch(`b${keyOf(e.to, token)}`, ei);
           touch(`f${id}`, ei);
           break;
         }
         case "write": {
+          const held = run.balances.get(keyOf(run.ownerOf(e.box), e.name));
           const owner = run.write(e);
           if (isFault(owner)) break;
-          touch(`v${keyOf(owner, e.name)}`, ei);
-          out.writes.push({ step: s, event: ei, from: e.box, to: owner, name: e.name });
+          // 槽で描く値 (`[tank]`) は残高と同じ鍵に書き、書いた差を持つ (Tracelyth #207)
+          const gauge = run.gauges.has(keyOf(owner, e.name));
+          touch(`${gauge ? "b" : "v"}${keyOf(owner, e.name)}`, ei);
+          out.writes.push({ step: s, event: ei, from: e.box, to: owner, name: e.name, ...(gauge ? { gauge: true, amount: minus(e.value, held ?? "0") } : {}) });
           break;
         }
         case "emit": {
@@ -669,9 +1074,18 @@ export function simulate(diagram: DiagramModel, foldSteps: ReadonlySet<number>):
           out.emits.push({ id, step: s, event: ei, party: e.box, name: e.name, ...(e.args ? { args: e.args } : {}) });
           break;
         }
-        case "check":
-          out.checks.push({ step: s, event: ei, party: e.box, ok: checkPasses(e), check: e });
+        case "check": {
+          const ok = checkPasses(e);
+          out.checks.push({ step: s, event: ei, party: e.box, ok, check: e });
+          // 落ちた check は、それを書いた者が呼ばれている一番内側の呼び出しに印を付ける (#3974)
+          if (!ok)
+            for (let i = opened.length - 1; i >= 0; i--)
+              if ((opened[i] as CallRec).to === e.box) {
+                (falls[i] as { failed: boolean }).failed = true;
+                break;
+              }
           break;
+        }
         case "calc":
           out.calcs.push({ step: s, event: ei, party: e.box, input: e.in, output: e.out, rate: rateOf(e.in, e.out) });
           break;
@@ -724,10 +1138,192 @@ export function simulate(diagram: DiagramModel, foldSteps: ReadonlySet<number>):
 
 // ---- 字の形
 
-/** 量の字を 3 桁ごとに区切る (#3398)。数でない字はそのまま */
-export function grouped(amount: string): string {
-  const m = /^(-?)(\d+)(\.\d+)?$/u.exec(amount);
-  return m ? `${m[1] ?? ""}${(m[2] ?? "").replace(/\B(?=(\d{3})+(?!\d))/gu, ",")}${m[3] ?? ""}` : amount;
+// 量の字の 3 桁ごとの区切り (`grouped`) と、前の値から今の値への差の字 (`linkDelta`) は、シーケンス図と共に使うので `layout/amount.ts` が持つ。
+// この file から読む所のために、同じ物をここからも出す
+export { grouped, linkDelta };
+
+// ---- 2人を結ぶ線
+
+/**
+ * 値の行の後ろの印 (#107、Tracelyth #207)。`[from: …, to: …]` は2人をキーに持つ値の線の両端、`[on: …]` は値の札を置く人、
+ * `[tank]` は数を槽で描く値、`unit` は値の単位
+ */
+type HoldLink = { tank?: true; from?: string; to?: string; on?: string; unit?: string };
+/** `hold` の行。値の行は後ろに印 (`link`) を持てる */
+type LinkedHold = Extract<PipeHold, { token: string }> | (Extract<PipeHold, { name: string }> & { link?: HoldLink });
+/** 2人をキーに持つ値の行。`link` の `from` と `to` が線の両端 */
+type LinkHold = Extract<PipeHold, { name: string }> & { link: HoldLink & { from: string; to: string } };
+
+// 2人をキーに持つ値の線 (#107)。札は列の上の段に置き、値の名前の頭と、変わったステップは前と後の値、変わらないステップは今の値と単位を書く
+// 線の札と差の札は間を空けずにつなぐ。間を空けると、間に線の切れ端が見える (Tracelyth #221)
+export const LINK = { h: 26, padX: 10, gap: 10, deltaGap: 0, deltaPadX: 8, side: 12, arrow: 6, lift: 12 } as const;
+// 網型と帳簿型と母線型で、丸から線の札の下端までに見せる線の長さを足した、線を上げる高さ (Tracelyth #221)
+const LINK_RISE = LINK.h / 2 + 16;
+// 2人をキーに持つ値を、使う側が持つ券として描く寸法 (Tracelyth #221)。1行目に持ち主の印と何をしてよいか、2行目に残りを書く
+export const TICKET = { h: 50, padX: 12, mark: 9, markGap: 6, line1: 19, line2: 39, gap: 10 } as const;
+/** 券の幅。1行目と2行目の広い方に、左右の余白を足す */
+export function ticketWidth(t: PipeTicket, T: typeof PIPE_TYPE): number {
+  const first = TICKET.mark * 2 + TICKET.markGap + textWidth(t.title, T.ticketTitle);
+  const second = (t.lead ? textWidth(t.lead, T.ticketTitle) + TICKET.markGap : 0) + textWidth(`${t.was ? `${t.was} → ` : ""}${t.now}`, T.ticketNow);
+  return Math.max(first, second) + TICKET.padX * 2;
+}
+// 札を呼び出しの線と値のパイプから離す幅。管は太さ16で描くので、太さの半分に4を足す (Tracelyth #221)
+export const PIPE_PAD = 12;
+// 値が変わったステップは、差の札を持たない値 (真偽やアドレス) も線と札を濃く描く (Tracelyth #111)。
+// リバートで戻ったステップは、差の札の代わりにリバートの札 (`undone` の字) を出す
+function linkStates(
+  h: LinkHold,
+  sim: Simulated,
+  stepList: readonly number[],
+  snapOf: (s: number) => Snap,
+  nameOf: (id: string) => string,
+  undone = "",
+  words: PipeWords | undefined = undefined,
+): { from: string; to: string; owner: string; name: string; states: PipeLinkState[]; widest: number } {
+  const key = keyOf(h.box, h.name);
+  // 使う側が持つ券の字 (Tracelyth #221)。1行目は持ち主の印の後ろに何をしてよいかを書き、2行目に残りの額か、できるかを書く
+  const numeric = (v: string): boolean => /^-?\d+(\.\d+)?$/u.test(String(v));
+  const flag = (v: string): boolean => v === "true" || v === "false";
+  const ticketOf = (was: string | undefined, now: string): PipeTicket | undefined => {
+    if (!words?.ticket) return undefined;
+    const t = words.ticket;
+    const owner = nameOf(h.link.from);
+    const mark = (owner ?? "?").slice(0, 1).toUpperCase();
+    if (numeric(now) && (was === undefined || numeric(was)))
+      return { mark, title: t.amount(h.link.unit ?? head), lead: t.left, ...(was !== undefined && was !== now ? { was: shown(was) } : {}), now: `${shown(now)}${unit}` };
+    if (flag(now)) return { mark, title: t.flag(nameOf(h.box)), lead: "", ...(was !== undefined && was !== now ? { was: was === "true" ? t.yes : t.no } : {}), now: now === "true" ? t.yes : t.no };
+    return { mark, title: ` ${head}`, lead: "", ...(was !== undefined && was !== now ? { was: shown(was) } : {}), now: `${shown(now)}${unit}` };
+  };
+  const head = h.name.includes("[") ? h.name.slice(0, h.name.indexOf("[")) : h.name;
+  const unit = h.link.unit ? ` ${h.link.unit}` : "";
+  const shown = (v: string): string => (/^-?\d+(\.\d+)?$/u.test(v) ? grouped(v) : nameOf(v));
+  const states = stepList.map((s): PipeLinkState => {
+    const snap = snapOf(s);
+    const now = snap.values.get(key) ?? h.value;
+    const state = snap.states.get(`v${key}`) ?? "none";
+    const was = state === "none" ? undefined : snap.was.get(`v${key}`);
+    const changedAt = snap.changed.get(`v${key}`);
+    const write = sim.writes.find((w) => w.step === s && w.to === h.box && w.name === h.name);
+    const event = write?.event ?? changedAt;
+    const text = was === undefined ? `${head} ${shown(now)}${unit}` : `${head} ${shown(was)} → ${shown(now)}${unit}`;
+    const d = was === undefined ? undefined : linkDelta(was, now);
+    const changed = was !== undefined && was !== now;
+    const tag = state === "rolled" && changed && undone ? { delta: undone, undo: true } : d ? { delta: `${d}${unit}` } : {};
+    const ticket = ticketOf(was, now);
+    return { step: s, state, text, changed, ...tag, ...(ticket ? { ticket } : {}), ...(event !== undefined ? { event } : {}) };
+  });
+  const widest = Math.max(
+    ...states.map((st) => textWidth(st.text, T.link) + LINK.padX * 2 + (st.delta ? LINK.deltaGap + textWidth(st.delta, T.linkDelta) + LINK.deltaPadX * 2 : 0)),
+    0,
+  );
+  return { from: h.link.from, to: h.link.to, owner: h.box, name: h.name, states, widest };
+}
+// 同じ人に集まる線の端の間。矢印の頭 (幅 `LINK.arrow` の2倍) が隣の端の頭に重ならない幅 (Tracelyth #111)
+const LINK_PORT = 12;
+/** 線の端の1つ。`key` は端の名前、`party` は端を置く人 */
+interface LinkEnd {
+  key: string;
+  party: string;
+  side: number;
+  y: number;
+}
+/**
+ * 線の端を人の頭のどこに置くか (Tracelyth #111)。`ends` は線の端ごとの `{ key, party, side, y }` で、`side` は相手が居る向き (-1 が左)、`y` は線が通る高さ。
+ * 端が1つの人は真ん中に置く。端が2つ以上の人は、相手が左に居る線を中心より左、右に居る線を中心より右に置き、
+ * 同じ側では上を通る線ほど内側に置く。上を通る線の縦の部分は下を通る線の横の部分より内側に在るので、人の真上で線が交わらない
+ */
+function linkPorts(ends: readonly LinkEnd[], widthOf: (id: string) => number): Map<string, number> {
+  const out = new Map<string, number>();
+  const byParty = new Map<string, LinkEnd[]>();
+  for (const e of ends) byParty.set(e.party, [...(byParty.get(e.party) ?? []), e]);
+  for (const [party, list] of byParty) {
+    if (list.length < 2) {
+      for (const e of list) out.set(e.key, 0);
+      continue;
+    }
+    const most = Math.max(...[-1, 1].map((side) => list.filter((e) => e.side === side).length));
+    const pitch = Math.min(LINK_PORT, (widthOf(party) * 0.45) / Math.max(1, most - 0.5));
+    for (const side of [-1, 1]) {
+      const same = list.filter((e) => e.side === side).sort((a, b) => a.y - b.y);
+      same.forEach((e, i) => out.set(e.key, side * pitch * (i + 0.5)));
+    }
+  }
+  return out;
+}
+/**
+ * 2人を結ぶ線を、人の今の位置から引き直す (Tracelyth #111)。`links` はステップごとの線で、同じ値の線は同じ形を持つ。
+ * 線の端は `linkPorts` で分け、札は別の線の縦の部分と横の部分と、先に置いた札と、`blockers` に重ならない所へ線に沿ってずらす。
+ * 札が線の両端の間に収まる線は両端の間で、持ち上げた札は線の上の範囲で、真ん中に近い所から探す。置ける所が無い時は真ん中に置く
+ */
+export function anchorLinks(links: readonly PipeLink[], partyOf: (id: string) => Rect | undefined, blockers: readonly Rect[], bounds: { x0: number; x1: number }): void {
+  const groups = new Map<string, PipeLink[]>();
+  for (const l of links) groups.set(`${l.owner}\0${l.name}`, [...(groups.get(`${l.owner}\0${l.name}`) ?? []), l]);
+  const cx = (p: Rect): number => p.x + p.w / 2;
+  const list = [...groups.values()].flatMap((g) => {
+    const a = partyOf((g[0] as PipeLink).from);
+    const b = partyOf((g[0] as PipeLink).to);
+    return a && b ? [{ g, a, b, y: (g[0] as PipeLink).points[1][1] }] : [];
+  });
+  const ends = list.flatMap((x, i) => [
+    { key: `${i}a`, party: (x.g[0] as PipeLink).from, side: cx(x.b) >= cx(x.a) ? 1 : -1, y: x.y },
+    { key: `${i}b`, party: (x.g[0] as PipeLink).to, side: cx(x.a) > cx(x.b) ? 1 : -1, y: x.y },
+  ]);
+  const port = linkPorts(ends, (id) => partyOf(id)?.w ?? 0);
+  for (const [i, x] of list.entries()) {
+    const ax = cx(x.a) + (port.get(`${i}a`) ?? 0);
+    const bx = cx(x.b) + (port.get(`${i}b`) ?? 0);
+    for (const l of x.g)
+      l.points = [
+        [ax, x.a.y],
+        [ax, x.y],
+        [bx, x.y],
+        [bx, x.b.y],
+      ];
+  }
+  type Leg = { x: number; y1: number; y2: number };
+  const legs = list.map((x): [Leg, Leg] => [
+    { x: (x.g[0] as PipeLink).points[0][0], y1: x.y, y2: x.a.y },
+    { x: (x.g[0] as PipeLink).points[3][0], y1: x.y, y2: x.b.y },
+  ]);
+  const placed: Rect[] = [];
+  for (const [i, x] of list.entries()) {
+    const [l0] = x.g as [PipeLink];
+    const ax = l0.points[0][0];
+    const bx = l0.points[3][0];
+    const lo = Math.min(ax, bx);
+    const hi = Math.max(ax, bx);
+    const w = Math.max(...x.g.map((l) => l.label.w));
+    const d = Math.max(0, ...x.g.map((l) => (l.delta ? LINK.deltaGap + l.delta.w : 0)));
+    const top = l0.label.y;
+    const lifted = top + l0.label.h <= x.y;
+    const clear = (c: number): boolean => {
+      const box = { x: c - w / 2 - 10, y: top, w: w + d + 20, h: l0.label.h };
+      if (box.x < bounds.x0 || box.x + box.w > bounds.x1) return false;
+      if (lifted ? box.x + box.w <= lo || box.x >= hi : box.x < lo + LINK.side || box.x + box.w > hi - LINK.side) return false;
+      for (const [j, own] of legs.entries()) {
+        if (j === i) continue;
+        for (const leg of own) if (leg.x > box.x && leg.x < box.x + box.w && leg.y2 > box.y && leg.y1 < box.y + box.h) return false;
+        const other = list[j] as (typeof list)[number];
+        const [u, v] = [Math.min(own[0].x, own[1].x), Math.max(own[0].x, own[1].x)];
+        if (other.y > box.y && other.y < box.y + box.h && u < box.x + box.w && v > box.x) return false;
+      }
+      return [...placed, ...blockers].every((o) => !(box.x < o.x + o.w && o.x < box.x + box.w && box.y < o.y + o.h && o.y < box.y + box.h));
+    };
+    const home = (ax + bx) / 2 - d / 2;
+    let c = home;
+    for (let k = 0; k <= 400; k++) {
+      const at = home + (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * 4;
+      if (clear(at)) {
+        c = at;
+        break;
+      }
+    }
+    for (const l of x.g) {
+      l.label.x = c - l.label.w / 2;
+      if (l.delta) l.delta.x = l.label.x + l.label.w + LINK.deltaGap;
+    }
+    placed.push({ x: c - w / 2, y: top, w: w + d, h: l0.label.h });
+  }
 }
 
 const P = PIPE_LOOK;
@@ -751,10 +1347,19 @@ interface Plan {
   outer: number;
   /** 最後の組み方。値の管がほかの値の管を越えてよい (決まりの表が違反に数える) */
   last: boolean;
+  /**
+   * 下の段の囲いを横にずらす長さ。
+   * 下の段は上の段の真ん中の下へ寄せるため、上の段の幹の筋と下の段の口の筋の隔たりが箱の幅で決まり、
+   * 同じ組の管が並べない隔たりになると、間を広げても管が通らない。筋 1 本分ずらすと隔たりが変わる (#3720)。
+   * 間を広げる組み方より先に試す。間を広げて組むと管の道が長くなり、通らない組み方を組む時間が延びる
+   */
+  shift?: number;
 }
 
 const PLANS: Plan[] = [
   { gap: 0, lanes: 1, rows: 0, outer: 2, last: false },
+  { gap: 0, lanes: 1, rows: 0, outer: 2, last: false, shift: P.lane.pitch },
+  { gap: 0, lanes: 1, rows: 0, outer: 2, last: false, shift: -P.lane.pitch },
   { gap: P.lane.pitch, lanes: 2, rows: P.lane.pitch, outer: 3, last: false },
   { gap: P.lane.pitch * 2, lanes: 3, rows: P.lane.pitch, outer: P.lane.outer, last: false },
   { gap: P.lane.pitch * 2, lanes: 3, rows: P.lane.pitch, outer: P.lane.outer, last: true },
@@ -763,6 +1368,36 @@ const PLANS: Plan[] = [
 /** 組んだ置き場所の覚え。色味を替えて描き直す時と、同じ図を何度も描く時に組み直さない */
 const CACHE = new Map<string, PipeLayout>();
 const CACHE_SIZE = 48;
+
+/** 言葉と渡した語の、覚えの鍵の頭。渡した語で札の幅が変わるので、語も鍵に入れる (#3584) */
+const saidOf = (options: PipeLayoutOptions): string => `${options.lang ?? DEFAULT_LANG}|${JSON.stringify(options.words ?? {})}`;
+const hashed = (code: string, said: string, model: string): string => sha256(`${code}|${said}|wide|${model}`);
+
+/**
+ * 収めた並べ方の鍵 (#3748)。code の指紋 (`code`、既定は build が埋めた `packages/dragon/src` の指紋) と、言葉と語と、並べる図から作る。
+ * 図は畳んだ箱を開いた後の図なので、開いた箱の組ごとに鍵が変わる
+ */
+export const pipeLayoutKey = (diagram: DiagramModel, options: Pick<PipeLayoutOptions, "lang" | "words"> = {}, code: string = SRC_FINGERPRINT): string =>
+  hashed(code, saidOf(options), JSON.stringify(diagram));
+
+/** 組んだ並べ方を集めている間の集め先。`collectPipeLayouts` の外では無い */
+let collected: Map<string, PipeLayout> | undefined;
+
+/**
+ * `run` の間に描いた配管の図の並べ方を、描く処理が書き換える前の形で鍵ごとに 1 つずつ集める (#3748)。
+ * 書き出す部品が頁に収める並べ方を作るのに使う
+ */
+export function collectPipeLayouts<T>(run: () => T): { value: T; layouts: StoredPipeLayout[] } {
+  const outer = collected;
+  const into = new Map<string, PipeLayout>();
+  collected = into;
+  try {
+    const value = run();
+    return { value, layouts: [...into].map(([key, layout]) => ({ key, layout })) };
+  } finally {
+    collected = outer;
+  }
+}
 
 /** 札の高さ。入力と出力の印は囲いの上の余白に収める */
 const IO_H = 20;
@@ -848,6 +1483,38 @@ const lessThan = (a: readonly number[], b: readonly number[]): boolean => {
   const i = a.findIndex((v, j) => v !== b[j]);
   return i >= 0 && (a[i] as number) < (b[i] as number);
 };
+/** 管を引く順を試した 1 回。`score` は前から比べて小さいほど良い */
+export interface OrderTry<L, R> {
+  list: L;
+  got: R;
+  score: number[];
+}
+/**
+ * 管を引く順を最大 4 通り試し、最良の回を返す。回ごとに `run` で引き、`score` を前から比べて小さい回を最良とする。
+ * `next` が次の順を返さない回 (直す管が無い) と、前に試した順に戻った時と、前の最良より良くならなかった回でやめる (#3603)。
+ * 良くならなかった回の後に別の順を試しても、配管の見本の全てで悪い管は減らず、狭い幅で箱を開いた図では
+ * 最後に諦める組み方のために道を探す時間の多くを使っていた。
+ * `ran` は最後に引いた順で、最良の順と違う時は、呼ぶ側が最良の順で引き直す (道の覚えは最後に引いた順の物が残るため)
+ */
+export function tryOrders<L, R>(first: L, keyOf: (list: L) => string, run: (list: L) => R, score: (got: R) => number[], next: (list: L, got: R) => L | undefined): { best: OrderTry<L, R>; ran: L } {
+  let list = first;
+  let best: OrderTry<L, R> | undefined;
+  let ran = list;
+  const tried = new Set<string>();
+  for (let round = 0; round < 4 && !tried.has(keyOf(list)); round++) {
+    tried.add(keyOf(list));
+    ran = list;
+    const got = run(list);
+    const s = score(got);
+    if (best && !lessThan(s, best.score)) break;
+    best = { list, got, score: s };
+    const after = next(list, got);
+    if (after === undefined) break;
+    list = after;
+  }
+  // 初めの回は前に試した順が無いので必ず引き、最良は必ず在る
+  return { best: best as OrderTry<L, R>, ran };
+}
 /**
  * 道を探し、仕上げた道の折れが上限を超える時は、折れを重く数えて探し直す。折れが減った時だけ探し直した道を採る。
  * 長さより折れの少なさを優先した道は遠回りになることがあるため、上限を超えた時だけ使う
@@ -863,9 +1530,9 @@ function fewerBends<T extends { points: Point[] }>(router: Router, ask: Ask, fin
   const redone = again ? finish(again) : undefined;
   return count(redone) < count(done) ? redone : done;
 }
-const segs = (points: readonly Point[]): [Point, Point][] => points.slice(1).map((b, i) => [points[i] as Point, b]);
+export const segs = (points: readonly Point[]): [Point, Point][] => points.slice(1).map((b, i) => [points[i] as Point, b]);
 const flat = (a: Point, b: Point): boolean => Math.abs(a[1] - b[1]) < 0.5;
-const lengthOf = (points: readonly Point[]): number => segs(points).reduce((s, [a, b]) => s + Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]), 0);
+export const lengthOf = (points: readonly Point[]): number => segs(points).reduce((s, [a, b]) => s + Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]), 0);
 /** 点の並びを、始まりから `d` 進んだ所から先だけにする */
 function fromAlong(points: readonly Point[], d: number): Point[] {
   const out: Point[] = [along(points, d)];
@@ -877,7 +1544,7 @@ function fromAlong(points: readonly Point[], d: number): Point[] {
   return out;
 }
 /** 点の並びの上の、始まりから `d` 進んだ所 */
-function along(points: readonly Point[], d: number): Point {
+export function along(points: readonly Point[], d: number): Point {
   let left = d;
   for (const [a, b] of segs(points)) {
     const len = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
@@ -888,6 +1555,54 @@ function along(points: readonly Point[], d: number): Point {
     left -= len;
   }
   return points[points.length - 1] ?? [0, 0];
+}
+/**
+ * 管 `points` に沿って、進む向きの長さを持たない札 (横の管では幅 0 で高さ `h`、縦の管では幅 `w` で高さ 0) を動かし、
+ * 部品 `rects` のどれにも重ならずに続けて動ける長さの最長。戻り値の札が収まらない管を広げる長さを決める時に使う (#3761)
+ */
+function freeRun(points: readonly Point[], h: number, w: number, rects: readonly Rect[]): number {
+  const total = lengthOf(points);
+  let best = 0;
+  let run = 0;
+  for (let d = 0; d <= total; d += 2) {
+    const [x, y] = along(points, d);
+    const a = along(points, Math.max(0, d - 1));
+    const b = along(points, Math.min(total, d + 1));
+    const flat = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]);
+    const probe: Rect = flat ? { x, y: y - h / 2, w: 0, h } : { x: x - w / 2, y, w, h: 0 };
+    run = rects.every((o) => apart(probe, o, 0)) ? run + 2 : 0;
+    best = Math.max(best, run);
+  }
+  return best;
+}
+// 戻りの札が動く道を、箱と人と槽と名前のどれにも重ならない終わりの部分だけにする。
+// 札は呼ばれた側の縁から動き始めず、途中でほかの箱の横を通る時も重ならない (Tracelyth #221)
+export function clearTail(points: Point[], chip: Rect, rects: readonly Rect[]): Point[] | null {
+  if (!rects.length || points.length < 2) return points;
+  const total = lengthOf(points);
+  if (!(total > 4)) return points;
+  const at = (d: number): Rect => {
+    const [x, y] = along(points, d);
+    return { x: x - chip.w / 2, y: y - chip.h / 2, w: chip.w, h: chip.h };
+  };
+  let from = 0;
+  for (let d = 0; d <= total; d += 2) if (rects.some((r) => !apart(at(d), r, PART_GAP / 2))) from = d + 2;
+  if (from <= 0) return points;
+  // 道の終わりまで重なる時は、重ならずに動ける所が無いので null を返す。描く側はその札を描かない
+  if (from > total - 4) return null;
+  return fromAlong(points, from);
+}
+// 返り値の札が線を通り終えて止まる所を、受け取る人の丸か箱から 4px 離れた手前にする (Tracelyth #198)
+function stopBefore(points: Point[], chip: Rect, rect: Rect | undefined): Point[] {
+  if (!rect) return points;
+  const total = lengthOf(points);
+  const at = (d: number): Rect => {
+    const [x, y] = along(points, total - d);
+    return { x: x - chip.w / 2, y: y - chip.h / 2, w: chip.w, h: chip.h };
+  };
+  let cut = 0;
+  while (cut < total / 2 && !apart(at(cut), rect, PART_GAP / 2)) cut += 2;
+  return cut > 0 ? fromAlong([...points].reverse(), cut).reverse() : points;
 }
 
 /**
@@ -919,31 +1634,2993 @@ function offsetPath(points: readonly Point[], d: number): Point[] {
   return out;
 }
 
+// ---- 決めた形に置き直す
+
+/** 置き直す時に、引く物を必ず持つと決まっている表。`get` は持つ物だけを引く */
+type Held<K, V> = Omit<Map<K, V>, "get"> & { get(key: K): V };
+/** 置き直す時に動かす、持ち主を持つ部品 */
+type Owned = { party: string };
+/** 持ち主とトークンを持つ部品 (槽と段ごとの槽と水位) */
+type OwnedTank = { party: string; token: string };
+/** 図の外へ空ける高さを測る時に読む、部品の縦の座標 */
+type Coords = { y: number; h: number; base: number };
+/** 交わりと長さを数える線。`kind` は値のパイプ (`value`)、呼び出し (`call`)、2人を結ぶ線 (`link`) */
+type ScoreLine = { kind: string; from: string; pts: Point[] };
+
+// トークンの箱の残高の行 (Tracelyth #171、#175) の寸法は `PIPE_ROWS` (`look/pipe.ts`) が持つ
+// 箱の中の行を持つ箱か。行を持つ箱は中身に合わせた高さで描き、固定した形の最小の高さで下を空けない
+const hasRows = (out: PipeLayout, id: string): boolean => (out.plates ?? []).some((p) => p.party === id && p.row && p.step === 0);
+// 固定した形で広げて高くした箱に、関わる箱を囲む枠 (`pills`) と列 (`columns`) を合わせる (Tracelyth #173)。
+// 合わせないと、枠が元の大きさのまま箱の上の部分だけを囲む
+const fitFrames = (out: PipeLayout, p: PipeParty): void => {
+  for (const k of ["pills", "columns"] as const) for (const x of out[k] ?? []) if (x.party === p.id) Object.assign(x, { x: p.x, y: p.y, w: p.w, h: p.h });
+};
+// 固定した形で広げた箱に、箱の中の行を合わせる (Tracelyth #175)。行の頭の印と名前は箱の左の辺へ、値と札は右の辺へ、広げた幅の半分ずつ寄せる。
+// 合わせないと、行が元の幅のまま箱の真ん中に残り、値が箱の右の辺から離れる
+const fitRows = (out: PipeLayout, id: string, extra: number): void => {
+  if (Math.abs(extra) < 1e-3) return;
+  const half = extra / 2;
+  const shift = (part: unknown, dx: number): void => {
+    if (part) moveParts(part, dx, 0, new Set());
+  };
+  for (const p of out.plates ?? []) {
+    if (p.party !== id || !p.boxed) continue;
+    for (const k of ["badge", "badges", "keyArrow", "label"] as const) shift(p[k], -half);
+    for (const k of ["text", "was", "arrow", "strike", "pill"] as const) shift(p[k], half);
+    if (p.divider) Object.assign(p.divider, { x1: round3(p.divider.x1 - half), x2: round3(p.divider.x2 + half) });
+    p.x = round3(p.x - half);
+    p.w = round3(p.w + extra);
+  }
+};
+// 網型で札入れと呼び出しの札を出す、トークンの箱の並びの横の寸法 (Tracelyth #225)。
+// `gap` は箱と札の間、`wallet` は箱の並びの左に札入れのために常に空けておく幅。呼び方で札入れの有る無しが変わっても、箱と槽の置き場所を変えない
+export const MESH_SIDE = { gap: 40, wallet: 232 } as const;
+// `cards` は箱の上に空けておく、札入れと呼び出しの札の高さ。ステップの中身で札の高さが変わっても箱を下げないよう、決まった高さで空ける。
+// `boxW` と `boxH` はトークンの箱の最小の大きさ。呼び方で箱の中の値の札が出たり出なかったりしても、箱の大きさと下端を変えない
+// `top` と `writes` は箱を下に集める形 (Tracelyth #166) だけが使う。`top` は人の列の上に空けておく、2人を結ぶ線と列の中どうしの呼び出しの高さ、
+// `writes` は列と箱の間に空けておく、箱から人の下の札への書き換えの点線が横へ通る帯の高さ
+const TOP_LOOK = {
+  gap: 132,
+  slot: 36,
+  outer: 36,
+  lane: 24,
+  port: 36,
+  portPad: 28,
+  turn: 34,
+  band: 26,
+  clear: 46,
+  boxGap: 64,
+  cards: 220,
+  boxW: 200,
+  boxH: 72,
+  link: 34,
+  linkTop: 44,
+  under: 22,
+  coin: 64,
+  top: 124,
+  writes: 44,
+} as const;
+// 置き直した座標は小数3桁に丸める。元の座標の小数の誤差で、同じ置き場所が呼び方ごとにわずかにずれないように
+const round3 = (v: number): number => Math.round(v * 1e3) / 1e3;
+
+/** 上と下の形で、人から箱へのパイプの上げ方。`gap-right` と `gap-left` は右隣と左隣との間から上げ、`row` は列の中どうしの呼び出し */
+type Way = "up" | "right" | "left" | "outer-left" | "outer-right" | "gap-right" | "gap-left" | "row";
+/** 上と下の形の、槽からトークンの箱へのパイプ */
+interface TopValue {
+  holder: string;
+  token: string;
+  box: string;
+  tank: PipeTank;
+  way: Way;
+  to?: undefined;
+}
+/** 上と下の形の、呼び出しのパイプ。`k` は呼ばれる箱の並びの番号 */
+interface TopCall {
+  from: string;
+  to: string;
+  k?: number;
+  way: Way;
+  box?: undefined;
+}
+/** 隣どうしの間を通るパイプ */
+interface Gap {
+  left: TopCall[];
+  values: TopValue[];
+  right: TopCall[];
+}
+/** 列に並べた人の横の範囲 */
+interface Span {
+  x: number;
+  w: number;
+}
+
+// パイプ図の箱を上に置く形 (Tracelyth #165) と、箱を人の列の下に集める形 (Tracelyth #166)。今の並べ方で作った部品を、
+// トークンの箱を人の列の上か下に置く置き場所へ移す。下の形は上の形を上下に返した置き方で、人の丸と槽の並びは変えない。
+// 人は `box` の行の順に左から1列に並べ、槽ごとにトークンの箱へパイプを引く。両端の人は列の外側から、間の人は右隣との間から上げる (下の形は下ろす)。
+// 置き場所は `box` と `hold` の行だけで決まるので、呼ぶ人や引数を替えても箱と槽は動かない。呼び出しに関わらない人は薄く描く
+// `shape` は `top` か `bottom`。`order` はトークンの箱の並び。省くと `box` の行の順に並べる
+function placeTop(composed: PipeLayout, diagram: DiagramModel, shape: "top" | "bottom" = "top", order?: readonly string[]): PipeLayout {
+  const out = structuredClone(composed);
+  const L = TOP_LOOK;
+  const down = shape === "bottom";
+  const parties = new Map(out.parties.map((p) => [p.id, p])) as Held<string, PipeParty>;
+  const declared = diagram.boxes.map((b) => b.id).filter((id) => parties.has(id));
+  const people = declared.filter((id) => parties.get(id).shape !== "token");
+  const boxes = order ?? declared.filter((id) => parties.get(id).shape === "token");
+  const tokenBox = new Map<string, string>() as Held<string, string>;
+  for (const [owner, token] of simulate(diagram, new Set()).tokens) if (boxes.includes(owner)) tokenBox.set(token, owner);
+  const moved = new WeakSet<object>();
+  const move = (o: unknown, dx: number, dy: number, seen = moved): void => moveParts(o, dx, dy, seen);
+  const OWNED = ["tanks", "glasses", "levels", "housings", "ties", "columns", "pills", "converters", "plates", "gauges", "events", "folds", "checks"] as const;
+  const ownedBy = (id: string): Owned[] => OWNED.flatMap((k) => ((out[k] ?? []) as Owned[]).filter((x) => x.party === id));
+  const rectOf = (r: Rect): Rect => ({ x: r.x, y: r.y, w: r.w, h: r.h });
+  const union = (rs: readonly Rect[]): Rect => {
+    const x0 = Math.min(...rs.map((r) => r.x));
+    const y0 = Math.min(...rs.map((r) => r.y));
+    return { x: x0, y: y0, w: Math.max(...rs.map((r) => r.x + r.w)) - x0, h: Math.max(...rs.map((r) => r.y + r.h)) - y0 };
+  };
+  const groupOf = (id: string): Rect => {
+    const p = parties.get(id);
+    return union([
+      rectOf(p),
+      ...(p.label ? [rectOf(p.label)] : []),
+      ...(out.housings ?? []).filter((h) => h.party === id).map(rectOf),
+      ...(out.tanks ?? []).filter((t) => t.party === id).map(rectOf),
+    ]);
+  };
+  const tanksOf = (id: string): PipeTank[] => (out.tanks ?? []).filter((t) => t.party === id).sort((a, b) => a.x - b.x);
+  const n = people.length;
+  const index = new Map(people.map((id, i) => [id, i])) as Held<string, number>;
+
+  // 呼び出しは、呼ぶ人と呼ばれる物の組ごとに1本のパイプにする
+  const pairs: { from: string; to: string }[] = [];
+  for (const step of diagram.steps)
+    for (const e of step.events) if (e.type === "call" && parties.has(e.from) && parties.has(e.to) && !pairs.some((q) => q.from === e.from && q.to === e.to)) pairs.push({ from: e.from, to: e.to });
+  const middle = (n - 1) / 2;
+  // 人から箱への呼び出しは、箱のある側の隣との間から上げる。列の真ん中の人は丸の上から真上へ上げる。
+  // 下の形は丸の下に槽が在るので、真ん中の人も右隣との間から下ろし、1人だけの列は槽のパイプと反対の左の外側から下ろす
+  const callWay = (id: string): Way => {
+    if (down) return n <= 1 ? "outer-left" : index.get(id) <= middle ? "right" : "left";
+    return n <= 1 || index.get(id) === middle ? "up" : index.get(id) < middle ? "right" : "left";
+  };
+  // 真上へ上げる呼び出しが箱ごとに重ならないよう、箱の順に横へずらす
+  const upOffset = (k: number): number => (k - (boxes.length - 1) / 2) * L.port;
+
+  // 槽ごとのパイプの上げ方。両端の人は列の外側から、ほかの人は右隣との間 (右端の人は左隣との間) から上げる
+  const values: TopValue[] = [];
+  for (const token of [...tokenBox.keys()]) {
+    const box = tokenBox.get(token);
+    const holders = people.filter((id) => tanksOf(id).some((t) => t.token === token));
+    const first = boxes.indexOf(box) === 0;
+    const last = boxes.indexOf(box) === boxes.length - 1;
+    holders.forEach((id, k) => {
+      const i = index.get(id);
+      const tank = tanksOf(id).find((t) => t.token === token) as PipeTank;
+      let way: Way;
+      if (holders.length >= 2 && k === 0 && first) way = "outer-left";
+      else if (holders.length >= 2 && k === holders.length - 1 && last) way = "outer-right";
+      else if (n === 1) way = "outer-right";
+      else way = i < n - 1 ? "gap-right" : "gap-left";
+      values.push({ holder: id, token, box, tank, way });
+    });
+  }
+  // 隣どうしの間ごとに通るパイプ。左の人から右へ出る呼び出し、槽のパイプ、右の人から左へ出る呼び出しの順に並べる
+  const gaps = Array.from({ length: Math.max(0, n - 1) }, (): Gap => ({ left: [], values: [], right: [] }));
+  for (const v of values) {
+    const i = index.get(v.holder);
+    if (v.way === "gap-right") (gaps[i] as Gap).values.push(v);
+    if (v.way === "gap-left") (gaps[i - 1] as Gap).values.push(v);
+  }
+  // 呼ぶ人を替えても置き場所を変えないよう、どの人がどの箱を呼んでもよい口と通り道を先に取っておく
+  const reserved = people.flatMap((id) => boxes.map((b, k) => ({ from: id, to: b, k, way: callWay(id) })));
+  for (const c of reserved) {
+    const i = index.get(c.from);
+    if (c.way === "right") (gaps[i] as Gap).left.push(c);
+    if (c.way === "left") (gaps[i - 1] as Gap).right.push(c);
+  }
+  const calls = pairs.map((q): TopCall => reserved.find((c) => c.from === q.from && c.to === q.to) ?? { ...q, way: "row" });
+  // 下の形では、丸から出る呼び出しが槽から出るパイプより上で横へ出るので、隣との間の外寄りを呼び出しに、人寄りを槽のパイプに渡す。
+  // 左の人の槽のパイプ、左の人の呼び出し、右の人の呼び出し、右の人の槽のパイプの順に並べると、横へ出る線と下りる線が交わらない
+  const slotsOf = (g: Gap): (TopCall | TopValue)[] => {
+    if (!down) return [...g.left, ...g.values, ...g.right];
+    const mine = g.values.filter((v) => v.way === "gap-right");
+    return [...mine, ...g.left, ...g.right, ...g.values.filter((v) => v.way !== "gap-right")];
+  };
+  const gapW = gaps.map((g) => Math.max(L.gap, (slotsOf(g).length + 1) * L.slot));
+  // 槽の値を持つコントラクトの両隣は、箱と箱の間を、処理を借りる呼び出しの線の札と戻りの札が離れて並ぶだけ空ける (Tracelyth #207)。
+  // 呼び方を替えても箱を同じ所に置くよう、呼び出しではなく槽を持つかで決める
+  const gauged = new Set((out.tanks ?? []).filter((t) => t.gauge).map((t) => t.party));
+  const roomy = textWidth("delegatecall()", PIPE_TYPE.chip) + 16 + 136;
+  gaps.forEach((_, i) => {
+    const a = people[i] as string;
+    const b = people[i + 1];
+    if (b === undefined || (!gauged.has(a) && !gauged.has(b))) return;
+    const ga = groupOf(a);
+    const gb = groupOf(b);
+    const pa = parties.get(a);
+    const pb = parties.get(b);
+    // 槽を持つ側は、箱と槽を囲む枠 (列の端から12外) の端から測る。槽が箱より横に広い時は枠が箱の横へはみ出すため
+    const fromA = gauged.has(a) ? -12 : ga.x + ga.w - (pa.x + pa.w);
+    const toB = gauged.has(b) ? -12 : pb.x - gb.x;
+    const between = (gapW[i] as number) + fromA + toB;
+    if (between < roomy) (gapW[i] as number) += roomy - between;
+  });
+  const outerLeft = values.filter((v) => v.way === "outer-left");
+  const outerRight = values.filter((v) => v.way === "outer-right");
+  const outerCalls = reserved.filter((c) => c.way === "outer-left");
+
+  // 人を左から並べる (縦の位置は後で決める)
+  const delta = new Map<string, [number, number]>();
+  const shiftOf = (id: string): [number, number] => delta.get(id) ?? [0, 0];
+  let cursor = P.margin + L.lane + (outerLeft.length + outerCalls.length) * L.outer + L.lane;
+  const spans: Span[] = [];
+  people.forEach((id, i) => {
+    const g = groupOf(id);
+    delta.set(id, [cursor - g.x, 0]);
+    spans.push({ x: cursor, w: g.w });
+    cursor += g.w + (gapW[i] ?? 0);
+  });
+  const centerOf = (id: string): number => {
+    const p = parties.get(id);
+    return p.x + shiftOf(id)[0] + p.w / 2;
+  };
+  const rowCenter = n === 0 ? P.margin + 200 : (centerOf(people[0] as string) + centerOf(people[n - 1] as string)) / 2;
+
+  // 箱の幅は、下から入るパイプの口が並ぶだけ広げる
+  const entering = (box: string): number => values.filter((v) => v.box === box && !v.way.startsWith("outer")).length + reserved.filter((c) => c.to === box).length;
+  const widths = boxes.map((id) => Math.max(parties.get(id).w, (entering(id) - 1) * L.port + L.portPad * 2, L.boxW));
+  const heights = boxes.map((id) => (hasRows(out, id) ? parties.get(id).h : Math.max(parties.get(id).h, L.boxH)));
+  const total = widths.reduce((s, w) => s + w, 0) + Math.max(0, boxes.length - 1) * L.boxGap;
+  const boxX = new Map<string, number>() as Held<string, number>;
+  let bx = rowCenter - total / 2;
+  boxes.forEach((id, k) => {
+    boxX.set(id, bx);
+    bx += (widths[k] as number) + L.boxGap;
+  });
+
+  // 隣との間のパイプの横の位置
+  const riserX = new Map<TopCall | TopValue, number>() as Held<TopCall | TopValue, number>;
+  gaps.forEach((g, i) => {
+    const x0 = (spans[i] as Span).x + (spans[i] as Span).w;
+    slotsOf(g).forEach((item, j, all) => riserX.set(item, x0 + ((j + 1) * (gapW[i] as number)) / (all.length + 1)));
+  });
+  const leftEdge = spans[0]?.x ?? P.margin;
+  const rightEdge = n > 0 ? (spans[n - 1] as Span).x + (spans[n - 1] as Span).w : P.margin;
+  outerLeft.forEach((v, j) => riserX.set(v, leftEdge - L.lane - j * L.outer));
+  outerRight.forEach((v, j) => riserX.set(v, rightEdge + L.lane + j * L.outer));
+  // 外側から下ろす呼び出しは、槽のパイプより外を通す。丸から出る線が槽から出る線の上で横へ出るため
+  outerCalls.forEach((c, j) => riserX.set(c, leftEdge - L.lane - (outerLeft.length + j) * L.outer));
+  for (const c of reserved) if (c.way === "up") riserX.set(c, centerOf(c.from) + upOffset(c.k));
+
+  // 箱の下の口。パイプを横の順に並べ、口どうしを離す
+  const portX = new Map<TopCall | TopValue, number>();
+  const turnOf = new Map<TopCall | TopValue, number>();
+  let levels = 0;
+  boxes.forEach((id, k) => {
+    const lo = boxX.get(id) + L.portPad;
+    const hi = boxX.get(id) + (widths[k] as number) - L.portPad;
+    const list = [...values.filter((v) => v.box === id && !v.way.startsWith("outer")), ...reserved.filter((c) => c.to === id)].sort((a, b) => riserX.get(a) - riserX.get(b));
+    const ps = list.map((item) => Math.min(hi, Math.max(lo, riserX.get(item))));
+    for (let j = 1; j < ps.length; j++) ps[j] = Math.max(ps[j] as number, (ps[j - 1] as number) + L.port);
+    for (let j = ps.length - 2; j >= 0; j--)
+      if ((ps[j + 1] as number) > hi || (ps[j] as number) > (ps[j + 1] as number) - L.port) ps[j] = Math.min(ps[j] as number, Math.min(ps[j + 1] as number, hi) - L.port);
+    if (ps.length > 0 && (ps[ps.length - 1] as number) > hi) ps[ps.length - 1] = hi;
+    // 口は、ほかの箱へ向かうパイプが上げる所から離す。近いと、口へ曲がる線とその上げる線が並んで重なって走った (#3761)
+    const mine = new Set<TopCall | TopValue>(list);
+    const foreign = [...riserX.entries()].filter(([item, x]) => !mine.has(item) && x > lo - L.port && x < hi + L.port).map(([, x]) => x);
+    const clearOf = (x: number): boolean => foreign.every((r) => Math.abs(r - x) >= L.port / 2);
+    for (let j = 0; j < ps.length; j++) {
+      if (clearOf(ps[j] as number)) continue;
+      const least = j > 0 ? (ps[j - 1] as number) + L.port : lo;
+      const most = j < ps.length - 1 ? (ps[j + 1] as number) - L.port : hi;
+      for (let d = 2; d <= L.port * 2; d += 2) {
+        const x = [(ps[j] as number) + d, (ps[j] as number) - d].find((c) => c >= least && c <= most && clearOf(c));
+        if (x === undefined) continue;
+        ps[j] = x;
+        break;
+      }
+    }
+    list.forEach((item, j) => portX.set(item, ps[j] as number));
+    // 口へ横に寄るパイプは、口から遠いパイプほど箱の近くで曲げて、ほかのパイプを越えない
+    const lefts = list.filter((item) => riserX.get(item) < (portX.get(item) as number) - 0.5);
+    const rights = list.filter((item) => riserX.get(item) > (portX.get(item) as number) + 0.5).reverse();
+    lefts.forEach((item, j) => turnOf.set(item, j));
+    rights.forEach((item, j) => turnOf.set(item, j));
+    levels = Math.max(levels, lefts.length, rights.length);
+  });
+  // 曲げる帯の段は、箱ごとでなく図の全てのパイプで分ける。箱ごとに分けると、違う箱へ曲がるパイプが同じ段を重なって走った (#3761)。
+  // 箱ごとに決めた段の順に、横に走る所が重ならない最も箱に近い段へ置く。同じ箱へ曲がるパイプは横に走る所が重なるので、箱ごとの順は崩れない
+  {
+    const spanOfTurn = (item: TopCall | TopValue): [number, number] => {
+      const a = riserX.get(item);
+      const b = portX.get(item) as number;
+      return [Math.min(a, b), Math.max(a, b)];
+    };
+    const lengthOfTurn = (item: TopCall | TopValue): number => spanOfTurn(item)[1] - spanOfTurn(item)[0];
+    const turning = [...turnOf.keys()].sort((a, b) => (turnOf.get(a) as number) - (turnOf.get(b) as number) || lengthOfTurn(a) - lengthOfTurn(b));
+    const apartBy = PIPE_LOOK.call.case;
+    const placed = new Map<TopCall | TopValue, number>();
+    const free = (item: TopCall | TopValue, k: number): boolean => {
+      const [lo, hi] = spanOfTurn(item);
+      return [...placed].every(([o, j]) => o === item || j !== k || !(spanOfTurn(o)[0] < hi + apartBy && lo < spanOfTurn(o)[1] + apartBy));
+    };
+    const put = (item: TopCall | TopValue, from: number): void => {
+      let k = from;
+      while (!free(item, k)) k++;
+      placed.set(item, k);
+    };
+    // 口へ曲がる線の下りる所と、ほかのパイプの上げる所が近い時は、口へ曲がる方を箱に近い段に置く。
+    // 逆だと、上げる線が曲がる段まで来る間、口へ下りる線と並んで重なって走った (#3761)。
+    // 互いに近い2本と、輪になる決まりは守れないので数えず、決まりの順に段を置く。
+    const close = (a: TopCall | TopValue, b: TopCall | TopValue): boolean => a !== b && Math.abs((portX.get(a) as number) - riserX.get(b)) < L.port / 2;
+    const below = new Map(turning.map((b) => [b, turning.filter((a) => close(a, b) && !close(b, a))]));
+    const done = new Set<TopCall | TopValue>();
+    const visiting = new Set<TopCall | TopValue>();
+    const order: (TopCall | TopValue)[] = [];
+    const visit = (item: TopCall | TopValue): void => {
+      if (done.has(item) || visiting.has(item)) return;
+      visiting.add(item);
+      for (const a of below.get(item) ?? []) visit(a);
+      visiting.delete(item);
+      done.add(item);
+      order.push(item);
+    };
+    // 輪は、描かない取っておいただけの呼び出しから辿り始め、守れない決まりを描かない呼び出しの側に寄せる
+    const shown = new Set<TopCall | TopValue>([...values, ...calls]);
+    for (const item of [...turning.filter((x) => !shown.has(x)), ...turning.filter((x) => shown.has(x))]) visit(item);
+    for (const item of order) put(item, Math.max(0, ...(below.get(item) ?? []).filter((a) => placed.has(a)).map((a) => (placed.get(a) as number) + 1)));
+    for (const [item, k] of placed) turnOf.set(item, k);
+    levels = Math.max(0, ...placed.values()) + (placed.size > 0 ? 1 : 0);
+  }
+
+  // 縦の位置。上の形は箱、曲げる帯、人の列の順に上から置き、箱は下端を揃え、値の札が多い箱は上へ伸ばす。
+  // 下の形は人の列、書き換えの点線が横へ通る帯、曲げる帯、箱の順に上から置き、箱は上端を揃えて下へ伸ばす。
+  // 下の形の2人を結ぶ線と列の中どうしの呼び出しは、上の形で箱の無い側を通すのに倣って列の上を通し、列の上に決まった高さ (`top`) を空ける。
+  // 線の有る無しは呼び方で変わるので、線の分だけ箱や列を動かさない
+  // 列で隣り合う2人の呼び出しは、2人の間をほかのパイプが通らなければ、向かい合う横どうしを曲がり無しの横線でつなぐ (Tracelyth #199)。
+  // 横線でつなぐ呼び出しは列の上の帯を使わないので、帯の高さに数えない。2人が互いに呼ぶ時は、2本を上下に離す
+  const drawnCalls = new Set(calls);
+  const sideBySide = new Set(
+    calls.filter((c) => {
+      if (c.way !== "row") return false;
+      const i = index.get(c.from);
+      const j = index.get(c.to);
+      if (i === undefined || j === undefined || Math.abs(i - j) !== 1) return false;
+      const g = gaps[Math.min(i, j)] as Gap;
+      // 上の形では、2人の間を通る値のパイプは列の上の箱へ上がるので、列の上を回る線も同じパイプを横切る。
+      // 横切る数が変わらないので、間にパイプが在っても横線でつなぐ (Tracelyth #221)
+      return (down ? g.values.length === 0 : true) && [...g.left, ...g.right].every((x) => !drawnCalls.has(x));
+    }),
+  );
+  const sideShift = new Map<TopCall, number>();
+  for (const c of sideBySide) {
+    const back = [...sideBySide].find((x) => x.from === c.to && x.to === c.from);
+    if (back) sideShift.set(c, index.get(c.from) < index.get(c.to) ? -L.under / 2 : L.under / 2);
+  }
+  const laneCalls = calls.filter((c) => c.way === "row" && !sideBySide.has(c));
+  const rowCalls = laneCalls.length;
+  const fromBox = laneCalls.filter((c) => parties.get(c.from)?.shape === "token" && parties.get(c.to)?.shape !== "token");
+  // 入れ物の下を回る槽のパイプ (#3761)。槽の横の口から出て隣の槽か札との間を下り、入れ物の下で横へ走ってから上げる所へ向かう。
+  // 槽の下から出ると残高の字の上を通り、どのパイプも入れ物の下の同じ高さを走ると重なっていたので、下りる所を隣との間に置き、
+  // 横へ走る段をパイプごとに分ける。短いパイプほど入れ物に近い段を使い、長いパイプがその下を回るので、下りる線と上げる線は横へ走る線を越えにくい
+  const UNDER_STEP = L.lane;
+  /** 槽のパイプが出る横の口の側。人を横へ動かした後、縦に動かす前の位置で決める */
+  const sides = new Map(
+    values.map((v): [TopValue, "left" | "right"] => [
+      v,
+      v.way === "outer-left" ? "left" : v.way === "outer-right" ? "right" : riserX.get(v) > v.tank.x + shiftOf(v.holder)[0] + v.tank.w / 2 ? "right" : "left",
+    ]),
+  );
+  const valueSide = (v: TopValue): "left" | "right" => sides.get(v) ?? "right";
+  /** 入れ物の下を回るパイプが下りる横の位置。槽の横に槽も札も無いパイプは横の口から真っすぐ出るので持たない */
+  const dropX = new Map<TopValue, number>();
+  const sharing = new Map<string, TopValue[]>();
+  for (const v of values) {
+    const t = v.tank;
+    const side = valueSide(v);
+    const cx = (r: Rect): number => r.x + r.w / 2;
+    const others = [...tanksOf(v.holder), ...(out.plates ?? []).filter((q) => q.party === v.holder)].filter((o) => o !== t);
+    const near = others.filter((o) => (side === "left" ? cx(o) < cx(t) : cx(o) > cx(t)));
+    // 列の外側から上げるパイプは、持ち主より外に人か箱が並ぶ時、横の口から真っすぐ出るとその入れ物と札の中を通る。
+    // 持ち主の入れ物のすぐ外を下り、入れ物の下を回って外側へ出る
+    const i = index.get(v.holder);
+    const beyond = v.way === "outer-right" ? i < n - 1 : v.way === "outer-left" ? i > 0 : false;
+    if (near.length === 0 && !beyond) continue;
+    const g = groupOf(v.holder);
+    const edge = near.length > 0 ? (side === "left" ? Math.max(...near.map((o) => o.x + o.w)) : Math.min(...near.map((o) => o.x))) : undefined;
+    const at =
+      (edge !== undefined ? ((side === "left" ? t.x : t.x + t.w) + edge) / 2 : side === "left" ? g.x - L.lane / 2 : g.x + g.w + L.lane / 2) + shiftOf(v.holder)[0];
+    dropX.set(v, at);
+    const key = `${v.holder}\0${Math.round(at)}`;
+    sharing.set(key, [...(sharing.get(key) ?? []), v]);
+  }
+  // 同じ間を2本が下りる時は、左の槽から出るパイプを左に、右の槽から出るパイプを右に置き、2本を交えない
+  for (const list of sharing.values()) {
+    if (list.length < 2) continue;
+    list.sort((a, b) => a.tank.x - b.tank.x);
+    list.forEach((v, j) => dropX.set(v, (dropX.get(v) as number) + (j - (list.length - 1) / 2) * UNDER_STEP));
+  }
+  const underLevel = new Map<TopValue, number>();
+  const spanOf = (v: TopValue): [number, number] => {
+    const a = dropX.get(v) as number;
+    const b = riserX.get(v);
+    return [Math.min(a, b), Math.max(a, b)];
+  };
+  const taken: [number, number][][] = [];
+  for (const v of [...dropX.keys()].sort((a, b) => spanOf(a)[1] - spanOf(a)[0] - (spanOf(b)[1] - spanOf(b)[0]))) {
+    const [lo, hi] = spanOf(v);
+    let k = 0;
+    while ((taken[k] ?? []).some(([a, b]) => a < hi + UNDER_STEP && lo < b + UNDER_STEP)) k++;
+    (taken[k] ??= []).push([lo, hi]);
+    underLevel.set(v, k);
+  }
+  /** 入れ物の下で、いちばん入れ物に近い段より下に足す高さ */
+  const underExtra = Math.max(0, taken.length - 1) * UNDER_STEP;
+  let boxTop: number, boxBottom: number, bandTop: number, rowTop: number, laneBelow!: number;
+  if (!down) {
+    boxTop = P.margin + L.cards;
+    boxBottom = boxTop + L.boxH;
+    bandTop = boxBottom + L.band;
+    rowTop = bandTop + levels * L.turn + L.clear + rowCalls * L.under;
+  } else {
+    rowTop = P.margin + L.top;
+    const reach = Math.max(
+      0,
+      ...people.map((id) => {
+        const g = groupOf(id);
+        return g.y + g.h - parties.get(id).y;
+      }),
+    );
+    laneBelow = rowTop + reach + L.under + underExtra;
+    boxTop = laneBelow + L.writes + L.clear / 2 + levels * L.turn + L.band;
+    boxBottom = boxTop + L.boxH;
+    bandTop = boxTop - L.band;
+  }
+  for (const id of people) delta.set(id, [shiftOf(id)[0], rowTop - parties.get(id).y]);
+  boxes.forEach((id, k) => {
+    const p = parties.get(id);
+    delta.set(id, [boxX.get(id) - p.x + ((widths[k] as number) - p.w) / 2, (down ? boxTop : boxBottom - (heights[k] as number)) - p.y]);
+  });
+
+  // 人と箱と、それが持つ部品を動かす
+  for (const id of [...people, ...boxes]) {
+    const [dx, dy] = shiftOf(id);
+    move(parties.get(id), dx, dy);
+    for (const part of ownedBy(id)) move(part, dx, dy);
+  }
+  boxes.forEach((id, k) => {
+    const p = parties.get(id);
+    const extra = (widths[k] as number) - p.w;
+    p.x -= extra / 2;
+    p.w = widths[k] as number;
+    p.h = heights[k] as number;
+    if (p.label) p.label.x = p.x + p.w / 2 - p.label.w / 2;
+    if (p.sub) p.sub.x = p.x + p.w / 2 - p.sub.w / 2;
+    fitFrames(out, p);
+    fitRows(out, id, extra);
+  });
+  // 確かめの計器は、確かめた箱の上の真ん中に載せ、軸を箱の上端へ下ろす。札入れと呼び出しの札は計器の左右に出す。
+  // 下の形は、箱の下の真ん中に吊るし、軸を箱の下端から計器の上端へ下ろす
+  for (const g of out.gauges ?? []) {
+    const p = parties.get(g.party);
+    if (!p || !boxes.includes(g.party)) continue;
+    const cx = round3(p.x + p.w / 2 - (P.gauge.lampGap + P.gauge.lamp * 2) / 2);
+    const cy = round3(down ? p.y + p.h + P.gauge.stemGap + g.r : p.y - P.gauge.stemGap - g.r);
+    const stem = down ? { y1: round3(p.y + p.h), y2: round3(cy - g.r) } : { y1: cy + g.r, y2: p.y };
+    Object.assign(g, { cx, cy, x: cx - g.r, y: cy - g.r, lamp: { ...g.lamp, x: cx + g.r + P.gauge.lampGap, y: cy - g.r + 4 }, stem });
+  }
+  const boxOfToken = (token: string): string | undefined => tokenBox.get(token);
+  for (const c of out.chips ?? []) {
+    if (c.kind === "return") continue;
+    const owner = c.party !== undefined && delta.has(c.party) ? c.party : c.token !== undefined ? boxOfToken(c.token) : undefined;
+    const [dx, dy] = owner ? shiftOf(owner) : shiftOf(boxes[0] as string);
+    move(c, dx, dy);
+  }
+  // 自分の札への書き換えと、箱の中の札への書き換えは、札を持つ物と一緒に動かす。人の下の札への書き換えは、パイプを引き直した後に引く
+  for (const w of out.writes ?? []) {
+    if (w.from !== w.to && !boxes.includes(w.to)) continue;
+    const [dx, dy] = shiftOf(w.to);
+    move(w, dx, dy);
+  }
+
+  // パイプを引き直す
+  const PORT_Y = P.tank.ports[0];
+  const box = (id: string): PipeParty => parties.get(id);
+  // 横から入るパイプの高さは、箱の最小の高さの真ん中に揃え、箱が上へ伸びても動かさない
+  const mid: (id?: string) => number = () => boxBottom - L.boxH / 2;
+  // パイプが箱に入る口の高さ。上の形は箱の下端、下の形は箱の上端
+  const bottom: (id?: string) => number = () => (down ? boxTop : boxBottom);
+  const housingOf = (id: string): PipeHousing | undefined => (out.housings ?? []).find((h) => h.party === id);
+  const simplify = simplifyPath;
+  const turnY = (item: TopCall | TopValue): number => bandTop + (down ? -1 : 1) * (turnOf.get(item) ?? 0) * L.turn;
+  // 横の位置 x から箱の下の口まで上げる
+  const rise = (item: TopCall | TopValue, x: number): Point[] => {
+    const px = portX.get(item);
+    if (px === undefined || Math.abs(px - x) < 0.5) return [[px ?? x, bottom(item.box ?? item.to)]];
+    return [
+      [x, turnY(item)],
+      [px, turnY(item)],
+      [px, bottom(item.box ?? item.to)],
+    ];
+  };
+  // 槽の横の口。その側に槽か札が並ぶ時は、隣との間を下りて入れ物の下を回る。下りる所と横へ走る段は並べる前に決めた (#3761)
+  const underTop =
+    Math.max(
+      ...people.map((id) => {
+        const h = housingOf(id);
+        const g = groupOf(id);
+        return h ? h.y + h.h : g.y + g.h;
+      }),
+    ) + L.under;
+  const exitOf = (v: TopValue, side: "left" | "right"): Point[] => {
+    const t = v.tank;
+    const port: Point = [side === "left" ? t.x : t.x + t.w, t.y + PORT_Y];
+    const x = dropX.get(v);
+    if (x === undefined) return [port];
+    const y = underTop + (underLevel.get(v) ?? 0) * UNDER_STEP;
+    return [port, [x, port[1]], [x, y]];
+  };
+  const valueRoute = (v: TopValue): Point[] => {
+    const x = riserX.get(v);
+    if (v.way === "outer-left") {
+      const start = exitOf(v, "left");
+      const y0 = (start[start.length - 1] as Point)[1];
+      return simplify([...start, [x, y0], [x, mid(v.box)], [box(v.box).x, mid(v.box)]]);
+    }
+    if (v.way === "outer-right") {
+      const start = exitOf(v, "right");
+      const y0 = (start[start.length - 1] as Point)[1];
+      return simplify([...start, [x, y0], [x, mid(v.box)], [box(v.box).x + box(v.box).w, mid(v.box)]]);
+    }
+    const start = exitOf(v, valueSide(v));
+    const y0 = (start[start.length - 1] as Point)[1];
+    return simplify([...start, [x, y0], ...rise(v, x)]);
+  };
+  const routeOf = new Map(values.map((v) => [v, valueRoute(v)]));
+  const sideOf = (v: TopValue, pt: Point): PipePort["side"] => (Math.abs(pt[1] - bottom(v.box)) < 0.5 ? (down ? "top" : "bottom") : pt[0] <= box(v.box).x + 0.5 ? "left" : "right");
+  out.valuePipes = values.map((v, k): PipeValuePipe => {
+    const pts = routeOf.get(v) as Point[];
+    const a = pts[0] as Point;
+    const b = pts[pts.length - 1] as Point;
+    return {
+      token: v.token,
+      from: v.holder,
+      to: v.box,
+      holder: v.holder,
+      points: pts,
+      ports: [
+        { party: v.holder, token: v.token, side: a[0] <= v.tank.x + 0.5 ? "left" : a[0] >= v.tank.x + v.tank.w - 0.5 ? "right" : "bottom", x: a[0], y: a[1] },
+        { party: v.box, token: v.token, side: sideOf(v, b), x: b[0], y: b[1] },
+      ],
+      tone: v.tank.tone ?? 0,
+      group: `v${k}`,
+    };
+  });
+  out.stubs = [];
+  out.crossings = [];
+  out.buses = [];
+  out.pipes = [];
+
+  // 移動は、送る人の槽からトークンの箱を通って受ける人の槽へ流す
+  const routeFor = (holder: string, token: string): Point[] | undefined => {
+    const v = values.find((x) => x.holder === holder && x.token === token);
+    return v ? routeOf.get(v) : undefined;
+  };
+  for (const f of out.flows ?? []) {
+    const a = routeFor(f.from, f.token);
+    const b = routeFor(f.to, f.token);
+    const id = boxOfToken(f.token);
+    if (!a || !b || !id) continue;
+    const pa = a[a.length - 1] as Point;
+    const pb = b[b.length - 1] as Point;
+    const m0 = mid(id);
+    f.points = simplify([...a, [pa[0], m0], [pb[0], m0], ...[...b].reverse()]);
+    f.arrow = flowArrow(f.points);
+  }
+  // ETH は箱を持たないので、値が動いた2人の槽を、入れ物の下を通るパイプで結ぶ (Tracelyth #168)。2人を結ぶ線はそのパイプより下を通す
+  const ethTank = (id: string): PipeTank | undefined => (out.tanks ?? []).find((t) => t.party === id && t.token === ETH);
+  const eth = ethPairs(out.flows, index).filter((q) => ethTank(q.from) && ethTank(q.to));
+  let ethLow = 0;
+  const ethChips: PipeChip[] = [];
+  if (eth.length > 0) {
+    const floor =
+      Math.max(
+        ...people.map((id) => {
+          const h = housingOf(id);
+          const g = groupOf(id);
+          return h ? h.y + h.h : g.y + g.h;
+        }),
+      ) +
+      L.under +
+      underExtra +
+      ROW_LOOK.lane;
+    const dim = fadedPeople(diagram, parties, people);
+    const unders = underRoutes(
+      eth.map((q) => ({ ...q, a: ethTank(q.l) as PipeTank, b: ethTank(q.r) as PipeTank })),
+      floor,
+    );
+    for (const [q, pts] of unders) {
+      out.valuePipes.push(pairPipe(ETH, q.from, q.to, q.from === q.l ? pts : [...pts].reverse(), ethTank as (id: string) => PipeTank, dim, out.valuePipes.length));
+      ethLow = Math.max(ethLow, ...pts.map((p) => p[1]));
+    }
+    clearBottomText(out.levels ?? [], out.tanks ?? [], [...unders.values()]);
+    for (const f of out.flows ?? []) {
+      const pp = out.valuePipes.find((v) => v.token === ETH && ((v.from === f.from && v.to === f.to) || (v.from === f.to && v.to === f.from)));
+      if (f.token !== ETH || !pp) continue;
+      f.points = (pp.from === f.from ? pp.points : [...pp.points].reverse()).map((p): Point => [...p]);
+      f.arrow = flowArrow(f.points);
+    }
+    for (const c of out.chips ?? []) if (c.kind === "amount" && c.token === ETH) ethChips.push(...chipUnderFlow(c, out.flows ?? []));
+  }
+
+  // 呼び出しのパイプ
+  const roundOf = (id: string): PipeParty | undefined => parties.get(id);
+  const callRoute = (c: TopCall): Point[] | undefined => {
+    const from = roundOf(c.from);
+    const to = roundOf(c.to);
+    if (!from || !to) return undefined;
+    const cy = from.y + from.h / 2;
+    if (c.way === "up") return simplify([[riserX.get(c), from.y], ...rise(c, riserX.get(c))]);
+    if (c.way === "right" || c.way === "left" || c.way === "outer-left") {
+      const x = riserX.get(c);
+      const start: Point = [c.way === "right" ? from.x + from.w : from.x, cy];
+      return simplify([start, [x, cy], ...rise(c, x)]);
+    }
+    if (sideBySide.has(c)) {
+      const right = to.x > from.x;
+      const y = (Math.max(from.y, to.y) + Math.min(from.y + from.h, to.y + to.h)) / 2 + (sideShift.get(c) ?? 0);
+      return [
+        [right ? from.x + from.w : from.x, y],
+        [right ? to.x : to.x + to.w, y],
+      ];
+    }
+    // 列の中どうしの呼び出しは、列のすぐ上を通って上から入る。箱から列への呼び出しは、箱の下から下りる
+    const k = laneCalls.indexOf(c);
+    const laneY = rowTop - L.under * (k + 1);
+    const fx = from.x + from.w / 2;
+    const tx = to.x + to.w / 2;
+    const fy = from.shape === "token" ? from.y + from.h : from.y;
+    if (from.shape === "token" && to.shape === "token") {
+      const right = tx > fx;
+      return [
+        [right ? from.x + from.w : from.x, from.y + from.h / 2],
+        [right ? to.x : to.x + to.w, to.y + to.h / 2],
+      ];
+    }
+    // 下の形で箱から列の人を呼ぶ時は、箱の上から書き換えの帯の下を横へ通り、呼ばれる人の組の右の横を上がって丸の横から入る
+    if (down && from.shape === "token") {
+      const y = laneBelow + L.writes - 4 - (fromBox.indexOf(c) % 4) * 8;
+      const g = groupOf(c.to);
+      const gx = g.x + g.w + 10;
+      const ty = to.y + to.h / 2;
+      return simplify([
+        [fx, from.y],
+        [fx, y],
+        [gx, y],
+        [gx, ty],
+        [to.x + to.w, ty],
+      ]);
+    }
+    return simplify([
+      [fx, fy],
+      [fx, laneY],
+      [tx, laneY],
+      [tx, to.shape === "token" ? to.y + to.h : to.y],
+    ]);
+  };
+  const callPts = new Map(calls.map((c) => [`${c.from}>${c.to}`, callRoute(c)]));
+  for (const c of out.calls ?? []) {
+    const pts = callPts.get(`${c.from}>${c.to}`);
+    if (!pts) continue;
+    c.points = pts.map((p): Point => [...p]);
+    c.lit = pts.map((p): Point => [...p]);
+    c.y = (pts[0] as Point)[1];
+  }
+  for (const l of out.lanes ?? []) {
+    const pts = callPts.get(`${l.from}>${l.to}`);
+    if (pts) l.points = pts.map((p): Point => [...p]);
+  }
+  for (const m of out.mains ?? []) {
+    m.points = [];
+    for (const b of m.branches ?? []) {
+      const pts = callPts.get(`${m.from}>${b.to}`);
+      if (!pts) continue;
+      b.points = pts.map((p): Point => [...p]);
+      const [p0, p1] = pts as [Point, Point?];
+      const flat = p1 && Math.abs(p1[1] - p0[1]) < 0.5 && Math.abs(p1[0] - p0[0]) >= P.call.valveAt + P.valve.r * 2;
+      const dir = p1 ? Math.sign((flat ? p1[0] - p0[0] : p1[1] - p0[1]) || -1) : -1;
+      b.valve = flat ? { x: p0[0] + dir * P.call.valveAt, y: p0[1], vertical: false, under: false } : { x: p0[0], y: p0[1] + dir * P.call.valveAt, vertical: true, under: false };
+    }
+    m.y = m.branches?.[0]?.points?.[0]?.[1] ?? m.y;
+  }
+  for (const c of out.chips ?? []) {
+    if (c.kind !== "return" || !c.path) continue;
+    const call = (out.calls ?? []).find((x) => x.close?.step === c.step && x.close?.event === c.event) ?? (out.calls ?? []).find((x) => x.depth === 0);
+    if (!call) continue;
+    const back = [...call.points].reverse().map((p): Point => [...p]);
+    const [ox, oy] = c.path[0] as Point;
+    c.path = back;
+    move(c, (back[0] as Point)[0] - ox, (back[0] as Point)[1] - oy, new WeakSet([c.path]));
+    c.path = stopBefore(
+      back,
+      c,
+      (out.parties ?? []).find((p) => p.id === call.from),
+    );
+    {
+      const solids = [...(out.parties ?? []), ...(out.parties ?? []).flatMap((p) => (p.label ? [p.label] : [])), ...(out.tanks ?? [])].filter((r) => r && [r.x, r.y, r.w, r.h].every((v) => Number.isFinite(v)));
+      const [sx0, sy0] = c.path[0] as Point;
+      const kept = clearTail(c.path, c, solids);
+      if (kept && kept !== c.path) {
+        c.path = kept;
+        move(c, (kept[0] as Point)[0] - sx0, (kept[0] as Point)[1] - sy0, new WeakSet([c.path]));
+      }
+    }
+  }
+
+  // 書き換えの点線は、書いた物から人の下の札まで引く。列の上の空きを横へ通り、札を持つ人の丸と名前の横から札へ下りる。
+  // 箱からは箱の下の、ほかのパイプから離れた所から下り、列の中のコントラクトからは丸の上の真ん中の横から上がる
+  const verticals = [...out.valuePipes, ...(out.calls ?? [])].flatMap((l) =>
+    (l.points ?? [])
+      .slice(1)
+      .map((q, i): [Point, Point] => [l.points[i] as Point, q])
+      .filter(([p, q]) => Math.abs(p[0] - q[0]) < 0.5)
+      .map(([p, q]) => ({ x: p[0], y1: Math.min(p[1], q[1]), y2: Math.max(p[1], q[1]) })),
+  );
+  const laneTop = rowTop - rowCalls * L.under - L.clear;
+  const drawn: PipeWrite[] = [];
+  for (const w of out.writes ?? []) {
+    if (w.from === w.to || boxes.includes(w.to)) continue;
+    const plate = w.gauge ? (out.tanks ?? []).find((t) => t.party === w.to && t.token === w.name) : (out.plates ?? []).find((p) => p.party === w.to && p.name === w.name);
+    const writer = parties.get(w.from);
+    const holder = parties.get(w.to);
+    if (!plate || !writer || !holder) {
+      w.points = [];
+      continue;
+    }
+    const same = drawn.filter((d) => d.step === w.step);
+    const px = plate.x + plate.w / 2;
+    // 下の形で箱から書き換える時は、箱の上から列の下の帯へ上がり、横へ通って札の下から入る
+    if (down && writer.shape === "token") {
+      const yb = laneBelow + 12 + (same.length % 4) * 8;
+      const y1 = writer.y;
+      const near = verticals.filter((v) => v.y2 > yb + 0.5 && v.y1 < y1 - 0.5);
+      const room = (x: number): number => Math.min(Infinity, ...near.map((v) => Math.abs(v.x - x)));
+      const spots: number[] = [];
+      for (let x = writer.x + 14; x <= writer.x + writer.w - 14; x += 2) spots.push(round3(x));
+      const free = spots.filter((x) => room(x) >= 14);
+      const x0 = free.length > 0 ? free.reduce((a, b) => (Math.abs(b - px) < Math.abs(a - px) ? b : a)) : spots.reduce((a, b) => (room(b) > room(a) ? b : a));
+      w.points = simplify([
+        [x0, y1],
+        [x0, yb],
+        [px, yb],
+        [px, plate.y + plate.h],
+      ]);
+      verticals.push({ x: x0, y1: yb, y2: y1 }, { x: px, y1: plate.y + plate.h, y2: yb });
+      drawn.push(w);
+      continue;
+    }
+    const y = laneTop + 12 + (same.length % 4) * 8;
+    const guard = union([rectOf(holder), ...(holder.label ? [rectOf(holder.label)] : [])]);
+    const xd = px > guard.x - 6 && px < guard.x + guard.w + 6 ? (px >= guard.x + guard.w / 2 ? guard.x + guard.w + 8 : guard.x - 8) : px;
+    const h = housingOf(w.to);
+    const shelf = h ? (h.y + plate.y) / 2 : plate.y - 10;
+    const tail: Point[] =
+      xd >= plate.x + 6 && xd <= plate.x + plate.w - 6
+        ? [[xd, plate.y]]
+        : [
+            [xd, shelf],
+            [px, shelf],
+            [px, plate.y],
+          ];
+    let start: Point[];
+    if (writer.shape === "token") {
+      const y1 = writer.y + writer.h;
+      const near = verticals.filter((v) => v.y2 > y1 + 0.5 && v.y1 < y - 0.5);
+      const room = (x: number): number => Math.min(Infinity, ...near.map((v) => Math.abs(v.x - x)));
+      const spots: number[] = [];
+      for (let x = writer.x + 14; x <= writer.x + writer.w - 14; x += 2) spots.push(round3(x));
+      const free = spots.filter((x) => room(x) >= 14);
+      const x0 = free.length > 0 ? free.reduce((a, b) => (Math.abs(b - xd) < Math.abs(a - xd) ? b : a)) : spots.reduce((a, b) => (room(b) > room(a) ? b : a));
+      start = [
+        [x0, y1],
+        [x0, y],
+      ];
+    } else {
+      const side = xd >= writer.x + writer.w / 2 ? 1 : -1;
+      const x0 = writer.x + writer.w / 2 + side * Math.min(16 + same.filter((d) => d.from === w.from).length * 8, writer.w / 2 - 4);
+      start = [
+        [x0, writer.y],
+        [x0, y],
+      ];
+    }
+    w.points = simplify([...start, [xd, y], ...tail]);
+    verticals.push({ x: (start[0] as Point)[0], y1: Math.min((start[0] as Point)[1], y), y2: Math.max((start[0] as Point)[1], y) }, { x: xd, y1: y, y2: plate.y });
+    drawn.push(w);
+  }
+
+  // 2人を結ぶ線は、槽の下を通す。同じ人の同じ側に着く線は、下を通る線ほど内側に端を置き、線どうしが交わらない
+  // 入れ物の下を回る槽のパイプが在る時は、いちばん下の段より下を通す (#3761)
+  const lowest = Math.max(
+    ethLow,
+    ...people.map((id) => {
+      const h = housingOf(id);
+      const g = groupOf(id);
+      return h ? h.y + h.h : g.y + g.h;
+    }),
+    ...(dropX.size > 0 ? [underTop + underExtra] : []),
+  );
+  const keyOf = (l: PipeLink): string => `${l.owner}\0${l.name}`;
+  const groups = [...new Set((out.links ?? []).map(keyOf))];
+  // 下の形は、2人を結ぶ線を列の上の、列の中どうしの呼び出しより上に通す。丸の上から線を出す
+  const linkY = (g: string): number =>
+    down ? rowTop - rowCalls * L.under - L.linkTop / 2 - (groups.length - 1 - groups.indexOf(g)) * L.link : lowest + L.linkTop + (groups.length - 1 - groups.indexOf(g)) * L.link;
+  const farFromRow = (g: string): number => Math.abs(linkY(g) - rowTop);
+  const firstOf = new Map<string, PipeLink>();
+  for (const l of out.links ?? []) if (!firstOf.has(keyOf(l)) && parties.has(l.from) && parties.has(l.to)) firstOf.set(keyOf(l), l);
+  const middleOf = (id: string): number => parties.get(id).x + parties.get(id).w / 2;
+  const endX = new Map<string, number>();
+  for (const id of new Set([...firstOf.values()].flatMap((l) => [l.from, l.to]))) {
+    for (const side of [-1, 1]) {
+      const mine = [...firstOf.entries()]
+        .filter(([, l]) => (l.from === id || l.to === id) && Math.sign(middleOf(l.from === id ? l.to : l.from) - middleOf(id)) === side)
+        .map(([g]) => g)
+        .sort((a, b) => farFromRow(b) - farFromRow(a));
+      mine.forEach((g, i) => endX.set(`${g}\0${id}`, middleOf(id) + side * (10 + i * 8)));
+    }
+  }
+  for (const l of out.links ?? []) {
+    const a = parties.get(l.from);
+    const b = parties.get(l.to);
+    if (!a || !b) continue;
+    const y = linkY(keyOf(l));
+    // 入れ物の無い人は、名前の下から線を出す。下の形は丸の上から出す
+    const foot = (id: string): number => {
+      const h = housingOf(id);
+      const p = parties.get(id);
+      if (down) return p.y;
+      return h ? h.y + h.h : Math.max(p.y + p.h, p.label ? p.label.y + p.label.h + 4 : 0);
+    };
+    const ax = endX.get(`${keyOf(l)}\0${l.from}`) ?? middleOf(l.from);
+    const bx = endX.get(`${keyOf(l)}\0${l.to}`) ?? middleOf(l.to);
+    l.points = [
+      [ax, foot(l.from)],
+      [ax, y],
+      [bx, y],
+      [bx, foot(l.to)],
+    ];
+    const lw = l.label.w + (l.delta ? LINK.deltaGap + l.delta.w : 0);
+    l.label.x = (ax + bx) / 2 - lw / 2;
+    l.label.y = y - l.label.h / 2;
+    if (l.delta) {
+      l.delta.x = l.label.x + l.label.w + LINK.deltaGap;
+      l.delta.y = l.label.y;
+    }
+  }
+
+  const faded = fadedPeople(diagram, parties, people);
+
+  // 形と箱の並びの点数 (Tracelyth #166)。値のパイプと、2人を結ぶ線と、どの人がどの箱を呼んでもよいように取っておいた呼び出しのパイプの
+  // 交わりの数と長さの合計を数える。呼ぶ人と引数で点数が変わらないよう、実際の呼び出しではなく取っておいた全ての呼び出しを数える
+  const seenLink = new Set<string>();
+  const scored = [
+    ...values.map((v) => ({ kind: "value", from: v.holder, pts: routeOf.get(v) })),
+    ...reserved.map((c) => ({ kind: "call", from: c.from, pts: callRoute(c) })),
+    ...(out.links ?? []).filter((l) => !seenLink.has(keyOf(l)) && seenLink.add(keyOf(l))).map((l) => ({ kind: "link", from: keyOf(l), pts: l.points })),
+  ].filter((l) => Array.isArray(l.pts) && l.pts.length > 1);
+  const score = fixedScore(scored as ScoreLine[]);
+
+  // 図の大きさを測り、左上の余白を揃える
+  const rects = [
+    ...out.parties.flatMap((p) => [rectOf(p), ...(p.label ? [rectOf(p.label)] : [])]),
+    ...(out.housings ?? []).map(rectOf),
+    ...(out.tanks ?? []).map(rectOf),
+    ...(out.plates ?? []).map(rectOf),
+    ...(out.gauges ?? []).map(rectOf),
+    // 券で描く値は2人を結ぶ線を描かず、券は描く時に使う側の近くへ置くので、線の点と札を図の広さに数えない (Tracelyth #221)
+    ...(out.links ?? []).filter((l) => !l.label?.ticket).flatMap((l) => [l.label, ...(l.delta ? [l.delta] : [])].map(rectOf)),
+    ...[...(out.calls ?? []), ...(out.links ?? []).filter((l) => !l.label?.ticket)].flatMap((l) => (l.points ?? []).map((p) => ({ x: p[0] - 12, y: p[1] - 12, w: 24, h: 24 }))),
+    // 移動の札は値のパイプの角を通るので、札の半分の幅を角の外に取る。移動の有る無しで余白を変えないよう、値のパイプの角には決まった幅を取り、
+    // それより長い札の時だけ札の幅を取る
+    ...out.valuePipes.flatMap((l) => (l.points ?? []).map((p) => ({ x: p[0] - L.coin, y: p[1] - 12, w: L.coin * 2, h: 24 }))),
+    ...(out.flows ?? []).flatMap((f) => {
+      const label = (out.chips ?? []).find((c) => c.step === f.step && c.kind === "amount" && c.token === f.token)?.text ?? `${f.amount} ${f.token}`;
+      const half = ((textWidth(label, T.chip) + FLOW_MOVE.coinPad * 2) * FLOW_MOVE.scale) / 2;
+      const tall = (FLOW_MOVE.coinH * FLOW_MOVE.scale) / 2;
+      return (f.points ?? []).map((p) => ({ x: p[0] - half, y: p[1] - tall, w: half * 2, h: tall * 2 }));
+    }),
+    ...ethChips.map(rectOf),
+  ];
+  const all = union(rects);
+  const dx0 = P.margin - all.x;
+  // 札入れと呼び出しの札の高さを、上の形は箱の上に、下の形は箱の下に空けておく。上の形で値の札と残高の行が多い箱は上へ伸びるので、
+  // 伸びた箱の上端から札の高さを空け、札の数で図の位置を変えない (Tracelyth #171)
+  // トークンの箱が無い図は箱も札入れも置かないので、人の列の上に何も空けず、描く物の上端を余白に揃える。
+  // 呼び出しの札は描く時に呼ばれた物の上に出し、図の上端からはみ出す分だけ図を下げる (#3860)
+  const highestBox = Math.min(boxTop, ...boxes.map((id) => parties.get(id).y));
+  const dy0 = P.margin - (boxes.length === 0 ? all.y : Math.min(all.y, down ? rowTop - L.top : highestBox - L.cards));
+  const lowestBox = Math.max(-Infinity, ...boxes.map((id) => parties.get(id).y + parties.get(id).h));
+  const fresh = new WeakSet<object>();
+  for (const [k, v] of Object.entries(out)) if (k !== "width" && k !== "height" && typeof v === "object") move(v, dx0, dy0, fresh);
+  out.width = round3(all.w + P.margin * 2);
+  out.height = round3((down ? Math.max(all.y + all.h, lowestBox + L.cards) : all.y + all.h) + dy0 + P.margin);
+  for (const f of out.focus ? [out.focus].flat() : []) Object.assign(f, { x: P.margin, y: P.margin, w: out.width - P.margin * 2, h: out.height - P.margin * 2 });
+  // `order` は人と箱の行の並び。トークンの箱の行の場所に、選んだ箱の並びを入れる
+  let t = 0;
+  const written = declared.map((id) => (parties.get(id).shape === "token" ? boxes[t++] : id)) as string[];
+  out.fixed = { shape, faded, score, order: written };
+  return out;
+}
+// 線の交わりの数と長さの合計。線は縦と横の線分だけを持つ。同じ人から出る呼び出しは1本のパイプから枝分かれするので、互いに数えない
+function fixedScore(lines: readonly ScoreLine[]): PipeScore {
+  const E = 0.5;
+  const lo = (a: number, b: number): number => Math.min(a, b);
+  const hi = (a: number, b: number): number => Math.max(a, b);
+  const within = (v: number, a: number, b: number): boolean => v >= lo(a, b) - E && v <= hi(a, b) + E;
+  const inner = (v: number, a: number, b: number): boolean => v > lo(a, b) + E && v < hi(a, b) - E;
+  const flat = ([p, q]: [Point, Point]): boolean => Math.abs(p[1] - q[1]) < E;
+  const upright = ([p, q]: [Point, Point]): boolean => Math.abs(p[0] - q[0]) < E;
+  const overlap = (a0: number, a1: number, b0: number, b1: number): boolean => hi(lo(a0, a1), lo(b0, b1)) < lo(hi(a0, a1), hi(b0, b1)) - E;
+  const meet = (s: [Point, Point], u: [Point, Point]): boolean => {
+    const [p, q] = s;
+    const [r, w] = u;
+    if (flat(s) && upright(u)) return within(r[0], p[0], q[0]) && within(p[1], r[1], w[1]) && (inner(r[0], p[0], q[0]) || inner(p[1], r[1], w[1]));
+    if (upright(s) && flat(u)) return meet(u, s);
+    if (flat(s) && flat(u)) return Math.abs(p[1] - r[1]) < E && overlap(p[0], q[0], r[0], w[0]);
+    if (upright(s) && upright(u)) return Math.abs(p[0] - r[0]) < E && overlap(p[1], q[1], r[1], w[1]);
+    return false;
+  };
+  const segs = lines.map((l) =>
+    l.pts
+      .slice(1)
+      .map((q, i): [Point, Point] => [l.pts[i] as Point, q])
+      .filter(([p, q]) => Math.hypot(q[0] - p[0], q[1] - p[1]) > E),
+  );
+  let crossings = 0;
+  for (let i = 0; i < lines.length; i++)
+    for (let j = i + 1; j < lines.length; j++) {
+      if ((lines[i] as ScoreLine).kind === "call" && (lines[j] as ScoreLine).kind === "call" && (lines[i] as ScoreLine).from === (lines[j] as ScoreLine).from) continue;
+      for (const s of segs[i] as [Point, Point][]) for (const u of segs[j] as [Point, Point][]) if (meet(s, u)) crossings++;
+    }
+  const length = segs.flat().reduce((sum, [p, q]) => sum + Math.hypot(q[0] - p[0], q[1] - p[1]), 0);
+  return { crossings, length: round3(length) };
+}
+// 部品の座標を (dx, dy) だけ動かす。`seen` に入れた物は2度動かさない
+export function moveParts(o: unknown, dx: number, dy: number, seen: WeakSet<object> | Set<object>): void {
+  const walk = (v: unknown): void => {
+    if (v === null || typeof v !== "object" || seen.has(v)) return;
+    seen.add(v);
+    if (Array.isArray(v)) {
+      if (v.length === 2 && typeof v[0] === "number" && typeof v[1] === "number") {
+        v[0] = round3(v[0] + dx);
+        v[1] = round3(v[1] + dy);
+        return;
+      }
+      for (const x of v) walk(x);
+      return;
+    }
+    for (const [k, x] of Object.entries(v)) {
+      if (typeof x === "number") {
+        if (k === "x" || k === "cx" || k === "x1" || k === "x2") (v as Record<string, unknown>)[k] = round3(x + dx);
+        else if (k === "y" || k === "cy" || k === "y1" || k === "y2" || k === "base") (v as Record<string, unknown>)[k] = round3(x + dy);
+      } else walk(x);
+    }
+  };
+  walk(o);
+}
+// 同じ点の続きと、真っすぐ並ぶ3点の真ん中を除く
+export function simplifyPath(pts: readonly Point[]): Point[] {
+  const a = pts.filter((p, i) => i === 0 || Math.abs(p[0] - (pts[i - 1] as Point)[0]) > 0.01 || Math.abs(p[1] - (pts[i - 1] as Point)[1]) > 0.01);
+  return a.filter(
+    (p, i) =>
+      i === 0 ||
+      i === a.length - 1 ||
+      !(
+        (Math.abs((a[i - 1] as Point)[0] - p[0]) < 0.01 && Math.abs(p[0] - (a[i + 1] as Point)[0]) < 0.01) ||
+        (Math.abs((a[i - 1] as Point)[1] - p[1]) < 0.01 && Math.abs(p[1] - (a[i + 1] as Point)[1]) < 0.01)
+      ),
+  );
+}
+// 呼び出しに関わらない人 (Tracelyth #165)。呼ぶ人、呼び出しの引数に出てくる人、移動とストレージの書き換えのキーに出てくる人を濃く描き、残りを薄く描く
+function fadedPeople(diagram: DiagramModel, parties: { has(id: string): boolean }, people: readonly string[]): string[] {
+  const lit = new Set<string>();
+  const byName = new Map(diagram.boxes.map((b) => [b.name, b.id]));
+  const holdsOf = (diagram.pipe?.holds ?? []) as readonly LinkedHold[];
+  for (const step of diagram.steps)
+    for (const e of step.events) {
+      if (e.type === "call") {
+        lit.add(e.from).add(e.to);
+        const inside = /\((.*)\)/su.exec(e.label ?? "")?.[1] ?? "";
+        for (const word of inside.match(/[\p{L}\p{N}_.-]+/gu) ?? []) if (parties.has(word)) lit.add(word);
+      }
+      // 発行は受け手だけ、焼却は持ち主だけを持つ (#3722)
+      if (e.type === "move") for (const id of [e.from, e.to]) if (id !== undefined) lit.add(id);
+      if (e.type === "write") {
+        const hold = holdsOf.find((h): h is Extract<LinkedHold, { name: string }> => "name" in h && h.box === e.box && h.name === e.name);
+        if (hold?.link) for (const id of [hold.link.from, hold.link.to, hold.link.on]) if (id !== undefined) lit.add(id);
+        for (const m of (e.name ?? "").matchAll(/\[([^\]]+)\]/gu)) {
+          const id = byName.get(m[1] as string) ?? (parties.has(m[1] as string) ? m[1] : undefined);
+          if (id !== undefined) lit.add(id);
+        }
+      }
+    }
+  return people.filter((id) => !lit.has(id));
+}
+// 槽をトークンごとの行に並べる3つの形 (Tracelyth #168) の寸法。
+// `gap` は人の列の入れ物どうしの間、`tie` は人の名前から最初の行の入れ物までの間、`rowGap` はトークンの行どうしの間、`lane` は横へ通るパイプどうしの間、
+// `up` は同じ人から別の箱へ上げる呼び出しどうしの横の間、`linkOut` は丸の上から出す2人を結ぶ線の、丸の真ん中からの隔たり、`entry` は呼び出しの入口と縁の間。
+// `drop` は帳簿型で人の名前から張り出しまでの間、`tabPad` は張り出しの左の縁と箱の間、`encPad` は囲みと入れ物の間、`gauge` は囲みの下に吊るす計器の高さ。
+// `sideOut` は槽の側面から出て下りるパイプの、槽の縁からの隔たり。管の太さ (24) の半分と隙間の 12 (#3775)。
+// `sideGap` は網型で側面から出る管を通す、同じ人の槽どうしの間。管の両側に隙間の 12 を残す (#3781)。
+// `textClear` は槽の底から出る管と、槽の下の残高の字の間。
+// `busDrop` は母線型で入れ物の下の縁から母線までの間、`boxGap` は母線型の箱と最初の入れ物の間、`entryGap` は母線型の箱の横の縁に入る呼び出しどうしの縦の間
+const ROW_LOOK = {
+  gap: 96,
+  tie: 30,
+  rowGap: 56,
+  lane: 24,
+  up: 14,
+  linkOut: 30,
+  entry: 24,
+  drop: 44,
+  tabPad: 12,
+  encPad: 24,
+  gauge: 80,
+  sideOut: 24,
+  sideGap: 48,
+  textClear: 6,
+  busDrop: 30,
+  boxGap: 56,
+  entryGap: 18,
+} as const;
+// 槽の下を通って2つの槽を結ぶパイプの通り道 (Tracelyth #168)。`pairs` は列の番号 `i` < `j` を持つ組。
+// 長さの短い組ほど上の通り道に置き、重ならない組は同じ通り道に入れる。内側の組は外側の組より上を通るので、交わるのは互いに食い込む組だけになる
+function laneUp<Q extends { i: number; j: number }>(pairs: readonly Q[]): { sorted: Q[]; laneOf: Map<Q, number>; count: number } {
+  const sorted = [...pairs].sort((p, q) => p.j - p.i - (q.j - q.i) || p.i - q.i);
+  const laneOf = new Map<Q, number>();
+  const lanes: Q[][] = [];
+  for (const p of sorted) {
+    const inner = sorted.filter((q) => q !== p && laneOf.has(q) && q.i >= p.i && q.j <= p.j);
+    let k = Math.max(-1, ...inner.map((q) => laneOf.get(q) as number)) + 1;
+    while ((lanes[k] ?? []).some((q) => !(q.j <= p.i || p.j <= q.i))) k++;
+    (lanes[k] ??= []).push(p);
+    laneOf.set(p, k);
+  }
+  return { sorted, laneOf, count: lanes.length };
+}
+/** 槽の下を回る管が槽から出る所。左か右の側面か、底 */
+type UnderSide = "left" | "right" | "bottom";
+/** 槽の下を回る組の、左の槽 `a` と右の槽 `b` が管を出す所 */
+interface UnderSides {
+  a: UnderSide;
+  b: UnderSide;
+}
+// 槽の下を回る組ごとに、両端の槽が管を出す所を決める (#3775、#3781)。組は通り道と同じく短い組から順に側面を取る。
+// 近い相手へ向かう組から相手を向く側面を取り、取られた側面や塞がった側面の組は反対の側面から出る。遠い相手ほど下の通り道を通るので、反対の側面から出て槽の下を回る管は、相手を向く側面から下りる管に交わらない。
+// `open` が空いていると答える側面 (人の槽の端) を先に取り、どちらの側面も取れない槽は `between` が返す隣との間を取る。
+// 間は隣の槽と分け合うので、1つの間に通す管は1本にする。取った間は `gaps` に返し、呼ぶ側が管の通るだけ広げる。
+// 間も取れない槽は底から出す
+function underSides<Q extends { i: number; j: number; a: Rect; b: Rect }>(
+  pairs: readonly Q[],
+  open: (t: Rect, side: "left" | "right") => boolean,
+  between: (t: Rect, side: "left" | "right") => string | undefined,
+): { sides: Map<Q, UnderSides>; gaps: Set<string> } {
+  const used = new Map<Rect, Set<UnderSide>>();
+  const gaps = new Set<string>();
+  const pick = (t: Rect, toward: "left" | "right"): UnderSide => {
+    const taken = used.get(t) ?? new Set<UnderSide>();
+    used.set(t, taken);
+    const order = [toward, toward === "left" ? "right" : "left"] as const;
+    for (const side of order)
+      if (open(t, side) && !taken.has(side)) {
+        taken.add(side);
+        return side;
+      }
+    for (const side of order) {
+      const gap = between(t, side);
+      if (gap === undefined || gaps.has(gap) || taken.has(side)) continue;
+      gaps.add(gap);
+      taken.add(side);
+      return side;
+    }
+    return "bottom";
+  };
+  const sides = new Map(laneUp(pairs).sorted.map((p) => [p, { a: pick(p.a, "right"), b: pick(p.b, "left") }]));
+  return { sides, gaps };
+}
+// 槽の底から出る管の口の横の位置 (#3781)。口は管の縁まで底の平らな所 (角の丸みと管の太さの半分を除いた所) に収める。
+// 前は残高の字を避けて真ん中から 40 と 54 離した口を使い、口が丸めた角の上に乗って管が槽から浮いて見えた。
+// 左の相手と結ぶ管 `left` 本を平らな所の左の端から、右の相手と結ぶ管 `right` 本を右の端から並べる。
+// 近い相手の管ほど上の通り道を通るので、外側に置くと交わらない。平行な管の間 (`PIPE_LOOK.lane.pitch`) が取れない本数の時は、平らな所に収まるまで間を詰める
+function bottomPorts(t: Rect, left: number, right: number): { left: number[]; right: number[] } {
+  const half = t.w / 2 - P.tank.radius - P.bus.case / 2;
+  const n = left + right;
+  const pitch = n > 1 ? Math.min(P.lane.pitch, (half * 2) / (n - 1)) : 0;
+  const cx = t.x + t.w / 2;
+  return {
+    left: Array.from({ length: left }, (_, k) => round3(cx - half + k * pitch)),
+    right: Array.from({ length: right }, (_, k) => round3(cx + half - k * pitch)),
+  };
+}
+// 通り道に置いた組の道。左の槽 `a` から出て通り道を通り、右の槽 `b` へ入る。`floor` は一番上の通り道の高さ。
+// `sides` (`underSides`) が側面と決めた槽は、側面の口 (`PIPE_LOOK.tank.ports[1]`) から横へ出て、槽の外を下りる (#3775)。
+// `sides` を渡さない形と、側面を取れなかった槽は、底の平らな所から出す (`bottomPorts`)
+function underRoutes<Q extends { i: number; j: number; a: Rect; b: Rect }>(pairs: readonly Q[], floor: number, sides?: ReadonlyMap<Q, UnderSides>): Map<Q, Point[]> {
+  const R = ROW_LOOK;
+  const { sorted, laneOf } = laneUp(pairs);
+  const sideOf = (p: Q): UnderSides => sides?.get(p) ?? { a: "bottom", b: "bottom" };
+  const xs = new Map(sorted.map((p): [Q, { a?: number; b?: number }] => [p, {}]));
+  // 槽ごとに、底から出る管を左の相手の組 (`b` の端) と右の相手の組 (`a` の端) に分ける
+  const byTank = new Map<Rect, { a: Q[]; b: Q[] }>();
+  for (const p of sorted)
+    for (const end of ["a", "b"] as const) {
+      if (sideOf(p)[end] !== "bottom") continue;
+      const group = byTank.get(p[end]) ?? { a: [], b: [] };
+      group[end].push(p);
+      byTank.set(p[end], group);
+    }
+  for (const [t, group] of byTank) {
+    const ports = bottomPorts(t, group.b.length, group.a.length);
+    group.a.forEach((p, k) => ((xs.get(p) as { a?: number }).a = ports.right[k]));
+    group.b.forEach((p, k) => ((xs.get(p) as { b?: number }).b = ports.left[k]));
+  }
+  // 側面の口から出た管は、槽の縁から管の太さの半分と隙間の分だけ外を下りる
+  const portY = P.tank.ports[1] as number;
+  const leg = (t: Rect, side: UnderSide, x: number | undefined, y: number): Point[] => {
+    if (side === "bottom") return [[x as number, round3(t.y + t.h)], [x as number, y]];
+    const edge = side === "left" ? t.x : t.x + t.w;
+    const out = round3(edge + (side === "left" ? -1 : 1) * R.sideOut);
+    return [[round3(edge), round3(t.y + portY)], [out, round3(t.y + portY)], [out, y]];
+  };
+  return new Map(
+    sorted.map((p): [Q, Point[]] => {
+      const y = round3(floor + (laneOf.get(p) as number) * R.lane);
+      const { a: xa, b: xb } = xs.get(p) as { a?: number; b?: number };
+      const { a: sa, b: sb } = sideOf(p);
+      return [p, [...leg(p.a, sa, xa, y), ...leg(p.b, sb, xb, y).reverse()]];
+    }),
+  );
+}
+// 槽の底から出る管に掛かる、槽の下の残高と増減と語の字を、管の外へずらす (#3781)。
+// 字は槽の真ん中に置くので、底の平らな所の端から出る管に長い数字が掛かる。管に掛かる字だけを、管に掛からない所まで横へずらす。
+// 避ける管は、槽の底から出る管と、槽の横の間を下りる管。字が左右の管の間に収まらない時は、間の真ん中に置く。管に掛からない短い字は槽の真ん中に残す
+function clearBottomText(levels: readonly PipeLevel[], tanks: readonly PipeTank[], pipes: readonly (readonly Point[])[]): void {
+  const half = P.bus.case / 2 + ROW_LOOK.textClear;
+  const downs = pipes.flatMap((pts) => segs(pts).filter(([p, q]) => Math.abs(p[0] - q[0]) < 0.5));
+  for (const t of tanks) {
+    const bottom = t.y + t.h;
+    // 槽の底から字の帯の下の端までを縦に通る管の、横の位置
+    const xs = downs
+      .filter(([p, q]) => Math.max(p[1], q[1]) > bottom + 0.5 && Math.min(p[1], q[1]) < bottom + P.housing.text)
+      .map(([p]) => p[0])
+      .filter((x) => x > t.x - ROW_LOOK.sideGap && x < t.x + t.w + ROW_LOOK.sideGap);
+    if (!xs.some((x) => x > t.x && x < t.x + t.w)) continue;
+    const cx = t.x + t.w / 2;
+    const lefts = xs.filter((x) => x < cx);
+    const rights = xs.filter((x) => x >= cx);
+    const lo = lefts.length > 0 ? Math.max(...lefts) + half : -Infinity;
+    const hi = rights.length > 0 ? Math.min(...rights) - half : Infinity;
+    const texts = levels
+      .filter((l) => l.party === t.party && l.token === t.token)
+      .flatMap((l) => [l.text, l.delta, l.tag, l.before?.text])
+      .filter((x): x is PipeText => x !== undefined);
+    for (const x of texts) {
+      if (x.x >= lo && x.x + x.w <= hi) continue;
+      x.x = round3(x.w <= hi - lo ? Math.min(Math.max(x.x, lo), hi - x.w) : (lo + hi) / 2 - x.w / 2);
+    }
+  }
+}
+/** ETH を送った人と受け取った人の組。`i` と `j` は列の番号、`l` と `r` は左と右の人 */
+interface EthPair {
+  from: string;
+  to: string;
+  i: number;
+  j: number;
+  l: string;
+  r: string;
+}
+// ETH を送った人と受け取った人の組 (Tracelyth #168)。ETH はトークンの箱を持たないので、値が動いた組だけをパイプで結ぶ。`from` は最初に送った人
+function ethPairs(flows: readonly PipeFlow[] | undefined, index: ReadonlyMap<string, number>, token: string = ETH): EthPair[] {
+  const seen = new Map<string, EthPair>();
+  for (const f of flows ?? []) {
+    if (f.token !== token || !index.has(f.from) || !index.has(f.to) || f.from === f.to) continue;
+    const [l, r] = (index.get(f.from) as number) < (index.get(f.to) as number) ? [f.from, f.to] : [f.to, f.from];
+    if (!seen.has(`${l}>${r}`)) seen.set(`${l}>${r}`, { from: f.from, to: f.to, i: index.get(l) as number, j: index.get(r) as number, l, r });
+  }
+  return [...seen.values()];
+}
+// 2人の槽を結ぶ値のパイプの記録。`holder` は薄く描く人がいればその人にし、薄く描く人の部品と一緒に薄くする
+function pairPipe(token: string, from: string, to: string, points: Point[], tank: (id: string) => PipeTank, faded: readonly string[], k: number): PipeValuePipe {
+  const a = points[0] as Point;
+  const b = points[points.length - 1] as Point;
+  const holder = faded.includes(from) ? from : faded.includes(to) ? to : from;
+  const side = (p: Point, t: Rect): PipePort["side"] => (p[0] <= t.x + 0.5 ? "left" : p[0] >= t.x + t.w - 0.5 ? "right" : "bottom");
+  return {
+    token,
+    from,
+    to,
+    holder,
+    points,
+    ports: [
+      { party: from, token, side: side(a, tank(from)), x: a[0], y: a[1] },
+      { party: to, token, side: side(b, tank(to)), x: b[0], y: b[1] },
+    ],
+    tone: tank(from).tone ?? 0,
+    group: `v${k}`,
+  };
+}
+// 箱を持たないトークンの額の札を、その段の流れの一番下の横の線の真ん中の下に置く (Tracelyth #168)。置いた時は、図の大きさに数えるよう札を返す
+function chipUnderFlow(c: PipeChip, flows: readonly PipeFlow[]): PipeChip[] {
+  const fl = flows.find((f) => f.step === c.step && f.token === c.token && f.points?.length > 1);
+  if (!fl) return [];
+  const low = Math.max(...fl.points.map((p) => p[1]));
+  const flat = fl.points
+    .slice(1)
+    .map((q, i): [Point, Point] => [fl.points[i] as Point, q])
+    .filter(([p2, q2]) => Math.abs(p2[1] - low) < 0.5 && Math.abs(q2[1] - low) < 0.5);
+  const [p, q] = flat[0] ?? [fl.points[0] as Point, fl.points[fl.points.length - 1] as Point];
+  moveParts(c, round3((p[0] + q[0]) / 2 - c.w / 2) - c.x, round3(low + 14) - c.y, new WeakSet());
+  return [c];
+}
+// 流れの向きの印。流れの道の終わりに近い、長い線分の真ん中に置く
+function flowArrow(pts: readonly Point[]): PipeFlow["arrow"] {
+  const segs = pts
+    .slice(1)
+    .map((q, i): [Point, Point] => [pts[i] as Point, q])
+    .filter(([p, q]) => Math.hypot(q[0] - p[0], q[1] - p[1]) > 30);
+  const [p, q] = segs[segs.length - 1] ?? [pts[0] as Point, pts[pts.length - 1] as Point];
+  const vertical = Math.abs(q[0] - p[0]) < 0.5;
+  return { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, dir: (vertical ? q[1] - p[1] : q[0] - p[0]) >= 0 ? 1 : -1, vertical };
+}
+// 横の線分と縦の線分が、どちらの端でもない所で交わる所 (Tracelyth #168)。`over` は上を通る横の線のパイプ、`under` は切れる縦の線のパイプの番号
+function bridgesOf(pipes: readonly PipeValuePipe[]): PipeBridge[] {
+  const E = 0.5;
+  const strictly = (v: number, a: number, b: number): boolean => v > Math.min(a, b) + E && v < Math.max(a, b) - E;
+  const segs = pipes.map((p) => p.points.slice(1).map((q, i): [Point, Point] => [p.points[i] as Point, q]));
+  const out: PipeBridge[] = [];
+  segs.forEach((hs, over) => {
+    for (const [a, b] of hs) {
+      if (Math.abs(a[1] - b[1]) > E) continue;
+      segs.forEach((vs, under) => {
+        if (under === over) return;
+        for (const [c, d] of vs) {
+          if (Math.abs(c[0] - d[0]) > E) continue;
+          if (strictly(c[0], a[0], b[0]) && strictly(a[1], c[1], d[1])) out.push({ x: round3(c[0]), y: round3(a[1]), over, under });
+        }
+      });
+    }
+  });
+  return out;
+}
+/** 行に並べる形の、槽の下を通るパイプで結ぶ2人。`i` と `j` は列の番号 */
+interface RowPair {
+  from: string;
+  to: string;
+  i: number;
+  j: number;
+}
+/** 行に並べる形で、どの人がどの箱を呼んでもよいように取っておく呼び出し。`k` は箱の並びの番号、`i` は呼ぶ人の列の番号 */
+interface ReservedCall {
+  from: string;
+  to: string;
+  k: number;
+  i: number;
+  way?: undefined;
+}
+/** 行に並べる形の呼び出し。箱を呼ばない呼び出しは列の中どうしの呼び出し (`row`) */
+type RowCall = ReservedCall | { from: string; to: string; way: "row"; k?: undefined; i?: undefined };
+// 槽をトークンごとの行に並べる3つの形 (Tracelyth #168)。人は `box` の行の順に左から1列に並べ、人の列の下に、トークンの行ごとに槽を並べる。
+// 行は箱を持つトークンを `box` の行の順に上から、箱を持たないトークンをその後に、ETH を最後に置く。
+// 帳簿型 (`ledger`) は箱を持つトークンの行を囲み、囲みの上の張り出しに箱と分配管を置いて、分配管から弁の付いた枝で各槽へつなぐ。呼び出しは張り出しの上の辺に入る。
+// 網型 (`mesh`) はトークンの行ごとに全ての人の組をパイプで結ぶ。隣の組は槽の横どうしを横の線で、隣でない組は槽の下を通して結び、箱は人の列の上に置く。
+// 母線型 (`bus`) は箱を持つトークンの行ごとに、入れ物の下に母線を引いて左の端に箱を置き、各槽から母線へ枝を下ろす。呼び出しは人の列の上を通って箱の左の縁に入る。
+// ETH は箱を持たないので、網型は全ての組を、帳簿型と母線型は値が動いた組を、槽の下を通るパイプで結ぶ。
+// 置き場所は `box` と `hold` の行だけで決まり (ETH のパイプは値が動いた組で決まる)、呼ぶ人や引数を替えても箱と槽は動かない
+function placeRows(composed: PipeLayout, diagram: DiagramModel, shape: "ledger" | "mesh" | "bus"): PipeLayout {
+  const out = structuredClone(composed);
+  const L = TOP_LOOK;
+  const R = ROW_LOOK;
+  const ledger = shape === "ledger";
+  const mesh = shape === "mesh";
+  const bus = shape === "bus";
+  // 網型は、どのステップでも0のまま値が出入りしない槽を描かない。残高は箱の行が持つので、空の槽を並べない (Tracelyth #221)
+  if (mesh) {
+    const idle = new Set(
+      (out.tanks ?? [])
+        .filter(
+          (t) =>
+            (out.levels ?? []).filter((l) => l.party === t.party && l.token === t.token).every((l) => Number(l.amount) === 0 && l.state === "none") &&
+            !(out.flows ?? []).some((f) => f.token === t.token && (f.from === t.party || f.to === t.party)),
+        )
+        .map((t) => `${t.party}\0${t.token}`),
+    );
+    for (const k of ["tanks", "glasses", "levels"] as const)
+      (out as unknown as Record<string, OwnedTank[]>)[k] = ((out as unknown as Record<string, OwnedTank[]>)[k] ?? []).filter((x) => !idle.has(`${x.party}\0${x.token}`));
+  }
+  const parties = new Map(out.parties.map((p) => [p.id, p])) as Held<string, PipeParty>;
+  const declared = diagram.boxes.map((b) => b.id).filter((id) => parties.has(id));
+  const people = declared.filter((id) => parties.get(id).shape !== "token");
+  const boxes = declared.filter((id) => parties.get(id).shape === "token");
+  const tokenBox = new Map<string, string>() as Held<string, string>;
+  for (const [owner, token] of simulate(diagram, new Set()).tokens) if (boxes.includes(owner)) tokenBox.set(token, owner);
+  const tokenOf = new Map([...tokenBox].map(([t, b]) => [b, t])) as Held<string, string>;
+  const n = people.length;
+  const B = boxes.length;
+  const index = new Map(people.map((id, i) => [id, i])) as Held<string, number>;
+  const moved = new WeakSet<object>();
+  const move = (o: unknown, dx: number, dy: number): void => moveParts(o, dx, dy, moved);
+  const rectOf = (r: Rect): Rect => ({ x: r.x, y: r.y, w: r.w, h: r.h });
+  const union = (rs: readonly Rect[]): Rect => {
+    const x0 = Math.min(...rs.map((r) => r.x));
+    const y0 = Math.min(...rs.map((r) => r.y));
+    return { x: x0, y: y0, w: Math.max(...rs.map((r) => r.x + r.w)) - x0, h: Math.max(...rs.map((r) => r.y + r.h)) - y0 };
+  };
+  const tanks = (out.tanks ?? []).filter((t) => index.has(t.party));
+  const tankOf = (id: string, token: string): PipeTank | undefined => tanks.find((t) => t.party === id && t.token === token);
+  const held = [...new Set(tanks.map((t) => t.token))];
+  const rows = [
+    ...new Set([
+      ...boxes.map((b) => tokenOf.get(b)).filter((t) => t !== undefined && (!mesh || held.includes(t))),
+      ...held.filter((t) => !tokenBox.has(t) && t !== ETH),
+      ...held.filter((t) => t === ETH),
+    ]),
+  ];
+  const rowOf = new Map(rows.map((t, r) => [t, r]));
+  const holdersOf = (token: string): string[] => people.filter((id) => tankOf(id, token));
+  // 帳簿型と母線型で、行を持つ箱。箱の番号 `k` は行の順
+  const rowBoxes = mesh ? [] : rows.map((t) => tokenBox.get(t)).filter((b) => b !== undefined);
+  const PAD = P.housing.pad;
+  const houseW = P.tank.w + PAD * 2;
+  const houseH = P.housing.top + P.tank.h + P.housing.text;
+  const PORT_Y = P.tank.ports[0];
+  const faded = fadedPeople(diagram, parties, people);
+  // 札入れか呼び出しの札を出す箱と、計器を吊るす箱。どの段にも出てこない箱は札の高さを、確かめの無い箱は計器の高さを空けない
+  const carded = (b: string): boolean => diagram.steps.some((s) => s.events.some((e) => partiesOf(e).includes(b)));
+  const gauged = (b: string): boolean => (out.gauges ?? []).some((g) => g.party === b);
+
+  // 人の列の横の真ん中。入れ物と丸と名前の広い方を列の幅にする。
+  // 網型で隣どうしを横線でつなぐ処理を借りる呼び出しは、線の上の札が入るだけ2人の間を空ける (Tracelyth #221)
+  const tagGap = textWidth("delegatecall()", PIPE_TYPE.chip) + 16 + 56;
+  const wideAfter = new Set(
+    mesh
+      ? (out.calls ?? [])
+          .filter((c) => c.kind === "delegate" && index.has(c.from) && index.has(c.to) && Math.abs(index.get(c.from) - index.get(c.to)) === 1)
+          .map((c) => Math.min(index.get(c.from), index.get(c.to)))
+      : [],
+  );
+  // 網型は、各人の丸の下にその人の槽をトークンの行の順で横に並べ、槽の行を1つにする。トークンの数だけ縦に伸ばさない (Tracelyth #225)
+  const TANK_GAP = 16;
+  const MESH_GAP = 128;
+  const slotsOf = (id: string): string[] => rows.filter((t) => tankOf(id, t));
+  // 網型で槽を持つ人の札は、入れ物ごと槽の右に並べ、槽の行の下に札の行を足さない。槽は人の真下に残し、札の分だけ人の列の右を広げる (Tracelyth #225)
+  const plateSpan = (id: string): number => {
+    const own = (out.plates ?? []).filter((p) => p.party === id);
+    return own.length === 0 ? 0 : Math.max(...own.map((p) => p.x + p.w)) - Math.min(...own.map((p) => p.x));
+  };
+  /** 網型で、人の槽の右に札の入れ物が並ぶか */
+  const platesBeside = (id: string): boolean => mesh && slotsOf(id).length > 0 && plateSpan(id) > 0;
+
+  // 行ごとの、槽の下を通るパイプの組。網型は値が動いた組だけを結び、動かない組の線で図を込ませない (Tracelyth #221)。
+  // 帳簿型と母線型は ETH の行の、値が動いた組
+  const ethMoved = ethPairs(out.flows, index).filter((q) => tankOf(q.from, ETH) && tankOf(q.to, ETH));
+  const pairsOf = (token: string): RowPair[] => {
+    if (mesh)
+      return ethPairs(out.flows, index, token)
+        .filter((q) => tankOf(q.from, token) && tankOf(q.to, token))
+        .map((q) => ({ from: q.from, to: q.to, i: q.i, j: q.j }));
+    return token === ETH ? ethMoved.map((q) => ({ from: q.from, to: q.to, i: q.i, j: q.j })) : [];
+  };
+  const rowPairs = rows.map(pairsOf);
+  // 網型で隣どうしを槽の横で結ぶのは、左の人の右端の槽と右の人の左端の槽が向かい合う時だけにする。間に別のトークンの槽が在る組は槽の下を通す (Tracelyth #225)
+  const faces = (q: RowPair, token: string): boolean => {
+    const a = slotsOf(people[q.i] as string);
+    const b = slotsOf(people[q.j] as string);
+    // 左の人の槽の右に札が在る時は、横線が札を横切るので槽の下を通す
+    return a[a.length - 1] === token && b[0] === token && !platesBeside(people[q.i] as string);
+  };
+  // 隣り合わない2人も、間の人が槽も札も持たなければ、槽の側面どうしを真っすぐ結ぶ (#3775)。間には何も描かないので、横線が何も横切らない
+  const emptyBetween = (q: RowPair): boolean =>
+    people.slice(q.i + 1, q.j).every((id) => slotsOf(id).length === 0 && !(out.plates ?? []).some((pl) => pl.party === id));
+  const below = (q: RowPair, token: string): boolean => !mesh || !faces(q, token) || !emptyBetween(q);
+  // 槽の下を回る管が側面から出られるか (#3775)。右は人の槽の右端で札が並ばない時、左は人の槽の左端の時に空く
+  const sideOpen = (t: Rect, side: "left" | "right"): boolean => {
+    const { party, token } = t as PipeTank;
+    const slots = slotsOf(party);
+    return side === "right" ? slots[slots.length - 1] === token && !platesBeside(party) : slots[0] === token;
+  };
+  const lanesBelow = rowPairs.map((list, r) => laneUp(list.filter((q) => below(q, rows[r] as string))).count);
+  // 槽の下を回る組と両端の槽。管を出す所は槽を並べる前に決める (#3781)
+  const tankPairs = rows.map((token, r) =>
+    (rowPairs[r] as RowPair[])
+      .filter((q) => below(q, token))
+      .map((q) => ({ ...q, a: tankOf(people[q.i] as string, token) as PipeTank, b: tankOf(people[q.j] as string, token) as PipeTank, q })),
+  );
+  /** 槽の右か左の、同じ人の隣の槽か札の入れ物との間の鍵 (`<人>\0<左の槽の番号>`)。札の並ばない人の槽の端の外は、間を持たない */
+  const between = (t: Rect, side: "left" | "right"): string | undefined => {
+    const { party, token } = t as PipeTank;
+    const slots = slotsOf(party);
+    const k = slots.indexOf(token);
+    if (side === "left") return k > 0 ? `${party}\0${k - 1}` : undefined;
+    return k < slots.length - 1 || platesBeside(party) ? `${party}\0${k}` : undefined;
+  };
+  // 網型で両側の側面が空かない槽の管は、隣の槽 (右端の槽は札の入れ物) との間を通す。帳簿型と母線型は全て槽の底から出す
+  const picked = tankPairs.map((list) => (mesh ? underSides(list, sideOpen, between) : undefined));
+  const wideGaps = new Set(picked.flatMap((p) => [...(p?.gaps ?? [])]));
+  /** 人の `k` 番目の槽の右の間。管を通す間だけ `sideGap` に広げる */
+  const gapAfter = (id: string, k: number): number => (wideGaps.has(`${id}\0${k}`) ? R.sideGap : TANK_GAP);
+  /** 人の槽の左の端から、`slot` 番目の槽の左の端まで */
+  const slotX = (id: string, slot: number): number => {
+    let x = 0;
+    for (let k = 0; k < slot; k++) x += P.tank.w + gapAfter(id, k);
+    return x;
+  };
+  const tanksW = (id: string): number => {
+    const k = slotsOf(id).length;
+    return k === 0 ? 0 : slotX(id, k - 1) + P.tank.w;
+  };
+  const besideW = (id: string): number => (platesBeside(id) ? gapAfter(id, slotsOf(id).length - 1) + PAD * 2 + plateSpan(id) : 0);
+  const colW = people.map((id) => {
+    const p = parties.get(id);
+    return Math.max(mesh ? Math.max(houseW, tanksW(id) + PAD * 2) : houseW, p.w, p.label?.w ?? 0);
+  });
+  // 網型の人どうしの間は人の数で決め、3人までは MESH_GAP まで広げ、人が1人増えるごとに MESH_STEP ずつ MESH_MIN_GAP まで詰める。
+  // 人の多い図を関数のモーダルの枠に収めると字が読めなくなるため。誰が何もしないかは呼び方で変わるので、人ごとには詰めず全員一律にし、呼び方で置き場所を変えない (Tracelyth #165、#230)
+  const MESH_MIN_GAP = 56;
+  const MESH_STEP = 24;
+  const meshGap = Math.max(MESH_MIN_GAP, MESH_GAP - Math.max(0, people.length - 3) * MESH_STEP);
+  // 網型で隣どうしの ETH の槽を横で直に結ぶ時は、2人の槽の間の管の下に額の札を置くので、札が両側の槽に掛からないだけ2人の間を空ける (Tracelyth #247)。
+  // 人どうしの間を人の数で詰めると、札が槽の間より広くなっていた
+  const AMOUNT_CLEAR = 8;
+  const amountAfter = new Map<number, number>();
+  if (mesh)
+    for (const q of ethPairs(out.flows, index)) {
+      if (q.j - q.i !== 1) continue;
+      const a = slotsOf(people[q.i] as string);
+      const b = slotsOf(people[q.j] as string);
+      if (a[a.length - 1] !== ETH || b[0] !== ETH || platesBeside(people[q.i] as string)) continue;
+      const steps = new Set((out.flows ?? []).filter((f) => f.token === ETH && ((f.from === q.l && f.to === q.r) || (f.from === q.r && f.to === q.l))).map((f) => f.step));
+      const widest = Math.max(0, ...(out.chips ?? []).filter((c) => c.kind === "amount" && c.token === ETH && steps.has(c.step)).map((c) => c.w));
+      if (widest === 0) continue;
+      const inset = (k: number): number => ((colW[k] as number) - tanksW(people[k] as string)) / 2;
+      amountAfter.set(q.i, widest + AMOUNT_CLEAR * 2 - inset(q.i) - inset(q.j));
+    }
+  const colX: number[] = [];
+  let cursor = 0;
+  people.forEach((id, i) => {
+    colX.push(cursor + (colW[i] as number) / 2);
+    // 網型は人どうしの間を広げ、図の縦と横の比を関数のモーダルの枠に近づける。札は箱の横に出すので、縦を伸ばさずに枠に収める (Tracelyth #225)
+    cursor += (colW[i] as number) + besideW(id) + Math.max(mesh ? meshGap : R.gap, wideAfter.has(i) ? tagGap : 0, amountAfter.get(i) ?? 0);
+  });
+  const houseX = (i: number): number => (colX[i] as number) - houseW / 2;
+  // 帳簿型と母線型の枝は、入れ物の右の隣との間の真ん中を縦に通す
+  const riserOf = (i: number): number => round3(houseX(i) + houseW + R.gap / 2);
+  const reach = (id: string): number => {
+    const p = parties.get(id);
+    return Math.max(p.h, p.label ? p.label.y + p.label.h - p.y : 0);
+  };
+  const rowTop = 0;
+  const peopleBottom = rowTop + Math.max(0, ...people.map(reach));
+
+  // 箱の大きさ。網型は下から入る呼び出しの口が並ぶだけ広げ、母線型は左の縁から入る呼び出しが並ぶだけ高くする
+  const widths = new Map(boxes.map((b) => [b, Math.max(parties.get(b).w, L.boxW, mesh ? (n - 1) * L.port + L.portPad * 2 : 0)])) as Held<string, number>;
+  const heights = new Map(
+    boxes.map((b) => [b, Math.max(hasRows(out, b) ? parties.get(b).h : Math.max(parties.get(b).h, L.boxH), bus ? R.entryGap * (n + 1) : 0)]),
+  ) as Held<string, number>;
+
+  // 行の縦の位置。帳簿型の箱を持つ行は、張り出し、囲み、計器の高さを取り、2つ目からの張り出しの上には呼び出しが横へ通る道を空ける。
+  // 2つ目からの行の箱が札入れか呼び出しの札を出す時は、道のさらに上に札の高さの帯を空け、札をその帯に出す (Tracelyth #171)。
+  // 母線型の箱を持つ行は、入れ物の下に母線と箱を置き、箱の下に札入れと呼び出しの札の高さを空ける
+  const rowY: number[] = [];
+  const floorY: number[] = [];
+  const tabY: number[] = [];
+  const busY: number[] = [];
+  let y = peopleBottom;
+  // 網型は全てのトークンの槽を1つの行に置き、槽の下の通り道はトークンの順に下へ重ねる。人の名前と槽の間も詰める (Tracelyth #225)
+  // 槽の上の帯には送った人の「入力」と「出力」の札が入るので、札が人の名前に掛からない所まで詰める
+  const meshY = peopleBottom - 2;
+  const MESH_CLEAR = 12;
+  let meshLanes = 0;
+  rows.forEach((token, r) => {
+    const box = tokenBox.get(token);
+    if (mesh) {
+      rowY[r] = meshY;
+      floorY[r] = meshY + houseH + L.under + meshLanes * R.lane;
+      meshLanes += lanesBelow[r] as number;
+      y = meshLanes > 0 ? meshY + houseH + L.under + (meshLanes - 1) * R.lane : meshY + houseH;
+      return;
+    }
+    if (ledger && box !== undefined) {
+      tabY[r] = y + (rowBoxes.indexOf(box) === 0 ? R.drop : (carded(box) ? L.cards : 0) + R.rowGap + n * R.lane);
+      rowY[r] = (tabY[r]) + heights.get(box) + 46 + R.encPad;
+      y = (rowY[r]) + houseH + R.encPad + (gauged(box) ? R.gauge : 0);
+      return;
+    }
+    rowY[r] = y + (r === 0 ? R.tie : R.rowGap);
+    y = (rowY[r]) + houseH;
+    floorY[r] = y + L.under;
+    if ((lanesBelow[r] as number) > 0) y = (floorY[r]) + ((lanesBelow[r] as number) - 1) * R.lane;
+    if (bus && box !== undefined) {
+      busY[r] = (rowY[r]) + houseH + R.busDrop;
+      y = (busY[r]) + heights.get(box) / 2 + (carded(box) ? L.cards - R.rowGap : 0);
+    }
+  });
+
+  // 人と、人が持つ部品を置く
+  const delta = new Map<string, [number, number]>();
+  const PARTS = ["pills", "columns", "converters", "plates", "gauges", "events", "folds", "checks"] as const;
+  const place = (id: string, dx: number, dy: number): void => {
+    delta.set(id, [dx, dy]);
+    move(parties.get(id), dx, dy);
+    for (const k of PARTS) for (const x of (out[k] ?? []) as Owned[]) if (x.party === id) move(x, dx, dy);
+  };
+  people.forEach((id, i) => {
+    const p = parties.get(id);
+    place(id, (colX[i] as number) - (p.x + p.w / 2), rowTop - p.y);
+  });
+  // 槽は人の列の下の、トークンの行に置く
+  const tankDelta = new Map<string, [number, number]>();
+  for (const t of tanks) {
+    const r = rowOf.get(t.token);
+    if (r === undefined) continue;
+    const slot = mesh ? slotsOf(t.party).indexOf(t.token) : 0;
+    const x0 = mesh
+      ? (colX[index.get(t.party)] as number) - tanksW(t.party) / 2 + slotX(t.party, slot) + (P.tank.w - t.w) / 2
+      : (colX[index.get(t.party)] as number) - t.w / 2;
+    tankDelta.set(`${t.party}\0${t.token}`, [round3(x0) - t.x, round3((rowY[r] as number) + P.housing.top) - t.y]);
+  }
+  for (const k of ["tanks", "glasses", "levels"] as const)
+    for (const x of (out[k] ?? []) as OwnedTank[]) {
+      const d = tankDelta.get(`${x.party}\0${x.token}`);
+      if (d) move(x, d[0], d[1]);
+    }
+  // 入れ物は槽ごとに作り直す。札を持つ人の入れ物は札を囲む幅で残す (Tracelyth #221)。
+  // 槽の行が在る図は、札の入れ物を槽の行の下の行に並べて槽と重ねず、槽の行が無い図は札を人の下に置いたままにする
+  const ownHousings = out.housings ?? [];
+  // 網型は槽ごとの入れ物を描かない。槽が1つずつ行に並ぶので、囲むと中身の少ない点線の枠が並ぶ (Tracelyth #221)
+  out.housings = mesh
+    ? []
+    : tanks
+        .filter((t) => rowOf.has(t.token))
+        .map((t) => ({ party: t.party, token: t.token, row: 0, x: round3(t.x - PAD), y: round3(t.y - P.housing.top), w: houseW, h: houseH }));
+  const plateTop = rows.length > 0 ? y + R.rowGap : undefined;
+  for (const h of ownHousings) {
+    const d = delta.get(h.party);
+    const own = (out.plates ?? []).filter((p) => p.party === h.party);
+    if (!d || own.length === 0) continue;
+    const left = Math.min(...own.map((p) => p.x));
+    const right = Math.max(...own.map((p) => p.x + p.w));
+    // 槽を描かない人の札は、空いた槽の行を飛ばさず人の下に置いたままにする (Tracelyth #221)
+    const below = plateTop !== undefined && tanks.some((t) => t.party === h.party && rowOf.has(t.token));
+    const beside = below && besideW(h.party) > 0;
+    const i = index.get(h.party);
+    const dx = beside
+      ? round3((colX[i] as number) + tanksW(h.party) / 2 + gapAfter(h.party, slotsOf(h.party).length - 1) + PAD - left)
+      : below
+        ? round3((colX[i] as number) - (left + right) / 2)
+        : 0;
+    const dy = beside ? round3(meshY - (h.y + d[1])) : below ? round3((plateTop) - (h.y + d[1])) : 0;
+    // 人と一緒に動かした札をもう一度動かすので、動かした物の記録を分ける
+    const again = new WeakSet<object>();
+    for (const p of [...own, ...(out.columns ?? []).filter((c) => c.party === h.party)]) moveParts(p, dx, dy, again);
+    // 槽の右に並べた入れ物は槽の上端から始め、人の名前に掛けない
+    const top = beside ? P.housing.top : 0;
+    out.housings.push({ ...h, x: round3(left + dx - PAD), y: round3(h.y + d[1] + dy + top), w: round3(right - left + PAD * 2), h: round3(h.h - top) });
+  }
+  // 人の名前から一番上の入れ物へ下ろす線。帳簿型は張り出しが間に入るので引かない
+  out.ties = ledger
+    ? []
+    : people.flatMap((id) => {
+        const p = parties.get(id);
+        const tops = [...out.housings.filter((h) => h.party === id).map((h) => h.y), ...(mesh ? tanks.filter((t) => t.party === id && rowOf.has(t.token)).map((t) => t.y) : [])];
+        const y1 = round3(p.y + reach(id) + P.tie.gap);
+        // 名前のすぐ下に入れ物が在る時は、切れ端に見える短い線を引かない (Tracelyth #221)
+        return tops.length === 0 || Math.min(...tops) - y1 < 24 ? [] : [{ party: id, x: round3(p.x + p.w / 2), y1, y2: Math.min(...tops) }];
+      });
+
+  // 呼び出しは、呼ぶ人と呼ばれる物の組ごとに1本のパイプにする。呼ぶ人を替えても置き場所を変えないよう、どの人がどの箱を呼んでもよい通り道を先に取っておく
+  const pairs: { from: string; to: string }[] = [];
+  for (const step of diagram.steps)
+    for (const e of step.events) if (e.type === "call" && parties.has(e.from) && parties.has(e.to) && !pairs.some((q) => q.from === e.from && q.to === e.to)) pairs.push({ from: e.from, to: e.to });
+  const reserved = people.flatMap((id) => boxes.map((b, k): ReservedCall => ({ from: id, to: b, k, i: index.get(id) })));
+  const calls = pairs.map((q): RowCall => reserved.find((c) => c.from === q.from && c.to === q.to) ?? { ...q, way: "row" });
+  // 網型で列の隣どうしの呼び出しは、上の形 (Tracelyth #199) と同じく向かい合う横どうしを横線でつなぎ、列の上の帯を使わない。
+  // 2人が互いに呼ぶ時は、2本を上下に離す (Tracelyth #221)
+  const sideBySide = new Set(mesh ? calls.filter((c) => c.way === "row" && index.has(c.from) && index.has(c.to) && Math.abs(index.get(c.from) - index.get(c.to)) === 1) : []);
+  const sideShift = new Map<RowCall, number>();
+  for (const c of sideBySide) if ([...sideBySide].some((x) => x.from === c.to && x.to === c.from)) sideShift.set(c, index.get(c.from) < index.get(c.to) ? -L.under / 2 : L.under / 2);
+  const rowCalls = calls.filter((c) => c.way === "row" && !sideBySide.has(c));
+  // 2人を結ぶ線は人の列の上を通す。列の中どうしの呼び出しは列のすぐ上を、2人を結ぶ線はその上を通る
+  const keyOf = (l: PipeLink): string => `${l.owner}\0${l.name}`;
+  const groups = [...new Set((out.links ?? []).map(keyOf))];
+  // 2人をキーに持つ値は使う側が持つ券として描き、2人を結ぶ線を引かないので、人の列の上に線の段を空けない。
+  // 呼び方で2人を結ぶ値の有る無しが変わっても、列の高さは変わらない (Tracelyth #175、#221)
+  const top0 = rowTop - rowCalls.length * L.under;
+  // 人の丸の上から箱へ上げる呼び出しの横の位置。同じ人から別の箱へ上げる呼び出しは横へずらす
+  const upX = (c: ReservedCall): number => round3((colX[c.i] as number) + (c.k - (B - 1) / 2) * R.up);
+  /**
+   * 網型で人から箱へ上げる呼び出しが、箱のどちらの横の縁へ入るか。0 は左、2 は右、`undefined` は下の縁の口へ入る。
+   * 丸が箱の幅の外に居る時は、箱の上下の真ん中まで上げて近い方の横の縁へ1回だけ折って入る (#3813)。箱を置いた後に決める
+   */
+  let sideOf = (_c: ReservedCall): 0 | 2 | undefined => undefined;
+
+  // 箱を置く
+  const boxX = new Map<string, number>() as Held<string, number>;
+  const boxY = new Map<string, number>() as Held<string, number>;
+  const portX = new Map<RowCall, number>() as Held<RowCall, number>;
+  const turnOf = new Map<RowCall, number>();
+  let boxBottom = 0;
+  const encX = n > 0 ? houseX(0) - R.encPad : 0;
+  // 帳簿型の張り出しは、最初の入れ物の右の縁から囲みの右の縁までを上へ張り出す。最初の枝と全ての呼び出しの入口がこの幅に入り、左に段が付く
+  const tabX = n > 0 ? houseX(0) + houseW : encX;
+  if (mesh) {
+    // 網型は人の列の上の真ん中に箱を並べ、箱の下の口へ呼び出しを上げる。口から遠いパイプほど箱の近くで曲げて、ほかのパイプを越えない
+    const rowCenter = n === 0 ? 200 : ((colX[0] as number) + (colX[n - 1] as number)) / 2;
+    const total = boxes.reduce((s, b) => s + widths.get(b), 0) + Math.max(0, B - 1) * L.boxGap;
+    let bx = rowCenter - total / 2;
+    for (const b of boxes) {
+      boxX.set(b, bx);
+      bx += widths.get(b) + L.boxGap;
+    }
+    // 描く呼び出しの人の出口が箱の端を少しだけ外れる時は、箱を横へずらして出口の真上に口を置く。
+    // ずらさないと、口を箱の端に寄せた分だけ線が途中で小さく折れる。隣の箱との間は空けたままにする (Tracelyth #221)
+    boxes.forEach((id, k) => {
+      const xs = reserved.filter((c) => c.to === id && calls.includes(c)).map(upX);
+      if (xs.length === 0) return;
+      const x0 = boxX.get(id);
+      const w = widths.get(id);
+      const over = Math.max(...xs) - (x0 + w - 14);
+      const under = x0 + 14 - Math.min(...xs);
+      const need = over > 0 ? over : under > 0 ? -under : 0;
+      if (need === 0 || Math.abs(need) > 48 || (over > 0 && under > 0) || Math.max(...xs) - Math.min(...xs) > w - 28) return;
+      const left = k > 0 ? boxX.get(boxes[k - 1] as string) + widths.get(boxes[k - 1] as string) + L.boxGap : -Infinity;
+      const right = k < boxes.length - 1 ? boxX.get(boxes[k + 1] as string) - L.boxGap : Infinity;
+      const nx = round3(x0 + need);
+      if (nx >= left && nx + w <= right) boxX.set(id, nx);
+    });
+    sideOf = (c) => {
+      const x = upX(c);
+      const x0 = boxX.get(c.to);
+      const x1 = x0 + widths.get(c.to);
+      if (x >= x0 - 0.5 && x <= x1 + 0.5) return undefined;
+      const [a, z] = x < x0 ? [x, x0] : [x1, x];
+      // 人と箱の間に別の箱が在る時は、横へ入る線がその箱を横切るので、下の縁の口へ入る
+      if (boxes.some((b) => b !== c.to && boxX.get(b) < z && boxX.get(b) + widths.get(b) > a)) return undefined;
+      return x < x0 ? 0 : 2;
+    };
+    /** 箱の下の縁に並べる口の位置。人の真上を先に取り、口どうしの間を `L.port` 空けて縁の中へ収める */
+    const bottomPorts = (id: string, list: readonly ReservedCall[]): number[] => {
+      const lo = boxX.get(id) + L.portPad;
+      const hi = boxX.get(id) + widths.get(id) - L.portPad;
+      const ps = list.map((c) => Math.min(hi, Math.max(lo, upX(c))));
+      for (let j = 1; j < ps.length; j++) ps[j] = Math.max(ps[j] as number, (ps[j - 1] as number) + L.port);
+      for (let j = ps.length - 2; j >= 0; j--)
+        if ((ps[j + 1] as number) > hi || (ps[j] as number) > (ps[j + 1] as number) - L.port) ps[j] = Math.min(ps[j] as number, Math.min(ps[j + 1] as number, hi) - L.port);
+      if (ps.length > 0 && (ps[ps.length - 1] as number) > hi) ps[ps.length - 1] = hi;
+      return ps;
+    };
+    // 箱と人の間は、全ての人から箱への道を下の縁へ入れた時の折る段の数で決める (0.79.2と同じ)。
+    // 横の縁へ入る道 (#3813) と券 (#3819) の有る無しは呼び方で変わるので、間を決めるのに使わない。
+    // 使うと、カタログで呼び方を切り替えた時に箱と人が動く (Tracelyth #221、#3826)
+    let levels = 0;
+    for (const id of boxes) {
+      const all = reserved.filter((c) => c.to === id).sort((a, b) => upX(a) - upX(b));
+      const aps = bottomPorts(id, all);
+      levels = Math.max(levels, all.filter((c, j) => upX(c) < (aps[j] as number) - 0.5).length, all.filter((c, j) => upX(c) > (aps[j] as number) + 0.5).length);
+      // 箱の横の縁へ入る呼び出しは下の縁の口を使わず、箱の下で折る段も要らない (#3813)
+      const list = reserved.filter((c) => c.to === id && sideOf(c) === undefined).sort((a, b) => upX(a) - upX(b));
+      const ps = bottomPorts(id, list);
+      list.forEach((c, j) => portX.set(c, round3(ps[j] as number)));
+      const lefts = list.filter((c) => upX(c) < portX.get(c) - 0.5);
+      const rights = list.filter((c) => upX(c) > portX.get(c) + 0.5).reverse();
+      lefts.forEach((c, j) => turnOf.set(c, j));
+      rights.forEach((c, j) => turnOf.set(c, j));
+      // 箱の高さは全ての人から箱への道で決めて呼び方で変えないが、口の位置は描く呼び出しだけで決め直す。
+      // 描かない道の口が間を取ると、描く線の口が人の出口から少しずれて、線が途中で小さく折れる (Tracelyth #221)
+      const drawn = list.filter((c) => calls.includes(c));
+      const edge = 14;
+      const dlo = boxX.get(id) + edge;
+      const dhi = boxX.get(id) + widths.get(id) - edge;
+      const dps = drawn.map((c) => Math.min(dhi, Math.max(dlo, upX(c))));
+      for (let j = 1; j < dps.length; j++) dps[j] = Math.max(dps[j] as number, (dps[j - 1] as number) + L.port);
+      for (let j = dps.length - 2; j >= 0; j--)
+        if ((dps[j + 1] as number) > dhi || (dps[j] as number) > (dps[j + 1] as number) - L.port) dps[j] = Math.min(dps[j] as number, Math.min(dps[j + 1] as number, dhi) - L.port);
+      drawn.forEach((c, j) => portX.set(c, round3(dps[j] as number)));
+      const dl = drawn.filter((c) => upX(c) < portX.get(c) - 0.5);
+      const dr = drawn.filter((c) => upX(c) > portX.get(c) + 0.5).reverse();
+      for (const c of drawn) turnOf.delete(c);
+      dl.forEach((c, j) => turnOf.set(c, j));
+      dr.forEach((c, j) => turnOf.set(c, j));
+    }
+    // 網型は2人を結ぶ線を券で描き、箱と人の間に線の段を通さないので、箱の下の空きを詰める (Tracelyth #225)
+    boxBottom = top0 - MESH_CLEAR - levels * L.turn - L.band;
+    for (const b of boxes) boxY.set(b, boxBottom - heights.get(b));
+  } else {
+    for (const b of rowBoxes) {
+      const r = rowOf.get(tokenOf.get(b)) as number;
+      if (ledger) {
+        boxX.set(b, tabX + R.tabPad);
+        boxY.set(b, (tabY[r] as number) + 10);
+      } else {
+        boxX.set(b, houseX(0) - R.boxGap - widths.get(b));
+        boxY.set(b, (busY[r] as number) - heights.get(b) / 2);
+      }
+    }
+  }
+  for (const b of boxes) {
+    if (!boxX.has(b)) continue;
+    const p = parties.get(b);
+    const w = widths.get(b);
+    place(b, boxX.get(b) - p.x + (w - p.w) / 2, boxY.get(b) - p.y);
+    const extra = w - p.w;
+    p.x = round3(p.x - (w - p.w) / 2);
+    p.w = w;
+    p.h = heights.get(b);
+    p.token = tokenOf.get(b);
+    if (p.label) p.label.x = round3(p.x + p.w / 2 - p.label.w / 2);
+    if (p.sub) p.sub.x = round3(p.x + p.w / 2 - p.sub.w / 2);
+    fitFrames(out, p);
+    fitRows(out, b, extra);
+  }
+  const box = (id: string): PipeParty => parties.get(id);
+
+  // 帳簿型の囲みと張り出しと分配管、母線型の母線、トークンの行ごとの値のパイプ
+  const valuePipes: PipeValuePipe[] = [];
+  const branchOf = new Map<string, Point[]>();
+  out.ledgers = [];
+  out.busLines = [];
+  rows.forEach((token, r) => {
+    const id = tokenBox.get(token);
+    const ids = holdersOf(token);
+    if (!mesh && id !== undefined) {
+      const b = box(id);
+      const ends = ids.map((who) => ({ who, t: tankOf(who, token) as PipeTank, x: riserOf(index.get(who)) }));
+      const trunkY = ledger ? round3(b.y + b.h + 18) : (busY[r] as number);
+      for (const { who, t, x } of ends) {
+        const pts: [Point, Point, Point] = [
+          [round3(t.x + t.w), round3(t.y + PORT_Y)],
+          [x, round3(t.y + PORT_Y)],
+          [x, trunkY],
+        ];
+        branchOf.set(`${who}\0${token}`, pts);
+        const valve = ledger ? { x, y: round3((t.y + PORT_Y + (rowY[r] as number) - R.encPad) / 2) } : undefined;
+        valuePipes.push({
+          token,
+          from: who,
+          to: id,
+          holder: who,
+          points: pts,
+          ...(valve ? { valve } : {}),
+          ports: [
+            { party: who, token, side: "right", x: pts[0][0], y: pts[0][1] },
+            { party: id, token, side: "bottom", x, y: trunkY },
+          ],
+          tone: t.tone ?? 0,
+          group: `v${valuePipes.length}`,
+        });
+      }
+      const xs = ends.map((e) => e.x);
+      if (ledger) {
+        const right = round3(Math.max(n > 0 ? riserOf(n - 1) + R.encPad : 0, b.x + b.w + R.tabPad));
+        const encY = (rowY[r] as number) - R.encPad;
+        const enclosure = { x: round3(encX), y: round3(encY), w: round3(right - round3(encX)), h: round3(houseH + R.encPad * 2) };
+        const tab = { x: round3(tabX), y: round3(tabY[r] as number), w: round3(right - round3(tabX)), h: round3(encY - (tabY[r] as number)) };
+        (out.ledgers as PipeLedger[]).push({ token, box: id, enclosure, tab, manifold: { x1: round3(Math.min(...xs, b.x + b.w / 2)), x2: round3(Math.max(...xs, b.x + b.w / 2)), y: trunkY } });
+      } else {
+        (out.busLines as PipeBusLine[]).push({ token, box: id, x1: round3(b.x + b.w), x2: round3(Math.max(...xs, b.x + b.w + 40)), y: trunkY });
+      }
+      return;
+    }
+    // 槽の横どうしを結ぶ隣の組と、槽の下を通る組
+    const list = rowPairs[r] as RowPair[];
+    const unders = underRoutes(tankPairs[r] ?? [], floorY[r] as number, picked[r]?.sides);
+    const routeOf = new Map<RowPair, Point[]>();
+    for (const [p, pts] of unders) routeOf.set(p.q, pts);
+    clearBottomText(out.levels ?? [], tanks, [...unders.values()]);
+    for (const q of list) {
+      let pts = routeOf.get(q);
+      if (!pts) {
+        const a = tankOf(people[q.i] as string, token) as PipeTank;
+        const c = tankOf(people[q.j] as string, token) as PipeTank;
+        pts = [
+          [round3(a.x + a.w), round3(a.y + PORT_Y)],
+          [round3(c.x), round3(c.y + PORT_Y)],
+        ];
+      }
+      // 網型は左の人から、ETH のパイプは送った人から引く
+      const left = people[q.i] as string;
+      const from = mesh ? left : q.from;
+      const to = mesh ? (people[q.j] as string) : q.to;
+      valuePipes.push(pairPipe(token, from, to, from === left ? pts : [...pts].reverse(), (who) => tankOf(who, token) as PipeTank, faded, valuePipes.length));
+    }
+  });
+  out.valuePipes = valuePipes;
+  out.stubs = [];
+  out.crossings = [];
+  out.buses = [];
+  out.pipes = [];
+  out.bridges = mesh || ethMoved.length > 1 ? bridgesOf(valuePipes) : [];
+
+  // 移動は、2人を結ぶパイプか、送る人の枝から分配管か母線を通って受ける人の枝へ流す
+  const pipeBetween = (a: string, b: string, token: string): PipeValuePipe | undefined =>
+    valuePipes.find((v) => v.token === token && box(v.to)?.shape !== "token" && ((v.from === a && v.to === b) || (v.from === b && v.to === a)));
+  for (const f of out.flows ?? []) {
+    const pp = pipeBetween(f.from, f.to, f.token);
+    let pts: Point[] | undefined;
+    if (pp) pts = pp.from === f.from ? pp.points : [...pp.points].reverse();
+    else {
+      const a = branchOf.get(`${f.from}\0${f.token}`);
+      const b = branchOf.get(`${f.to}\0${f.token}`);
+      if (a && b) pts = simplifyPath([...a, ...[...b].reverse()]);
+    }
+    if (!pts) continue;
+    f.points = pts.map((p): Point => [...p]);
+    f.arrow = flowArrow(f.points);
+  }
+
+  // 呼び出しのパイプ。網型は丸の上から上げて箱の下の口に入る。母線型は丸の上から人の列の上の通り道へ上げ、箱の左を下りて箱の左の縁に入る。
+  // 帳簿型は1つ目の張り出しへは丸の右の横から出て入れ物の右の隣との間を下り、2つ目からの張り出しへは丸の上から上げて囲みの右を下り、張り出しの上を横へ通って入る
+  const laneTop = top0 - R.entry;
+  const rankOf = (c: ReservedCall): number => (ledger ? (c.k - 1) * n + (n - 1 - c.i) : c.k * n + c.i);
+  const rightmost = n > 0 ? Math.max(...out.ledgers.map((l) => l.enclosure.x + l.enclosure.w), riserOf(n - 1)) : 0;
+  const boxLeft = Math.min(...rowBoxes.map((b) => box(b).x));
+  const callRoute = (c: RowCall): Point[] | undefined => {
+    const from = parties.get(c.from);
+    const to = parties.get(c.to);
+    // 自分を呼ぶ呼び出し (multicall の delegatecall) は線を引かない。引くと線と札が箱の中を横切る (Tracelyth #221)
+    if (!from || !to || c.from === c.to) return undefined;
+    if (c.way !== "row") {
+      const x = upX(c);
+      if (mesh) {
+        const side = sideOf(c);
+        if (side !== undefined) {
+          const my = round3(to.y + to.h / 2);
+          return simplifyPath([
+            [x, from.y],
+            [x, my],
+            [side === 0 ? to.x : round3(to.x + to.w), my],
+          ]);
+        }
+        const px = portX.get(c);
+        const ty = round3(boxBottom + L.band + (turnOf.get(c) ?? 0) * L.turn);
+        return simplifyPath(
+          Math.abs(px - x) < 0.5
+            ? [
+                [x, from.y],
+                [x, boxBottom],
+              ]
+            : [
+                [x, from.y],
+                [x, ty],
+                [px, ty],
+                [px, boxBottom],
+              ],
+        );
+      }
+      const lane = round3(laneTop - rankOf(c) * R.lane);
+      if (bus) {
+        const dx = round3(boxLeft - R.entry - rankOf(c) * R.lane);
+        const ey = round3(to.y + (to.h * (c.i + 1)) / (n + 1));
+        return simplifyPath([
+          [x, from.y],
+          [x, lane],
+          [dx, lane],
+          [dx, ey],
+          [to.x, ey],
+        ]);
+      }
+      const l = (out.ledgers as PipeLedger[]).find((x) => x.box === c.to);
+      if (!l) return undefined;
+      if (c.k === 0) {
+        const cy = round3(from.y + from.h / 2);
+        const ex = round3(houseX(c.i) + houseW + R.entry);
+        return simplifyPath([
+          [round3(from.x + from.w), cy],
+          [ex, cy],
+          [ex, l.tab.y],
+        ]);
+      }
+      const lx = round3((colX[c.i] as number) - (c.k - 1) * R.up);
+      const dx = round3(rightmost + R.entry + rankOf(c) * R.lane);
+      const gy = round3(l.tab.y - R.lane * (c.i + 1));
+      const ex = round3(l.tab.x + l.tab.w - R.entry - c.i * R.lane);
+      return simplifyPath([
+        [lx, from.y],
+        [lx, lane],
+        [dx, lane],
+        [dx, gy],
+        [ex, gy],
+        [ex, l.tab.y],
+      ]);
+    }
+    if (sideBySide.has(c)) {
+      const right = to.x > from.x;
+      const y = round3((Math.max(from.y, to.y) + Math.min(from.y + from.h, to.y + to.h)) / 2 + (sideShift.get(c) ?? 0));
+      return [
+        [right ? from.x + from.w : from.x, y],
+        [right ? to.x : to.x + to.w, y],
+      ];
+    }
+    // 列の中どうしの呼び出しは、列のすぐ上を通って上から入る
+    const k = rowCalls.indexOf(c);
+    const laneY = rowTop - L.under * (k + 1);
+    const fx = from.x + from.w / 2;
+    const tx = to.x + to.w / 2;
+    if (from.shape === "token" && to.shape === "token") {
+      if (mesh) {
+        const right = tx > fx;
+        return [
+          [right ? from.x + from.w : from.x, from.y + from.h / 2],
+          [right ? to.x : to.x + to.w, to.y + to.h / 2],
+        ];
+      }
+      const down = to.y > from.y;
+      if (bus)
+        return [
+          [fx, down ? from.y + from.h : from.y],
+          [fx, down ? to.y : to.y + to.h],
+        ];
+      const sx = round3(encX - R.entry);
+      return simplifyPath([
+        [from.x, from.y + from.h / 2],
+        [sx, from.y + from.h / 2],
+        [sx, to.y + to.h / 2],
+        [to.x, to.y + to.h / 2],
+      ]);
+    }
+    const fy = from.shape === "token" ? (mesh ? from.y + from.h : from.y) : from.y;
+    // 同じ人から箱へ上がる呼び出しが同じ横の位置を通る時は、相手の側へずらして出入りする。ずらさないと2本が縦に重なる (Tracelyth #221)
+    const ups = (id: string): number[] => calls.filter((o): o is ReservedCall => o !== c && o.way !== "row" && o.from === id).map(upX);
+    const dodge = (x: number, id: string, toward: number): number => (ups(id).some((u) => Math.abs(u - x) < R.up / 2) ? round3(x + (toward >= x ? 1 : -1) * (PIPE_PAD + 10)) : x);
+    const fx2 = dodge(fx, c.from, tx);
+    const tx2 = dodge(tx, c.to, fx);
+    return simplifyPath([
+      [fx2, fy],
+      [fx2, laneY],
+      [tx2, laneY],
+      [tx2, to.shape === "token" ? (mesh ? to.y + to.h : to.y) : to.y],
+    ]);
+  };
+  // 網型の線は、箱と人の上下だけでなく左右の辺にもつなぎ、箱と人と槽と札を横切らず、ほかの線と重ならず、折れの少ない形を選ぶ。
+  // 相手が箱の横に居る呼び出しは、箱の左右の辺へL字につなぐ。上下の口だけにつなぐと、2回折れて回り込む (Tracelyth #221)
+  const finiteRect = (r: Rect): boolean => r && [r.x, r.y, r.w, r.h].every((v) => Number.isFinite(v));
+  const meshSolids: Rect[] = mesh ? [...out.parties, ...out.parties.flatMap((p) => (p.label ? [p.label] : [])), ...(out.tanks ?? []), ...(out.plates ?? [])].filter(finiteRect) : [];
+  const segsOfPts = (pts: readonly Point[]): [Point, Point][] => pts.slice(1).map((q, i) => [pts[i] as Point, q]);
+  const spanOver = (a1: number, a2: number, b1: number, b2: number): number => Math.min(Math.max(a1, a2), Math.max(b1, b2)) - Math.max(Math.min(a1, a2), Math.min(b1, b2));
+  const routeCost = (pts: readonly Point[], own: readonly Rect[], used: readonly [Point, Point][]): number => {
+    const ss = segsOfPts(pts);
+    let cost = (pts.length - 2) * 30 + ss.reduce((s, [a, b]) => s + Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]), 0) * 0.02;
+    for (const [a, b] of ss) {
+      const x1 = Math.min(a[0], b[0]) - 6,
+        x2 = Math.max(a[0], b[0]) + 6,
+        y1 = Math.min(a[1], b[1]) - 6,
+        y2 = Math.max(a[1], b[1]) + 6;
+      cost += meshSolids.filter((r) => !own.includes(r) && x1 < r.x + r.w && r.x < x2 && y1 < r.y + r.h && r.y < y2).length * 1e3;
+      const va = Math.abs(a[0] - b[0]) < 0.5;
+      for (const [c, d] of used) {
+        const vc = Math.abs(c[0] - d[0]) < 0.5;
+        if (va && vc && Math.abs(a[0] - c[0]) < PIPE_PAD && spanOver(a[1], b[1], c[1], d[1]) > 2) cost += 300;
+        else if (!va && !vc && Math.abs(a[1] - c[1]) < PIPE_PAD && spanOver(a[0], b[0], c[0], d[0]) > 2) cost += 300;
+        else if (va !== vc) {
+          const [h1, h2, v1, v2] = va ? [c, d, a, b] : [a, b, c, d];
+          if (v1[0] > Math.min(h1[0], h2[0]) && v1[0] < Math.max(h1[0], h2[0]) && h1[1] > Math.min(v1[1], v2[1]) && h1[1] < Math.max(v1[1], v2[1])) cost += 5;
+        }
+      }
+    }
+    return cost;
+  };
+  const ownOf = (id: string): Rect[] => {
+    const p = parties.get(id);
+    return p ? [p, ...(p.label ? [p.label] : [])] : [];
+  };
+  const callPts = new Map(calls.map((c) => [`${c.from}>${c.to}`, callRoute(c)]));
+  if (mesh) {
+    const pipeSegs = valuePipes.flatMap((v) => segsOfPts(v.points));
+    for (const c of calls) {
+      const key = `${c.from}>${c.to}`;
+      const now = callPts.get(key);
+      const F = parties.get(c.from);
+      const T = parties.get(c.to);
+      if (!now || !F || !T || sideBySide.has(c) || c.from === c.to) continue;
+      const fromBox = boxes.includes(c.from);
+      const toBox = boxes.includes(c.to);
+      if (fromBox === toBox) continue;
+      const used = [...pipeSegs, ...[...callPts].filter(([k]) => k !== key).flatMap(([, p]) => (p ? segsOfPts(p) : []))];
+      const own = [...ownOf(c.from), ...ownOf(c.to)];
+      const cands: Point[][] = [now];
+      const B = fromBox ? F : T;
+      const P2 = fromBox ? T : F;
+      const x = fromBox ? round3(P2.x + P2.w / 2) : c.way !== "row" ? upX(c) : round3(P2.x + P2.w / 2);
+      const bottom = B.y + B.h;
+      const above = P2.y > bottom;
+      if (x > B.x + 14 && x < B.x + B.w - 14)
+        cands.push(
+          above
+            ? [
+                [x, P2.y],
+                [x, bottom],
+              ]
+            : [
+                [x, P2.y + P2.h],
+                [x, B.y],
+              ],
+        );
+      else {
+        // 横の縁の口は上下の真ん中から上と下へ交互に、角の丸みに掛からない所まで置く (#3813)
+        const sideX = x < B.x ? B.x : B.x + B.w;
+        const mid = B.y + B.h / 2;
+        for (const j of [0, -1, 1, -2, 2, -3, 3]) {
+          if (Math.abs(j) * 16 > B.h / 2 - 10) continue;
+          const y = round3(mid + j * 16);
+          cands.push(
+            above
+              ? [
+                  [x, P2.y],
+                  [x, y],
+                  [sideX, y],
+                ]
+              : [
+                  [x, P2.y + P2.h],
+                  [x, y],
+                  [sideX, y],
+                ],
+          );
+        }
+      }
+      // 口が辺の真ん中から離れるほど値を足す。1px で 0.5 なので、60px 離れると折れ 1 回 (30) と同じ値になる (#3813)
+      const offMiddle = (p: readonly Point[]): number => {
+        const e = (fromBox ? p[0] : p[p.length - 1]) as Point;
+        const onSide = Math.abs(e[0] - B.x) < 0.5 || Math.abs(e[0] - (B.x + B.w)) < 0.5;
+        return (onSide ? Math.abs(e[1] - (B.y + B.h / 2)) : Math.abs(e[0] - (B.x + B.w / 2))) * 0.5;
+      };
+      const costOf = (p: readonly Point[]): number => routeCost(p, own, used) + offMiddle(p);
+      const pick = cands.map((p) => (fromBox && p !== now ? [...p].reverse() : p)).reduce((best, p) => (costOf(p) < costOf(best) ? p : best));
+      callPts.set(key, pick);
+    }
+    // 同じ箱の同じ横の縁へ1回だけ折って入る管は、上下の真ん中を挟んで同じ間で並べる。
+    // 人の丸から上げる管は遠い人ほど上に入れ、先に折れた管が近い人の上げる管を越えない (#3813)
+    const sideIn = new Map<string, { key: string; box: PipeParty; fromBox: boolean; x: number; sideX: number; start: Point }[]>();
+    for (const c of calls) {
+      const key = `${c.from}>${c.to}`;
+      const p = callPts.get(key);
+      const fromBox = boxes.includes(c.from);
+      const B = parties.get(fromBox ? c.from : c.to);
+      if (!p || p.length !== 3 || !B || fromBox === boxes.includes(c.to) || sideBySide.has(c)) continue;
+      const q = fromBox ? [...p].reverse() : p;
+      const [s, t, e] = q as [Point, Point, Point];
+      const onSide = Math.abs(e[0] - B.x) < 0.5 || Math.abs(e[0] - (B.x + B.w)) < 0.5;
+      if (!onSide || Math.abs(s[0] - t[0]) > 0.5 || Math.abs(t[1] - e[1]) > 0.5) continue;
+      const k = `${B.id}|${e[0]}|${s[1] > B.y + B.h ? "below" : "above"}`;
+      sideIn.set(k, [...(sideIn.get(k) ?? []), { key, box: B, fromBox, x: s[0], sideX: e[0], start: s }]);
+    }
+    for (const list of sideIn.values()) {
+      const B = (list[0] as (typeof list)[number]).box;
+      const below = (list[0] as (typeof list)[number]).start[1] > B.y + B.h;
+      const room = Math.max(0, B.h / 2 - 10);
+      const step = list.length > 1 ? Math.min(LANE_STEP, (room * 2) / (list.length - 1)) : 0;
+      // 遠い人から順に、下から上げる管は上の口、上から下ろす管は下の口を取る
+      const sorted = [...list].sort((a, b) => Math.abs(b.x - b.sideX) - Math.abs(a.x - a.sideX));
+      sorted.forEach((it, j) => {
+        const off = (j - (list.length - 1) / 2) * step;
+        const y = round3(B.y + B.h / 2 + (below ? off : -off));
+        const pts: Point[] = [it.start, [it.x, y], [it.sideX, y]];
+        callPts.set(it.key, it.fromBox ? pts.reverse() : pts);
+      });
+    }
+  }
+  // 網型は自分を呼ぶ呼び出しの線を引かない。並べ直す前の線が箱から離れた所に残り、線の上の札が図の外へはみ出す (Tracelyth #225)
+  for (const c of out.calls ?? []) {
+    if (mesh && c.from === c.to) {
+      c.points = [];
+      c.lit = [];
+      continue;
+    }
+    const pts = callPts.get(`${c.from}>${c.to}`);
+    if (!pts) continue;
+    c.points = pts.map((p): Point => [...p]);
+    c.lit = pts.map((p): Point => [...p]);
+    c.y = (pts[0] as Point)[1];
+  }
+  for (const l of out.lanes ?? []) {
+    if (mesh && l.from === l.to) {
+      l.points = [];
+      continue;
+    }
+    const pts = callPts.get(`${l.from}>${l.to}`);
+    if (pts) l.points = pts.map((p): Point => [...p]);
+  }
+  for (const m of out.mains ?? []) {
+    m.points = [];
+    // 網型は自分を呼ぶ枝も、管と弁を並べる前の所に残さないよう外す (Tracelyth #225)
+    if (mesh) m.branches = (m.branches ?? []).filter((b) => b.to !== m.from);
+    for (const b of m.branches ?? []) {
+      const pts = callPts.get(`${m.from}>${b.to}`);
+      if (!pts) continue;
+      b.points = pts.map((p): Point => [...p]);
+      const [p0, p1] = pts as [Point, Point?];
+      const flat = p1 && Math.abs(p1[1] - p0[1]) < 0.5 && Math.abs(p1[0] - p0[0]) >= P.call.valveAt + P.valve.r * 2;
+      const dir = p1 ? Math.sign((flat ? p1[0] - p0[0] : p1[1] - p0[1]) || -1) : -1;
+      b.valve = flat ? { x: p0[0] + dir * P.call.valveAt, y: p0[1], vertical: false, under: false } : { x: p0[0], y: p0[1] + dir * P.call.valveAt, vertical: true, under: false };
+    }
+    m.y = m.branches?.[0]?.points?.[0]?.[1] ?? m.y;
+  }
+
+  // 確かめの計器。網型は箱の上に載せ、帳簿型は囲みの下に、母線型は箱の下に吊るす
+  // 網型で表の形でない箱 (コントラクト) の計器は、その箱へ入る呼び出しの管の上の、箱の縁の手前に載せる (#3990)。
+  // 箱の並びの端に吊るす決まりはトークンの箱の物で、コントラクトの箱の計器は置き直されず、図の端に残っていた。
+  // 計器の右の印と箱の縁の間を 16px 空ける。確かめた段かその前の段の呼び出しを選び、無ければ最初の呼び出しを使う
+  const onCall = (g: PipeGauge): void => {
+    const into = (out.calls ?? []).filter((c) => c.to === g.party && c.from !== g.party && c.points.length > 1);
+    const call = [...into].reverse().find((c) => c.step <= g.step) ?? into[0];
+    if (!call) return;
+    const end = call.points[call.points.length - 1] as Point;
+    const prev = call.points[call.points.length - 2] as Point;
+    const len = Math.hypot(end[0] - prev[0], end[1] - prev[1]);
+    const back = 16 + g.lamp.r * 2 + P.gauge.lampGap + g.r;
+    if (len < back + g.r) return;
+    const cx = round3(end[0] + ((prev[0] - end[0]) / len) * back);
+    const cy = round3(end[1] + ((prev[1] - end[1]) / len) * back);
+    Object.assign(g, { cx, cy, x: cx - g.r, y: cy - g.r, on: "call", lamp: { ...g.lamp, x: cx + g.r + P.gauge.lampGap, y: cy - g.r + 4 } });
+    delete g.stem;
+    delete g.side;
+  };
+  for (const g of out.gauges ?? []) {
+    const p = parties.get(g.party);
+    if (p && mesh && !boxes.includes(g.party)) onCall(g);
+    if (!p || !boxes.includes(g.party)) continue;
+    const l = out.ledgers.find((x) => x.box === g.party);
+    // 網型は、箱の並びの左端の箱の計器を箱の左に、右端の箱の計器を箱の右に、箱の上端の高さで吊るす。
+    // 箱の上に載せると、止まる呼び方の時だけ図の上が伸び、呼び方で箱と槽の置き場所が変わる (Tracelyth #225)
+    const span = g.r * 2 + P.gauge.lampGap + P.gauge.lamp * 2;
+    const k = boxes.indexOf(g.party);
+    const side = mesh ? (k === 0 ? "left" : k === boxes.length - 1 ? "right" : undefined) : undefined;
+    const cx = round3(side === "left" ? p.x - 16 - span + g.r : side === "right" ? p.x + p.w + 16 + g.r : p.x + p.w / 2 - (P.gauge.lampGap + P.gauge.lamp * 2) / 2);
+    const hang = l ? l.enclosure.y + l.enclosure.h : p.y + p.h;
+    const cy = round3(side ? p.y + g.r + 4 : mesh ? p.y - P.gauge.stemGap - g.r : hang + P.gauge.stemGap + g.r);
+    const stem = side ? undefined : mesh ? { y1: round3(cy + g.r), y2: p.y } : { y1: round3(hang), y2: round3(cy - g.r) };
+    Object.assign(g, { cx, cy, x: cx - g.r, y: cy - g.r, lamp: { ...g.lamp, x: cx + g.r + P.gauge.lampGap, y: cy - g.r + 4 }, stem, ...(side ? { side } : {}) });
+  }
+  // 札。人の槽の札は槽と、人の札は人と、箱の札とトークンの額の札は箱と一緒に動かす。箱を持たないトークンの額の札は、その流れのパイプの下に置く
+  const underChips: PipeChip[] = [];
+  for (const c of out.chips ?? []) {
+    if (c.kind === "return") continue;
+    const d =
+      c.party !== undefined && c.token !== undefined && tankDelta.has(`${c.party}\0${c.token}`)
+        ? tankDelta.get(`${c.party}\0${c.token}`)
+        : c.party !== undefined && delta.has(c.party)
+          ? delta.get(c.party)
+          : c.token !== undefined && tokenBox.has(c.token)
+            ? delta.get(tokenBox.get(c.token))
+            : undefined;
+    if (d) move(c, d[0], d[1]);
+    else underChips.push(...chipUnderFlow(c, out.flows ?? []));
+  }
+  // 網型の確かめの式の札は、札入れに入れず計器の左の同じ高さに置く (#3990)。札入れは箱の並びの左に出るので、式の札が計器から離れて出ていた。
+  // 同じ段の同じ計器の式が2つ以上の時は、計器の高さの真ん中を挟んで縦に並べる
+  const formulas = mesh ? (out.chips ?? []).filter((c) => c.kind === "formula") : [];
+  for (const c of formulas) {
+    const g = (out.gauges ?? []).find((x) => x.party === c.party && x.step === c.step);
+    if (!g) continue;
+    const peers = formulas.filter((x) => x.party === c.party && x.step === c.step);
+    const k = peers.indexOf(c);
+    // 札は上の段で箱と一緒に動かし済みなので、動かした物の記録を分けてもう一度動かす
+    moveParts(c, round3(g.x - PART_GAP - c.w) - c.x, round3(g.cy - c.h / 2 + (k - (peers.length - 1) / 2) * (c.h + 4)) - c.y, new WeakSet<object>());
+  }
+  // 自分の札への書き換えと、箱の中の札への書き換えは、札を持つ物と一緒に動かす。人の下の札への書き換えは、書いた物から札の上へ真っすぐ引く
+  for (const w of out.writes ?? []) {
+    if (w.from === w.to || boxes.includes(w.to)) {
+      const d = delta.get(w.to);
+      if (d) move(w, d[0], d[1]);
+      continue;
+    }
+    const plate = w.gauge ? (out.tanks ?? []).find((t) => t.party === w.to && t.token === w.name) : (out.plates ?? []).find((p) => p.party === w.to && p.name === w.name);
+    const writer = parties.get(w.from);
+    if (!plate || !writer) {
+      w.points = [];
+      continue;
+    }
+    // 書き換えの線は、書いた物の下の、ほかの線の口と縦の線と、人と槽と札に重ならない所から下ろす。
+    // 真ん中から下ろすと、同じ箱から出る呼び出しの線と同じ所を縦に重なって通る (Tracelyth #221)
+    const top = writer.y + writer.h;
+    const bottom = plate.y - 10;
+    const px = round3(plate.x + plate.w / 2);
+    const used = [...(out.calls ?? []), ...(out.valuePipes ?? []), ...(out.writes ?? []).filter((o) => o !== w)].flatMap((o) => (Array.isArray(o.points) && o.points.length > 1 ? segs(o.points) : []));
+    const solidR = [...out.parties.filter((p) => p !== writer), ...out.parties.flatMap((p) => (p.label ? [p.label] : [])), ...(out.tanks ?? []), ...(out.plates ?? [])].filter(
+      (r) => r && [r.x, r.y, r.w, r.h].every((v) => Number.isFinite(v)),
+    );
+    // 線と縦に重なる所を一番嫌い、次に人と槽と札を横切る数を嫌い、最後に札に近い所を選ぶ
+    const costAt = (x: number): number =>
+      used.filter(([a, b]) => Math.abs(a[0] - b[0]) < 0.5 && Math.abs(a[0] - x) < PIPE_PAD && Math.max(a[1], b[1]) > top && Math.min(a[1], b[1]) < bottom).length * 100 +
+      solidR.filter((r) => x > r.x - 12 && x < r.x + r.w + 12 && r.y + r.h > top && r.y < bottom).length +
+      (out.ties ?? []).filter((t) => Math.abs(t.x - x) < 8 && Math.max(t.y1, t.y2) > top && Math.min(t.y1, t.y2) < bottom).length +
+      Math.abs(x - px) / 1e4;
+    let wx = round3(writer.x + writer.w / 2);
+    let best = costAt(wx);
+    for (let x = writer.x + 14; x <= writer.x + writer.w - 14; x += 4) {
+      const c = costAt(round3(x));
+      if (c < best) {
+        best = c;
+        wx = round3(x);
+      }
+    }
+    w.points = simplifyPath([
+      [wx, top],
+      [wx, bottom],
+      [px, bottom],
+      [px, plate.y],
+    ]);
+    // 網型は、書いた物の左右の辺から札の真上へ横に引いて下ろすL字の線と、真下の札へ真っすぐ下ろす線も比べ、
+    // 物を横切らず、ほかの線と重ならず、折れの少ない方を選ぶ (Tracelyth #221)
+    // 同じ物が同じステップで複数の札を書く時は、L字が1本だけ混ざると札の手前で交差するので、入れ子に並ぶ形のままにする
+    const siblings = (out.writes ?? []).filter((o) => o !== w && o.from === w.from && o.step === w.step && o.from !== o.to && !boxes.includes(o.to));
+    if (mesh && siblings.length === 0) {
+      const own = [writer, ...(writer.label ? [writer.label] : []), ...(out.plates ?? []).filter((p) => p.party === plate.party && p.name === (plate as PipePlate).name)];
+      const usedW = [...(out.calls ?? []), ...(out.valuePipes ?? []), ...(out.writes ?? []).filter((o) => o !== w)].flatMap((o) =>
+        Array.isArray(o.points) && o.points.length > 1 ? segsOfPts(o.points) : [],
+      );
+      const cands: Point[][] = [w.points];
+      if (px > writer.x + 14 && px < writer.x + writer.w - 14)
+        cands.push([
+          [px, top],
+          [px, plate.y],
+        ]);
+      else {
+        const sideX = px < writer.x ? writer.x : writer.x + writer.w;
+        for (const j of [0, 1, -1, 2]) {
+          const y = round3(writer.y + writer.h / 2 + j * 12);
+          if (y > writer.y + 6 && y < writer.y + writer.h - 6 && y < plate.y)
+            cands.push([
+              [sideX, y],
+              [px, y],
+              [px, plate.y],
+            ]);
+        }
+      }
+      w.points = cands.reduce((best, p) => (routeCost(p, own, usedW) < routeCost(best, own, usedW) ? p : best));
+    }
+  }
+  // 同じ物から同じ高さの札へ引く書き換えの線は、横の部分が重ならないよう、遠い札へ引く線ほど上の高さを横に通す (Tracelyth #221)
+  {
+    const routed = (out.writes ?? []).filter((w) => w.from !== w.to && !boxes.includes(w.to) && Array.isArray(w.points) && w.points.length === 4);
+    const bands = new Map<string, PipeWrite[]>();
+    for (const w of routed) {
+      const key = `${w.from}\0${w.step}\0${(w.points[1] as Point)[1]}`;
+      bands.set(key, [...(bands.get(key) ?? []), w]);
+    }
+    for (const list of bands.values()) {
+      if (list.length < 2) continue;
+      list.sort((a, b) => Math.abs((b.points[2] as Point)[0] - (b.points[1] as Point)[0]) - Math.abs((a.points[2] as Point)[0] - (a.points[1] as Point)[0]));
+      list.forEach((w, j) => {
+        const y = round3((w.points[1] as Point)[1] - (list.length - 1 - j) * 8);
+        (w.points[1] as Point)[1] = y;
+        (w.points[2] as Point)[1] = y;
+      });
+    }
+  }
+  for (const c of out.chips ?? []) {
+    if (c.kind !== "return" || !c.path) continue;
+    const call = (out.calls ?? []).find((x) => x.close?.step === c.step && x.close?.event === c.event) ?? (out.calls ?? []).find((x) => x.depth === 0);
+    if (!call) continue;
+    // 線を引かない自分を呼ぶ呼び出しの返り値は、戻る線が無いので描かない
+    if (call.points.length < 2) {
+      c.path = [];
+      continue;
+    }
+    const back = [...call.points].reverse().map((p): Point => [...p]);
+    const [ox, oy] = c.path[0] as Point;
+    c.path = back;
+    moveParts(c, (back[0] as Point)[0] - ox, (back[0] as Point)[1] - oy, new WeakSet([c.path]));
+    c.path = stopBefore(
+      back,
+      c,
+      (out.parties ?? []).find((p) => p.id === call.from),
+    );
+    {
+      const solids = [...(out.parties ?? []), ...(out.parties ?? []).flatMap((p) => (p.label ? [p.label] : [])), ...(out.tanks ?? [])].filter((r) => r && [r.x, r.y, r.w, r.h].every((v) => Number.isFinite(v)));
+      const [sx0, sy0] = c.path[0] as Point;
+      const kept = clearTail(c.path, c, solids);
+      if (kept && kept !== c.path) {
+        c.path = kept;
+        moveParts(c, (kept[0] as Point)[0] - sx0, (kept[0] as Point)[1] - sy0, new WeakSet([c.path]));
+      }
+    }
+  }
+
+  // 2人を結ぶ線は人の列の上を通す。丸の上から線を出し、同じ人の同じ側に着く線は、上を通る線ほど外側に端を置く
+  // 線の札は線の真ん中に載るので、丸から上げる線が札に隠れて切れ端に見えないよう、札の高さの半分と見える長さの分だけ高く通す (Tracelyth #221)
+  const linkY = (g: string): number => rowTop - rowCalls.length * L.under - L.linkTop / 2 - LINK_RISE - (groups.length - 1 - groups.indexOf(g)) * L.link;
+  const firstOf = new Map<string, PipeLink>();
+  for (const l of out.links ?? []) if (!firstOf.has(keyOf(l)) && parties.has(l.from) && parties.has(l.to)) firstOf.set(keyOf(l), l);
+  const middleOf = (id: string): number => parties.get(id).x + parties.get(id).w / 2;
+  const endX = new Map<string, number>();
+  for (const id of new Set([...firstOf.values()].flatMap((l) => [l.from, l.to]))) {
+    for (const side of [-1, 1]) {
+      const mine = [...firstOf.entries()]
+        .filter(([, l]) => (l.from === id || l.to === id) && Math.sign(middleOf(l.from === id ? l.to : l.from) - middleOf(id)) === side)
+        .map(([g]) => g)
+        .sort((a, b) => linkY(b) - linkY(a));
+      mine.forEach((g, i) => endX.set(`${g}\0${id}`, middleOf(id) + side * (R.linkOut + i * 8)));
+    }
+  }
+  for (const l of out.links ?? []) {
+    const a = parties.get(l.from);
+    const b = parties.get(l.to);
+    if (!a || !b) continue;
+    const ly = linkY(keyOf(l));
+    const ax = endX.get(`${keyOf(l)}\0${l.from}`) ?? middleOf(l.from);
+    const bx2 = endX.get(`${keyOf(l)}\0${l.to}`) ?? middleOf(l.to);
+    l.points = [
+      [ax, a.y],
+      [ax, ly],
+      [bx2, ly],
+      [bx2, b.y],
+    ];
+    const lw = l.label.w + (l.delta ? LINK.deltaGap + l.delta.w : 0);
+    l.label.x = (ax + bx2) / 2 - lw / 2;
+    l.label.y = ly - l.label.h / 2;
+    if (l.delta) {
+      l.delta.x = l.label.x + l.label.w + LINK.deltaGap;
+      l.delta.y = l.label.y;
+    }
+  }
+
+  // 置き場所の点数は上と下の形に揃えて数えるが、`auto` はこの形を選ばない
+  const score = fixedScore([
+    ...valuePipes.map((v) => ({ kind: "value", from: v.from, pts: v.points })),
+    ...reserved.map((c) => ({ kind: "call", from: c.from, pts: callRoute(c) })).filter((x) => Array.isArray(x.pts) && x.pts.length > 1),
+  ] as ScoreLine[]);
+
+  // 図の大きさを測り、左上の余白を揃える。札入れと呼び出しの札の高さを、網型は箱の上に、帳簿型は人の列と呼び出しの上に、母線型は箱の下に空けておく
+  const callYs = reserved.flatMap((c) => (callRoute(c) ?? []).map((p) => p[1]));
+  const ceiling = Math.min(top0, rowTop, ...callYs) - 12;
+  const rects = [
+    ...out.parties.flatMap((p) => [rectOf(p), ...(p.label ? [rectOf(p.label)] : [])]),
+    ...out.housings.map(rectOf),
+    // 槽の下の数と差と札の欄も図に入れる。網型は入れ物を描かないので、入れ物の代わりに欄の高さを数える (Tracelyth #221)
+    ...tanks.map((t) => ({ x: t.x, y: t.y, w: t.w, h: t.h + P.housing.text })),
+    ...(out.plates ?? []).map(rectOf),
+    ...(out.gauges ?? []).map(rectOf),
+    // 券で描く値は2人を結ぶ線を描かず、券は描く時に使う側の近くへ置くので、線の点と札を図の広さに数えない (Tracelyth #221)
+    ...(out.links ?? []).filter((l) => !l.label?.ticket).flatMap((l) => [l.label, ...(l.delta ? [l.delta] : [])].map(rectOf)),
+    ...[...(out.calls ?? []), ...(out.links ?? []).filter((l) => !l.label?.ticket)].flatMap((l) => (l.points ?? []).map((p) => ({ x: p[0] - 12, y: p[1] - 12, w: 24, h: 24 }))),
+    ...reserved.flatMap((c) => (callRoute(c) ?? []).map((p) => ({ x: p[0] - 12, y: p[1] - 12, w: 24, h: 24 }))),
+    // 移す額の札は値のパイプの角を通るので、札の半分の幅を角の外に取る
+    ...valuePipes.flatMap((l) => l.points.map((p) => ({ x: p[0] - L.coin, y: p[1] - 12, w: L.coin * 2, h: 24 }))),
+    ...out.ledgers.flatMap((l) => [l.enclosure, l.tab, ...(gauged(l.box) ? [{ x: l.enclosure.x, y: l.enclosure.y + l.enclosure.h, w: 1, h: R.gauge }] : [])]),
+    ...out.busLines.map((b) => ({ x: b.x1, y: b.y - 12, w: b.x2 - b.x1, h: 24 })),
+    ...underChips.map(rectOf),
+    ...formulas.map(rectOf),
+  ];
+  const all = union(rects);
+  const lowestBox = Math.max(-Infinity, ...rowBoxes.filter(carded).map((id) => box(id).y + box(id).h));
+  // 網型は札を箱の横に出すので、箱の上に札の高さを空けず、箱の並びの左に札入れの幅を空ける (Tracelyth #225)
+  if (mesh && boxes.length > 0) {
+    const reach2 = Math.min(...boxes.map((b) => box(b).x)) - MESH_SIDE.gap - MESH_SIDE.wallet;
+    if (reach2 < all.x) {
+      all.w += all.x - reach2;
+      all.x = reach2;
+    }
+  }
+  const dx0 = P.margin - all.x;
+  // 帳簿型でトークンの箱が無い図は札入れを置かないので、札の高さを空けず、描く物の上端を余白に揃える (#3860)
+  const dy0 = P.margin - Math.min(all.y, ledger && B > 0 ? ceiling - L.cards : all.y);
+  const fresh = new WeakSet<object>();
+  // 帳簿型の2つ目からの行の箱の札は、その行の張り出しの上を横へ通る呼び出しの道より上に出す (Tracelyth #171)
+  const ceilings: Record<string, { y: number }> = ledger
+    ? Object.fromEntries(rowBoxes.slice(1).filter(carded).map((b) => [b, { y: round3((tabY[rowOf.get(tokenOf.get(b)) as number] as number) - n * R.lane - 12) }]))
+    : {};
+  // 網型で列の人の札入れは、列の上の呼び出しと2人を結ぶ線の道より上に出し、線を札入れの下に通さない (Tracelyth #221)
+  if (mesh) for (const id of people.filter(carded)) ceilings[id] = { y: round3(top0 - 12) };
+  const fixed: PipeFixed = { shape, faded, score, order: declared, cards: bus ? "below" : "above", ...(ledger ? { ceiling: { y: ceiling }, ceilings } : mesh ? { ceilings } : {}) };
+  out.fixed = fixed;
+  for (const [k, v] of Object.entries(out)) if (k !== "width" && k !== "height" && typeof v === "object") moveParts(v, dx0, dy0, fresh);
+  out.width = round3(all.w + P.margin * 2);
+  out.height = round3((bus ? Math.max(all.y + all.h, lowestBox + L.cards) : all.y + all.h) + dy0 + P.margin);
+  for (const f of out.focus ? [out.focus].flat() : []) Object.assign(f, { x: P.margin, y: P.margin, w: out.width - P.margin * 2, h: out.height - P.margin * 2 });
+  return out;
+}
+// `layout` の行の形で置く (Tracelyth #165、#166)。`auto` は上と下の2つの形と、トークンの箱が4つまでなら箱の全ての並びを試し、
+// 交わりの数が最も少なく、次に長さの合計が最も短い組を選ぶ。同じ点数なら上の形を、さらに同じなら `box` の行の順を選ぶ。
+// 箱が5つ以上の時は `box` の行の順のまま2つの形を比べる。
+// トークンの箱が無い時は下の形を先に試し、同じ点数なら下の形を選ぶ。上の形は人の列の上に箱と札を置く帯を空けるので、
+// 箱が無いと何も描かない帯が図の上に残る (Tracelyth #205)
+const AUTO_MAX_BOXES = 4;
+// 置いた並びで、部品 (箱と人、名前、槽、札、線の札、呼び出しの札) どうしが重なる組の数 (Tracelyth #221)。
+// 片方がもう片方を囲む組 (箱と箱の中の名前) は重なりに数えない
+function brokenParts(out: PipeLayout): number {
+  const rects = [
+    ...(out.parties ?? []),
+    ...(out.parties ?? []).flatMap((p) => (p.label ? [p.label] : [])),
+    ...(out.tanks ?? []),
+    ...(out.plates ?? []).filter((p) => !p.boxed && (p.step ?? 0) === 0),
+    ...(out.callTags ?? []),
+    ...(out.callCards ?? []),
+  ].filter((r) => r && [r.x, r.y, r.w, r.h].every((v) => Number.isFinite(v)) && r.w > 0 && r.h > 0);
+  const inside = (a: Rect, b: Rect): boolean => a.x >= b.x - 0.5 && a.y >= b.y - 0.5 && a.x + a.w <= b.x + b.w + 0.5 && a.y + a.h <= b.y + b.h + 0.5;
+  let n = 0;
+  for (let i = 0; i < rects.length; i++)
+    for (let j = i + 1; j < rects.length; j++) {
+      const a = rects[i] as Rect;
+      const b = rects[j] as Rect;
+      if (inside(a, b) || inside(b, a)) continue;
+      if (a.x < b.x + b.w - 2 && b.x < a.x + a.w - 2 && a.y < b.y + b.h - 2 && b.y < a.y + a.h - 2) n++;
+    }
+  return n;
+}
+function placeLayout(composed: PipeLayout, diagram: DiagramModel): PipeLayout {
+  if (diagram.layout === "ledger" || diagram.layout === "mesh" || diagram.layout === "bus") return placeRows(composed, diagram, diagram.layout);
+  if (diagram.layout !== "auto") return placeTop(composed, diagram, diagram.layout);
+  const ids = new Set(composed.parties.filter((p) => p.shape === "token").map((p) => p.id));
+  const tokens = diagram.boxes.map((b) => b.id).filter((id) => ids.has(id));
+  const permute = (xs: string[]): string[][] => (xs.length <= 1 ? [xs] : xs.flatMap((x, i) => permute([...xs.slice(0, i), ...xs.slice(i + 1)]).map((rest) => [x, ...rest])));
+  const orders = tokens.length <= AUTO_MAX_BOXES ? permute(tokens) : [tokens];
+  let best: PipeLayout | undefined;
+  for (const shape of tokens.length === 0 ? (["bottom", "top"] as const) : (["top", "bottom"] as const))
+    for (const order of orders) {
+      const placed = placeTop(composed, diagram, shape, order);
+      const s = (placed.fixed as PipeFixed).score;
+      if (
+        !best ||
+        s.crossings < (best.fixed as PipeFixed).score.crossings ||
+        (s.crossings === (best.fixed as PipeFixed).score.crossings && s.length < (best.fixed as PipeFixed).score.length)
+      )
+        best = placed;
+    }
+  return best as PipeLayout;
+}
+
 export function layoutPipe(diagram: DiagramModel, options: PipeLayoutOptions = {}): PipeLayout {
   const lang = options.lang ?? DEFAULT_LANG;
+  const words = pipeWords(lang, options.words);
   const frame = options.width;
-  const narrow = frame !== undefined && frame < P.narrow.frame;
-  const key = `${lang}|${narrow ? frame : "wide"}|${JSON.stringify(diagram)}`;
-  const hit = CACHE.get(key);
-  if (hit) return hit;
+  // パイプ図は電話の幅でも広い枠と同じ並びで描き、再生の部品が読める大きさで今のステップへ寄せる (Tracelyth #87)。
+  // 額と式の札を下の帯へ移す電話の並びでは、札入れとログの札を描けない。frame は受け取るが並びには使わない
+  const narrow: boolean = false;
+  const said = saidOf(options);
+  const model = JSON.stringify(diagram);
+  const key = `${said}|${narrow ? frame : "wide"}|${model}`;
   const remember = (k: string, layout: PipeLayout): PipeLayout => {
     if (CACHE.size >= CACHE_SIZE) CACHE.delete(CACHE.keys().next().value as string);
     CACHE.set(k, layout);
     return layout;
   };
+  // 収めた並べ方は覚えより先に引き、同じ process で前に組んだ並べ方より頁が渡した並べ方を使う。鍵は渡された時と集める時だけ作る。
+  // 渡された並べ方は覚えに入れない。入れると、並べ方を渡さずに同じ図を描く呼び出しにも渡された並べ方が届く
+  const storedKey = options.stored?.length || collected ? hashed(SRC_FINGERPRINT, said, model) : undefined;
+  /** 描く処理へ渡す写し。集めている間は、描く処理が書き換える前の写しを鍵ごとに集める */
+  const handOut = (layout: PipeLayout): PipeLayout => {
+    if (storedKey !== undefined) collected?.set(storedKey, copyOf(layout));
+    return copyOf(layout);
+  };
+  const given = storedKey === undefined ? undefined : options.stored?.find((s) => s.key === storedKey)?.layout;
+  if (given) return handOut(given);
+  const hit = CACHE.get(key);
+  if (hit) return handOut(hit);
   let sizes: Sizes = { amount: T.amount.size, chip: T.chip.size };
   // 狭い枠も、字の大きさを決めるために広い枠の図を先に組む。広い枠で描いた図が覚えに在ればそれを使う
-  const wideKey = `${lang}|wide|${JSON.stringify(diagram)}`;
-  let out = CACHE.get(wideKey) ?? remember(wideKey, compose(diagram, lang, sizes, false));
+  const wideKey = `${said}|wide|${model}`;
+  // `layout` の行を持つ図は、今の並べ方で作った部品を、その行の形 (`auto` は選んだ形) へ置き直す (Tracelyth #165、#166)
+  const composeWide = (): PipeLayout => {
+    const made = compose(diagram, words, sizes, false);
+    if (diagram.layout === undefined) return finishPipe(made);
+    const first = finishPipe(placeLayout(made, diagram));
+    // 描いた並びを自分で確かめ、網型で部品が重なる時は上と下の形 (auto) でも描き、重なりの少ない方を使う (Tracelyth #221)。
+    // 図は書いたコントラクトから自動で描くので、どの図でも壊れた並びを出さない
+    if (diagram.layout !== "mesh") return first;
+    const broken = brokenParts(first);
+    if (broken === 0) return first;
+    const other = finishPipe(placeLayout(compose(diagram, words, sizes, false), { ...diagram, layout: "auto" }));
+    return brokenParts(other) < broken ? other : first;
+  };
+  let out = CACHE.get(wideKey) ?? remember(wideKey, composeWide());
   if (narrow) {
     // 広い枠の図を枠の幅へ縮めた時に、画面で `px` の大きさに見える字で 1 度だけ組み直す。組み方は広い枠で組めた組み方から試す。
     // 大きな字で図が広がると縮める割合も変わるが、くり返して合わせない。札の多い図では字を上げるほど図が広がり、
     // 字が際限なく大きくなるため (aggregator は 10726px の幅に 293px の字まで広がった)。要る大きさより少し大きく組み、広がる分を見込む
-    const want = Math.ceil(((P.narrow.px * out.width) / frame) * NARROW_OVER * 10) / 10;
+    const want = Math.ceil(((P.narrow.px * out.width) / (frame as number)) * NARROW_OVER * 10) / 10;
     sizes = { amount: Math.max(T.amount.size, want), chip: Math.max(T.chip.size, want) };
-    out = compose(diagram, lang, sizes, true, PLAN_OF.get(out) ?? 0);
+    out = compose(diagram, words, sizes, true, PLAN_OF.get(out) ?? 0);
+    // 狭い枠は仕上げの段 (`finishPipe`) を通らないので、札だけの入れ物と図の下の空きはここで詰める (#3990)
+    if (fitPlateHousings(out)) trimBottom(out, false);
   }
-  return narrow ? remember(key, out) : out;
+  return handOut(narrow ? remember(key, out) : out);
+}
+
+/**
+ * 覚えた置き場所の写し。描く処理は札の通り道を空けるために置き場所をずらし、図の幅と高さを伸ばし、描いた札の置き場所を書く。
+ * 覚えた物をそのまま渡すと、2 度目からは前に描いた時に書き換えた置き場所から描き始め、同じ図でも描くたびに置き場所が変わる (#3720)
+ */
+const copyOf = (layout: PipeLayout): PipeLayout => structuredClone(layout);
+
+/**
+ * 槽の名前を槽の外の上に置き直し、名前に重なる名札からの点線を名前の手前で切る (#3783)。
+ * 上から槽へ入る管 (箱から自分の槽へ書き込む管、母線から下りる管) が1本在る槽は、名前を管の横の、管が来ない側へずらす。
+ * 2本以上が上から入る槽は、名前を置ける所が無いのでガラスの中の上に置く
+ */
+function placeTankTitles(out: PipeLayout): void {
+  const P = PIPE_LOOK;
+  const half = P.bus.case / 2 + P.tie.gap;
+  const lines: Point[][] = [...(out.valuePipes ?? []).map((v) => v.points), ...(out.stubs ?? []).map((s) => s.points)];
+  for (const t of out.tanks ?? []) {
+    const n = t.title;
+    const onTop = (p: Point | undefined): boolean => p !== undefined && Math.abs(p[1] - t.y) < 1 && p[0] > t.x && p[0] < t.x + t.w;
+    const drops = lines.flatMap((pts) => {
+      const last = pts.length - 1;
+      if (onTop(pts[last])) return [{ x: (pts[last] as Point)[0], from: pts[last - 2]?.[0] }];
+      if (onTop(pts[0])) return [{ x: (pts[0] as Point)[0], from: pts[2]?.[0] }];
+      return [];
+    });
+    // 外の上に置く名前は、字の箱の下の端をガラスの上の端から `titleGap` 離す (部品どうしの間の下限と同じ)
+    const base = drops.length > 1 ? t.y + P.tank.titleY : t.y - P.tank.titleGap - (n.y + n.h - n.base);
+    const drop = drops.length === 1 ? drops[0] : undefined;
+    // 管が左から来る時は右へ、右から来る時と真上から来る時は左へ置く
+    const x = drop === undefined ? n.x : drop.from !== undefined && drop.from < drop.x ? drop.x + half : drop.x - half - n.w;
+    // 名前の物は描く処理も同じ物を持つので、置き換えずに中身を書き換える
+    Object.assign(n, { x, y: n.y + base - n.base, base });
+    // 始めた人の槽の上の入力と出力の印と並ぶ時は、名前を槽の左の端へ、印を右の端へ寄せる
+    const marks = (out.chips ?? []).filter((c) => c.kind === "io" && c.party === t.party && c.token === t.token && c.x < n.x + n.w && c.x + c.w > n.x && c.y < n.y + n.h && c.y + c.h > n.y);
+    const mark = marks[0];
+    if (mark !== undefined && drop === undefined && n.w + mark.w + P.tank.titleGap <= t.w) {
+      n.x = t.x;
+      // 印は枠と字を別に持つので、両方を同じだけ動かす
+      const seen = new WeakSet<object>();
+      for (const c of marks) moveParts(c, t.x + t.w - c.w - c.x, 0, seen);
+    }
+  }
+  for (const tie of out.ties ?? []) {
+    const lo = Math.min(tie.y1, tie.y2);
+    const hit = (out.tanks ?? []).map((t) => t.title).filter((n) => tie.x > n.x && tie.x < n.x + n.w && n.y < Math.max(tie.y1, tie.y2) && n.y + n.h > lo);
+    if (hit.length === 0) continue;
+    const top = Math.min(...hit.map((n) => n.y)) - P.tie.gap;
+    if (tie.y1 <= tie.y2) tie.y2 = Math.max(tie.y1, top);
+    else tie.y1 = Math.max(tie.y2, top);
+  }
+}
+
+// 並べ終えた図の仕上げ (Tracelyth #207)。槽へ書く値の書き込みの線を、書いた箱から槽への管と書いた段に流れる差の玉に変え、
+// 槽の値を持つコントラクトを箱と槽ごと1つの枠で囲み、処理を借りる呼び出しの線に札を付け、置き直した箱に重なるログの札をずらす
+/**
+ * 槽を持たず値の札だけを囲う入れ物を、札と札に添えた字を囲む高さに詰める (#3990)。
+ * 入れ物は瓶と瓶の下の数字の行を囲む高さで作るので、札だけの入れ物は札の上と下に札ほどの空きが出た。
+ * 網型は瓶の右に札の入れ物を並べ直すので、置き終えた後に中身へ合わせる。人から入れ物の上の縁へ下ろす線も、詰めた上の縁まで伸ばす
+ */
+function fitPlateHousings(out: PipeLayout): boolean {
+  let fitted = false;
+  for (const h of out.housings ?? []) {
+    if (h.enclosed) continue;
+    const within = (r: Rect): boolean => r.x >= h.x - 0.5 && r.x + r.w <= h.x + h.w + 0.5 && r.y >= h.y - 0.5 && r.y + r.h <= h.y + h.h + 0.5;
+    if ((out.tanks ?? []).some((t) => t.party === h.party && within(t))) continue;
+    const cards = (out.plates ?? []).filter((p) => p.party === h.party && !p.boxed && !p.row && within(p));
+    if (cards.length === 0) continue;
+    const top = round3(Math.min(...cards.map((p) => p.y)) - P.housing.pad);
+    const bottom = Math.max(...cards.flatMap((p) => [p.y + p.h, ...[p.was, p.tag].flatMap((t) => (t ? [t.y + t.h] : []))])) + P.housing.pad;
+    for (const t of out.ties ?? []) if (t.party === h.party && Math.abs(Math.max(t.y1, t.y2) - h.y) < 1) t.y2 = top;
+    if (top === h.y && round3(bottom - top) === h.h) continue;
+    // 持ち主の列は入れ物の下の縁まで伸びるので、詰める前の下の縁で終わる列は詰めた下の縁まで縮める
+    for (const c of out.columns ?? []) if (c.party === h.party && Math.abs(c.y + c.h - (h.y + h.h)) < 1) c.h = round3(bottom - c.y);
+    h.y = top;
+    h.h = round3(bottom - top);
+    fitted = true;
+  }
+  return fitted;
+}
+
+/**
+ * 図の下の空きを詰める。描く物の一番下に余白を足した高さが今の高さより低い時だけ、図の高さを縮める。
+ * `whole` の時は段ごとの寄る所を図の全体の四角にする。並べた形の図は寄る所を図の全体に持つので、縮めた高さに合わせ直す。
+ * そうでない時は、寄る所の横の位置と幅を段に関わる所のまま残し、高さだけを図の下の縁まで縮める。
+ * 札の入れ物を詰めた後に全体へ置き換えると、横に広い図の再生の枠が段の関係者の所へ送らなかった (#4005)
+ */
+function trimBottom(out: PipeLayout, whole: boolean): void {
+  const M = PIPE_LOOK.margin;
+  let low = 0;
+  const walk = (v: unknown): void => {
+    if (v === null || typeof v !== "object") return;
+    if (Array.isArray(v)) {
+      if (v.length === 2 && typeof v[0] === "number" && typeof v[1] === "number") low = Math.max(low, v[1]);
+      else for (const x of v) walk(x);
+      return;
+    }
+    if (typeof (v as Partial<Coords>).y === "number") low = Math.max(low, (v as Coords).y + (typeof (v as Partial<Coords>).h === "number" ? (v as Coords).h : 0));
+    if (typeof (v as Partial<Coords>).base === "number") low = Math.max(low, (v as Coords).base + 6);
+    for (const [_k, x] of Object.entries(v)) if (typeof x === "object") walk(x);
+  };
+  for (const [k, v] of Object.entries(out)) if (k !== "focus" && k !== "fixed" && typeof v === "object") walk(v);
+  const height = Math.ceil(low + M);
+  if (height < out.height) {
+    out.height = height;
+    for (const f of out.focus ? [out.focus].flat() : []) {
+      if (whole) Object.assign(f, { x: M, y: M, w: out.width - M * 2, h: out.height - M * 2 });
+      else f.h = Math.max(0, Math.min(f.h, out.height - M - f.y));
+    }
+  }
+}
+
+function finishPipe(out: PipeLayout): PipeLayout {
+  // 札だけの入れ物を詰めた図は、仕上げの最後に図の下の空きも詰める (#3990)
+  const fitted = fitPlateHousings(out);
+  const M = PIPE_LOOK.margin;
+  const overlap = (a: Rect, b: Rect, pad: number): boolean => a.x - pad < b.x + b.w && b.x - pad < a.x + a.w && a.y - pad < b.y + b.h && b.y - pad < a.y + a.h;
+  const segsOf = (pts: readonly Point[] | undefined): [Point, Point][] => (pts ?? []).slice(1).map((q, i) => [(pts as readonly Point[])[i] as Point, q]);
+  const crosses = (r: Rect, [a, b]: [Point, Point], pad: number): boolean =>
+    Math.min(a[0], b[0]) - pad < r.x + r.w && r.x < Math.max(a[0], b[0]) + pad && Math.min(a[1], b[1]) - pad < r.y + r.h && r.y < Math.max(a[1], b[1]) + pad;
+  // 管は書いた箱の下 (槽が箱より上なら上) から真っすぐ入れ物の口の高さまで行き、横へ曲がって槽の上 (下) から入る
+  const pathOf = (w: PipeWrite): Point[] => {
+    const r = (out.parties ?? []).find((p) => p.id === w.from);
+    const t = (out.tanks ?? []).find((x) => x.party === w.to && x.token === w.name);
+    if (!r || !t) return w.points;
+    const hs = (out.housings ?? []).find((h) => h.party === w.to);
+    const sx = r.x + r.w / 2;
+    const tx = t.x + t.w / 2;
+    const below = r.y + r.h / 2 < t.y;
+    const sy = below ? r.y + r.h : r.y;
+    const ty = below ? t.y : t.y + t.h;
+    const shelf = hs ? (below ? (hs.y + t.y) / 2 : (t.y + t.h + hs.y + hs.h) / 2) : below ? t.y - 12 : t.y + t.h + 12;
+    return Math.abs(sx - tx) < 0.5
+      ? [
+          [sx, sy],
+          [tx, ty],
+        ]
+      : [
+          [sx, sy],
+          [sx, shelf],
+          [tx, shelf],
+          [tx, ty],
+        ];
+  };
+  // 槽の値だけを持つコントラクトの入れ物は、並べた形の図では箱のすぐ下へ寄せる。書き込みの線を引かないので、箱と入れ物の間の帯が空く
+  const ROOM = 28;
+  if (out.fixed !== undefined) {
+    for (const id of new Set((out.tanks ?? []).filter((t) => t.gauge).map((t) => t.party))) {
+      const p = (out.parties ?? []).find((x) => x.id === id);
+      const hs = (out.housings ?? []).find((h) => h.party === id);
+      const mine = (k: "tanks" | "glasses" | "levels" | "housings" | "converters" | "plates" | "columns"): Owned[] => ((out[k] ?? []) as Owned[]).filter((x) => x.party === id);
+      if (!p || !hs || hs.y < p.y || (mine("tanks") as PipeTank[]).some((t) => !t.gauge) || mine("plates").length > 0) continue;
+      const dy = p.y + p.h + ROOM - hs.y;
+      if (dy >= 0) continue;
+      const seen = new WeakSet<object>();
+      for (const k of ["tanks", "glasses", "levels", "housings", "converters"] as const) for (const x of mine(k)) moveParts(x, 0, dy, seen);
+      for (const c of mine("columns") as PipeColumn[]) c.h += dy;
+    }
+    // 寄せて空いた図の下を詰める
+    trimBottom(out, true);
+  }
+  const gauged = (out.writes ?? []).filter((w) => w.gauge);
+  if (gauged.length > 0) {
+    out.writes = out.writes.filter((w) => !w.gauge);
+    out.valuePipes = out.valuePipes ?? [];
+    out.flows = out.flows ?? [];
+    const piped = new Set<string>();
+    gauged.forEach((w, i) => {
+      w.points = pathOf(w);
+      if (!w.points || w.points.length < 2) return;
+      const k = `${w.from}>${w.to}.${w.name}`;
+      if (!piped.has(k)) {
+        piped.add(k);
+        out.valuePipes.push({ token: w.name, from: w.from, to: w.to, points: w.points, ports: [], tone: w.tone as number });
+      }
+      for (const f of w.flowSteps ?? [])
+        out.flows.push({
+          id: `w${i}`,
+          step: f.step,
+          token: w.name,
+          from: w.from,
+          to: w.to,
+          amount: w.amount as string,
+          label: w.label,
+          state: f.state,
+          points: w.points,
+          arrow: flowArrow(w.points),
+          tone: w.tone as number,
+          fresh: f.fresh,
+          ...(f.event !== undefined ? { event: f.event } : {}),
+        });
+    });
+  }
+  // 槽の値はコントラクトが持つので、コントラクトの箱と入れ物を1つの枠で囲み、入れ物の点線の枠と箱から下ろす点線を描かない
+  const ENCLOSE = 12;
+  out.enclosures = [];
+  for (const id of new Set((out.tanks ?? []).filter((t) => t.gauge).map((t) => t.party))) {
+    const p = (out.parties ?? []).find((x) => x.id === id);
+    const hs = (out.housings ?? []).find((h) => h.party === id);
+    if (!p || !hs) continue;
+    const x = Math.min(p.x, hs.x) - ENCLOSE;
+    const y = Math.min(p.y, hs.y) - ENCLOSE;
+    out.enclosures.push({ party: id, x, y, w: Math.max(p.x + p.w, hs.x + hs.w) + ENCLOSE - x, h: Math.max(p.y + p.h, hs.y + hs.h) + ENCLOSE - y });
+    hs.enclosed = true;
+  }
+  if (out.enclosures.length > 0) out.ties = (out.ties ?? []).filter((t) => !(out.enclosures as PipeEnclosure[]).some((e) => e.party === t.party));
+  placeTankTitles(out);
+  // 戻りの札は線を辿って端で止まる。止まる所が囲む枠をまたぐ時は、線を手前で切って枠の外で止める
+  const restOf = (c: PipeChip): Rect => {
+    const e = c.path?.[c.path.length - 1];
+    return e ? { x: e[0] - c.w / 2, y: e[1] - c.h / 2, w: c.w, h: c.h } : c;
+  };
+  for (const c of out.chips ?? []) {
+    if (c.kind !== "return" || !(c.w > 0) || !c.path || c.path.length < 2) continue;
+    const box = out.enclosures.find((e) => overlap(restOf(c), e, 8));
+    const pts = c.path;
+    // 自分の線と同じ向きに並んで重なる線 (戻りが辿る呼び出しの線) のほかの線 (別の呼び出しの線) からも離して止める
+    const along = ([a, b]: [Point, Point], [c2, d]: [Point, Point]): boolean => {
+      const flatS = Math.abs(a[1] - b[1]) < 0.5;
+      const flatP = Math.abs(c2[1] - d[1]) < 0.5;
+      if (flatS !== flatP) return false;
+      const [k, j]: [0 | 1, 0 | 1] = flatS ? [1, 0] : [0, 1];
+      return Math.abs(a[k] - c2[k]) < 8 && Math.min(a[j], b[j]) < Math.max(c2[j], d[j]) && Math.min(c2[j], d[j]) < Math.max(a[j], b[j]);
+    };
+    const strangers = [...(out.calls ?? []), ...(out.valuePipes ?? []), ...(out.links ?? []), ...(out.writes ?? [])]
+      .flatMap((l) => segsOf(l.points))
+      .filter((s) => !segsOf(pts).some((q) => along(s, q)));
+    // 囲いを描かない網の形でも、止まる所が別の線に近い時は手前で止める (Tracelyth #221)
+    if (!box && !strangers.some((s) => crosses(restOf(c), s, 8))) continue;
+    let cut: Point[] | undefined;
+    for (let k = pts.length - 1; k > 0 && !cut; k--) {
+      const [a, b] = [pts[k - 1] as Point, pts[k] as Point];
+      const len = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
+      for (let t = 0; t <= len; t += 1) {
+        const p: Point = len === 0 ? b : [b[0] + ((a[0] - b[0]) * t) / len, b[1] + ((a[1] - b[1]) * t) / len];
+        const r = { x: p[0] - c.w / 2, y: p[1] - c.h / 2, w: c.w, h: c.h };
+        if (!(box && overlap(r, box, 8)) && !strangers.some((s) => crosses(r, s, 16))) {
+          cut = [...pts.slice(0, k), p];
+          break;
+        }
+      }
+    }
+    if (cut) c.path = cut;
+  }
+  // 戻りの札が止まる所が弁かほかの線に重なる時は、呼び出しの管を呼んだ側から辿り直し、弁と計器と人と箱と槽とほかの線のどれからも離れた最初の所で止める。
+  // 弁は並べ終えた後の所に在るので、組む時に避けた所でも、置き直した図と弁を管の真ん中へ寄せた図では札が弁に重なっていた。
+  // 呼んだ側の手前で止めた札は、その手前を横切るほかの呼び出しの線の下にも隠れていた (#3761)
+  const valveBlocks = [
+    ...(out.mains ?? []).flatMap((m) => m.branches.flatMap((b) => valveRects(b.valve.x, b.valve.y, b.valve.vertical, b.valve.under))),
+    ...(out.buses ?? []).flatMap((b) => (b.valve ? valveRects(b.valve.x, b.valve.y, false, false) : [])),
+  ];
+  const keepOff = [...(out.parties ?? []), ...(out.parties ?? []).flatMap((p) => (p.label ? [p.label] : [])), ...(out.tanks ?? [])].filter((r) => r && [r.x, r.y, r.w, r.h].every((v) => Number.isFinite(v)));
+  for (const c of out.chips ?? []) {
+    if (c.kind !== "return" || !(c.w > 0) || !c.path || c.path.length < 2) continue;
+    const rectAt = ([x, y]: Point): Rect => ({ x: x - c.w / 2, y: y - c.h / 2, w: c.w, h: c.h });
+    /** 札の真ん中が載っていない線の、線の太さの四角。札は自分が載る線の上には描いてよい */
+    const lines = [
+      ...(out.calls ?? []).map((l) => ({ points: l.points, half: PIPE_LOOK.call.case / 2 })),
+      // 値のパイプは14の太さの縁で描く (`.dg-pp-pcase`)
+      ...(out.valuePipes ?? []).map((l) => ({ points: l.points, half: 7 })),
+      ...[...(out.links ?? []), ...(out.writes ?? [])].filter((l) => l.step === c.step).map((l) => ({ points: l.points, half: 1 })),
+    ];
+    const linesOff = ([x, y]: Point): Rect[] =>
+      lines.flatMap((l) =>
+        segsOf(l.points)
+          .filter(([a, b]) => !(x >= Math.min(a[0], b[0]) - 1 && x <= Math.max(a[0], b[0]) + 1 && y >= Math.min(a[1], b[1]) - 1 && y <= Math.max(a[1], b[1]) + 1))
+          .map(([a, b]): Rect => ({ x: Math.min(a[0], b[0]) - l.half, y: Math.min(a[1], b[1]) - l.half, w: Math.abs(b[0] - a[0]) + l.half * 2, h: Math.abs(b[1] - a[1]) + l.half * 2 })),
+      );
+    const rest = c.path[c.path.length - 1] as Point;
+    if ([...valveBlocks, ...linesOff(rest)].every((v) => apart(rectAt(rest), v, 0))) continue;
+    const call = (out.calls ?? []).find((x) => x.index === c.call);
+    if (!call || call.points.length < 2) continue;
+    const back = [...call.points].reverse().map((p): Point => [p[0], p[1]]);
+    const total = lengthOf(back);
+    // 札が動き出す所は変えず、呼び出しの管の上のその所から辿る
+    const [sx, sy] = c.path[0] as Point;
+    let from = 0;
+    let off = Number.POSITIVE_INFINITY;
+    for (let d = 0; d <= total; d += 1) {
+      const [x, y] = along(back, d);
+      const dist = Math.abs(x - sx) + Math.abs(y - sy);
+      if (dist < off) [off, from] = [dist, d];
+    }
+    if (off > 1) continue;
+    const gauges = (out.gauges ?? []).filter((g) => g.step === c.step).map((g): Rect => ({ x: g.x, y: g.y, w: g.w, h: g.h }));
+    const blocks = [...valveBlocks, ...gauges, ...keepOff];
+    // ほかの線から離れた所が無い時は、弁と計器と人と箱と槽から離れた所で止める。弁の上に札を残すより、線を隠す方が読める
+    for (const offLines of [true, false]) {
+      let moved = false;
+      for (let e = 0; e < total - from - 4; e += 2) {
+        const at = along(back, total - e);
+        if (!blocks.every((o) => apart(rectAt(at), o, PART_GAP / 2)) || (offLines && !linesOff(at).every((o) => apart(rectAt(at), o, 0)))) continue;
+        c.path = fromAlong([...fromAlong(back, from)].reverse(), e).reverse();
+        moved = true;
+        break;
+      }
+      if (moved) break;
+    }
+  }
+  // 図を下げた時 (#3962) に作り直す。計器とログの札と縦の線は写した矩形と点で持ち、図をずらしても動かないため
+  const solidOf = (): Rect[] => [
+    ...(out.parties ?? []),
+    ...(out.parties ?? []).flatMap((p) => (p.label ? [p.label] : [])),
+    ...(out.housings ?? []),
+    ...(out.tanks ?? []),
+    ...(out.plates ?? []).filter((p) => !p.row),
+    ...(out.enclosures ?? []),
+    ...(out.gauges ?? []).map((g): Rect => ({ x: g.x, y: g.y, w: g.w, h: g.h })),
+    // ログの札は札の帯を持つ形 (#3721) の時だけ避ける。ほかの形のログの札はここでは仮の置き場に在り、描く段が線の札を避けて置き直す。
+    // 仮の置き場を避けると、描いた図では空いている管の横まで断り、札が管の上に落ちて戻りの札に重なる (#3949)
+    ...(out.fixed?.band ? (out.events ?? []) : []).map((e): Rect => ({ x: e.x, y: e.y, ...(({ w, h }) => ({ w, h }))(logCardSize(out, e)) })),
+  ];
+  let solid = solidOf();
+  const lines = [...(out.calls ?? []), ...(out.valuePipes ?? []), ...(out.links ?? []), ...(out.writes ?? [])].flatMap((l) => segsOf(l.points));
+  const tieLinesOf = (): [Point, Point][] => (out.ties ?? []).map((t): [Point, Point] => [[t.x, t.y1], [t.x, t.y2]]);
+  let tieLines = tieLinesOf();
+  // 処理を借りる呼び出し (delegatecall) の線に、線の上の札を付ける。いちばん長い横の線の真ん中の上に置き、ふさがっていれば下に置く
+  out.callTags = [];
+  const seen = new Set<string>();
+  for (const c of out.calls ?? []) {
+    if (c.kind !== "delegate" || !c.points || c.points.length < 2 || seen.has(`${c.from}>${c.to}`)) continue;
+    seen.add(`${c.from}>${c.to}`);
+    const text = "delegatecall()";
+    const w = textWidth(text, PIPE_TYPE.chip) + 16;
+    const h = 22;
+    const [a, b] = segsOf(c.points).sort(
+      ([a1, b1], [a2, b2]) => (Math.abs(b2[1] - a2[1]) < 0.5 ? Math.abs(b2[0] - a2[0]) : 0) - (Math.abs(b1[1] - a1[1]) < 0.5 ? Math.abs(b1[0] - a1[0]) : 0),
+    )[0] as [Point, Point];
+    const cx = (a[0] + b[0]) / 2;
+    const cy = (a[1] + b[1]) / 2;
+    const flat = Math.abs(a[1] - b[1]) < 0.5;
+    // 線に沿って4pxずつずらした候補を、線の真ん中に近い順に試す
+    const lo = flat ? Math.min(a[0], b[0]) : Math.min(a[1], b[1]);
+    const hi = flat ? Math.max(a[0], b[0]) : Math.max(a[1], b[1]);
+    const size = flat ? w : h;
+    const slots: number[] = [];
+    for (let t = lo + 4; t <= hi - 4 - size; t += 4) slots.push(t);
+    slots.sort((u, v) => Math.abs(u + size / 2 - (flat ? cx : cy)) - Math.abs(v + size / 2 - (flat ? cx : cy)));
+    // 管は16pxの太さで描くので、札は管の縁から離す (Tracelyth #209)。線が短く、返り値の札と並べて置けない時は、線からもう一段離した所も試す (Tracelyth #221)
+    const spots = flat
+      ? [-16 - h, 16, -24 - h, 24, -32 - h, 32].flatMap((dy) => slots.map((t): Point => [t, cy + dy]))
+      : [16, -16 - w, 24, -24 - w, 32, -32 - w].flatMap((dx) => slots.map((t): Point => [cx + dx, t]));
+    // いちばん長い線に置けない時は、ほかの線の上下か左右に置く (Tracelyth #221)
+    for (const [p, q] of segsOf(c.points)) {
+      if (p === a && q === b) continue;
+      const level = Math.abs(p[1] - q[1]) < 0.5;
+      const lo2 = level ? Math.min(p[0], q[0]) : Math.min(p[1], q[1]);
+      const hi2 = level ? Math.max(p[0], q[0]) : Math.max(p[1], q[1]);
+      for (let t = lo2 + 4; t <= hi2 - 4 - (level ? w : h); t += 4) for (const d of level ? [-16 - h, 16] : [16, -16 - w]) spots.push(level ? [t, p[1] + d] : [p[0] + d, t]);
+    }
+    // それでも置けない時は、管から遠い所 (40pxから64px) と、札が線の端から外へはみ出す所まで広げて試す (#3949)。
+    // 管に近い所から順に、どの線の横も試す。広げた所は今の候補の後に足すので、今の候補に置ける図の置き場は変えない。
+    // 線の端の外も今の候補と同じ4pxの刻みにそろえる
+    const longestFirst = [[a, b] as [Point, Point], ...segsOf(c.points).filter(([p, q]) => p !== a || q !== b)];
+    for (const d of [16, 24, 32, 40, 48, 56, 64])
+      for (const [p, q] of longestFirst) {
+        const level = Math.abs(p[1] - q[1]) < 0.5;
+        const lo2 = level ? Math.min(p[0], q[0]) : Math.min(p[1], q[1]);
+        const hi2 = level ? Math.max(p[0], q[0]) : Math.max(p[1], q[1]);
+        const size2 = level ? w : h;
+        const mid = (lo2 + hi2) / 2;
+        const ts: number[] = [];
+        for (let t = lo2 + 4 - 4 * Math.ceil(size2 / 4); t <= hi2 - 4; t += 4) ts.push(t);
+        ts.sort((u, v) => Math.abs(u + size2 / 2 - mid) - Math.abs(v + size2 / 2 - mid));
+        for (const t of ts) for (const off of level ? [-d - h, d] : [d, -d - w]) spots.push(level ? [t, p[1] + off] : [p[0] + off, t]);
+      }
+    const others = lines.filter(([p, q]) => !segsOf(c.points).some(([u, v]) => u === p && v === q));
+    // 返り値の札が止まる所からは札どうしの隙間 (8px) を空け、線を戻る間に通る所にも重ねない (Tracelyth #221)
+    const backs = (out.chips ?? []).filter((x) => x.kind === "return" && x.w > 0);
+    const rests = backs.map(restOf);
+    const trail = backs.flatMap((x) => {
+      if (!x.path || x.path.length < 2) return [];
+      const total = lengthOf(x.path);
+      return Array.from({ length: Math.ceil(total / 12) + 1 }, (_, k) => {
+        const [px, py] = along(x.path as Point[], Math.min(total, k * 12));
+        return { x: px - x.w / 2, y: py - x.h / 2, w: x.w, h: x.h };
+      });
+    });
+    const clear = (r: Rect, top: number = M): boolean =>
+      r.y >= top &&
+      r.x >= M &&
+      r.x + r.w <= out.width - M &&
+      !solid.some((o) => overlap(r, o, 8)) &&
+      !rests.some((o) => overlap(r, o, 8)) &&
+      !trail.some((o) => overlap(r, o, 4)) &&
+      !others.some((s) => crosses(r, s, 16)) &&
+      !tieLines.some((s) => crosses(r, s, 4));
+    // 管の横に置ける所が無い時は、管の上に札を重ねる (#3854)。札は光る管より手前に描き、管の芯に沿って4pxずつずらした所を、
+    // 管の道の真ん中に近い順に試す。管の上では返り値の札が通るのは避けられないので、通る道は測らず、止まる所だけから離す
+    const total = lengthOf(c.points);
+    const onPipeAt = (d: number): Rect => {
+      const [px, py] = along(c.points, d);
+      return { x: px - w / 2, y: py - h / 2, w, h };
+    };
+    const onPipe = Array.from({ length: Math.floor(total / 4) + 1 }, (_, k) => k * 4)
+      .sort((u, v) => Math.abs(u - total / 2) - Math.abs(v - total / 2))
+      .map(onPipeAt);
+    const clearOnPipe = (r: Rect): boolean =>
+      r.y >= M &&
+      r.x >= M &&
+      r.x + r.w <= out.width - M &&
+      !solid.some((o) => overlap(r, o, 8)) &&
+      !rests.some((o) => overlap(r, o, 8)) &&
+      !others.some((s) => crosses(r, s, 16)) &&
+      !tieLines.some((s) => crosses(r, s, 4));
+    // 管の上にも空いた所が無い時は、管の道の真ん中に最も近い所 (4pxの刻みで、等しい時は手前) に重ねる
+    // 管の横の所が図の上端だけで断られる時は (箱の上を横へ走る管で、下は箱がふさぐ)、図の全体を下げて管の上に置く (#3962)。
+    // 図の全体を同じだけ下げるので、上端のほかの判定は下げる前の座標のまま測れる。描く段も、札入れが上端からはみ出す時に同じく図の全体を下げる。
+    // 今の候補に置ける図の置き場を変えないよう、今の候補を全て試した後に試す。図を下げても置けない時だけ管の上に重ねる (#3854)
+    let pick = spots.map(([x, y]) => ({ x, y, w, h })).find((r) => clear(r));
+    if (!pick) {
+      const up = spots.map(([x, y]) => ({ x, y, w, h })).find((r) => r.y < M && clear(r, -Infinity));
+      if (up) {
+        new Shifter(out as unknown as Record<string, unknown>).shift("y", -1e9, M - up.y, []);
+        solid = solidOf();
+        tieLines = tieLinesOf();
+        pick = { ...up, y: M };
+      }
+    }
+    pick ??= onPipe.find(clearOnPipe) ?? onPipeAt(4 * Math.ceil(total / 8 - 0.5));
+    out.callTags.push({ call: c.index, from: c.from, to: c.to, text, ...pick });
+  }
+  placeRevertTags(out, { overlap, crosses, restOf, solid, lines, tieLines });
+  if (fitted) trimBottom(out, false);
+  return out;
+}
+
+/**
+ * 落ちの連なりの元の箱に取り消しの札を置く (#3974)。箱の縁から `undo.off` (8px) 離した下、上、右、左の真ん中を先に試し、
+ * 置けなければ縁に沿って4pxずつずらした所と、縁から4pxずつ離した所を `undo.reach` (24px) まで、箱に近い順に試す。
+ * 札はその段だけ出るので、同じ段の札と戻りの札の止まる所だけを避け、管と名札と槽と計器と線の札はどの段の物も避ける。
+ * どこにも置けない時は、部品に重ならない最初の所、それも無ければ箱の下の真ん中に置く
+ */
+function placeRevertTags(
+  out: PipeLayout,
+  tools: {
+    overlap: (a: Rect, b: Rect, pad: number) => boolean;
+    crosses: (r: Rect, s: [Point, Point], pad: number) => boolean;
+    restOf: (c: PipeChip) => Rect;
+    solid: readonly Rect[];
+    lines: readonly [Point, Point][];
+    tieLines: readonly [Point, Point][];
+  },
+): void {
+  const undone = out.undone ?? [];
+  delete out.undone;
+  if (undone.length === 0) return;
+  const { overlap, crosses, restOf, solid, lines, tieLines } = tools;
+  const M = PIPE_LOOK.margin;
+  const U = PIPE_LOOK.undo;
+  const h = PIPE_LOOK.chip.h;
+  const tags: PipeRevertTag[] = [];
+  const linkLabels = (out.links ?? []).map((l) => l.label);
+  for (const u of undone) {
+    const box = (out.parties ?? []).find((p) => p.id === u.party);
+    if (!box) continue;
+    const w = textWidth(u.text, PIPE_TYPE.chip) + PIPE_LOOK.chip.padX * 2 + U.r * 2 + U.gap;
+    const cx = box.x + box.w / 2;
+    const cy = box.y + box.h / 2;
+    const spots: Rect[] = [];
+    for (let d = U.off; d <= U.reach; d += 4) {
+      // 縁に沿ってずらす量。札が箱の幅 (縦の縁は高さ) の内に残る量までにし、縁からの離れが d を超えないようにする
+      const alongX = Math.max(0, (box.w + w) / 2 - 1);
+      const alongY = Math.max(0, (box.h + h) / 2 - 1);
+      for (let k = 0; k <= Math.max(alongX, alongY); k += 4)
+        for (const sign of k === 0 ? [1] : [1, -1]) {
+          const dx = sign * k;
+          if (k <= alongX) spots.push({ x: cx - w / 2 + dx, y: box.y + box.h + d, w, h }, { x: cx - w / 2 + dx, y: box.y - d - h, w, h });
+          if (k <= alongY) spots.push({ x: box.x + box.w + d, y: cy - h / 2 + dx, w, h }, { x: box.x - d - w, y: cy - h / 2 + dx, w, h });
+        }
+    }
+    const inFigure = (r: Rect): boolean => r.x >= M && r.y >= M && r.x + r.w <= out.width - M && r.y + r.h <= out.height - M;
+    const free = (r: Rect): boolean => inFigure(r) && !solid.some((o) => overlap(r, o, 8)) && !(out.callTags ?? []).some((o) => overlap(r, o, 8));
+    const sameStep = [
+      ...(out.chips ?? []).filter((c) => c.step === u.step && c.w > 0).map((c) => (c.kind === "return" ? restOf(c) : c)),
+      ...tags.filter((t) => t.step === u.step),
+    ];
+    const clear = (r: Rect): boolean =>
+      free(r) &&
+      !sameStep.some((o) => overlap(r, o, 8)) &&
+      !linkLabels.some((o) => overlap(r, o, 8)) &&
+      !lines.some((s) => crosses(r, s, 16)) &&
+      !tieLines.some((s) => crosses(r, s, 4));
+    const first = spots[0];
+    if (!first) continue;
+    const pick = spots.find(clear) ?? spots.find(free) ?? first;
+    tags.push({ party: u.party, step: u.step, event: u.event, text: u.text, ...pick });
+    // 寄って追う窓は段ごとの囲む所を見るので、札を出す段の囲む所に札を入れる
+    for (const f of out.focus ?? [])
+      if (f.step === u.step) {
+        const x2 = Math.max(f.x + f.w, pick.x + pick.w);
+        const y2 = Math.max(f.y + f.h, pick.y + pick.h);
+        f.x = Math.min(f.x, pick.x);
+        f.y = Math.min(f.y, pick.y);
+        f.w = x2 - f.x;
+        f.h = y2 - f.y;
+      }
+  }
+  if (tags.length > 0) out.revertTags = tags;
 }
 
 /** 値の管の定め。同じトークンの、同じ 2 人の間の流れは 1 本の管を通る */
@@ -959,17 +4636,31 @@ const PLAN_OF = new WeakMap<PipeLayout, number>();
 /** 狭い枠の字を、要る大きさよりどれだけ大きく組むか */
 const NARROW_OVER = 1.06;
 
-function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow: boolean, from = 0): PipeLayout {
-  const words = PIPE_TEXT[lang];
+function compose(diagram: DiagramModel, words: PipeWords, sizes: Sizes, narrow: boolean, from = 0): PipeLayout {
+  /**
+   * `layout` の行を持つ図か。その図は置き直し (`placeTop`、`placeRows`) がこの組み方の部品を並べ直して描く。
+   * 置き直す図は Tracelyth のパッチの組み方のまま組み、置き直した図 (Tracelyth の図) を変えない。
+   * 管の道の直しは今の並べ方で描く図 (`layout` の行の無い図) だけに当てる (#3761)
+   */
+  const placedLater = diagram.layout !== undefined;
   const folds = diagram.pipe?.folds ?? [];
   const foldSteps = new Set(folds.map((f) => f.step));
   const hidden = new Set(folds.flatMap((f) => f.hidden));
   const sim = simulate(diagram, foldSteps);
   const steps = diagram.steps.length;
   const stepList = Array.from({ length: steps }, (_, s) => s);
-  const holds = diagram.pipe?.holds ?? [];
+  // 数を槽で描く値は、残高と同じ槽にする (Tracelyth #207)
+  const gaugeKeys = new Set(((diagram.pipe?.holds ?? []) as readonly LinkedHold[]).flatMap((h) => ("name" in h && h.link?.tank ? [keyOf(h.box, h.name)] : [])));
+  const gaugeNames = new Set(((diagram.pipe?.holds ?? []) as readonly LinkedHold[]).flatMap((h) => ("name" in h && h.link?.tank ? [h.name] : [])));
+  // 番号を持つ残高は `<トークン> #<番号>` の槽に並べる (#3722)
+  const holds = tankHolds(
+    ((diagram.pipe?.holds ?? []) as readonly LinkedHold[]).map((h): LinkedHold => ("name" in h && h.link?.tank ? { box: h.box, token: h.name, amount: h.value } : h)),
+  ) as LinkedHold[];
   const names = new Map(diagram.boxes.map((b) => [b.id, b.name]));
   const nameOf = (id: string): string => names.get(id) ?? id;
+  // トークンの箱の名前の下の字。書き手が `note` (原本の `sub`) で替えられ、書かない箱は ERC-20 の関数の名前 `balanceOf` を描く (Tracelyth #175、#3803)
+  const subs = new Map(diagram.boxes.flatMap((b) => (b.sub !== undefined ? [[b.id, b.sub] as const] : [])));
+  const subOf = (id: string): string => subs.get(id) ?? "balanceOf";
   const declaredAt = new Map(diagram.boxes.map((b, i) => [b.id, i]));
   const snapOf = (s: number): Snap => sim.snaps[s] as Snap;
   const amountStyle = sized(T.amount, sizes.amount);
@@ -978,6 +4669,9 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
   /** 狭い枠の、図の下の帯に出す大きな札の字 */
   const bigStyle = sized(T.chip, sizes.chip);
   const bigH = Math.max(P.chip.h, Math.ceil(sizes.chip * 1.6));
+  // 返り値の札は呼び出しの結果を言うので、箱の名前と同じ大きさの字で書く (Tracelyth #198)
+  const returnStyle = sized(T.chip, Math.max(T.chip.size, T.party.size));
+  const returnH = Math.max(P.chip.h, Math.ceil(returnStyle.size * 1.6));
 
   // 関係者の並びと種類と形。畳んだ箱の内側にしか出ない関係者は並べない
   const order: string[] = [];
@@ -1002,10 +4696,26 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
   // 槽と値の札。トークンの箱は槽を持たず、箱の中に値を書く
   const tanksOf = new Map<string, string[]>(order.map((id) => [id, []]));
   const platesOf = new Map<string, string[]>(order.map((id) => [id, []]));
+  // `[on: …]` を持つ値は、持ち主ではなく `on` の人の下に札を置く。`shownOn` は札を置いた人と名前から持ち主を引く
+  const shownOn = new Map<string, string>();
   for (const h of holds) {
     if ("token" in h) tanksOf.get(h.box)?.push(h.token);
-    else platesOf.get(h.box)?.push(h.name);
+    else {
+      const on = h.link?.on !== undefined && platesOf.has(h.link.on) && !sim.tokens.has(h.link.on) ? h.link.on : h.box;
+      if (on !== h.box) shownOn.set(`${on}\u0000${h.name}`, h.box);
+      platesOf.get(on)?.push(h.name);
+    }
   }
+  const ownerOfValue = (party: string, name: string): string => shownOn.get(`${party}\u0000${name}`) ?? party;
+  const shownPartyOf = (owner: string, name: string): string => {
+    for (const [k, v] of shownOn) if (v === owner && k.endsWith(`\u0000${name}`)) return k.slice(0, k.indexOf("\u0000"));
+    return owner;
+  };
+  const linkHolds = holds.flatMap((h) =>
+    "name" in h && h.link?.from !== undefined && visible.has(h.link.from) && visible.has(h.link.to)
+      ? [{ hold: h, ...linkStates(h as LinkHold, sim, stepList, snapOf, nameOf, words.tags.rolled, words) }]
+      : [],
+  );
   for (const snap of sim.snaps)
     for (const k of snap.balances.keys()) {
       const cut = k.indexOf("|");
@@ -1147,21 +4857,79 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
   // ---- 部品の大きさ
 
   const nameW = (id: string): number => textWidth(nameOf(id), T.party);
-  const arrowW = textWidth("→", T.keyValue);
   /** 呼ぶ者の数。トークンの箱は呼ぶ者ごとに上から入る口を 1 つずつ持てる幅にする。横の 2 つの口は、下の段から来る管が箱の上へ回る道に残す */
   const inboundOf = (id: string): number => new Set(shown.filter((c) => c.to === id && c.from !== id).map((c) => c.from)).size;
   const topsW = (id: string): number => 2 * (Math.ceil((inboundOf(id) - 1) / 2) * (P.call.case + LINE_GAP) + P.call.case);
-  const tokenW = (id: string): number =>
-    Math.max(
+  // トークンの箱の中に、そのトークンを持つ人ごとの残高を1行ずつ並べる (Tracelyth #171)。行の頭に図の人の丸と同じ頭文字の印を置き、
+  // 名前を左に、値を右に寄せる。値が変わった行は、線を引いた前の値と矢印と今の値を札に入れる (Tracelyth #175)。
+  // 行は持つ人の宣言の順に並べ、行の数は持つ人の数で決まるので、箱の高さはステップと呼び方で変わらない
+  const ROWS = PIPE_ROWS;
+  const rowsOf = (id: string): string[] => {
+    const token = isBox(id) ? sim.tokens.get(id) : undefined;
+    return token === undefined ? [] : holders.filter((h) => has(h, token)).sort((a, b) => (declaredAt.get(a) ?? 0) - (declaredAt.get(b) ?? 0));
+  };
+  const rowName = (h: string): string => `balanceOf[${nameOf(h)}]`;
+  const initialOf = (id: string): string => ([...nameOf(id)][0] ?? "").toUpperCase();
+  // 箱の中の値の札の名前を、頭の字とキーの人に分ける (`allowance[Alice][Bob]` は allowance と alice、bob)。キーが全て図の人の名前で2つまでの時だけ分ける
+  const idByName = new Map(order.map((id) => [nameOf(id), id]));
+  const keysOf = (name: string): { head: string; keys: string[] } | undefined => {
+    const m = /^([^[\]]+)((?:\[[^[\]]+\])+)$/u.exec(name);
+    if (!m) return undefined;
+    const keys = [...(m[2] as string).matchAll(/\[([^[\]]+)\]/gu)].map((k) => idByName.get(k[1] as string));
+    return keys.length <= 2 && keys.every((k) => k !== undefined) ? { head: m[1] as string, keys: keys } : undefined;
+  };
+  // 箱の上の辺から行の真ん中までの高さ。残高の行の後に、区切りの線を挟んで値の行を続ける
+  const rowMid = (i: number): number => ROWS.head + ROWS.pitch * i + ROWS.mid;
+  const dividerOf = (id: string): number | undefined => {
+    const n = rowsOf(id).length;
+    return n === 0 ? undefined : rowMid(n - 1) + ROWS.pill / 2 + ROWS.sep;
+  };
+  const slotMid = (id: string, i: number): number => {
+    const d = dividerOf(id);
+    return (d === undefined ? rowMid(0) : d + ROWS.afterSep) + ROWS.pitch * i;
+  };
+  // 値の右に空ける幅。どのステップでも、値が変わった形 (前の値と矢印と今の値と札) が収まる幅を空け、ステップと呼び方で箱の幅を変えない
+  const valueColW = (id: string): number => {
+    const token = sim.tokens.get(id) as string;
+    const all = [...rowsOf(id).flatMap((h) => historyOf(`b${keyOf(h, token)}`)), ...(platesOf.get(id) ?? []).flatMap((name) => historyOf(`v${keyOf(ownerOfValue(id, name), name)}`))].map(grouped);
+    if (all.length === 0) return 0;
+    return ROWS.pillL + widest(all, T.rowWas) + ROWS.arrowGap * 2 + textWidth("→", T.rowWas) + widest(all, T.rowNow) + ROWS.right;
+  };
+  // 値の行の頭の字の左の端。印が2つなら2つ目の印の後、1つなら印の後、無ければ行の左
+  const capXOf = (name: string): number => ROWS.capX[keysOf(name)?.keys.length ?? 0] as number;
+  const tokenW = (id: string): number => {
+    const lefts = [
+      ...rowsOf(id).map((h) => ROWS.nameX + textWidth(nameOf(h), T.rowName)),
+      ...(platesOf.get(id) ?? []).map((name) => capXOf(name) + textWidth(keysOf(name)?.head ?? name, T.boxSub)),
+    ];
+    return Math.max(
       P.token.w,
       topsW(id),
       nameW(id) + P.token.nameW,
-      ...(platesOf.get(id) ?? []).flatMap((name) => {
-        const history = historyOf(`v${keyOf(id, name)}`);
-        return [textWidth(name, T.key) + P.token.keyW, widest(history, T.keyValue) * 2 + arrowW + P.token.arrowGap * 2 + P.token.keyW];
-      }),
+      ...(rowsOf(id).length > 0 ? [textWidth(subOf(id), T.boxSub) + P.token.nameW] : []),
+      ...(lefts.length > 0 ? [Math.max(...lefts) + ROWS.gap + valueColW(id)] : []),
     );
-  const tokenH = (id: string): number => P.token.h + P.token.line * (platesOf.get(id) ?? []).length;
+  };
+  // 行の枠と、右に寄せた値の部品。値が変わった時は、線を引いた前の値と矢印と今の値を札に入れる
+  const rowParts = (box: Rect, mid: number, shownValue: string, old: string | undefined): Rect & Pick<PipePlate, "text" | "was" | "arrow" | "strike" | "pill"> => {
+    const right = box.x + box.w - ROWS.right;
+    const base = mid + 5;
+    const style = old === undefined ? T.rowValue : T.rowNow;
+    const text = textAt(shownValue, right - textWidth(shownValue, style), base, style);
+    const frame = { x: box.x + ROWS.edge, y: mid - ROWS.pill / 2, w: box.w - ROWS.edge * 2, h: ROWS.pill };
+    if (old === undefined) return { ...frame, text };
+    const arrow = textAt("→", text.x - ROWS.arrowGap - textWidth("→", T.rowWas), base, T.rowWas);
+    const was = textAt(old, arrow.x - ROWS.arrowGap - textWidth(old, T.rowWas), base, T.rowWas);
+    const pill = { x: was.x - ROWS.pillL, y: mid - ROWS.pill / 2, w: right + ROWS.pillR - (was.x - ROWS.pillL), h: ROWS.pill };
+    return { ...frame, text, was, arrow, strike: { x: was.x - 1, y: was.y + was.h * 0.55, w: was.w + 2, h: 1.5 }, pill };
+  };
+  // 箱の高さは中身に合わせ、最後の行の札の下に `bottom` だけ空けて閉じる。行の無い箱は今の高さ
+  const tokenH = (id: string): number => {
+    const plates = (platesOf.get(id) ?? []).length;
+    const rows = rowsOf(id).length;
+    if (rows === 0 && plates === 0) return P.token.h;
+    return (plates > 0 ? slotMid(id, plates - 1) : rowMid(rows - 1)) + ROWS.pill / 2 + ROWS.bottom;
+  };
   const sizeOf = (id: string): { w: number; h: number } => {
     const shape = shapeOf(id);
     if (shape === "token") return { w: tokenW(id), h: tokenH(id) };
@@ -1178,8 +4946,21 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
   const chipTextOf = (e: EmitRec): string => `${nameOf(e.party)}.${e.name}`;
   const argsOf = (e: EmitRec): string | undefined => (e.args && e.args.length > 0 ? e.args.join(", ") : undefined);
   const chipW = (text: string, style: TextStyle = chipStyle): number => P.chip.padX * 2 + textWidth(text, style);
+  // 引数を持つイベントはログの札として引数を1行ずつ並べるので、札の幅は一番長い引数の行の幅にする
+  const logW0 = (text: string): number => Math.max(...text.split(/,\s*/u).map((x) => textWidth(x.replace(":", ""), T.args) + 40)) + 24;
   const eventW = (party: string): number =>
-    narrow ? 0 : Math.max(0, ...sim.emits.filter((e) => e.party === party).map((e) => chipW(`${chipTextOf(e)} ×9`) + (argsOf(e) ? P.chip.argsGap + textWidth(argsOf(e) ?? "", T.args) : 0)));
+    narrow
+      ? 0
+      : Math.max(
+          0,
+          ...sim.emits
+            .filter((e) => e.party === party)
+            .map((e) =>
+              argsOf(e)
+                ? Math.max(chipW(`${chipTextOf(e)} ×9`) + 90, logW0(argsOf(e) as string))
+                : chipW(`${chipTextOf(e)} ×9`) + (argsOf(e) ? P.chip.argsGap + textWidth(argsOf(e) ?? "", T.args) : 0),
+            ),
+        );
 
   // 計器。値を払う前の確認は、払う値の管に載せる (#3398)
   const paysOn = (party: string): string | undefined => {
@@ -1243,7 +5024,7 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
     for (const name of platesOf.get(h) ?? []) {
       if (tanks.length > 0 || plates.length > 0) x += P.plate.gap;
       // 札の名前は槽の名前と同じく字の間を空けて描くので、字の間を含む幅で測る (#3526)
-      const w = Math.max(P.plate.w, titleW(name) + P.plate.padX, widest(historyOf(`v${keyOf(h, name)}`), T.plateValue) + P.plate.padX);
+      const w = Math.max(P.plate.w, titleW(name) + P.plate.padX, widest(historyOf(`v${keyOf(ownerOfValue(h, name), name)}`).map(grouped), T.plateValue) + P.plate.padX);
       plates.push({ name, dx: x, w });
       x += w;
     }
@@ -1375,10 +5156,42 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
   const groupOfDef = (k: number): string => trunkOf.get(k) ?? `v${k}`;
 
   // ---- 組む。管が通らない時は、間を広げて組み直す
-
+  // 箱を載せる管の出口が箱の周りの空きに掛かって道が無かった箱。その箱の出口を空きの外へ出し、同じ組み方で 1 度だけ組み直す (#3761)
+  const clearDocks = new Set<string>();
+  /** 組んでいる途中で、出口を空きの外へ出す箱が増えたか。組み直している間 (`redoing`) は、増えても組むのをやめない */
+  let docksGrew = false;
+  let redoing = false;
+  // 戻り値の札が管に収まらなかった時は、その管の2人の間を札の幅だけ広げ、同じ組み方で1度だけ組み直す (#3607)。
+  // 札の幅を全ての戻り値の管に前もって足すと、収まっていた図まで広がるので、収まらなかった管だけに足す
+  // 真下の者を呼ぶ縦の管で札が収まらなかった時は、2人の行の間を札の高さだけ広げる (#3761)
+  /** 戻り値の札が収まらなかった横の管 (`呼んだ者>呼ばれた者`) と、2人の間に足す長さ */
+  const roomFor = new Map<string, number>();
+  /** 戻り値の札が収まらなかった縦の管と、2人の行の間に足す高さ */
+  const riseFor = new Map<string, number>();
+  /** 組んでいる途中で戻り値の札が収まらなかった横の管と、足す長さ */
+  const cramped = new Map<string, number>();
+  /** 組んでいる途中で戻り値の札が収まらなかった縦の管と、足す高さ */
+  const crampedRise = new Map<string, number>();
   let result: PipeLayout | undefined;
   for (const plan of PLANS.slice(from)) {
+    if (plan.shift !== undefined && band1.length === 0) continue;
+    docksGrew = false;
+    cramped.clear();
+    crampedRise.clear();
     result = attempt(plan);
+    if (!result && docksGrew) {
+      redoing = true;
+      result = attempt(plan);
+      redoing = false;
+    }
+    // `layout` の行を持つ図は、組んだ後に人と箱を置き直して札の道を引き直すので、組み直さない
+    if (result && !placedLater && (cramped.size > 0 || crampedRise.size > 0)) {
+      for (const [pipe, room] of cramped) roomFor.set(pipe, Math.max(roomFor.get(pipe) ?? 0, room));
+      for (const [pipe, rise] of crampedRise) riseFor.set(pipe, Math.max(riseFor.get(pipe) ?? 0, rise));
+      cramped.clear();
+      crampedRise.clear();
+      result = attempt(plan) ?? result;
+    }
     if (result) {
       PLAN_OF.set(result, PLANS.indexOf(plan));
       break;
@@ -1406,6 +5219,11 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
       const between = homes.filter((m) => m.gap && m.party === l);
       return Math.max(P.housing.gap, between.reduce((s, m) => s + m.w, 0) + P.lane.clear * 2) + laneW + plan.gap;
     };
+    /** 前の組みで戻り値の札が収まらなかった、`from` と `to` の間の管に足す長さ。どちら向きの管でも足す (#3607) */
+    const returnRun = (from: string, to: string): number =>
+      (roomFor.get(`${from}>${to}`) ?? 0) + (roomFor.get(`${to}>${from}`) ?? 0);
+    /** 前の組みで戻り値の札が収まらなかった、`from` と `to` の間の縦の管に足す高さ (#3761) */
+    const returnRise = (from: string, to: string): number => Math.max(riseFor.get(`${from}>${to}`) ?? 0, riseFor.get(`${to}>${from}`) ?? 0);
     const roomW = (h: string): number => roomOf(h) + eventW(h) + PART_GAP;
     const lay = (band: readonly string[], start: number, want?: Map<string, number>): void => {
       let x = start;
@@ -1414,7 +5232,7 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         const lw = dockW(h, "left");
         const rw = dockW(h, "right");
         const w = Math.max(lw + inner.w + rw, roomW(h) + lw + rw);
-        if (i > 0) x += gapW(band[i - 1] as string);
+        if (i > 0) x += gapW(band[i - 1] as string) + returnRun(band[i - 1] as string, h);
         const wanted = want?.get(h);
         if (wanted !== undefined) x = Math.max(x, wanted - w / 2);
         cols.set(h, { id: h, x, w, hx: x + lw + (w - lw - rw - inner.w) / 2 });
@@ -1444,6 +5262,10 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
       if (shift < 0) for (const h of lower) {
         const c = cols.get(h) as Col;
         cols.set(h, { ...c, x: c.x + shift, hx: c.hx + shift });
+      }
+      if (plan.shift !== undefined) for (const h of lower) {
+        const c = cols.get(h) as Col;
+        cols.set(h, { ...c, x: c.x + plan.shift, hx: c.hx + plan.shift });
       }
     }
 
@@ -1487,7 +5309,7 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         if (other === id || isBox(other) || bandOf(other) === 1) continue;
         const ow = roomOf(other);
         // 呼ぶ者の横には、弁を載せて向きを変えるまでの長さと、呼ばれた側の手前で向きを揃える長さを空ける
-        const gap = Math.max(P.cabinet.gap + plan.gap / 2, callerRun(id) + callerRun(other) + APPROACH + PART_GAP);
+        const gap = Math.max(P.cabinet.gap + plan.gap / 2, callerRun(id) + callerRun(other) + returnRun(id, other) + APPROACH + PART_GAP);
         if (rowOf(other) === row) occ.push([cx - ow / 2 - gap, cx + ow / 2 + eventW(other) + gap]);
         if (holding.has(other) && rowOf(other) < row) occ.push([cx - P.lane.clear * 2, cx + P.lane.clear * 2]);
       }
@@ -1525,13 +5347,60 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
     }
     const rowsWith = new Set(callGauge.values());
     const gaugeUp = P.gauge.r + P.chip.off + chipH;
+    // 2人を結ぶ線は列の上の段を通す。横に重なる線は別の段に積み、段の数だけ列を下げる (#107)
+    // 札が線の両端の間に収まらない線は、札を線の上に持ち上げる。札が線の角と矢印を隠さない
+    const linkLane = new Map<(typeof linkHolds)[number], number>();
+    const linkLift = new Map<(typeof linkHolds)[number], boolean>();
+    const laneTop: number[] = [];
+    let linkRoom = 0;
+    {
+      const xAt = (id: string): number => xOf.get(id) ?? cols.get(id)?.hx ?? 0;
+      const used: [number, number][][] = [];
+      const laneH: number[] = [];
+      const info = linkHolds.map((l) => {
+        const a = xAt(l.from);
+        const b = xAt(l.to);
+        const mid = (a + b) / 2;
+        // 線の端は人の真ん中から左右にずれるので、ずれる分も引いて札が収まるかを見る (Tracelyth #111)
+        const lift = Math.abs(b - a) - LINK.side * 2 - LINK_PORT * 2 < l.widest;
+        const span: [number, number] = [Math.min(a, b, mid - l.widest / 2) - LINK.side, Math.max(a, b, mid + l.widest / 2) + LINK.side];
+        return { l, a, b, lift, span, label: [mid - l.widest / 2, mid + l.widest / 2] as [number, number] };
+      });
+      // 線の縦の部分は、その線より下の段を通る。札が別の線の縦の部分を跨ぐ時は、札の線を跨がれる線より上の段に置く (Tracelyth #111)。
+      // 2本の札が互いの縦の部分を跨ぐ時は決めず、札を線に沿ってずらす方に任せる
+      type Info = (typeof info)[number];
+      const reach = LINK_PORT * 2;
+      const crosses = (m: Info, x: Info): boolean => [x.a, x.b].some((p) => p > m.label[0] - reach && p < m.label[1] + reach);
+      const above = new Map(info.map((x) => [x, info.filter((m) => m !== x && crosses(m, x) && !crosses(x, m))])) as Held<Info, Info[]>;
+      const rest = new Set(info);
+      const laneOf = new Map<Info, number>();
+      while (rest.size > 0) {
+        const x = [...rest].find((y) => above.get(y).every((m) => !rest.has(m))) ?? [...rest][0];
+        if (!x) break;
+        rest.delete(x);
+        const floor = Math.max(-1, ...above.get(x).filter((m) => laneOf.has(m)).map((m) => laneOf.get(m) as number));
+        let k = used.findIndex((lane, i) => i > floor && lane.every(([u, v]) => x.span[1] < u || x.span[0] > v));
+        if (k < 0) k = used.push([]) - 1;
+        (used[k] as [number, number][]).push(x.span);
+        laneOf.set(x, k);
+        linkLane.set(x.l, k);
+        linkLift.set(x.l, x.lift);
+        laneH[k] = Math.max(laneH[k] ?? 0, LINK.h + (x.lift ? LINK.lift : 0));
+      }
+      let top = P.margin + LINK.gap;
+      for (const h of laneH) {
+        laneTop.push(top);
+        top += h + LINK.gap;
+      }
+      if (laneH.length > 0) linkRoom = top - P.margin;
+    }
     const rowY: number[] = [];
     for (let r = 0; r <= maxRow; r++) {
       const here = tagParties.filter((id) => rowOf(id) === r);
       const up = Math.max(P.row.top - (r === 0 ? 0 : P.row.top), ...here.map(aboveOf), rowsWith.has(r) ? gaugeUp : 0);
       if (r === 0) {
         // 一番上の行の名札は、図の上の縁から `TOP_ROOM` 離す。名札を越えて上の口へ下りる管が図の外を回らないように (#3523)
-        rowY.push(Math.max(P.margin + Math.max(P.row.top, up + PART_GAP), ...here.map((id) => TOP_ROOM + aboveOf(id))));
+        rowY.push(linkRoom + Math.max(P.margin + Math.max(P.row.top, up + PART_GAP), ...here.map((id) => TOP_ROOM + aboveOf(id))));
         continue;
       }
       const prev = tagParties.filter((id) => rowOf(id) === r - 1);
@@ -1544,7 +5413,7 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
           if (Math.abs(ax - bx) < (roomOf(a) + roomOf(b)) / 2 + P.lane.clear * 4) {
             need = Math.max(need, belowOf(a) + aboveOf(b) + P.lane.clear * 3 + plan.rows);
             // 真下の者を呼ぶ管は、名札の下の側の高さから出て下りる。下りる所に自分の弁を縦に置ける高さを取る
-            if (shown.some((c) => c.from === a && c.to === b)) need = Math.max(need, P.call.case + LINE_GAP + VALVE_DROP + aboveOf(b) + plan.rows);
+            if (shown.some((c) => c.from === a && c.to === b)) need = Math.max(need, P.call.case + LINE_GAP + VALVE_DROP + aboveOf(b) + plan.rows + returnRise(a, b));
           }
         }
       if (rowsWith.has(r - 1)) need = Math.max(need, P.gauge.r + Math.max(...here.map(aboveOf), 0) + P.lane.clear * 2);
@@ -1553,7 +5422,8 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
     }
     const rowsBottom = Math.max(...tagParties.map((id) => (rowY[rowOf(id)] as number) + belowOf(id)), P.margin);
     const H0 = rowsBottom + P.band.tag + (throughBand ? plan.rows / 2 : 0);
-    const B0 = H0 + housingH;
+    // 1つ目の帯に囲いを持つ人が居ない図は、囲いの高さを取らない。取ると名札の下に何も描かない帯が残る (#3761)
+    const B0 = H0 + (band0.length > 0 ? housingH : 0);
     const crossBand = defs.filter((d) => !isAdjacent(d)).length;
     const channel = (n: number): number => (n === 0 ? 0 : Math.max(P.band.next, (n + plan.lanes) * pitch + P.lane.clear));
     const C0 = B0 + channel(band1.length > 0 ? crossBand + 1 : crossBand);
@@ -1575,7 +5445,7 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
       if (isBox(id)) {
         const m = homeOfBox.get(id);
         const busY = m ? tankTop(m.party) + (P.tank.ports[m.slot] as number) : rowY[0] as number;
-        return busY - P.token.up - tokenH(id) / 2;
+        return m ? busY : busY - P.token.up - tokenH(id) / 2;
       }
       return bandOf(id) === 1 ? tag1 : (rowY[rowOf(id)] as number);
     };
@@ -1664,6 +5534,11 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
       const y = t.y + (P.tank.ports[m.slot] as number);
       let x1: number;
       let x2: number;
+      // 箱は真ん中を管の高さに揃えて管が通り抜けるため (Tracelyth #168、#3720)、管が箱の際で折れると箱の周りの空きに掛かり、出口から先の道が無い。
+      // その箱を載せる管に道が無かった時は (`clearDocks`)、管が道を探し始める出口を箱の周りに空ける幅の外に置いて組み直す (#3761)。
+      // 道が在った図の出口は動かさない
+      const box = labelOf(m.box);
+      const out = clearDocks.has(m.box) ? P.bus.case / 2 + P.lane.clear : 0;
       if (m.gap) {
         const d = defs[m.def as number] as Def;
         const other = d.from === m.party ? d.to : d.from;
@@ -1671,9 +5546,9 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         x2 = tankOf(other, m.token).x;
       } else if (m.side === "right") {
         x1 = t.x + t.w;
-        x2 = left + m.w + (m.def === undefined ? 0 : P.lane.clear);
+        x2 = m.def === undefined ? left + m.w : Math.max(left + m.w + P.lane.clear, out > 0 ? box.x + box.w + out : 0);
       } else {
-        x1 = left - (m.def === undefined ? 0 : P.lane.clear);
+        x1 = m.def === undefined ? left : Math.min(left - P.lane.clear, out > 0 ? box.x - out : Number.POSITIVE_INFINITY);
         x2 = t.x;
       }
       let gx = left + PART_GAP;
@@ -1692,7 +5567,9 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
     const portSlots = P.tank.ports as readonly number[];
     /** 使った口と、使った管の組。同じ組の管は口を共に使う */
     const taken = new Map<string, string>();
-    const portAt = (party: string, token: string, side: "left" | "right", k: number): PipePort => {
+    /** 槽の横の口。組む時の口は槽の左か右の縁にだけ置く (下と上の縁の口は決めた形で置き直す時に置く) */
+    type SidePort = PipePort & { side: "left" | "right" };
+    const portAt = (party: string, token: string, side: "left" | "right", k: number): SidePort => {
       const t = tankOf(party, token);
       return { party, token, side, x: side === "left" ? t.x : t.x + t.w, y: t.y + (portSlots[k] as number) };
     };
@@ -1702,7 +5579,7 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
      * 内側の縁の口は囲いの中から道を探すため、外側の口で道が無い時だけ使う
      */
     interface PortChoice {
-      port: PipePort;
+      port: SidePort;
       cost: number;
       exit: Point;
       inner: boolean;
@@ -1836,7 +5713,9 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
     const vPad = vHalf + P.lane.clear;
     for (const id of order) {
       if (!visible.has(id) || (isBox(id) && !homeOfBox.has(id) && !xOf.has(id))) continue;
-      addObs(labelOf(id), vPad);
+      // 槽に載る箱は管の高さに真ん中を置くので、箱を載せる管が通り抜ける (Tracelyth #168、#3720)。
+      // その管の口から出口までの線だけが箱を越えてよい。越えられないと、箱を載せる管は道が無いとされ、囲いの中の字の上を通る折れ線で結ばれた (#3761)
+      addObs(labelOf(id), vPad, homeOfBox.has(id) ? `b:${id}` : undefined);
     }
     for (const h of housings) addObs(h, vPad, `h:${h.party}`);
     for (const [k, t] of tankRect) {
@@ -1982,12 +5861,17 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         /** 口の候補どうしを結ぶ。外側の口だけで道が無い時に限り、内側の口と囲いの中を使う */
         const join = (sa: PortChoice[], sb: PortChoice[]): { points: Point[]; a: PipePort; b: PipePort } | undefined => {
           const same = (p: PortChoice, q: Point): boolean => Math.abs(p.exit[0] - q[0]) < 0.5 && Math.abs(p.exit[1] - q[1]) < 0.5;
-          // 口から外の点までの線は道を探さずに引くため、先に引いた管がその線を越える口は使わない
-          const stubAsk = askOf([], [], [...own(d.from, d.token), ...own(d.to, d.token)]);
-          const clear = (p: PortChoice): boolean => same(p, [p.port.x, p.port.y]) || valueRouter.passable(stubAsk, [p.port.x, p.port.y], p.exit);
+          // 口から外の点までの線は道を探さずに引くため、先に引いた管がその線を越える口は使わない。
+          // 箱を載せる管の口から出口までの線は、載せた箱を越えてよい (置き直す図は除く、#3761)
+          const stubAsk = askOf([], [], [...own(d.from, d.token), ...own(d.to, d.token), ...(home && !placedLater ? (ownObs.get(`b:${home.box}`) ?? []) : [])]);
+          // 線は流れの向きに測る。同じ組の管は同じ向きの時だけ重なるため、受ける側の口は外の点から口へ向かう線で測る。
+          // 口から外へ向かう向きで測ると、先に同じ口へ入った同じ組の管と逆向きになり、幹の管が根の口を共に使えない (#3720)。
+          // 置き直す図は今までどおり口から外へ向かう向きで測る (#3761)
+          const clear = (p: PortChoice, into: boolean): boolean =>
+            same(p, [p.port.x, p.port.y]) || (into ? valueRouter.passable(stubAsk, p.exit, [p.port.x, p.port.y]) : valueRouter.passable(stubAsk, [p.port.x, p.port.y], p.exit));
           for (const loose of [false, true]) {
-            const xa = sa.filter((p) => (loose || !p.inner) && clear(p));
-            const xb = sb.filter((p) => (loose || !p.inner) && clear(p));
+            const xa = sa.filter((p) => (loose || !p.inner) && clear(p, false));
+            const xb = sb.filter((p) => (loose || !p.inner) && clear(p, !placedLater));
             if (xa.length === 0 || xb.length === 0 || (loose && xa.every((p) => !p.inner) && xb.every((p) => !p.inner))) continue;
             // 内側の口は槽の間を上か下へ抜ける。外側の口は外の点から横に進むほか、外の点で上か下へ折れてよい。
             // 外の点の筋を同じ組の幹が通る時は、外の点で幹に入る。1 つ先の点まで出てから折れると、幹の際で行って戻る段差になる
@@ -2077,27 +5961,36 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
     };
     // 道の無い管と曲がりすぎた管と遠回りした管を前に出して、引く順を最大 4 通り試す。道の無い管が少なく、曲がりすぎた管が少なく、遠回りが短い順を採る
     const FAR = 240;
-    let list: number[] = order2;
-    let best: { list: number[]; failed: number; bent: number; detour: number } | undefined;
-    let ran: number[] = list;
-    const tried = new Set<string>();
-    for (let round = 0; round < 4 && !tried.has(list.join(",")); round++) {
-      tried.add(list.join(","));
-      ran = list;
-      const got = routeValues(list, false);
-      const detour = [...got.detours.values()].reduce((s, v) => s + v, 0);
-      if (!best || lessThan([got.failed.length, got.bent.length, detour], [best.failed, best.bent, best.detour]))
-        best = { list, failed: got.failed.length, bent: got.bent.length, detour };
-      const far = [...got.detours.entries()].filter(([, v]) => v > FAR).sort((a, b) => b[1] - a[1]).map(([k]) => k);
-      // 隣の囲いを結ぶ管は道を探さず真っすぐ引くため、いつも先頭に置く
-      const fixed = list.filter((k) => homes.some((m) => m.def === k && m.gap));
-      const bad = [...new Set([...got.failed, ...got.bent, ...far])].filter((k) => !fixed.includes(k));
-      if (bad.length === 0) break;
-      list = [...fixed, ...bad, ...list.filter((k) => !bad.includes(k) && !fixed.includes(k))];
+    const { best, ran } = tryOrders(
+      order2,
+      (list) => list.join(","),
+      (list) => routeValues(list, false),
+      (got) => [got.failed.length, got.bent.length, [...got.detours.values()].reduce((s, v) => s + v, 0)],
+      (list, got) => {
+        const far = [...got.detours.entries()].filter(([, v]) => v > FAR).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+        // 隣の囲いを結ぶ管は道を探さず真っすぐ引くため、いつも先頭に置く
+        const fixed = list.filter((k) => homes.some((m) => m.def === k && m.gap));
+        const bad = [...new Set([...got.failed, ...got.bent, ...far])].filter((k) => !fixed.includes(k));
+        return bad.length === 0 ? undefined : [...fixed, ...bad, ...list.filter((k) => !bad.includes(k) && !fixed.includes(k))];
+      },
+    );
+    const valuesFailed = best.got.failed.length;
+    // 道が無かった箱を載せる管のうち、出口が箱の周りの空きに掛かる管は、出口を空きの外へ出して同じ組み方で組み直す (#3761)
+    for (const k of placedLater ? [] : best.got.failed) {
+      const home = homes.find((m) => m.def === k && !m.gap);
+      const bay = home ? bayOf.get(home.box) : undefined;
+      if (!home || !bay || clearDocks.has(home.box)) continue;
+      const box = labelOf(home.box);
+      const out = P.bus.case / 2 + P.lane.clear;
+      if (home.side === "left" ? bay.x1 > box.x - out : bay.x2 < box.x + box.w + out) {
+        clearDocks.add(home.box);
+        docksGrew = true;
+      }
     }
+    if (docksGrew && !redoing) return undefined;
     // 道が無いか曲がりすぎた管が残る時は、間を広げた組み方で組み直す
-    if (best && best.failed + best.bent > 0 && !plan.last) return undefined;
-    if (best && (best.list !== ran || best.failed > 0)) routeValues(best.list, best.failed > 0);
+    if (valuesFailed + best.got.bent.length > 0 && !plan.last) return undefined;
+    if (best.list !== ran || valuesFailed > 0) routeValues(best.list, valuesFailed > 0);
 
     // ---- 呼び出しの管の道
 
@@ -2115,7 +6008,8 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
       const r = labelOf(id);
       partyRects.set(id, r);
       addCall(rectOf(id), 0);
-      if (shapeOf(id) === "round") addCall({ ...r, y: r.y + P.avatar.size }, cPad);
+      // 丸の名札の下の名前は、自分から出る管が下へ抜けられるよう、自分の管だけが通れる障害にする
+      if (shapeOf(id) === "round") addCall({ ...r, y: r.y + P.avatar.size, h: Math.max(0, r.h - P.avatar.size) }, cPad, id);
       addCall(rectOf(id), cPad, id);
     }
     for (const h of housings) addCall(h, cPad, `h:${h.party}`);
@@ -2124,7 +6018,7 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
       const box = rectOf(b.home.box);
       // 箱の左の計器と式の札の場所
       if (box.x - r.x > 1) addCall({ x: r.x, y: r.y, w: box.x - r.x - PART_GAP / 2, h: r.h }, cPad);
-      addCall({ x: box.x + box.w / 2 - 3, y: box.y + box.h, w: 6, h: b.y - box.y - box.h }, cPad);
+      if (b.y - box.y - box.h > 0) addCall({ x: box.x + box.w / 2 - 3, y: box.y + box.h, w: 6, h: b.y - box.y - box.h }, cPad);
     }
     const startRun = (from: string, to: string): number => {
       const gaugeHere = callGauge.has(to) && shown.find((c) => c.to === to)?.from === from;
@@ -2149,8 +6043,8 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
     }
     const branches = [...new Map(shown.map((c) => [`${c.from}>${c.to}`, c])).values()];
     const topSlot = LANE_STEP;
-    /** 名札の角の丸み。丸の名札は角を持たない */
-    const cornerOf = (id: string): number => (shapeOf(id) === "cabinet" ? P.cabinet.radius : shapeOf(id) === "token" ? P.token.radius : 0);
+    /** 名札の角の丸み。丸の名札は縁を円とし、崩れの検査が測る丸みと揃える (#3607) */
+    const cornerOf = (id: string): number => (shapeOf(id) === "cabinet" ? P.cabinet.radius : shapeOf(id) === "token" ? P.token.radius : rectOf(id).h / 2);
     /**
      * 同じ者の同じ横から出る k 本目の管の高さのずれ。真ん中、上、下の順。
      * 縁の角から `cornerRoom` 離れた所に収まらない時は真ん中にし、管を角の丸みにかけない (#3523)
@@ -2182,6 +6076,14 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         callXs.add(a.x - runOf(c.from, c.to, 2, k));
         callXs.add(a.x + a.w + runOf(c.from, c.to, 0, k));
       }
+      // 名札の下から出る管の格子。囲いを持たない丸の名札は、下の名前の下から出る
+      callYs.add(a.y + a.h + startRun(c.from, c.to));
+      if (shapeOf(c.from) === "round" && !holding.has(c.from)) {
+        callYs.add(labelOf(c.from).y + labelOf(c.from).h + APPROACH + 4);
+        callYs.add(labelOf(c.from).y + labelOf(c.from).h + 2);
+      }
+      callXs.add(a.x + a.w / 2 - topSlot * 1.5);
+      callXs.add(a.x + a.w / 2 + topSlot * 1.5);
     }
     /** 上から入る口。真ん中と、幅が足りる名札は左右にも置く。呼ぶ者が多い名札や、真上が塞がる名札に入れるように */
     const topsOf = (id: string): number[] => {
@@ -2201,6 +6103,7 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
       callXs.add(r.x + r.w + APPROACH);
       callYs.add(r.y - APPROACH);
       callYs.add(r.y + r.h + APPROACH);
+      callYs.add(r.y - APPROACH - 20);
     }
     // 一番上の段の名札を上から越えて、上の口へ下りる管の線。口の手前の線の 1 本上に置く。
     // 一番上の段の名札の上の縁が揃うと、図の上の縁との間にこの線のほかの線が残らない (#3523)
@@ -2325,6 +6228,26 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
       }
       return undefined;
     };
+    /** 範囲 `lo` から `hi` の真ん中を先に、真ん中から 4 ずつ離れる位置を近い順に返す。弁は真っすぐな所の真ん中から探す */
+    const fromMiddle = (lo: number, hi: number): number[] => {
+      const m = (lo + hi) / 2;
+      const ts = [m];
+      for (let d = 4; m - d >= lo || m + d <= hi; d += 4) {
+        if (m - d >= lo) ts.push(m - d);
+        if (m + d <= hi) ts.push(m + d);
+      }
+      return ts;
+    };
+    /** 弁 `at` を載せた真っすぐな所の真ん中から弁までの隔たり。弁が線の上に無い時は 0 */
+    const offMiddle = (points: readonly Point[], at: Point): number => {
+      for (const [a, b] of segs(points)) {
+        const on = flat(a, b)
+          ? Math.abs(at[1] - a[1]) < 0.5 && at[0] >= Math.min(a[0], b[0]) - 0.5 && at[0] <= Math.max(a[0], b[0]) + 0.5
+          : Math.abs(at[0] - a[0]) < 0.5 && at[1] >= Math.min(a[1], b[1]) - 0.5 && at[1] <= Math.max(a[1], b[1]) + 0.5;
+        if (on) return Math.abs(Math.abs(at[0] - a[0]) + Math.abs(at[1] - a[1]) - (Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1])) / 2);
+      }
+      return 0;
+    };
     /** 胴をほかの線から `body` 離す、`valveSpot` の 1 回の探し */
     const valveSpotWith = (
       points: Point[],
@@ -2355,7 +6278,7 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         const lines = others
           .map((l) => (shared && l.sibling ? { ...l, points: [] as Point[], parts: segs(l.points).filter(([u, v]) => !onHere(u, v)) } : { ...l, parts: segs(l.points) }))
           .filter((l) => l.parts.some(([u, v]) => hits(u, v, near, l.half)));
-        for (let t = r + SPACING / 2; t <= len - r - SPACING / 2; t += 4) {
+        for (const t of fromMiddle(r + SPACING / 2, len - r - SPACING / 2)) {
           const p: Point = [a[0] + dx * t, a[1] + dy * t];
           if (!(vertical ? freeBox(p, P.valve.half, r) : freeBox(p, r, P.valve.half))) continue;
           for (const under of [false, true]) if (valveClear(p, vertical, under, lines, body)) return { at: p, under, vertical };
@@ -2409,7 +6332,14 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         // 使った高さの隣の高さは後にする。隣どうしの管に載せた弁は、胴が隣の管の縁に触れる (#3523)
         const taken = ys.filter((y) => used(y) === 1);
         const beside = (y: number): number => Number(used(y) === 0 && taken.some((u) => Math.abs(u - y) < topSlot * 2 - 0.5));
-        return ys.sort((a, b) => used(a) - used(b) || beside(a) - beside(b) || Math.abs(a - toward) - Math.abs(b - toward));
+        // 丸の名札は、真ん中の高さから出る管を先にする
+        return ys.sort(
+          (a, b) =>
+            used(a) - used(b) ||
+            beside(a) - beside(b) ||
+            (shapeOf(id) === "round" ? Math.abs(a - base) - Math.abs(b - base) : 0) ||
+            Math.abs(a - toward) - Math.abs(b - toward),
+        );
       };
       /** 呼び出しが入った所 (`id|向き|高さ`)。引き直す管は、自分が入った所を外して入る口を選び直す */
       const entryOf = new Map<string, string>();
@@ -2430,10 +6360,33 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
           ...ysR.flatMap((y, i) => startsAt([a.x + a.w + runOf(c.from, c.to, 0, lanes.get(`${c.from}|0`) ?? 0), y], 0, (toward === 0 ? 0 : 80) + i * 30)),
           ...ysL.flatMap((y, i) => startsAt([a.x - runOf(c.from, c.to, 2, lanes.get(`${c.from}|2`) ?? 0), y], 2, (toward === 2 ? 0 : 80) + i * 30)),
         ];
+        // 箱でも丸でもない名札は、下の縁の真ん中とその脇からも出てよい。囲いを持つ名札は、囲いへ下りる点線を避けて脇から出る
+        const downOk = !isBox(c.from) && shapeOf(c.from) !== "round";
+        if (downOk) {
+          const ax = a.x + a.w / 2;
+          const dy = a.y + a.h + (holding.has(c.from) ? APPROACH : startRun(c.from, c.to));
+          const downXs = holding.has(c.from) ? [ax - topSlot * 1.5, ax + topSlot * 1.5] : [ax, ax - topSlot, ax + topSlot];
+          for (const [i, x] of downXs.entries()) {
+            if (left.has(`${c.from}|1|${Math.round(x)}`)) continue;
+            const cost = 40 + i * 30;
+            starts.push({ at: [x, dy], dir: 1, cost }, { at: [x, dy], dir: 0, cost: cost + 50 }, { at: [x, dy], dir: 2, cost: cost + 50 });
+          }
+        }
+        // 囲いを持たない丸の名札は、下の名前の下の真ん中から出てよい
+        const roundDown = shapeOf(c.from) === "round" && !holding.has(c.from);
+        const nameBottom = roundDown ? labelOf(c.from).y + labelOf(c.from).h : a.y + a.h;
+        if (roundDown && !left.has(`${c.from}|1|${Math.round(a.x + a.w / 2)}`)) {
+          const ax = a.x + a.w / 2;
+          const dy = nameBottom + APPROACH + 4;
+          starts.push({ at: [ax, dy], dir: 1, cost: 40 }, { at: [ax, dy], dir: 0, cost: 90 }, { at: [ax, dy], dir: 2, cost: 90 });
+        }
+        /** 点 `pt` が名札の下の縁より下で、名札の幅の中に在るか。下から出る管の始まり */
+        const below = (pt: Point): boolean => pt[1] > a.y + a.h - 0.5 && pt[0] > a.x && pt[0] < a.x + a.w;
         const bx = b.x + b.w / 2;
         const by = cyOf(c.to);
         const entries: (End & { edge: Point })[] = [
-          ...topsOf(c.to).map((x, i): End & { edge: Point } => ({ at: [x, b.y - APPROACH], dir: 1, cost: Math.ceil(i / 2) * 8, edge: [x, b.y] })),
+          // 上から入る口は真ん中を先にし、真ん中を他の管が取った時だけ脇へ寄る
+          ...topsOf(c.to).map((x, i): End & { edge: Point } => ({ at: [x, b.y - APPROACH], dir: 1, cost: i === 0 ? 0 : 600 + Math.ceil(i / 2) * 8, edge: [x, b.y] })),
           ...(entered.has(sideKey(c.to, 2, by)) || sideUsed(left, c.to, 2) ? [] : [{ at: [b.x - APPROACH, by] as Point, dir: 0 as Dir, cost: 20, edge: [b.x, by] as Point }]),
           ...(entered.has(sideKey(c.to, 0, by)) || sideUsed(left, c.to, 0) ? [] : [{ at: [b.x + b.w + APPROACH, by] as Point, dir: 2 as Dir, cost: 20, edge: [b.x + b.w, by] as Point }]),
           // 下から入る口は、囲いへ下りる点線と重なるため、囲いを持つ者には置かない
@@ -2453,7 +6406,12 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
             return (t.x + t.w / 2 >= b.x + b.w / 2 ? 0 : 2) === side;
           });
         // 左から入る (向き 0) のは左の横、右から入る (向き 2) のは右の横
-        const ends: End[] = entries.map(({ at, dir, cost }) => ({ at, dir, cost: (dir === 0 && facing(2)) || (dir === 2 && facing(0)) ? (cost ?? 0) + 300 : cost }));
+        // 箱と丸の名札でない者へは、さらに呼ぶ相手の方の横からも入りやすくする
+        const ends: End[] = entries.map(({ at, dir, cost }) => ({
+          at,
+          dir,
+          cost: (dir === 0 && facing(2)) || (dir === 2 && facing(0)) ? (cost ?? 0) + (isBox(c.to) || shapeOf(c.to) === "round" ? 300 : 40) : cost,
+        }));
         // 呼ばれた側へは縁の手前の点で向きを揃えて入るため、呼ばれた側の縁は通さない。縁に沿って走る線を作らない。
         // 呼ぶ側の名札の縁は、名札の際から出る 2 度目の試しだけ通す。1 度目から通すと、名札の下を回って自分の点線をまたぐ
         const allow = new Set<number>();
@@ -2471,7 +6429,9 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         };
         // 名札の縁から始まりの点までの線は道を探さずに引くため、点線や線をまたがないかを先に確かめる
         const ownAsk = { ...ask, allow: new Set([...allow, ...(callOwn.get(c.from) ?? [])]) };
-        const edgeOf = (st: End): Point => [st.at[0] > a.x + a.w / 2 ? a.x + a.w : a.x, st.at[1]];
+        // 下から出る管は、名札 (丸の名札では下の名前) の下の縁から引く
+        const edgeOf = (st: End): Point =>
+          below(st.at) ? [st.at[0], nameBottom + (roundDown ? 2 : 0)] : [st.at[0] > a.x + a.w / 2 ? a.x + a.w : a.x, st.at[1]];
         ask.starts = starts.filter((st) => callRouter.passable(ownAsk, edgeOf(st), st.at));
         const callFinish = (path: Point[]): { points: Point[]; raw: Point[] } => {
           const head = path[0] as Point;
@@ -2483,7 +6443,7 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         const finish = (path: Point[]): { points: Point[]; entry: (End & { edge: Point }) | undefined } => {
           const first = path[0] as Point;
           const last = path[path.length - 1] as Point;
-          const edge: Point = [first[0] > a.x + a.w / 2 ? a.x + a.w : a.x, first[1]];
+          const edge: Point = below(first) ? [first[0], nameBottom + (roundDown ? 2 : 0)] : [first[0] > a.x + a.w / 2 ? a.x + a.w : a.x, first[1]];
           const entry = entries.find((e) => Math.abs(e.at[0] - last[0]) < 0.5 && Math.abs(e.at[1] - last[1]) < 0.5);
           // ずらした線が通れる時だけ消す。呼ばれた側の手前の点から縁までの線は、道を探さずに引く線なので通れるとする
           const approach = (u: Point, v: Point): boolean =>
@@ -2543,11 +6503,16 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         continue;
       }
       const first = path[0] as Point;
-      const right = first[0] > a.x + a.w / 2;
-      // 同じ横から出た管の数。次の管は高さが違っても弁 1 つ分長く出て、弁を横にずらす
-      const laneKey = `${c.from}|${right ? 0 : 2}`;
-      lanes.set(laneKey, (lanes.get(laneKey) ?? 0) + 1);
-      left.add(sideKey(c.from, right ? 0 : 2, first[1]));
+      // 名札の下から出た管は、出た所を覚えて次の管に同じ所を使わせない
+      if (first[1] > a.y + a.h - 0.5 && first[0] > a.x && first[0] < a.x + a.w) {
+        left.add(`${c.from}|1|${Math.round(first[0])}`);
+      } else {
+        const right = first[0] > a.x + a.w / 2;
+        // 同じ横から出た管の数。次の管は高さが違っても弁 1 つ分長く出て、弁を横にずらす
+        const laneKey = `${c.from}|${right ? 0 : 2}`;
+        lanes.set(laneKey, (lanes.get(laneKey) ?? 0) + 1);
+        left.add(sideKey(c.from, right ? 0 : 2, first[1]));
+      }
       const { points: simple, entry } = finish(path);
       enter(key, c.to, entry);
       callPath.set(key, simple);
@@ -2568,12 +6533,12 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         else waiting.push(c);
       }
       /** 値の管と点線と置いた呼び出しの管と弁で、道を探す道具を作り直す */
-      const rebuild = (xs: readonly number[] = callXList, ys: readonly number[] = callYList): Router => {
+      const rebuild = (xs: readonly number[] = callXList, ys: readonly number[] = callYList, hold: readonly Obstacle[] = []): Router => {
         // 置いた弁の形は、管の縁が決まりの間を空けて通る障害にする。線として置くと、形の角の際を通る管を止められない
         const valveObs = [...valves].flatMap(([k, at]) =>
           valveRects(at[0], at[1], uprightValves.has(k), underValves.has(k)).map((rect): Obstacle => ({ rect, pad: cHalf + VALVE_ROOM })),
         );
-        const router = callBase(new Router(xs, ys, [...callObs, ...valveObs]));
+        const router = callBase(new Router(xs, ys, [...callObs, ...valveObs, ...hold]));
         for (const [k, points] of callPath) router.lay(points, { owner: `c:${k}`, group: `c:${k.split(">")[0]}`, kind: "call", width: P.call.case });
         return router;
       };
@@ -2592,7 +6557,12 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
        * ほかの者の管が弁の真上を並んで走る時は、取っ手を塞いで弁を置けないため、先に引いた管を譲らせる。
        * 引き直した管が弁を置け、折れと長さが元の道を大きく超えず、1 本の値の管を 2 度越えない時だけ採り、採らない時は元に戻す
        */
-      const yieldFor = (c: (typeof branches)[number], key: string, old: Point[]): boolean => {
+      const yieldFor = (
+        c: (typeof branches)[number],
+        key: string,
+        old: Point[],
+        centre?: { body: number; better: (spot: { at: Point; under: boolean; vertical: boolean }) => boolean },
+      ): boolean => {
         const rivals = new Set([...callPath.keys()].filter((k) => k !== key));
         if (rivals.size === 0) return false;
         const saved = {
@@ -2623,14 +6593,15 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
           return false;
         };
         for (const k of rivals) unplaceValve(k);
-        const reserved = valveSpot(old, key, rivals);
-        if (!reserved) return restore();
+        const reserved = centre ? valveSpotWith(old, key, rivals, false, centre.body) : valveSpot(old, key, rivals);
+        if (!reserved || (centre && !centre.better(reserved))) return restore();
+        const body = centre?.body ?? VALVE_ROOM;
         const rects = valveRects(reserved.at[0], reserved.at[1], reserved.vertical, reserved.under);
         const blocking = [...rivals].filter((k) => {
           const v = saved.valves.get(k);
           const shape = v ? valveRects(v[0], v[1], saved.upright.has(k), saved.under.has(k)) : [];
           return (
-            segs(callPath.get(k) as Point[]).some(([u, v2]) => rects.some((r) => hits(u, v2, r, cHalf + VALVE_ROOM))) ||
+            segs(callPath.get(k) as Point[]).some(([u, v2]) => rects.some((r, i) => hits(u, v2, r, cHalf + (i === 0 ? body : VALVE_ROOM)))) ||
             shape.some((s) => rects.some((r) => !apart(s, r, VALVE_ROOM)))
           );
         });
@@ -2651,6 +6622,8 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         const off = cHalf + LINE_GAP + 1;
         const xs = gridLines(rects.flatMap((r) => [r.x - off, r.x + r.w + off]), callXList, 4);
         const ys = gridLines(rects.flatMap((r) => [r.y - off, r.y + r.h + off]), callYList, 4);
+        // 真ん中を取った弁は、胴の周りに決めた間合いを空けて譲る管を通す
+        const hold: Obstacle[] = centre && rects[0] ? [{ rect: rects[0], pad: cHalf + centre.body }] : [];
         for (const k of blocking) {
           const bc = list.find((x) => `${x.from}>${x.to}` === k);
           const was = saved.paths.get(k);
@@ -2659,7 +6632,7 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
           const ra = rectOf(bc.from);
           const runs = [SHORT_RUN, (SHORT_RUN + startRun(bc.from, bc.to)) / 2];
           const startX = (side: 0 | 2, run: number): number => (side === 0 ? ra.x + ra.w + run : ra.x - run);
-          callRouter = rebuild(gridLines([...xs, ...runs.flatMap((run) => [startX(0, run), startX(2, run)])], callXList, 4), ys);
+          callRouter = rebuild(gridLines([...xs, ...runs.flatMap((run) => [startX(0, run), startX(2, run)])], callXList, 4), ys, hold);
           const plan = planOf(bc);
           const short = ([[0, plan.ysR], [2, plan.ysL]] as const).flatMap(([side, list2]) =>
             list2.flatMap((y, i) =>
@@ -2732,6 +6705,20 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         callRouter.lay(old, { owner: plan.ask.owner, group: plan.ask.group, kind: "call", width: P.call.case });
         yieldFor(c, key, old);
       }
+      // 真っすぐな所の真ん中から外れて置いた弁は、ほかの線から決まりの間を空けて真ん中に近い所を取り、そこを塞ぐ管を引き直す。
+      // 引き直せないか、真ん中に近づかない時は元の所に戻す
+      for (const c of list) {
+        const key = `${c.from}>${c.to}`;
+        const points = callPath.get(key);
+        const at = valves.get(key);
+        if (!points || !at) continue;
+        const off = offMiddle(points, at);
+        if (off <= 4) continue;
+        const under = underValves.has(key);
+        const upright = uprightValves.has(key);
+        unplaceValve(key);
+        if (!yieldFor(c, key, points, { body: LINE_GAP, better: (spot) => offMiddle(points, spot.at) < off - 4 })) placeValve(key, at, under, upright);
+      }
       // 自分だけが通る所に離れた所の無い弁は、同じ者の管と重なって走る本管の上の、ほかの線と弁から離れた所に置く。
       // それも無い時は、ほかの弁と計器から決まりの間を空け、同じ者の管が共に通る所を避けて置く。決まりの表が違反に数える
       for (const c of waiting) {
@@ -2761,43 +6748,42 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
       // 先に引いた管が曲がる向きに近い高さを取り、後の管はその外の高さから出るので、同じ横から出る管が入れ子に曲がり、
       // 1 本の管を共に通らない (#3523)
       const reach = (c: (typeof branches)[number]): number => Math.abs(rectOf(c.to).x + rectOf(c.to).w / 2 - (rectOf(c.from).x + rectOf(c.from).w / 2));
-      let callList = [...branches];
+      const callList = [...branches];
       const slotsOf = new Map<string, number[]>();
       branches.forEach((c, i) => slotsOf.set(c.from, [...(slotsOf.get(c.from) ?? []), i]));
       for (const slots of slotsOf.values()) {
         const nearer = slots.map((i) => branches[i] as (typeof branches)[number]).sort((a, b) => reach(a) - reach(b));
         slots.forEach((slot, k) => (callList[slot] = nearer[k] as (typeof branches)[number]));
       }
-      let bestCalls: { list: typeof branches; failed: number; bent: number; twice: number; cramped: number } | undefined;
-      let ranCalls = callList;
-      const triedCalls = new Set<string>();
-      const keyOfList = (l: typeof branches): string => l.map((c) => `${c.from}>${c.to}`).join(",");
-      for (let round = 0; round < 4 && !triedCalls.has(keyOfList(callList)); round++) {
-        triedCalls.add(keyOfList(callList));
-        ranCalls = callList;
-        const got = routeCalls(callList, false);
-        if (!bestCalls || lessThan([got.failed.length, got.bent.length, got.twice.length, got.cramped.length], [bestCalls.failed, bestCalls.bent, bestCalls.twice, bestCalls.cramped]))
-          bestCalls = { list: callList, failed: got.failed.length, bent: got.bent.length, twice: got.twice.length, cramped: got.cramped.length };
-        const bad = [...new Set([...got.failed, ...got.bent, ...got.twice, ...got.cramped])];
-        if (bad.length === 0) break;
-        callList = [...callList.filter((c) => bad.includes(`${c.from}>${c.to}`)), ...callList.filter((c) => !bad.includes(`${c.from}>${c.to}`))];
-      }
+      const { best: bestCalls, ran: ranCalls } = tryOrders(
+        callList,
+        (l) => l.map((c) => `${c.from}>${c.to}`).join(","),
+        (l) => routeCalls(l, false),
+        (got) => [got.failed.length, got.bent.length, got.twice.length, got.cramped.length],
+        (l, got) => {
+          const bad = [...new Set([...got.failed, ...got.bent, ...got.twice, ...got.cramped])];
+          return bad.length === 0 ? undefined : [...l.filter((c) => bad.includes(`${c.from}>${c.to}`)), ...l.filter((c) => !bad.includes(`${c.from}>${c.to}`))];
+        },
+      );
+      const callsFailed = bestCalls.got.failed.length;
       // 道が無いか、曲がりすぎたか、1 本の値の管を 2 度越えたか、弁を置けなかった管が残る時は、間を広げた組み方で組み直す
-      if (bestCalls && bestCalls.failed + bestCalls.bent + bestCalls.twice + bestCalls.cramped > 0 && !plan.last) return undefined;
-      if (bestCalls && (bestCalls.list !== ranCalls || bestCalls.failed > 0)) routeCalls(bestCalls.list, bestCalls.failed > 0);
+      if (bestCalls.score.reduce((s, v) => s + v, 0) > 0 && !plan.last) return undefined;
+      if (bestCalls.list !== ranCalls || callsFailed > 0) routeCalls(bestCalls.list, callsFailed > 0);
     }
 
     // ---- 書き込む管
 
+    // 書き込む先は、値を見せる者 (ほかの者が持つ値を見せる者) に置き換える。槽で描く値へは、札でなく槽へ書く
     const writes: PipeWrite[] = sim.writes
+      .map((w) => ({ ...w, to: shownPartyOf(w.to, w.name) }))
       .filter((w) => !foldSteps.has(w.step) && visible.has(w.from))
       .flatMap((w) => {
-        const plate = isBox(w.to) ? undefined : plateRect(w.to, w.name);
+        const plate = isBox(w.to) ? undefined : w.gauge ? tankOf(w.to, w.name) : plateRect(w.to, w.name);
         if (isBox(w.to)) {
           const box = rectOf(w.to);
           const i = (platesOf.get(w.to) ?? []).indexOf(w.name);
           if (i < 0) return [];
-          const y = box.y + P.token.keyY + P.token.line * i - T.key.size;
+          const y = box.y + slotMid(w.to, i) - ROWS.pill / 2;
           return [{ ...w, points: [[box.x + box.w / 2, y], [box.x + box.w / 2, y]] as Point[] }];
         }
         if (!plate) return [];
@@ -2811,12 +6797,20 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         const wx = writer.x + writer.w / 2;
         const start = shapeOf(w.from) === "round" ? writer.y + writer.h / 2 + belowOf(w.from) : writer.y + writer.h;
         const straight: Point[] = [[wx, start], [wx, turn], [px, turn], [px, plate.y]];
+        // 札の段が書いた箱より上に在る時 (2つのキーが同じ人の値を、その人の下に置いた時)、真っ直ぐ上がる線は書いた箱の中を通り、箱へ入る呼び出しの線に沿う。
+        // その時は札の在る側の横の辺からだけ出す (Tracelyth #115)。札の段が箱より下に在る時は今と同じ
+        const over = turn < start;
         // 書き手の下から真っすぐ下りると名札を通る時は、名札と点線を避けて道を探す
-        const blocked = [...partyRects.entries()].some(([id, r]) => id !== w.from && id !== w.to && segs(straight).some(([a, b]) => hits(a, b, r, 2)));
+        const blocked = over || [...partyRects.entries()].some(([id, r]) => id !== w.from && id !== w.to && segs(straight).some(([a, b]) => hits(a, b, r, 2)));
         if (!blocked) return [{ ...w, points: straight }];
         const cy = cyOf(w.from);
+        const toward = px < wx ? writer.x - APPROACH : writer.x + writer.w + APPROACH;
+        // 横の辺から出て札の上の段まで上がり、札へ降りる。道を探す処理は札を避けないため、ほかの参加者に当たらない時はこの形をそのまま引く
+        const side: Point[] = [[toward < wx ? writer.x : writer.x + writer.w, cy], [toward, cy], [toward, turn], [px, turn], [px, plate.y]];
+        if (over && ![...partyRects.entries()].some(([id, r]) => id !== w.from && id !== w.to && segs(side).some(([a, b]) => hits(a, b, r, 2))))
+          return [{ ...w, points: side }];
         // 横から出る時は、縁の手前で上か下へ折れてよい。書き込む管は細く、隣の点線の際を通れる
-        const sides: End[] = [writer.x - APPROACH, writer.x + writer.w + APPROACH].flatMap((x): End[] =>
+        const sides: End[] = (over ? [toward] : [writer.x - APPROACH, writer.x + writer.w + APPROACH]).flatMap((x): End[] =>
           ([x < wx ? 2 : 0, 1, 3] as Dir[]).map((dir) => ({ at: [x, cy] as Point, dir, cost: 20 })),
         );
         const path = callRouter.route({
@@ -2824,7 +6818,7 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
           group: `w:${w.from}>${w.to}.${w.name}`,
           kind: "write",
           width: 3,
-          starts: [...(holding.has(w.from) ? [] : [{ at: [wx, writer.y + writer.h + APPROACH] as Point, dir: 1 as Dir, cost: 0 }]), ...sides],
+          starts: [...(holding.has(w.from) || over ? [] : [{ at: [wx, writer.y + writer.h + APPROACH] as Point, dir: 1 as Dir, cost: 0 }]), ...sides],
           ends: [
             { at: [px, turn], dir: 0, cost: 0 },
             { at: [px, turn], dir: 2, cost: 0 },
@@ -2834,11 +6828,62 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
           gap: 4,
           bend: 40,
         });
+        if (!path && over) return [{ ...w, points: side }];
         if (!path) return [{ ...w, points: straight }];
         const first = path[0] as Point;
         const edge: Point = Math.abs(first[0] - wx) < 0.5 ? [wx, start] : [first[0] < wx ? writer.x : writer.x + writer.w, cy];
         return [{ ...w, points: simplify([edge, ...path, [px, plate.y]]) }];
       });
+
+    // 2人を結ぶ線 (#107)。requireの針と札が線と札を避けられるように、針より先に引く (Tracelyth #111)
+    const links: PipeLink[] = [];
+    for (const l of linkHolds) {
+      if (!partyRects.has(l.from) || !partyRects.has(l.to)) continue;
+      const a = rectOf(l.from);
+      const b = rectOf(l.to);
+      const top = laneTop[linkLane.get(l) ?? 0] ?? P.margin + LINK.gap;
+      const lift = linkLift.get(l) ?? false;
+      const y = lift ? top + LINK.h + LINK.lift - 2 : top + LINK.h / 2;
+      const ax = a.x + a.w / 2;
+      const bx = b.x + b.w / 2;
+      // 券の幅は、同じ値の全てのステップで揃える。ステップごとに幅が変わると、券の置き場所が揺れる (Tracelyth #221)
+      const ticketW = Math.max(0, ...l.states.map((st) => (st.ticket ? ticketWidth(st.ticket, T) : 0)));
+      for (const st of l.states) {
+        const w = st.ticket ? ticketW : textWidth(st.text, T.link) + LINK.padX * 2;
+        const label: PipeLink["label"] = { x: (ax + bx) / 2 - w / 2, y: top, w, h: st.ticket ? TICKET.h : LINK.h, text: st.text, ...(st.ticket ? { ticket: st.ticket } : {}) };
+        const delta: PipeLink["delta"] =
+          st.delta && !st.ticket ? { x: label.x + w + LINK.deltaGap, y: label.y, w: textWidth(st.delta, T.linkDelta) + LINK.deltaPadX * 2, h: LINK.h, text: st.delta } : undefined;
+        links.push({
+          from: l.from,
+          to: l.to,
+          owner: l.owner,
+          name: l.name,
+          step: st.step,
+          state: st.state,
+          changed: st.changed,
+          ...(st.undo ? { undo: true } : {}),
+          points: [
+            [ax, a.y],
+            [ax, y],
+            [bx, y],
+            [bx, b.y],
+          ],
+          label,
+          ...(delta ? { delta } : {}),
+          ...(st.event !== undefined ? { event: st.event } : {}),
+        });
+      }
+    }
+    // 札と増減の札は組にして線に沿って置く。増減の札が線の端と矢印を隠さず、別の線の縦の部分に乗らない
+    anchorLinks(links, (id) => (partyRects.has(id) ? rectOf(id) : undefined), [], { x0: 0, x1: width0 });
+    // requireの針と札が避ける、線と札の場所
+    const linkRects: Rect[] = links.flatMap((l) => [
+      l.label,
+      ...(l.delta ? [l.delta] : []),
+      { x: Math.min(l.points[1][0], l.points[2][0]), y: l.points[1][1] - 2, w: Math.abs(l.points[2][0] - l.points[1][0]), h: 4 },
+      { x: l.points[0][0] - 2, y: l.points[1][1], w: 4, h: l.points[0][1] - l.points[1][1] },
+      { x: l.points[3][0] - 2, y: l.points[2][1], w: 4, h: l.points[3][1] - l.points[2][1] },
+    ]);
 
     // ---- 呼び出しの管の弁と計器。管が横に走る所に、決まりの間を空けて置く
 
@@ -2878,12 +6923,17 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
       const r = P.gauge.r;
       const lines = otherLines("", true);
       const right: Point = [box.x + box.w + P.gauge.lampGap + r, cy];
-      const tries: Point[] = [
-        right,
-        [box.x - P.gauge.lampGap - r - P.gauge.lamp * 2, cy],
-        [box.x + box.w / 2, box.y - P.gauge.lampGap - r],
-      ];
-      const at = tries.find(([x, y]) => !lines.some((l) => segs(l.points).some(([u, v]) => hits(u, v, { x: x - r, y: y - r, w: r * 2 + P.gauge.lampGap + P.gauge.lamp * 2, h: r * 2 }, l.half + 2)))) ?? right;
+      const left: Point = [box.x - P.gauge.lampGap - r - P.gauge.lamp * 2, cy];
+      const off = r * 2 + PART_GAP;
+      // 針は呼び出しの線と、ほかの人と、2人を結ぶ線と札に重ならない所に置く (Tracelyth #111)。右と左と上で置けない時は、右と左の上下を探す
+      const tries: Point[] = [right, left, [box.x + box.w / 2, box.y - P.gauge.lampGap - r], [right[0], cy + off], [left[0], cy + off], [right[0], cy - off], [left[0], cy - off]];
+      const others = [...partyRects.keys()].filter((id) => id !== party).map((id) => grow(rectOf(id), PART_GAP));
+      const fits = ([x, y]: Point): boolean => {
+        const face = { x: x - r, y: y - r, w: r * 2 + P.gauge.lampGap + P.gauge.lamp * 2, h: r * 2 };
+        const meets = (o: Rect): boolean => face.x < o.x + o.w && o.x < face.x + face.w && face.y < o.y + o.h && o.y < face.y + face.h;
+        return !lines.some((l) => segs(l.points).some(([u, v]) => hits(u, v, face, l.half + 2))) && !others.some(meets) && !linkRects.some(meets);
+      };
+      const at = tries.find(fits) ?? right;
       gaugeAt.set(party, { on: "party", cx: at[0], cy: at[1] });
     }
 
@@ -2912,12 +6962,19 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
           shape,
           ...(shape === "token" ? {} : { row: bandOf(id) === 1 ? maxRow + 1 : rowOf(id) }),
           label,
+          // 残高の行を持つトークンの箱は、名前の下に小さな `note` の字か `balanceOf` の字を置き、行が何の値かを見出しで1度だけ言う (Tracelyth #175、#3803)
+          ...(shape === "token" && rowsOf(id).length > 0 ? { sub: textAt(subOf(id), r.x + r.w / 2, r.y + ROWS.subY, T.boxSub, "middle") } : {}),
           holder: holding.has(id),
         };
       });
+    // 返り値を返す段では、返り値を受け取る呼んだ側も明るく描く (Tracelyth #198)
     const involved = diagram.steps.map((step, s) => {
       const set = new Set(step.events.flatMap(partiesOf));
       for (const c of shown) if (c.close?.step === s) set.add(c.to);
+      for (const ret of sim.returns) {
+        const c = sim.calls[ret.call];
+        if (c && ret.value && ret.step === s && shown.includes(c)) set.add(c.from);
+      }
       return set;
     });
     const columns: PipeColumn[] = [];
@@ -2944,6 +7001,8 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
       const most = scale.get(token) ?? 0;
       const n = amountNumber(amount);
       if (!(n > 0) || most <= 0) return 0;
+      // 槽で描く数は、目盛りの1つを1にし、+1で目盛り1つ分だけ上がる。目盛りに収まらない数は今の槽と同じく最も大きい値に合わせる (Tracelyth #207)
+      if (gaugeNames.has(token) && most < P.tank.tick.count) return Math.max(P.tank.least, (n * P.tank.h) / P.tank.tick.count - P.tank.pad);
       return Math.min(room, Math.max(P.tank.least, (n / most) * room * P.tank.fill));
     };
     const liquid = (glass: Rect, token: string, amount: string | undefined): Rect => {
@@ -2957,7 +7016,15 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
       for (const token of tanksOf.get(h) ?? []) {
         const glass = tankOf(h, token);
         const cx = glass.x + glass.w / 2;
-        const tank: PipeTank = { ...glass, party: h, token, title: { ...textAt(token, cx, glass.y + P.tank.titleY, T.tankTitle, "middle"), x: cx - titleW(token) / 2, w: titleW(token) }, tone: toneOf(token) };
+        const tank: PipeTank = {
+          ...glass,
+          party: h,
+          token,
+          // 名前は槽の外の上に置く (#3783)。上から槽へ入る管が在る時は、仕上げ (`finishPipe`) が管の横へずらす
+          title: { ...textAt(token, cx, glass.y - P.tank.titleGap - T.tankTitle.size * 0.2, T.tankTitle, "middle"), x: cx - titleW(token) / 2, w: titleW(token) },
+          tone: toneOf(token),
+          ...(gaugeKeys.has(keyOf(h, token)) ? { gauge: true } : {}),
+        };
         tanks.push(tank);
         const key = `b${keyOf(h, token)}`;
         const numberBase = numberBaseOf(glass);
@@ -2968,7 +7035,11 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
           const state = snap.states.get(key) ?? "none";
           const old = snap.was.get(key);
           const changedAt = snap.changed.get(key);
-          const prev = s > 0 ? snapOf(s - 1).balances.get(keyOf(h, token)) : undefined;
+          // 段 1 の前の値は、記法の最初の持ち分 (hold) から取る。持ち分を書いていない箱は 0 から始まる (Tracelyth #131)
+          const prev =
+            s > 0
+              ? snapOf(s - 1).balances.get(keyOf(h, token))
+              : (holds.flatMap((x) => ("token" in x && x.box === h && x.token === token ? [x.amount] : []))[0] ?? "0");
           const text = textAt(grouped(amount), cx, numberBase, amountStyle, "middle");
           let delta: PipeText | undefined;
           let tag: PipeText | undefined;
@@ -2991,6 +7062,20 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
             ...(old !== undefined && state !== "none" ? { base: liquid(glass, token, old) } : {}),
             ...(changedAt !== undefined ? { event: changedAt } : {}),
             ...(changedAt !== undefined && prev !== undefined && prev !== amount ? { from: liquid(glass, token, prev) } : {}),
+            // 段 1 は前の段の水位を持たないので、変わる前に見せる最初の持ち分の水位と数字を持たせる (Tracelyth #131)。段 1 の `prev` は持ち分の字
+            ...(s === 0 && changedAt !== undefined && prev !== amount
+              ? {
+                  before: {
+                    ...liquid(glass, token, prev),
+                    party: h,
+                    token,
+                    step: s,
+                    amount: prev as string,
+                    state: "none" as const,
+                    text: textAt(grouped(prev as string), cx, numberBase, amountStyle, "middle"),
+                  },
+                }
+              : {}),
           });
         }
       }
@@ -3057,7 +7142,17 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
             amount: f.amount,
             state: snap.states.get(`f${f.id}`) ?? "none",
             points,
-            arrow: { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, dir, vertical },
+            // 向きの印は、管に載せたトークンの箱に隠れない所に置く。箱が印の横に走る所に掛かる時は、箱から先の所の真ん中へずらす
+            arrow: ((): PipeFlow["arrow"] => {
+              const at: PipeFlow["arrow"] = { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, dir, vertical };
+              const bay = bays.find((x) => x.home.def === k);
+              if (!bay || vertical) return at;
+              const r = rectOf(bay.home.box);
+              const lo = Math.min(a[0], b[0]);
+              const hi = Math.max(a[0], b[0]);
+              if (r.x > hi || r.x + r.w < lo) return at;
+              return { ...at, x: dir > 0 ? (r.x + r.w + hi) / 2 : (lo + r.x) / 2 };
+            })(),
             tone: toneOf(f.token),
             fresh: f.step === s,
             ...(changedAt !== undefined ? { event: changedAt } : {}),
@@ -3065,6 +7160,23 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         ];
       });
     });
+    // 槽へ書く値は、書いた箱から槽へ下りる管にし、書いた段に差の玉を流す。管と玉は置き場所を決めた後に書き込みの線から作る (Tracelyth #207)
+    for (const w of writes) {
+      if (!w.gauge) continue;
+      const key = `b${keyOf(w.to, w.name)}`;
+      const down = (w.amount as string).startsWith("-");
+      w.label = `${down ? "−" : "+"}${grouped(down ? (w.amount as string).slice(1) : (w.amount as string))}`;
+      w.tone = toneOf(w.name);
+      w.flowSteps = stepList.flatMap((s) => {
+        if (s < w.step) return [];
+        const snap = snapOf(s);
+        const state = snap.states.get(key) ?? "none";
+        const fresh = s === w.step;
+        if (!fresh && !(state === "provisional" || state === "rolled" || (state === "final" && snap.changed.has(key)))) return [];
+        const changedAt = snap.changed.get(key);
+        return [{ step: s, state, fresh, ...(changedAt !== undefined ? { event: changedAt } : {}) }];
+      });
+    }
 
     // 呼び出しの管
     const widthOf = (kind: PipeCallLane["kind"]): number => (kind === "static" ? P.call.flow / 2 : P.call.flow);
@@ -3082,6 +7194,7 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         width: widthOf(c.kind),
         points,
         lit: points,
+        ...(c.label !== undefined ? { label: c.label } : {}),
         ...(c.value !== undefined ? { value: c.value } : {}),
         ...(c.close ? { close: c.close } : {}),
       };
@@ -3205,42 +7318,40 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
     for (const party of order) {
       const boxed = isBox(party);
       (platesOf.get(party) ?? []).forEach((name, i) => {
-        const key = `v${keyOf(party, name)}`;
+        const key = `v${keyOf(ownerOfValue(party, name), name)}`;
         const spot0 = boxed ? undefined : plateRect(party, name);
         if (!boxed && !spot0) return;
         if (boxed && !partyRects.has(party)) return;
         const box = rectOf(party);
         for (const s of stepList) {
           const snap = snapOf(s);
-          const value = snap.values.get(keyOf(party, name)) ?? "";
+          const value = snap.values.get(keyOf(ownerOfValue(party, name), name)) ?? "";
           const state = snap.states.get(key) ?? "none";
-          const old = state === "none" ? undefined : snap.was.get(key);
+          const raw = state === "none" ? undefined : snap.was.get(key);
+          // 値の札の数は3桁ごとに区切って見せる。数でない値 (真偽、名前) はそのまま (Tracelyth #111)
+          const shownValue = grouped(value);
+          const old = raw === undefined ? undefined : grouped(raw);
           const changedAt = snap.changed.get(key);
           const at = changedAt !== undefined ? { event: changedAt } : {};
           if (boxed) {
-            const cx = box.x + box.w / 2;
-            const keyBase = box.y + P.token.keyY + P.token.line * i;
-            const base = keyBase + P.token.valueY;
-            const valueW = textWidth(value, T.keyValue);
-            const total = old === undefined ? valueW : textWidth(old, T.keyValue) + P.token.arrowGap * 2 + arrowW + valueW;
-            const start = cx - total / 2;
-            const was = old === undefined ? undefined : textAt(old, start, base, T.keyValue);
-            const arrow = was ? textAt("→", was.x + was.w + P.token.arrowGap, base, T.keyValue) : undefined;
-            const text = textAt(value, arrow ? arrow.x + arrow.w + P.token.arrowGap : start, base, T.keyValue);
+            // 値の行 (Tracelyth #175)。キーが図の人なら頭に印を置き、2人なら2つの印を矢印で結んで頭の字 (`allowance`) を続け、値を右に寄せる。
+            // 残高の行の後の最初の値の行は、上に区切りの線を引く
+            const mid = box.y + slotMid(party, i);
+            const keyed = keysOf(name);
+            const badges = (keyed?.keys ?? []).map((k, j) => ({ cx: box.x + (j === 0 ? ROWS.badge.x : ROWS.badge2), cy: mid, r: ROWS.badge.r, text: initialOf(k) }));
+            const divider = i === 0 && dividerOf(party) !== undefined ? { x1: box.x + ROWS.right, x2: box.x + box.w - ROWS.right, y: box.y + (dividerOf(party) as number) } : undefined;
             plates.push({
-              x: box.x + P.token.plateX,
-              y: keyBase - T.key.size,
-              w: box.w - P.token.plateX * 2,
-              h: P.token.valueY + T.key.size + T.keyValue.size * 0.3,
+              ...rowParts(box, mid, shownValue, old),
               party,
               name,
               step: s,
               value,
               state,
               boxed,
-              label: textAt(name, cx, keyBase, T.key, "middle"),
-              text,
-              ...(was && arrow ? { was, arrow, strike: { x: was.x - 1, y: was.y + was.h * 0.55, w: was.w + 2, h: 1.5 } } : {}),
+              label: textAt(keyed?.head ?? name, box.x + capXOf(name), mid + 4, T.boxSub),
+              ...(badges.length > 0 ? { badges } : {}),
+              ...(badges.length === 2 ? { keyArrow: textAt("→", box.x + ROWS.keyArrow, mid + 5, T.rowWas) } : {}),
+              ...(divider ? { divider } : {}),
               ...at,
             });
             continue;
@@ -3251,8 +7362,9 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
           let strike: Rect | undefined;
           let tag: PipeText | undefined;
           if (old !== undefined && state !== "none") {
-            // 前の値と語は槽の数字と同じ行に置く。札のすぐ下は、槽の右の口から出る管が札の下を通る所
-            const base = tankTop(party) + P.tank.h + P.tank.numberY;
+            // 前の値と語は札の中の大きな値の下に置く (#3990)。槽の数字の行に置くと札から離れ、網型では値の管がその字の上を通った。
+            // 札のすぐ下は、槽の右の口から出る管が札の下を通る所なので置かない
+            const base = p.y + p.h - P.plate.wasY;
             const ww = textWidth(old, T.sub);
             const total = ww + PART_GAP + textWidth(words.tags[state], T.tag);
             was = textAt(old, cx - total / 2, base, T.sub);
@@ -3269,9 +7381,39 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
             boxed,
             // 名前は字の間を含む幅の真ん中を札の真ん中に置く (#3526)
             label: { ...textAt(name, cx, p.y + P.plate.nameY, T.tankTitle), x: cx - titleW(name) / 2, w: titleW(name) },
-            text: textAt(value, cx, p.y + p.h / 2 + P.plate.valueY, T.plateValue, "middle"),
+            text: textAt(shownValue, cx, p.y + p.h / 2 + P.plate.valueY, T.plateValue, "middle"),
             ...(was && strike && tag ? { was, strike, tag } : {}),
             ...at,
+          });
+        }
+      });
+      // トークンの箱の残高の行 (Tracelyth #171、#175)。行の頭に持つ人の頭文字の印を置き、名前を続け、値を右に寄せる。
+      // 値が変わったステップは前の値に線を引き、矢印の後に今の値を書き、3つを札に入れる
+      if (!boxed || !partyRects.has(party)) continue;
+      const box = rectOf(party);
+      const token = sim.tokens.get(party) as string;
+      rowsOf(party).forEach((h, i) => {
+        const key = `b${keyOf(h, token)}`;
+        const mid = box.y + rowMid(i);
+        for (const s of stepList) {
+          const snap = snapOf(s);
+          const amount = snap.balances.get(keyOf(h, token)) ?? "0";
+          const state = snap.states.get(key) ?? "none";
+          const raw = state === "none" ? undefined : snap.was.get(key);
+          const old = raw === undefined || raw === amount ? undefined : grouped(raw);
+          const changedAt = snap.changed.get(key);
+          plates.push({
+            ...rowParts(box, mid, grouped(amount), old),
+            party,
+            name: rowName(h),
+            step: s,
+            value: amount,
+            state,
+            boxed,
+            row: true,
+            badge: { cx: box.x + ROWS.badge.x, cy: mid, r: ROWS.badge.r, text: initialOf(h) },
+            label: textAt(nameOf(h), box.x + ROWS.nameX, mid + 5, T.rowName),
+            ...(changedAt !== undefined ? { event: changedAt } : {}),
           });
         }
       });
@@ -3293,6 +7435,8 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         { x: g.cx + P.gauge.r + P.gauge.lampGap - P.gauge.lamp, y: g.cy - P.gauge.r + 4 - P.gauge.lamp, w: P.gauge.lamp * 2, h: P.gauge.lamp * 2 },
       ]),
       ...[...valves.values()].map(([x, y]) => ({ x: x - P.valve.r, y: y - P.valve.stem - P.valve.lever, w: P.valve.r * 2 + P.valve.lever, h: P.valve.stem + P.valve.lever + P.valve.half })),
+      // 札は2人を結ぶ線と札に重ねない (Tracelyth #111)
+      ...linkRects,
     ];
     const lines: { points: Point[]; half: number }[] = [
       ...valuePipes.map((p) => ({ points: p.points, half: vHalf })),
@@ -3312,7 +7456,19 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
       placed.every((o) => apart(r, o, PART_GAP)) &&
       lines.every((l) => segs(l.points).every(([a, b]) => !hits(a, b, r, l.half + 4))) &&
       housings.every((hs) => apart(r, hs, PART_GAP) || (r.x >= hs.x && r.x + r.w <= hs.x + hs.w && r.y >= hs.y && r.y + r.h <= hs.y + hs.h));
-    const firstClear = (tries: readonly Rect[], placed: readonly Rect[]): Rect => tries.find((r) => clearOf(r, placed)) ?? (tries[0] as Rect);
+    // 候補のどこにも置けない時だけ、最初の候補の周りを縦4pxと横8pxの刻みで図の全体まで探し直し、最初の候補に一番近い空いた所に置く (Tracelyth #113)。
+    // 空きが候補の刻みより狭い所 (線の横の部分と参加者の間など) にも置ける。置ける候補が在る札は今と同じ所に置く
+    const finer = (first: Rect): Rect[] => {
+      const out: Rect[] = [];
+      for (let x = P.margin; x + first.w <= widthAll - P.margin; x += 8)
+        for (let y = P.margin; y + first.h <= height - P.margin; y += 4) out.push({ x, y, w: first.w, h: first.h });
+      return out.sort((a, b) => Math.hypot(a.x - first.x, a.y - first.y) - Math.hypot(b.x - first.x, b.y - first.y));
+    };
+    const firstClear = (tries: readonly Rect[], placed: readonly Rect[]): Rect => {
+      const found = tries.find((r) => clearOf(r, placed));
+      if (found || !tries[0]) return found ?? (tries[0] as Rect);
+      return finer(tries[0]).find((r) => clearOf(r, placed)) ?? tries[0];
+    };
     /** `near` の周りに w × h の札を置く候補。近い順。先に挙げた候補で空きが無い時に使う */
     const around = (near: Rect, w: number, h: number): Rect[] => {
       const cx = near.x + near.w / 2;
@@ -3329,7 +7485,7 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
       return out.sort((a, b) => Math.hypot(a.x + w / 2 - cx, (a.y + h / 2 - cy) * 1.5) - Math.hypot(b.x + w / 2 - cx, (b.y + h / 2 - cy) * 1.5));
     };
     const chipOf = (kind: PipeChip["kind"], text: string, r: Rect, step: number, extra: Partial<PipeChip> = {}, big = false): PipeChip => {
-      const style = kind === "io" ? T.io : big ? bigStyle : chipStyle;
+      const style = kind === "io" ? T.io : kind === "return" ? returnStyle : big ? bigStyle : chipStyle;
       return {
         ...r,
         kind,
@@ -3423,7 +7579,8 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         const [la, lb] = ordered[0] ?? [];
         if (la && lb) tries.push(...around({ x: (la[0] + lb[0]) / 2, y: (la[1] + lb[1]) / 2, w: 0, h: 0 }, w, chipH));
         const at = firstClear(tries, placedAt[s] ?? []);
-        chips.push(chipOf("amount", text, at, s, { token: f.token, flow: f.id, state: f.state, tone: f.tone, ...(f.event !== undefined ? { event: f.event } : {}) }));
+        // 組む時の流れは流れた分の番号を持つ。槽へ書く値の差の玉 (字の番号) は置き直した後に足す
+        chips.push(chipOf("amount", text, at, s, { token: f.token, flow: f.id as number, state: f.state, tone: f.tone, ...(f.event !== undefined ? { event: f.event } : {}) }));
         placedAt[s]?.push(at);
       }
 
@@ -3445,7 +7602,9 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
           const merged = list.length > 1;
           const text = merged ? `${chipTextOf(e)} ×${list.length}` : chipTextOf(e);
           const args = !merged && e.step === s ? argsOf(e) : undefined;
-          const w = chipW(text) + (args ? P.chip.argsGap + textWidth(args, T.args) : 0);
+          // 引数を持つログの札は、引数を1行に1つずつ並べる幅にする
+          const logW = (text: string): number => Math.max(...text.split(/,\s*/u).map((x) => textWidth(x.replace(":", ""), T.args) + 40)) + 24;
+          const w = args ? Math.max(chipW(text) + 90, logW(args)) : chipW(text) + (args ? P.chip.argsGap + textWidth(args, T.args) : 0);
           const emitter = rectOf(e.party);
           const n = besideCount.get(e.party) ?? 0;
           besideCount.set(e.party, n + 1);
@@ -3508,10 +7667,10 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         const points = callPath.get(`${c.from}>${c.to}`);
         if (!points) continue;
         const back = [...points].reverse();
-        const w = chipW(ret.value);
+        const w = chipW(ret.value, returnStyle);
         // 呼ばれた側の名前の字に札がかからない所まで管に沿って進み、そこから動き出す。横から入る管では、縁の真ん中が名前の字の隣に在る
         const name = parties.find((p) => p.id === c.to)?.label;
-        const rectAt = ([x, y]: Point): Rect => ({ x: x - w / 2, y: y - chipH / 2, w, h: chipH });
+        const rectAt = ([x, y]: Point): Rect => ({ x: x - w / 2, y: y - returnH / 2, w, h: returnH });
         let d = 0;
         while (name && d < lengthOf(back) / 2 && !apart(rectAt(along(back, d)), name, PART_GAP / 2)) d += 2;
         const started = d > 0 ? fromAlong(back, d) : back;
@@ -3519,20 +7678,38 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
         // 呼んだ側の名札の手前には呼び出しの弁と計器が並ぶため、名札の手前で止めた札はそれらを隠していた
         const whole = lengthOf(started);
         const avoid = blocks(ret.step);
+        /**
+         * 部品 `i` から札を離す長さ。並びの頭の人と箱の名札からは、触れてよい時も `PART_GAP / 2` 離す。
+         * 描く処理は人と箱から `PART_GAP / 2` 離れない札を描かないため (Tracelyth #221)、名札に触れた札は消えていた (#3761)
+         */
+        const gapTo = (i: number, gap: number): number => (i < parties.length ? Math.max(gap, PART_GAP / 2) : gap);
         /** 呼んだ側から遡り、どの部品からも `gap` 離れた最初の所までの長さ。無い時は `whole` */
         const backTo = (gap: number): number => {
           let at = 0;
-          while (at < whole && !avoid.every((o) => apart(rectAt(along(started, whole - at)), o, gap))) at += 2;
+          while (at < whole && !avoid.every((o, i) => apart(rectAt(along(started, whole - at)), o, gapTo(i, gap)))) at += 2;
           return at;
         };
         // 離れた所が無い短い管では、部品の縁に触れても重ならない所にする
         let e = backTo(PART_GAP / 2);
         if (e >= whole) e = backTo(0);
-        // どこにも空きが無い時は、今までどおり呼んだ側の名札に札が載らない手前で止める。崩れの確かめが札と部品の重なりを知らせる
+        // どこにも空きが無い時は、今までどおり呼んだ側の名札に札が載らない手前で止める。崩れの確かめが札と部品の重なりを知らせる。
+        // 名札からは描く処理が札を描く間 (`PART_GAP / 2`) だけ離す。描く処理は名札から `PART_GAP / 2` 離れない札を描かないため (Tracelyth #221)、
+        // 2px だけ離した札は、名札の間を広げた図でも描かれずに消えていた (#3761)。置き直す図は札の道を引き直すので今までどおり
         if (e >= whole) {
+          // 次の組みで、この管の2人の間を札の幅だけ広げる (#3607)
+          // 呼んだ側の端が縦の管なら行の間を札の高さだけ、横の管なら2人の間を札の幅だけ広げる (#3761)
+          // 弁は管の真ん中に載るので、広げた長さの半分しか弁の片側の空きは伸びない。空きの最長と札の長さの差の2倍を広げる (#3761)
+          const tip = started.slice(-2);
+          const upright = tip.length === 2 && Math.abs((tip[1] as Point)[0] - (tip[0] as Point)[0]) < 1;
+          const key = `${c.from}>${c.to}`;
+          const need = (upright ? returnH : w) + PART_GAP + 4;
+          const room = Math.max(need, 2 * (need - freeRun(started, returnH, w, avoid)));
+          if (upright) crampedRise.set(key, Math.max(crampedRise.get(key) ?? 0, room));
+          else cramped.set(key, Math.max(cramped.get(key) ?? 0, room));
           const caller = labelOf(c.from);
+          const gap = placedLater ? 2 : PART_GAP / 2;
           e = 0;
-          while (e < whole / 2 && !apart(rectAt(along(started, whole - e)), caller, 2)) e += 2;
+          while (e < whole / 2 && !apart(rectAt(along(started, whole - e)), caller, gap)) e += 2;
         }
         const path = e > 0 ? fromAlong([...started].reverse(), e).reverse() : started;
         chips.push(chipOf("return", ret.value, rectAt(path[0] as Point), ret.step, { party: c.to, path, call: c.index, event: ret.event }));
@@ -3566,14 +7743,24 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
     const focus = stepList.flatMap((s) => {
       const ids = [...new Set((diagram.steps[s] as Step).events.flatMap(partiesOf))].filter((id) => partyRects.has(id));
       if (ids.length === 0) return [];
-      const rects = ids.map(rectOf);
+      // 差の札を持つ2人を結ぶ線は、札と線の横の部分も囲む
+      const rects: Rect[] = [
+        ...ids.map(rectOf),
+        ...links
+          .filter((l) => l.step === s && l.delta)
+          .flatMap((l) => [
+            l.label,
+            l.delta as Rect,
+            { x: Math.min(l.points[0][0], l.points[3][0]), y: l.points[1][1], w: Math.abs(l.points[3][0] - l.points[0][0]), h: 1 },
+          ]),
+      ];
       const left = Math.min(...rects.map((r) => r.x));
       const top = Math.min(...rects.map((r) => r.y));
       return [{ step: s, x: left, y: top, w: Math.max(...rects.map((r) => r.x + r.w)) - left, h: Math.max(...rects.map((r) => r.y + r.h)) - top }];
     });
 
     // 図の大きさは、置いた札と引いた管まで含める
-    const all = [...chips.filter((c) => c.kind !== "return"), ...foldBoxes, ...gauges];
+    const all: Rect[] = [...chips.filter((c) => c.kind !== "return"), ...foldBoxes, ...gauges, ...links.flatMap((l) => (l.delta ? [l.label, l.delta] : [l.label]))];
     const drawn: { points: Point[]; half: number }[] = [
       ...valuePipes.map((p) => ({ points: p.points, half: vHalf })),
       ...stubs.map((p) => ({ points: p.points, half: vHalf })),
@@ -3600,6 +7787,8 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
       heightFinal = top + bigH + P.margin;
     }
 
+    // 取り消しの札は箱の置き直しの後に仕上げる段が置くので、ここでは座標を持たずに渡す (#3974)
+    const undone = sim.reverts.filter((r) => r.tag).map((r) => ({ party: r.party, step: r.step, event: r.event, text: r.reason ?? words.tags.rolled }));
     return {
       kind: "pipe",
       arrangement: narrow ? "fit" : "wide",
@@ -3631,6 +7820,7 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
       gauges,
       checks: [],
       events,
+      logWords: { head: words.log, states: words.tags },
       converters,
       housings,
       ties,
@@ -3640,8 +7830,10 @@ function compose(diagram: DiagramModel, lang: NotationLang, sizes: Sizes, narrow
       stubs,
       crossings,
       chips,
+      links,
       narrow,
       focus,
+      ...(undone.length > 0 ? { undone } : {}),
     };
 
     function spanOf(k: number): number {

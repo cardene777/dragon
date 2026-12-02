@@ -1,6 +1,6 @@
 {
   "title": "dragon の図の原本 (版2)",
-  "description": "図の宣言を blocks のブロックの名前ごとの欄に置き、段ごとに起きることを steps に置く。座標は持たない。ブロックの欄の形はブロックの置き場が持ち、build の時に scripts/build-validator.mjs がこの骨組みに束ねて diagram.schema.json を書き出す。箱は枝分かれの図と時間軸の図と木の図だけが持たなくてよく、試す図は持たない。列の図の箱は列になる。配管の図の箱は関係者になり、始めの値 (hold) は配管の図だけが持つ。量の図は箱を持たず、見た目と項目を根の chart の欄に持つ。",
+  "description": "図の宣言を blocks のブロックの名前ごとの欄に置き、段ごとに起きることを steps に置く。座標は持たない。ブロックの欄の形はブロックの置き場が持ち、build の時に scripts/build-validator.mjs がこの骨組みに束ねて diagram.schema.json を書き出す。箱は枝分かれの図と時間軸の図と木の図だけが持たなくてよく、試す図は持たない。列の図の箱は列になり、並べられる札の数の上限 (limit) を 1 から 12 まで持てて、見た目を根の lineup の欄に持てる。層の見た目 (layers) の列の図は箱を 8 つまで持ち、順番の無い置き場と上限と役と、封と開けると選ぶと札の出来事を持たない。流れの線の見た目 (stations) の列の図は封と開けると選ぶと札の出来事を持たない。階段の見た目 (stairs) の列の図は層の見た目と同じ決まりを持ち、層の時間 (time) を全ての箱に持つかどの箱にも持たない。ほかの列の図の箱は time を持たない。配管の図の箱は関係者になり、始めの値 (hold) は配管の図と、根の sequence の欄に見た目を書いたシーケンス図が持ち、置き方 (layout) は配管の図だけが持つ。シーケンス図は見た目を根の sequence の欄に持てる。量の図は箱を持たず、見た目と項目を根の chart の欄に持つ。表どうしの関係の図は箱を持たず、表を blocks.table に持つ。2つの軸で置く図は箱をちょうど 4 つ持ち、書いた順に左上、右上、左下、右下の区画にし、軸と課題を根の matrix の欄に持つ。集合の重なりの図は箱を持たず、集まりを blocks.circle に、見た目を根の venn の欄に持つ。判定の表は箱を持たず、規則と例を根の judge の欄に持ち、段を規則の列ごとに 1 つと判定の 1 つで持つ。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -29,7 +29,16 @@
         "try",
         "pipe",
         "chart",
-        "flow"
+        "flow",
+        "cycle",
+        "mind",
+        "er",
+        "matrix",
+        "venn",
+        "sankey",
+        "checkout",
+        "cards",
+        "judge"
       ]
     },
     "title": {
@@ -42,6 +51,43 @@
         "follow"
       ]
     },
+    "note": {
+      "description": "箱の説明の見せ方 (#3877)。pop は箱の sub を名前の下に描かず、i の印の付いた箱を押すと箱のすぐ下に出る札で見せ、箱の example を札の下の例の帯にする。箱の札を描く図の種類 (時系列図、構成図、状態遷移図、枝分かれの図、時間軸の図、木の図、手順の図) と、規則の見出しと例の名前を押すと札を開く判定の表 (#3890) と、箱とチップの説明を札に移さず目盛りの内訳の札 (#4040) だけを持つ列の図が持てる。書かない図は名前の下の字で見せ、箱は example を持てない",
+      "enum": [
+        "pop"
+      ]
+    },
+    "layout": {
+      "description": "パイプ図の置き方 (Tracelyth #165、#166、#168)。パイプ図だけが持てる。top は箱を人の列の上、bottom は下に集め、ledger と mesh と bus は槽をトークンごとの行に並べ、auto は top と bottom と箱の並びから点数の低い組を選ぶ。書いた図は呼び方を替えても箱と槽の置き場所を変えない",
+      "enum": [
+        "top",
+        "bottom",
+        "ledger",
+        "mesh",
+        "bus",
+        "auto"
+      ]
+    },
+    "routes": {
+      "description": "パイプ図の置き方が通り道を空ける、人から箱への呼び出しの組 (#3721)。パイプ図だけが持てる。書いた組の分だけ通り道を空けて置き場所を決めるので、段を減らしても箱と槽の置き場所を変えない。書かない図は段に出る人からの呼び出しの組だけを空ける",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "#/definitions/id"
+          },
+          "to": {
+            "$ref": "#/definitions/id"
+          }
+        }
+      }
+    },
     "define": {
       "description": "図の頭に書いた、使う人が足すブロックの定義",
       "$ref": "#/definitions/define"
@@ -49,6 +95,34 @@
     "chart": {
       "description": "量の図の見た目と項目。量の図だけが書け、ブロックの宣言の欄 (blocks) を使わない",
       "$ref": "#/definitions/chart"
+    },
+    "matrix": {
+      "description": "2つの軸で置く図の軸と課題。2つの軸で置く図だけが書け、区画は blocks の box に書く",
+      "$ref": "#/definitions/matrix"
+    },
+    "lineup": {
+      "description": "列の図の見た目。列の図だけが書け、箱とチップと役は blocks に書く",
+      "$ref": "#/definitions/lineupLook"
+    },
+    "venn": {
+      "description": "集合の重なりの図の見た目。集合の重なりの図だけが書け、集まりは blocks.circle に書く",
+      "$ref": "#/definitions/vennLook"
+    },
+    "cycle": {
+      "description": "回り続ける図の見た目。回り続ける図だけが書け、手順の長さは blocks の box の time に書く。clock は全ての箱に、band は全ての箱かどの箱にも書かない",
+      "$ref": "#/definitions/cycleLook"
+    },
+    "sankey": {
+      "description": "量の行き先の図の見た目。量の行き先の図だけが書け、出どころと行き先は blocks の box に、量は段の中の線の名前に書く",
+      "$ref": "#/definitions/sankeyLook"
+    },
+    "sequence": {
+      "description": "時系列図の見た目。時系列図だけが書け、pipe はパイプ図の部品で並べて描く。書いた図だけが始めの値 (blocks.hold) を持てる",
+      "$ref": "#/definitions/sequenceLook"
+    },
+    "try": {
+      "description": "選べる図の見た目。選べる図だけが書け、scenes は場面を選ぶとやり取りの順が替わる図で描く",
+      "$ref": "#/definitions/tryLook"
     },
     "blocks": {
       "description": "図の宣言。ブロックの名前ごとの欄に、そのブロックの宣言を置く",
@@ -76,6 +150,72 @@
         "stage": {
           "description": "試す図の舞台。読み手が選ぶ欄と押す釦と、帯に並べた箱と、選んだ値で成り立つ行を持つ段と、答えの一文を持つ。部品 (part) と一緒に書けない",
           "$ref": "#/definitions/stage"
+        },
+        "purchase-party": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/purchaseBlock"
+          }
+        },
+        "purchase-product": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/purchaseBlock"
+          }
+        },
+        "purchase-delivery": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/purchaseBlock"
+          }
+        },
+        "purchase-option": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/purchaseBlock"
+          }
+        },
+        "purchase-budget": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/purchaseBlock"
+          }
+        },
+        "purchase-total": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/purchaseBlock"
+          }
+        },
+        "purchase-approval": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/purchaseBlock"
+          }
+        },
+        "purchase-payment": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/purchaseBlock"
+          }
+        },
+        "purchase-order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/purchaseBlock"
+          }
+        },
+        "purchase-scenario": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/purchaseBlock"
+          }
+        },
+        "purchase-flow": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/purchaseBlock"
+          }
         }
       }
     },
@@ -85,6 +225,82 @@
       "items": {
         "$ref": "#/definitions/step"
       }
+    },
+    "scenes": {
+      "description": "1 つの図の場面 (#3878)。手順の図と列の図だけが持て、steps は全ての場面に共通の段になる。場面は分かれる所から先のその場面だけの段を持ち、stop を持つ場面は最後の段で止まってその理由の文を出す。show は見せ方で、stack は場面を縦に並べて同じ段の送りで同時に動かし、pick は場面の名前の釦で選んだ 1 つの場面を追う。場面は 3 つまでで、名前は場面ごとに違う",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "show",
+        "list"
+      ],
+      "properties": {
+        "show": {
+          "enum": [
+            "stack",
+            "pick"
+          ]
+        },
+        "list": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "steps"
+            ],
+            "properties": {
+              "name": {
+                "$ref": "#/definitions/text"
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/definitions/step"
+                }
+              },
+              "stop": {
+                "$ref": "#/definitions/text"
+              }
+            }
+          }
+        }
+      }
+    },
+    "checkout": {
+      "type": "object",
+      "required": [
+        "format",
+        "kind",
+        "id",
+        "title",
+        "note"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "const": 1
+        },
+        "kind": {
+          "const": "checkout"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "judge": {
+      "description": "判定の表の規則と例と判定の語 (#3879)。判定の表だけが書け、ブロックの宣言の欄 (blocks) を使わない",
+      "$ref": "#/definitions/judge"
     }
   },
   "allOf": [
@@ -108,7 +324,287 @@
                   "properties": {
                     "order": {
                       "$ref": "#/definitions/absent"
+                    },
+                    "limit": {
+                      "$ref": "#/definitions/absent"
                     }
+                  }
+                }
+              }
+            }
+          },
+          "lineup": {
+            "$ref": "#/definitions/absent"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "cycle"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "cycle": {
+            "$ref": "#/definitions/absent"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "sankey"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "sankey": {
+            "$ref": "#/definitions/absent"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "cycle"
+        ],
+        "properties": {
+          "cycle": {
+            "required": [
+              "shape"
+            ],
+            "properties": {
+              "shape": {
+                "const": "clock"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocks": {
+            "properties": {
+              "box": {
+                "items": {
+                  "required": [
+                    "time"
+                  ],
+                  "properties": {
+                    "time": {
+                      "$ref": "#/definitions/clockTime"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "if": {
+          "required": [
+            "cycle"
+          ],
+          "properties": {
+            "cycle": {
+              "required": [
+                "shape"
+              ],
+              "properties": {
+                "shape": {
+                  "const": "band"
+                }
+              }
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "blocks": {
+              "properties": {
+                "box": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "required": [
+                          "time"
+                        ],
+                        "properties": {
+                          "time": {
+                            "$ref": "#/definitions/clockTime"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "items": {
+                        "properties": {
+                          "time": {
+                            "$ref": "#/definitions/absent"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "else": {
+          "if": {
+            "required": [
+              "lineup"
+            ],
+            "properties": {
+              "lineup": {
+                "required": [
+                  "shape"
+                ],
+                "properties": {
+                  "shape": {
+                    "const": "stairs"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "blocks": {
+                "properties": {
+                  "box": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "required": [
+                            "time"
+                          ]
+                        }
+                      },
+                      {
+                        "items": {
+                          "properties": {
+                            "time": {
+                              "$ref": "#/definitions/absent"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "blocks": {
+                "properties": {
+                  "box": {
+                    "items": {
+                      "properties": {
+                        "time": {
+                          "$ref": "#/definitions/absent"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "lineup"
+        ],
+        "properties": {
+          "lineup": {
+            "required": [
+              "shape"
+            ],
+            "properties": {
+              "shape": {
+                "enum": [
+                  "layers",
+                  "stairs"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocks": {
+            "properties": {
+              "box": {
+                "$ref": "#/definitions/layersBoxes"
+              },
+              "role": {
+                "$ref": "#/definitions/absent"
+              }
+            }
+          },
+          "steps": {
+            "items": {
+              "properties": {
+                "events": {
+                  "items": {
+                    "$ref": "#/definitions/notLayersEvent"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "lineup"
+        ],
+        "properties": {
+          "lineup": {
+            "required": [
+              "shape"
+            ],
+            "properties": {
+              "shape": {
+                "const": "stations"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "steps": {
+            "items": {
+              "properties": {
+                "events": {
+                  "items": {
+                    "$ref": "#/definitions/notStationsEvent"
                   }
                 }
               }
@@ -148,7 +644,7 @@
         ],
         "properties": {
           "kind": {
-            "const": "try"
+            "const": "er"
           }
         }
       },
@@ -156,185 +652,186 @@
         "properties": {
           "blocks": {
             "properties": {
-              "stage": {
+              "table": {
                 "$ref": "#/definitions/absent"
               }
             }
-          }
-        }
-      }
-    }
-  ],
-  "if": {
-    "required": [
-      "kind"
-    ],
-    "properties": {
-      "kind": {
-        "const": "sequence"
-      }
-    }
-  },
-  "then": {
-    "properties": {
-      "blocks": {
-        "required": [
-          "box"
-        ],
-        "properties": {
-          "box": {
-            "minItems": 1
           },
-          "strip": {
-            "$ref": "#/definitions/plainStrip"
-          },
-          "path": {
-            "$ref": "#/definitions/absent"
-          },
-          "branch": {
-            "$ref": "#/definitions/absent"
-          },
-          "scale": {
-            "$ref": "#/definitions/absent"
-          },
-          "period": {
-            "$ref": "#/definitions/absent"
-          },
-          "row": {
-            "$ref": "#/definitions/absent"
-          },
-          "task": {
-            "$ref": "#/definitions/absent"
-          },
-          "point": {
-            "$ref": "#/definitions/absent"
-          },
-          "zoom": {
-            "$ref": "#/definitions/absent"
-          },
-          "item": {
-            "$ref": "#/definitions/absent"
-          },
-          "role": {
-            "$ref": "#/definitions/absent"
-          },
-          "part": {
-            "$ref": "#/definitions/absent"
-          },
-          "hold": {
-            "$ref": "#/definitions/absent"
-          },
-          "side": {
-            "$ref": "#/definitions/absent"
-          },
-          "check": {
-            "$ref": "#/definitions/absent"
-          },
-          "choice": {
-            "$ref": "#/definitions/absent"
-          }
-        }
-      },
-      "steps": {
-        "$ref": "#/definitions/plainSteps"
-      }
-    }
-  },
-  "else": {
-    "if": {
-      "required": [
-        "kind"
-      ],
-      "properties": {
-        "kind": {
-          "const": "state"
-        }
-      }
-    },
-    "then": {
-      "properties": {
-        "blocks": {
-          "required": [
-            "box"
-          ],
-          "properties": {
-            "box": {
-              "minItems": 1,
-              "items": {
-                "properties": {
-                  "id": {
-                    "description": "始まりと終わりの印の名前は箱の名札に使えない",
-                    "not": {
-                      "enum": [
-                        "start",
-                        "finish"
-                      ]
-                    }
+          "steps": {
+            "items": {
+              "properties": {
+                "events": {
+                  "items": {
+                    "$ref": "#/definitions/notErEvent"
                   }
                 }
               }
-            },
-            "strip": {
-              "$ref": "#/definitions/plainStrip"
-            },
-            "branch": {
-              "$ref": "#/definitions/absent"
-            },
-            "scale": {
-              "$ref": "#/definitions/absent"
-            },
-            "period": {
-              "$ref": "#/definitions/absent"
-            },
-            "row": {
-              "$ref": "#/definitions/absent"
-            },
-            "task": {
-              "$ref": "#/definitions/absent"
-            },
-            "point": {
-              "$ref": "#/definitions/absent"
-            },
-            "zoom": {
-              "$ref": "#/definitions/absent"
-            },
-            "item": {
-              "$ref": "#/definitions/absent"
-            },
-            "role": {
-              "$ref": "#/definitions/absent"
-            },
-            "part": {
-              "$ref": "#/definitions/absent"
-            },
-            "hold": {
-              "$ref": "#/definitions/absent"
-            },
-            "side": {
-              "$ref": "#/definitions/absent"
-            },
-            "check": {
-              "$ref": "#/definitions/absent"
-            },
-            "choice": {
-              "$ref": "#/definitions/absent"
             }
           }
-        },
-        "steps": {
-          "$ref": "#/definitions/plainSteps"
         }
       }
     },
-    "else": {
+    {
       "if": {
         "required": [
           "kind"
         ],
         "properties": {
           "kind": {
-            "const": "flow"
+            "const": "matrix"
           }
+        }
+      },
+      "then": {
+        "required": [
+          "matrix"
+        ]
+      },
+      "else": {
+        "properties": {
+          "matrix": {
+            "$ref": "#/definitions/absent"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "venn"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "blocks": {
+            "properties": {
+              "circle": {
+                "$ref": "#/definitions/absent"
+              }
+            }
+          },
+          "steps": {
+            "items": {
+              "properties": {
+                "events": {
+                  "items": {
+                    "$ref": "#/definitions/notVennEvent"
+                  }
+                }
+              }
+            }
+          },
+          "venn": {
+            "$ref": "#/definitions/absent"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "cards"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "blocks": {
+            "properties": {
+              "card": {
+                "$ref": "#/definitions/absent"
+              },
+              "box": {
+                "items": {
+                  "properties": {
+                    "mark": {
+                      "$ref": "#/definitions/absent"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "steps": {
+            "items": {
+              "properties": {
+                "events": {
+                  "items": {
+                    "$ref": "#/definitions/notCardsEvent"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "pipe"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "layout": {
+            "$ref": "#/definitions/absent"
+          },
+          "routes": {
+            "$ref": "#/definitions/absent"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "sequence",
+              "architecture",
+              "state",
+              "git",
+              "time",
+              "tree",
+              "flow",
+              "judge",
+              "lineup"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "note": {
+            "$ref": "#/definitions/absent"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "not": {
+          "required": [
+            "note"
+          ]
         }
       },
       "then": {
@@ -344,706 +841,30 @@
               "box": {
                 "items": {
                   "properties": {
-                    "id": {
-                      "description": "始まりと終わりの印の名前は箱と判断の名札に使えない",
-                      "not": {
-                        "enum": [
-                          "start",
-                          "finish"
-                        ]
-                      }
-                    },
-                    "region": {
+                    "example": {
                       "$ref": "#/definitions/absent"
                     }
                   }
                 }
-              },
-              "choice": {
+              }
+            }
+          },
+          "judge": {
+            "properties": {
+              "rules": {
                 "items": {
                   "properties": {
-                    "id": {
-                      "description": "始まりと終わりの印の名前は箱と判断の名札に使えない",
-                      "not": {
-                        "enum": [
-                          "start",
-                          "finish"
-                        ]
-                      }
+                    "example": {
+                      "$ref": "#/definitions/absent"
                     }
                   }
                 }
               },
-              "strip": {
-                "$ref": "#/definitions/plainStrip"
-              },
-              "group": {
-                "$ref": "#/definitions/absent"
-              },
-              "branch": {
-                "$ref": "#/definitions/absent"
-              },
-              "scale": {
-                "$ref": "#/definitions/absent"
-              },
-              "period": {
-                "$ref": "#/definitions/absent"
-              },
-              "row": {
-                "$ref": "#/definitions/absent"
-              },
-              "task": {
-                "$ref": "#/definitions/absent"
-              },
-              "point": {
-                "$ref": "#/definitions/absent"
-              },
-              "zoom": {
-                "$ref": "#/definitions/absent"
-              },
-              "item": {
-                "$ref": "#/definitions/absent"
-              },
-              "role": {
-                "$ref": "#/definitions/absent"
-              },
-              "part": {
-                "$ref": "#/definitions/absent"
-              },
-              "hold": {
-                "$ref": "#/definitions/absent"
-              },
-              "side": {
-                "$ref": "#/definitions/absent"
-              },
-              "check": {
-                "$ref": "#/definitions/absent"
-              }
-            }
-          },
-          "steps": {
-            "$ref": "#/definitions/plainSteps"
-          }
-        }
-      },
-      "else": {
-        "if": {
-          "required": [
-            "kind"
-          ],
-          "properties": {
-            "kind": {
-              "const": "git"
-            }
-          }
-        },
-        "then": {
-          "properties": {
-            "blocks": {
-              "required": [
-                "branch"
-              ],
-              "properties": {
-                "strip": {
-                  "$ref": "#/definitions/plainStrip"
-                },
-                "path": {
-                  "$ref": "#/definitions/absent"
-                },
-                "group": {
-                  "$ref": "#/definitions/absent"
-                },
-                "scale": {
-                  "$ref": "#/definitions/absent"
-                },
-                "period": {
-                  "$ref": "#/definitions/absent"
-                },
-                "row": {
-                  "$ref": "#/definitions/absent"
-                },
-                "task": {
-                  "$ref": "#/definitions/absent"
-                },
-                "point": {
-                  "$ref": "#/definitions/absent"
-                },
-                "zoom": {
-                  "$ref": "#/definitions/absent"
-                },
-                "item": {
-                  "$ref": "#/definitions/absent"
-                },
-                "role": {
-                  "$ref": "#/definitions/absent"
-                },
-                "part": {
-                  "$ref": "#/definitions/absent"
-                },
-                "hold": {
-                  "$ref": "#/definitions/absent"
-                },
-                "side": {
-                  "$ref": "#/definitions/absent"
-                },
-                "check": {
-                  "$ref": "#/definitions/absent"
-                },
-                "choice": {
-                  "$ref": "#/definitions/absent"
-                }
-              }
-            },
-            "steps": {
-              "$ref": "#/definitions/gitSteps"
-            }
-          }
-        },
-        "else": {
-          "if": {
-            "required": [
-              "kind"
-            ],
-            "properties": {
-              "kind": {
-                "const": "time"
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "blocks": {
-                "required": [
-                  "scale"
-                ],
-                "anyOf": [
-                  {
-                    "required": [
-                      "row"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "task"
-                    ]
-                  }
-                ],
-                "properties": {
-                  "path": {
-                    "$ref": "#/definitions/absent"
-                  },
-                  "branch": {
-                    "$ref": "#/definitions/absent"
-                  },
-                  "group": {
-                    "$ref": "#/definitions/absent"
-                  },
-                  "item": {
-                    "$ref": "#/definitions/absent"
-                  },
-                  "role": {
-                    "$ref": "#/definitions/absent"
-                  },
-                  "part": {
-                    "$ref": "#/definitions/absent"
-                  },
-                  "hold": {
-                    "$ref": "#/definitions/absent"
-                  },
-                  "side": {
-                    "$ref": "#/definitions/absent"
-                  },
-                  "check": {
-                    "$ref": "#/definitions/absent"
-                  },
-                  "choice": {
-                    "$ref": "#/definitions/absent"
-                  }
-                }
-              },
-              "steps": {
-                "$ref": "#/definitions/timeSteps"
-              }
-            }
-          },
-          "else": {
-            "if": {
-              "required": [
-                "kind"
-              ],
-              "properties": {
-                "kind": {
-                  "const": "tree"
-                }
-              }
-            },
-            "then": {
-              "properties": {
-                "blocks": {
+              "cases": {
+                "items": {
                   "properties": {
-                    "strip": {
-                      "$ref": "#/definitions/plainStrip"
-                    },
-                    "path": {
+                    "example": {
                       "$ref": "#/definitions/absent"
-                    },
-                    "branch": {
-                      "$ref": "#/definitions/absent"
-                    },
-                    "scale": {
-                      "$ref": "#/definitions/absent"
-                    },
-                    "period": {
-                      "$ref": "#/definitions/absent"
-                    },
-                    "row": {
-                      "$ref": "#/definitions/absent"
-                    },
-                    "task": {
-                      "$ref": "#/definitions/absent"
-                    },
-                    "point": {
-                      "$ref": "#/definitions/absent"
-                    },
-                    "zoom": {
-                      "$ref": "#/definitions/absent"
-                    },
-                    "group": {
-                      "$ref": "#/definitions/absent"
-                    },
-                    "item": {
-                      "$ref": "#/definitions/absent"
-                    },
-                    "role": {
-                      "$ref": "#/definitions/absent"
-                    },
-                    "part": {
-                      "$ref": "#/definitions/absent"
-                    },
-                    "hold": {
-                      "$ref": "#/definitions/absent"
-                    },
-                    "side": {
-                      "$ref": "#/definitions/absent"
-                    },
-                    "check": {
-                      "$ref": "#/definitions/absent"
-                    },
-                    "choice": {
-                      "$ref": "#/definitions/absent"
-                    }
-                  }
-                },
-                "steps": {
-                  "$ref": "#/definitions/treeSteps"
-                }
-              }
-            },
-            "else": {
-              "if": {
-                "required": [
-                  "kind"
-                ],
-                "properties": {
-                  "kind": {
-                    "const": "lineup"
-                  }
-                }
-              },
-              "then": {
-                "properties": {
-                  "blocks": {
-                    "required": [
-                      "box",
-                      "item"
-                    ],
-                    "properties": {
-                      "box": {
-                        "minItems": 1,
-                        "items": {
-                          "properties": {
-                            "icon": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "link": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "region": {
-                              "$ref": "#/definitions/absent"
-                            }
-                          }
-                        }
-                      },
-                      "strip": {
-                        "$ref": "#/definitions/plainStrip"
-                      },
-                      "path": {
-                        "$ref": "#/definitions/absent"
-                      },
-                      "branch": {
-                        "$ref": "#/definitions/absent"
-                      },
-                      "scale": {
-                        "$ref": "#/definitions/absent"
-                      },
-                      "period": {
-                        "$ref": "#/definitions/absent"
-                      },
-                      "row": {
-                        "$ref": "#/definitions/absent"
-                      },
-                      "task": {
-                        "$ref": "#/definitions/absent"
-                      },
-                      "point": {
-                        "$ref": "#/definitions/absent"
-                      },
-                      "zoom": {
-                        "$ref": "#/definitions/absent"
-                      },
-                      "group": {
-                        "$ref": "#/definitions/absent"
-                      },
-                      "part": {
-                        "$ref": "#/definitions/absent"
-                      },
-                      "item": {
-                        "items": {
-                          "$ref": "#/definitions/item"
-                        }
-                      },
-                      "hold": {
-                        "$ref": "#/definitions/absent"
-                      },
-                      "side": {
-                        "$ref": "#/definitions/absent"
-                      },
-                      "check": {
-                        "$ref": "#/definitions/absent"
-                      },
-                      "choice": {
-                        "$ref": "#/definitions/absent"
-                      }
-                    }
-                  },
-                  "steps": {
-                    "$ref": "#/definitions/lineupSteps"
-                  }
-                }
-              },
-              "else": {
-                "if": {
-                  "required": [
-                    "kind"
-                  ],
-                  "properties": {
-                    "kind": {
-                      "const": "try"
-                    }
-                  }
-                },
-                "then": {
-                  "properties": {
-                    "blocks": {
-                      "properties": {
-                        "item": {
-                          "items": {
-                            "$ref": "#/definitions/tryItem"
-                          }
-                        },
-                        "group": {
-                          "$ref": "#/definitions/absent"
-                        },
-                        "box": {
-                          "$ref": "#/definitions/absent"
-                        },
-                        "strip": {
-                          "$ref": "#/definitions/absent"
-                        },
-                        "path": {
-                          "$ref": "#/definitions/absent"
-                        },
-                        "branch": {
-                          "$ref": "#/definitions/absent"
-                        },
-                        "scale": {
-                          "$ref": "#/definitions/absent"
-                        },
-                        "period": {
-                          "$ref": "#/definitions/absent"
-                        },
-                        "row": {
-                          "$ref": "#/definitions/absent"
-                        },
-                        "task": {
-                          "$ref": "#/definitions/absent"
-                        },
-                        "point": {
-                          "$ref": "#/definitions/absent"
-                        },
-                        "zoom": {
-                          "$ref": "#/definitions/absent"
-                        },
-                        "role": {
-                          "$ref": "#/definitions/absent"
-                        },
-                        "hold": {
-                          "$ref": "#/definitions/absent"
-                        },
-                        "choice": {
-                          "$ref": "#/definitions/absent"
-                        }
-                      },
-                      "oneOf": [
-                        {
-                          "required": [
-                            "part"
-                          ]
-                        },
-                        {
-                          "required": [
-                            "stage"
-                          ]
-                        }
-                      ]
-                    },
-                    "steps": {
-                      "$ref": "#/definitions/trySteps"
-                    }
-                  }
-                },
-                "else": {
-                  "if": {
-                    "required": [
-                      "kind"
-                    ],
-                    "properties": {
-                      "kind": {
-                        "const": "pipe"
-                      }
-                    }
-                  },
-                  "then": {
-                    "properties": {
-                      "blocks": {
-                        "required": [
-                          "box"
-                        ],
-                        "properties": {
-                          "box": {
-                            "minItems": 1,
-                            "items": {
-                              "properties": {
-                                "sub": {
-                                  "$ref": "#/definitions/absent"
-                                },
-                                "color": {
-                                  "$ref": "#/definitions/absent"
-                                },
-                                "link": {
-                                  "$ref": "#/definitions/absent"
-                                },
-                                "region": {
-                                  "$ref": "#/definitions/absent"
-                                }
-                              }
-                            }
-                          },
-                          "strip": {
-                            "$ref": "#/definitions/absent"
-                          },
-                          "path": {
-                            "$ref": "#/definitions/absent"
-                          },
-                          "branch": {
-                            "$ref": "#/definitions/absent"
-                          },
-                          "scale": {
-                            "$ref": "#/definitions/absent"
-                          },
-                          "period": {
-                            "$ref": "#/definitions/absent"
-                          },
-                          "row": {
-                            "$ref": "#/definitions/absent"
-                          },
-                          "task": {
-                            "$ref": "#/definitions/absent"
-                          },
-                          "point": {
-                            "$ref": "#/definitions/absent"
-                          },
-                          "zoom": {
-                            "$ref": "#/definitions/absent"
-                          },
-                          "group": {
-                            "$ref": "#/definitions/absent"
-                          },
-                          "item": {
-                            "$ref": "#/definitions/absent"
-                          },
-                          "role": {
-                            "$ref": "#/definitions/absent"
-                          },
-                          "part": {
-                            "$ref": "#/definitions/absent"
-                          },
-                          "side": {
-                            "$ref": "#/definitions/absent"
-                          },
-                          "check": {
-                            "$ref": "#/definitions/absent"
-                          },
-                          "choice": {
-                            "$ref": "#/definitions/absent"
-                          }
-                        }
-                      },
-                      "steps": {
-                        "$ref": "#/definitions/pipeSteps"
-                      }
-                    }
-                  },
-                  "else": {
-                    "if": {
-                      "required": [
-                        "kind"
-                      ],
-                      "properties": {
-                        "kind": {
-                          "const": "chart"
-                        }
-                      }
-                    },
-                    "then": {
-                      "properties": {
-                        "blocks": {
-                          "properties": {
-                            "group": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "box": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "strip": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "path": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "branch": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "scale": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "period": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "row": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "task": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "point": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "zoom": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "item": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "role": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "part": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "hold": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "side": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "check": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "choice": {
-                              "$ref": "#/definitions/absent"
-                            }
-                          }
-                        },
-                        "steps": {
-                          "$ref": "#/definitions/chartSteps"
-                        }
-                      }
-                    },
-                    "else": {
-                      "properties": {
-                        "blocks": {
-                          "required": [
-                            "box"
-                          ],
-                          "properties": {
-                            "box": {
-                              "minItems": 1
-                            },
-                            "strip": {
-                              "$ref": "#/definitions/plainStrip"
-                            },
-                            "path": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "branch": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "scale": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "period": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "row": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "task": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "point": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "zoom": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "item": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "role": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "part": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "hold": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "side": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "check": {
-                              "$ref": "#/definitions/absent"
-                            },
-                            "choice": {
-                              "$ref": "#/definitions/absent"
-                            }
-                          }
-                        },
-                        "steps": {
-                          "$ref": "#/definitions/plainSteps"
-                        }
-                      }
                     }
                   }
                 }
@@ -1052,8 +873,114 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "sequence"
+          }
+        }
+      },
+      "then": {
+        "if": {
+          "not": {
+            "required": [
+              "sequence"
+            ]
+          }
+        },
+        "then": {
+          "properties": {
+            "blocks": {
+              "properties": {
+                "hold": {
+                  "$ref": "#/definitions/absent"
+                }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "sequence": {
+            "$ref": "#/definitions/absent"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "try"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "try": {
+            "$ref": "#/definitions/absent"
+          },
+          "blocks": {
+            "properties": {
+              "stage": {
+                "$ref": "#/definitions/absent"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "flow",
+              "lineup"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "scenes": {
+            "$ref": "#/definitions/absent"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "judge"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "judge": {
+            "$ref": "#/definitions/absent"
+          }
+        }
+      }
     }
-  },
+  ],
   "definitions": {
     "text": {
       "type": "string",
@@ -1064,7 +991,7 @@
       "not": {}
     },
     "plainSteps": {
-      "description": "枝分かれの図でも時間軸の図でも木の図でも列の図でもない図の段。枝分かれの図だけの出来事 (commit と branch) と、時間軸の図だけの出来事 (now と mark と span) と欄 (at と into と color) と、木の図だけの出来事 (leaf と node) と、列の図だけの出来事 (line と seal と open と pick と stamp と role) と、試す図だけの出来事 (ask と press と item) と、配管の図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、配管の図だけの段の要点 (gist) と、量の図だけの出来事 (set) を書けない",
+      "description": "枝分かれの図でも時間軸の図でも木の図でも列の図でもない図の段。枝分かれの図だけの出来事 (commit と branch) と、時間軸の図だけの出来事 (now と mark と span) と欄 (at と into と color) と、木の図だけの出来事 (leaf と node) と、列の図だけの出来事 (line と seal と open と pick と stamp と role) と、試す図だけの出来事 (ask と press と item) と、配管の図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、配管の図だけの段の要点 (gist) と、量の図だけの出来事 (set) と、考えを広げる地図だけの出来事 (idea) を書けない",
       "items": {
         "properties": {
           "gist": {
@@ -1092,6 +1019,9 @@
                 },
                 {
                   "$ref": "#/definitions/notChartEvent"
+                },
+                {
+                  "$ref": "#/definitions/notMindEvent"
                 }
               ],
               "properties": {
@@ -1099,7 +1029,8 @@
                   "not": {
                     "enum": [
                       "commit",
-                      "branch"
+                      "branch",
+                      "delete"
                     ]
                   }
                 },
@@ -1119,7 +1050,7 @@
       }
     },
     "gitSteps": {
-      "description": "枝分かれの図の段。時間軸の図だけの出来事 (now と mark と span) と欄 (at と into と color) と、木の図だけの出来事 (leaf と node) と、列の図だけの出来事 (line と seal と open と pick と stamp と role) と、試す図だけの出来事 (ask と press と item) と、配管の図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、配管の図だけの段の要点 (gist) と、量の図だけの出来事 (set) を書けない",
+      "description": "枝分かれの図の段。時間軸の図だけの出来事 (now と mark と span) と欄 (at と into と color) と、木の図だけの出来事 (leaf と node) と、列の図だけの出来事 (line と seal と open と pick と stamp と role) と、試す図だけの出来事 (ask と press と item) と、配管の図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、配管の図だけの段の要点 (gist) と、量の図だけの出来事 (set) と、考えを広げる地図だけの出来事 (idea) を書けない",
       "items": {
         "properties": {
           "gist": {
@@ -1147,6 +1078,9 @@
                 },
                 {
                   "$ref": "#/definitions/notChartEvent"
+                },
+                {
+                  "$ref": "#/definitions/notMindEvent"
                 }
               ],
               "properties": {
@@ -1166,7 +1100,7 @@
       }
     },
     "timeSteps": {
-      "description": "時間軸の図の段。枝分かれの図だけの出来事 (commit と branch) と、木の図だけの出来事 (leaf と node) と、列の図だけの出来事 (line と seal と open と pick と stamp と role) と、試す図だけの出来事 (ask と press と item) と、配管の図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、配管の図だけの段の要点 (gist) と、量の図だけの出来事 (set) を書けない",
+      "description": "時間軸の図の段。枝分かれの図だけの出来事 (commit と branch) と、木の図だけの出来事 (leaf と node) と、列の図だけの出来事 (line と seal と open と pick と stamp と role) と、試す図だけの出来事 (ask と press と item) と、配管の図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、配管の図だけの段の要点 (gist) と、量の図だけの出来事 (set) と、考えを広げる地図だけの出来事 (idea) を書けない",
       "items": {
         "properties": {
           "gist": {
@@ -1191,6 +1125,9 @@
                 },
                 {
                   "$ref": "#/definitions/notChartEvent"
+                },
+                {
+                  "$ref": "#/definitions/notMindEvent"
                 }
               ],
               "properties": {
@@ -1198,7 +1135,8 @@
                   "not": {
                     "enum": [
                       "commit",
-                      "branch"
+                      "branch",
+                      "delete"
                     ]
                   }
                 }
@@ -1209,7 +1147,7 @@
       }
     },
     "treeSteps": {
-      "description": "木の図の段。枝分かれの図だけの出来事 (commit と branch) と、時間軸の図だけの出来事 (now と mark と span) と欄 (at と into と color) と、列の図だけの出来事 (line と seal と open と pick と stamp と role) と、試す図だけの出来事 (ask と press と item) と、配管の図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、配管の図だけの段の要点 (gist) と、量の図だけの出来事 (set) を書けない",
+      "description": "木の図の段。枝分かれの図だけの出来事 (commit と branch) と、時間軸の図だけの出来事 (now と mark と span) と欄 (at と into と color) と、列の図だけの出来事 (line と seal と open と pick と stamp と role) と、試す図だけの出来事 (ask と press と item) と、配管の図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、配管の図だけの段の要点 (gist) と、量の図だけの出来事 (set) と、考えを広げる地図だけの出来事 (idea) を書けない",
       "items": {
         "properties": {
           "gist": {
@@ -1232,6 +1170,9 @@
                 },
                 {
                   "$ref": "#/definitions/notChartEvent"
+                },
+                {
+                  "$ref": "#/definitions/notMindEvent"
                 }
               ],
               "properties": {
@@ -1239,7 +1180,8 @@
                   "not": {
                     "enum": [
                       "commit",
-                      "branch"
+                      "branch",
+                      "delete"
                     ]
                   }
                 },
@@ -1259,7 +1201,7 @@
       }
     },
     "lineupSteps": {
-      "description": "列の図の段。線と処理と、枝分かれの図だけの出来事 (commit と branch) と、時間軸の図だけの出来事 (now と mark と span) と欄 (color) と、木の図だけの出来事 (leaf と node) と、試す図だけの出来事 (ask と press と item) と、配管の図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、配管の図だけの段の要点 (gist) と、量の図だけの出来事 (set) を書けない",
+      "description": "列の図の段。線と処理と、枝分かれの図だけの出来事 (commit と branch) と、時間軸の図だけの出来事 (now と mark と span) と欄 (color) と、木の図だけの出来事 (leaf と node) と、試す図だけの出来事 (ask と press と item) と、配管の図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、配管の図だけの段の要点 (gist) と、量の図だけの出来事 (set) と、考えを広げる地図だけの出来事 (idea) を書けない",
       "items": {
         "properties": {
           "gist": {
@@ -1287,6 +1229,9 @@
                 },
                 {
                   "$ref": "#/definitions/notChartEvent"
+                },
+                {
+                  "$ref": "#/definitions/notMindEvent"
                 }
               ],
               "properties": {
@@ -1294,7 +1239,8 @@
                   "not": {
                     "enum": [
                       "commit",
-                      "branch"
+                      "branch",
+                      "delete"
                     ]
                   }
                 },
@@ -1918,7 +1864,7 @@
           }
         },
         {
-          "description": "釦。from の待ち行列の上から take 件を、into の機械の列の新しいブロックか記録の列の新しい記録へ移す。at は釦を置く部品 (書かなければ入力の帯)。from に 2 つ以上の待ち行列を並べると、書いた順にそれぞれの上から take 件ずつを 1 つにまとめ、どれかが take 件に満たない間は押せない (#3453)",
+          "description": "釦。from の待ち行列の上から take 件を、into の機械の列の新しいブロックか記録の列の新しい記録へ移す。at は釦を置く部品 (書かなければ入力の帯)。from に 2 つ以上の待ち行列を並べると、書いた順にそれぞれの上から take 件ずつを 1 つにまとめ、どれかが take 件に満たない間は押せない (#3453)。take に from と同じ順の件数の配列を書くと、それぞれの待ち行列からその件数を取り出し、どれかがその件数に満たない間は押せない (#4052)",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -1954,8 +1900,21 @@
               "$ref": "#/definitions/id"
             },
             "take": {
-              "type": "integer",
-              "minimum": 1
+              "description": "取り出す件数。全ての待ち行列で同じなら 1 つの数で、待ち行列ごとに違うなら from と同じ順の数の配列 (#4052)",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              ]
             },
             "at": {
               "$ref": "#/definitions/id"
@@ -2071,6 +2030,66 @@
         }
       }
     },
+    "notMindEvent": {
+      "description": "考えを広げる地図だけが書ける出来事を書けない",
+      "not": {
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "idea"
+            ]
+          }
+        }
+      }
+    },
+    "mindSteps": {
+      "description": "考えを広げる地図の段。考えを出す出来事 (idea) だけを書け、配管の図だけの段の要点 (gist) を書けない",
+      "items": {
+        "properties": {
+          "gist": {
+            "$ref": "#/definitions/absent"
+          },
+          "events": {
+            "items": {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "idea"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "matrixSteps": {
+      "description": "2つの軸で置く図の段。区画へ課題を置く出来事 (line) だけを書け、line は部品 (part) でなく区画 (box) を名指すか、区画を書かずに点数を持つ課題を打つ (#3637)。配管の図だけの段の要点 (gist) を書けない",
+      "items": {
+        "properties": {
+          "gist": {
+            "$ref": "#/definitions/absent"
+          },
+          "events": {
+            "items": {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "line"
+                  ]
+                },
+                "part": {
+                  "$ref": "#/definitions/absent"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "userBlockName": {
       "description": "使う人が足すブロックの名前。+ で始め、英小文字で始まり、英小文字と数字と - で書く",
       "type": "string",
@@ -2098,7 +2117,7 @@
       }
     },
     "userBlock": {
-      "description": "使う人が足すブロック 1 つ。元のブロック (box / edge / icon) の形と色の役を替える。box を元にしたブロックは箱の絵柄 (icon) も持てる",
+      "description": "使う人が足すブロック 1 つ。元のブロック (box / edge / icon) の形と色の役を替える。box を元にしたブロックは箱の絵柄 (icon) も持てる。icon を元にしたブロックは、1 色の path の代わりに色付きの形 (paints) と元の表示の枠 (view) を持てる",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -2153,6 +2172,42 @@
         },
         "icon": {
           "$ref": "#/definitions/blockIcon"
+        },
+        "view": {
+          "description": "色付きの絵柄の、元の SVG の表示の枠 (viewBox) の左上の x と y と幅と高さ。icon を元にしたブロックが paints と一緒に持つ",
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "number"
+          }
+        },
+        "paints": {
+          "description": "色付きの絵柄の形の並び。書いた順に重ねて描く。色は # と 16 進の 3 桁か 6 桁、path は SVG の path の文法の字だけ",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "color",
+              "path"
+            ],
+            "properties": {
+              "color": {
+                "type": "string",
+                "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+              },
+              "rule": {
+                "const": "evenodd"
+              },
+              "path": {
+                "type": "string",
+                "maxLength": 20000,
+                "pattern": "^\\s*[Mm][MmLlHhVvCcSsQqTtAaZz0-9eE.,+\\-\\s]*$"
+              }
+            }
+          }
         }
       }
     },
@@ -2565,6 +2620,1897 @@
         "rows": {
           "type": "integer",
           "minimum": 1
+        }
+      }
+    },
+    "notErEvent": {
+      "description": "表どうしの関係の図だけが書ける出来事を書けない",
+      "not": {
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "lookup",
+              "cell",
+              "formula"
+            ]
+          }
+        }
+      }
+    },
+    "erSteps": {
+      "description": "表どうしの関係の図の段。結んだ項目どうしの線 (edge) と、行を選ぶ出来事 (lookup) と値を書き換える出来事 (cell) と式の札 (formula) だけを書け、線の名前と名前の向き (label と labelSide) と時間軸の図だけの欄 (at と into と color) と、配管の図だけの段の要点 (gist) を書けない",
+      "items": {
+        "properties": {
+          "gist": {
+            "$ref": "#/definitions/absent"
+          },
+          "events": {
+            "items": {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "edge",
+                    "lookup",
+                    "cell",
+                    "formula"
+                  ]
+                },
+                "label": {
+                  "$ref": "#/definitions/absent"
+                },
+                "labelSide": {
+                  "$ref": "#/definitions/absent"
+                },
+                "at": {
+                  "$ref": "#/definitions/absent"
+                },
+                "into": {
+                  "$ref": "#/definitions/absent"
+                },
+                "color": {
+                  "$ref": "#/definitions/absent"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "notVennEvent": {
+      "description": "集合の重なりの図だけが書ける出来事を書けない",
+      "not": {
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "count",
+              "none"
+            ]
+          }
+        }
+      }
+    },
+    "notCardsEvent": {
+      "description": "持ち主ごとのカードの図だけが書ける出来事を書けない",
+      "not": {
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "card",
+              "card-move",
+              "card-delete",
+              "refuse"
+            ]
+          }
+        }
+      }
+    },
+    "vennSteps": {
+      "description": "集合の重なりの図の段。集まりか重なりの数を書く出来事 (count) と、どれにも入らない数を書く出来事 (none) だけを書け、配管の図だけの段の要点 (gist) を書けない",
+      "items": {
+        "properties": {
+          "gist": {
+            "$ref": "#/definitions/absent"
+          },
+          "events": {
+            "items": {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "count",
+                    "none"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "purchaseBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "name",
+        "options",
+        "line"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "options": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "judge": {
+      "description": "判定の表の規則と例。例に書いた外れる規則 (fails) だけを✕にし、書かない規則を✓にする。dragon は値を比べない",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rules",
+        "cases"
+      ],
+      "properties": {
+        "pass": {
+          "description": "外れる規則を持たない例の判定の語。書かない時は頁の言葉の既定の語 (通す、pass)",
+          "$ref": "#/definitions/text"
+        },
+        "block": {
+          "description": "外れる規則を持つ例の判定の語。書かない時は頁の言葉の既定の語 (止める、block)",
+          "$ref": "#/definitions/text"
+        },
+        "rules": {
+          "description": "列の規則。書いた順に左から並べる",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/judgeRule"
+          }
+        },
+        "cases": {
+          "description": "行の例。書いた順に上から並べる",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/judgeCase"
+          }
+        }
+      }
+    },
+    "judgeRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "description": "外れる規則 (fails の rule) が名指す名札",
+          "$ref": "#/definitions/id"
+        },
+        "name": {
+          "description": "見出しの名前",
+          "$ref": "#/definitions/text"
+        },
+        "value": {
+          "description": "見出しの名前の下に出す値",
+          "$ref": "#/definitions/text"
+        },
+        "note": {
+          "description": "規則の説明 (#3890)。札で見せる表 (note: pop) では見出しを押すと出る札の本文にし、札で見せない表では、頁でも書き出す絵でも表の下に番号と名前と一緒に並べる (#4008)",
+          "$ref": "#/definitions/text"
+        },
+        "example": {
+          "description": "札の下の灰色の例の帯 (#3890)。札で見せる表の note を持つ規則だけが持てる",
+          "$ref": "#/definitions/text"
+        }
+      }
+    },
+    "judgeCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "description": "例の名前",
+          "$ref": "#/definitions/text"
+        },
+        "note": {
+          "description": "例の名前の下に出す添え書き。札で見せる表 (note: pop、#3890) では名前の下に描かず、名前を押すと出る札の本文にする",
+          "$ref": "#/definitions/text"
+        },
+        "example": {
+          "description": "札の下の灰色の例の帯 (#3890)。札で見せる表の note を持つ例だけが持てる",
+          "$ref": "#/definitions/text"
+        },
+        "scene": {
+          "description": "説明の頁の同じ問い (###) の節の場面の図の場面の名前 (#3892)。例の行を押すと、場面の図がその場面を止まる段まで追う",
+          "$ref": "#/definitions/text"
+        },
+        "fails": {
+          "description": "例が外れる規則。書いた規則のセルだけが✕になる",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/judgeFail"
+          }
+        }
+      }
+    },
+    "judgeFail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule"
+      ],
+      "properties": {
+        "rule": {
+          "description": "外れる規則の名札",
+          "$ref": "#/definitions/id"
+        },
+        "value": {
+          "description": "✕の下に出す外れた値",
+          "$ref": "#/definitions/text"
+        },
+        "stop": {
+          "description": "照らせない印。この規則の後の列のセルを照らさず「—」にする",
+          "const": true
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "kind": {
+        "const": "checkout"
+      }
+    },
+    "required": [
+      "kind"
+    ]
+  },
+  "then": {
+    "required": [
+      "checkout"
+    ],
+    "properties": {
+      "blocks": {
+        "required": [
+          "purchase-party",
+          "purchase-product",
+          "purchase-flow"
+        ]
+      }
+    }
+  },
+  "else": {
+    "if": {
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "const": "sequence"
+        }
+      }
+    },
+    "then": {
+      "properties": {
+        "blocks": {
+          "required": [
+            "box"
+          ],
+          "properties": {
+            "box": {
+              "minItems": 1
+            },
+            "strip": {
+              "$ref": "#/definitions/plainStrip"
+            },
+            "path": {
+              "$ref": "#/definitions/absent"
+            },
+            "branch": {
+              "$ref": "#/definitions/absent"
+            },
+            "scale": {
+              "$ref": "#/definitions/absent"
+            },
+            "period": {
+              "$ref": "#/definitions/absent"
+            },
+            "row": {
+              "$ref": "#/definitions/absent"
+            },
+            "task": {
+              "$ref": "#/definitions/absent"
+            },
+            "point": {
+              "$ref": "#/definitions/absent"
+            },
+            "zoom": {
+              "$ref": "#/definitions/absent"
+            },
+            "item": {
+              "$ref": "#/definitions/absent"
+            },
+            "role": {
+              "$ref": "#/definitions/absent"
+            },
+            "part": {
+              "$ref": "#/definitions/absent"
+            },
+            "side": {
+              "$ref": "#/definitions/absent"
+            },
+            "check": {
+              "$ref": "#/definitions/absent"
+            },
+            "choice": {
+              "$ref": "#/definitions/absent"
+            },
+            "gauge": {
+              "$ref": "#/definitions/absent"
+            }
+          }
+        },
+        "steps": {
+          "$ref": "#/definitions/plainSteps"
+        }
+      }
+    },
+    "else": {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "state"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocks": {
+            "required": [
+              "box"
+            ],
+            "properties": {
+              "box": {
+                "minItems": 1,
+                "items": {
+                  "properties": {
+                    "id": {
+                      "description": "始まりと終わりの印の名前は箱の名札に使えない",
+                      "not": {
+                        "enum": [
+                          "start",
+                          "finish"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "strip": {
+                "$ref": "#/definitions/plainStrip"
+              },
+              "branch": {
+                "$ref": "#/definitions/absent"
+              },
+              "scale": {
+                "$ref": "#/definitions/absent"
+              },
+              "period": {
+                "$ref": "#/definitions/absent"
+              },
+              "row": {
+                "$ref": "#/definitions/absent"
+              },
+              "task": {
+                "$ref": "#/definitions/absent"
+              },
+              "point": {
+                "$ref": "#/definitions/absent"
+              },
+              "zoom": {
+                "$ref": "#/definitions/absent"
+              },
+              "item": {
+                "$ref": "#/definitions/absent"
+              },
+              "role": {
+                "$ref": "#/definitions/absent"
+              },
+              "part": {
+                "$ref": "#/definitions/absent"
+              },
+              "hold": {
+                "$ref": "#/definitions/absent"
+              },
+              "side": {
+                "$ref": "#/definitions/absent"
+              },
+              "check": {
+                "$ref": "#/definitions/absent"
+              },
+              "choice": {
+                "$ref": "#/definitions/absent"
+              },
+              "gauge": {
+                "$ref": "#/definitions/absent"
+              }
+            }
+          },
+          "steps": {
+            "$ref": "#/definitions/plainSteps"
+          }
+        }
+      },
+      "else": {
+        "if": {
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "flow"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "blocks": {
+              "properties": {
+                "box": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "description": "始まりと終わりの印の名前は箱と判断の名札に使えない",
+                        "not": {
+                          "enum": [
+                            "start",
+                            "finish"
+                          ]
+                        }
+                      },
+                      "region": {
+                        "$ref": "#/definitions/absent"
+                      }
+                    }
+                  }
+                },
+                "choice": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "description": "始まりと終わりの印の名前は箱と判断の名札に使えない",
+                        "not": {
+                          "enum": [
+                            "start",
+                            "finish"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "strip": {
+                  "$ref": "#/definitions/plainStrip"
+                },
+                "group": {
+                  "$ref": "#/definitions/absent"
+                },
+                "branch": {
+                  "$ref": "#/definitions/absent"
+                },
+                "scale": {
+                  "$ref": "#/definitions/absent"
+                },
+                "period": {
+                  "$ref": "#/definitions/absent"
+                },
+                "row": {
+                  "$ref": "#/definitions/absent"
+                },
+                "task": {
+                  "$ref": "#/definitions/absent"
+                },
+                "point": {
+                  "$ref": "#/definitions/absent"
+                },
+                "zoom": {
+                  "$ref": "#/definitions/absent"
+                },
+                "item": {
+                  "$ref": "#/definitions/absent"
+                },
+                "role": {
+                  "$ref": "#/definitions/absent"
+                },
+                "part": {
+                  "$ref": "#/definitions/absent"
+                },
+                "hold": {
+                  "$ref": "#/definitions/absent"
+                },
+                "side": {
+                  "$ref": "#/definitions/absent"
+                },
+                "check": {
+                  "$ref": "#/definitions/absent"
+                }
+              }
+            },
+            "steps": {
+              "$ref": "#/definitions/plainSteps"
+            }
+          }
+        },
+        "else": {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "cycle"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "blocks": {
+                "required": [
+                  "box"
+                ],
+                "properties": {
+                  "box": {
+                    "description": "輪の上に右回りに置く手順。2 つから 8 つ",
+                    "minItems": 2,
+                    "maxItems": 8,
+                    "items": {
+                      "properties": {
+                        "region": {
+                          "$ref": "#/definitions/absent"
+                        }
+                      }
+                    }
+                  },
+                  "strip": {
+                    "$ref": "#/definitions/plainStrip"
+                  },
+                  "path": {
+                    "$ref": "#/definitions/absent"
+                  },
+                  "choice": {
+                    "$ref": "#/definitions/absent"
+                  },
+                  "group": {
+                    "$ref": "#/definitions/absent"
+                  },
+                  "branch": {
+                    "$ref": "#/definitions/absent"
+                  },
+                  "scale": {
+                    "$ref": "#/definitions/absent"
+                  },
+                  "period": {
+                    "$ref": "#/definitions/absent"
+                  },
+                  "row": {
+                    "$ref": "#/definitions/absent"
+                  },
+                  "task": {
+                    "$ref": "#/definitions/absent"
+                  },
+                  "point": {
+                    "$ref": "#/definitions/absent"
+                  },
+                  "zoom": {
+                    "$ref": "#/definitions/absent"
+                  },
+                  "item": {
+                    "$ref": "#/definitions/absent"
+                  },
+                  "role": {
+                    "$ref": "#/definitions/absent"
+                  },
+                  "part": {
+                    "$ref": "#/definitions/absent"
+                  },
+                  "hold": {
+                    "$ref": "#/definitions/absent"
+                  },
+                  "side": {
+                    "$ref": "#/definitions/absent"
+                  },
+                  "check": {
+                    "$ref": "#/definitions/absent"
+                  },
+                  "gauge": {
+                    "$ref": "#/definitions/absent"
+                  }
+                }
+              },
+              "steps": {
+                "$ref": "#/definitions/plainSteps"
+              }
+            }
+          },
+          "else": {
+            "if": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "git"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "blocks": {
+                  "required": [
+                    "branch"
+                  ],
+                  "properties": {
+                    "strip": {
+                      "$ref": "#/definitions/plainStrip"
+                    },
+                    "path": {
+                      "$ref": "#/definitions/absent"
+                    },
+                    "group": {
+                      "$ref": "#/definitions/absent"
+                    },
+                    "scale": {
+                      "$ref": "#/definitions/absent"
+                    },
+                    "period": {
+                      "$ref": "#/definitions/absent"
+                    },
+                    "row": {
+                      "$ref": "#/definitions/absent"
+                    },
+                    "task": {
+                      "$ref": "#/definitions/absent"
+                    },
+                    "point": {
+                      "$ref": "#/definitions/absent"
+                    },
+                    "zoom": {
+                      "$ref": "#/definitions/absent"
+                    },
+                    "item": {
+                      "$ref": "#/definitions/absent"
+                    },
+                    "role": {
+                      "$ref": "#/definitions/absent"
+                    },
+                    "part": {
+                      "$ref": "#/definitions/absent"
+                    },
+                    "hold": {
+                      "$ref": "#/definitions/absent"
+                    },
+                    "side": {
+                      "$ref": "#/definitions/absent"
+                    },
+                    "check": {
+                      "$ref": "#/definitions/absent"
+                    },
+                    "choice": {
+                      "$ref": "#/definitions/absent"
+                    },
+                    "gauge": {
+                      "$ref": "#/definitions/absent"
+                    }
+                  }
+                },
+                "steps": {
+                  "$ref": "#/definitions/gitSteps"
+                }
+              }
+            },
+            "else": {
+              "if": {
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "time"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "blocks": {
+                    "required": [
+                      "scale"
+                    ],
+                    "anyOf": [
+                      {
+                        "required": [
+                          "row"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "task"
+                        ]
+                      }
+                    ],
+                    "properties": {
+                      "path": {
+                        "$ref": "#/definitions/absent"
+                      },
+                      "branch": {
+                        "$ref": "#/definitions/absent"
+                      },
+                      "group": {
+                        "$ref": "#/definitions/absent"
+                      },
+                      "item": {
+                        "$ref": "#/definitions/absent"
+                      },
+                      "role": {
+                        "$ref": "#/definitions/absent"
+                      },
+                      "part": {
+                        "$ref": "#/definitions/absent"
+                      },
+                      "hold": {
+                        "$ref": "#/definitions/absent"
+                      },
+                      "side": {
+                        "$ref": "#/definitions/absent"
+                      },
+                      "check": {
+                        "$ref": "#/definitions/absent"
+                      },
+                      "choice": {
+                        "$ref": "#/definitions/absent"
+                      },
+                      "gauge": {
+                        "$ref": "#/definitions/absent"
+                      }
+                    }
+                  },
+                  "steps": {
+                    "$ref": "#/definitions/timeSteps"
+                  }
+                }
+              },
+              "else": {
+                "if": {
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "tree"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "blocks": {
+                      "properties": {
+                        "strip": {
+                          "$ref": "#/definitions/plainStrip"
+                        },
+                        "path": {
+                          "$ref": "#/definitions/absent"
+                        },
+                        "branch": {
+                          "$ref": "#/definitions/absent"
+                        },
+                        "scale": {
+                          "$ref": "#/definitions/absent"
+                        },
+                        "period": {
+                          "$ref": "#/definitions/absent"
+                        },
+                        "row": {
+                          "$ref": "#/definitions/absent"
+                        },
+                        "task": {
+                          "$ref": "#/definitions/absent"
+                        },
+                        "point": {
+                          "$ref": "#/definitions/absent"
+                        },
+                        "zoom": {
+                          "$ref": "#/definitions/absent"
+                        },
+                        "group": {
+                          "$ref": "#/definitions/absent"
+                        },
+                        "item": {
+                          "$ref": "#/definitions/absent"
+                        },
+                        "role": {
+                          "$ref": "#/definitions/absent"
+                        },
+                        "part": {
+                          "$ref": "#/definitions/absent"
+                        },
+                        "hold": {
+                          "$ref": "#/definitions/absent"
+                        },
+                        "side": {
+                          "$ref": "#/definitions/absent"
+                        },
+                        "check": {
+                          "$ref": "#/definitions/absent"
+                        },
+                        "choice": {
+                          "$ref": "#/definitions/absent"
+                        },
+                        "gauge": {
+                          "$ref": "#/definitions/absent"
+                        }
+                      }
+                    },
+                    "steps": {
+                      "$ref": "#/definitions/treeSteps"
+                    }
+                  }
+                },
+                "else": {
+                  "if": {
+                    "required": [
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "const": "lineup"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "blocks": {
+                        "required": [
+                          "box",
+                          "item"
+                        ],
+                        "properties": {
+                          "box": {
+                            "minItems": 1,
+                            "items": {
+                              "properties": {
+                                "icon": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "link": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "region": {
+                                  "$ref": "#/definitions/absent"
+                                }
+                              }
+                            }
+                          },
+                          "strip": {
+                            "$ref": "#/definitions/plainStrip"
+                          },
+                          "path": {
+                            "$ref": "#/definitions/absent"
+                          },
+                          "branch": {
+                            "$ref": "#/definitions/absent"
+                          },
+                          "scale": {
+                            "$ref": "#/definitions/absent"
+                          },
+                          "period": {
+                            "$ref": "#/definitions/absent"
+                          },
+                          "row": {
+                            "$ref": "#/definitions/absent"
+                          },
+                          "task": {
+                            "$ref": "#/definitions/absent"
+                          },
+                          "point": {
+                            "$ref": "#/definitions/absent"
+                          },
+                          "zoom": {
+                            "$ref": "#/definitions/absent"
+                          },
+                          "group": {
+                            "$ref": "#/definitions/absent"
+                          },
+                          "part": {
+                            "$ref": "#/definitions/absent"
+                          },
+                          "item": {
+                            "items": {
+                              "$ref": "#/definitions/item"
+                            }
+                          },
+                          "hold": {
+                            "$ref": "#/definitions/absent"
+                          },
+                          "side": {
+                            "$ref": "#/definitions/absent"
+                          },
+                          "check": {
+                            "$ref": "#/definitions/absent"
+                          },
+                          "choice": {
+                            "$ref": "#/definitions/absent"
+                          }
+                        }
+                      },
+                      "steps": {
+                        "$ref": "#/definitions/lineupSteps"
+                      }
+                    }
+                  },
+                  "else": {
+                    "if": {
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "try"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "blocks": {
+                          "oneOf": [
+                            {
+                              "required": [
+                                "part"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "stage"
+                              ]
+                            }
+                          ],
+                          "properties": {
+                            "item": {
+                              "items": {
+                                "$ref": "#/definitions/tryItem"
+                              }
+                            },
+                            "group": {
+                              "$ref": "#/definitions/absent"
+                            },
+                            "box": {
+                              "$ref": "#/definitions/absent"
+                            },
+                            "strip": {
+                              "$ref": "#/definitions/absent"
+                            },
+                            "path": {
+                              "$ref": "#/definitions/absent"
+                            },
+                            "branch": {
+                              "$ref": "#/definitions/absent"
+                            },
+                            "scale": {
+                              "$ref": "#/definitions/absent"
+                            },
+                            "period": {
+                              "$ref": "#/definitions/absent"
+                            },
+                            "row": {
+                              "$ref": "#/definitions/absent"
+                            },
+                            "task": {
+                              "$ref": "#/definitions/absent"
+                            },
+                            "point": {
+                              "$ref": "#/definitions/absent"
+                            },
+                            "zoom": {
+                              "$ref": "#/definitions/absent"
+                            },
+                            "role": {
+                              "$ref": "#/definitions/absent"
+                            },
+                            "hold": {
+                              "$ref": "#/definitions/absent"
+                            },
+                            "choice": {
+                              "$ref": "#/definitions/absent"
+                            },
+                            "gauge": {
+                              "$ref": "#/definitions/absent"
+                            }
+                          }
+                        },
+                        "steps": {
+                          "$ref": "#/definitions/trySteps"
+                        }
+                      }
+                    },
+                    "else": {
+                      "if": {
+                        "required": [
+                          "kind"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "pipe"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "blocks": {
+                            "required": [
+                              "box"
+                            ],
+                            "properties": {
+                              "box": {
+                                "minItems": 1,
+                                "items": {
+                                  "properties": {
+                                    "color": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "link": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "region": {
+                                      "$ref": "#/definitions/absent"
+                                    }
+                                  }
+                                }
+                              },
+                              "strip": {
+                                "$ref": "#/definitions/absent"
+                              },
+                              "path": {
+                                "$ref": "#/definitions/absent"
+                              },
+                              "branch": {
+                                "$ref": "#/definitions/absent"
+                              },
+                              "scale": {
+                                "$ref": "#/definitions/absent"
+                              },
+                              "period": {
+                                "$ref": "#/definitions/absent"
+                              },
+                              "row": {
+                                "$ref": "#/definitions/absent"
+                              },
+                              "task": {
+                                "$ref": "#/definitions/absent"
+                              },
+                              "point": {
+                                "$ref": "#/definitions/absent"
+                              },
+                              "zoom": {
+                                "$ref": "#/definitions/absent"
+                              },
+                              "group": {
+                                "$ref": "#/definitions/absent"
+                              },
+                              "item": {
+                                "$ref": "#/definitions/absent"
+                              },
+                              "role": {
+                                "$ref": "#/definitions/absent"
+                              },
+                              "part": {
+                                "$ref": "#/definitions/absent"
+                              },
+                              "side": {
+                                "$ref": "#/definitions/absent"
+                              },
+                              "check": {
+                                "$ref": "#/definitions/absent"
+                              },
+                              "choice": {
+                                "$ref": "#/definitions/absent"
+                              },
+                              "gauge": {
+                                "$ref": "#/definitions/absent"
+                              }
+                            }
+                          },
+                          "steps": {
+                            "$ref": "#/definitions/pipeSteps"
+                          }
+                        }
+                      },
+                      "else": {
+                        "if": {
+                          "required": [
+                            "kind"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "const": "chart"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "blocks": {
+                              "properties": {
+                                "group": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "box": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "strip": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "path": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "branch": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "scale": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "period": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "row": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "task": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "point": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "zoom": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "item": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "role": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "part": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "hold": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "side": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "check": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "choice": {
+                                  "$ref": "#/definitions/absent"
+                                },
+                                "gauge": {
+                                  "$ref": "#/definitions/absent"
+                                }
+                              }
+                            },
+                            "steps": {
+                              "$ref": "#/definitions/chartSteps"
+                            }
+                          }
+                        },
+                        "else": {
+                          "if": {
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "er"
+                              }
+                            }
+                          },
+                          "then": {
+                            "properties": {
+                              "blocks": {
+                                "required": [
+                                  "table"
+                                ],
+                                "properties": {
+                                  "group": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "box": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "strip": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "path": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "branch": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "scale": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "period": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "row": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "task": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "point": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "zoom": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "item": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "role": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "part": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "hold": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "side": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "check": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "choice": {
+                                    "$ref": "#/definitions/absent"
+                                  },
+                                  "gauge": {
+                                    "$ref": "#/definitions/absent"
+                                  }
+                                }
+                              },
+                              "steps": {
+                                "$ref": "#/definitions/erSteps"
+                              }
+                            }
+                          },
+                          "else": {
+                            "if": {
+                              "required": [
+                                "kind"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "const": "mind"
+                                }
+                              }
+                            },
+                            "then": {
+                              "properties": {
+                                "blocks": {
+                                  "properties": {
+                                    "group": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "box": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "strip": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "path": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "branch": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "scale": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "period": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "row": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "task": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "point": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "zoom": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "item": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "role": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "part": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "hold": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "side": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "check": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "choice": {
+                                      "$ref": "#/definitions/absent"
+                                    },
+                                    "gauge": {
+                                      "$ref": "#/definitions/absent"
+                                    }
+                                  }
+                                },
+                                "steps": {
+                                  "$ref": "#/definitions/mindSteps"
+                                }
+                              }
+                            },
+                            "else": {
+                              "if": {
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "venn"
+                                  }
+                                }
+                              },
+                              "then": {
+                                "properties": {
+                                  "blocks": {
+                                    "required": [
+                                      "circle"
+                                    ],
+                                    "properties": {
+                                      "group": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "box": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "strip": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "path": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "branch": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "scale": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "period": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "row": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "task": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "point": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "zoom": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "item": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "role": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "part": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "hold": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "side": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "check": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "choice": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "table": {
+                                        "$ref": "#/definitions/absent"
+                                      },
+                                      "gauge": {
+                                        "$ref": "#/definitions/absent"
+                                      }
+                                    }
+                                  },
+                                  "steps": {
+                                    "$ref": "#/definitions/vennSteps"
+                                  }
+                                }
+                              },
+                              "else": {
+                                "if": {
+                                  "required": [
+                                    "kind"
+                                  ],
+                                  "properties": {
+                                    "kind": {
+                                      "const": "matrix"
+                                    }
+                                  }
+                                },
+                                "then": {
+                                  "properties": {
+                                    "blocks": {
+                                      "required": [
+                                        "box"
+                                      ],
+                                      "properties": {
+                                        "box": {
+                                          "minItems": 4,
+                                          "maxItems": 4,
+                                          "items": {
+                                            "properties": {
+                                              "color": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "icon": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "link": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "order": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "block": {
+                                                "$ref": "#/definitions/absent"
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "group": {
+                                          "$ref": "#/definitions/absent"
+                                        },
+                                        "strip": {
+                                          "$ref": "#/definitions/absent"
+                                        },
+                                        "path": {
+                                          "$ref": "#/definitions/absent"
+                                        },
+                                        "branch": {
+                                          "$ref": "#/definitions/absent"
+                                        },
+                                        "scale": {
+                                          "$ref": "#/definitions/absent"
+                                        },
+                                        "period": {
+                                          "$ref": "#/definitions/absent"
+                                        },
+                                        "row": {
+                                          "$ref": "#/definitions/absent"
+                                        },
+                                        "task": {
+                                          "$ref": "#/definitions/absent"
+                                        },
+                                        "point": {
+                                          "$ref": "#/definitions/absent"
+                                        },
+                                        "zoom": {
+                                          "$ref": "#/definitions/absent"
+                                        },
+                                        "item": {
+                                          "$ref": "#/definitions/absent"
+                                        },
+                                        "role": {
+                                          "$ref": "#/definitions/absent"
+                                        },
+                                        "part": {
+                                          "$ref": "#/definitions/absent"
+                                        },
+                                        "hold": {
+                                          "$ref": "#/definitions/absent"
+                                        },
+                                        "side": {
+                                          "$ref": "#/definitions/absent"
+                                        },
+                                        "check": {
+                                          "$ref": "#/definitions/absent"
+                                        },
+                                        "choice": {
+                                          "$ref": "#/definitions/absent"
+                                        },
+                                        "gauge": {
+                                          "$ref": "#/definitions/absent"
+                                        }
+                                      }
+                                    },
+                                    "steps": {
+                                      "$ref": "#/definitions/matrixSteps"
+                                    }
+                                  }
+                                },
+                                "else": {
+                                  "if": {
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "sankey"
+                                      }
+                                    }
+                                  },
+                                  "then": {
+                                    "properties": {
+                                      "blocks": {
+                                        "required": [
+                                          "box"
+                                        ],
+                                        "properties": {
+                                          "box": {
+                                            "description": "量の出どころと行き先。2 つ以上で、線の名前の量で幅を決めた棒にする。添え書きと絵と飛び先は持たない",
+                                            "minItems": 2,
+                                            "items": {
+                                              "properties": {
+                                                "sub": {
+                                                  "$ref": "#/definitions/absent"
+                                                },
+                                                "icon": {
+                                                  "$ref": "#/definitions/absent"
+                                                },
+                                                "link": {
+                                                  "$ref": "#/definitions/absent"
+                                                },
+                                                "region": {
+                                                  "$ref": "#/definitions/absent"
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "group": {
+                                            "$ref": "#/definitions/absent"
+                                          },
+                                          "strip": {
+                                            "$ref": "#/definitions/absent"
+                                          },
+                                          "path": {
+                                            "$ref": "#/definitions/absent"
+                                          },
+                                          "choice": {
+                                            "$ref": "#/definitions/absent"
+                                          },
+                                          "branch": {
+                                            "$ref": "#/definitions/absent"
+                                          },
+                                          "scale": {
+                                            "$ref": "#/definitions/absent"
+                                          },
+                                          "period": {
+                                            "$ref": "#/definitions/absent"
+                                          },
+                                          "row": {
+                                            "$ref": "#/definitions/absent"
+                                          },
+                                          "task": {
+                                            "$ref": "#/definitions/absent"
+                                          },
+                                          "point": {
+                                            "$ref": "#/definitions/absent"
+                                          },
+                                          "zoom": {
+                                            "$ref": "#/definitions/absent"
+                                          },
+                                          "item": {
+                                            "$ref": "#/definitions/absent"
+                                          },
+                                          "role": {
+                                            "$ref": "#/definitions/absent"
+                                          },
+                                          "part": {
+                                            "$ref": "#/definitions/absent"
+                                          },
+                                          "hold": {
+                                            "$ref": "#/definitions/absent"
+                                          },
+                                          "side": {
+                                            "$ref": "#/definitions/absent"
+                                          },
+                                          "check": {
+                                            "$ref": "#/definitions/absent"
+                                          },
+                                          "gauge": {
+                                            "$ref": "#/definitions/absent"
+                                          }
+                                        }
+                                      },
+                                      "steps": {
+                                        "$ref": "#/definitions/plainSteps"
+                                      }
+                                    }
+                                  },
+                                  "else": {
+                                    "if": {
+                                      "required": [
+                                        "kind"
+                                      ],
+                                      "properties": {
+                                        "kind": {
+                                          "const": "cards"
+                                        }
+                                      }
+                                    },
+                                    "then": {
+                                      "properties": {
+                                        "blocks": {
+                                          "required": [
+                                            "box"
+                                          ],
+                                          "properties": {
+                                            "box": {
+                                              "description": "持ち主の列。1 つ以上で、書いた順に左から並べ、カードを列の中に上から積む。名前の脇の添え書きと印の語のほかを持たない",
+                                              "minItems": 1,
+                                              "items": {
+                                                "properties": {
+                                                  "example": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "color": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "icon": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "region": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "link": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "block": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "order": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "limit": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "time": {
+                                                    "$ref": "#/definitions/absent"
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "group": {
+                                              "$ref": "#/definitions/absent"
+                                            },
+                                            "strip": {
+                                              "$ref": "#/definitions/absent"
+                                            },
+                                            "path": {
+                                              "$ref": "#/definitions/absent"
+                                            },
+                                            "choice": {
+                                              "$ref": "#/definitions/absent"
+                                            },
+                                            "branch": {
+                                              "$ref": "#/definitions/absent"
+                                            },
+                                            "scale": {
+                                              "$ref": "#/definitions/absent"
+                                            },
+                                            "period": {
+                                              "$ref": "#/definitions/absent"
+                                            },
+                                            "row": {
+                                              "$ref": "#/definitions/absent"
+                                            },
+                                            "task": {
+                                              "$ref": "#/definitions/absent"
+                                            },
+                                            "point": {
+                                              "$ref": "#/definitions/absent"
+                                            },
+                                            "zoom": {
+                                              "$ref": "#/definitions/absent"
+                                            },
+                                            "item": {
+                                              "$ref": "#/definitions/absent"
+                                            },
+                                            "role": {
+                                              "$ref": "#/definitions/absent"
+                                            },
+                                            "part": {
+                                              "$ref": "#/definitions/absent"
+                                            },
+                                            "hold": {
+                                              "$ref": "#/definitions/absent"
+                                            },
+                                            "side": {
+                                              "$ref": "#/definitions/absent"
+                                            },
+                                            "check": {
+                                              "$ref": "#/definitions/absent"
+                                            },
+                                            "gauge": {
+                                              "$ref": "#/definitions/absent"
+                                            }
+                                          }
+                                        },
+                                        "steps": {
+                                          "$ref": "#/definitions/plainSteps"
+                                        }
+                                      }
+                                    },
+                                    "else": {
+                                      "if": {
+                                        "required": [
+                                          "kind"
+                                        ],
+                                        "properties": {
+                                          "kind": {
+                                            "const": "judge"
+                                          }
+                                        }
+                                      },
+                                      "then": {
+                                        "required": [
+                                          "judge"
+                                        ],
+                                        "properties": {
+                                          "blocks": {
+                                            "description": "判定の表はブロックの宣言を持たず、規則と例を根の judge の欄に持つ",
+                                            "additionalProperties": false
+                                          },
+                                          "steps": {
+                                            "items": {
+                                              "properties": {
+                                                "events": {
+                                                  "description": "判定の表の段は規則の列ごとに 1 つと判定の 1 つで、段の中で起きることを持たない",
+                                                  "maxItems": 0
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "else": {
+                                        "properties": {
+                                          "blocks": {
+                                            "required": [
+                                              "box"
+                                            ],
+                                            "properties": {
+                                              "box": {
+                                                "minItems": 1
+                                              },
+                                              "strip": {
+                                                "$ref": "#/definitions/plainStrip"
+                                              },
+                                              "path": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "branch": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "scale": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "period": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "row": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "task": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "point": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "zoom": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "item": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "role": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "part": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "hold": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "side": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "check": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "choice": {
+                                                "$ref": "#/definitions/absent"
+                                              },
+                                              "gauge": {
+                                                "$ref": "#/definitions/absent"
+                                              }
+                                            }
+                                          },
+                                          "steps": {
+                                            "$ref": "#/definitions/plainSteps"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

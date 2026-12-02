@@ -8,6 +8,7 @@
  * 読んでいないブロックの誤りの文は表に無いが、読む処理はそのブロックの行を読む前に、読んでいないブロックを名指す誤りで止める (`notLoaded`)。
  */
 import { cachedByReadings, loadedReadings } from "./blocks/reading";
+import { SCENE_SHOWS } from "./blocks/scene/block";
 import type { READINGS } from "./blocks/readings";
 import { list } from "./read-kit";
 import { type UserBlockUseMessages, userBlockUseMessages } from "./user-blocks";
@@ -60,16 +61,28 @@ export interface CoreMessages {
   lineupOnly: (word: string) => string;
   /** 列の図と試す図だけの行 (`item` と `line`) を、別の種類の図に書いた (#3349) */
   lineupOrTryOnly: (word: string) => string;
+  /** 手順の図と列の図だけの行 (量の目盛りの `gauge`) を、別の種類の図に書いた (#3880) */
+  flowOrLineupOnly: (word: string) => string;
+  /** 1 行目の `scenes` に `stack` と `pick` の外の値を書いた (#3878)。場面の読み方は後から読むので、1 行目を読む処理の文として持つ */
+  badScenes: string;
   /** 列の図と試す図と量の図だけの `item` の行を、別の種類の図に書いた (#3560) */
   itemOnly: string;
-  /** 量の図の図の種類の行だけの属性 (`shape`) を、別の種類の図の行に書いた (#3560) */
-  chartOnlyAttr: (key: string) => string;
+  /** 図の種類の行の属性 `key` (見た目の `shape` と 1 点の件数の `unit`) を、その属性を持てる図の種類 `kinds` の外の図の行に書いた (#3560、#3635、#3637) */
+  headOnlyAttr: (key: string, kinds: readonly string[]) => string;
   /** 試す図だけの行を、別の種類の図に書いた (#3349) */
   tryOnly: (word: string) => string;
   /** 配管の図だけの行を、別の種類の図に書いた (#3389) */
   pipeOnly: (word: string) => string;
   /** 手順の図だけの行 (`choice`) を、別の種類の図に書いた (#3561) */
   flowOnly: (word: string) => string;
+  /** 考えを広げる地図だけの行 (`idea`) を、別の種類の図に書いた (#3619) */
+  mindOnly: (word: string) => string;
+  /** 2つの軸で置く図だけの行 (`axis`) を、別の種類の図に書いた (#3622) */
+  matrixOnly: (word: string) => string;
+  /** 表どうしの関係の図だけの行 (`table` と `field`) を、別の種類の図に書いた (#3618) */
+  erOnly: (word: string) => string;
+  /** 持ち主ごとのカードの図 (#3846) だけの行の頭の語を、ほかの種類の図に書いた */
+  cardsOnly: (word: string) => string;
   /** 配管の図の呼び出しの行だけの印 (`call`、`value`、`fold`) を、別の種類の図の線に書いた (#3389) */
   pipeOnlyAttr: (key: string) => string;
   /** 軽い入口で、まだ読んでいないブロック `block` の行か原本を読んだ。`loadFor` を待てば読める (#3349) */
@@ -124,11 +137,17 @@ const ja = (): Messages => {
     treeOnly: (word) => `${word} の行は tree (木の図) でだけ書ける`,
     lineupOnly: (word) => `${word} の行は lineup (列の図) でだけ書ける`,
     lineupOrTryOnly: (word) => `${word} の行は lineup (列の図) と try (試す図) でだけ書ける`,
-    itemOnly: "item の行は lineup (列の図) と try (試す図) と chart (量の図) でだけ書ける",
-    chartOnlyAttr: (key) => `最初の行の ${key} は chart (量の図) にだけ書ける`,
+    flowOrLineupOnly: (word) => `${word} の行は flow (手順の図) と lineup (列の図) でだけ書ける`,
+    badScenes: `1 行目の scenes は ${list(SCENE_SHOWS)} のどれか。stack は場面を縦に並べ、pick は場面の名前の釦で選んだ場面を追う`,
+    itemOnly: "item の行は lineup (列の図) と try (試す図) と chart (量の図) と venn (集合の重なりの図) と cards (持ち主ごとのカードの図) でだけ書ける",
+    headOnlyAttr: (key, kinds) => `最初の行の ${key} は ${list(kinds)} の図にだけ書ける`,
     tryOnly: (word) => `${word} の行は try (試す図) でだけ書ける`,
     pipeOnly: (word) => `${word} の行は pipe (配管の図) でだけ書ける`,
     flowOnly: (word) => `${word} の行は flow (手順の図) でだけ書ける`,
+    mindOnly: (word) => `${word} の行は mind (考えを広げる地図) でだけ書ける`,
+    matrixOnly: (word) => `${word} の行は matrix (2つの軸で置く図) でだけ書ける`,
+    erOnly: (word) => `${word} の行は er (表どうしの関係の図) でだけ書ける`,
+    cardsOnly: (word) => `${word} の行は cards (持ち主ごとのカードの図) でだけ書ける`,
     pipeOnlyAttr: (key) => `${key} は pipe (配管の図) の呼び出しの行にだけ書ける`,
     blockNotLoaded: (block) => `${block} のブロックの読み方を読んでいない。読む前に loadFor を待つ`,
     userBlocks: userBlockUseMessages("ja"),
@@ -177,11 +196,17 @@ const en = (): Messages => {
     treeOnly: (word) => `${word} lines can be written only in tree diagrams`,
     lineupOnly: (word) => `${word} lines can be written only in lineup diagrams`,
     lineupOrTryOnly: (word) => `${word} lines can be written only in lineup and try diagrams`,
-    itemOnly: "item lines can be written only in lineup, try and chart diagrams",
-    chartOnlyAttr: (key) => `${key} on the first line can be written only in charts`,
+    flowOrLineupOnly: (word) => `${word} lines can be written only in flow and lineup diagrams`,
+    badScenes: `scenes on the first line is one of ${list(SCENE_SHOWS)}. stack lines the scenes up, and pick follows the scene chosen with its name button`,
+    itemOnly: "item lines can be written only in lineup, try, chart, venn and cards diagrams",
+    headOnlyAttr: (key, kinds) => `${key} on the first line can be written only in ${list(kinds)} diagrams`,
     tryOnly: (word) => `${word} lines can be written only in try diagrams`,
     pipeOnly: (word) => `${word} lines can be written only in pipe diagrams`,
     flowOnly: (word) => `${word} lines can be written only in flow diagrams`,
+    mindOnly: (word) => `${word} lines can be written only in mind maps`,
+    matrixOnly: (word) => `${word} lines can be written only in two-axis matrices`,
+    erOnly: (word) => `${word} lines can be written only in table relation diagrams (er)`,
+    cardsOnly: (word) => `${word} lines can be written only in owner card diagrams (cards)`,
     pipeOnlyAttr: (key) => `${key} can be written only on call lines of pipe diagrams`,
     blockNotLoaded: (block) => `The ${block} block is not loaded. Await loadFor before reading`,
     userBlocks: userBlockUseMessages("en"),

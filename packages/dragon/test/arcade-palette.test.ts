@@ -9,13 +9,27 @@ import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { atLoad } from "./at-load";
 import { changelogEntry } from "./changelog-support";
-import { runCli } from "./export-support";
+import { casesNamed, runCliInProcess } from "./export-support";
 import { draw, figureVars, type Palette } from "./render-support";
+// 全ての種類の見本を描くので、全ての種類を読む (#3763)
+import "./all-kinds";
 
 const ROOT = process.cwd();
 const EXAMPLES = join(ROOT, "packages/dragon/examples");
 const THEMES = ["light", "dark"] as const;
+
+// 子の Node で命令を起こすと、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。同じ process で命令を呼んでも、
+// 命令の module を初めて読む仕事と書き出しで上限を超えたので、file を読み込む段で書き出し、件は書き出した物を読む
+const ARCADE_EXPORTED = await atLoad("見本 oauth を arcade の色味で HTML に書き出す", async () => {
+  const out = join(mkdtempSync(join(tmpdir(), "dragon-arcade-")), "out");
+  const ran = await runCliInProcess(["export", join(EXAMPLES, "oauth.json"), "--out", out, "--format", "html", "--palette", "arcade"]);
+  // `--out` は書き出す dir で、図の file の名前の HTML を置く
+  const written = ran.code === 0 ? readdirSync(out).filter((file) => file.endsWith(".html")) : [];
+  const html = written.length === 1 ? readFileSync(join(out, written[0] ?? ""), "utf8").toLowerCase() : "";
+  return { ran, written, html };
+});
 
 /** 決めたことの値 (#3341 の step 2) */
 const BITSUMI: Record<string, string> = {
@@ -75,41 +89,48 @@ describe("arcade の値 (#3341)", () => {
   });
 });
 
-describe("arcade で描く (#3341)", () => {
-  it("arcade-renders-every-example", () => {
-    const palettes = draw("PALETTES");
-    const renderDiagram = draw("renderDiagram");
-    const files = readdirSync(EXAMPLES).filter((file) => file.endsWith(".json"));
-    expect(files.length, "packages/dragon/examples の見本の数").toBeGreaterThan(0);
-    const others = Object.values(palettes)
-      .filter((palette) => palette.id !== "arcade")
-      .flatMap((palette) => THEMES.map((theme) => ({ where: `${palette.id} の ${theme} の地`, value: (palette[theme].bg ?? "").toLowerCase() })));
-    expect(others.length, "arcade のほかの色味の地の数").toBe(8);
+/** arcade のほかの色味の、明暗ごとの地の色 */
+function otherGrounds(): { where: string; value: string }[] {
+  return Object.values(draw("PALETTES"))
+    .filter((palette) => palette.id !== "arcade")
+    .flatMap((palette) => THEMES.map((theme) => ({ where: `${palette.id} の ${theme} の地`, value: (palette[theme].bg ?? "").toLowerCase() })));
+}
 
-    for (const file of files) {
-      const diagram = JSON.parse(readFileSync(join(EXAMPLES, file), "utf8")) as unknown;
-      for (const theme of THEMES) {
-        const rendered = renderDiagram(diagram, { palette: "arcade", theme });
-        const svg = rendered.svg.toLowerCase();
-        expect(rendered.palette, `${file} を arcade の ${theme} で描いた色味`).toBe("arcade");
-        expect(svg, `${file} の ${theme} に arcade の地が入らない`).toContain(BITSUMI.bg);
-        expect(svg, `${file} の ${theme} に arcade の緑が入らない`).toContain(BITSUMI["c-green"]);
-        const leaked = others.filter((other) => svg.includes(other.value)).map((other) => other.where);
-        expect(leaked, `${file} の ${theme} にほかの色味の地が入る`).toEqual([]);
-      }
-    }
+describe("arcade で描く (#3341)", () => {
+  it("arcade-other-palette-grounds-counted", () => {
+    expect(otherGrounds().length, "arcade のほかの色味の地の数").toBe(8);
   });
 
-  it("cli-draws-with-arcade-palette", async () => {
-    const out = join(mkdtempSync(join(tmpdir(), "dragon-arcade-")), "out");
-    const ran = await runCli(["export", join(EXAMPLES, "oauth.json"), "--out", out, "--format", "html", "--palette", "arcade"]);
+  // 全ての見本を arcade で 1 件で描くと、混んだ機械で 1 件の上限 (10 秒) を超えた (#3733)。見本ごとの件に分ける
+  it("arcade-render-cases-follow-examples", ({ task }) => {
+    const files = readdirSync(EXAMPLES).filter((file) => file.endsWith(".json")).sort();
+    expect(files.length, "packages/dragon/examples の見本の数").toBeGreaterThan(0);
+    expect(casesNamed(task.file, "arcade-renders-every-example"), "見本ごとの件").toEqual(files.map((file) => `arcade で描く見本 (#3341) ${file}`));
+  });
+
+  it("cli-draws-with-arcade-palette", () => {
+    const { ran, written, html } = ARCADE_EXPORTED.get();
     expect(ran.code, `--palette arcade で書き出せない: ${ran.stderr}`).toBe(0);
-    // `--out` は書き出す dir で、図の file の名前の HTML を置く
-    const written = readdirSync(out).filter((file) => file.endsWith(".html"));
     expect(written, "--palette arcade で HTML を書き出さない").toHaveLength(1);
-    const html = readFileSync(join(out, written[0] ?? ""), "utf8").toLowerCase();
     expect(html, "書き出した HTML に arcade の地が入らない").toContain(BITSUMI.bg);
     expect(html, "書き出した HTML に arcade の緑が入らない").toContain(BITSUMI["c-green"]);
+  });
+});
+
+describe.for(readdirSync(EXAMPLES).filter((file) => file.endsWith(".json")).sort())("arcade で描く見本 (#3341) %s", (file) => {
+  it("arcade-renders-every-example", () => {
+    const renderDiagram = draw("renderDiagram");
+    const others = otherGrounds();
+    const diagram = JSON.parse(readFileSync(join(EXAMPLES, file), "utf8")) as unknown;
+    for (const theme of THEMES) {
+      const rendered = renderDiagram(diagram, { palette: "arcade", theme });
+      const svg = rendered.svg.toLowerCase();
+      expect(rendered.palette, `${file} を arcade の ${theme} で描いた色味`).toBe("arcade");
+      expect(svg, `${file} の ${theme} に arcade の地が入らない`).toContain(BITSUMI.bg);
+      expect(svg, `${file} の ${theme} に arcade の緑が入らない`).toContain(BITSUMI["c-green"]);
+      const leaked = others.filter((other) => svg.includes(other.value)).map((other) => other.where);
+      expect(leaked, `${file} の ${theme} にほかの色味の地が入る`).toEqual([]);
+    }
   });
 });
 

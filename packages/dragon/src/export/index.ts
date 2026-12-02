@@ -1,42 +1,52 @@
 /**
- * 同じ原本の JSON から、mp4、GIF、HTML、PNG を書き出す。
+ * 同じ原本の JSON から、mp4、GIF、HTML、PNG、SVG を書き出す。形を選ばない時は SVG を除く 4 つを書く (#3891)。
  *
  * 見せ方は頁と同じく枠の幅で選ぶ (`chooseView`)。幅は寄って見せる窓の幅にもなる。
- * 寄って見せる図で幅の指定が無い時は、記事の本文ほどの枠 (`DEFAULTS.followWidth`) で寄る。
+ * 配管の図は再生の部品と同じく寄って追わず、幅を渡しても止めた形で書き出す (#3852)。
+ * 寄って見せる図で幅の指定が無い時は、記事の本文ほどの枠 (`FOLLOW_WIDTH`) で寄る。
+ * 頁に要る物 (描いた図と色の値と描かれうる字) は、ブラウザの書き出す入口と同じ処理 (`page.ts`) で集める (#3667)。
  * PNG は最後の段の止め絵を、全体を止めた見せ方で撮る。
+ * HTML で描く図 (判定の表) は、頁の表でなく書き出す絵の形 (例を帯に置いた SVG、#3891) を撮る。
+ * 撮る頁で描いた大きさを測って撮り、動画は段ごとに種類の部品の `html.show` で段を図に書く (#3923)。
+ * その PNG は、段を選ばない時は段を書かずに全ての段を見せ、`step` を選んだ時はその段を書いた形を撮る。
+ * SVG は最後の段の止め絵 (`figure: true`) を、判定の表は書き出す絵の形を書き、描いた字の書体を `data:` で埋める (#3891)。
  * 字は図で描く字だけに削り、撮る頁と HTML の両方に同じ物を埋める。
  */
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { FIGURE_TEXT } from "../figure-text";
-import { paletteVars, resolvePalette, type Theme } from "../look/values";
-import { FORMAT_VERSION, fromModel } from "../model";
-import { pipeTexts } from "../pipe-player";
-import { BUTTON_TEXT, stepNo, ZOOM_TEXT } from "../player";
+import type { Theme } from "../look/values";
 import type { Overlap } from "../render/ink";
-import { drawSvg, type Rendered, renderDiagram } from "../render/svg";
+import type { LineStyle } from "../render/pen-store";
+import { renderDiagram } from "../render/svg";
 import type { ViewMode } from "../schema";
-import { tryTexts } from "../try-player";
-import { readDiagram } from "../version";
+import type { UserBlocks } from "../user-blocks";
 import { chooseView } from "../view";
-import { DEFAULT_LANG, type NotationLang, textLang } from "../words";
-import { film, launch, sizeOf, stage, still } from "./capture";
+import type { NotationLang } from "../words";
+import { partsOf } from "../kinds/registry";
+import { film, type HtmlFigure, launch, sizeOf, stage, still } from "./capture";
+import { planFilm } from "./film";
 import { charsOf, fontFaces } from "./fonts";
 import { pageHtml } from "./html";
+import { planPage, svgTexts } from "./page";
 
-export type ExportFormat = "mp4" | "gif" | "html" | "png";
+/** 書き出した頁と見本帳に収める配管の図の並べ方を組む部品 (#3748)。見本帳の build が読む */
+export { pipeLayouts, type PipeLayoutsOptions } from "./layouts";
+
+export type ExportFormat = "mp4" | "gif" | "html" | "png" | "svg";
 
 export interface ExportOptions {
   /** 書き出す先の dir。無ければ作り、書き出しに失敗した時は作った dir を残さない (#3013) */
   outDir: string;
   /** file の名前 (拡張子を除く)。既定は `diagram` */
   name?: string;
-  /** 書き出す形。既定は 4 つ全て */
+  /** 書き出す形。既定は SVG を除く 4 つ (`DEFAULT_FORMATS`) */
   formats?: ExportFormat[];
   /** 枠の幅 (CSS の px)。見せ方を選び、寄って見せる窓の幅になる */
   width?: number;
   palette?: string;
   theme?: Theme;
+  /** 線の描き方 (#3643)。`pen` は手描きのペンの線で描き、HTML の頁も同じ描き方で描き直す。書かなければ定規の線 */
+  line?: LineStyle;
   /** mp4 の 1 秒のコマの数 */
   fps?: number;
   /** GIF の 1 秒のコマの数 */
@@ -48,6 +58,11 @@ export interface ExportOptions {
   lang?: NotationLang;
   /** PNG に撮る段 (1 から数える)。書かなければ最後の段 (#3484)。崩れを知らされた段を撮って見るために使う */
   step?: number;
+  /**
+   * 原本の頭に書かずに渡す、使う人が足すブロックの定義 (`dragon export --blocks`、#3606)。`readBlocks` が読んだ物。
+   * 頁に埋める原本の定義の欄 (`define`) にも入れ、頁が原本を読み直して同じ図を描けるようにする。原本の頭の定義と同じ名前の定義は原本の物を使う
+   */
+  blocks?: UserBlocks;
 }
 
 /** 図に無い段を `step` に選んだ時の断り (#3484)。撮る前に断り、命令は使い方の誤りとして終える */
@@ -74,112 +89,70 @@ export interface ExportResult {
 }
 
 /** 書き出せる形。命令が `--format` の値を確かめる時にも使う */
-export const FORMATS: readonly ExportFormat[] = ["mp4", "gif", "html", "png"];
-const DEFAULTS = { fps: 30, gifFps: 10, followWidth: 728 };
+export const FORMATS: readonly ExportFormat[] = ["mp4", "gif", "html", "png", "svg"];
 
-const unescape = (s: string): string => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+/** 形を選ばない時に書く形。SVG は選んだ時だけ書く (#3891) */
+export const DEFAULT_FORMATS: readonly ExportFormat[] = ["mp4", "gif", "html", "png"];
 
-/** SVG の中で描かれる字 (`<text>` の中身) */
-const svgTexts = (svg: string): string[] => [...svg.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].map((m) => unescape((m[1] ?? "").replace(/<[^>]+>/g, "")));
-
-/**
- * 頁と書き出しで描かれうる字。寄って見せる時の全体図の題 (`followSvg` の中) と、釦と段の番号の字も含む。
- * 試す図は、頁の入力の帯の欄の名前と釦の字と、押せない訳と読み手が足す段の題と本文の字も含む (#3337)。
- * 配管の図は、図の下の段の矢印と呼び出しの結果の字と、拡大と縮小の釦と拡大の度合いの札の字も含む (#3418、#3450)
- */
-function drawnTexts(rendered: Rendered, followSvg: string | undefined, lang: NotationLang): string[] {
-  const { diagram } = rendered;
-  const svgs = followSvg === undefined ? [rendered.svg] : [rendered.svg, followSvg];
-  const count = diagram.steps.length;
-  return [
-    ...svgs.flatMap(svgTexts),
-    ...diagram.steps.flatMap((step, s) => [step.title, step.body, stepNo(s, count)]),
-    ...Object.values(BUTTON_TEXT),
-    // 再生の釦は名前も字で出す (#3398)
-    FIGURE_TEXT[lang].play,
-    FIGURE_TEXT[lang].pause,
-    ...(diagram.kind === "try" ? tryTexts(diagram, lang) : []),
-    ...(diagram.kind === "pipe" ? [...pipeTexts(diagram, lang), ...Object.values(ZOOM_TEXT)] : []),
-  ];
-}
-
-/**
- * 配管の図の畳んだ箱を全て開いた図で描かれる字 (#3398)。頁で読み手が箱を押すと、内側の段の題と本文と関係者の名前を描く。
- * 箱の内側にも箱が在るので、新しい箱が出なくなるまで開いて描く
- */
-function openedTexts(input: unknown, rendered: Rendered, options: ExportOptions, lang: NotationLang): string[] {
-  if (!rendered.source) return [];
-  const texts: string[] = [];
-  let open: number[] = [];
-  for (let folds = (rendered.layout as { folds?: { call: number }[] }).folds ?? []; folds.length > 0; ) {
-    open = [...open, ...folds.map((f) => f.call)];
-    const opened = renderDiagram(input, { ...(options.palette ? { palette: options.palette } : {}), lang, open });
-    texts.push(...drawnTexts(opened, undefined, lang));
-    folds = ((opened.layout as { folds?: { call: number }[] }).folds ?? []).filter((f) => !open.includes(f.call));
-  }
-  return texts;
-}
-
-/**
- * 言葉を渡されない時に図の中の字を描く言葉 (#3516)。書き出しは置く頁を持たないので、頁の言葉の代わりに図の題と段の本文 (`say`) から決める。
- * 原本を読めない時は断りの文の言葉を返し、描く処理がその言葉で描けない訳を出す
- */
-function drawnLang(input: unknown, said: NotationLang): NotationLang {
-  const read = readDiagram(input, { lang: said });
-  return read.ok ? textLang(read.diagram) : said;
-}
+/** 頁に図を置いて動かす script。build で `player-global.ts` を 1 file に束ねた物で、この入口と同じ dir に置く */
+const PLAYER = new URL("./player.global.js", import.meta.url);
 
 export async function exportDiagram(input: unknown, options: ExportOptions): Promise<ExportResult> {
-  const formats = options.formats ?? FORMATS;
-  // 断りの文は渡した言葉か英語で出し、図の中の字は渡されなければ図の字の言葉で描く (#3516)
-  const said = options.lang ?? DEFAULT_LANG;
-  const lang = options.lang ?? drawnLang(input, said);
-  const rendered = renderDiagram(input, {
-    ...(options.palette ? { palette: options.palette } : {}),
-    ...(options.theme ? { theme: options.theme } : {}),
-    lang,
-  });
-  const { diagram, layout, timeline, theme } = rendered;
+  const formats = options.formats ?? DEFAULT_FORMATS;
+  const plan = planPage(input, options);
+  const { rendered, said, vars, width, followSvg, picture } = plan;
+  const { timeline } = rendered;
   const steps = timeline.stills.length;
   if (options.step !== undefined && !(Number.isInteger(options.step) && options.step >= 1 && options.step <= steps)) throw new NoSuchStep(options.step, steps);
-  const palette = resolvePalette(rendered.palette);
-  const vars = paletteVars(palette, theme);
-  const width = options.width ?? (rendered.view === "follow" ? DEFAULTS.followWidth : layout.width);
   const view = chooseView(rendered, width).mode;
-  // 寄って見せる図は動画と字の file の両方に使うので 1 度だけ描き、2 つの全体図の札の言葉を揃える
-  const followSvg = rendered.view === "fixed" ? undefined : drawSvg(diagram, layout, timeline, palette, theme, { width, lang });
-  const videoSvg = view === "follow" && followSvg ? followSvg : rendered.svg;
-  const fontCss = await fontFaces(charsOf([...drawnTexts(rendered, followSvg, lang), ...openedTexts(input, rendered, options, lang)]));
+  // 判定の表は書き出す絵の形を撮る。寄って見せる図の動画は枠の幅で描いた全体図を撮る
+  const stillSvg = picture ?? rendered.svg;
+  const videoSvg = picture ?? (view === "follow" && followSvg ? followSvg : rendered.svg);
+  const fontCss = await fontFaces(charsOf(plan.texts));
+  const show = partsOf(rendered.layout.kind)?.html?.show;
+  const figure: HtmlFigure | undefined = show ? { show, starts: timeline.steps.map((span) => span.start) } : undefined;
 
   // 撮る物を全て撮り終えてから書く。撮る所で失敗した時に、書き出し先の dir と途中の file を残さないため (#3013)
   const outputs: [ExportFormat, string | Buffer][] = [];
 
-  // 頁は埋めた原本を読み直して描くので、今の版の原本 (版2) に戻して埋める (#3346)。
-  // 配管の図は内側の段をまとめる前の形を埋め、頁が箱を押された時に内側の段を開けるようにする (#3398)
-  if (formats.includes("html")) outputs.push(["html", pageHtml(fromModel(rendered.source ?? diagram, FORMAT_VERSION), { palette: palette.id, theme, vars, lang }, fontCss)]);
+  if (formats.includes("html")) outputs.push(["html", pageHtml(plan, fontCss, readFileSync(PLAYER, "utf8"))]);
+  if (formats.includes("svg")) {
+    // 判定の表は書き出す絵の形、ほかの図は最後の段の止め絵。どちらも描いた字だけの書体を頭に埋める
+    const svg =
+      picture ??
+      renderDiagram(input, {
+        figure: true,
+        palette: rendered.palette,
+        theme: rendered.theme,
+        lang: plan.lang,
+        ...(plan.line === "pen" ? { line: plan.line } : {}),
+        ...(options.blocks ? { blocks: options.blocks } : {}),
+      }).svg;
+    const faces = await fontFaces(charsOf(svgTexts(svg)));
+    outputs.push(["svg", svg.replace(/^<svg\b[^>]*>/u, (open) => `${open}<style>${faces}</style>`)]);
+  }
 
   let frames = 0;
+  // 動画のコマの大きさ。HTML で描く図は撮る頁で測った大きさ、ほかは図の SVG の大きさ
+  let size = sizeOf(videoSvg);
   const mp4 = formats.includes("mp4");
   const gif = formats.includes("gif");
   if (mp4 || gif || formats.includes("png")) {
     const browser = await launch(said);
     try {
       if (formats.includes("png")) {
-        const fixed = await stage(browser, rendered.svg, fontCss, "", said);
-        outputs.push(["png", await still(fixed, timeline.stills[(options.step ?? steps) - 1] ?? 0)]);
+        const fixed = await stage(browser, stillSvg, fontCss, "", said, figure);
+        if (figure) size = { width: fixed.width, height: fixed.height };
+        const step = (options.step ?? steps) - 1;
+        outputs.push(["png", await still(fixed, timeline.stills[step] ?? 0, options.step === undefined ? undefined : step)]);
       }
       if (mp4 || gif) {
-        const fps = mp4 ? (options.fps ?? DEFAULTS.fps) : (options.gifFps ?? DEFAULTS.gifFps);
-        const gifEvery = gif ? Math.max(1, Math.round(fps / (options.gifFps ?? DEFAULTS.gifFps))) : 0;
-        const shot = await film(await stage(browser, videoSvg, fontCss, `${vars};background:var(--bg)`, said), {
-          total: timeline.total,
-          fps,
-          mp4,
-          gifEvery,
-          // GIF の色の表は、最初の絵と段ごとの止め絵から作る
-          samples: [0, ...timeline.stills],
-        });
+        // コマの数と間引きは書き出す入口と同じ計画で決める (#3644)。GIF の色の表は、最初の絵と段ごとの止め絵から作る
+        const filmPlan = planFilm(timeline, { mp4, gif, fps: options.fps, gifFps: options.gifFps });
+        const filmed = await stage(browser, videoSvg, fontCss, `${vars};background:var(--bg)`, said, figure);
+        const shot = await film(filmed, filmPlan);
         frames = shot.frames;
+        size = { width: filmed.width, height: filmed.height };
         if (shot.mp4) outputs.push(["mp4", shot.mp4]);
         if (shot.gif) outputs.push(["gif", shot.gif]);
       }
@@ -188,7 +161,7 @@ export async function exportDiagram(input: unknown, options: ExportOptions): Pro
     }
   }
   const files = writeOutputs(options.outDir, options.name ?? "diagram", outputs);
-  return { files, view, frames, ...sizeOf(videoSvg), overlaps: rendered.overlaps };
+  return { files, view, frames, ...size, overlaps: rendered.overlaps };
 }
 
 /**

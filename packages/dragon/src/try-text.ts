@@ -79,9 +79,25 @@ export interface TryText {
   tryGatheredBody: (count: number, froms: readonly string[], block: number) => string;
   /** 釦が 2 つ以上の待ち行列 `froms` のそれぞれの上から `count` 件ずつを記録の列 `log` の記録 `record` に入れた時の段の本文 (#3453) */
   tryGatheredRecordBody: (count: number, froms: readonly string[], log: string, record: number) => string;
+  /** 釦が待ち行列ごとの件数 `takes` を、それぞれの待ち行列の上からブロック `block` に入れた時の段の本文 (#4052) */
+  tryGatheredEachBody: (takes: readonly TakenFrom[], block: number) => string;
+  /** 釦が待ち行列ごとの件数 `takes` を、それぞれの待ち行列の上から記録の列 `log` の記録 `record` に入れた時の段の本文 (#4052) */
+  tryGatheredEachRecordBody: (takes: readonly TakenFrom[], log: string, record: number) => string;
   tryEdited: (item: string, field: string) => string;
   tryEditedBody: (field: string, from: string, to: string) => string;
 }
+
+/** 釦が待ち行列 `from` の上から取り出した件数 `count` (#4052) */
+export interface TakenFrom {
+  from: string;
+  count: number;
+}
+
+/** 英語の文で、待ち行列ごとに取り出した件数を `the top 2 items of <待ち行列>` の形で並べ、頭を大文字にする (#4052) */
+const enTakes = (takes: readonly TakenFrom[]): string => {
+  const listed = enList(takes.map((t) => `the top ${t.count === 1 ? "item" : `${t.count} items`} of ${t.from}`));
+  return `${listed.charAt(0).toUpperCase()}${listed.slice(1)}`;
+};
 
 /** 英語の文で、名札を `,` と and でつなぐ */
 const enList = (names: readonly string[]): string =>
@@ -140,6 +156,9 @@ export const TRY_TEXT: Record<NotationLang, TryText> = {
     tryGatheredBody: (count, froms, block) => `${froms.join("と")}の上から${count}件ずつがブロック${block}に入った。`,
     tryGatheredRecordBody: (count, froms, log, record) =>
       `${froms.join("と")}の上から${count}件ずつが${log}の記録${record}に入った。`,
+    tryGatheredEachBody: (takes, block) => `${takes.map((t) => `${t.from}の上から${t.count}件`).join("と")}がブロック${block}に入った。`,
+    tryGatheredEachRecordBody: (takes, log, record) =>
+      `${takes.map((t) => `${t.from}の上から${t.count}件`).join("と")}が${log}の記録${record}に入った。`,
     tryEdited: (item, field) => `${item}の${field}を書き換えた`,
     tryEditedBody: (field, from, to) =>
       `${field}を${from}から${to}にした。ブロックのhashを出し直す。`,
@@ -197,6 +216,8 @@ export const TRY_TEXT: Record<NotationLang, TryText> = {
       `The top ${count === 1 ? "item" : `${count} items`} of each of ${enList(froms)} went into block ${block}.`,
     tryGatheredRecordBody: (count, froms, log, record) =>
       `The top ${count === 1 ? "item" : `${count} items`} of each of ${enList(froms)} went into record ${record} of ${log}.`,
+    tryGatheredEachBody: (takes, block) => `${enTakes(takes)} went into block ${block}.`,
+    tryGatheredEachRecordBody: (takes, log, record) => `${enTakes(takes)} went into record ${record} of ${log}.`,
     tryEdited: (item, field) => `Changed ${field} of ${item}`,
     tryEditedBody: (field, from, to) =>
       `Set ${field} from ${from} to ${to}. The block hash is computed again.`,

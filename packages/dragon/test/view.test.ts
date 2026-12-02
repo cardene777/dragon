@@ -1,24 +1,27 @@
 /**
  * 見せ方を字の大きさで選ぶ (#2985)。
  *
- * 置き場所を決めた後に全体を枠の幅へ収めて、字が 10.5px 以上なら全体を止めて中だけ動かす (`fixed`)。
+ * 置き場所を決めた後に全体を枠の幅へ収めて、一番小さい字が 10.5px 以上なら全体を止めて中だけ動かす (`fixed`)。
  * 下回るなら寄って動かし、全体図で今どこかを示す (`follow`)。書き手が原本の `view` で決めた時はそれに従う。
  */
 import { describe, expect, it } from "vitest";
 import { api, exampleJson, type Json, patched } from "./diagram-support";
 import { draw, type Rendered } from "./render-support";
+import "../src/kind-use/architecture";
+import "../src/kind-use/sequence";
 
-const READABLE = 10.5;
+/** 箱の名前の字の元の大きさ (px)。全体を止めて見せる枠では縮めないので、この大きさのまま描く */
+const NATURAL_PX = 13;
 
-/** 全体を収めた時の字が 10.5px 以上になる、一番狭い枠の幅 (整数)。 */
+/** 全体を止めて見せる、一番狭い枠の幅 (整数)。`chooseView` が返す見せ方だけで探す */
 function narrowestReadable(rendered: Rendered): number {
   const choose = draw("chooseView");
   let low = 1;
   let high = 20_000;
-  expect(choose(rendered, high).textPx, "広い枠でも字が読める大きさにならない").toBeGreaterThanOrEqual(READABLE);
+  expect(choose(rendered, high).mode, "広い枠でも全体を止めて見せない").toBe("fixed");
   while (low < high) {
     const mid = Math.floor((low + high) / 2);
-    if (choose(rendered, mid).textPx >= READABLE) high = mid;
+    if (choose(rendered, mid).mode === "fixed") high = mid;
     else low = mid + 1;
   }
   return low;
@@ -33,7 +36,9 @@ describe("字の大きさで選ぶ", () => {
       const rendered = renderOf(exampleJson(file));
       const width = narrowestReadable(rendered);
       const at = choose(rendered, width);
-      expect(at.textPx, `${file} の ${width} の枠の字`).toBeGreaterThanOrEqual(READABLE);
+      // 字の表の一番小さい字は 10.5px なので、図を少しでも縮めると 10.5px を割る。全体を止めるのは図の幅以上の枠だけ (#4141)
+      expect(width, `${file} の全体を止める一番狭い枠`).toBe(Math.ceil(rendered.layout.width));
+      expect(at.textPx, `${file} の ${width} の枠で箱の名前の字を縮めた`).toBeCloseTo(NATURAL_PX, 6);
       expect(at.mode, `${file} の ${width} の枠`).toBe("fixed");
       expect(choose(rendered, width * 3).mode, `${file} の広い枠`).toBe("fixed");
     }
@@ -45,7 +50,8 @@ describe("字の大きさで選ぶ", () => {
       const rendered = renderOf(exampleJson(file));
       const width = narrowestReadable(rendered);
       const at = choose(rendered, width - 1);
-      expect(at.textPx, `${file} の ${width - 1} の枠の字`).toBeLessThan(READABLE);
+      expect(width - 1, `${file} の寄って追う枠が図の幅以上`).toBeLessThan(rendered.layout.width);
+      expect(at.textPx, `${file} の ${width - 1} の枠で箱の名前の字を縮めない`).toBeLessThan(NATURAL_PX);
       expect(at.mode, `${file} の ${width - 1} の枠`).toBe("follow");
       expect(choose(rendered, 200).mode, `${file} の狭い枠`).toBe("follow");
     }
@@ -80,5 +86,19 @@ describe("字の大きさで選ぶ", () => {
       expect((parsed.diagram as { view?: string }).view, line).toBe(view);
       expect(api("printNotation")(parsed.diagram), line).toContain(line);
     }
+  });
+
+  it("view-mode-pipe-always-fixed", () => {
+    // 配管の図は寄って追う形にしない (#3852)。再生の部品と書き出しはこの決まりを読み、書き手が原本で寄ると決めても止める
+    const choose = draw("chooseView");
+    const placed = (kind: string, view?: "fixed" | "follow"): Rendered =>
+      ({ layout: { kind, width: 2000, height: 700 }, ...(view === undefined ? {} : { view }) }) as unknown as Rendered;
+    for (const width of [1, 390, 760, 20_000]) {
+      expect(choose(placed("pipe"), width).mode, `配管の図の枠の幅 ${width} の見せ方`).toBe("fixed");
+      expect(choose(placed("pipe", "follow"), width).mode, `寄ると決めた配管の図の枠の幅 ${width} の見せ方`).toBe("fixed");
+    }
+    // 同じ大きさのほかの種類の図は、今どおり字の大きさで選ぶ
+    expect(choose(placed("architecture"), 390).mode, "同じ大きさの構成図の枠の幅 390 の見せ方").toBe("follow");
+    expect(choose(placed("architecture"), 20_000).mode, "同じ大きさの構成図の枠の幅 20000 の見せ方").toBe("fixed");
   });
 });

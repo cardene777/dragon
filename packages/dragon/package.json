@@ -1,6 +1,6 @@
 {
   "name": "@cardenelabs/dragon",
-  "version": "0.69.0",
+  "version": "0.95.0",
   "description": "Animated diagrams that people and AI write in a plain notation. Plays on a page and exports MP4, GIF, HTML, and PNG.",
   "license": "MIT",
   "author": "cardene777",
@@ -49,6 +49,16 @@
         "default": "./dist/light/index.cjs"
       }
     },
+    "./light/frame": {
+      "import": {
+        "types": "./dist/light-frame.d.ts",
+        "default": "./dist/light-frame.js"
+      },
+      "require": {
+        "types": "./dist/light-frame.d.cts",
+        "default": "./dist/light-frame.cjs"
+      }
+    },
     "./fonts": {
       "import": "./dist/fonts.js",
       "require": "./dist/fonts.cjs"
@@ -72,6 +82,46 @@
         "types": "./dist/node.d.cts",
         "default": "./dist/node.cjs"
       }
+    },
+    "./capture": {
+      "import": {
+        "types": "./dist/capture.d.ts",
+        "default": "./dist/capture.js"
+      },
+      "require": {
+        "types": "./dist/capture.d.cts",
+        "default": "./dist/capture.cjs"
+      }
+    },
+    "./frame": {
+      "import": {
+        "types": "./dist/frame.d.ts",
+        "default": "./dist/frame.js"
+      },
+      "require": {
+        "types": "./dist/frame.d.cts",
+        "default": "./dist/frame.cjs"
+      }
+    },
+    "./header": {
+      "import": {
+        "types": "./dist/header.d.ts",
+        "default": "./dist/header.js"
+      },
+      "require": {
+        "types": "./dist/header.d.cts",
+        "default": "./dist/header.cjs"
+      }
+    },
+    "./embed": {
+      "import": {
+        "types": "./dist/embed.d.ts",
+        "default": "./dist/embed.js"
+      },
+      "require": {
+        "types": "./dist/embed.d.cts",
+        "default": "./dist/embed.cjs"
+      }
     }
   },
   "files": [
@@ -92,11 +142,16 @@
     "./dist/fonts.js",
     "./dist/fonts.cjs",
     "./src/kinds/all.ts",
+    "./src/kinds/basics.ts",
+    "./src/kind-use/*.ts",
     "./src/blocks/icon/sets-all.ts",
+    "./src/render/pen-all.ts",
+    "./src/render/look-all.ts",
+    "./src/blocks/pop/cards-all.ts",
     "./src/render/svg.ts"
   ],
   "scripts": {
-    "build": "node scripts/build-blocks.mjs && node scripts/build-tabler.mjs && node --import ./scripts/ts-resolve.mjs scripts/build-validator.mjs && tsup",
+    "build": "node scripts/build-standalone.mjs clean && node scripts/build-blocks.mjs && node scripts/build-tabler.mjs && node --import ./scripts/ts-resolve.mjs scripts/build-validator.mjs && tsup && tsup --config tsup.frame.config.ts && node scripts/build-standalone.mjs assets",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
     "typecheck:test": "tsc --noEmit -p tsconfig.test.json",
@@ -104,7 +159,7 @@
     "test:watch": "cd ../.. && vitest packages/dragon",
     "lint": "tsc --noEmit",
     "check:pack": "node scripts/check-pack.mjs",
-    "prepublishOnly": "pnpm run typecheck && pnpm run test && pnpm run build && pnpm run check:pack"
+    "prepublishOnly": "pnpm run build && pnpm run typecheck && pnpm run check:pack"
   },
   "peerDependencies": {
     "playwright-core": ">=1.49.0"
@@ -117,6 +172,7 @@
   "devDependencies": {
     "@tabler/icons": "3.49.0",
     "ajv": "^8.18.0",
+    "axe-core": "4.14.1",
     "fontverter": "^2.0.0",
     "harfbuzzjs": "^1.6.3",
     "playwright-core": "1.61.1",

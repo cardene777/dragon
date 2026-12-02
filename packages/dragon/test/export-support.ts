@@ -7,43 +7,26 @@
  * 書き出した mp4 のコマは、画面なしの Chromium の中で読み戻す (WebCodecs と `mediabunny`)。
  * HTML に埋めた字の file が持つ字は、woff2 を sfnt に戻して HarfBuzz で数える。
  */
-import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { promisify } from "node:util";
 import { Blob as HbBlob, Face } from "harfbuzzjs";
 import type { Browser, Page } from "playwright-core";
-import { expect, type RunnerTask, type RunnerTestFile } from "vitest";
+import { expect, vi } from "vitest";
+import { type Exported, type ExportOptions, type Format, type Ran, type RunPlace, runCli as spawnCli, withoutPlaywright } from "../../../test-support/prepare-tools";
 import { fileChromium } from "./page-needs";
+import { lendFileChromium } from "./shared-chromium";
+
+export { type Exported, type ExportOptions, type Format, type Ran, type RunPlace, withoutPlaywright };
+// 件の木を読む手助けは dist を読まない助けの file に置く。読む検査が dist を書く検査と数えられないため (#3763)
+export { casesNamed } from "./case-support";
+
+// 書き出しが起こす Chromium を、この file の検査の間は file で 1 つの Chromium に差し替える (#3599)
+await lendFileChromium();
 
 const require_ = createRequire(import.meta.url);
 const fontverter = require_("fontverter") as { convert(buffer: Uint8Array, to: "sfnt"): Promise<Uint8Array> };
-
-export type Format = "mp4" | "gif" | "html" | "png";
-
-export interface ExportOptions {
-  outDir: string;
-  name?: string;
-  formats?: Format[];
-  width?: number;
-  palette?: string;
-  theme?: "light" | "dark";
-  fps?: number;
-  gifFps?: number;
-  /** 図の中の字 (全体図の札、読み上げの名前、断りの文) の言葉 (#3001) */
-  lang?: "ja" | "en";
-}
-
-/** 書き出した file と、動画のコマの大きさ (CSS の px) */
-export interface Exported {
-  files: Partial<Record<Format, string>>;
-  view: "fixed" | "follow";
-  frames: number;
-  width: number;
-  height: number;
-}
 
 type ExportDiagram = (diagram: unknown, options: ExportOptions) => Promise<Exported>;
 
@@ -58,55 +41,52 @@ export async function exporter(): Promise<ExportDiagram> {
 // 命令の置き場は repo の根 (vitest を回す場所) から引く
 const CLI = join(process.cwd(), "packages/dragon/dist/cli.js");
 
-export interface Ran {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-/** 命令を走らせる場。`env` は今の環境変数に足し、`nodeArgs` は node に命令より先に渡す (#3003) */
-export interface RunPlace {
-  env?: Record<string, string>;
-  nodeArgs?: string[];
-}
-
-/** `playwright-core` が入っていない場。撮る道具が無い時の断りを確かめる (#3003、#3013) */
-export const withoutPlaywright = (): RunPlace => ({
-  nodeArgs: ["--import", pathToFileURL(join(process.cwd(), "packages/dragon/test/fixtures/hide-playwright-core.mjs")).href],
-});
-
 /** 書き出しの命令を起こした回数。件が命令を何回起こしたかを確かめる (#3424) */
 let cliRuns = 0;
 export const cliRunCount = (): number => cliRuns;
 
-/** 書き出しの命令を node で走らせる。落ちても投げずに終わり方を返す */
+/** 書き出しの命令を子の Node の process で走らせる。落ちても投げずに終わり方を返す。起こし方は準備の段と同じ (`test-support/prepare-tools.ts`) */
 export async function runCli(args: string[], place: RunPlace = {}): Promise<Ran> {
   cliRuns++;
-  try {
-    const { stdout, stderr } = await promisify(execFile)(process.execPath, [...(place.nodeArgs ?? []), CLI, ...args], {
-      encoding: "utf8",
-      env: { ...process.env, ...place.env },
-    });
-    return { code: 0, stdout, stderr };
-  } catch (error) {
-    const failed = error as { code?: unknown; stdout?: string; stderr?: string };
-    return { code: typeof failed.code === "number" ? failed.code : 1, stdout: failed.stdout ?? "", stderr: failed.stderr ?? "" };
-  }
+  return spawnCli(args, place);
 }
 
 /**
- * 集めた件の木で、名前が `name` の件が入る describe の名前 (#3421、#3424)。
- * `describe.for` の `$name` は字の列を引用符で囲んだ名前にするので、囲みを外して返す
+ * 組み上がった書き出しの命令 (`dist/cli.js`) を、この process の中で渡した引数で 1 度走らせる。落ちても投げずに終わり方を返す (#3599)。
+ * 子の Node のプロセスで起こすと、起こすだけで混んだ機械で 1 秒を超え、書き出しも file で 1 つの Chromium を借りられない。
+ * 命令は読み込むと走り、終わると `process.exit` を呼ぶので、読み込み直す前に引数を差し替え、`process.exit` で終わり方を受け取る。
+ * 標準出力と標準エラーは、子のプロセスで起こした時と同じく `console` の 1 回を 1 行にして改行で終える。
+ * 環境変数と node の引数を変える場 (`RunPlace`) は子のプロセスにしか作れないので、それが要る件は `runCli` で起こす
  */
-export function casesNamed(file: RunnerTestFile, name: string): string[] {
-  const found: string[] = [];
-  const walk = (seen: RunnerTask): void => {
-    if (seen.type === "test" && seen.name === name) found.push((seen.suite?.name ?? "").replace(/^'(.*)'$/, "$1"));
-    if (seen.type === "suite") seen.tasks.forEach(walk);
-  };
-  file.tasks.forEach(walk);
-  return found;
+export async function runCliInProcess(args: string[]): Promise<Ran> {
+  cliRuns++;
+  vi.resetModules();
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  const argv = process.argv;
+  const log = vi.spyOn(console, "log").mockImplementation((...parts: unknown[]) => void stdout.push(parts.join(" ")));
+  const error = vi.spyOn(console, "error").mockImplementation((...parts: unknown[]) => void stderr.push(parts.join(" ")));
+  let exited: (code: number) => void = () => {};
+  const ended = new Promise<number>((done) => {
+    exited = done;
+  });
+  const exit = vi.spyOn(process, "exit").mockImplementation(((code?: number) => {
+    exited(code ?? 0);
+    return undefined as never;
+  }) as typeof process.exit);
+  process.argv = [argv[0] ?? process.execPath, "dragon", ...args];
+  const lines = (written: string[]): string => written.map((line) => `${line}\n`).join("");
+  try {
+    await import(/* @vite-ignore */ pathToFileURL(CLI).href);
+    return { code: await ended, stdout: lines(stdout), stderr: lines(stderr) };
+  } finally {
+    process.argv = argv;
+    log.mockRestore();
+    error.mockRestore();
+    exit.mockRestore();
+  }
 }
+
 
 /** file の頭の数バイトで形を見分ける */
 export function formatOf(bytes: Buffer): Format | "unknown" {
@@ -114,6 +94,7 @@ export function formatOf(bytes: Buffer): Format | "unknown" {
   if (bytes.subarray(0, 6).toString("latin1") === "GIF89a") return "gif";
   if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
   if (/^<!doctype html>/i.test(bytes.subarray(0, 32).toString("utf8"))) return "html";
+  if (/^<svg[\s>]/u.test(bytes.subarray(0, 8).toString("utf8"))) return "svg";
   return "unknown";
 }
 
@@ -242,7 +223,7 @@ export interface CaptionStep {
  */
 export async function captionSteps(html: string, width: number): Promise<CaptionStep[]> {
   return withPage(html, { width, height: 2000 }, async (page) => {
-    await page.locator('[data-dragon="player"] svg').waitFor({ state: "attached" });
+    await page.locator('[data-dragon="player"] svg[data-dragon="figure"]').waitFor({ state: "attached" });
     await page.evaluate(() => document.fonts.ready);
     const count = await page.locator('[data-dragon="steps"] > li').count();
     const seen: CaptionStep[] = [];
@@ -273,14 +254,12 @@ export interface CaptionLayout {
   no: Rect;
   title: Rect;
   body: Rect;
-  /** 段ごとの進み具合の帯 (#3398) */
-  segments: Rect;
 }
 
 /** 書き出した HTML を動きを嫌う設定で幅 `width` で開き、1 段目の段の本文の帯の並べ方を読む (#3057) */
 export async function captionLayout(html: string, width: number): Promise<CaptionLayout> {
   return withPage(html, { width, height: 2000 }, async (page) => {
-    await page.locator('[data-dragon="player"] svg').waitFor({ state: "attached" });
+    await page.locator('[data-dragon="player"] svg[data-dragon="figure"]').waitFor({ state: "attached" });
     await page.evaluate(() => document.fonts.ready);
     return page.evaluate(() => {
       const rect = (selector: string): Rect => {
@@ -295,11 +274,10 @@ export async function captionLayout(html: string, width: number): Promise<Captio
           left: (box?.left ?? Number.NaN) + Number.parseFloat(style?.paddingLeft ?? "0"),
           right: (box?.right ?? Number.NaN) - Number.parseFloat(style?.paddingRight ?? "0"),
         },
-        buttons: rect(".dg-btns"),
+        buttons: rect(".dg-play"),
         no: rect('[data-dragon="step-no"]'),
         title: rect('[data-dragon="step-title"]'),
         body: rect('[data-dragon="step-body"]'),
-        segments: rect(".dg-segs"),
       };
     });
   }, { reducedMotion: true });
@@ -314,7 +292,7 @@ export async function playerButtons(html: string, width: number, touch = false):
     html,
     { width, height: 2000 },
     async (page) => {
-      await page.locator('[data-dragon="player"] svg').waitFor({ state: "attached" });
+      await page.locator('[data-dragon="player"] svg[data-dragon="figure"]').waitFor({ state: "attached" });
       return page.evaluate(() =>
         [...document.querySelectorAll(".dg-btn")].map((button) => {
           const box = button.getBoundingClientRect();
@@ -363,16 +341,16 @@ export async function miniWorld(html: string, width: number): Promise<Rect> {
   });
 }
 
-/** 進み具合の帯の段の数と、今の段の番号 (0 から) */
-export interface Progress {
+/** 段の数と、今の段の番号 (0 から) */
+export interface StepState {
   count: number;
   now: number;
 }
 
-/** 畳んだ箱を押す前と後の進み具合の帯と、段の番号が見えるか (#3418) */
+/** 畳んだ箱を押す前と後の段の数と今の段と、段の番号が見えるか (#3418) */
 export interface Unfolded {
-  before: Progress;
-  after: Progress;
+  before: StepState;
+  after: StepState;
   numberShown: boolean;
 }
 
@@ -384,17 +362,19 @@ export async function unfoldedSteps(html: string, width: number, at: number): Pr
   return withPage(html, { width, height: 2000 }, async (page) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.reload();
-    await page.locator('[data-dragon="player"] svg').waitFor({ state: "attached" });
-    const progress = (): Promise<Progress> =>
+    await page.locator('[data-dragon="player"] svg[data-dragon="figure"]').waitFor({ state: "attached" });
+    const state = (): Promise<StepState> =>
       page.evaluate(() => {
-        const segs = [...document.querySelectorAll<HTMLElement>('[data-dragon="progress"] [data-dragon="segment"]')];
-        return { count: segs.length, now: segs.findIndex((s) => s.dataset.state === "now") };
+        const count = document.querySelectorAll('[data-dragon="steps"] > li').length;
+        const shown = document.querySelector('[data-dragon="step-no"]')?.textContent ?? "";
+        const now = Math.max(0, Number.parseInt(shown.split("/")[0] ?? "1", 10) - 1);
+        return { count, now };
       });
     const count = await page.locator('[data-dragon="steps"] > li').count();
-    for (let s = 0; s < count && (await progress()).now !== at; s++) await page.locator('[data-dragon="next"]').click();
-    const before = await progress();
+    for (let s = 0; s < count && (await state()).now !== at; s++) await page.locator('[data-dragon="next"]').click();
+    const before = await state();
     await page.locator("[data-pipe-fold]").first().dispatchEvent("click");
-    const after = await progress();
+    const after = await state();
     const numberShown = await page.evaluate(() => {
       const el = document.querySelector<HTMLElement>('[data-dragon="step-no"]');
       return !!el && getComputedStyle(el).display !== "none" && (el.textContent ?? "").trim() !== "";
@@ -534,7 +514,7 @@ export async function drawnText(html: string): Promise<string> {
         copy.querySelectorAll("style").forEach((style) => style.remove());
         return copy.textContent ?? "";
       });
-    await page.locator('[data-dragon="player"] svg').waitFor({ state: "attached" });
+    await page.locator('[data-dragon="player"] svg[data-dragon="figure"]').waitFor({ state: "attached" });
     const playing = await read();
     await page.locator('[data-dragon="toggle"]').click();
     const paused = await read();

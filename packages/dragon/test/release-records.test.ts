@@ -4,13 +4,13 @@
  * 版を上げるたびに、`package.json` の版を前提の配り方の節と更新履歴の見出しへ手で書き足す。
  * 書き足し忘れても build も他の検査も通るので、ここで版が 2 か所に載っているかを確かめる。
  */
-import { execFile, execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
+import { atLoad } from "./at-load";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -223,9 +223,639 @@ describe("版の記録 (#3151)", () => {
     }
   });
 
+  it("changelog-0-90-0-lists-every-merged-issue-once", () => {
+    // 0.89.0 の後に取り込んだ課題の項を 0.90.0 で出す。guide の章をヘッダーのタブにする変更 (#4024) は項を足さずに取り込まれたので、版を出す課題で足す (#4032)。
+    // 配る前の関門で落ちた検査を直した課題のうち、手引きと README と読む量を直した 4 つ (#4036、#4043、#4044、#4046) は項を持ち、まだ出していない変更を直しただけの 3 つ (#4034、#4035、#4038) は項を持たない
+    // 版の枝を作った後に取り込んだ目盛りの内訳の札 (#3896) も 0.90.0 で出す
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 90, `package の版 ${version()} が 0.90.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.90\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.90.0"), "0.90.0");
+      expect(released, `${file} に日付付きの ## [0.90.0] の節が無い`).not.toBe("");
+      for (const issue of ["(#3892)", "(#3895)", "(#3896)", "(#4003)", "(#4008)", "(#4009)", "(#4016)", "(#4018)", "(#4019)", "(#4024)", "(#4026)", "(#4029)", "(#4036)", "(#4043)", "(#4044)", "(#4046)"]) {
+        expect(released.split(issue).length - 1, `${file} の 0.90.0 の節が ${issue} の項を 1 回持たない`).toBe(1);
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
+  it("changelog-0-91-0-lists-every-merged-issue", () => {
+    // 0.90.0 の後に取り込んだ課題の項を 0.91.0 で出す (#4062)。紙と墨の青緑 (#4057) は、止め絵の data-palette の項 (Added) と青緑の項 (Changed) の2つを持つ
+    // 列の図の目盛りの札 (#4040) は初めに決めた後に既定の枝へ入り、出す枝へ取り込んだ時に 0.91.0 の節へ入った
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 91, `package の版 ${version()} が 0.91.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.91\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.91.0"), "0.91.0");
+      expect(released, `${file} に日付付きの ## [0.91.0] の節が無い`).not.toBe("");
+      for (const [issue, times] of [
+        ["(#3897)", 1],
+        ["(#3898)", 1],
+        ["(#3899)", 1],
+        ["(#4040)", 1],
+        ["(#4054)", 1],
+        ["(#4057)", 2],
+      ] as const) {
+        expect(released.split(issue).length - 1, `${file} の 0.91.0 の節が ${issue} の項を ${times} 回持たない`).toBe(times);
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
+  it("changelog-0-95-0-lists-every-merged-issue", () => {
+    // 0.94.0 の後に取り込んだ課題の項を 0.95.0 で出す (#4125)。guideの目次の概要の行 (#4117)、編集画面のHTMLの札 (#4113)、見本帳のコードの欄の構文色 (#4111)、購入を試す図の札の絵の直し (#4112)、携帯の幅の図の頁のヘッダーの下段の直し (#4121) はそれぞれ1つの項を、再生の操作の共通ヘッダー (#4114) はAddedとChangedの2つの項を持つ
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 95, `package の版 ${version()} が 0.95.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.95\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.95.0"), "0.95.0");
+      expect(released, `${file} に日付付きの ## [0.95.0] の節が無い`).not.toBe("");
+      for (const [issue, times] of [
+        ["(#4117)", 1],
+        ["(#4113)", 1],
+        ["(#4111)", 1],
+        ["(#4112)", 1],
+        ["(#4121)", 1],
+        ["(#4114)", 2],
+      ] as const) {
+        expect(released.split(issue).length - 1, `${file} の 0.95.0 の節が ${issue} の項を ${times} 回持たない`).toBe(times);
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
+  it("changelog-0-94-0-lists-every-merged-issue", () => {
+    // 0.93.1 の後に取り込んだ課題の項を 0.94.0 で出す (#4098)。試す図の待ち行列ごとの件数 (#4052)、置いた頁の指定が試す図のボタンに効く不具合の直し (#3965)、置くだけで描くfolder (#4099)、HTMLの3つ目の書き方 (#4100) は、それぞれ1つの項を持つ
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 94, `package の版 ${version()} が 0.94.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.94\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.94.0"), "0.94.0");
+      expect(released, `${file} に日付付きの ## [0.94.0] の節が無い`).not.toBe("");
+      for (const issue of ["(#4052)", "(#3965)", "(#4099)", "(#4100)"]) {
+        expect(released.split(issue).length - 1, `${file} の 0.94.0 の節が ${issue} の項を 1 回持たない`).toBe(1);
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
+  it("changelog-0-93-1-lists-every-merged-issue", () => {
+    // 0.93.0 の後に取り込んだ課題の項を 0.93.1 で出す (#4094)。場面の見た目の名前の札の置き場所の直し (#4092) は Fixed の1つの項を持つ
+    const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor > 93 || (minor === 93 && patch >= 1), `package の版 ${version()} が 0.93.1 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.93\.1\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.93.1"), "0.93.1");
+      expect(released, `${file} に日付付きの ## [0.93.1] の節が無い`).not.toBe("");
+      expect(released.split("(#4092)").length - 1, `${file} の 0.93.1 の節が (#4092) の項を 1 回持たない`).toBe(1);
+      expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 (#4092) が残る`).not.toContain("(#4092)");
+    }
+  });
+
+  it("changelog-0-93-0-lists-every-merged-issue", () => {
+    // 0.92.0 の後に取り込んだ課題の項を 0.93.0 で出す (#4088)。guideの明暗の切り替えと目次の開閉の矢印 (#4086) は、Added の2つと Changed の2つの項を持つ
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 93, `package の版 ${version()} が 0.93.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.93\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.93.0"), "0.93.0");
+      expect(released, `${file} に日付付きの ## [0.93.0] の節が無い`).not.toBe("");
+      expect(released.split("(#4086)").length - 1, `${file} の 0.93.0 の節が (#4086) の項を 4 回持たない`).toBe(4);
+      expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 (#4086) が残る`).not.toContain("(#4086)");
+    }
+  });
+
+  it("changelog-0-92-0-lists-every-merged-issue", () => {
+    // 0.91.0 の後に取り込んだ課題の項を 0.92.0 で出す (#4082)。寄って追う窓の印と列の図のボードの細い印の直し (#4060) は、ボードの項と寄って追う窓の項の2つを持つ
+    // 場面の見た目の後始末 (#4083) は、まだ出していない変更を直しただけなので項を持たない
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 92, `package の版 ${version()} が 0.92.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.92\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.92.0"), "0.92.0");
+      expect(released, `${file} に日付付きの ## [0.92.0] の節が無い`).not.toBe("");
+      for (const [issue, times] of [
+        ["(#3873)", 1],
+        ["(#4060)", 2],
+        ["(#4074)", 1],
+      ] as const) {
+        expect(released.split(issue).length - 1, `${file} の 0.92.0 の節が ${issue} の項を ${times} 回持たない`).toBe(times);
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
+  it("changelog-0-89-0-lists-docs-menu-and-judge-notes", () => {
+    // 説明の頁の左の目次を3段にする変更 (#4010) と判定の表の note を札で見せる変更 (#3890) を 0.89.0 で出す (#4012)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 89, `package の版 ${version()} が 0.89.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.89\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.89.0"), "0.89.0");
+      expect(released, `${file} に日付付きの ## [0.89.0] の節が無い`).not.toBe("");
+      // #3890 は札で見せる項と規則の note の項 (Added) と、判定の語の項 (Changed) の3つを持つ
+      for (const [issue, times] of [
+        ["(#4010)", 1],
+        ["(#3890)", 3],
+      ] as const) {
+        expect(released.split(issue).length - 1, `${file} の 0.89.0 の節が ${issue} の項を ${times} 回持たない`).toBe(times);
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
+  it("changelog-0-88-0-lists-question-pages-and-pipe-cards-once", () => {
+    // 説明の頁のタブの中を問いごとの頁に分ける変更 (#3998) とパイプ図の値の札の変更 (#3990) を Changed と Fixed の項に持って 0.88.0 で出す (#4000)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 88, `package の版 ${version()} が 0.88.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.88\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.88.0"), "0.88.0");
+      expect(released, `${file} に日付付きの ## [0.88.0] の節が無い`).not.toBe("");
+      // #3990 は描き方を変えた項 (Changed) と、網型の確かめの計器を直した項 (Fixed) の2つを持つ
+      for (const [issue, times] of [
+        ["(#3998)", 1],
+        ["(#3990)", 2],
+      ] as const) {
+        expect(released.split(issue).length - 1, `${file} の 0.88.0 の節が ${issue} の項を ${times} 回持たない`).toBe(times);
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+      for (const kind of ["### Changed", "### Fixed"]) {
+        const part = released.split(kind)[1]?.split("### ")[0] ?? "";
+        expect(part.split("(#3990)").length - 1, `${file} の 0.88.0 の ${kind} が (#3990) の項を 1 回持たない`).toBe(1);
+      }
+    }
+  });
+
+  it("changelog-0-87-0-lists-guide-tabs-once", () => {
+    // 話題が2つ以上ある説明の頁を話題ごとのタブに分ける変更 (#3991) を Changed の1項に持って 0.87.0 で出す (#3994)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 87, `package の版 ${version()} が 0.87.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.87\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.87.0"), "0.87.0");
+      expect(released, `${file} に日付付きの ## [0.87.0] の節が無い`).not.toBe("");
+      expect(released.split("(#3991)").length - 1, `${file} の 0.87.0 の節が (#3991) の項を 1 回持たない`).toBe(1);
+      expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 (#3991) が残る`).not.toContain("(#3991)");
+    }
+  });
+
+  it("changelog-0-86-0-lists-mind-trunk-once", () => {
+    // マインドマップの線を親の縁の1か所から出る幹にまとめる変更 (#3960) を Changed の1項に持って 0.86.0 で出す (#3988)。
+    // 0.85.0 では取り込みで混ざった項を未公開へ戻した (#3985)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 86, `package の版 ${version()} が 0.86.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.86\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.86.0"), "0.86.0");
+      expect(released, `${file} に日付付きの ## [0.86.0] の節が無い`).not.toBe("");
+      expect(released.split("(#3960)").length - 1, `${file} の 0.86.0 の節が (#3960) の項を 1 回持たない`).toBe(1);
+      expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 (#3960) が残る`).not.toContain("(#3960)");
+    }
+  });
+
+  it("readme-mind-images-follow-mind-renderer", () => {
+    // README の図の種類の一覧のマインドマップの絵は、マインドマップの並べ方と描き方を変えた commit と同じかそれより後の commit で描き直す (#3988)。
+    // 線を幹にまとめた変更 (#3960) は絵を描き直さず、npm の頁に前の線の形が残った
+    const { renderer, images } = MIND_COMMITS.get();
+    expect(renderer, "マインドマップの描き方の file の commit を git から読めない").toBeGreaterThan(0);
+    for (const [image, at] of images) expect(at, `${image} をマインドマップの描き方を変えた後に描き直していない`).toBeGreaterThanOrEqual(renderer);
+  });
+
+  it("readme-images-redrawn-after-faint-line-names", () => {
+    // 過ぎた段の線の名前を薄く残す変更 (#3831) の後、README の先頭の絵と時系列図と構成図の絵を描き直す (#3989)。
+    // 0.86.0 で描き直すと絵が変わると分かったが、範囲の外として戻したため、npm の頁に前の描き方の絵が残った
+    const { faint, images } = FAINT_LINE_COMMITS.get();
+    expect(faint, "薄い線の名前の変更の commit を git から読めない").toBeGreaterThan(0);
+    for (const [image, at] of images) expect(at, `${image} を薄い線の名前の変更の後に描き直していない`).toBeGreaterThan(faint);
+  });
+
+  it("changelog-0-85-0-lists-guide-pages-once", () => {
+    // 話題が2つ以上ある説明の頁を、全体像の頁と問いごとの頁に分ける変更 (#3983) を Changed の1項に持って 0.85.0 で出す (#3985)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 85, `package の版 ${version()} が 0.85.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.85\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.85.0"), "0.85.0");
+      expect(released, `${file} に日付付きの ## [0.85.0] の節が無い`).not.toBe("");
+      expect(released.split("(#3983)").length - 1, `${file} の 0.85.0 の節が (#3983) の項を 1 回持たない`).toBe(1);
+      expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 (#3983) が残る`).not.toContain("(#3983)");
+    }
+  });
+
+  it("changelog-0-84-0-lists-print-fix-once", () => {
+    // 説明の頁の印刷の直し (#3975) を1項に、頁に置いた図の止め絵と過ぎた段の線の名前 (#3831) を Added と Changed と Fixed の3項に持って 0.84.0 で出す (#3981)。
+    // 2つとも 0.83.0 では未公開へ戻した (#3977)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 84, `package の版 ${version()} が 0.84.0 より前`).toBe(true);
+    const counts: [string, number][] = [
+      ["(#3831)", 3],
+      ["(#3975)", 1],
+    ];
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.84\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.84.0"), "0.84.0");
+      expect(released, `${file} に日付付きの ## [0.84.0] の節が無い`).not.toBe("");
+      for (const [issue, count] of counts) {
+        expect(released.split(issue).length - 1, `${file} の 0.84.0 の節が ${issue} の項を ${count} 回持たない`).toBe(count);
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
+  it("changelog-0-83-0-lists-revert-tag-once", () => {
+    // check を持たない revert の段でも落ちた箱に取り消しの札を描く変更 (#3974) を 1 項に持って 0.83.0 で出す (#3977)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 83, `package の版 ${version()} が 0.83.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.83\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.83.0"), "0.83.0");
+      expect(released, `${file} に日付付きの ## [0.83.0] の節が無い`).not.toBe("");
+      expect(released.split("(#3974)").length - 1, `${file} の 0.83.0 の節が (#3974) を 1 回だけ持たない`).toBe(1);
+      expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 (#3974) が残る`).not.toContain("(#3974)");
+    }
+  });
+
+  it("changelog-0-82-0-lists-guide-menu-once", () => {
+    // 説明の頁の左の目次と全体像 (#3961) と、全体像の後の段落の位置と章ごとの番号の直し (#3969) を 1 項に、
+    // v0.81.1 の後に既定の枝へ入った帯の無い図のボタンの直し (#3799) を 1 項に持って 0.82.0 で出す (#3972)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 82, `package の版 ${version()} が 0.82.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.82\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.82.0"), "0.82.0");
+      expect(released, `${file} に日付付きの ## [0.82.0] の節が無い`).not.toBe("");
+      for (const issue of ["#3961", "#3969", "(#3799)"]) {
+        expect(released.split(issue).length - 1, `${file} の 0.82.0 の節が ${issue} を 1 回だけ持たない`).toBe(1);
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
+  it("changelog-0-81-1-lists-tag-over-boxes-fix-once", () => {
+    // 箱の上を横へ走る管の delegatecall() の札の直し (#3962) と、v0.81.0 の後に既定の枝へ入った印刷の直し (#3956) と寄って追う図の窓の直し (#3871) を 0.81.1 で出す (#3966)
+    const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor > 81 || (minor === 81 && patch >= 1), `package の版 ${version()} が 0.81.1 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.81\.1\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.81.1"), "0.81.1");
+      expect(released, `${file} に日付付きの ## [0.81.1] の節が無い`).not.toBe("");
+      for (const issue of ["(#3962)", "(#3956)", "(#3871)"]) {
+        expect(released.split(issue).length - 1, `${file} の 0.81.1 の節が ${issue} の項を 1 回だけ持たない`).toBe(1);
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
+  it("changelog-0-81-0-lists-delegate-tag-fix-once", () => {
+    // パイプ図の delegatecall() の札の直し (#3949) と、v0.80.1 の後に既定の枝へ入った未公開の項を全て 0.81.0 で出す (#3955)。
+    // SVG の書き出しと判定の表の帯の形 (#3891) は 2 項、埋め込んだ図の帯の書き出し (#3945) と 2 つの直し (#3943、#3944) は 1 項ずつ持つ
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 81, `package の版 ${version()} が 0.81.0 より前`).toBe(true);
+    const counts: [string, number][] = [
+      ["(#3891)", 2],
+      ["(#3945)", 1],
+      ["(#3943)", 1],
+      ["(#3944)", 1],
+      ["(#3949)", 1],
+    ];
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.81\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.81.0"), "0.81.0");
+      expect(released, `${file} に日付付きの ## [0.81.0] の節が無い`).not.toBe("");
+      for (const [issue, count] of counts) {
+        expect(released.split(issue).length - 1, `${file} の 0.81.0 の節が ${issue} の項を ${count} 回持たない`).toBe(count);
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
+  it("changelog-0-80-1-lists-width-fixes-once", () => {
+    // 判定の表の PNG の直し (#3923) と書き出す窓の直し (#3937) と、止めて見せる図 (#3934) と場面の図 (#3938) を元の幅で止める直しを 0.80.1 で出す (#3940)
+    const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor > 80 || (minor === 80 && patch >= 1), `package の版 ${version()} が 0.80.1 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.80\.1\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.80.1"), "0.80.1");
+      expect(released, `${file} に日付付きの ## [0.80.1] の節が無い`).not.toBe("");
+      for (const issue of ["(#3923)", "(#3937)", "(#3934)", "(#3938)"]) {
+        expect(released.split(issue).length - 1, `${file} の 0.80.1 の節が ${issue} の項を 1 回だけ持たない`).toBe(1);
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
+  it("changelog-0-80-0-lists-cards-once", () => {
+    // 持ち主ごとのカードの図 (#3846) と、v0.79.7 の後に既定の枝へ入った未公開の項を全て 0.80.0 で出す (#3904)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 80, `package の版 ${version()} が 0.80.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.80\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.80.0"), "0.80.0");
+      expect(released, `${file} に日付付きの ## [0.80.0] の節が無い`).not.toBe("");
+      expect(released.split("(#3846)").length - 1, `${file} の 0.80.0 の節が (#3846) の項を 1 回だけ持たない`).toBe(1);
+      // 次の版の項は Unreleased に積まれるので、0.80.0 で出した項が残っていないことだけを見る (#3878)
+      expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 (#3846) が残る`).not.toContain("(#3846)");
+    }
+  });
+
+  it("changelog-0-79-7-lists-node-ids-once", () => {
+    // 描いた箱と囲みが記法の id を data-node に持つ形 (#3795) を 0.79.7 で出す (#3865)
+    const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor > 79 || (minor === 79 && patch >= 7), `package の版 ${version()} が 0.79.7 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.79\.7\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.79.7"), "0.79.7");
+      expect(released, `${file} に日付付きの ## [0.79.7] の節が無い`).not.toBe("");
+      expect(released.split("(#3795)").length - 1, `${file} の 0.79.7 の節が (#3795) の項を 1 回だけ持たない`).toBe(1);
+      // 次の版の項は Unreleased に積まれるので、0.79.7 で出した項が残っていないことだけを見る
+      expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 (#3795) が残る`).not.toContain("(#3795)");
+    }
+  });
+
+  it("changelog-0-79-6-lists-follow-heads-once", () => {
+    // 窓に図の高さが収まる寄って追う時系列図で、頭の列と図の頭の箱の行を2重に映さない直し (#3834) を 0.79.6 で出す (#3862)
+    const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor > 79 || (minor === 79 && patch >= 6), `package の版 ${version()} が 0.79.6 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.79\.6\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.79.6"), "0.79.6");
+      expect(released, `${file} に日付付きの ## [0.79.6] の節が無い`).not.toBe("");
+      expect(released, `${file} の 0.79.6 の節に (#3834) の項が無い`).toContain("(#3834)");
+      // 次の版の項は Unreleased に積まれるので、0.79.6 で出した項が残っていないことだけを見る
+      expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 (#3834) が残る`).not.toContain("(#3834)");
+    }
+  });
+
+  it("changelog-0-79-5-lists-mesh-gap-steady", () => {
+    // 網型の箱と人の間を全ての道で決め、呼び方を切り替えても箱と人を動かさない直し (#3826) を 0.79.5 で出す (#3828)
+    const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor > 79 || (minor === 79 && patch >= 5), `package の版 ${version()} が 0.79.5 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.79\.5\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.79.5"), "0.79.5");
+      expect(released, `${file} に日付付きの ## [0.79.5] の節が無い`).not.toBe("");
+      expect(released, `${file} の 0.79.5 の節に (#3826) の項が無い`).toContain("(#3826)");
+      // 次の版の項は Unreleased に積まれるので、0.79.5 で出した項が残っていないことだけを見る
+      expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 (#3826) が残る`).not.toContain("(#3826)");
+    }
+  });
+
+  it("changelog-0-79-4-lists-mesh-ticket-room", () => {
+    // 網型で券を人の上に置いて線で結ぶ直し (#3819) を 0.79.4 で出す (#3821)
+    const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor > 79 || (minor === 79 && patch >= 4), `package の版 ${version()} が 0.79.4 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.79\.4\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.79.4"), "0.79.4");
+      expect(released, `${file} に日付付きの ## [0.79.4] の節が無い`).not.toBe("");
+      expect(released, `${file} の 0.79.4 の節に (#3819) の項が無い`).toContain("(#3819)");
+      // 次の版の項は Unreleased に積まれるので、0.79.4 で出した項が残っていないことだけを見る
+      expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 (#3819) が残る`).not.toContain("(#3819)");
+    }
+  });
+
+  it("changelog-0-79-3-lists-mesh-call-middle", () => {
+    // 網型の呼び出しの管を箱の辺の真ん中へ少ない曲がりで入れる直し (#3813) を 0.79.3 で出す (#3814)
+    const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor > 79 || (minor === 79 && patch >= 3), `package の版 ${version()} が 0.79.3 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.79\.3\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.79.3"), "0.79.3");
+      expect(released, `${file} に日付付きの ## [0.79.3] の節が無い`).not.toBe("");
+      expect(released, `${file} の 0.79.3 の節に (#3813) の項が無い`).toContain("(#3813)");
+      // 次の版の項は Unreleased に積まれるので、0.79.3 で出した項が残っていないことだけを見る
+      expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 (#3813) が残る`).not.toContain("(#3813)");
+    }
+  });
+
+  it("changelog-0-79-2-lists-pipe-top-look", () => {
+    // Tracelyth のトップページの図の良い所を配管の図へ取り込んだ変更 (#3783) を 0.79.2 で出す (#3793)
+    const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor > 79 || (minor === 79 && patch >= 2), `package の版 ${version()} が 0.79.2 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.79\.2\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.79.2"), "0.79.2");
+      expect(released, `${file} に日付付きの ## [0.79.2] の節が無い`).not.toBe("");
+      expect(released, `${file} の 0.79.2 の節に (#3783) の項が無い`).toContain("(#3783)");
+      // 次の版の項は Unreleased に積まれるので、0.79.2 で出した項が残っていないことだけを見る
+      expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 (#3783) が残る`).not.toContain("(#3783)");
+    }
+  });
+
+  it("changelog-0-79-1-lists-side-port", () => {
+    // 網型で隣り合わない槽を繋ぐ管を槽の側面に付けた直し (#3775) を 0.79.1 で出す (#3776)
+    const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor > 79 || (minor === 79 && patch >= 1), `package の版 ${version()} が 0.79.1 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.79\.1\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.79.1"), "0.79.1");
+      expect(released, `${file} に日付付きの ## [0.79.1] の節が無い`).not.toBe("");
+      expect(released, `${file} の 0.79.1 の節に (#3775) の項が無い`).toContain("(#3775)");
+      // 次の版の項は Unreleased に積まれるので、0.79.1 で出した項が残っていないことだけを見る
+      expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 (#3775) が残る`).not.toContain("(#3775)");
+    }
+  });
+
+  it("changelog-0-79-0-lists-tracelyth-patch", () => {
+    // Tracelyth が当てていたパッチの直しを取り込んだ変更 (#3761) を 0.79.0 で出す (#3771)。最初の項は再生の部品の `canvas` と `fitNarrow`
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 79, `package の版 ${version()} が 0.79.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.79\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.79.0"), "0.79.0");
+      expect(released, `${file} に日付付きの ## [0.79.0] の節が無い`).not.toBe("");
+      const entry = released.split("\n- ").find((item) => item.includes("(#3761)")) ?? "";
+      expect(entry, `${file} の 0.79.0 の節に (#3761) の項が無い`).not.toBe("");
+      expect(entry, `${file} の 0.79.0 の節の最初の (#3761) の項が \`canvas\` を名指さない`).toContain("`canvas`");
+      // 次の版の項は Unreleased に積まれるので、0.79.0 で出した項が残っていないことだけを見る
+      expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 (#3761) が残る`).not.toContain("(#3761)");
+    }
+  });
+
+  it("changelog-0-78-0-lists-page-export", () => {
+    // md から頁を書き出す命令と入口 (#3755) と、書き出した頁と埋めた頁に配管の図の並べ方を収めた変更 (#3748) を 0.78.0 で出す (#3760)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 78, `package の版 ${version()} が 0.78.0 より前`).toBe(true);
+    const named = [
+      ["(#3755)", "`exportPage`"],
+      ["(#3748)", "`dragon embed`"],
+    ] as const;
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.78\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.78.0"), "0.78.0");
+      expect(released, `${file} に日付付きの ## [0.78.0] の節が無い`).not.toBe("");
+      for (const [issue, word] of named) {
+        const entry = released.split("\n- ").find((item) => item.includes(issue)) ?? "";
+        expect(entry, `${file} の 0.78.0 の節に ${issue} の項が無い`).not.toBe("");
+        expect(entry, `${file} の 0.78.0 の節の ${issue} の項が ${word} を名指さない`).toContain(word);
+        // 次の版の項は Unreleased に積まれるので、0.78.0 で出した項が残っていないことだけを見る
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
+  it("changelog-0-77-1-lists-frame-fixes", () => {
+    // 帯つきの図の字の縁取りと再生の帯の余白の直し (#3744) と、箱を開いた配管の図で札の置き場所を探す仕事を速くした直し (#3737) を 0.77.1 で出す (#3747)
+    const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor > 77 || (minor === 77 && patch >= 1), `package の版 ${version()} が 0.77.1 より前`).toBe(true);
+    const named = [
+      ["(#3744)", "`data-header`"],
+      ["(#3737)", "`aggregator`"],
+    ] as const;
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.77\.1\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.77.1"), "0.77.1");
+      expect(released, `${file} に日付付きの ## [0.77.1] の節が無い`).not.toBe("");
+      for (const [issue, word] of named) {
+        const entry = released.split("\n- ").find((item) => item.includes(issue)) ?? "";
+        expect(entry, `${file} の 0.77.1 の節に ${issue} の項が無い`).not.toBe("");
+        expect(entry, `${file} の 0.77.1 の節の ${issue} の項が ${word} を名指さない`).toContain(word);
+        // 次の版の項は Unreleased に積まれるので、0.77.1 で出した項が残っていないことだけを見る
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
+  it("changelog-0-77-0-lists-pipe-changes", () => {
+    // Tracelyth が当てた直しの取り込み (#3720)、札と線が重ならない置き方と route の行 (#3721)、発行と焼却とトークンの番号 (#3722) と、
+    // 項の無かった箱の置き場の枠の直し (#3723) を 0.77.0 で出す (#3728)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 77, `package の版 ${version()} が 0.77.0 より前`).toBe(true);
+    const issues = ["(#3720)", "(#3721)", "(#3722)", "(#3723)"];
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.77\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.77.0"), "0.77.0");
+      expect(released, `${file} に日付付きの ## [0.77.0] の節が無い`).not.toBe("");
+      for (const issue of issues) expect(released, `${file} の 0.77.0 の節に ${issue} の項が無い`).toContain(issue);
+      const entry = released.split("\n- ").find((item) => item.includes("(#3721)")) ?? "";
+      expect(entry, `${file} の 0.77.0 の節の #3721 の項が route を名指さない`).toContain("`route");
+      // 次の版の項は Unreleased に積まれるので、0.77.0 で出した項が残っていないことだけを見る
+      for (const issue of issues) expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+    }
+  });
+
+  it("changelog-0-76-0-lists-the-scale-mark", () => {
+    // 帯の印を段の鱗のアイコンだけにし、見本帳の印とカタログの帯を揃えた変更 (#3713) を 0.76.0 で出す (#3715)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 76, `package の版 ${version()} が 0.76.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.76\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.76.0"), "0.76.0");
+      expect(released, `${file} に日付付きの ## [0.76.0] の節が無い`).not.toBe("");
+      const entry = released.split("\n- ").find((item) => item.includes("(#3713)")) ?? "";
+      expect(entry, `${file} の 0.76.0 の節に #3713 の項が無い`).not.toBe("");
+      expect(entry, `${file} の 0.76.0 の節の #3713 の項が dragon の字を名指さない`).toContain("`dragon`");
+      // 次の版の項は Unreleased に積まれるので、0.76.0 で出した項が残っていないことだけを見る
+      expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 #3713 が残る`).not.toContain("(#3713)");
+    }
+  });
+
+  it("changelog-0-75-0-lists-nine-changes", () => {
+    // 外のツールに図を組み込む 6 件 (#3695、#3697、#3698、#3699、#3700、#3701) と 1 行の入口を軽くした #3706 と、
+    // 項の無かった購入操作図の直し (#3691) と見本帳のカタログの 2 件の直し (#3693, #3696) を 0.75.0 で出す (#3711)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 75, `package の版 ${version()} が 0.75.0 より前`).toBe(true);
+    const issues = ["(#3695)", "(#3697)", "(#3698)", "(#3699)", "(#3700)", "(#3701)", "(#3706)", "(#3691)", "(#3693, #3696)"];
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.75\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.75.0"), "0.75.0");
+      expect(released, `${file} に日付付きの ## [0.75.0] の節が無い`).not.toBe("");
+      for (const issue of issues) expect(released, `${file} の 0.75.0 の節に ${issue} の項が無い`).toContain(issue);
+      const entry = released.split("\n- ").find((item) => item.includes("(#3698)")) ?? "";
+      expect(entry, `${file} の 0.75.0 の節の #3698 の項が mountDragon を名指さない`).toContain("`mountDragon");
+      // 次の版の項は Unreleased に積まれるので、0.75.0 で出した項が残っていないことだけを見る
+      for (const issue of issues) expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+    }
+  });
+
+  it("changelog-0-74-0-lists-eight-changes", () => {
+    // 図の見た目の 6 件 (#3637、#3638、#3639、#3640、#3641、#3642) と色付きの絵柄 (#3633) と購入の図 (#3677) を 0.74.0 で出す (#3688)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 74, `package の版 ${version()} が 0.74.0 より前`).toBe(true);
+    const issues = ["(#3637)", "(#3638)", "(#3639)", "(#3640)", "(#3641)", "(#3642)", "(#3633)", "(#3677)"];
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.74\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.74.0"), "0.74.0");
+      expect(released, `${file} に日付付きの ## [0.74.0] の節が無い`).not.toBe("");
+      for (const issue of issues) expect(released, `${file} の 0.74.0 の節に ${issue} の項が無い`).toContain(issue);
+      const entry = released.split("\n- ").find((item) => item.includes("(#3677)")) ?? "";
+      expect(entry, `${file} の 0.74.0 の節の #3677 の項が checkout を名指さない`).toContain("`checkout`");
+      // 次の版の項は Unreleased に積まれるので、0.74.0 で出した項が残っていないことだけを見る
+      for (const issue of issues) expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+    }
+  });
+
+  it("changelog-0-73-0-lists-four-changes", () => {
+    // ブラウザで HTML の頁を作る captureHtml (#3667) と、列の図の作り直し (#3624)、点の見た目 (#3635)、手描きの線 (#3643) を 0.73.0 で出す (#3669)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 73, `package の版 ${version()} が 0.73.0 より前`).toBe(true);
+    const issues = ["(#3667)", "(#3624)", "(#3635)", "(#3643)"];
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.73\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.73.0"), "0.73.0");
+      expect(released, `${file} に日付付きの ## [0.73.0] の節が無い`).not.toBe("");
+      for (const issue of issues) expect(released, `${file} の 0.73.0 の節に ${issue} の項が無い`).toContain(issue);
+      const entry = released.split("\n- ").find((item) => item.includes("(#3667)")) ?? "";
+      expect(entry, `${file} の 0.73.0 の節の #3667 の項が captureHtml を名指さない`).toContain("`captureHtml");
+      // 次の版の項は Unreleased に積まれるので、0.73.0 で出した項が残っていないことだけを見る
+      for (const issue of issues) expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+    }
+  });
+
+  it("changelog-0-72-0-lists-capture", () => {
+    // ブラウザで書き出す入口とエディタで開く URL (#3644) と、図の種類を足した 5 件 (#3623、#3618、#3619、#3620、#3622) を 0.72.0 で出す (#3657)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 72, `package の版 ${version()} が 0.72.0 より前`).toBe(true);
+    const issues = ["(#3644)", "(#3622)", "(#3620)", "(#3619)", "(#3618)", "(#3623)"];
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.72\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.72.0"), "0.72.0");
+      expect(released, `${file} に日付付きの ## [0.72.0] の節が無い`).not.toBe("");
+      for (const issue of issues) expect(released, `${file} の 0.72.0 の節に ${issue} の項が無い`).toContain(issue);
+      const entry = released.split("\n- ").find((item) => item.includes("(#3644)")) ?? "";
+      expect(entry, `${file} の 0.72.0 の節の #3644 の項が書き出す入口を名指さない`).toContain("`@cardenelabs/dragon/capture`");
+      // 次の版の項は Unreleased に積まれるので、0.72.0 で出した項が残っていないことだけを見る
+      for (const issue of issues) expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+    }
+  });
+
+  it("changelog-0-71-0-lists-export-blocks", () => {
+    // 書き出しの --blocks (#3606) と、線が箱の上を通る崩れと見本帳の崩れの直し (#3607) と、配管の図の速さの直し (#3603) を 0.71.0 で出す (#3610)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 71, `package の版 ${version()} が 0.71.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.71\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.71.0"), "0.71.0");
+      expect(released, `${file} に日付付きの ## [0.71.0] の節が無い`).not.toBe("");
+      for (const issue of ["(#3606)", "(#3607)", "(#3603)"]) expect(released, `${file} の 0.71.0 の節に ${issue} の項が無い`).toContain(issue);
+      const entry = released.split("\n- ").find((item) => item.includes("--blocks")) ?? "";
+      expect(entry, `${file} の 0.71.0 の節に書き出しの --blocks の項が無い`).toContain("`dragon export");
+      // 次の版の項は Unreleased に積まれるので、0.71.0 で出した項が残っていないことだけを見る
+      for (const issue of ["(#3606)", "(#3607)", "(#3603)"]) expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+    }
+  });
+
+  it("changelog-0-70-0-lists-pipe-words", () => {
+    // 配管の図の語を呼ぶ側が渡せるようにした変更 (#3584) を 0.70.0 で出す (#3596)
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 70, `package の版 ${version()} が 0.70.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.70\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.70.0"), "0.70.0");
+      expect(released, `${file} に日付付きの ## [0.70.0] の節が無い`).not.toBe("");
+      const entry = released.split("\n- ").find((item) => item.includes("(#3584)")) ?? "";
+      expect(entry, `${file} の 0.70.0 の節に #3584 の項が無い`).not.toBe("");
+      expect(entry, `${file} の 0.70.0 の節の #3584 の項が words.pipe を名指さない`).toContain("`words.pipe`");
+      expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項が残る`).not.toContain("(#3584)");
+    }
+  });
+
   it("changelog-0-69-0-lists-fork-and-glow", () => {
     // 判断の両方の答えへ同時に走る形 (#3579) と状態図の光の直し (#3575) を 0.69.0 で出す (#3583)
-    expect(version(), "package の版が 0.69.0 でない").toBe("0.69.0");
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 69, `package の版 ${version()} が 0.69.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
       const text = readFileSync(join(ROOT, file), "utf8");
       const released = section(text.replace(/^## \[0\.69\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.69.0"), "0.69.0");
@@ -875,24 +1505,53 @@ describe("版の記録 (#3151)", () => {
   });
 });
 
+// GitHub Release の本文は scripts/release-notes.mjs が CHANGELOG.md の版の節から作る
+const SCRIPT = join(ROOT, "scripts/release-notes.mjs");
+const notes = (version: string, file?: string): string =>
+  execFileSync("node", [SCRIPT, version, ...(file ? [file] : [])], { encoding: "utf8" });
+
+// 件の中で本文を作る命令を子の process で起こすと、混んだ機械で 1 件 10 秒の上限を超えうる (#3816)。
+// 件ごとの命令を file を読み込む段で 1 つずつ順に起こし、件はその結果を読む
+
+const MISSING_VERSION = await atLoad("節の無い版で本文を作る命令を起こす", () => {
+  const run = spawnSync("node", [SCRIPT, "9.9.9"], { encoding: "utf8" });
+  return { status: run.status, stdout: run.stdout };
+});
+
+const ABSOLUTE_LINKS = await atLoad("相対 link を持つ節から本文を作る命令を起こす", () => {
+  const dir = mkdtempSync(join(tmpdir(), "release-notes-"));
+  try {
+    const file = join(dir, "CHANGELOG.md");
+    writeFileSync(
+      file,
+      [
+        "# Changelog",
+        "",
+        "## [1.2.3] - 2026-11-03",
+        "",
+        "- See [the guide](docs/guide.md), [the readme](./README.md), [the site](https://example.invalid/x), and [below](#notes).",
+        "",
+        "## [1.2.2] - 2026-11-02",
+        "",
+        "- Older",
+        "",
+      ].join("\n"),
+    );
+    return notes("1.2.3", file);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 describe("Release の本文 (#3335)", () => {
-  // GitHub Release の本文は scripts/release-notes.mjs が CHANGELOG.md の版の節から作る
-  const SCRIPT = join(ROOT, "scripts/release-notes.mjs");
-  const notes = (version: string, file?: string): string =>
-    execFileSync("node", [SCRIPT, version, ...(file ? [file] : [])], { encoding: "utf8" });
   /**
    * 全ての版の本文。版ごとに命令を起こすので、順に起こすと版が増えるほど遅くなり、1 件の上限 (10 秒) に近づいていた (#3381)。
    * 一度に起こすのは 8 つまでにする
    */
   const allNotes = async (versions: string[]): Promise<Map<string, string>> => {
-    const run = promisify(execFile);
-    const out = new Map<string, string>();
-    for (let i = 0; i < versions.length; i += 8) {
-      const batch = versions.slice(i, i + 8);
-      const texts = await Promise.all(batch.map(async (version) => (await run("node", [SCRIPT, `v${version}`], { encoding: "utf8" })).stdout));
-      batch.forEach((version, k) => out.set(version, texts[k] ?? ""));
-    }
-    return out;
+    const { releaseNotes } = await import(/* @vite-ignore */ SCRIPT) as { releaseNotes(this: void, text: string, version: string): string | undefined };
+    const changelog = readFileSync(join(ROOT, "CHANGELOG.md"), "utf8");
+    return new Map(versions.map(version => [version, releaseNotes(changelog, `v${version}`) ?? ""]));
   };
   const LINK = "Every version is listed in [CHANGELOG.md](https://github.com/cardene777/dragon/blob/main/CHANGELOG.md).";
 
@@ -931,39 +1590,38 @@ describe("Release の本文 (#3335)", () => {
   });
 
   it("release-notes-missing-version-fails", () => {
-    const run = spawnSync("node", [SCRIPT, "9.9.9"], { encoding: "utf8" });
+    const run = MISSING_VERSION.get();
     expect(run.status, "節の無い版で 1 以外を返した").toBe(1);
     expect(run.stdout, "節の無い版で本文を出した").toBe("");
   });
 
   it("release-notes-absolute-links", () => {
-    // 節の中の相対 link は Release の頁では切れるので、repo の main を指す link に直す
-    const dir = mkdtempSync(join(tmpdir(), "release-notes-"));
-    try {
-      const file = join(dir, "CHANGELOG.md");
-      writeFileSync(
-        file,
-        [
-          "# Changelog",
-          "",
-          "## [1.2.3] - 2026-11-03",
-          "",
-          "- See [the guide](docs/guide.md), [the readme](./README.md), [the site](https://example.invalid/x), and [below](#notes).",
-          "",
-          "## [1.2.2] - 2026-11-02",
-          "",
-          "- Older",
-          "",
-        ].join("\n"),
-      );
-      const text = notes("1.2.3", file);
-      expect(text).toContain("[the guide](https://github.com/cardene777/dragon/blob/main/docs/guide.md)");
-      expect(text).toContain("[the readme](https://github.com/cardene777/dragon/blob/main/README.md)");
-      expect(text, "絶対 URL を書き換えた").toContain("[the site](https://example.invalid/x)");
-      expect(text, "頁の中の link を書き換えた").toContain("[below](#notes)");
-      expect(text, "次の版の節まで出した").not.toContain("Older");
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    // 節の中の相対 link は Release の頁では切れるので、repo の main を指す link に直す。本文は読み込む段で一時の CHANGELOG.md から作った
+    const text = ABSOLUTE_LINKS.get();
+    expect(text).toContain("[the guide](https://github.com/cardene777/dragon/blob/main/docs/guide.md)");
+    expect(text).toContain("[the readme](https://github.com/cardene777/dragon/blob/main/README.md)");
+    expect(text, "絶対 URL を書き換えた").toContain("[the site](https://example.invalid/x)");
+    expect(text, "頁の中の link を書き換えた").toContain("[below](#notes)");
+    expect(text, "次の版の節まで出した").not.toContain("Older");
   });
+});
+
+/** README のマインドマップの絵 4 枚と、マインドマップの並べ方と描き方の file を、最後に変えた commit の時刻 (#3988)。git を起こすので読み込む段で済ませる (#3738) */
+const MIND_COMMITS = await atLoad("README のマインドマップの絵と描き方の file の commit を git から読む", () => {
+  const committed = (paths: string[]): number =>
+    Number(execFileSync("git", ["log", "-1", "--format=%ct", "--", ...paths], { cwd: ROOT, encoding: "utf8" }).trim() || "0");
+  const renderer = committed(["packages/dragon/src/kinds/mind", "packages/dragon/src/blocks/idea/draw.ts", "packages/dragon/src/look/mind.ts", "packages/dragon/src/render/mind.ts"]);
+  const images = ["docs/readme/kinds/mind.png", "docs/readme/kinds/mind-dark.png", "docs/readme/ja/kinds/mind.png", "docs/readme/ja/kinds/mind-dark.png"].map(
+    (image) => [image, committed([image])] as const,
+  );
+  return { renderer, images };
+});
+
+/** 過ぎた段の線の名前を薄く残す変更 (#3831) の commit と、その後に描き直す README の絵 12 枚の commit の時刻 (#3989)。git を起こすので読み込む段で済ませる (#3738) */
+const FAINT_LINE_COMMITS = await atLoad("薄い線の名前の変更と README の先頭の絵と時系列図と構成図の絵の commit を git から読む", () => {
+  const timeOf = (args: string[]): number => Number(execFileSync("git", ["log", "-1", "--format=%ct", ...args], { cwd: ROOT, encoding: "utf8" }).trim() || "0");
+  const faint = timeOf(["3730ee770f579fba9423ad563670eadf50495644"]);
+  const pictures = ["hero", "hero-dark", "kinds/sequence", "kinds/sequence-dark", "kinds/architecture", "kinds/architecture-dark"];
+  const images = ["docs/readme", "docs/readme/ja"].flatMap((dir) => pictures.map((name) => `${dir}/${name}.png`)).map((image) => [image, timeOf(["--", image])] as const);
+  return { faint, images };
 });

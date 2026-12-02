@@ -11,7 +11,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { changelogEntry } from "./changelog-support";
+import { casesNamed } from "./export-support";
+import { drawnAsHtml } from "./html-kinds";
 import { draw, type Player, type Rect, type Theme } from "./render-support";
+// 全ての種類の見本を描くので、全ての種類を読む (#3763)
+import "./all-kinds";
 
 const ROOT = process.cwd();
 const EXAMPLES = join(ROOT, "packages/dragon/examples");
@@ -49,6 +53,16 @@ const FRAMES = [
   "dg-pp-housing",
   "dg-pp-pbox",
   "dg-pp-cbr",
+  // 配管の図のトークンの箱の下に敷く地 (#3720)。トークンの箱と同じ形で落とす
+  "dg-pp-tokbg",
+  // 表どうしの関係の図の表の光る枠と式の札 (#3618)
+  "dg-er-frame",
+  "dg-er-note",
+  // 集合の重なりの図のどれにも入らない数の枠 (#3620)
+  "dg-vn-frame",
+  // 列の図の列の帯と、段で光る帯の縁 (#3624)
+  "dg-lb-band",
+  "dg-lb-lit",
 ];
 
 /**
@@ -57,7 +71,8 @@ const FRAMES = [
  * 検査は見本ごとに分ける (#3410)。全ての見本を 1 件で描くと、混んだ機械で 1 件の上限を超えた
  */
 const FILES = readdirSync(EXAMPLES)
-  .filter((file) => file.endsWith(".json") && !file.endsWith(".en.json"))
+  // HTML の表で描く種類 (判定の表、#3879) は SVG の箱と囲みを持たないので外す
+  .filter((file) => file.endsWith(".json") && !file.endsWith(".en.json") && !drawnAsHtml(join(EXAMPLES, file)))
   .sort();
 const diagramOf = (file: string): Record<string, unknown> =>
   JSON.parse(readFileSync(join(EXAMPLES, file), "utf8")) as Record<string, unknown>;
@@ -184,12 +199,12 @@ describe("arcade の角の見本 (#3410)", () => {
 });
 
 describe.for(FILES)("arcade の角 (#3344) %s", (file) => {
-  it("arcade-cuts-box-region-frame-corners", () => {
-    const wrong: string[] = [];
-    let seen = 0;
-    for (const theme of THEMES) {
-      for (const { paper, arcade } of framePairs(file, theme)) {
-        seen++;
+  // 明暗の両方を 1 件で描くと、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。明暗ごとの件に分ける
+  describe.for(THEMES)("%s", (theme) => {
+    it("arcade-cuts-box-region-frame-corners", () => {
+      const wrong: string[] = [];
+      const pairs = framePairs(file, theme);
+      for (const { paper, arcade } of pairs) {
         const box = boxOf(paper);
         const points =
           arcade.localName === "path" ? ring(arcade.getAttribute("d") ?? "") : undefined;
@@ -210,9 +225,9 @@ describe.for(FILES)("arcade の角 (#3344) %s", (file) => {
             `${file} の ${theme} の ${where(arcade)} が右上と左下を落とした 6 つの頂点の形でない`,
           );
       }
-    }
-    expect(seen, `${file} に角を落とす形を 1 つも描いていない`).toBeGreaterThan(0);
-    expect(wrong).toEqual([]);
+      expect(pairs.length, `${file} の ${theme} に角を落とす形を 1 つも描いていない`).toBeGreaterThan(0);
+      expect(wrong).toEqual([]);
+    });
   });
 
   it("arcade-draws-no-rounded-corner", () => {
@@ -232,21 +247,13 @@ describe.for(FILES)("arcade の角 (#3344) %s", (file) => {
 });
 
 describe("arcade の角 (#3344)", () => {
+  // 全ての見本の角の大きさを 1 件で確かめると、混んだ機械で 1 件の上限 (10 秒) を超えた (#3733)。見本ごとの件に分ける
+  it("arcade-cut-cases-follow-files", ({ task }) => {
+    expect(casesNamed(task.file, "arcade-cut-is-8-or-a-quarter"), "見本ごとの件").toEqual(FILES.map((file) => `arcade の角の大きさ (#3344) ${file}`));
+  });
 
-  it("arcade-cut-is-8-or-a-quarter", async () => {
-    const wrong: string[] = [];
-    for (const file of FILES) {
-      for (const theme of THEMES) {
-        for (const { paper, arcade } of framePairs(file, theme)) {
-          const box = boxOf(paper);
-          if (!sameRing(ring(arcade.getAttribute("d") ?? ""), cutRing(box, cutOf(box))))
-            wrong.push(`${file} の ${theme} の ${where(arcade)} を ${cutOf(box)} 落としていない`);
-        }
-      }
-    }
-    expect(wrong).toEqual([]);
-
-    // 見本の箱はどれも幅と高さが 32 以上で 8 落とすため、小さい形を縮める所は形を作る関数で確かめる
+  // 見本の箱はどれも幅と高さが 32 以上で 8 落とすため、小さい形を縮める所は形を作る関数で確かめる
+  it("arcade-cut-shape-shrinks-small-boxes", async () => {
     // 関数がまだ無い時もこの file の他の検査を走らせるため、置き場を変数で渡して読めない時は無いと判定する
     const modulePath = "../src/render/corner";
     const corner = (await import(/* @vite-ignore */ modulePath).catch(() => undefined)) as
@@ -269,6 +276,20 @@ describe("arcade の角 (#3344)", () => {
         `${w} × ${h} の形を ${cutOf(box)} 落としていない`,
       ).toBe(true);
     }
+  });
+});
+
+describe.for(FILES)("arcade の角の大きさ (#3344) %s", (file) => {
+  it("arcade-cut-is-8-or-a-quarter", () => {
+    const wrong: string[] = [];
+    for (const theme of THEMES) {
+      for (const { paper, arcade } of framePairs(file, theme)) {
+        const box = boxOf(paper);
+        if (!sameRing(ring(arcade.getAttribute("d") ?? ""), cutRing(box, cutOf(box))))
+          wrong.push(`${file} の ${theme} の ${where(arcade)} を ${cutOf(box)} 落としていない`);
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 });
 
@@ -350,27 +371,27 @@ const before = JSON.parse(
 ) as Record<string, Record<string, number>>;
 
 describe.for(FILES)("今の色味の角 (#3344) %s", (file) => {
-  it("other-palettes-keep-rounded-corners", () => {
-    // 記録は英語の見本も持つ。英語の見本は日本語の見本と同じ形なので、日本語の見本だけを比べる
-    expect(Object.keys(before).filter((name) => !name.endsWith(".en.json")).sort(), "角の形を足す前の記録と見本の file").toEqual(FILES);
-    // 明暗は色だけを替え、角の形を替えない。ほかの色味は明るい表示だけで確かめる (#3381)
-    for (const palette of OTHERS) {
-      for (const theme of ["light"] as const) {
-        const figure = figureOf(file, palette, theme);
-        const rounded: Record<string, number> = {};
-        for (const el of roundedIn(figure)) {
-          const key = `${el.getAttribute("class") ?? "(none)"} rx=${num(el, "rx")}`;
-          rounded[key] = (rounded[key] ?? 0) + 1;
-        }
-        expect(rounded, `${file} を ${palette} の ${theme} で描いた丸い角の数と半径`).toEqual(
-          before[file],
-        );
-        expect(
-          [...figure.querySelectorAll("path")].filter(isFrame).map(where),
-          `${file} を ${palette} の ${theme} で描いて角を落とした形`,
-        ).toEqual([]);
+  // 3 つの色味を 1 件で描くと、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。色味ごとの件に分ける。
+  // 明暗は色だけを替え、角の形を替えない。ほかの色味は明るい表示だけで確かめる (#3381)
+  describe.for(OTHERS)("%s", (palette) => {
+    it("other-palettes-keep-rounded-corners", () => {
+      // 記録は英語の見本も持つ。英語の見本は日本語の見本と同じ形なので、日本語の見本だけを比べる
+      expect(Object.keys(before).filter((name) => !name.endsWith(".en.json")).sort(), "角の形を足す前の記録と見本の file").toEqual(FILES);
+      const theme = "light";
+      const figure = figureOf(file, palette, theme);
+      const rounded: Record<string, number> = {};
+      for (const el of roundedIn(figure)) {
+        const key = `${el.getAttribute("class") ?? "(none)"} rx=${num(el, "rx")}`;
+        rounded[key] = (rounded[key] ?? 0) + 1;
       }
-    }
+      expect(rounded, `${file} を ${palette} の ${theme} で描いた丸い角の数と半径`).toEqual(
+        before[file],
+      );
+      expect(
+        [...figure.querySelectorAll("path")].filter(isFrame).map(where),
+        `${file} を ${palette} の ${theme} で描いて角を落とした形`,
+      ).toEqual([]);
+    });
   });
 });
 

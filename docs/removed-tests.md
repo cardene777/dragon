@@ -58,6 +58,28 @@
 | `common-parts-draw-state` | `apps/playground-spa/src/lib/state-catalog.test.ts` | 同じく、図の種類ごとの繰り返し | `catalog-common-parts-listed` |
 | `common-parts-draw-tree` | `apps/playground-spa/src/lib/tree-catalog.test.ts` | 同じく、図の種類ごとの繰り返し | `catalog-common-parts-listed` |
 | `common-parts-draw-git` | `apps/playground-spa/src/lib/git-catalog.test.ts` | 同じく、図の種類ごとの繰り返し | `catalog-common-parts-listed` |
+| `related-split-cases-start-one-command` | `packages/dragon/test/test-related.test.ts` | このrepoを読む件が命令を1回ずつ起こすことを確かめていた (#3602)。命令は起こすたびにrepoの全てのfileを読み直し、混んだ機械で1件10秒を超えたので、このrepoを読む件は命令を起こさず、fileを読み込む時に1度だけ作った索引から選ぶ形にした (#3733) | `related-repo-cases-start-no-command`、`related-cases-follow-inputs` |
+| `venn-light-entry-draws-after-load-for` | `packages/dragon/test/venn-diagram.test.ts` | 種類の検査が子のNodeで軽い入口を読み、`loadFor`の後に描けるかを確かめていた。種類の検査が軽い入口を読むと、関係する検査を選ぶ命令が全ての種類の描く所を変えた時にその検査を選ぶので、軽い入口の検査の見本ごとの件へ移した (#3763) | `light-entry-draws-each-later-kind-after-load-for` |
+| `lineup-stairs-light-entry-draws-after-load-for` | `packages/dragon/test/lineup-stairs.test.ts` | 同じく、軽い入口の確かめを軽い入口の検査の見本ごとの件へ移した | `light-entry-draws-each-later-kind-after-load-for` |
+| `cycle-light-entry-draws-after-load-for` | `packages/dragon/test/cycle-diagram.test.ts` | 同じく、軽い入口の確かめを軽い入口の検査の見本ごとの件へ移した | `light-entry-draws-each-later-kind-after-load-for` |
+| `clock-light-entry-draws-after-load-for` | `packages/dragon/test/clock-look.test.ts` | 同じく、軽い入口の確かめを軽い入口の検査の見本ごとの件へ移した | `light-entry-draws-each-later-kind-after-load-for` |
+| `band-light-entry-draws-after-load-for` | `packages/dragon/test/band-look.test.ts` | 同じく、軽い入口の確かめを軽い入口の検査の見本ごとの件へ移した | `light-entry-draws-each-later-kind-after-load-for` |
+| `sankey-light-entry-draws-after-load-for` | `packages/dragon/test/sankey-diagram.test.ts` | 同じく、軽い入口の確かめを軽い入口の検査の見本ごとの件へ移した | `light-entry-draws-each-later-kind-after-load-for` |
+| `sankey-rows-light-entry-draws-after-load-for` | `packages/dragon/test/sankey-rows.test.ts` | 同じく、軽い入口の確かめを軽い入口の検査の見本ごとの件へ移した | `light-entry-draws-each-later-kind-after-load-for` |
+| `sankey-treemap-light-entry-draws-after-load-for` | `packages/dragon/test/sankey-treemap.test.ts` | 同じく、軽い入口の確かめを軽い入口の検査の見本ごとの件へ移した | `light-entry-draws-each-later-kind-after-load-for` |
+| `er-light-entry-draws-after-load-for` | `packages/dragon/test/er-diagram.test.ts` | 同じく、軽い入口の確かめを軽い入口の検査の見本ごとの件へ移した | `light-entry-draws-each-later-kind-after-load-for` |
+| `matrix-light-entry-draws-after-load-for` | `packages/dragon/test/matrix-diagram.test.ts` | 同じく、軽い入口の確かめを軽い入口の検査の見本ごとの件へ移した | `light-entry-draws-each-later-kind-after-load-for` |
+| `scatter-light-entry-draws-after-load-for` | `packages/dragon/test/scatter-look.test.ts` | 同じく、軽い入口の確かめを軽い入口の検査の見本ごとの件へ移した | `light-entry-draws-each-later-kind-after-load-for` |
+| `mind-light-entry-draws-after-load-for` | `packages/dragon/test/mind-diagram.test.ts` | 同じく、軽い入口の確かめを軽い入口の検査の見本ごとの件へ移した | `light-entry-draws-each-later-kind-after-load-for` |
+| `icon-paint-light-entry-draws-after-load-for` | `packages/dragon/test/icon-paint.test.ts` | 同じく、軽い入口の確かめを軽い入口の検査の見本ごとの件へ移した | `light-entry-draws-each-later-kind-after-load-for` |
+| `dots-light-entry-draws-after-load-for` | `packages/dragon/test/dots-look.test.ts` | 同じく、軽い入口の確かめを軽い入口の検査の見本ごとの件へ移した | `light-entry-draws-each-later-kind-after-load-for` |
+| `checks-run-related-tests-after-building` | `packages/dragon/test/test-policy.test.ts` | 守っていた仕組みがもう無い。本人が2026-11-21に、実装の関門の欄`届く検査`を外すと決めた (#3813) | `checks-reached-row-is-none` |
+| `reached-checks-typecheck-after-build` | `packages/dragon/test/test-policy.test.ts` | 同じく、欄`届く検査`を外したので、その命令が型の検査を置く所も無くなった。検査のfileの型の誤りは、版を出す前の一式と配る前のテストが型の検査で見つける | `checks-suite-and-release-tests-typecheck-after-build` |
+| `reached-checks-reject-missing-or-early-typecheck` | `packages/dragon/test/test-policy.test.ts` | 同じく、欄`届く検査`の命令を読む確かめが要らなくなった | `checks-suite-and-release-tests-typecheck-after-build` |
+| `checks-intro-names-typecheck-in-reached-checks` | `packages/dragon/test/test-policy.test.ts` | 同じく、`.ikkan/checks.md`の冒頭が届く検査の型の検査を書く必要が無くなった | `checks-intro-names-reached-checks` |
+| `maintainer-notes-say-reached-checks-typecheck` | `packages/dragon/test/test-policy.test.ts` | 同じく、`docs/maintaining.md`が届く検査の型の検査を書く必要が無くなった | `maintainer-notes-say-gate-skips-reached-checks` |
+| `maintainer-notes-say-gate-runs-related-tests` | `packages/dragon/test/test-policy.test.ts` | 同じく、実装の関門は`pnpm test:related`を回さなくなった | `maintainer-notes-say-gate-skips-reached-checks` |
+| `pipe-mesh-box-no-turn-band` | `packages/dragon/test/pipe-mesh-call-port.test.ts` | 守っていた形をやめた。本人が2026-11-21に、網型の箱と人の間を0.79.2の決め方 (全ての人から箱への道を下の縁へ入れた時の折る段の数) に戻すと決めた。詰めると、呼び方で券や横へ入る管の有る無しが変わり、カタログで呼び方を切り替えた時に箱と人が動く (#3826) | `pipe-mesh-box-gap-from-all-paths` |
 
 ## 速くした検査
 
@@ -76,8 +98,14 @@
 | `catalog-common-part-shows-both-kinds` ほか部品ごとの 5 つの件 (`catalog-parts.test.ts`) | 部品の頁を、件ごとに開き直すのをやめ、部品ごとに 1 度開いて使い回す (#3432) | 読むだけの件を先に回し、頁を移る件と言語を替える件は部品の頁と日本語に戻して終わる。開く回数は `catalog-parts-open-one-page-per-part` が数える |
 | `narrow-editor-step-buttons-on-first-screen` ほか編集画面を読むだけの 12 の件 (`site-editor.test.ts`) | 編集画面を、件ごとに開き直すのをやめ、画面の大きさと指で触るかの組ごとに 1 度開いて使い回す (#3435) | 頁の状態を変えない件だけを並べ、見本は棚から読んで頁を上端へ戻してから読む。開く回数は `editor-readers-open-one-page-per-setting` が数える |
 | `docs-state-section-follows-regions` ほか使い方の頁を読む 8 つの件 (`site-pages.test.ts`) | 使い方の頁を、件ごとに開き直すのをやめ、言語ごとに 1 度開いて使い回す (#3435) | 頁の状態を変えない件で、部品「絵」の頁へ移る件は使い方の頁へ戻して終わる。開く回数は `docs-readers-open-one-page-per-lang` が数える |
+| `chart-exports-every-format` と `interactive-export-draws-author-steps` | 書き出すたびに Chromium を起こすのをやめ、jsdom の外の書き出しの thread (`export-thread.ts`) で 1 つを起こして使い回す。thread を作り Chromium を起こす段は、書き出す件の前の準備で済ませる。試す図は書き出しの命令を子の Node で起こさず、同じ thread で書き出す (#3602) | 同じ原本を同じ形式に書き出し、書いた file の形とバイトと段の数を確かめる。命令の引数の扱いは `export.test.ts` が確かめる |
+| `related-follows-package-and-built-entries` ほか検査を選ぶ命令の 3 つの検査 (`test-related.test.ts`) | 1 件で入力を順か同時に回すのをやめ、入力ごとの件に分けた (#3602) | 入力ごとに本物の命令を子のプロセスで起こし、同じ終わり方と選んだ file を確かめる |
 
 1 件の中で画面の大きさや見本の組を順に回していた検査は、組ごとの件に分けた。
 件の名前は元の名前のまま変えず、組は件を包む `describe` の名前に出る。
 確かめる組と中身は変わらない。
 見本帳の頁の検査は、111 件を 1 つの file に並べていたので、話題ごとの 6 つの file (`site-*.test.ts`) に分けて同時に回す。
+
+全ての見本を 1 件で描いていた検査 (時系列図の札、字の重なり、手描きの線の崩れ、arcade の角の大きさ、arcade で描く見本、配管の図の戻り値の札) は、見本ごとの件に分けた (#3733)。
+時系列図の札の検査は、描く前に記法から種類を読み、時系列図の見本だけを描く。
+分けたことは、件の名前を見本の一覧と比べる検査 (`sequence-cases-follow-sequence-examples` など) が確かめる。

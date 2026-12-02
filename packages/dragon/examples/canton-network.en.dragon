@@ -1,0 +1,59 @@
+// Press to compare which node ledgers keep the contents of a transfer between three people on Canton Network and Ethereum
+try Who can see the contents of a transfer
+
+choose system: canton as Canton Network, eth as Ethereum
+choose sender: Alice, Bob, Carol
+choose receiver: Bob, Carol, Alice [not: sender, start: Carol]
+press Send [keep]
+wait Pick the system and two people, then press Send
+
+group Transfer app
+  box App as Transfer app [note: sends 100 USD between the two people]
+end
+group Nodes
+  box A as Node A [over: Participant Node, note: hosts Alice, for: Alice, rows: 4]
+  box B as Node B [over: Participant Node, note: hosts Bob, for: Bob, rows: 4]
+  box C as Node C [over: Participant Node, note: hosts Carol, for: Carol, rows: 4]
+end
+group Global Synchronizer
+  box Sequencer [note: orders and carries, rows: 4]
+  box Mediator [note: collects the checks, rows: 4]
+end
+
+name Sequencer: block proposer [when: system = eth]
+name Mediator: no Mediator [when: system = eth]
+
+step The sender's node gets a command
+  say The transfer app gives the node of {sender} a command to send 100 USD to {receiver}.
+  App -> {sender}: command
+
+step The sender's node passes it on
+  say On {system}, the node of {sender} passes the transfer on.
+  {sender} -> Sequencer: ciphertext [when: system = canton]
+  {sender} -> Sequencer: transfer [when: system = eth]
+  row Sequencer: ciphertext to {sender} and {receiver} [when: system = canton]
+  row Sequencer: {sender}→{receiver} 100 USD [when: system = eth]
+  note Sequencer: sees only ciphertext and recipients [color: amber, when: system = canton]
+  note Sequencer: can read the contents [color: green, when: system = eth]
+
+step Nodes that get the contents add a ledger row
+  say Only the nodes that receive the contents add the transfer to their own ledger.
+  Sequencer -> {sender}, {receiver}: View [when: system = canton]
+  Sequencer -> A, B, C: contents [when: system = eth]
+  row {sender}, {receiver}: {sender}→{receiver} 100 USD [when: system = canton]
+  row A, B, C: {sender}→{receiver} 100 USD [when: system = eth]
+  note {sender}, {receiver}: can read the contents [color: green, when: system = canton]
+  note {others}: nothing arrives [color: slate, when: system = canton]
+  note A, B, C: can read the contents [color: green, when: system = eth]
+
+step The checks are collected
+  say On {system}, the transfer is checked.
+  {receiver} -> Mediator: Confirmation [when: system = canton]
+  row Mediator: check by {sender} and {receiver} [when: system = canton]
+  note Mediator: sees only the Confirmation [color: amber, when: system = canton]
+  note Mediator: each node checks it [color: slate, when: system = eth]
+
+answer The transfer {sender}→{receiver} never reaches the node of {others} [when: system = canton]
+  say Only the nodes of {sender} and {receiver} read the contents. Sequencer and Mediator stand between them but cannot read the contents.
+answer Every node can read the transfer {sender}→{receiver} [tone: warn, when: system = eth]
+  say {others} has no part in this transfer, but it stays in the ledger of the node of {others} too.

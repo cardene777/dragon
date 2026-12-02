@@ -1,7 +1,7 @@
 /**
  * 描いた図の崩れ (#3484)。描いた結果の座標から、段ごとの止め絵で見えている物どうしの崩れを数える。
  *
- * 字の重なり (`ink.ts`) が拾わない 9 種を拾う。
+ * 字の重なり (`ink.ts`) が拾わない崩れを拾う。字どうしの重なりは崩れを確かめる処理 (`layout-check.ts`) が描いた結果の重なりから足す (`texts-overlap`、#3790)。
  * 番号の丸が自分の箱の見えている形から離れて浮く (`badge-off-shape`)、硬貨の枠が箱の形からはみ出す (`slot-outside-shape`)、
  * 箱の字が箱の形からはみ出す (`text-outside-shape`)、番号の丸どうしが近すぎる (`badges-close`)、並んだ 2 本の線が近すぎる (`lines-close`)、
  * 線が箱か囲みの枠に沿って近すぎる (`line-near-border`、#3526)、字が自分の箱か札の枠に接する (`text-touches-border`、#3526)。
@@ -16,7 +16,11 @@
  * 線の名前の札が囲みと列と帯の枠線をまたぐもの (`label-on-frame`、#3554) も拾う。枠線が札に刺さり、字と重なるため。
  * ドーナツの輪の真ん中の段の名前が輪の内側に収まらないもの (`title-outside-ring`、#3560) も拾う。図の枠に収まる長さの名前は弧に重なるだけで、図の枠からのはみ出しに数えないため。
  * 線が札を持たない字を横切る (`line-crosses-text`、#3524) も数える。書き出しが字の重なりとして知らせる組と同じで、記法を確かめる命令でも知らせるため。
- * 配管の図は、描く処理が記録した部品 (`pieces`) から、返した値の札と弁の重なりや管どうしの重なりの 4 種を拾う (`pipe-breaks.ts`、#3523)。
+ * 時間軸の図の範囲の囲みの縁と段の終わりの針が札を持たない字を横切るのも同じ崩れに数え、囲みと針で呼ぶ (#3631)。
+ * 列の図の札に押した印が札を持たない字に重なるのは、配管の図の札の重なりと同じ崩れ (`chip-over-part`) に数え、印で呼ぶ (#3631)。
+ * 線が両端でない箱の字に掛からずに箱の中を通る (`line-behind-box`、#3607) も数える。線は箱の下に描くので箱に隠れ、その箱へ出入りする線に読めるため。
+ * 配管の図は、描く処理が記録した部品 (`pieces`) から、返した値の札と弁の重なりや管どうしの重なりの 4 種と、
+ * 部品どうしの重なりと字の上を通る値の管と空き帯の 3 種 (#3721) を拾う (`pipe-breaks.ts`、#3523)。
  * 箱の形は足した箱のブロックの形 (アーチや六角形) で、形を持たない箱は四角なので、形の崩れは足した箱のブロックの箱だけで起きる。
  * 形を持たない四角の箱の字は、形の崩れの代わりに枠に接するかを見る。
  * 後の段の番号がぴったり同じ所で前の段の番号と入れ替わる時も、2 つは同時に見えないが前の番号を隠すので、番号が近すぎる崩れに数える (#3525)。
@@ -29,9 +33,8 @@
 import { heldIn, type Seat } from "../blocks/carry/timing";
 import type { PipeLayout } from "../kinds/pipe/layout";
 import { along, crossesRect, distanceToRect, distanceToSegment, type Layout, lineGap, pathLength, type Point, type Rect, type SceneBox, type SceneEdge } from "../layout/scene";
-import { PIPE_LOOK } from "../look/pipe";
-import { APART, LOOK } from "../look/values";
-import { type Framed, type Ink, type InkPart, type Shown, type Trace, visible } from "./ink";
+import { APART, LOOK, PIPE_FIRST, WRAP } from "../look/values";
+import { type Framed, type Ink, type InkPart, type Shown, type Stroke, type Trace, visible } from "./ink";
 import { pipeBreaks } from "./pipe-breaks";
 
 /** 図の枠の 4 つの端 */
@@ -40,7 +43,7 @@ export type FrameSide = "left" | "right" | "top" | "bottom";
 /**
  * 崩れに関わる物。段の番号と線の段は 1 から数え、箱と線の端は箱の名前で呼ぶ。
  * 書き手が書いていない図の部品 (箱の絵柄、運ぶ物の硬貨と封筒) は部品の種類で、図の枠は部品がはみ出す端で呼ぶ (#3515)。時間軸の囲みは`panel`で呼ぶ (#3527)。
- * ドーナツの輪の内側は`ring`で呼ぶ (#3560)
+ * ドーナツの輪の内側は`ring`で呼ぶ (#3560)。列の図の札に押した印は`stamp`で、時間軸の範囲の囲みは`span`で、どちらも書き手が書いた字で呼ぶ (#3631)
  */
 export type LayoutPart =
   | { kind: "badge"; step: number }
@@ -58,7 +61,13 @@ export type LayoutPart =
   | { kind: "gauge"; box: string }
   | { kind: "pipe"; from: string; to: string; step: number }
   | { kind: "border"; name: string }
-  | { kind: "ring" };
+  | { kind: "ring" }
+  | { kind: "stamp"; text: string }
+  | { kind: "span"; text: string }
+  | { kind: "tank"; name: string }
+  | { kind: "flow"; name: string }
+  /** 字を折った幅。`chars` は 1 行に入る字の数 (幅を字の大きさで割った数、#4009) */
+  | { kind: "room"; chars: number };
 
 export type LayoutBreakKind =
   | "badge-off-shape"
@@ -73,13 +82,19 @@ export type LayoutBreakKind =
   | "label-off-line"
   | "label-on-line"
   | "line-crosses-text"
+  | "line-behind-box"
   | "chip-over-part"
   | "pipe-behind-box"
   | "pipes-merged"
   | "valve-near-pipe"
   | "badge-on-frame"
   | "label-on-frame"
-  | "title-outside-ring";
+  | "title-outside-ring"
+  | "parts-overlap"
+  | "line-over-text"
+  | "empty-band"
+  | "texts-overlap"
+  | "text-wrapped-narrow";
 
 /** 枠線を描いた囲みと列と帯 (#3525)。`name` は囲みと列の名前か帯の題で、名前を持たない囲み (時間軸の図の時間軸) は空 */
 export interface Border {
@@ -90,14 +105,19 @@ export interface Border {
 /**
  * 配管の図の描く処理が記録する部品 (#3523)。名前は書き手が書いた箱の名前で、段は 1 から数える。
  * 箱は名札の四角と角の丸み、呼び出しの管は点の並びと太さの半分、弁は胴と軸と取っ手の四角、計器は盤と通ったかの印と軸の四角、
- * 返した値の札は止まった所の四角を持つ。弁の `to` は呼び出しの管の弁だけが持ち、トークンの箱の弁は持たない
+ * 返した値の札は止まった所の四角を持つ。弁の `to` は呼び出しの管の弁だけが持ち、トークンの箱の弁は持たない。
+ * 槽は持ち主の名前とトークンで呼び、四角を持つ。値の管 (`line`) はトークンと両端の名前で呼び、点の並びと太さの半分を持つ (#3721)
  */
 export type PipePiece =
   | { kind: "box"; name: string; rect: Rect; corner: number; shown: Shown[] }
+  | { kind: "tank"; name: string; rect: Rect; shown: Shown[] }
+  | { kind: "line"; name: string; points: Point[]; half: number; shown: Shown[] }
   | { kind: "pipe"; from: string; to: string; step: number; points: Point[]; half: number; shown: Shown[] }
   | { kind: "valve"; from: string; to?: string; step?: number; body: Rect; lever: Rect[]; shown: Shown[] }
   | { kind: "gauge"; box: string; rects: Rect[]; shown: Shown[] }
-  | { kind: "chip"; text: string; rect: Rect; shown: Shown[] };
+  | { kind: "chip"; text: string; rect: Rect; shown: Shown[] }
+  /** 字を字の記録 (`ink`) に残さない札。処理を借りる呼び出しの線の札、ログの札、呼び出しの札 (#3854) */
+  | { kind: "card"; text: string; rect: Rect; shown: Shown[] };
 
 /** 崩れ 1 件。`step` は崩れが見え始める段 (1 から数える)、`width` は幅 390 で描いた時だけ出る崩れの描いた幅 */
 export interface LayoutBreak {
@@ -137,6 +157,8 @@ export interface BreakInput {
   pieces?: PipePiece[];
   /** 枠線を描いた囲みと列と帯 (#3525)。渡さない時は枠線に乗る番号を数えない */
   borders?: Border[];
+  /** 箱を結ぶ線でないのに字を横切る部品 (時間軸の図の針と範囲の囲み、#3631)。持たない図は渡さない */
+  strokes?: Stroke[];
 }
 
 /**
@@ -218,7 +240,7 @@ function straddles(r: Rect, frame: Rect): boolean {
  */
 const LABEL_GAP = Math.max(LOOK.label.offset - LOOK.label.h / 2, LOOK.label.side);
 /** 配管の図の流れた量の札を描く処理が最初に置く、札の四角から管の真ん中までの間。管の太さの半分と、管から札までの離れを足す */
-const CHIP_GAP = PIPE_LOOK.bus.case / 2 + PIPE_LOOK.chip.off;
+const CHIP_GAP = PIPE_FIRST.busCase / 2 + PIPE_FIRST.chipOff;
 
 /** 輪の辺を、閉じる辺も含めて 1 本ずつ */
 function* edgesOf(rings: Point[][]): Generator<[Point, Point]> {
@@ -238,7 +260,44 @@ function insideRings(rings: Point[][], [px, py]: Point): boolean {
   return winding !== 0;
 }
 
+/**
+ * 凸な輪 `ring` と四角 `r` が、`BITE` より深く重なるか (#3631)。2 つの形の辺に直交する向きの全てで、影が `BITE` より長く重なる時に重なる。
+ * 1 つの向きでも影が離れれば、その向きに 2 つの形を分ける線が引ける
+ */
+function overlapsRing(ring: Point[], r: Rect): boolean {
+  const box: Point[] = [
+    [r.x, r.y],
+    [r.x + r.w, r.y],
+    [r.x + r.w, r.y + r.h],
+    [r.x, r.y + r.h],
+  ];
+  const normals = ring.map(([x, y], k): Point => {
+    const [nx, ny] = ring[(k + 1) % ring.length] as Point;
+    return [y - ny, nx - x];
+  });
+  return [[1, 0] as Point, [0, 1] as Point, ...normals].every(([ax, ay]) => {
+    const length = Math.hypot(ax, ay);
+    const shadow = (points: Point[]): number[] => points.map(([x, y]) => (x * ax + y * ay) / length);
+    const [a, b] = [shadow(ring), shadow(box)];
+    return Math.min(Math.max(...a), Math.max(...b)) - Math.max(Math.min(...a), Math.min(...b)) > BITE;
+  });
+}
+
 /** 点 `p` から形の縁までの距離。形の内の点は負の値にする */
+/** 折れ線が、形の縁から `BITE` より内に入るか。区間を 1px ずつ辿って測る */
+function runsInside(points: Point[], rings: Point[][]): boolean {
+  for (let k = 1; k < points.length; k++) {
+    const [a, b] = [points[k - 1] as Point, points[k] as Point];
+    const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      if (signedDistance(rings, [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]) < -BITE)
+        return true;
+    }
+  }
+  return false;
+}
+
 function signedDistance(rings: Point[][], p: Point): number {
   let best = Number.POSITIVE_INFINITY;
   for (const [a, b] of edgesOf(rings)) {
@@ -249,6 +308,22 @@ function signedDistance(rings: Point[][], p: Point): number {
     best = Math.min(best, Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy)));
   }
   return insideRings(rings, p) ? -best : best;
+}
+
+/**
+ * 配管の図の、部品 (`pieces`) に記録しない描いた物 (囲いの枠、値の箱、札、ログの札、呼び出しの札) の四角 (#3721)。
+ * 空き帯を数える時に、描いた物として部品と字に重ねる
+ */
+function pipeAreas(pipe: PipeLayout): { rect: Rect; part: LayoutPart }[] {
+  const names = new Map(pipe.parties.map((p) => [p.id, p.name]));
+  const box = (id: string): LayoutPart => ({ kind: "box", name: names.get(id) ?? id });
+  return [
+    ...pipe.housings.map((h) => ({ rect: h, part: box(h.party) })),
+    ...pipe.plates.map((p) => ({ rect: p, part: { kind: "text" as const, text: p.name } })),
+    ...pipe.chips.map((c) => ({ rect: c, part: { kind: "text" as const, text: c.text } })),
+    ...(pipe.logCards ?? []).map((c) => ({ rect: c, part: { kind: "text" as const, text: c.title } })),
+    ...(pipe.callCards ?? []).map((c) => ({ rect: c, part: { kind: "text" as const, text: c.title } })),
+  ];
 }
 
 /**
@@ -316,7 +391,7 @@ export const breakKey = (b: LayoutBreak): string => JSON.stringify([b.kind, b.st
 
 /** 描いた結果の崩れを、見え始める段の順に並べる */
 export function findBreaks(input: BreakInput): LayoutBreak[] {
-  const { inks, traces, framed, stills, boxes, edges, groups = [], layout, outlines, frame, borders = [] } = input;
+  const { inks, traces, framed, stills, boxes, edges, groups = [], layout, outlines, frame, borders = [], strokes = [] } = input;
   const names = new Map(boxes.map((b) => [b.id, b.name]));
   const nameOf = (id: string): string => names.get(id) ?? id;
   /** `items` が揃って見える最初の段 (1 から数える)。揃って見えなければ `undefined` */
@@ -333,7 +408,7 @@ export function findBreaks(input: BreakInput): LayoutBreak[] {
   const shaped = boxes.filter((b) => outlines.has(b.id));
   // 運ぶ物が見えている所と間 (#3518)。運ぶ物は箱の名札と段の番号の印を持たない字として残り、置き場の枠の中に中心を持つ字は運ぶ物だけ
   const seats = inks.flatMap((ink) =>
-    ink.box === undefined && ink.badge !== true ? ink.shown.map(([a, b]): Seat => [...centerOf(ink.rect), a, b]) : [],
+    ink.box === undefined && ink.badge !== true ? ink.shown.map(([a, b]): Seat => [...centerOf(ink.rect), a, b, ink.rect.w / 2]) : [],
   );
   for (const ink of badges) {
     const center = centerOf(ink.rect);
@@ -435,14 +510,35 @@ export function findBreaks(input: BreakInput): LayoutBreak[] {
   });
 
   // 札を持たない字を横切る線。札の地は下の線を隠すので数えず、段の番号と図の部品は書き手が書いた字でないので数えない
+  /** 線ごとの、字を横切った箱。箱の裏を通る線 (#3607) は、字を横切った箱を2度は知らせない */
+  const crossedText = new Map<Trace, Set<string>>();
   for (const ink of inks) {
     if (ink.boxed === true || ink.badge === true || ink.part !== undefined) continue;
     for (const trace of traces) {
       if (!crossesRect(trace.points, ink.rect, BITE)) continue;
       const seen = firstSeen(ink, trace);
       if (seen === undefined) continue;
+      if (ink.box !== undefined)
+        crossedText.set(trace, (crossedText.get(trace) ?? new Set()).add(ink.box));
       add("line-crosses-text", seen, [
         { kind: "line", from: nameOf(trace.from), to: nameOf(trace.to), step: edgeSteps.get(trace.points) ?? seen },
+        { kind: "text", text: ink.text, ...(ink.box === undefined ? {} : { box: nameOf(ink.box) }) },
+      ]);
+    }
+    // 時間軸の図の針と範囲の囲みの縁も、線と同じく札を持たない字を横切れば崩れにし、部品の名前で知らせる (#3631)
+    for (const stroke of strokes) {
+      if (!crossesRect(stroke.points, ink.rect, BITE)) continue;
+      add("line-crosses-text", firstSeen(ink, stroke), [stroke.part, { kind: "text", text: ink.text, ...(ink.box === undefined ? {} : { box: nameOf(ink.box) }) }]);
+    }
+  }
+
+  // 列の図の札に押した印。印の地は下の字を隠すので、同じ止め絵に見えている札を持たない字に重なれば崩れにする (#3631)
+  for (const stamp of inks) {
+    if (stamp.cover === undefined) continue;
+    for (const ink of inks) {
+      if (ink === stamp || ink.boxed === true || ink.badge === true || ink.part !== undefined || !overlapsRing(stamp.cover, ink.rect)) continue;
+      add("chip-over-part", firstSeen(stamp, ink), [
+        { kind: "stamp", text: stamp.text },
         { kind: "text", text: ink.text, ...(ink.box === undefined ? {} : { box: nameOf(ink.box) }) },
       ]);
     }
@@ -481,6 +577,26 @@ export function findBreaks(input: BreakInput): LayoutBreak[] {
       const seen = firstSeen(trace);
       if (seen !== undefined) add("line-near-border", Math.max(seen, lineStep ?? seen), [line(seen), { kind: "group", name: group.name }]);
     }
+    // 線の両端でない箱の中を通る線 (#3607)。線は箱の下に描くので箱に隠れ、その箱へ出入りする線に読める。
+    // 字を横切った箱は字を横切る崩れで知らせた。形を持つ箱は見えている形の中だけを数える
+    for (const box of boxes) {
+      if (
+        box.id === trace.from ||
+        box.id === trace.to ||
+        crossedText.get(trace)?.has(box.id) === true
+      )
+        continue;
+      const outline = outlines.get(box.id);
+      if (!(outline ? runsInside(trace.points, outline) : crossesRect(trace.points, box, BITE)))
+        continue;
+      const ink = boxInk.get(box.id);
+      const seen = ink ? firstSeen(trace, ink) : firstSeen(trace);
+      if (seen !== undefined)
+        add("line-behind-box", Math.max(seen, lineStep ?? seen), [
+          line(seen),
+          { kind: "box", name: box.name },
+        ]);
+    }
   }
 
   // 時間軸の部品は、囲みの枠を越えるか、枠の線の内側の縁から`PANEL_GAP`より近ければ崩れにする (#3527)
@@ -493,6 +609,13 @@ export function findBreaks(input: BreakInput): LayoutBreak[] {
     if (!ring) continue;
     const fits = [rect.x, rect.x + rect.w].every((x) => [rect.y, rect.y + rect.h].every((y) => Math.hypot(x - ring.cx, y - ring.cy) <= ring.r + ROUNDING));
     if (!fits) add("title-outside-ring", firstSeen(ink), [{ kind: "text", text: ink.text }, { kind: "ring" }]);
+  }
+
+  // 1 行に 16 字入らない幅で折った字 (#4009)。描き方が字を折る所を広げ忘れると、字を折る処理が下限の幅で折った字が所からはみ出す
+  for (const ink of inks) {
+    const { wrap } = ink;
+    if (wrap === undefined || wrap.width >= WRAP.least * wrap.size - ROUNDING) continue;
+    add("text-wrapped-narrow", firstSeen(ink), [{ kind: "text", text: wrap.text }, { kind: "room", chars: Math.round((wrap.width / wrap.size) * 10) / 10 }]);
   }
 
   // 図の枠からはみ出す部品 (#3515)。枠の外へ触れている間より多く出た字と札と丸と絵柄と運ぶ物と線を、出た量の最も多い端で知らせる。
@@ -587,7 +710,7 @@ export function findBreaks(input: BreakInput): LayoutBreak[] {
       }
     }
 
-  if (input.pieces) out.push(...pipeBreaks(input.pieces, stills));
+  if (input.pieces) out.push(...pipeBreaks(input.pieces, stills, input.inks, input.frame, layout?.kind === "pipe" ? pipeAreas(layout as PipeLayout) : []));
 
   const seen = new Set<string>();
   return out

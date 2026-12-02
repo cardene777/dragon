@@ -1,0 +1,9 @@
+<dg-sequence title="ログインを頼む">
+  <dg-box id="ブラウザ" sub="利用者が操作する">利用者のブラウザ</dg-box>
+  <dg-box id="アプリ" sub="ログインを頼む側">アプリ</dg-box>
+
+  <dg-step title="ログインを押す">
+    <dg-body>利用者がアプリのログインを押す。</dg-body>
+    <dg-edge from="ブラウザ" to="アプリ">GET /login</dg-edge>
+  </dg-step>
+</dg-sequence>

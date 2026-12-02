@@ -9,6 +9,7 @@
  * 版2の原本を足す前と同じ図からは同じ id の SVG を描く。
  */
 import { lifelinesOf } from "./blocks/lifeline/read";
+import { readyParts } from './kinds/registry';
 import type { Diagram, DiagramBlocks, DiagramModel, TryItem } from "./schema";
 
 /** この道具が読める原本の版。版1の原本は読む時にこの版へ移す (#3346) */
@@ -33,6 +34,10 @@ export const HOMES = [
   ["item", "lineup.items"],
   ["role", "lineup.roles"],
   ["hold", "pipe.holds"],
+  ["table", "er.tables"],
+  ["circle", "venn.sets"],
+  ["gauge", "gauge"],
+  ["card", "cards.items"],
 ] as const satisfies readonly (readonly [keyof DiagramBlocks, string])[];
 
 type Obj = Record<string, unknown>;
@@ -42,13 +47,25 @@ const isObject = (value: unknown): value is Obj => typeof value === "object" && 
 const blank = (value: unknown): boolean => value === undefined || (Array.isArray(value) && value.length === 0);
 
 /**
+ * 版1に無かった欄のうち、描く処理の形と原本の根に同じ形で置く欄。
+ * 量の図 (#3560) の見た目と項目、2つの軸で置く図 (#3622) の軸と課題、回り続ける図の見た目 (#3638)、量の行き先の図の見た目 (#3641)
+ */
+const ROOTED = ["chart", "matrix", "cycle", "sankey"] as const;
+
+/** `from` の `ROOTED` の欄のうち、書いた欄だけ */
+const rooted = (from: object): Obj => Object.fromEntries(ROOTED.flatMap((key) => ((from as Obj)[key] === undefined ? [] : [[key, (from as Obj)[key]]])));
+
+/**
  * 描く処理の形を版2の原本にする。空の並びは書かず、`blocks` の欄は `HOMES` の順に並べる。
  * 試す図 (#3337) は版1に無かった種類なので `HOMES` を通さず、部品 (`part`) とチップ (`item`) と並べる組 (`side`) と関門 (`check`、#3476) をこの順に置く。
  * 舞台 (#3593) を持つ試す図は、舞台の欄 (`stage`) だけを置く。
- * 量の図 (#3560) も版1に無かった種類で、見た目と項目を `blocks` でなく根の種類の欄 (`chart`) のまま移す
- * 手順の図 (#3561) も版1に無かった種類なので、箱 (`box`) と判断 (`choice`) と中身の帯 (`strip`) と今回は通らない道 (`path`) をこの順に置く
+ * 量の図 (#3560) も版1に無かった種類で、見た目と項目を `blocks` でなく根の種類の欄 (`chart`) のまま移す。2つの軸で置く図 (#3622) の軸と課題と、回り続ける図の見た目 (#3638) も根の欄 (`matrix` と `cycle`) のまま移す
+ * 手順の図 (#3561) も版1に無かった種類なので、箱 (`box`) と判断 (`choice`) と中身の帯 (`strip`) と今回は通らない道 (`path`) をこの順に置く。
+ * パイプ図の置き方 (`layout`、Tracelyth #165) は、見せ方と同じく根の欄のまま移す
  */
 export function fromModel(model: DiagramModel, version: number): Diagram {
+  const own = readyParts(model.kind)?.model;
+  if (own) return own.from(model, version);
   const source = model as unknown as Obj;
   const blocks: Obj = {};
   if (model.kind === "try" && model.try?.stage !== undefined) {
@@ -63,6 +80,7 @@ export function fromModel(model: DiagramModel, version: number): Diagram {
     if (!blank(model.flow?.choices)) blocks.choice = model.flow?.choices;
     if (model.strip !== undefined) blocks.strip = model.strip;
     if (!blank(model.flow?.paths)) blocks.path = model.flow?.paths;
+    if (!blank(model.gauge)) blocks.gauge = model.gauge;
   } else {
     for (const [field, home] of HOMES) {
       const [section, inner] = home.split(".");
@@ -75,10 +93,24 @@ export function fromModel(model: DiagramModel, version: number): Diagram {
     kind: model.kind,
     title: model.title,
     ...(model.view !== undefined ? { view: model.view } : {}),
+    // 箱の説明の見せ方 (#3877) も、見せ方と同じく根の欄のまま移す
+    ...(model.note !== undefined ? { note: model.note } : {}),
+    ...(model.layout !== undefined ? { layout: model.layout } : {}),
+    ...(model.routes !== undefined ? { routes: model.routes } : {}),
     ...(model.define !== undefined ? { define: model.define } : {}),
-    ...(model.chart !== undefined ? { chart: model.chart } : {}),
-    blocks,
+    ...rooted(source),
+    // 列の図の見た目 (#3625) は版1に無かった欄なので、`HOMES` を通さず根の欄 (`lineup`) に移す
+    ...(model.lineup?.shape !== undefined ? { lineup: { shape: model.lineup.shape } } : {}),
+    // 集合の重なりの図の見た目 (#3635) も同じく根の欄 (`venn`) に移す。集まりは `HOMES` の `circle` が移す
+    ...(model.venn?.shape !== undefined ? { venn: { shape: model.venn.shape, ...(model.venn.unit !== undefined ? { unit: model.venn.unit } : {}) } } : {}),
+    // 時系列図の見た目 (#3720) も根の欄 (`sequence`) に移す。生存線の並びは箱の並びから組み直せるので書かない
+    ...(model.sequence?.shape !== undefined ? { sequence: { shape: model.sequence.shape } } : {}),
+    // 選べる図の見た目 (#3873) も根の欄 (`try`) に移す
+    ...(model.try?.shape !== undefined ? { try: { shape: model.try.shape } } : {}),
+    blocks: blocks as DiagramBlocks,
     steps: model.steps,
+    // 場面 (#3878) は、段と同じく根の欄のまま移す
+    ...(model.scenes !== undefined ? { scenes: model.scenes } : {}),
   };
 }
 
@@ -90,9 +122,13 @@ export const isVersion1 = (input: unknown): input is Obj =>
  * 版2の原本を描く処理の形にする。欄と並びは版1の原本を読んでいた時と同じにする
  * (版、種類、題、見せ方、区画、箱、帯、段、生存線、移れる道、枝、チップ、配管の図の始めの値、時間軸の図の欄)。
  * 時系列図の生存線は、箱の並びのまま左から組む。試す図 (#3337) は部品とチップと関門 (#3476) を試す図の欄 (`try`) に持つ。
- * 手順の図 (#3561) は判断と今回は通らない道を手順の図の欄 (`flow`) に持つ
+ * 手順の図 (#3561) は判断と今回は通らない道を手順の図の欄 (`flow`) に持つ。表どうしの関係の図 (#3618) は表を表どうしの関係の図の欄 (`er`) に持つ。
+ * 集合の重なりの図 (#3620) は集まりと見た目 (#3635) を集合の重なりの図の欄 (`venn`) に持つ。
+ * 持ち主ごとのカードの図 (#3846) は最初の段より前から在るカードを持ち主ごとのカードの図の欄 (`cards`) に持つ
  */
 export function toModel(diagram: Diagram): DiagramModel {
+  const own = readyParts(diagram.kind)?.model;
+  if (own) return own.to(diagram);
   const b = diagram.blocks;
   const boxes = b.box ?? [];
   if (diagram.kind === "try")
@@ -110,6 +146,7 @@ export function toModel(diagram: Diagram): DiagramModel {
         ...(b.side !== undefined ? { sides: b.side } : {}),
         ...(b.check !== undefined ? { checks: b.check } : {}),
         ...(b.stage !== undefined ? { stage: b.stage } : {}),
+        ...(diagram.try !== undefined ? { shape: diagram.try.shape } : {}),
       },
     };
   if (diagram.kind === "flow")
@@ -118,10 +155,13 @@ export function toModel(diagram: Diagram): DiagramModel {
       kind: diagram.kind,
       title: diagram.title,
       ...(diagram.view !== undefined ? { view: diagram.view } : {}),
+      ...(diagram.note !== undefined ? { note: diagram.note } : {}),
       ...(diagram.define !== undefined ? { define: diagram.define } : {}),
       boxes,
       ...(b.strip !== undefined ? { strip: b.strip } : {}),
+      ...(b.gauge !== undefined ? { gauge: b.gauge } : {}),
       steps: diagram.steps,
+      ...(diagram.scenes !== undefined ? { scenes: diagram.scenes } : {}),
       flow: { choices: b.choice ?? [], paths: b.path ?? [] },
     };
   return {
@@ -129,17 +169,33 @@ export function toModel(diagram: Diagram): DiagramModel {
     kind: diagram.kind,
     title: diagram.title,
     ...(diagram.view !== undefined ? { view: diagram.view } : {}),
+    // 箱の説明の見せ方 (#3877)。札で見せる図だけが持つ
+    ...(diagram.note !== undefined ? { note: diagram.note } : {}),
+    ...(diagram.layout !== undefined ? { layout: diagram.layout } : {}),
+    ...(diagram.routes !== undefined ? { routes: diagram.routes } : {}),
     ...(diagram.define !== undefined ? { define: diagram.define } : {}),
     ...(b.group !== undefined ? { regions: b.group } : {}),
     boxes,
     ...(b.strip !== undefined ? { strip: b.strip } : {}),
+    // 量の目盛り (#3880) は版1に無かった欄なので、版2の原本の `gauge` をそのまま持つ
+    ...(b.gauge !== undefined ? { gauge: b.gauge } : {}),
     steps: diagram.steps,
-    ...(diagram.kind === "sequence" ? { sequence: lifelinesOf(boxes) } : {}),
-    ...(diagram.chart !== undefined ? { chart: diagram.chart } : {}),
+    // 場面 (#3878) は、場面を書ける図の種類 (手順の図と列の図) だけが持つ
+    ...(diagram.scenes !== undefined ? { scenes: diagram.scenes } : {}),
+    // 時系列図の生存線は箱の並びから組み、見た目 (#3720) は原本の根の `sequence` の欄から移す
+    ...(diagram.kind === "sequence" ? { sequence: { ...lifelinesOf(boxes), ...diagram.sequence } } : {}),
+    ...rooted(diagram),
     ...(b.path !== undefined ? { state: { paths: b.path } } : {}),
     ...(b.branch !== undefined ? { git: { branches: b.branch } } : {}),
-    ...(b.item !== undefined ? { lineup: { items: b.item, ...(b.role !== undefined ? { roles: b.role } : {}) } } : {}),
+    // 見た目 (#3625) だけを持ちチップを持たない列の図も、見た目を落とさないよう列の図の欄を置く。空のチップの並びは `fromModel` が書き戻さない
+    ...(b.item !== undefined || diagram.lineup !== undefined
+      ? { lineup: { items: b.item ?? [], ...(b.role !== undefined ? { roles: b.role } : {}), ...(diagram.lineup !== undefined ? { shape: diagram.lineup.shape } : {}) } }
+      : {}),
     ...(b.hold !== undefined ? { pipe: { holds: b.hold } } : {}),
+    ...(b.table !== undefined ? { er: { tables: b.table } } : {}),
+    ...(b.circle !== undefined || diagram.venn !== undefined ? { venn: { sets: b.circle ?? [], ...(diagram.venn ?? {}) } } : {}),
+    // 持ち主ごとのカードの図 (#3846) の、最初の段より前から在るカード
+    ...(b.card !== undefined ? { cards: { items: b.card } } : {}),
     ...(b.scale !== undefined || b.row !== undefined || b.task !== undefined
       ? {
           time: {
@@ -160,12 +216,17 @@ export function toModel(diagram: Diagram): DiagramModel {
  * 版1の原本を、検査の前に版2の形へ移す。形を確かめる前に呼ぶので、知らない欄と形の違う値と空の並びはそのまま移し、検査に任せる
  * (版1で誤りだった原本は、版2でも同じ値の誤りになる)。空の並びを外して欄を整えるのは、検査を通った後の `fromModel` が行う。
  * 図の種類の欄 (`state`、`git`、`time`、`lineup`) は、中の欄を全て移せた時だけ消す。時系列図の生存線の欄 (`sequence`) は、箱の並びから組み直せるので書かない。
+ * 時系列図の見た目 (`sequence.shape`、#3720) だけは版2の根の `sequence` の欄に残す。
  * 時系列図でない図の生存線の欄は版1でも書けなかったので、根に残して検査に断らせる
  */
 export function upgrade(input: Obj, version: number): Obj {
   const rest: Obj = { ...input };
   delete rest.version;
-  if (rest.kind === "sequence") delete rest.sequence;
+  if (rest.kind === "sequence") {
+    const shape = isObject(rest.sequence) ? rest.sequence.shape : undefined;
+    delete rest.sequence;
+    if (shape !== undefined) rest.sequence = { shape };
+  }
   const out: Obj = {};
   const blocks: Obj = {};
   const moved = new Set<string>();

@@ -17,7 +17,7 @@
 | 注文の図を原本の JSON から描いた時、試作 (`docs/design/base/scenes/order.js`) と同じ題の 10 段が順に動き、各段で札 `#1042` が線の上を走って着いた状態に乗る | `pnpm exec vitest run packages/dragon/test/state-diagram.test.ts`の検査`order-renders-10-steps`が通る | #3163 |
 | 状態の箱は、札が乗っている段の間は光り、札が出た後は右上に済んだ印が残る | `pnpm exec vitest run packages/dragon/test/state-diagram.test.ts`の検査`state-marks-current-and-left-states`が通る | #3163 |
 | 同じ状態へ戻る線 (検品する) を状態の箱の下に描き、その段で札がその線を回る | `pnpm exec vitest run packages/dragon/test/state-diagram.test.ts`の検査`state-draws-self-loop-under-box`が通る | #3163 #3171 |
-| 見せ方を書かない注文の図を開いた時、字の大きさから全体を止めて中だけを動かす見せ方 (`fixed`) になる | `pnpm exec vitest run packages/dragon/test/state-diagram.test.ts`の検査`order-opens-fixed`が通る | #3163 |
+| 見せ方を書かない注文の図を開いた時、元の幅の枠では全体を止めて中だけを動かす見せ方 (`fixed`) になり、幅720pxの枠では一番小さい字が10.5pxを割るので寄って追う (#4141で、720pxでも全体を止める形から変えた) | `pnpm exec vitest run packages/dragon/test/state-diagram.test.ts`の検査`order-chooses-view-from-smallest-text`が通る | #3163、#4141 |
 | OAuth は 12 段、CCIP は 13 段が順に動き、箱どうしと線の名前と箱が 10px 以上離れる | `pnpm test`の検査`oauth-renders-12-steps`と`ccip-renders-13-steps`と`layout-keeps-10px-gap`が通る | #3163 #3171 |
 | 描画は色、字、余白、線の曲がりの半径を共通の値の表からだけ読み、描画の file に色の値と字の大きさを直接書かない | `pnpm test`の検査`renderers-read-values-from-one-table`が通る | #3163 #3171 |
 | `dragon export` は図の種類に関わらず同じ処理で mp4、GIF、HTML、PNG の 4 つを書き出し、同じ JSON を 2 回書き出した PNG がバイト単位で一致する。注文の図は書き出した HTML で全ての段を送れる | `pnpm exec vitest run packages/dragon/test/export.test.ts`の検査`export-writes-four-formats`と`export-is-deterministic`と`html-export-draws-every-kind`が通る | #3163 #3171 |

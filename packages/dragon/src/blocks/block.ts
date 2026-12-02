@@ -22,6 +22,12 @@ import type { Attr } from "../read-kit";
 import type { Box, ChartItem, DiagramModel, DiagramEvent, GitBranch, LineupItem, LineupRole, PipeHold, Region, StatePath, Step, StripMeter, TimePeriod, TimePoint, TimeRow, TimeScale, TimeTask, TryCheck, TryItem, TryPart } from "../schema";
 import type { PipeRun } from "../pipe-run";
 import type { FlowChoice, FlowLine } from "./choice/block";
+import type { ErTable } from "./table/block";
+import type { GaugeDraft } from "./gauge/block";
+import type { MatrixAxis, MatrixShape } from "./axis/block";
+import type { MatrixItem } from "./matrix-item/block";
+import type { VennSet } from "./circle/block";
+import type { CardItem } from "./card/block";
 import type { TryRun } from "../try-state";
 import type { SourceLine } from "../tokenize";
 
@@ -51,11 +57,19 @@ export interface StepDraft {
   sources: NonNullable<Step["sources"]>;
   /** 段の要点。配管の図の `gist` の行を読むまで無い (#3464) */
   gist?: string;
+  /** 場面が止まる理由 (#3878)。場面の中の段の `stop` の行を読むまで無い */
+  stop?: string;
   events: DiagramEvent[];
 }
 
 /** 宣言の行でブロックが組む、図の原本の欄。parser が図の原本の決まった位置に置く */
 export interface FigureDraft {
+  /**
+   * 描く処理の形の根に置く、図の種類のブロックが確かめてから組んだ欄。記法を読む処理はこの欄をそのまま根に移す。
+   * 量の図は項目のブロック、表どうしの関係の図は表のブロック、2つの軸で置く図は軸のブロック、集合の重なりの図は集まりの円のブロック、
+   * 回り続ける図の見た目と向き (#3638) は輪のブロックが置く。ブロックは前に置かれた欄を残して足す
+   */
+  root?: Partial<Pick<DiagramModel, "chart" | "er" | "matrix" | "venn" | "cycle" | "sankey" | "cards">>;
   /** 宣言した区画。区画のブロックが `group` の行で足す */
   regions: Region[];
   /** 宣言した箱。箱のブロックが `box` の行で足す */
@@ -68,15 +82,19 @@ export interface FigureDraft {
   strip?: { title: string; fields: string[] };
   /** 時間軸の図の物差しの欄。中身の帯のブロックが `strip` の行の欄の `[meter: <割合>]` で組む */
   meters: StripMeter[];
+  /** 量の目盛り (#3880)。目盛りのブロックが `gauge` の行で足し、全ての宣言を読んでから `on` の箱と中身の帯の欄との重なりを確かめる */
+  gauge?: GaugeDraft[];
   /** 状態遷移図の、最初の段より前に書いた移れる道。parser が段より前の線を見分けて、脇道のブロックの `readPath` で読む (#3347) */
   paths: StatePath[];
   /** 枝分かれの図の枝。枝のブロックが `branch` の行で足す (#3347) */
   branches: GitBranch[];
   /**
    * 枝分かれの図で積んだ commit と、枝の札が今指す commit (まだ何も指さない枝は `null`)。
-   * commit のブロックが積み、枝のブロックが枝を切る行で札を置き、parser が札を動かす線で札を動かす (#3347)
+   * commit のブロックが積み、枝のブロックが枝を切る行で札を置き、parser が札を動かす線で札を動かす (#3347)。
+   * `head` は HEAD が今指す commit (`at`) と枝 (`on`、枝から離れた間は `null`) で、並べ方 (`kinds/git/layout.ts`) と同じ決まりで動かす。
+   * `deleted` は消した枝で、枝を消すブロックが足す。HEAD が指す枝を消す行と、消した枝を使う行を断るために持つ (#3632)
    */
-  git: { commits: Set<string>; tips: Map<string, string | null> };
+  git: { commits: Set<string>; tips: Map<string, string | null>; head: { at: string | null; on: string | null }; deleted: Set<string> };
   /**
    * 時間軸の図の目盛りと区切りと印の列と作業 (#3562) と節目と拡大の範囲。目盛りと針と、印の列と、作業の棒と、節目と、拡大の帯のブロックが宣言の行で組む (#3348)。
    * 目盛りの数が決まってから確かめる宣言の行の目盛りは `pending` に積み、最初の段を始める時か記法の終わりに 1 度だけ確かめる (`settled`)。
@@ -85,29 +103,74 @@ export interface FigureDraft {
   time: { scale?: TimeScale; period?: TimePeriod; rows: TimeRow[]; tasks: TimeTask[]; points: TimePoint[]; zoom?: { from: number; to: number }; pending: (() => void)[]; settled: boolean; needle: number };
   /** 木の図で書いた木の箱と、書いた行と名札の位置 (`boxes`) と、子の箱から親の名札 (`parents`)。葉と組んだ親のブロックが組む (#3348) */
   tree: { boxes: Map<string, { source: SourceLine; at: number }>; parents: Map<string, string> };
-  /** 列の図で宣言したチップと役と、今封をしている列。チップと役と封のブロックが組む (#3348) */
-  lineup: { items: LineupItem[]; roles: LineupRole[]; sealed: Set<string> };
+  /** 考えを広げる地図で書いた考えの名札と段 (真ん中の題が 0、枝が 1、葉が 2) と、真ん中の題の名札。考えのブロックが組む (#3619) */
+  mind: { levels: Map<string, number>; centre?: string };
+  /**
+   * 2つの軸で置く図の原本の `matrix` の欄。軸のブロックと課題のブロックが組む (#3622)。
+   * 見た目 `shape` と表の欄 `table` (#3637) は、軸のブロックが図の種類の行の属性 (`ParseState.head`) を確かめてから置く
+   */
+  matrix: { axes: MatrixAxis[]; items: MatrixItem[]; shape?: MatrixShape; table?: "none" };
+  /**
+   * 列の図で宣言したチップと役と、今封をしている列。チップと役と封のブロックが組む (#3348)。
+   * `shape` は図の種類の行の見た目 (#3625) で、読む処理が置き、チップのブロックが確かめる
+   */
+  lineup: { items: LineupItem[]; roles: LineupRole[]; sealed: Set<string>; shape?: Attr };
   /**
    * 試す図の部品とチップと網の節の関門。部品のブロックと入力の帯のブロックが宣言の行で組み、関門は網のブロックが `check` の行で足す (#3337、#3348、#3476)。
    * 部品を名指す属性と欄を名指す鍵は全ての宣言を読んでから確かめるので `pending` に積み、最初の段を始める時か記法の終わりに 1 度だけ確かめる。
-   * 確かめた後に、段の中の出来事を当てる状態 (`run`) を作る
+   * 確かめた後に、段の中の出来事を当てる状態 (`run`) を作る。
+   * `lines` は場面を選ぶ見た目 (`[shape: scenes]`、#3873) の図で、網と入力の帯と選ぶ値とチップを書いた行。全ての宣言を読んでから確かめる誤りを、その行に出す
    */
-  try: { parts: TryPart[]; items: TryItem[]; sides: string[][]; checks: TryCheck[]; pending: (() => void)[]; run?: TryRun };
+  try: { parts: TryPart[]; items: TryItem[]; sides: string[][]; checks: TryCheck[]; pending: (() => void)[]; run?: TryRun; lines?: Map<string, SourceLine> };
   /**
    * 配管の図の始めの値と、段の中の出来事を当てる手順と、開いている呼び出しを書いた行 (#3389)。槽のブロックが `hold` の行で始めの値を足し、
-   * 呼び出しの管のブロックが最初の段を始める時に手順 (`run`) を作る。開いている呼び出しを書いた行は手順の呼び出しと同じ順に積み、閉じない呼び出しの誤りで名指す
+   * 呼び出しの管のブロックが最初の段を始める時に手順 (`run`) を作る。開いている呼び出しを書いた行は手順の呼び出しと同じ順に積み、閉じない呼び出しの誤りで名指す。
+   * `notes` は名前の下の字 (`note`) を書いた箱の行と `note` の位置で、槽のブロックが全ての宣言を読んだ後にトークンの箱かを確かめる (#3803)
    */
-  pipe: { holds: PipeHold[]; run?: PipeRun; opened: SourceLine[] };
+  pipe: { holds: PipeHold[]; run?: PipeRun; opened: SourceLine[]; notes?: { source: SourceLine; id: string; at: number }[] };
   /**
    * 量の図の項目と、図の種類の行に書いた見た目 (#3560)。項目のブロックが `item` の行で項目を足し、
-   * 見た目は読む処理 (`parser.ts`) が図の種類の行の `[shape: ]` を置き、見た目のブロックが最初の段を始める時に確かめる
+   * 見た目は読む処理 (`parser.ts`) が図の種類の行の `[shape: ]` を置き、見た目のブロックが最初の段を始める時に確かめる。
+   * 点で数える見た目 (#3635) の 1 点の件数は図の種類の行の `[unit: ]` を同じく置く
    */
-  chart: { items: ChartItem[]; shape?: Attr };
+  chart: { items: ChartItem[]; shape?: Attr; unit?: Attr };
   /**
    * 手順の図の判断と、今回は通らない道と、読んだ線と、本筋の順 (#3561)。判断のブロックが `choice` の行で判断を足し、最初の段より前の線を道にする。
    * 読んだ線は判断から出る線の数と、記法の終わりの前へ戻る道の確かめに使い、本筋は段の線が初めて辿り着く順の箱と判断
    */
   flow: { choices: FlowChoice[]; paths: StatePath[]; lines: FlowLine[]; main: string[]; side: string[]; forked: string[] };
+  /**
+   * 表どうしの関係の図の表と、表を宣言した行と、結びの先 (#3618)。表のブロックが `table` と `field` の行で組む。
+   * 結びの先は後ろの表も指せるので、書いた行と結びの先の字の位置 (`at`) と結びを書いた表 (`from`) を積み、全ての宣言を読んでから確かめる
+   */
+  er: { tables: ErTable[]; lines: SourceLine[]; refs: { source: SourceLine; at: number; from: string; ref: string }[] };
+  /**
+   * 集合の重なりの図の集まりと、区画の名札ごとの今の数と、数を書いた行と、読んでいる段の番号 (#3620)。集まりの円のブロックが `item` と `set` の行で組む。
+   * 区画の数が 0 より小さくならないかは全ての段を読んでから確かめるので、数を書いた行と数の字の位置 (`at`) を段の番号と積む。段の番号は最初の段を始めるまで -1。
+   * 点で数える見た目 (#3635) の点の数を全ての段を読んでから数えるので、どれにも入らない数も段の番号と積む (`nones`)。
+   * 見た目と 1 点の件数は、読む処理 (`parser.ts`) が図の種類の行の `[shape: ]` と `[unit: ]` を置く
+   */
+  venn: {
+    sets: VennSet[];
+    now: Map<string, number>;
+    writes: { key: string; value: number; source: SourceLine; at: number; step: number }[];
+    nones: { value: number; step: number }[];
+    step: number;
+    shape?: Attr;
+    unit?: Attr;
+  };
+  /**
+   * 量の行き先の図の線と、線の名前から読んだ量 (#3626)。量の帯のブロックが段の中の線から積み、最初の線を読んだ時に作る。
+   * 入る量より出る量の和が大きい箱は全ての線を読んでから確かめるので、線を書いた行と量の字の位置 (`at`) を積む。
+   * 記法を読む処理は最初に読む script に入るので、ほかの図の種類の下ごしらえと違い、量の行き先の図を読む時だけ後から読む読み方が作る
+   */
+  sankey?: { flows: { from: string; to: string; amount: number; source: SourceLine; at: number }[] };
+  /**
+   * 持ち主ごとのカードの図の、最初の段より前に書いたカードと、今在るカードと消したカードの名札 (#3846)。
+   * 持ち主ごとのカードのブロックがカードの行で積み、消す行と断る行と線の受ける側の名札を確かめる。
+   * 量の行き先の図と同じく、持ち主ごとのカードの図を読む時だけ後から読む読み方が作る
+   */
+  cards?: { items: CardItem[]; live: Set<string>; gone: Set<string> };
 }
 
 /** ブロックの読む処理が受ける、読んでいる記法の状態 */
@@ -118,10 +181,23 @@ export interface ParseState {
   readonly kind: KindName;
   /** 行ごとに書ける属性の鍵 (語の表の `ATTRS`)。鍵は行の頭の語で、線の行は `edge` */
   readonly attrs: Readonly<Record<string, readonly string[]>>;
+  /** 図の種類の行の属性。図の種類だけが使う属性は、その図の種類のブロックが読んで確かめる (#3637) */
+  readonly head: ReadonlyMap<string, Attr>;
+  /**
+   * 箱の説明を押すと出る札で見せる図か (#3877)。1 行目の `[note: pop]` か、読む時に渡した既定 (Markdown の頁の `note: pop`) で決まる。
+   * 箱の行の `example` は札で見せる図にだけ書ける
+   */
+  readonly pop: boolean;
   /** 段の中に書く行の書き先の段。最初の `step` より前に書いた行は誤りで止める */
   readonly inStep: (source: SourceLine) => StepDraft;
   /** 書いている段。最初の `step` より前は `undefined` (#3348) */
   readonly current: () => StepDraft | undefined;
+  /** 書いている場面の名前 (#3878)。`scene` の行から `end` の行までの間だけ持ち、外では `undefined` */
+  readonly scene: () => string | undefined;
+  /** `scene <名前>` の行で場面を書き始める (#3878)。書いている段を閉じ、図の種類が段を読みながら積む状態を共通の段の終わりに戻す */
+  readonly openScene: (source: SourceLine, name: string) => void;
+  /** `end` の行で書いている場面を閉じる (#3878)。書いている段を閉じて場面の段に足す */
+  readonly closeScene: () => void;
   /**
    * 書いている段を閉じて、原本の段の並びへ足す。段の無い時は何もしない。
    * 開いたままの区画と、時間軸の図の宣言の目盛りを先に確かめ、誤りで止める
@@ -154,6 +230,11 @@ export interface ParseState {
    * `end` は線の名前の後ろの位置で、書くべき列が無い時に誤りの位置として示す
    */
   readonly columns: (source: SourceLine, from: string, to: string, attrs: Map<string, Attr>, end: number) => { at?: number; into?: number };
+  /**
+   * 行の頭の語 `word` の行を読む、持っている読み方の処理。図の種類のブロックが、ほかのブロックの行を鍵を足して読ませる時に使う
+   * (回り続ける図の箱の行の手順の長さ、#3638)。ブロックの読み方の file を直に読み込むと、束ねる道具がその file を最初に読む別の file に分けるので、ここから引く
+   */
+  readonly reader: (word: string) => HeadReader | undefined;
   /** 宣言の行でブロックが組む、図の原本の欄 */
   readonly figure: FigureDraft;
 }

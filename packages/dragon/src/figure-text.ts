@@ -11,6 +11,9 @@ export interface FigureText {
   cannotDraw: (detail: string) => string;
   /** 軽い入口で読んでいない種類を描いた時の誤り (#3248) */
   kindNotLoaded: (kind: string) => string;
+  /** 軽い入口で、手描きの線 (`line: "pen"`) の処理を読まずに描いた時の誤り (#3643) */
+  penNotLoaded: string;
+  sequenceLookNotLoaded: string;
   /** 描く設定の `colors` (#3198) の誤り。色味に無い色の名前と、色の値として読めない値の色の名前 */
   unknownColor: (name: string) => string;
   unreadableColor: (name: string) => string;
@@ -25,6 +28,11 @@ export interface FigureText {
   next: string;
   /** 段の一覧の読み上げの名前 */
   steps: (title: string) => string;
+  /** 配管の図を送る枠の読み上げの名前 */
+  scrollFrame: (title: string) => string;
+  /** 札で見せる図 (#3877) の、印の付いた箱の読み上げの名前と、札の閉じるのアイコンの読み上げの名前 */
+  openNote: (name: string) => string;
+  closeNote: string;
   /** 状態遷移図の脇道の囲みの名前と添え書き (#3163)。添え書きの 2 行目は脇道へ入れる状態の数を言う (#3171) */
   side: string;
   sideNote: string;
@@ -63,36 +71,11 @@ export interface FigureText {
   taskRange: (unit: string, from: string, to: string) => string;
   headJoin: string;
   empty: string;
-  /**
-   * 列の図の卓の形 (#3351)。札と置き場の名前の下の字、選んだ札の印、封の字、「この先」の帯の字、空の置き場の字。
-   * 札の下の一言は、色付きのチップの席の番号、置き場に無かったチップを足したこと、置き場に在った色付きのチップが無いことを言う
-   */
-  lineupInOrder: string;
-  lineupNoOrder: string;
-  lineupPicked: string;
-  lineupSealed: string;
-  lineupAhead: string;
-  lineupEmpty: string;
-  lineupAt: (name: string, n: number) => string;
-  lineupAdded: (names: string[]) => string;
-  lineupMissing: (name: string) => string;
+  /** 並べる見せ方の場面の図で、場面が分かれる箱か帯に掛ける札の字 (#4019) */
+  sceneFork: string;
   /** 配管の図の拡大と縮小の釦の読み上げの名前 (#3418) */
   zoomIn: string;
   zoomOut: string;
-  /**
-   * 配管の図の下の段の矢印と呼び出しの結果 (#3418、#3450)。結果の一覧の名前、矢印の札 (送る、呼ぶ、返す、計算する、記録を出す)、
-   * 同じ段で戻った呼び出しの返した値の札、確かめた式を満たした時と満たさない時の札、中身の無い所の印、
-   * 一覧の先頭に置くいちばん外の呼び出しの札、戻る前の呼び出しの返した値の欄、取り消しの札
-   */
-  calls: string;
-  flowTags: Record<"move" | "call" | "return" | "calc" | "emit", string>;
-  returnOf: (label: string) => string;
-  checkPass: string;
-  checkFail: string;
-  callNone: string;
-  deal: string;
-  waiting: string;
-  reverted: string;
   /** 配管の図の下の、段の要点の札の名札 (#3464)。読み上げの段の一覧でも要点の前に置く */
   gist: string;
 }
@@ -118,6 +101,8 @@ export const FIGURE_TEXT: Record<NotationLang, FigureText> = {
   ja: {
     cannotDraw: (detail) => `図を描けない: ${detail}`,
     kindNotLoaded: (kind) => `${kind} の図の部品を読んでいない。描く前に loadKind を待つ`,
+    penNotLoaded: '手描きの線 (line: "pen") の部品を読んでいない。描く前に loadLine を待つ',
+    sequenceLookNotLoaded: "時系列図の配管の見た目を読んでいない。描く前に loadLook を待つ",
     unknownColor: (name) => `colors の ${name} は色味に無い色の名前`,
     unreadableColor: (name) => `colors の ${name} の値を色として読めない`,
     overview: "全体図",
@@ -127,6 +112,9 @@ export const FIGURE_TEXT: Record<NotationLang, FigureText> = {
     play: "動かす",
     next: "次の段",
     steps: (title) => `${title}の段`,
+    scrollFrame: (title) => `${title}の図を送る`,
+    openNote: (name) => `${name}の説明を開く`,
+    closeNote: "説明を閉じる",
     side: "脇道",
     sideNote: "今回は通らない",
     sideFrom: (count) => `${count}つの状態から入れる`,
@@ -148,31 +136,16 @@ export const FIGURE_TEXT: Record<NotationLang, FigureText> = {
     taskRange: (unit, from, to) => joinWords(from === to ? from : `${from}〜${to}`, unit),
     headJoin: " ・ ",
     empty: "空き",
-    lineupInOrder: "上から実行",
-    lineupNoOrder: "順番なし",
-    lineupPicked: "選ばれる",
-    lineupSealed: "封",
-    lineupAhead: "この先",
-    lineupEmpty: "まだ空",
-    lineupAt: (name, n) => `${name}は${n}番目`,
-    lineupAdded: (names) => `${names.join("、")}を足した`,
-    lineupMissing: (name) => `${name}が無い`,
+    sceneFork: "ここから分かれる",
     zoomIn: "拡大する",
     zoomOut: "縮小する",
-    calls: "呼び出しの結果",
-    flowTags: { move: "送る", call: "呼ぶ", return: "返す", calc: "計算する", emit: "記録を出す" },
-    returnOf: (label) => `${label}を返す`,
-    checkPass: "✓ 満たす",
-    checkFail: "✗ 満たさない",
-    callNone: "—",
-    deal: "取引",
-    waiting: "返り待ち",
-    reverted: "✗ 取り消し",
     gist: "要点",
   },
   en: {
     cannotDraw: (detail) => `Cannot draw the diagram: ${detail}`,
     kindNotLoaded: (kind) => `The ${kind} diagram parts are not loaded. Await loadKind before drawing`,
+    penNotLoaded: 'The pen line (line: "pen") parts are not loaded. Await loadLine before drawing',
+    sequenceLookNotLoaded: "The pipe look of sequence diagrams is not loaded. Await loadLook before drawing",
     unknownColor: (name) => `colors.${name} is not a color name of the palette`,
     unreadableColor: (name) => `colors.${name} cannot be read as a color`,
     overview: "Overview",
@@ -182,6 +155,9 @@ export const FIGURE_TEXT: Record<NotationLang, FigureText> = {
     play: "Play",
     next: "Next step",
     steps: (title) => `Steps of ${title}`,
+    scrollFrame: (title) => `Scroll the ${title} diagram`,
+    openNote: (name) => `Open the note of ${name}`,
+    closeNote: "Close the note",
     side: "Side path",
     sideNote: "Not taken this time",
     sideFrom: (count) => `Enterable from ${count} ${count === 1 ? "state" : "states"}`,
@@ -203,26 +179,9 @@ export const FIGURE_TEXT: Record<NotationLang, FigureText> = {
     taskRange: (unit, from, to) => joinWords(capital(unit), from === to ? from : `${from}–${to}`),
     headJoin: " · ",
     empty: "Empty",
-    lineupInOrder: "Top first",
-    lineupNoOrder: "No order",
-    lineupPicked: "Picked",
-    lineupSealed: "Sealed",
-    lineupAhead: "Next",
-    lineupEmpty: "Empty",
-    lineupAt: (name, n) => `${name} is #${n}`,
-    lineupAdded: (names) => `Added ${names.join(", ")}`,
-    lineupMissing: (name) => `${name} is missing`,
+    sceneFork: "splits here",
     zoomIn: "Zoom in",
     zoomOut: "Zoom out",
-    calls: "Call results",
-    flowTags: { move: "sends", call: "calls", return: "returns", calc: "calculates", emit: "emits" },
-    returnOf: (label) => `returns ${label}`,
-    checkPass: "✓ holds",
-    checkFail: "✗ fails",
-    callNone: "—",
-    deal: "Transaction",
-    waiting: "Pending",
-    reverted: "✗ Reverted",
     gist: "Key point",
   },
 };

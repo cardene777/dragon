@@ -5,6 +5,7 @@
  * 図の種類と題と区画と箱と帯を宣言し、`step` ごとに、その段で起きることを起きる順に並べる。
  *
  *   sequence <題> [view: fixed か follow]                書かなければ字の大きさで選ぶ。図の種類は sequence と architecture と state
+ *   sequence <題> [note: pop か under]                   pop は箱の note を押すと出る札で見せる (#3877)。箱の札を描く図の種類 (`blockKinds("pop")`) と、目盛りだけが札を持つ列の図 (#4040) が書ける
  *   group <名札> as <名前> [note: <添え書き>, color: <色>, icon: <印>]
  *     box <名札> as <名前> [note: <下の小さな字>, color: <色>, icon: <印>, link: <飛び先>]
  *   end                                                  同じ名札の group はもう一度開ける
@@ -24,7 +25,7 @@
  * `"` で囲む。囲みの中では `\"` が `"`、`\\` が `\` になる。字下げは `say` の続きの行を見分ける時だけ意味を持つ。
  *
  * 箱の飛び先 (`link`) と段の出典の `url` は描いた図と段の一覧の link にそのまま入るため、頁を移る形
- * (`/` で始まる path か、`http://` か `https://` で始まる URL) だけを受ける (#3199)。
+ * (`/` で始まる path か、`http://` か `https://` で始まる URL か、`#` で始まる頁の中の場所) だけを受ける (#3199、#3755)。
  *
  * 状態遷移図 (`state`) では、線の送る側に始まりの印 `start`、受ける側に終わりの印 `finish` を書ける。
  * 最初の `step` より前に書いた線は、移れるが段で通るとは限らない道 (`state.paths`) になり、属性を持たない (#3163)。
@@ -58,12 +59,24 @@
  * 前に書いた葉か親を子にして親を組む。箱は書いた段で現れ、親は 1 つだけ持てる。最後の段を終えた時に親を持たない木の箱は根の 1 つだけ。
  * 線の端には木の箱も `box` の箱も書ける。木の図に区画 (`group`) は書けず、`leaf` と `node` の行は木の図でだけ書ける。
  *
+ * 考えを広げる地図 (`mind`、#3619) は、段の中に `idea <名札> as <名前> of <親> [color: <色>]` で考えを出す。`of` の無い考えが真ん中の題で、
+ * 1 つの図にちょうど 1 つ置く。親は前に書いた考えに限り、題、枝、葉の 3 段まで書ける。考えを広げる地図に箱と線と中身の帯は書けず、
+ * `idea` の行は考えを広げる地図でだけ書ける。
+ *
+ * 2つの軸で置く図 (`matrix`、#3622) は、段より前に `axis <名前> [from: <小さい側>, to: <大きい側>]` を横、縦の順に 2 行書き、`box` の行を書いた順に
+ * 左上、右上、左下、右下の区画にし、`item <名札> as <名前>` で課題を宣言する。段の中の `line <区画>: <課題>` で課題を区画へ置く。
+ * 軸が 2 行でない図と区画が 4 つでない図と、無い区画か無い課題を書いた `line` は止め、線と区画の囲みと中身の帯の行は書けない。
+ * `axis` の行は 2つの軸で置く図でだけ書け、`item` と `line` の行は課題のブロックが行の形で先に読む。
+ *
  * 列の図 (`lineup`、#3239) は、`box` の行が列になり、最初の `step` より前に `item <名札>, <名札> [color: <色>, label: <字>]` でチップを宣言する。
  * 段の中で `line <列>: <チップ>, <チップ>` と書くと列の並びが替わり、`seal <列>` で封をし、`open <列>` で開け、`pick <列>` で列を選び、
  * `stamp <列>: <字>` で札を押す。列の図に区画 (`group`) と線と `act` の行は書けない。封をした列の並びは、開けるまで書けない。
  * `item`、`line`、`seal`、`open`、`pick`、`stamp`、`role` の行は列の図でだけ書ける。
  * 卓の形 (#3351) で、`box` の行の `[order: none]` は箱を順番の無い置き場にし、`item` の行の `[note: <説明>]` は凡例の説明を持たせる。
  * 最初の `step` より前の `role <名札> [note: <一言>]` は役を宣言し、段の中の `role <名札>` はその段で動く役を名指す。
+ * `box` の行の `[limit: <数>]` (#3624) は箱に並べられる札の数の上限にし、上限を超える `line` の行は列の並びのブロックが断る。
+ * 図の種類の行の `[shape: layers]` (#3625) は箱を上から横の帯に重ねる層の見た目にし、`[shape: stairs]` (#3640) はその帯を右へずらした階段にし、`[shape: stations]` (#3624) は箱を 1 本の流れの線の上の駅にする。
+ * 見た目で描かない行はチップのブロックが断る。
  *
  * 試す図 (`try`、#3337) は、最初の `step` より前に部品の行を上から積む順に書く。
  *
@@ -108,20 +121,21 @@ import { EDGE, EDGE_WITHOUT_TARGET, type EdgeEvent } from "./blocks/edge/block";
 import { readEdgeLine } from "./blocks/edge/read";
 import { BLOCKS } from "./blocks/index";
 import { cachedByReadings, loadedReadings, readingLoaded } from "./blocks/reading";
+import type { NoteMode } from "./blocks/pop/block";
+import { noteModeOf } from "./blocks/pop/read";
+import { SCENE_KINDS, SCENE_MOST, SCENE_SHOWS } from "./blocks/scene/block";
 import { stepOf, viewOf } from "./blocks/step/read";
-import { fits } from "./blocks/usable";
+import { blockKinds, fits } from "./blocks/usable";
 import { kindNeeds, lineNeeds, lineView, matches } from "./blocks/used";
 import { TIME_EDGE_ATTRS } from "./blocks/zoom/block";
 import { KIND_FOLDERS } from "./kinds/index";
 import type { Kind } from "./kinds/kind";
 import { type Messages, messagesFor, type Shape } from "./messages";
 import { type Attr, fail, isOneOf, NotationError, readAttrs, readName } from "./read-kit";
-import type { ChartShape, Diagram, DiagramModel, Step } from "./schema";
+import type { Diagram, DiagramModel, DiagramScene, LineupShape, SceneShow, SequenceShape, Step } from "./schema";
 import { columnOf, isBlankOrComment, type SourceLine, tokenize } from "./tokenize";
 import { FORMAT_VERSION, fromModel, MODEL_VERSION } from "./model";
 import { markParsed } from "./parsed";
-import { isStageNotation } from "./stage-heads";
-import { stageReader } from "./stage-registry";
 import { similarNames } from "./nearest";
 import { derivedBody, lineText } from "./short-form";
 import { defineUserBlocks, sharedBlocksUsed, type UserBlock, UserBlockFailure, type UserBlocks, userBlock, userBlockReader, versionLine, withUserBlocks } from "./user-blocks";
@@ -147,6 +161,11 @@ export interface ParseOptions {
   lang?: NotationLang;
   /** 図の頭に書かずに渡す、使う人が足すブロックの定義 (#3399)。`readBlocks` が読んだ物 */
   blocks?: UserBlocks;
+  /**
+   * 1 行目に `note` を書かない図の、箱の説明の見せ方 (#3877)。Markdown の頁の上の行の `note: pop` が頁の全ての図に渡す。
+   * 1 行目の `[note: pop]` と `[note: under]` がこれに勝ち、札で見せられない図の種類には効かない
+   */
+  note?: NoteMode;
 }
 
 /** 段の中の、足した線のブロックで結ぶ線の行。名札、`+<名前>`、名札 (#3399) */
@@ -192,14 +211,45 @@ const ONLY_HEADS: ReadonlyMap<string, KindName> = new Map(
 );
 /**
  * 列の図と試す図の両方に書ける行の頭の語 (#3337)。ほかの種類の図に書いた行は、2 つの図の種類だけの語の誤りで止める。
- * `item` は量の図 (#3560) でも項目の行として書け、量の図の行は項目のブロックが行の形で先に読む
+ * `item` は量の図 (#3560) と集合の重なりの図 (#3620) でも項目と集まりの行として書け、その行は項目のブロックと集まりの円のブロックが行の形で先に読む
  */
 const LINEUP_OR_TRY = ["item", "line"];
+/**
+ * 手順の図と列の図だけに書ける量の目盛りの行の頭の語 (#3880)。目盛りの読み方は書ける 2 つの図の種類の図でだけ後から読むので、
+ * ほかの種類の図に書いた行は、読み方を読まずに 2 つの図の種類だけの語の誤りで止める。書ける図の種類はブロックの定義から引く
+ */
+const FLOW_OR_LINEUP = ["gauge"];
+/**
+ * 場面の行の頭の語 (#3878)。場面の読み方も手順の図と列の図の図でだけ後から読むので、ほかの種類の図に書いた行は、
+ * 読み方を読まずに目盛りと同じ 2 つの図の種類だけの語の誤りで止める
+ */
+const SCENE_HEADS = ["scene", "stop"];
 /** 箱を持たずに描ける図の種類。ほかの種類の図は箱が 1 つも無いと止める。手順の図は判断だけでも描け、箱も判断も無い図は判断のブロックが止める (#3561) */
-const BOXLESS: readonly KindName[] = ["git", "time", "tree", "try", "chart", "flow"];
+const BOXLESS: readonly KindName[] = ["git", "time", "tree", "try", "chart", "flow", "mind", "er", "venn"];
 
 /** 記法を読んで、描く処理の形 (版1と同じ欄と並び) に組む。原本 (版2) へは `parseNotation` が `fromModel` で移す (#3346) */
-function parseLines(lines: SourceLine[], m: Messages, lang: NotationLang, notices: LineError[]): DiagramModel {
+/**
+ * 1 行目に `note` を書ける図の種類。箱の説明を押すと出る札で見せられる図 (#3877) は札のブロックの付け方から導き、
+ * 列の図は箱とチップの説明を札に移さず、目盛りの内訳の札 (#4040) だけを持つ
+ */
+const NOTE_KINDS: readonly string[] = [...blockKinds("pop"), "lineup"];
+
+/**
+ * 図の種類の行の属性ごとの、書ける図の種類。見た目 (`shape`) は量の図 (#3560) と列の図 (#3625) と集合の重なりの図 (#3635) と2つの軸で置く図 (#3637) と回り続ける図 (#3638) と量の行き先の図 (#3641)、
+ * 1 点の件数 (`unit`) は点で数える見た目の量の図と集合の重なりの図 (#3635)、表 (`table`) は2つの軸で置く図 (#3637)、回る向き (`turn`) は回り続ける図 (#3638)、
+ * 箱の説明の見せ方 (`note`) は札のブロックを使える図 (#3877) と列の図 (#4040)、場面の見せ方 (`scenes`) は場面を書ける図 (#3878)
+ */
+const HEAD_KINDS: Readonly<Record<string, readonly string[]>> = { shape: ["chart", "lineup", "venn", "matrix", "cycle", "sankey", "sequence", "try"], unit: ["chart", "venn"], table: ["matrix"], turn: ["cycle"], note: NOTE_KINDS, scenes: SCENE_KINDS };
+
+/** 書いている場面 (#3878)。`scene` の行と名前と、読み終えた段と止まる理由 */
+interface SceneDraft {
+  source: SourceLine;
+  name: string;
+  steps: Step[];
+  stop?: string;
+}
+
+function parseLines(lines: SourceLine[], m: Messages, lang: NotationLang, notices: LineError[], defaultNote?: NoteMode): DiagramModel {
   const headAt = lines.findIndex((source) => !isBlankOrComment(source));
   const head = lines[headAt];
   if (!head) throw new NotationError(1, 1, m.noHead);
@@ -217,9 +267,26 @@ function parseLines(lines: SourceLine[], m: Messages, lang: NotationLang, notice
   const title = titled.value === "" ? kind : titled.value;
   const headAttrs = titled.rest < head.text.length ? readAttrs(head, titled.rest, ATTRS.diagram ?? [], m) : new Map<string, Attr>();
   const view = viewOf(head, headAttrs.get("view"), m);
-  // 図の種類の行の `shape` は量の図の見た目で、ほかの種類の図には書けない (#3560)。量の図の見た目は見た目のブロックが確かめる
+  // 時系列図の見た目 (#3720)。値は生存線のブロックが最初の段を始める時に確かめ、書いた図だけが値の持ち分の行 (hold) を書ける
+  const sequenceShape = kind === "sequence" ? (headAttrs.get("shape")?.value as SequenceShape | undefined) : undefined;
+  // 図の種類の行の属性は、書ける図の種類 (`HEAD_KINDS`) のほかの図には書けない。
+  // 値は図の種類のブロックが確かめる。量の図の見た目は見た目のブロック、列の図の見た目はチップのブロック、集合の重なりの図の見た目は集まりの円のブロック、
+  // 2つの軸で置く図の見た目は軸のブロック、回り続ける図の見た目と回る向きは輪のブロック、量の行き先の図の見た目は量の帯のブロック、
+  // 時系列図の見た目 (#3720) は生存線のブロックが確かめる。選べる図の見た目 (#3873) は網のブロックが確かめ、場面の見た目は選べる図にだけ書ける
+  const scenesShape = headAttrs.get("shape");
+  if (scenesShape?.value === "scenes" && kind !== "try") throw fail(head, scenesShape.at, m.headOnlyAttr("shape: scenes", ["try"]));
+  for (const [key, kinds] of Object.entries(HEAD_KINDS)) {
+    const attr = headAttrs.get(key);
+    if (attr && !kinds.includes(kind)) throw fail(head, attr.at, m.headOnlyAttr(key, kinds));
+  }
   const shape = headAttrs.get("shape");
-  if (shape && kind !== "chart") throw fail(head, shape.at, m.chartOnlyAttr("shape"));
+  const unit = headAttrs.get("unit");
+  // 場面の見せ方 (#3878)。書かない図は並べる見せ方で描く
+  const scenesAttr = headAttrs.get("scenes");
+  if (scenesAttr && !isOneOf(SCENE_SHOWS, scenesAttr.value)) throw fail(head, scenesAttr.at, m.badScenes);
+  const sceneShow = scenesAttr?.value as SceneShow | undefined;
+  // 箱の説明を札で見せるか (#3877)。1 行目の値が頁の既定に勝ち、札で見せられない種類の図には頁の既定が効かない
+  const pop = NOTE_KINDS.includes(kind) && (noteModeOf(head, headAttrs.get("note"), m) ?? defaultNote) === "pop";
 
   // 図の種類の決まりを持つブロック (定義の `always`) の読み方は、行が無くても要る
   const always = kindNeeds(kind).find((name) => !readingLoaded(name));
@@ -241,14 +308,18 @@ function parseLines(lines: SourceLine[], m: Messages, lang: NotationLang, notice
     meters: [],
     paths: [],
     branches: [],
-    git: { commits: new Set(), tips: new Map() },
+    git: { commits: new Set(), tips: new Map(), head: { at: null, on: null }, deleted: new Set() },
     time: { rows: [], tasks: [], points: [], pending: [], settled: false, needle: 0 },
     tree: { boxes: new Map(), parents: new Map() },
-    lineup: { items: [], roles: [], sealed: new Set() },
+    mind: { levels: new Map() },
+    matrix: { axes: [], items: [] },
+    lineup: { items: [], roles: [], sealed: new Set(), ...(shape && kind === "lineup" ? { shape } : {}) },
     try: { parts: [], items: [], sides: [], checks: [], pending: [] },
     pipe: { holds: [], opened: [] },
-    chart: { items: [], ...(shape ? { shape } : {}) },
+    chart: { items: [], ...(shape && kind === "chart" ? { shape } : {}), ...(unit && kind === "chart" ? { unit } : {}) },
     flow: { choices: [], paths: [], lines: [], main: [], side: [], forked: [] },
+    er: { tables: [], refs: [], lines: [] },
+    venn: { sets: [], now: new Map(), writes: [], nones: [], step: -1, ...(shape && kind === "venn" ? { shape } : {}), ...(unit && kind === "venn" ? { unit } : {}) },
   };
   const { regions, boxes, paths, branches, time } = figure;
   const steps: Step[] = [];
@@ -262,6 +333,14 @@ function parseLines(lines: SourceLine[], m: Messages, lang: NotationLang, notice
   const nameOf = (id: string): string => boxes.find((box) => box.id === id)?.name ?? id;
   /** 全ての宣言を読んでから確かめる宣言を、もう確かめたか */
   let settled = false;
+  /** 書いた場面と、書いている場面 (#3878)。場面の段は共通の段 (`steps`) と分けて場面ごとに積む */
+  const scenes: SceneDraft[] = [];
+  let scene: SceneDraft | undefined;
+  /**
+   * 共通の段を読み終えた時の、図の種類が段を読みながら積む状態の写し (#3878)。手順の図の本筋と読んだ線、列の図の封をした列。
+   * 場面ごとに共通の段の終わりから読み直し、前の場面の段が次の場面の確かめ (前へ戻る線、封をした列の並び) に混ざらないようにする
+   */
+  let shared: { main: string[]; side: string[]; forked: string[]; lines: FigureDraft["flow"]["lines"]; sealed: string[] } | undefined;
 
   const declare = (source: SourceLine, id: string, at: number): void => {
     // 箱を導いた後の宣言は、箱を宣言した図の宣言の無い名前として、最初に導いた名前を示して止める (#3438)
@@ -311,7 +390,8 @@ function parseLines(lines: SourceLine[], m: Messages, lang: NotationLang, notice
   };
   /** 宣言の行。最初の `step` より後か、段を書かない図の最初の線より後なら誤り */
   const beforeSteps = (source: SourceLine): void => {
-    if (building) throw fail(source, 0, m.declarationInStep);
+    // 場面 (#3878) の後ろも段の後ろと同じく宣言を書けない
+    if (building || scenes.length > 0) throw fail(source, 0, m.declarationInStep);
     if (lineSteps && steps.length > 0) throw fail(source, 0, m.declarationAfterLine);
   };
   /** 全ての宣言を読んでから確かめる宣言を、最初の段を始める時か記法の終わりに 1 度だけ確かめる */
@@ -327,11 +407,46 @@ function parseLines(lines: SourceLine[], m: Messages, lang: NotationLang, notice
     if (!building) return;
     // 短い記法の図の `say` を書かない段は、段の線の名前から本文を導く (#3438)。線も無ければ本文の無い段の誤りになる
     if (short && building.body === undefined) building.body = derivedBody(building.events, nameOf);
-    steps.push(stepOf(building, m));
+    // 場面の中の段は場面の段に積み、`stop` を書いた段で場面が止まる (#3878)
+    (scene?.steps ?? steps).push(stepOf(building, m));
+    if (scene && building.stop !== undefined) scene.stop = building.stop;
   };
   const openStep = (draft: StepDraft): void => {
+    // 場面の後ろに場面の外の段は書けず、止まる段の後ろに同じ場面の段は書けない (#3878)
+    if (scenes.length > 0 && !scene) throw fail(draft.source, 0, m.stepAfterScenes);
+    if (scene?.stop !== undefined) throw fail(draft.source, 0, m.afterStop);
     building = draft;
     for (const begin of hooks("beginStep")) begin(state);
+  };
+  /**
+   * `scene <名前>` の行で場面を書き始める (#3878)。書いている段を閉じ、図の種類が段を読みながら積む状態を、
+   * 最初の場面では写しに取り、次からの場面では写しに戻して、どの場面も共通の段の終わりから読む
+   */
+  const openScene = (source: SourceLine, name: string): void => {
+    if (scene) throw fail(source, 0, m.sceneInScene);
+    if (name === "") throw fail(source, 0, m.emptyScene);
+    if (scenes.some((s) => s.name === name)) throw fail(source, "scene".length + 1, m.sceneTwice(name));
+    if (scenes.length >= SCENE_MOST) throw fail(source, 0, m.sceneMost(SCENE_MOST));
+    closeStep();
+    building = undefined;
+    const { flow, lineup } = figure;
+    if (shared === undefined) shared = { main: [...flow.main], side: [...flow.side], forked: [...flow.forked], lines: [...flow.lines], sealed: [...lineup.sealed] };
+    else {
+      flow.main.splice(0, flow.main.length, ...shared.main);
+      flow.side.splice(0, flow.side.length, ...shared.side);
+      flow.forked.splice(0, flow.forked.length, ...shared.forked);
+      flow.lines.splice(0, flow.lines.length, ...shared.lines);
+      lineup.sealed.clear();
+      for (const lane of shared.sealed) lineup.sealed.add(lane);
+    }
+    scene = { source, name, steps: [] };
+    scenes.push(scene);
+  };
+  /** `end` の行で書いている場面を閉じる (#3878) */
+  const closeScene = (): void => {
+    closeStep();
+    building = undefined;
+    scene = undefined;
   };
   /** 段を書かない図の線の行を 1 段にして始める (#3438)。題は線を読んだ後に `closeLineStep` が付ける */
   const openLineStep = (source: SourceLine): void => {
@@ -351,7 +466,7 @@ function parseLines(lines: SourceLine[], m: Messages, lang: NotationLang, notice
    * 図の種類だけの行の頭の語を、ほかの種類の図に書いた時の誤りの文。
    * 区画の行のように、図の種類だけのブロックが読む処理で自分で断る語の図の種類は持たない
    */
-  const onlyIn: Partial<Record<KindName, (word: string) => string>> = { git: m.gitOnly, time: m.timeOnly, tree: m.treeOnly, lineup: m.lineupOnly, try: m.tryOnly, pipe: m.pipeOnly, flow: m.flowOnly };
+  const onlyIn: Partial<Record<KindName, (word: string) => string>> = { git: m.gitOnly, time: m.timeOnly, tree: m.treeOnly, lineup: m.lineupOnly, try: m.tryOnly, pipe: m.pipeOnly, flow: m.flowOnly, mind: m.mindOnly, matrix: m.matrixOnly, er: m.erOnly, cards: m.cardsOnly };
   /** 線の列。持つ図の種類 (時間軸の図) のブロックが読み、ほかの種類の図に書いた列は誤りで止める */
   const columns: ParseState["columns"] = (source, from, to, attrs, end) => {
     const [read] = hooks("columns");
@@ -363,7 +478,30 @@ function parseLines(lines: SourceLine[], m: Messages, lang: NotationLang, notice
     if (given) throw fail(source, given.attr.at, m.timeOnly(given.name));
     return {};
   };
-  const state: ParseState = { m, kind, attrs: ATTRS, inStep, current, closeStep, openStep, beforeSteps, boxAt, declare, declared, notReserved, claim, endAt, columns, figure };
+  const state: ParseState = {
+    m,
+    kind,
+    attrs: ATTRS,
+    head: headAttrs,
+    pop,
+    inStep,
+    current,
+    scene: () => scene?.name,
+    openScene,
+    closeScene,
+    closeStep,
+    openStep,
+    beforeSteps,
+    boxAt,
+    declare,
+    declared,
+    notReserved,
+    claim,
+    endAt,
+    columns,
+    figure,
+    reader: (word) => headReaders().get(word),
+  };
   /** 行が使うブロックの読み方を持っているか確かめる。持っていなければ、ブロックの名前を名指して止める */
   const needed = (source: SourceLine, line: LineView): void => {
     const missing = lineNeeds(line, kind).find((name) => !readingLoaded(name));
@@ -444,10 +582,17 @@ function parseLines(lines: SourceLine[], m: Messages, lang: NotationLang, notice
       continue;
     }
     const { word } = line;
+    // パイプ図の置き方の行 (Tracelyth #165) は槽のブロックが読む。パイプ図の外では、その読み方を読まない図でも、
+    // パイプ図だけの行と同じ文で断る (#3720)
+    if (word === "layout" && kind !== "pipe") throw fail(source, 0, m.pipeOnly(word));
     // 列の図のチップと並びの語は試す図でも書け、ほかの種類の図に書いた行は 2 つの図の種類だけの語の誤りで止める (#3337)
     if (LINEUP_OR_TRY.includes(word) && !isLineup && !isTry) throw fail(source, 0, word === "item" ? m.itemOnly : m.lineupOrTryOnly(word));
+    if (FLOW_OR_LINEUP.includes(word) && !blockKinds("gauge").includes(kind)) throw fail(source, 0, m.flowOrLineupOnly(word));
+    if (SCENE_HEADS.includes(word) && !(SCENE_KINDS as readonly string[]).includes(kind)) throw fail(source, 0, m.flowOrLineupOnly(word));
     const only = ONLY_HEADS.get(word);
-    const refuse = only === undefined || only === kind ? undefined : onlyIn[only];
+    // 残高と書き換える値の hold の行は、パイプ図の部品で描く時系列図 (`[shape: pipe]`) の列の頭の下の器と札にも使う (Tracelyth #93、#3720)。
+    // 見た目を書かない時系列図は値の持ち分を描かないので、今どおり断る
+    const refuse = only === undefined || only === kind || (word === "hold" && sequenceShape !== undefined) ? undefined : onlyIn[only];
     if (refuse) throw fail(source, 0, refuse(word));
     if (!isOneOf(HEADS, word)) {
       const old = oldForm(text, building !== undefined);
@@ -473,6 +618,7 @@ function parseLines(lines: SourceLine[], m: Messages, lang: NotationLang, notice
     }
   }
   closeStep();
+  if (scene) throw fail(scene.source, 0, m.unclosedScene(scene.name));
 
   for (const finish of hooks("finish")) finish(state, head);
   if (boxes.length === 0 && !BOXLESS.includes(kind)) throw fail(head, 0, m.noBoxes);
@@ -486,15 +632,21 @@ function parseLines(lines: SourceLine[], m: Messages, lang: NotationLang, notice
     kind,
     title,
     ...(view ? { view } : {}),
+    ...(pop ? { note: "pop" as const } : {}),
     ...(define.length > 0 ? { define: { format: 1, blocks: define } } : {}),
     ...(regions.length > 0 ? { regions } : {}),
     boxes,
     ...(figure.strip ? { strip: figure.meters.length > 0 ? { ...figure.strip, meters: figure.meters } : figure.strip } : {}),
+    // 量の目盛り (#3880) は目盛りのブロックが確かめてから宣言の順に積んだ
+    ...(figure.gauge && figure.gauge.length > 0 ? { gauge: figure.gauge.map((draft) => draft.gauge) } : {}),
     steps,
+    // 場面 (#3878)。見せ方を書かない図は並べる見せ方
+    ...(scenes.length > 0 ? { scenes: { show: sceneShow ?? "stack", list: scenes.map((s): DiagramScene => ({ name: s.name, steps: s.steps, ...(s.stop !== undefined ? { stop: s.stop } : {}) })) } } : {}),
     ...(paths.length > 0 ? { state: { paths } } : {}),
     ...(kind === "flow" ? { flow: { choices: figure.flow.choices, paths: figure.flow.paths } } : {}),
     ...(isGit ? { git: { branches } } : {}),
-    ...(isLineup ? { lineup: { items: figure.lineup.items, ...(figure.lineup.roles.length > 0 ? { roles: figure.lineup.roles } : {}) } } : {}),
+    // 列の図の見た目 (#3625) はチップのブロックが `layers` と確かめた
+    ...(isLineup ? { lineup: { items: figure.lineup.items, ...(figure.lineup.roles.length > 0 ? { roles: figure.lineup.roles } : {}), ...(figure.lineup.shape ? { shape: figure.lineup.shape.value as LineupShape } : {}) } } : {}),
     ...(isTry
       ? {
           try: {
@@ -502,12 +654,18 @@ function parseLines(lines: SourceLine[], m: Messages, lang: NotationLang, notice
             items: figure.try.items,
             ...(figure.try.sides.length > 0 ? { sides: figure.try.sides } : {}),
             ...(figure.try.checks.length > 0 ? { checks: figure.try.checks } : {}),
+            // 場面を選ぶ見た目 (#3873)。ほかの値は網のブロックが断った
+            ...(scenesShape?.value === "scenes" ? { shape: "scenes" as const } : {}),
           },
         }
       : {}),
     ...(figure.pipe.holds.length > 0 ? { pipe: { holds: figure.pipe.holds } } : {}),
-    // 量の図の見た目は見た目のブロックが `donut` か `bar` と確かめた
-    ...(kind === "chart" ? { chart: { shape: figure.chart.shape?.value as ChartShape, items: figure.chart.items } } : {}),
+    // 図の種類のブロックが確かめてから組んだ欄。量の図 (#3560) と表どうしの関係の図 (#3618) と2つの軸で置く図 (#3622) と集合の重なりの図 (#3620) の欄と、
+    // 回り続ける図の見た目と向き (#3638)。組むのは後から読むブロックの読み方なので、最初に読む記法を読む処理に種類ごとの組み方を持たない
+    ...figure.root,
+    // 時系列図の見た目 (#3720)。値は生存線のブロックが最初の段を始める時に確かめた。生存線の並びは、短い記法が段の中で導いた箱まで含めた箱の並び。
+    // 生存線のブロックの組み方 (`lifelinesOf`) と同じ並びで、記法を読む処理は時系列図だけのブロックを読まない (#3350)
+    ...(sequenceShape !== undefined ? { sequence: { lifelines: figure.boxes.map((box) => box.id), shape: sequenceShape } } : {}),
     ...(isTime && time.scale
       ? {
           time: {
@@ -523,23 +681,22 @@ function parseLines(lines: SourceLine[], m: Messages, lang: NotationLang, notice
   };
 }
 
+import { notationReader } from "./kinds/registry";
+
 export function parseNotation(notation: string, options: ParseOptions = {}): Parsed {
   const lang = options.lang ?? DEFAULT_LANG;
+  const native = notationReader(notation);
+  if (native) {
+    const read = native.read(notation, lang, options.note);
+    return read.ok ? { ...read, diagram: markParsed(read.diagram) } : read;
+  }
   try {
     // 引数で渡した定義と図の頭の定義は、読んでいる間だけ有効にする (#3399)
     // 読んだ図には印を付け、描く時の原本の形の検査を省く (#3400)
     // 知らせ (#3438) は図を描いたまま返し、無ければ欄を持たない
     const notices: LineError[] = [];
-    // 試す図の舞台 (#3593) はブロックの登録を通さずに読む
-    const lines = tokenize(notation);
-    if (isStageNotation(lines)) {
-      // 舞台を読む処理は後から読む (軽い入口は `loadFor` が読む)。読んでいなければ、最初の行で止める
-      const reader = stageReader();
-      if (reader === undefined) throw fail(lines.find((source) => !isBlankOrComment(source)) as SourceLine, 0, messagesFor(lang).blockNotLoaded("stage"));
-      return { ok: true, diagram: markParsed(reader.parseStage(lines, lang)) };
-    }
     return withUserBlocks([options.blocks], (): Parsed => {
-      const diagram = markParsed(fromModel(parseLines(tokenize(notation), messagesFor(lang), lang, notices), FORMAT_VERSION));
+      const diagram = markParsed(fromModel(parseLines(tokenize(notation), messagesFor(lang), lang, notices, options.note), FORMAT_VERSION));
       return notices.length > 0 ? { ok: true, diagram, notices } : { ok: true, diagram };
     });
   } catch (error) {

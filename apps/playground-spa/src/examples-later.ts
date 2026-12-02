@@ -4,6 +4,14 @@
  * `examples.ts` がこの file を `import()` で読み、build はこの file を見本の記法だけを持つ 1 つの塊にする。
  * 概要の頁と編集画面の最初の見本は待たずに出すので、ここに置かず `examples.ts` が最初に読む。
  */
+import purchase0Ja from "../../../packages/dragon/examples/purchase-shoes.dragon?raw";
+import purchase0En from "../../../packages/dragon/examples/purchase-shoes.en.dragon?raw";
+import purchase1Ja from "../../../packages/dragon/examples/purchase-standard.dragon?raw";
+import purchase1En from "../../../packages/dragon/examples/purchase-standard.en.dragon?raw";
+import purchase2Ja from "../../../packages/dragon/examples/purchase-quantity.dragon?raw";
+import purchase2En from "../../../packages/dragon/examples/purchase-quantity.en.dragon?raw";
+import purchase3Ja from "../../../packages/dragon/examples/purchase-retry.dragon?raw";
+import purchase3En from "../../../packages/dragon/examples/purchase-retry.en.dragon?raw";
 import swapJa from "../../../packages/dragon/examples/swap.dragon?raw";
 import swapEn from "../../../packages/dragon/examples/swap.en.dragon?raw";
 import swapRevertJa from "../../../packages/dragon/examples/swap-revert.dragon?raw";
@@ -44,6 +52,8 @@ import retryJa from "../../../packages/dragon/examples/retry.dragon?raw";
 import retryEn from "../../../packages/dragon/examples/retry.en.dragon?raw";
 import txBlockJa from "../../../packages/dragon/examples/tx-block.dragon?raw";
 import txBlockEn from "../../../packages/dragon/examples/tx-block.en.dragon?raw";
+import cantonNetworkJa from "../../../packages/dragon/examples/canton-network.dragon?raw";
+import cantonNetworkEn from "../../../packages/dragon/examples/canton-network.en.dragon?raw";
 import walletJa from "../../../packages/dragon/examples/wallet.dragon?raw";
 import walletEn from "../../../packages/dragon/examples/wallet.en.dragon?raw";
 import bridgeJa from "../../../packages/dragon/examples/bridge.dragon?raw";
@@ -52,11 +62,155 @@ import withdrawJa from "../../../packages/dragon/examples/withdraw.dragon?raw";
 import withdrawEn from "../../../packages/dragon/examples/withdraw.en.dragon?raw";
 import releasePlanJa from "../../../packages/dragon/examples/release-plan.dragon?raw";
 import releasePlanEn from "../../../packages/dragon/examples/release-plan.en.dragon?raw";
+import shopJa from "../../../packages/dragon/examples/shop.dragon?raw";
+import shopEn from "../../../packages/dragon/examples/shop.en.dragon?raw";
+import videoJa from "../../../packages/dragon/examples/video.dragon?raw";
+import videoEn from "../../../packages/dragon/examples/video.en.dragon?raw";
+import txStatusJa from "../../../packages/dragon/examples/tx-status.dragon?raw";
+import txStatusEn from "../../../packages/dragon/examples/tx-status.en.dragon?raw";
+import subscriptionJa from "../../../packages/dragon/examples/subscription.dragon?raw";
+import subscriptionEn from "../../../packages/dragon/examples/subscription.en.dragon?raw";
+import supportTicketJa from "../../../packages/dragon/examples/support-ticket.dragon?raw";
+import supportTicketEn from "../../../packages/dragon/examples/support-ticket.en.dragon?raw";
+import hotfixJa from "../../../packages/dragon/examples/hotfix.dragon?raw";
+import hotfixEn from "../../../packages/dragon/examples/hotfix.en.dragon?raw";
+import squashJa from "../../../packages/dragon/examples/squash.dragon?raw";
+import squashEn from "../../../packages/dragon/examples/squash.en.dragon?raw";
+import shopOpeningJa from "../../../packages/dragon/examples/shop-opening.dragon?raw";
+import shopOpeningEn from "../../../packages/dragon/examples/shop-opening.en.dragon?raw";
+import tournamentJa from "../../../packages/dragon/examples/tournament.dragon?raw";
+import tournamentEn from "../../../packages/dragon/examples/tournament.en.dragon?raw";
+import sitemapJa from "../../../packages/dragon/examples/sitemap.dragon?raw";
+import sitemapEn from "../../../packages/dragon/examples/sitemap.en.dragon?raw";
+import hdWalletJa from "../../../packages/dragon/examples/hd-wallet.dragon?raw";
+import hdWalletEn from "../../../packages/dragon/examples/hd-wallet.en.dragon?raw";
+import clinicJa from "../../../packages/dragon/examples/clinic.dragon?raw";
+import clinicEn from "../../../packages/dragon/examples/clinic.en.dragon?raw";
+import kanbanJa from "../../../packages/dragon/examples/kanban.dragon?raw";
+import kanbanEn from "../../../packages/dragon/examples/kanban.en.dragon?raw";
+import releaseFlowJa from "../../../packages/dragon/examples/release-flow.dragon?raw";
+import releaseFlowEn from "../../../packages/dragon/examples/release-flow.en.dragon?raw";
+import contractAuditJa from "../../../packages/dragon/examples/contract-audit.dragon?raw";
+import contractAuditEn from "../../../packages/dragon/examples/contract-audit.en.dragon?raw";
+import rollupBatchJa from "../../../packages/dragon/examples/rollup-batch.dragon?raw";
+import rollupBatchEn from "../../../packages/dragon/examples/rollup-batch.en.dragon?raw";
+import l2FinalityJa from "../../../packages/dragon/examples/l2-finality.dragon?raw";
+import l2FinalityEn from "../../../packages/dragon/examples/l2-finality.en.dragon?raw";
+import webRequestJa from "../../../packages/dragon/examples/web-request.dragon?raw";
+import webRequestEn from "../../../packages/dragon/examples/web-request.en.dragon?raw";
+import videoPublishJa from "../../../packages/dragon/examples/video-publish.dragon?raw";
+import videoPublishEn from "../../../packages/dragon/examples/video-publish.en.dragon?raw";
+import checkoutLanesJa from "../../../packages/dragon/examples/checkout-lanes.dragon?raw";
+import checkoutLanesEn from "../../../packages/dragon/examples/checkout-lanes.en.dragon?raw";
+import stockReserveJa from "../../../packages/dragon/examples/stock-reserve.dragon?raw";
+import stockReserveEn from "../../../packages/dragon/examples/stock-reserve.en.dragon?raw";
+import multisigJa from "../../../packages/dragon/examples/multisig.dragon?raw";
+import multisigEn from "../../../packages/dragon/examples/multisig.en.dragon?raw";
+import replyWaysJa from "../../../packages/dragon/examples/reply-ways.dragon?raw";
+import replyWaysEn from "../../../packages/dragon/examples/reply-ways.en.dragon?raw";
+import gasFeeJa from "../../../packages/dragon/examples/gas-fee.dragon?raw";
+import gasFeeEn from "../../../packages/dragon/examples/gas-fee.en.dragon?raw";
+import stakingRewardsJa from "../../../packages/dragon/examples/staking-rewards.dragon?raw";
+import stakingRewardsEn from "../../../packages/dragon/examples/staking-rewards.en.dragon?raw";
+import shopFunnelJa from "../../../packages/dragon/examples/shop-funnel.dragon?raw";
+import shopFunnelEn from "../../../packages/dragon/examples/shop-funnel.en.dragon?raw";
+import walletOnboardingJa from "../../../packages/dragon/examples/wallet-onboarding.dragon?raw";
+import walletOnboardingEn from "../../../packages/dragon/examples/wallet-onboarding.en.dragon?raw";
+import bakerySalesJa from "../../../packages/dragon/examples/bakery-sales.dragon?raw";
+import bakerySalesEn from "../../../packages/dragon/examples/bakery-sales.en.dragon?raw";
+import approveDepositJa from "../../../packages/dragon/examples/approve-deposit.dragon?raw";
+import approveDepositEn from "../../../packages/dragon/examples/approve-deposit.en.dragon?raw";
+import returnCheckJa from "../../../packages/dragon/examples/return-check.dragon?raw";
+import returnCheckEn from "../../../packages/dragon/examples/return-check.en.dragon?raw";
+import ethSlotJa from "../../../packages/dragon/examples/eth-slot.dragon?raw";
+import ethSlotEn from "../../../packages/dragon/examples/eth-slot.en.dragon?raw";
+import sprintJa from "../../../packages/dragon/examples/sprint.dragon?raw";
+import sprintEn from "../../../packages/dragon/examples/sprint.en.dragon?raw";
+import pdcaJa from "../../../packages/dragon/examples/pdca.dragon?raw";
+import pdcaEn from "../../../packages/dragon/examples/pdca.en.dragon?raw";
+import restakeJa from "../../../packages/dragon/examples/restake.dragon?raw";
+import restakeEn from "../../../packages/dragon/examples/restake.en.dragon?raw";
+import focusClockJa from "../../../packages/dragon/examples/focus-clock.dragon?raw";
+import focusClockEn from "../../../packages/dragon/examples/focus-clock.en.dragon?raw";
+import farmYearJa from "../../../packages/dragon/examples/farm-year.dragon?raw";
+import farmYearEn from "../../../packages/dragon/examples/farm-year.en.dragon?raw";
+import budgetAppJa from "../../../packages/dragon/examples/budget-app.dragon?raw";
+import budgetAppEn from "../../../packages/dragon/examples/budget-app.en.dragon?raw";
+import tripPlanJa from "../../../packages/dragon/examples/trip-plan.dragon?raw";
+import tripPlanEn from "../../../packages/dragon/examples/trip-plan.en.dragon?raw";
+import daoProposalJa from "../../../packages/dragon/examples/dao-proposal.dragon?raw";
+import daoProposalEn from "../../../packages/dragon/examples/dao-proposal.en.dragon?raw";
+import walletUxJa from "../../../packages/dragon/examples/wallet-ux.dragon?raw";
+import walletUxEn from "../../../packages/dragon/examples/wallet-ux.en.dragon?raw";
+import orderTotalJa from "../../../packages/dragon/examples/order-total.dragon?raw";
+import orderTotalEn from "../../../packages/dragon/examples/order-total.en.dragon?raw";
+import libraryLoanJa from "../../../packages/dragon/examples/library-loan.dragon?raw";
+import libraryLoanEn from "../../../packages/dragon/examples/library-loan.en.dragon?raw";
+import nftSaleJa from "../../../packages/dragon/examples/nft-sale.dragon?raw";
+import nftSaleEn from "../../../packages/dragon/examples/nft-sale.en.dragon?raw";
+import tokenTransferJa from "../../../packages/dragon/examples/token-transfer.dragon?raw";
+import tokenTransferEn from "../../../packages/dragon/examples/token-transfer.en.dragon?raw";
+import taskPriorityJa from "../../../packages/dragon/examples/task-priority.dragon?raw";
+import taskPriorityEn from "../../../packages/dragon/examples/task-priority.en.dragon?raw";
+import riskMatrixJa from "../../../packages/dragon/examples/risk-matrix.dragon?raw";
+import riskMatrixEn from "../../../packages/dragon/examples/risk-matrix.en.dragon?raw";
+import featureScoresJa from "../../../packages/dragon/examples/feature-scores.dragon?raw";
+import featureScoresEn from "../../../packages/dragon/examples/feature-scores.en.dragon?raw";
+import tokenListingJa from "../../../packages/dragon/examples/token-listing.dragon?raw";
+import tokenListingEn from "../../../packages/dragon/examples/token-listing.en.dragon?raw";
+import chainChoiceJa from "../../../packages/dragon/examples/chain-choice.dragon?raw";
+import chainChoiceEn from "../../../packages/dragon/examples/chain-choice.en.dragon?raw";
+import walletUsageJa from "../../../packages/dragon/examples/wallet-usage.dragon?raw";
+import walletUsageEn from "../../../packages/dragon/examples/wallet-usage.en.dragon?raw";
+import l2ChainsJa from "../../../packages/dragon/examples/l2-chains.dragon?raw";
+import l2ChainsEn from "../../../packages/dragon/examples/l2-chains.en.dragon?raw";
+import hobbiesJa from "../../../packages/dragon/examples/hobbies.dragon?raw";
+import hobbiesEn from "../../../packages/dragon/examples/hobbies.en.dragon?raw";
+import skillsJa from "../../../packages/dragon/examples/skills.dragon?raw";
+import skillsEn from "../../../packages/dragon/examples/skills.en.dragon?raw";
+import deviceDotsJa from "../../../packages/dragon/examples/device-dots.dragon?raw";
+import deviceDotsEn from "../../../packages/dragon/examples/device-dots.en.dragon?raw";
+import walletDotsJa from "../../../packages/dragon/examples/wallet-dots.dragon?raw";
+import walletDotsEn from "../../../packages/dragon/examples/wallet-dots.en.dragon?raw";
+import photoDeliveryJa from "../../../packages/dragon/examples/photo-delivery.dragon?raw";
+import photoDeliveryEn from "../../../packages/dragon/examples/photo-delivery.en.dragon?raw";
+import tokenAllocationJa from "../../../packages/dragon/examples/token-allocation.dragon?raw";
+import tokenAllocationEn from "../../../packages/dragon/examples/token-allocation.en.dragon?raw";
+import feeSplitJa from "../../../packages/dragon/examples/fee-split.dragon?raw";
+import feeSplitEn from "../../../packages/dragon/examples/fee-split.en.dragon?raw";
+import salaryJa from "../../../packages/dragon/examples/salary.dragon?raw";
+import salaryEn from "../../../packages/dragon/examples/salary.en.dragon?raw";
+import revenueJa from "../../../packages/dragon/examples/revenue.dragon?raw";
+import revenueEn from "../../../packages/dragon/examples/revenue.en.dragon?raw";
+import dayHoursJa from "../../../packages/dragon/examples/day-hours.dragon?raw";
+import dayHoursEn from "../../../packages/dragon/examples/day-hours.en.dragon?raw";
+import noteTransferJa from "../../../packages/dragon/examples/note-transfer.dragon?raw";
+import noteTransferEn from "../../../packages/dragon/examples/note-transfer.en.dragon?raw";
+import bookClubJa from "../../../packages/dragon/examples/book-club.dragon?raw";
+import bookClubEn from "../../../packages/dragon/examples/book-club.en.dragon?raw";
+import cafePointsJa from "../../../packages/dragon/examples/cafe-points.dragon?raw";
+import cafePointsEn from "../../../packages/dragon/examples/cafe-points.en.dragon?raw";
+import nftEscrowJa from "../../../packages/dragon/examples/nft-escrow.dragon?raw";
+import nftEscrowEn from "../../../packages/dragon/examples/nft-escrow.en.dragon?raw";
+import phoneStorageJa from "../../../packages/dragon/examples/phone-storage.dragon?raw";
+import phoneStorageEn from "../../../packages/dragon/examples/phone-storage.en.dragon?raw";
+import transferCheckJa from "../../../packages/dragon/examples/transfer-check.dragon?raw";
+import transferCheckEn from "../../../packages/dragon/examples/transfer-check.en.dragon?raw";
+import signupCheckJa from "../../../packages/dragon/examples/signup-check.dragon?raw";
+import signupCheckEn from "../../../packages/dragon/examples/signup-check.en.dragon?raw";
+import refundCheckJa from "../../../packages/dragon/examples/refund-check.dragon?raw";
+import refundCheckEn from "../../../packages/dragon/examples/refund-check.en.dragon?raw";
+import airdropCheckJa from "../../../packages/dragon/examples/airdrop-check.dragon?raw";
+import airdropCheckEn from "../../../packages/dragon/examples/airdrop-check.en.dragon?raw";
 
 import type { LaterExampleKey } from "./examples";
 import type { Lang } from "./text";
 
 export const LATER_EXAMPLES: Record<LaterExampleKey, Record<Lang, string>> = {
+  "purchase-shoes": { ja: purchase0Ja, en: purchase0En },
+  "purchase-standard": { ja: purchase1Ja, en: purchase1En },
+  "purchase-quantity": { ja: purchase2Ja, en: purchase2En },
+  "purchase-retry": { ja: purchase3Ja, en: purchase3En },
   api: { ja: apiJa, en: apiEn },
   retry: { ja: retryJa, en: retryEn },
   payment: { ja: paymentJa, en: paymentEn },
@@ -71,6 +225,7 @@ export const LATER_EXAMPLES: Record<LaterExampleKey, Record<Lang, string>> = {
   merkle: { ja: merkleJa, en: merkleEn },
   auction: { ja: auctionJa, en: auctionEn },
   "tx-block": { ja: txBlockJa, en: txBlockEn },
+  "canton-network": { ja: cantonNetworkJa, en: cantonNetworkEn },
   swap: { ja: swapJa, en: swapEn },
   "swap-revert": { ja: swapRevertJa, en: swapRevertEn },
   "swap-two-hops": { ja: swapTwoHopsJa, en: swapTwoHopsEn },
@@ -81,6 +236,76 @@ export const LATER_EXAMPLES: Record<LaterExampleKey, Record<Lang, string>> = {
   tickets: { ja: ticketsJa, en: ticketsEn },
   "login-check": { ja: loginCheckJa, en: loginCheckEn },
   "login-all-paths": { ja: loginAllPathsJa, en: loginAllPathsEn },
+  shop: { ja: shopJa, en: shopEn },
+  video: { ja: videoJa, en: videoEn },
+  "tx-status": { ja: txStatusJa, en: txStatusEn },
+  subscription: { ja: subscriptionJa, en: subscriptionEn },
+  "support-ticket": { ja: supportTicketJa, en: supportTicketEn },
+  hotfix: { ja: hotfixJa, en: hotfixEn },
+  squash: { ja: squashJa, en: squashEn },
+  "shop-opening": { ja: shopOpeningJa, en: shopOpeningEn },
+  tournament: { ja: tournamentJa, en: tournamentEn },
+  sitemap: { ja: sitemapJa, en: sitemapEn },
+  "hd-wallet": { ja: hdWalletJa, en: hdWalletEn },
+  clinic: { ja: clinicJa, en: clinicEn },
+  kanban: { ja: kanbanJa, en: kanbanEn },
+  "release-flow": { ja: releaseFlowJa, en: releaseFlowEn },
+  "contract-audit": { ja: contractAuditJa, en: contractAuditEn },
+  "rollup-batch": { ja: rollupBatchJa, en: rollupBatchEn },
+  "l2-finality": { ja: l2FinalityJa, en: l2FinalityEn },
+  "web-request": { ja: webRequestJa, en: webRequestEn },
+  "video-publish": { ja: videoPublishJa, en: videoPublishEn },
+  "checkout-lanes": { ja: checkoutLanesJa, en: checkoutLanesEn },
+  "stock-reserve": { ja: stockReserveJa, en: stockReserveEn },
+  multisig: { ja: multisigJa, en: multisigEn },
+  "reply-ways": { ja: replyWaysJa, en: replyWaysEn },
+  "gas-fee": { ja: gasFeeJa, en: gasFeeEn },
+  "staking-rewards": { ja: stakingRewardsJa, en: stakingRewardsEn },
+  "shop-funnel": { ja: shopFunnelJa, en: shopFunnelEn },
+  "wallet-onboarding": { ja: walletOnboardingJa, en: walletOnboardingEn },
+  "bakery-sales": { ja: bakerySalesJa, en: bakerySalesEn },
+  "approve-deposit": { ja: approveDepositJa, en: approveDepositEn },
+  "return-check": { ja: returnCheckJa, en: returnCheckEn },
+  "eth-slot": { ja: ethSlotJa, en: ethSlotEn },
+  sprint: { ja: sprintJa, en: sprintEn },
+  pdca: { ja: pdcaJa, en: pdcaEn },
+  restake: { ja: restakeJa, en: restakeEn },
+  "focus-clock": { ja: focusClockJa, en: focusClockEn },
+  "farm-year": { ja: farmYearJa, en: farmYearEn },
+  "budget-app": { ja: budgetAppJa, en: budgetAppEn },
+  "trip-plan": { ja: tripPlanJa, en: tripPlanEn },
+  "dao-proposal": { ja: daoProposalJa, en: daoProposalEn },
+  "wallet-ux": { ja: walletUxJa, en: walletUxEn },
+  "order-total": { ja: orderTotalJa, en: orderTotalEn },
+  "library-loan": { ja: libraryLoanJa, en: libraryLoanEn },
+  "nft-sale": { ja: nftSaleJa, en: nftSaleEn },
+  "token-transfer": { ja: tokenTransferJa, en: tokenTransferEn },
+  "task-priority": { ja: taskPriorityJa, en: taskPriorityEn },
+  "risk-matrix": { ja: riskMatrixJa, en: riskMatrixEn },
+  "feature-scores": { ja: featureScoresJa, en: featureScoresEn },
+  "token-listing": { ja: tokenListingJa, en: tokenListingEn },
+  "chain-choice": { ja: chainChoiceJa, en: chainChoiceEn },
+  "wallet-usage": { ja: walletUsageJa, en: walletUsageEn },
+  "l2-chains": { ja: l2ChainsJa, en: l2ChainsEn },
+  hobbies: { ja: hobbiesJa, en: hobbiesEn },
+  skills: { ja: skillsJa, en: skillsEn },
+  "token-allocation": { ja: tokenAllocationJa, en: tokenAllocationEn },
+  "fee-split": { ja: feeSplitJa, en: feeSplitEn },
+  salary: { ja: salaryJa, en: salaryEn },
+  revenue: { ja: revenueJa, en: revenueEn },
+  "day-hours": { ja: dayHoursJa, en: dayHoursEn },
+  "phone-storage": { ja: phoneStorageJa, en: phoneStorageEn },
+  "device-dots": { ja: deviceDotsJa, en: deviceDotsEn },
+  "wallet-dots": { ja: walletDotsJa, en: walletDotsEn },
+  "photo-delivery": { ja: photoDeliveryJa, en: photoDeliveryEn },
+  "transfer-check": { ja: transferCheckJa, en: transferCheckEn },
+  "signup-check": { ja: signupCheckJa, en: signupCheckEn },
+  "refund-check": { ja: refundCheckJa, en: refundCheckEn },
+  "airdrop-check": { ja: airdropCheckJa, en: airdropCheckEn },
+  "note-transfer": { ja: noteTransferJa, en: noteTransferEn },
+  "book-club": { ja: bookClubJa, en: bookClubEn },
+  "cafe-points": { ja: cafePointsJa, en: cafePointsEn },
+  "nft-escrow": { ja: nftEscrowJa, en: nftEscrowEn },
 };
 
 /**

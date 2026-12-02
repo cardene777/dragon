@@ -1,5 +1,6 @@
 {
   "KINDS": [
+    "checkout",
     "sequence",
     "architecture",
     "state",
@@ -10,13 +11,22 @@
     "try",
     "pipe",
     "chart",
-    "flow"
+    "flow",
+    "cycle",
+    "mind",
+    "er",
+    "matrix",
+    "venn",
+    "sankey",
+    "cards",
+    "judge"
   ],
   "HEADS": [
     "group",
     "end",
     "box",
     "strip",
+    "gauge",
     "step",
     "say",
     "code",
@@ -26,6 +36,7 @@
     "set",
     "branch",
     "commit",
+    "delete",
     "scale",
     "period",
     "row",
@@ -53,6 +64,9 @@
     "side",
     "hold",
     "move",
+    "mint",
+    "burn",
+    "layout",
     "write",
     "return",
     "check",
@@ -60,12 +74,24 @@
     "calc",
     "revert",
     "gist",
-    "choice"
+    "choice",
+    "idea",
+    "table",
+    "field",
+    "axis",
+    "refuse",
+    "scene",
+    "stop"
   ],
   "ATTRS": {
     "diagram": [
       "view",
-      "shape"
+      "shape",
+      "unit",
+      "turn",
+      "table",
+      "note",
+      "scenes"
     ],
     "group": [
       "note",
@@ -77,7 +103,10 @@
       "color",
       "icon",
       "link",
-      "order"
+      "order",
+      "limit",
+      "mark",
+      "example"
     ],
     "source": [
       "url"
@@ -85,6 +114,7 @@
     "edge": [
       "carry",
       "tag",
+      "op",
       "side",
       "at",
       "into",
@@ -97,6 +127,12 @@
     ],
     "set": [
       "tag"
+    ],
+    "gauge": [
+      "on",
+      "limit",
+      "unit",
+      "over"
     ],
     "strip": [
       "meter"
@@ -113,6 +149,9 @@
     ],
     "node": [
       "hash"
+    ],
+    "idea": [
+      "color"
     ],
     "item": [
       "color",
@@ -170,6 +209,18 @@
     ],
     "check": [
       "fail"
+    ],
+    "table": [
+      "color"
+    ],
+    "field": [
+      "key",
+      "ref"
+    ],
+    "axis": [
+      "from",
+      "to",
+      "reverse"
     ]
   },
   "CARRIES": [

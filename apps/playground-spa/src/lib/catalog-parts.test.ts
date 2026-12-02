@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 import * as WORDS from "../../../../packages/dragon/src/words";
 import { type Kind } from "../catalog/catalog";
 import { PARTS } from "../catalog/parts";
+import { INPUT_KINDS } from "../catalog/inputs";
 import { type Lang } from "../text";
 import { partFigure, partFigureNames } from "./playground-support";
 
@@ -135,21 +136,43 @@ const usesWord = (text: string, word: string): boolean => {
   return false;
 };
 
+/** 部品の図の記法を 1 つ読み、記法として読めないか、JSON Schema の検査で落ちるか、図の種類が違うか、部品の語を使わない時の文を返す */
+const snippetErrors = (part: PartRow, kind: Kind, lang: Lang): string[] => {
+  const name = snippetName(part.id, kind, lang);
+  const text = snippetOf(part.id, kind, lang) ?? "";
+  const parsed = parseNotation(text);
+  if (!parsed.ok) return [`${name} が記法として読めない: ${parsed.errors.map((e) => `${e.line} 行目 ${e.message}`).join(" / ")}`];
+  const errors: string[] = [];
+  const checked = validateDiagram(parsed.diagram);
+  if (!checked.ok) errors.push(`${name} が JSON Schema の検査で落ちる: ${checked.errors.map((e) => `${e.pointer} ${e.message}`).join(" / ")}`);
+  if (parsed.diagram.kind !== kind) errors.push(`${name} の図の種類が ${parsed.diagram.kind} で、file の名前の ${kind} と違う`);
+  const unused = part.words.filter((word) => !usesWord(text, word));
+  if (unused.length > 0) errors.push(`${name} が部品の受け持つ語 ${unused.join("、")} を使わない`);
+  return errors;
+};
+
+/** 部品と図の種類と言葉の組。部品の図の記法の file ごとの件の見出しは file の名前 */
+const SNIPPET_CASES = PART_CASES.flatMap((part) => part.kinds.flatMap((kind) => (["ja", "en"] as const).map((lang) => [snippetName(part.id, kind, lang), part, kind, lang] as const)));
+
 describe("部品の表と記法の file (#3166)", () => {
   it("catalog-parts-cover-every-word", async () => {
     const parts = await partsTable();
     expect(NOTATION_WORDS.length, "記法の語の表から語を引けない").toBeGreaterThan(0);
-    const owned = new Set(parts.flatMap((part) => part.words));
+    const owned = new Set([...parts.flatMap((part) => part.words), ...INPUT_KINDS.flatMap(input => input.words)]);
     const missing = NOTATION_WORDS.filter((word) => !owned.has(word));
     expect(missing, `どの部品も受け持たない記法の語が ${missing.length} 個ある`).toEqual([]);
     // 表に無い語を書いた部品は、綴りを誤ったまま語を受け持ったつもりになる
     const unknown = [...owned].filter((word) => !NOTATION_WORDS.includes(word));
     expect(unknown, "記法の語の表に無い語を受け持つ部品がある").toEqual([]);
+    for (const input of INPUT_KINDS) {
+      expect(input.words).toContain(`kind:${input.kind}`);
+      expect(input.blocks.length, '図種専用入力の定義が空').toBeGreaterThan(0);
+    }
   });
 
   it("catalog-part-snippets-use-their-words", async () => {
     const parts = await partsTable();
-    const want = parts.flatMap((part) => part.kinds.flatMap((kind) => (["ja", "en"] as const).map((lang) => ({ part, kind, lang, name: snippetName(part.id, kind, lang) }))));
+    const want = parts.flatMap((part) => part.kinds.flatMap((kind) => (["ja", "en"] as const).map((lang) => ({ name: snippetName(part.id, kind, lang) }))));
     const present = partFigureNames();
     expect(
       want.map((w) => w.name).filter((name) => !present.includes(name)),
@@ -159,22 +182,13 @@ describe("部品の表と記法の file (#3166)", () => {
       present.filter((name) => !want.some((w) => w.name === name)),
       "部品の表に無い部品か、その部品が描けない図の種類の記法の file がある",
     ).toEqual([]);
+  });
+});
 
-    const errors: string[] = [];
-    for (const { part, kind, lang, name } of want) {
-      const text = snippetOf(part.id, kind, lang) ?? "";
-      const parsed = parseNotation(text);
-      if (!parsed.ok) {
-        errors.push(`${name} が記法として読めない: ${parsed.errors.map((e) => `${e.line} 行目 ${e.message}`).join(" / ")}`);
-        continue;
-      }
-      const checked = validateDiagram(parsed.diagram);
-      if (!checked.ok) errors.push(`${name} が JSON Schema の検査で落ちる: ${checked.errors.map((e) => `${e.pointer} ${e.message}`).join(" / ")}`);
-      if (parsed.diagram.kind !== kind) errors.push(`${name} の図の種類が ${parsed.diagram.kind} で、file の名前の ${kind} と違う`);
-      const unused = part.words.filter((word) => !usesWord(text, word));
-      if (unused.length > 0) errors.push(`${name} が部品の受け持つ語 ${unused.join("、")} を使わない`);
-    }
-    expect(errors, "部品の図の記法に、読めないか部品の語を使わない物がある").toEqual([]);
+// 全ての部品の図の記法を 1 件で読んで検査すると、混んだ機械で 1 件の上限 (10 秒) に近づいた (#3738)。記法の file ごとの件に分ける
+describe.for(SNIPPET_CASES)("部品の図の記法 (#3166) %s", ([, part, kind, lang]) => {
+  it("catalog-part-snippets-use-their-words", () => {
+    expect(snippetErrors(part, kind, lang), "部品の図の記法に、読めないか部品の語を使わない物がある").toEqual([]);
   });
 });
 
@@ -189,13 +203,42 @@ describe("カタログの部品の頁 (#3166)", () => {
     expect(PART_CASES.filter(isCommon).length, "部品の表にどの図でも使える部品が無い").toBeGreaterThan(0);
     expect(PART_CASES.filter((part) => !isCommon(part)).length, "部品の表に図の種類だけの部品が無い").toBeGreaterThan(0);
     // どの図でも使える部品は、状態遷移図と枝分かれの図と時間軸の図と木の図でも描く (#3163、#3164、#3165、#3233)。
+    // 量の目盛り (#3880) と場面 (#3878) は、flow と lineup の 2 種類だけに置くと決めた部品なので、この確かめから外し、2 種類のままかを別に確かめる
+    const narrow: Readonly<Record<string, readonly Kind[]>> = { gauge: ["flow", "lineup"], scene: ["flow", "lineup"] };
+    for (const [id, kinds] of Object.entries(narrow)) {
+      expect([...(PART_CASES.find((part) => part.id === id)?.kinds ?? [])].sort(), `${id} を描く図の種類`).toEqual([...kinds].sort());
+    }
     for (const kind of ["state", "git", "time", "tree"] as const) {
       expect(
         PART_CASES.filter(isCommon)
+          .filter((part) => narrow[part.id] === undefined)
           .filter((part) => !part.kinds.includes(kind))
           .map((part) => part.id),
         `${kind} の図を描かない、どの図でも使える部品がある`,
       ).toEqual([]);
     }
+  });
+});
+
+/** 部品のidを確かめる処理の置き場。経路を確かめる最初の画面が、部品の表を読まずに使う (#3868)。無い間も file を読み込めるよう、名前を値にして読む */
+const PART_IDS_MODULE = "../catalog/part-ids";
+
+describe("部品のidの確かめ (#3868)", () => {
+  // 最初の画面は部品の頁の経路が部品を指すかだけを知ればよい。部品の表を読むと使い方の表 (`gallery/uses.ts`) まで
+  // 最初に読む script に入るので、id の表だけで答える処理を置き、部品の表と同じ答えを返すことを確かめる
+  it("part-ids-match-parts-table", async () => {
+    const mod = (await import(/* @vite-ignore */ PART_IDS_MODULE).catch(() => undefined)) as { isPartId?: (id: string | undefined) => boolean } | undefined;
+    const isPartId = mod?.isPartId;
+    expect(isPartId, "部品のidを確かめる処理 (`catalog/part-ids.ts` の `isPartId`) が無い").toBeTypeOf("function");
+    if (isPartId === undefined) return;
+    expect(
+      PART_CASES.map((part) => part.id).filter((id) => !isPartId(id)),
+      "部品の表に在るのに部品と答えないid",
+    ).toEqual([]);
+    // 表に無い名前、空、無い経路、全ての物が持つ鍵の名前は部品でない
+    expect(
+      ["no-such-part", "", undefined, "toString", "__proto__", "constructor"].filter((id) => isPartId(id)),
+      "部品の表に無いのに部品と答えるid",
+    ).toEqual([]);
   });
 });

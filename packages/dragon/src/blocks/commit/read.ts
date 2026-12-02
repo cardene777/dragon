@@ -7,11 +7,8 @@ import { type Attr, fail, HASH, ID, readAttrs, skipSpaces } from "../../read-kit
 import type { SourceLine } from "../../tokenize";
 import type { BlockReading, ParseState } from "../block";
 import { branchAt } from "../branch/read";
-import { COPY } from "../copy/block";
-import { MERGE } from "../merge/block";
+import { COPY, type GitCommit, HEAD, MERGE, ON } from "../definition-values";
 import { mergedAt } from "../merge/read";
-import { type GitCommit, ON } from "./block";
-import { HEAD } from "./block";
 
 /** 枝分かれの図の `commit` の行。名札と、`on` の枝と、`copy` の当て直しの元と、`merge` の取り込む枝 */
 const COMMIT = new RegExp(`^commit\\s+([^\\s[]+)(?:\\s+${ON}\\s+([^\\s[]+))?(?:\\s+${COPY}\\s+([^\\s[]+))?(?:\\s+${MERGE}\\s+([^\\s[]+))?`, "du");
@@ -55,7 +52,14 @@ function readCommit(source: SourceLine, state: ParseState): GitCommit {
   if (hash && !HASH.test(hash.value)) throw fail(source, hash.at, m.badHash);
   const note = attrs.get("note")?.value;
   figure.git.commits.add(id);
-  if (copy === undefined) figure.git.tips.set(branch, id);
+  // HEAD は積んだ枝を指していれば新しい commit へ進み、当て直しでは枝から離れていれば付いていく。最初の commit を積んだ枝を HEAD が指す (#3632)
+  const { head } = figure.git;
+  const first = head.at === null && head.on === null;
+  if (copy === undefined) {
+    figure.git.tips.set(branch, id);
+    if (head.on === branch) head.at = id;
+  } else if (head.on === null) head.at = id;
+  if (first) figure.git.head = { at: id, on: branch };
   return {
     type: "commit",
     id,

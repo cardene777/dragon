@@ -1,0 +1,14 @@
+<dg-sequence title="Take an order" data-header>
+  <dg-box id="shop">Shop</dg-box>
+  <dg-box id="api">Order API</dg-box>
+
+  <dg-step title="Place the order">
+    <dg-body>Send the order</dg-body>
+    <dg-edge from="shop" to="api">Send the order</dg-edge>
+  </dg-step>
+
+  <dg-step title="Accept it">
+    <dg-body>Return the order number</dg-body>
+    <dg-edge from="api" to="shop">Return the order number</dg-edge>
+  </dg-step>
+</dg-sequence>

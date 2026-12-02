@@ -39,13 +39,12 @@ import { blocksUsedBy, eventOwners } from "./blocks/used";
 import { KIND_FOLDERS } from "./kinds/index";
 import type { Kind } from "./kinds/kind";
 import { messagesFor } from "./messages";
-import { attrs, name } from "./print-kit";
+import { attrs, name, num } from "./print-kit";
 import { FORMAT_VERSION, isVersion1, toModel, upgrade } from "./model";
 import type { Diagram, DiagramEvent, DiagramModel, Step, TryPart } from "./schema";
 import { parseNotation } from "./parser";
 import { derivedBody, lineText, type NameOf } from "./short-form";
-import { stageReader } from "./stage-registry";
-import { printBlocks } from "./user-blocks";
+import { type UserBlocks, userBlockReader } from "./user-blocks";
 import { DEFAULT_LANG } from "./words";
 
 /** 持っている読み方の書き戻す処理を、ブロックの並び (`rank`) の順に引く (#3349) */
@@ -102,6 +101,16 @@ function missingPrinter(what: string, owner: string | undefined): Error {
   return new Error(`${what} を書き戻す処理が無い`);
 }
 
+/**
+ * 図の頭の定義の並びの行 (#3399)。書き戻す処理は定義を読む処理と一緒に後から読む (#3633)。
+ * 軽い入口で定義を読む処理を読む前に書き戻すと、黙って定義を落とさずに `loadFor` を待つよう断る
+ */
+function defineLines(define: UserBlocks): string {
+  const reader = userBlockReader();
+  if (!reader) throw new Error(messagesFor(DEFAULT_LANG).blockNotLoaded("blocks"));
+  return reader.print(define);
+}
+
 /** 試す図の部品の塊。部品の行を原本の並びのまま 1 つの塊に書く */
 function tryParts(parts: readonly TryPart[]): string {
   return parts
@@ -131,18 +140,17 @@ export interface PrintOptions {
   short?: boolean;
 }
 
+import { readyParts } from "./kinds/registry";
 export function printNotation(source: Diagram, options: PrintOptions = {}): string {
   const current = isVersion1(source) ? (upgrade(source, FORMAT_VERSION) as unknown as Diagram) : source;
+  const native = readyParts(current.kind)?.notation?.print?.(current);
+  if (native !== undefined) return native;
+  // 舞台 (#3593) は試す図の部品の組が書き戻す。試す図の種類を読んでいなければ、読む時と同じ誤りで止める
+  if ((current.blocks as { stage?: unknown } | undefined)?.stage !== undefined) throw new Error(messagesFor(DEFAULT_LANG).blockNotLoaded("stage"));
   // 書き戻す処理は読んだブロックの物だけを回すので、読んでいないブロックの欄は黙って落ちる。書く前に、原本が使う全てのブロックを読んだかを見る
   const missing = blocksUsedBy(current).find((name) => !readingLoaded(name));
   if (missing !== undefined) throw new Error(messagesFor(DEFAULT_LANG).blockNotLoaded(missing));
   const diagram = toModel(current);
-  if (diagram.try?.stage !== undefined) {
-    // 舞台を書き戻す処理は後から読む (#3593)。読んでいなければ、読む時と同じ誤りで止める
-    const reader = stageReader();
-    if (reader === undefined) throw new Error(messagesFor(DEFAULT_LANG).blockNotLoaded("stage"));
-    return reader.printStage(diagram.title, diagram.try.stage);
-  }
   if (options.short === false || (KIND_FOLDERS as unknown as Readonly<Record<string, Kind | undefined>>)[diagram.kind]?.short !== true) return printModel(diagram, KEEP_ALL);
   const nameOf: NameOf = (id) => diagram.boxes.find((box) => box.id === id)?.name ?? id;
   const omit: Omissions = {
@@ -205,14 +213,24 @@ function sameJson(a: unknown, b: unknown): boolean {
 
 /** 描く処理の形の図を、`omit` の物を省いて記法に書く */
 function printModel(diagram: DiagramModel, omit: Omissions): string {
+  // パイプ図の置き方の行 (`layout <形>`、Tracelyth #165) は、図の種類の行の次の行に書く
   const blocks = [
-    // 量の図の見た目 (#3560) は図の種類の行の属性なので、見た目のブロックでなくここで書く
+    // 量の図 (#3560) と列の図 (#3625) と集合の重なりの図 (#3635) と2つの軸で置く図 (#3637) と回り続ける図 (#3638) と量の行き先の図 (#3641) と時系列図 (#3720) の見た目と、
+    // 点で数える見た目の 1 点の件数と、点数で点を打つ見た目の表の欄と、時計の文字盤の見た目の回る向きは図の種類の行の属性なので、見た目のブロックでなくここで書く
     `${omit.title ? diagram.kind : `${diagram.kind} ${name(diagram.title)}`}${attrs([
-      ["shape", diagram.chart?.shape],
+      // 見た目の欄は図の種類ごとの欄のどれか 1 つだけが持つ
+      ["shape", (diagram.chart ?? diagram.lineup ?? diagram.venn ?? diagram.matrix ?? diagram.cycle ?? diagram.sankey ?? diagram.sequence ?? diagram.try)?.shape],
+      ["unit", num(diagram.chart?.unit ?? diagram.venn?.unit)],
+      ["table", diagram.matrix?.table],
+      ["turn", diagram.cycle?.turn],
       ["view", diagram.view],
-    ])}`,
+      // 箱の説明を押すと出る札で見せる図 (#3877)
+      ["note", diagram.note],
+      // 場面の見せ方 (#3878)。既定の並べる見せ方は書かない
+      ["scenes", diagram.scenes?.show === "pick" ? "pick" : undefined],
+    ])}${diagram.layout !== undefined ? `\nlayout ${diagram.layout}` : ""}`,
     // 図の頭に書いた、使う人が足すブロックの定義は、図の種類の行の直ぐ後ろに書く (#3399)
-    ...(diagram.define ? [printBlocks(diagram.define)] : []),
+    ...(diagram.define ? [defineLines(diagram.define)] : []),
     ...(diagram.try ? [tryParts(diagram.try.parts)] : []),
     ...leadPrinters().flatMap((print) => print(diagram)),
     ...declarePrinters().flatMap((print) => print(omit.boxes ? { ...diagram, boxes: [] } : diagram)),
@@ -222,17 +240,24 @@ function printModel(diagram: DiagramModel, omit: Omissions): string {
   if (omit.lineSteps) blocks.push(diagram.steps.flatMap((step) => step.events.map((e) => event(e, diagram.kind, diagram))).join("\n"));
   // 段の区切りの `step` の行の下に、段の中でブロックが受け持つ行を字下げして書く。空の行 (本文の空の行) は字下げしない
   // 本文を省く段は、本文を空にして段のブロックに渡す。段のブロックは本文が空の段の `say` を書かない
-  for (const step of omit.lineSteps ? [] : diagram.steps) {
+  // 場面が止まる段 (#3878) は、段の中の行の最後に `stop` の行を書く
+  const indent = (line: string): string => (line === "" ? "" : `  ${line}`);
+  const stepLines = (step: Step, stop?: string): string[] => {
     const written = omit.say(step) ? { ...step, body: "" } : step;
-    blocks.push(
-      [
-        `step ${step.title}`,
-        ...stepPrinters()
-          .flatMap((print) => print(written))
-          .map((line) => (line === "" ? "" : `  ${line}`)),
-        ...step.events.map((e) => `  ${event(e, diagram.kind, diagram)}`),
-      ].join("\n"),
-    );
+    return [
+      `step ${step.title}`,
+      ...stepPrinters()
+        .flatMap((print) => print(written))
+        .map(indent),
+      ...step.events.map((e) => `  ${event(e, diagram.kind, diagram)}`),
+      ...(stop === undefined ? [] : [`  stop ${stop}`]),
+    ];
+  };
+  for (const step of omit.lineSteps ? [] : diagram.steps) blocks.push(stepLines(step).join("\n"));
+  // 場面 (#3878) は共通の段の後ろに、`scene` と `end` の間にその場面の段を字下げして書く
+  for (const scene of diagram.scenes?.list ?? []) {
+    const last = scene.steps.length - 1;
+    blocks.push([`scene ${scene.name}`, ...scene.steps.flatMap((step, k) => stepLines(step, k === last ? scene.stop : undefined).map(indent)), "end"].join("\n"));
   }
   return `${blocks.join("\n\n")}\n`;
 }

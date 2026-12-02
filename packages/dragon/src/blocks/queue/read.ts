@@ -6,7 +6,7 @@ import { attrs } from "../../print-kit";
 import { type Attr, fail, ID, list, readDeclared } from "../../read-kit";
 import type { TryPart } from "../../schema";
 import type { SourceLine } from "../../tokenize";
-import { faultOf, fieldAt, valueAt } from "../../try-read";
+import { faultOf, fieldAt, scenesShape, valueAt } from "../../try-read";
 import { askFields } from "../../try-state";
 import type { BlockReading, ParseState } from "../block";
 import { namesAt } from "../item/read";
@@ -90,6 +90,8 @@ function readQueue(source: SourceLine, state: ParseState): void {
 /** 試す図の段の中の `line <待ち行列か機械の列>: <チップ>, <チップ>` の行 */
 export function readTryLine(source: SourceLine, state: ParseState): void {
   const { m } = state;
+  // 場面の図 (#3873) の段は、やり取りの item の値を写す ask の行だけで書く
+  if (scenesShape(state)) throw fail(source, 0, m.scenesStepOnlyAsk("line"));
   const step = state.inStep(source);
   const found = PART_LINE.exec(source.text);
   const part = found?.[1];
@@ -115,7 +117,7 @@ export const reading: BlockReading<QueueMessages> = {
   print: {
     events: {
       // 試す図の line は列 (box) でなく部品 (part) を名指す (#3337)。書き戻す処理は図の種類で使えるブロックから引くので、列の図の並びのブロックと分けて持つ (#3349)
-      line: (e) => `line ${"part" in e ? e.part : e.box}: ${e.items.join(", ")}`,
+      line: (e) => `line ${"part" in e ? e.part : "box" in e ? e.box : ""}: ${e.items.join(", ")}`,
     },
     part: (part) =>
       part.type === "queue"

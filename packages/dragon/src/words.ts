@@ -51,10 +51,13 @@ export function textLang(diagram: Pick<Diagram, "title" | "steps">): NotationLan
   return [diagram.title, ...diagram.steps.map((step) => step.body)].some((text) => KANA_KANJI.test(text)) ? "ja" : "en";
 }
 
+/** 字に仮名か漢字があるか。mdから書き出す頁 (#3755) が、頁に足す字の言葉を本文から決めるために使う */
+export const hasKanaKanji = (text: string): boolean => KANA_KANJI.test(text);
+
 const keys = <K extends string>(table: Record<K, true>): K[] => Object.keys(table) as K[];
 
 /** 図の種類。最初の行の頭の語 */
-export const KINDS = keys<Diagram["kind"]>({ sequence: true, architecture: true, state: true, git: true, time: true, tree: true, lineup: true, try: true, pipe: true, chart: true, flow: true });
+export const KINDS = keys<Diagram["kind"]>({ checkout: true, sequence: true, architecture: true, state: true, git: true, time: true, tree: true, lineup: true, try: true, pipe: true, chart: true, flow: true, cycle: true, mind: true, er: true, matrix: true, venn: true, sankey: true, cards: true, judge: true });
 
 /**
  * 状態遷移図の始まりと終わりの印の名前 (#3163)。線の送る側に `start`、受ける側に `finish` を書き、
@@ -82,6 +85,13 @@ const RANKED = ranked(BLOCKS);
 export const HEADS: readonly string[] = RANKED.flatMap((block) => (block.words.heads ?? []).map((head) => [block.words.headRanks?.[head] ?? block.rank, head] as const))
   .sort(([a], [b]) => a - b)
   .map(([, head]) => head);
+
+/**
+ * 記法の語の一覧 (#3613)。図の種類の名前と、最初の行より後の行の頭の語を持つ。
+ * 編集画面が書く欄の字を語の役ごとに色付けする時に、ここから引く。
+ * 色付けの側で語を並べると、ブロックを足した時に片方だけ増えて、足した語に色が付かなくなるため
+ */
+export const NOTATION_WORDS: { readonly kinds: readonly string[]; readonly heads: readonly string[] } = { kinds: KINDS, heads: HEADS };
 
 /**
  * 枝分かれの図 (#3164) の `commit` の行で、積む枝、当て直しの元、取り込む枝を続ける語 (`commit <名札> on <枝> copy <commit>`)、

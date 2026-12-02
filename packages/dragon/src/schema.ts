@@ -5,7 +5,7 @@
  * `schemas/diagram.schema.json` は、骨組み (`schemas/base.schema.json`) とブロックの形の欠片を build の時に束ねて書き出した物 (#3346)。
  * 版1の原本は検査の前に版2の形へ移して検査し、誤りの場所は版1の欄の場所へ戻して返す。検査の関数を 1 つにして、見本帳が読む量を増やさない。
  * 誤りは JSON Pointer で場所を示す。欄が足りない時と知らない欄がある時は、その欄の場所まで示す。
- * 誤りの文は呼ぶ側が渡した言葉 (渡さなければ英語) で出す。文の表は `field-messages.ts` が持つ (#2999)。
+ * 誤りの文は呼ぶ側が渡した言葉 (渡さなければ英語) で出す。文の表は `field-messages.ts` が持ち、原本の検査の塊が一緒に運ぶ (#2999、#3846)。
  *
  * 検査の関数は schema から前もって書き出した物 (`schemas/validate-diagram.js`) を使う。
  * ajv に schema をその場で組み立てさせると `new Function` を使い、`eval` を許さない頁の CSP で止まる。
@@ -14,18 +14,21 @@
  */
 import type { StageEvent, StageSpec } from "./stage";
 import type { UserBlocks } from "./user-blocks";
-import type { ErrorObject } from "ajv";
 import type { GitBranch } from "./blocks/branch/block";
 import type { ChartItem } from "./blocks/chart-item/block";
 import type { ChartSet } from "./blocks/chart-set/block";
-import type { ChartShape } from "./blocks/chart-shape/block";
+import type { ChartShape, VennShape } from "./blocks/chart-shape/block";
 import type { Carry } from "./blocks/carry/block";
 import { type Color, COLORS } from "./blocks/color/block";
 import type { GitCommit } from "./blocks/commit/block";
+import type { GitDelete } from "./blocks/delete/block";
 import type { LabelSide } from "./blocks/edge-label/block";
 import { ICON_NAMES } from "./blocks/icon/block";
-import type { TablerMessages } from "./blocks/icon/sets";
 import type { LineupItem } from "./blocks/item/block";
+import type { LineupShape } from "./blocks/item/limits";
+import type { MindIdea } from "./blocks/idea/block";
+import type { MatrixAxis, MatrixShape, MatrixSpec } from "./blocks/axis/block";
+import type { MatrixItem, MatrixPlot } from "./blocks/matrix-item/block";
 import type { TreeLeaf } from "./blocks/leaf/block";
 import type { LineupOrder } from "./blocks/line/block";
 import type { TreeNode } from "./blocks/node/block";
@@ -40,15 +43,18 @@ import type { StepSource } from "./blocks/source/block";
 import type { PipeCalc } from "./blocks/calc/block";
 import type { CheckOp, PipeCheck } from "./blocks/check/block";
 import type { PipeEmit } from "./blocks/emit/block";
-import type { PipeHold, PipeMove } from "./blocks/hold/block";
+import type { PipeHold, PipeHoldLink, PipeMove } from "./blocks/hold/block";
 import type { PipeCall, PipeCallKind, PipeReturn } from "./blocks/return/block";
 import type { PipeRevert } from "./blocks/revert/block";
 import type { PipeWrite } from "./blocks/write/block";
 import type { LineupStamp } from "./blocks/stamp/block";
-import { type Allowed, FIELD_MESSAGES, type FieldMessages, type Forbidden } from "./field-messages";
-import { FORMAT_VERSION, isVersion1, toVersion1Pointer, upgrade, version1SectionOf } from "./model";
-import { nearest } from "./nearest";
-import { DEFAULT_LANG, type NotationLang, STATE_ENDS } from "./words";
+import type { ErCell, ErField, ErFormula, ErLookup, ErTable } from "./blocks/table/block";
+import type { VennCount, VennNone, VennSet } from "./blocks/circle/block";
+import type { Gauge, GaugeSet } from "./blocks/gauge/block";
+import type { CardDelete, CardItem, CardMake, CardMove, CardRefuse } from "./blocks/card/block";
+import { FORMAT_VERSION } from "./model";
+import { READ_MESSAGES } from "./read-messages";
+import { DEFAULT_LANG, type NotationLang } from "./words";
 
 /** 色の役の型と一覧は色の役のブロック、アイコン名の一覧は絵のブロックが持つ (#3311、#3345) */
 export { type Color, COLORS, ICON_NAMES };
@@ -65,33 +71,46 @@ export interface Box {
   id: string;
   name: string;
   sub?: string;
+  /** 札で見せる図 (根の `note` が `pop`) の札の下に、灰色の帯で出す例 (#3877)。`sub` を持つ箱だけが持てる */
+  example?: string;
   color?: Color;
   icon?: string;
   region?: string;
-  /** 飛び先。描いた図ではこの箱がここへの link になる。`/` で始まる path か、http:// か https:// で始まる URL (#3199) */
+  /** 飛び先。描いた図ではこの箱がここへの link になる。`/` で始まる path か、http:// か https:// で始まる URL か、`#` で始まる頁の中の場所 (#3199、#3755) */
   link?: string;
   /** 列の図の箱の並べ方 (#3351)。`none` は順番の無い置き場で、書かない箱は上から実行する札 */
   order?: "none";
+  /** 列の図の箱に並べられる札の数の上限 (#3624)。1 から 12 までの整数で、書かない箱は 1 列に並べられる札の数まで並べられる */
+  limit?: number;
+  /**
+   * 回り続ける図の時計の文字盤の見た目と輪を開いた帯の見た目の手順の長さ (#3638、#3639) と、列の図の階段の見た目の層の時間 (#3640)。
+   * 数と単位 (`ms`、`s`、`min`、`h`、`d`) の組で、回り続ける図には 0 を書かない
+   */
+  time?: string;
   /** 使う人が足した、箱を元にしたブロックの名前 (#3399)。形と色はその定義から読む */
   block?: string;
+  /** 持ち主ごとのカードの図の列で出す印の語 (#3846)。カードの `mark` でこの列を選ぶと、この列に載るそのカードの写しにこの語の札を出す */
+  mark?: string;
 }
 
 /** 見せ方。`fixed` は全体を止めて中だけ動かし、`follow` は寄って動かし全体図で今どこかを示す。 */
 export type ViewMode = "fixed" | "follow";
 
 export type DiagramEvent =
-  | { type: "edge"; from: string; to: string; label?: string; carry: Carry; labelSide?: LabelSide; at?: number; into?: number; block?: string }
+  | { type: "edge"; from: string; to: string; label?: string; carry: Carry; op?: number; labelSide?: LabelSide; at?: number; into?: number; block?: string }
   | { type: "action"; box: string; label: string }
   | { type: "swap"; box: string; text: string; color?: Color }
   | { type: "strip"; field: string; value?: string; tag?: string }
   | GitCommit
   | { type: "branch"; branch: string; from: string }
+  | GitDelete
   | { type: "now"; to: number }
   | TimeMarkEvent
   | TimeSpanEvent
   | TreeLeaf
   | TreeNode
   | LineupOrder
+  | MatrixPlot
   | { type: "seal"; box: string }
   | { type: "open"; box: string }
   | { type: "pick"; box: string }
@@ -110,6 +129,17 @@ export type DiagramEvent =
   | PipeEmit
   | PipeCalc
   | ChartSet
+  | MindIdea
+  | ErLookup
+  | ErCell
+  | ErFormula
+  | VennCount
+  | VennNone
+  | GaugeSet
+  | CardMake
+  | CardMove
+  | CardDelete
+  | CardRefuse
   | StageEvent;
 
 /**
@@ -137,11 +167,28 @@ export interface StripMeter {
   line: string;
 }
 
-/** 枝分かれの図 (#3164) の commit を積む出来事の型は commit のブロックが持つ (#3347) */
-export type { GitCommit };
+/** 枝分かれの図 (#3164) の commit を積む出来事の型は commit のブロックが持つ (#3347)。枝を消す出来事の型は枝を消すブロックが持つ (#3632) */
+export type { GitCommit, GitDelete };
+
+/** 表どうしの関係の図 (#3618) の表と項目と、段の中の出来事の型は表のブロックが持つ */
+export type { ErCell, ErField, ErFormula, ErLookup, ErTable };
+
+/** 集合の重なりの図 (#3620) の集まりと、段の中の数の出来事の型は集まりの円のブロックが持つ */
+export type { VennCount, VennNone, VennSet };
+/** 量の目盛り (#3880) の宣言と、段の中の値の出来事の型は目盛りのブロックが持つ */
+export type { Gauge, GaugeSet };
+
+/** 持ち主ごとのカードの図 (#3846) のカードと、段の中のカードの出来事の型は持ち主ごとのカードのブロックが持つ */
+export type { CardDelete, CardItem, CardMake, CardMove, CardRefuse };
 
 /** 木の図 (#3233) の葉を出す出来事と親を組む出来事の型は、葉と組んだ親のブロックが持つ (#3348) */
 export type { TreeLeaf, TreeNode };
+
+/** 考えを広げる地図 (#3619) の考えを出す出来事の型は、考えのブロックが持つ */
+export type { MindIdea };
+
+/** 2つの軸で置く図 (#3622) の軸と課題の型は、軸のブロックと課題のブロックが持つ。区画へ置く出来事は列の図と同じ `line` の出来事 */
+export type { MatrixAxis, MatrixItem, MatrixPlot, MatrixShape, MatrixSpec };
 
 /**
  * 列の図 (#3239) の、列の並びを書き換える出来事と札を押す出来事と役が動く出来事と、チップと役の型は、
@@ -149,13 +196,46 @@ export type { TreeLeaf, TreeNode };
  */
 export type { LineupAct, LineupItem, LineupOrder, LineupRole, LineupStamp };
 
+/** 列の図の見た目 (#3625、#3624、#3640) の型は、チップのブロックが持つ。列の図の決まりはチップのブロックが持つため */
+export type { LineupShape };
+
+/** 列の図 (#3625) の見た目。列の図だけが書き、書かない列の図は箱を札にして横に並べる */
+export interface LineupLook {
+  shape: LineupShape;
+}
+
 /** 量の図 (#3560) の項目と見た目と、項目の値を変える出来事の型は、項目と見た目と値のブロックが持つ */
-export type { ChartItem, ChartSet, ChartShape };
+export type { ChartItem, ChartSet, ChartShape, VennShape };
 
 /** 量の図の種類の欄 (#3560)。見た目と、宣言した順の項目 */
 export interface ChartSpec {
   shape: ChartShape;
+  /** 点で数える見た目 (#3635) の 1 点の件数。書かなければ全体が最も大きい段で点が 100 個に近くなる数を選ぶ */
+  unit?: number;
   items: ChartItem[];
+}
+
+/** 集合の重なりの図 (#3635) の見た目。`dots` は区画ごとの件数を点の数で数え、`unit` はその 1 点の件数 */
+export interface VennLook {
+  shape: VennShape;
+  unit?: number;
+}
+
+/**
+ * 回り続ける図 (#3638) の見た目。`clock` は手順を長さの弧で置く時計の文字盤で、`turn` が `left` なら左回りに置く。
+ * `band` は手順を左から右へ山形で並べ、回ごとに帯を積む輪を開いた帯 (#3639) で、`turn` を持たない
+ */
+export interface CycleLook {
+  shape: "clock" | "band";
+  turn?: "left";
+}
+
+/**
+ * 量の行き先の図の見た目。`rows` (#3641) は段ごとに図の幅いっぱいの帯を1行ずつ上から積み、各行をその段までの線で分かれた区画に分ける。
+ * `treemap` (#3642) は全量を1つの四角にし、段ごとに切る線を引いて量の面積に割る
+ */
+export interface SankeyLook {
+  shape: "rows" | "treemap";
 }
 
 /** 試す図 (#3337) の、待ち行列 `part` の中身を `items` の並びにするか、機械の列 `part` に `items` を入れた新しいブロックを足す出来事 */
@@ -203,7 +283,7 @@ export type TryPart =
   | { type: "chain"; id: string; edit?: string }
   | { type: "log"; id: string; all?: TryVerdict }
   | { type: "ask"; id: "ask"; fields: string[]; into: string; via?: string; choices?: Record<string, string[]> }
-  | { type: "press"; id: string; from: string | string[]; into: string; take: number; at?: string };
+  | { type: "press"; id: string; from: string | string[]; into: string; take: number | number[]; at?: string };
 
 /** 記録の列の印の決め方 (#3441)。記録の中のチップの `field` の欄が全て `value` なら `yes`、1 つでも違えば `no` */
 export interface TryVerdict {
@@ -248,7 +328,7 @@ export type { LabelSide };
 /** 線の上を走る物の型は運ぶ物のブロックが持つ (#3345) */
 export type { Carry };
 /** 配管の図 (#3389) の始めの値と、段の中の出来事 */
-export type { CheckOp, PipeCalc, PipeCall, PipeCallKind, PipeCheck, PipeEmit, PipeHold, PipeMove, PipeReturn, PipeRevert, PipeWrite };
+export type { CheckOp, PipeCalc, PipeCall, PipeCallKind, PipeCheck, PipeEmit, PipeHold, PipeHoldLink, PipeMove, PipeReturn, PipeRevert, PipeWrite };
 
 export interface Step {
   title: string;
@@ -261,8 +341,27 @@ export interface Step {
   events: DiagramEvent[];
 }
 
+/**
+ * 1 つの図の場面 (#3878)。箱と全ての場面に共通の段は図で 1 回だけ持ち、場面は分かれる所から先のその場面だけの段を持つ。
+ * `stop` を持つ場面は、最後の段で止まってその理由の文を出す
+ */
+export interface DiagramScene {
+  name: string;
+  steps: Step[];
+  stop?: string;
+}
+
+/** 場面の見せ方 (#3878)。`stack` は場面を縦に並べて同じ段の送りで同時に動かし、`pick` は場面の名前の釦で選んだ 1 つの場面を追う */
+export type SceneShow = "stack" | "pick";
+
+/** 図の場面と見せ方 (#3878)。場面を書いた図だけが持つ */
+export interface DiagramScenes {
+  show: SceneShow;
+  list: DiagramScene[];
+}
+
 /** 図の種類。最初の行の頭の語で、原本の `kind` の欄 */
-export type DiagramKind = "sequence" | "architecture" | "state" | "git" | "time" | "tree" | "lineup" | "try" | "pipe" | "chart" | "flow";
+export type DiagramKind = "checkout" | "sequence" | "architecture" | "state" | "git" | "time" | "tree" | "lineup" | "try" | "pipe" | "chart" | "flow" | "cycle" | "mind" | "er" | "matrix" | "venn" | "sankey" | "judge" | "cards";
 
 /** 中身の帯。題と欄の名前の並び。物差しの欄は時間軸の図だけが書ける */
 export interface Strip {
@@ -277,6 +376,7 @@ export interface Strip {
  * 時間軸の図の目盛り `scale` と区切り `period` と印の列 `row` と作業 `task` と節目 `point` と拡大の範囲 `zoom`、列の図と試す図のチップ `item`、試す図の部品 `part` と関門 `check`)
  */
 export interface DiagramBlocks {
+  [purchaseBlock: `purchase-${string}`]: import("./checkout/read").CheckoutBlock[] | undefined;
   group?: Region[];
   box?: Box[];
   /** 手順の図 (#3561) の判断。ひし形で描く */
@@ -301,6 +401,14 @@ export interface DiagramBlocks {
   hold?: PipeHold[];
   /** 試す図の舞台 (#3593)。部品 (`part`) と一緒に書けない */
   stage?: StageSpec;
+  /** 表どうしの関係の図 (#3618) の表。書いた順に左から右へ並べる */
+  table?: ErTable[];
+  /** 集合の重なりの図 (#3620) の集まり。宣言した順に円を置く */
+  circle?: VennSet[];
+  /** 量の目盛り (#3880)。`on` の箱の下と図の上の帯に、宣言した順に縦に積む */
+  gauge?: Gauge[];
+  /** 持ち主ごとのカードの図 (#3846) の、最初の段より前から在るカード。書いた順に列の上から積む */
+  card?: CardItem[];
 }
 
 /**
@@ -310,14 +418,43 @@ export interface DiagramBlocks {
 export interface Diagram {
   version: number;
   kind: DiagramKind;
+  checkout?: Omit<import("./checkout/read").CheckoutDefinition, "blocks">;
   title: string;
   view?: ViewMode;
+  /**
+   * 箱の説明の見せ方 (#3877)。`pop` は箱の `sub` を名前の下に描かず、押すと箱のすぐ下に出る札で見せる。
+   * 箱の札を描く図の種類 (`blockKinds("pop")`) だけが持て、書かない図は名前の下の字で見せる
+   */
+  note?: "pop";
+  /** パイプ図の置き方 (Tracelyth #165、#166、#168)。パイプ図だけが持つ */
+  layout?: PipeLayoutName;
+  /** パイプ図の置き方が通り道を空ける、人から箱への呼び出しの組 (`route` の行、#3721)。パイプ図だけが持つ */
+  routes?: { from: string; to: string }[];
   /** 図の頭に書いた、使う人が足すブロックの定義 (#3399) */
   define?: UserBlocks;
   /** 量の図 (#3560) の見た目と項目。量の図だけが書き、ブロックの宣言の欄 (`blocks`) を使わない */
   chart?: ChartSpec;
+  /** 2つの軸で置く図 (#3622) の軸と課題。2つの軸で置く図だけが書き、区画は `blocks` の箱 (`box`) に持つ */
+  matrix?: MatrixSpec;
+  /** 列の図 (#3625) の見た目。列の図だけが書き、箱とチップと役は `blocks` に持つ */
+  lineup?: LineupLook;
+  /** 集合の重なりの図 (#3635) の見た目。集合の重なりの図だけが書き、集まりは `blocks` の `circle` に持つ */
+  venn?: VennLook;
+  /** 回り続ける図の見た目 (#3638)。回り続ける図だけが書き、手順の長さは `blocks` の箱 (`box`) の `time` に持つ */
+  cycle?: CycleLook;
+  /** 量の行き先の図の見た目 (#3641)。量の行き先の図だけが書き、出どころと行き先は `blocks` の箱 (`box`) に持つ */
+  sankey?: SankeyLook;
+  /** 時系列図の見た目 (#3720)。時系列図だけが書き、書かない図は今の見た目で描く */
+  sequence?: { shape: SequenceShape };
+  /** 選べる図の見た目 (#3873)。選べる図だけが書き、書かない図は今の見た目で描く */
+  try?: { shape: TryShape };
+  /** 判定の表 (#3879) の規則と例と判定の語。判定の表だけが書き、ブロックの宣言の欄 (`blocks`) を使わない */
+  judge?: import("./judge/types").JudgeSpec;
   blocks: DiagramBlocks;
+  /** 段。場面を書いた図 (#3878) では、全ての場面に共通の段 */
   steps: Step[];
+  /** 場面と見せ方 (#3878)。場面を書いた図だけが持つ */
+  scenes?: DiagramScenes;
 }
 
 /**
@@ -328,21 +465,34 @@ export interface Diagram {
 export interface DiagramModel {
   version: 1;
   kind: DiagramKind;
+  checkout?: import("./checkout/read").CheckoutDefinition;
   title: string;
   view?: ViewMode;
+  /** 箱の説明の見せ方 (#3877)。版2の原本の根の `note` の欄をそのまま持つ */
+  note?: "pop";
+  /** パイプ図の置き方 (Tracelyth #165、#166、#168)。パイプ図だけが持つ */
+  layout?: PipeLayoutName;
+  /** パイプ図の置き方が通り道を空ける、人から箱への呼び出しの組 (`route` の行、#3721)。パイプ図だけが持つ */
+  routes?: { from: string; to: string }[];
   /** 図の頭に書いた、使う人が足すブロックの定義 (#3399) */
   define?: UserBlocks;
   regions?: Region[];
   boxes: Box[];
   strip?: Strip;
+  /** 量の目盛り (#3880)。版1の原本に無かった欄なので、版2の原本の `gauge` をそのまま持つ */
+  gauge?: Gauge[];
   steps: Step[];
-  sequence?: { lifelines: string[] };
+  /** 場面と見せ方 (#3878)。版2の原本の根の `scenes` の欄をそのまま持つ。描く処理は場面ごとに共通の段と場面の段をつないだ図を組んで描く */
+  scenes?: DiagramScenes;
+  /** 時系列図の生存線の並びと、見た目 (#3720)。見た目は版2の原本の根の `sequence` の欄から移す */
+  sequence?: { lifelines: string[]; shape?: SequenceShape };
   state?: { paths: StatePath[] };
   git?: { branches: GitBranch[] };
   time?: TimeSpec;
-  lineup?: { items: LineupItem[]; roles?: LineupRole[] };
+  /** 列の図のチップと役と、見た目 (#3625)。見た目は版2の原本の根の `lineup` の欄から移す */
+  lineup?: { items: LineupItem[]; roles?: LineupRole[]; shape?: LineupShape };
   /** 試す図 (#3337) の部品とチップと関門 (#3476)。版1の原本に無かった種類なので、版2の原本の `part` と `item` と `check` をそのまま持つ */
-  try?: { parts: TryPart[]; items: TryItem[]; sides?: string[][]; checks?: TryCheck[]; stage?: StageSpec };
+  try?: { parts: TryPart[]; items: TryItem[]; sides?: string[][]; checks?: TryCheck[]; stage?: StageSpec; shape?: TryShape };
   /**
    * 配管の図 (#3389) の始めの値と、`[fold]` の呼び出しを畳んだ箱。版1の原本に無かった種類なので、版2の原本の `hold` をそのまま持つ。
    * `folds` は描く処理が畳んだ図 (`kinds/pipe/layout.ts` の `foldPipe`) だけが持ち、原本は持たない
@@ -352,6 +502,20 @@ export interface DiagramModel {
   chart?: ChartSpec;
   /** 手順の図 (#3561) の判断と、最初の段より前に書いた移れる道。版1の原本に無かった種類なので、版2の原本の `choice` と `path` をそのまま持つ */
   flow?: { choices: FlowChoice[]; paths: StatePath[] };
+  /** 表どうしの関係の図 (#3618) の表。版1の原本に無かった種類なので、版2の原本の `table` をそのまま持つ */
+  er?: { tables: ErTable[] };
+  /** 2つの軸で置く図 (#3622) の軸と課題。版1の原本に無かった種類なので、版2の原本の根の `matrix` をそのまま持つ */
+  matrix?: MatrixSpec;
+  /** 集合の重なりの図 (#3620) の集まりと見た目 (#3635)。版1の原本に無かった種類なので、版2の原本の `circle` と根の `venn` の欄をそのまま持つ */
+  venn?: { sets: VennSet[]; shape?: VennShape; unit?: number };
+  /** 回り続ける図の見た目 (#3638)。版1の原本に無かった欄なので、版2の原本の根の `cycle` の欄をそのまま持つ */
+  cycle?: CycleLook;
+  /** 量の行き先の図の見た目 (#3641)。版1の原本に無かった欄なので、版2の原本の根の `sankey` の欄をそのまま持つ */
+  sankey?: SankeyLook;
+  /** 判定の表 (#3879) の規則と例と判定の語。版1の原本に無かった種類なので、版2の原本の根の `judge` の欄をそのまま持つ */
+  judge?: import("./judge/types").JudgeSpec;
+  /** 持ち主ごとのカードの図 (#3846) の、最初の段より前から在るカード。版1の原本に無かった種類なので、版2の原本の `card` をそのまま持つ */
+  cards?: { items: CardItem[] };
 }
 
 /**
@@ -374,241 +538,45 @@ export interface FieldError {
 
 export type Checked = { ok: true } | { ok: false; errors: FieldError[] };
 
+/** 道具より新しい版の原本なら、版の欄の誤りを返す */
+export function newerVersionError(input: unknown, lang: NotationLang): FieldError | undefined {
+  if (typeof input !== "object" || input === null) return undefined;
+  const version = (input as { version?: unknown }).version;
+  return typeof version === "number" && version > FORMAT_VERSION ? { pointer: "/version", message: READ_MESSAGES[lang].newer(version, FORMAT_VERSION) } : undefined;
+}
+
 export interface CheckOptions {
   /** 誤りの文の言葉。渡さなければ英語 (#3338) */
   lang?: NotationLang;
 }
 
-/** 段の中で起きることの種類。schema の event の `discriminator` が見る `type` の値 */
-const EVENT_TYPES = ["edge", "action", "swap", "strip", "commit", "branch", "now", "mark", "span", "leaf", "node", "line", "seal", "open", "pick", "stamp", "ask", "press", "item", "call", "return", "revert", "move", "write", "check", "emit", "calc", "set"] as const satisfies readonly DiagramEvent["type"][];
-/** 試す図の部品の種類。schema の part の `discriminator` が見る `type` の値 (#3337) */
-const PART_TYPES = ["route", "queue", "chain", "log", "ask", "press"] as const satisfies readonly TryPart["type"][];
+/**
+ * パイプ図の置き方の名前 (Tracelyth #165、#166、#168)。`auto` は形を機械に任せる名前で、`top` と `bottom` と箱の並びから点数の低い組を選ぶ。
+ * `ledger` (帳簿型) と `mesh` (網型) と `bus` (母線型) は、槽をトークンごとの行に並べる形
+ */
+export const PIPE_LAYOUTS = ["top", "bottom", "ledger", "mesh", "bus", "auto"] as const;
+export type PipeLayoutName = (typeof PIPE_LAYOUTS)[number];
 
 /**
- * その種類の図に書けない根の欄を書いた時の決まりの場所 (#3164)。根の欄に `not: {}` を置く決まり (`absent`) を指し、
- * 誤りの場所の最後の欄が書いた欄になる。種類の欄は、その欄と同じ名前の図の種類だけが書ける
+ * 時系列図の見た目の名前 (#3720)。`pipe` はパイプ図の部品で並べて描く見た目で、種類の行の `[shape: pipe]` で選ぶ (Tracelyth #86、#91、#93、#97)。
+ * 書かない時系列図は今の見た目で描く
  */
-const ABSENT = "#/definitions/absent/not";
-/**
- * 種類の欄でない欄を書ける図の種類。区画は枝分かれの図と時間軸の図に書けない。
- * 線の列 (`at` と `into`)、節目の丸の色 (`color`)、物差し (`meters`) は時間軸の図だけが書ける (#3165)
- */
-const ABSENT_KINDS: Record<string, string> = {
-  regions: "sequence / architecture / state",
-  group: "sequence / architecture / state",
-  path: "state / flow",
-  choice: "flow",
-  branch: "git",
-  scale: "time",
-  period: "time",
-  row: "time",
-  task: "time",
-  point: "time",
-  zoom: "time",
-  item: "lineup / try",
-  role: "lineup",
-  part: "try",
-  check: "try",
-  values: "try",
-  hold: "pipe",
-  box: "sequence / architecture / state / git / time / tree / lineup / pipe / flow",
-  order: "lineup",
-  at: "time",
-  into: "time",
-  color: "time",
-  meters: "time",
-  region: "sequence / architecture / state",
-  icon: "sequence / architecture / state / git / time / tree / pipe / flow",
-  link: "sequence / architecture / state / git / time / tree / flow",
-  gist: "pipe",
-  chart: "chart",
-};
-/** 運ぶ物の書けない組み合わせ (`not: { required: [欄] }`)。誤りの場所の最後の欄で引く */
-const NOT_ALLOWED: Record<string, Allowed> = {
-  carry: { field: "text", kind: "tag" },
-};
+export const SEQUENCE_SHAPES = ["pipe"] as const;
+export type SequenceShape = (typeof SEQUENCE_SHAPES)[number];
 
-/** 状態遷移図と手順の図 (#3561) の箱と判断の名札に予約の名前を書いた時の決まりの場所 */
-const RESERVED_ID = /\/(?:box|choice)\/items\/properties\/id\/not$/u;
-/** 枝分かれの図でない図に、枝分かれの図だけの出来事を書いた時の決まりの場所 (#3164) */
-const GIT_EVENT = /\/events\/items\/properties\/type\/not$/u;
-/** 枝分かれの図だけが書ける出来事 */
-const GIT_EVENTS = ["commit", "branch"] as const satisfies readonly DiagramEvent["type"][];
-/** 時間軸の図でない図に、時間軸の図だけの出来事を書いた時の決まりの場所 (#3165)。出来事に `not` を置く */
-const TIME_EVENT = /\/events\/items\/not$/u;
-/** 時間軸の図だけが書ける出来事 */
-const TIME_EVENTS = ["now", "mark", "span"] as const satisfies readonly DiagramEvent["type"][];
-/** 木の図でない図に、木の図だけの出来事を書いた時の決まりの場所 (#3233)。出来事の `allOf` の中に `not` を置く */
-const TREE_EVENT = /\/events\/items\/allOf\/0\/not$/u;
-/** 木の図だけが書ける出来事 */
-const TREE_EVENTS = ["leaf", "node"] as const satisfies readonly DiagramEvent["type"][];
-/** 列の図でない図に、列の図だけの出来事を書いた時の決まりの場所 (#3239) */
-const LINEUP_EVENT = "#/definitions/notLineupEvent/not";
-/** 列の図だけが書ける出来事 */
-const LINEUP_EVENTS = ["line", "seal", "open", "pick", "stamp", "role"] as const satisfies readonly DiagramEvent["type"][];
-/** 試す図でない図に、試す図だけの出来事を書いた時の決まりの場所 (#3337) */
-const TRY_EVENT = "#/definitions/notTryEvent/not";
-/** 試す図だけが書ける出来事 */
-const TRY_EVENTS = ["ask", "press", "item"] as const satisfies readonly DiagramEvent["type"][];
-/** 配管の図でない図に、配管の図だけの出来事を書いた時の決まりの場所 (#3389) */
-const PIPE_EVENT = "#/definitions/notPipeEvent/not";
+/**
+ * 選べる図の見た目の名前 (#3873)。`scenes` は場面を選ぶとやり取りの順が替わる見た目で、種類の行の `[shape: scenes]` で選ぶ。
+ * 書かない選べる図は今の見た目 (網と待ち行列) で描く
+ */
+export const TRY_SHAPES = ["scenes"] as const;
+export type TryShape = (typeof TRY_SHAPES)[number];
+
 /** 配管の図だけが書ける出来事 */
 export const PIPE_EVENTS = ["call", "return", "revert", "move", "write", "check", "emit", "calc"] as const satisfies readonly DiagramEvent["type"][];
-/** 量の図でない図に、量の図だけの出来事を書いた時の決まりの場所 (#3560) */
-const CHART_EVENT = "#/definitions/notChartEvent/not";
-/** 量の図だけが書ける出来事 */
-const CHART_EVENTS = ["set"] as const satisfies readonly DiagramEvent["type"][];
-/** 試す図の部品の種類の決まりの場所 (#3337) */
-const PART_TAG = "#/definitions/part/discriminator";
-/** 列の図に、線と処理の出来事を書いた時の決まりの場所 (#3239) */
-const WIRED_EVENT = "#/definitions/notWiredEvent/not";
-/** 列の図が書けない、箱と線の図の出来事 */
-const WIRED_EVENTS = ["edge", "action"] as const satisfies readonly DiagramEvent["type"][];
-/** 時間軸の図の目盛りの長さの決まり (`^[0-9]+(\.[0-9]+)?(<単位>|<単位>)$`)。書ける単位を読む */
-const DURATION = /^\^\[0-9\]\+\(\\\.\[0-9\]\+\)\?\(([a-z|]+)\)\$$/u;
-/** 割合の決まり。百分率の `%` を持つ */
-const RATIO = /%\)\$$/u;
 
-const escape = (key: string): string => key.replaceAll("~", "~0").replaceAll("/", "~1");
-
-/** JSON Pointer `pointer` が指す `input` の中の値。辿れない時は `undefined` */
-function valueAt(input: unknown, pointer: string): unknown {
-  let value = input;
-  for (const raw of pointer.split("/").slice(1)) {
-    if (typeof value !== "object" || value === null) return undefined;
-    value = (value as Record<string, unknown>)[raw.replaceAll("~1", "/").replaceAll("~0", "~")];
-  }
-  return value;
-}
-
-/** 箱の飛び先と段の出典の URL の決まりの場所 (#3199) */
-const URL_RULE = "#/definitions/url/pattern";
-
-/** 箱と区画のアイコン名の決まりの場所 (#3311)。近い名前が在れば一覧の代わりにそれを示す (#3315) */
-const ICON_RULE = "#/definitions/icon/enum";
-
-/** commit の hash の決まり (`^[0-9a-f]{<最小>,<最大>}$`)。字の数の幅を読む */
-const HEX = /^\^\[0-9a-f\]\{(\d+),(\d+)\}\$$/u;
-
-/** `^[^…]+$` の形の決まりから書けない字を読む。違う形の決まりでは `undefined` */
-function forbiddenOf(pattern: string): Forbidden | undefined {
-  const inside = /^\^\[\^(.+)\]\+\$$/u.exec(pattern)?.[1];
-  if (inside === undefined) return undefined;
-  const chars: string[] = inside.match(/\\.|[^\\]/gu) ?? [];
-  return { space: chars.includes("\\s"), chars: chars.filter((char) => char !== "\\s").map((char) => char.replace(/^\\/u, "")) };
-}
-
-/** `anyOf` の中の決まりが出した誤り。`anyOf` の誤り 1 つにまとめて出す */
-const branchesOf = (anyOf: ErrorObject, errors: readonly ErrorObject[]): ErrorObject[] =>
-  errors.filter(
-    (error) =>
-      error !== anyOf &&
-      error.schemaPath.startsWith(`${anyOf.schemaPath}/`) &&
-      (error.instancePath === anyOf.instancePath || error.instancePath.startsWith(`${anyOf.instancePath}/`)),
-  );
-
-function toFieldError(error: ErrorObject, errors: readonly ErrorObject[], m: FieldMessages, input: unknown): FieldError {
-  const params = error.params as Record<string, unknown>;
-  const at = error.instancePath;
-  switch (error.keyword) {
-    case "additionalProperties": {
-      const key = String(params.additionalProperty);
-      return { pointer: `${at}/${escape(key)}`, message: m.additionalProperties(key) };
-    }
-    case "required": {
-      const key = String(params.missingProperty);
-      return { pointer: `${at}/${escape(key)}`, message: m.required(key) };
-    }
-    case "not": {
-      if (RESERVED_ID.test(error.schemaPath)) return { pointer: at, message: (input as { kind?: unknown }).kind === "flow" ? m.flowReserved(STATE_ENDS) : m.reserved(STATE_ENDS) };
-      if (GIT_EVENT.test(error.schemaPath)) return { pointer: at, message: m.kindOnly(GIT_EVENTS, "git") };
-      if (TIME_EVENT.test(error.schemaPath)) return { pointer: `${at}/type`, message: m.kindOnly(TIME_EVENTS, "time") };
-      if (TREE_EVENT.test(error.schemaPath)) return { pointer: `${at}/type`, message: m.kindOnly(TREE_EVENTS, "tree") };
-      if (error.schemaPath === LINEUP_EVENT) return { pointer: `${at}/type`, message: m.kindOnly(LINEUP_EVENTS, "lineup") };
-      if (error.schemaPath === TRY_EVENT) return { pointer: `${at}/type`, message: m.kindOnly(TRY_EVENTS, "try") };
-      if (error.schemaPath === PIPE_EVENT) return { pointer: `${at}/type`, message: m.kindOnly(PIPE_EVENTS, "pipe") };
-      if (error.schemaPath === CHART_EVENT) return { pointer: `${at}/type`, message: m.kindOnly(CHART_EVENTS, "chart") };
-      if (error.schemaPath === WIRED_EVENT) return { pointer: `${at}/type`, message: m.kindOnly(WIRED_EVENTS, "sequence / architecture / state / git / time / tree") };
-      const last = at.slice(at.lastIndexOf("/") + 1);
-      if (error.schemaPath === ABSENT) return { pointer: at, message: m.not({ field: last, kind: ABSENT_KINDS[last] ?? last }) };
-      const allowed = NOT_ALLOWED[last];
-      return { pointer: allowed ? `${at}/${allowed.field}` : at, message: m.not(allowed) };
-    }
-    case "anyOf": {
-      const branches = branchesOf(error, errors);
-      const missing = branches.every((branch) => branch.keyword === "required") ? branches.map((branch) => String(branch.params.missingProperty)) : [];
-      return { pointer: at, message: m.anyOf(missing) };
-    }
-    case "discriminator": {
-      const tag = String(params.tag);
-      return { pointer: `${at}/${escape(tag)}`, message: m.discriminator(tag, error.schemaPath === PART_TAG ? PART_TYPES : EVENT_TYPES) };
-    }
-    case "enum": {
-      const written = error.schemaPath === ICON_RULE ? valueAt(input, at) : undefined;
-      const near = typeof written === "string" ? nearest(written, ICON_NAMES) : undefined;
-      if (typeof written === "string" && near !== undefined) return { pointer: at, message: m.unknownIcon(written, near) };
-      return { pointer: at, message: m.enum((params.allowedValues as unknown[]).map(String)) };
-    }
-    case "type":
-      return { pointer: at, message: m.type(String(params.type)) };
-    case "minLength":
-      return { pointer: at, message: m.minLength(Number(params.limit)) };
-    case "maxLength":
-      return { pointer: at, message: m.maxLength(Number(params.limit)) };
-    case "pattern": {
-      if (error.schemaPath === URL_RULE) return { pointer: at, message: m.url };
-      const pattern = String(params.pattern);
-      const hex = HEX.exec(pattern);
-      if (hex) return { pointer: at, message: m.hex(Number(hex[1]), Number(hex[2])) };
-      const duration = DURATION.exec(pattern);
-      if (duration) return { pointer: at, message: m.duration((duration[1] ?? "").split("|")) };
-      if (RATIO.test(pattern)) return { pointer: at, message: m.ratio };
-      return { pointer: at, message: m.pattern(forbiddenOf(pattern)) };
-    }
-    case "minItems":
-      return { pointer: at, message: m.minItems(Number(params.limit)) };
-    case "maxItems":
-      return { pointer: at, message: m.maxItems(Number(params.limit)) };
-    case "minimum":
-      return { pointer: at, message: m.minimum(Number(params.limit)) };
-    case "const":
-      return { pointer: at, message: m.const(String(params.allowedValue)) };
-    case "oneOf":
-      return { pointer: at, message: m.oneOf };
-    default:
-      return { pointer: at, message: error.keyword };
-  }
-}
-
-const unescape = (key: string): string => key.replaceAll("~1", "/").replaceAll("~0", "~");
-
-/**
- * 版2へ移した版1の原本の誤りを、版1の欄の場所の誤りにする。図の種類が書けない欄は、版1の図の種類の欄 (`/git` など) の場所にする。
- * 欄が足りない時と知らない欄がある時は、欄の名前も版1の名前にする
- */
-function toVersion1Error(error: ErrorObject): ErrorObject {
-  const section = error.schemaPath === ABSENT ? version1SectionOf(error.instancePath) : undefined;
-  if (section !== undefined) return { ...error, instancePath: section };
-  const param = error.keyword === "required" ? "missingProperty" : error.keyword === "additionalProperties" ? "additionalProperty" : undefined;
-  if (param === undefined) return { ...error, instancePath: toVersion1Pointer(error.instancePath) };
-  const full = toVersion1Pointer(`${error.instancePath}/${escape(String(error.params[param as keyof typeof error.params]))}`);
-  const cut = full.lastIndexOf("/");
-  return { ...error, instancePath: full.slice(0, cut), params: { ...error.params, [param]: unescape(full.slice(cut + 1)) } };
-}
-
-/**
- * build の時に原本の形の決まりから書き出した検査の関数の形 (`schemas/validate-diagram.js`)。
- * 誤りの中身は ajv の形 (`ErrorObject`) で、読む時に形を決める。登録する口の型に ajv の型を出さないため、ここでは object として持つ
- */
-interface Validate {
-  (input: unknown): boolean;
-  errors?: readonly object[] | null;
-}
-
-/** 原本の検査の塊 (`schemas/validator.ts`)。形の検査の関数と、Tabler の絵柄が表に在るかの検査 (#3493) */
+/** 原本の検査の塊 (`schemas/validator.ts`)。形の検査と、形に書けない決まりの検査と、誤りを欄の場所と文にする処理を持つ (#3400、#3846) */
 interface Validator {
-  shape: Validate;
-  tablerErrors: (input: unknown, m: TablerMessages) => FieldError[];
+  check: (input: unknown, lang: NotationLang) => Checked;
 }
 
 /**
@@ -626,24 +594,15 @@ export function registerValidator(given: Validator): void {
 export const validatorLoaded = (): boolean => validator !== undefined;
 
 /**
- * 原本の JSON を検査する。版が道具より新しいかは見ない (`readDiagram` が見る)。
+ * 原本の JSON を検査する。道具より新しい版は形の検査より先に断る。
  * 軽い入口で原本の形の検査を読む前に呼ぶと、読んでいないことを名指す誤りを投げる。
  * 版1の原本は版2の形へ移して検査し、誤りは版1の欄の場所で返す。同じ場所の同じ文の誤りは 1 つにまとめる
  */
 export function validateDiagram(input: unknown, options: CheckOptions = {}): Checked {
-  if (validator === undefined) throw new Error(FIELD_MESSAGES[options.lang ?? DEFAULT_LANG].validatorNotLoaded);
-  const { shape: validate, tablerErrors } = validator;
-  const version1 = isVersion1(input);
-  const m = FIELD_MESSAGES[options.lang ?? DEFAULT_LANG];
-  // 絵柄集の絵柄は、形が名前の書き方だけを決めるので、絵柄集に在るかをここで確かめる (#3493)。
-  // 原本を書いた形 (版1か版2) のまま辿るので、誤りの場所は書いた原本の欄になる
-  const sets = tablerErrors(input, m);
-  if (validate(version1 ? upgrade(input, FORMAT_VERSION) : input)) return sets.length === 0 ? { ok: true } : { ok: false, errors: sets };
-  const all = ((validate.errors ?? []) as ErrorObject[]).map((error) => (version1 ? toVersion1Error(error) : error));
-  const inBranch = new Set(all.filter((error) => error.keyword === "anyOf").flatMap((anyOf) => branchesOf(anyOf, all)));
-  // 条件付きの決まり (if / then) は中で落ちた決まりの誤りを別に出すので、包む側の if の誤りは出さない
-  const found = all.filter((error) => error.keyword !== "if" && !inBranch.has(error)).map((error) => toFieldError(error, all, m, input));
-  const errors = [...found, ...sets];
-  return { ok: false, errors: errors.filter((error, i) => errors.findIndex((other) => other.pointer === error.pointer && other.message === error.message) === i) };
+  const lang = options.lang ?? DEFAULT_LANG;
+  const newer = newerVersionError(input, lang);
+  if (newer !== undefined) return { ok: false, errors: [newer] };
+  if (validator === undefined) throw new Error(READ_MESSAGES[lang].validatorNotLoaded);
+  return validator.check(input, lang);
 }
 

@@ -8,20 +8,49 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 
+import { BLOCK_USES } from "../catalog/blocks-uses.gen";
 import { KINDS } from "../catalog/catalog";
 import { PARTS } from "../catalog/parts";
-import { PATHS } from "../site/routes";
+import { EMBED_PATH, EMBEDDING_PATH, PATHS } from "../site/routes";
+import { atLoad } from "../../../../packages/dragon/test/at-load";
+import { casesNamed } from "../../../../packages/dragon/test/export-support";
 import { builtDir, bundleSizes, firstLoadFiles, pageSources } from "./playground-support";
 
-/** 画面の経路 (頁の置き場の後ろ)。帯の行き先の経路の表と、カタログの分類から導く (#3157) */
+/** 画面の経路 (頁の置き場の後ろ)。帯の行き先の経路の表と、埋め込みの頁の経路 (#3700) と、組み込みの見本の頁の経路 (#3701) と、カタログの分類から導く (#3157) */
 const screenRoutes = (): string[] => {
   const relative = (path: string): string => path.slice(PATHS.home.length);
   return [
     ...Object.values(PATHS).map(relative).filter((path) => path !== ""),
+    relative(EMBED_PATH),
+    relative(EMBEDDING_PATH),
     ...KINDS.map((kind) => `${relative(PATHS.catalog)}/${kind}`),
     ...PARTS.map((part) => `${relative(PATHS.catalog)}/part/${part.id}`),
   ].sort();
 };
+
+/** ブロックの置き場 */
+const BLOCKS = join(__dirname, "../../../../packages/dragon/src/blocks");
+/** 部品の説明 (各ブロックの `gallery/desc.ts`) を持つブロック */
+const DESC_BLOCKS = readdirSync(BLOCKS)
+  .filter((name) => existsSync(join(BLOCKS, name, "gallery", "desc.ts")))
+  .sort();
+
+// 塊ごとの gzip の大きさを数えると、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。file を読み込む段で数え、件はその大きさを読む
+const SIZES = await atLoad("build した頁の塊ごとの gzip の大きさを数える", () => bundleSizes(builtDir()));
+
+// 全てのブロックの説明を 1 件で読むと、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。
+// 説明の字と、build した頁が最初に読む script は file を読み込む段で読み、件はブロックごとに分ける
+const PART_DESCS = await atLoad("ブロックの説明の字と、最初に読む script を読む", async () => ({
+  descs: Object.fromEntries(
+    await Promise.all(
+      DESC_BLOCKS.map(async (name) => [name, Object.values(((await import(/* @vite-ignore */ join(BLOCKS, name, "gallery", "desc.ts"))) as { desc: Record<string, string> }).desc)] as const),
+    ),
+  ),
+  first: firstLoadFiles(builtDir())
+    .filter((name) => name.endsWith(".js"))
+    .map((name) => readFileSync(join(builtDir(), "assets", name), "utf8"))
+    .join("\n"),
+}));
 
 describe("公開する頁 (#2995)", () => {
 
@@ -31,7 +60,7 @@ describe("公開する頁 (#2995)", () => {
   // #3246 で、上限を頁が最初に読む script と CSS に当てる形にした。見本と部品の図の記法は後から読む塊に分け、
   // 全部の塊の合計は分けてもほぼ減らないので上限を当てず、前の記録と同じ数え方で比べられるよう落ちた時の文に並べる
   it("page-bundle-within-budget", () => {
-    const sizes = bundleSizes(builtDir());
+    const sizes = SIZES.get();
     const first = firstLoadFiles(builtDir());
     const kb = (bytes: number): string => `${(bytes / 1024).toFixed(1)}KB`;
     const sum = (names: string[]): number => names.reduce((a, name) => a + (sizes[name] ?? 0), 0);
@@ -49,7 +78,15 @@ describe("公開する頁 (#2995)", () => {
     // 図が使うブロックだけを読む軽い入口 (#3349) で、後から読む種類の個別ブロックの読み方が最初の script から抜けて 181.1KB になった。余裕を約 10KB 残して上限を 191KB に下げた
     // 記法から読んだ図は描く時に原本の形の検査を省き、検査は原本の JSON を描く時だけ後から読むので、上限を 10KB 下げて 181KB にした (#3400)
     // 狭い枠で配管の図を読める大きさから始める処理 (#3483) が置いた時に要り、181.1KB になったので、本人が選んで上限を 182KB に上げた
-    expect(loaded, report).toBeLessThanOrEqual(182 * 1024);
+    // 編集画面の欄の境目のつまみ (#3612) は編集画面を開いた時から要り、181.9KB から 183.3KB になったので、本人が選んで上限を 184KB に上げた
+    // 英語の画面の字と最初の見本 3 枚の英語の記法と編集画面の棚の雛形を後から読む塊へ移し (#3646)、183.9KB から 177.1KB になった
+    // Tracelythが使う再生の部品のキャンバス式の窓 (Tracelyth #197) を取り込み (#3761)、185.3KB になったので、本人が選んで上限を 186KB に上げた
+    // その後の取り込みで186.2KBになって上限を超えたので、最初の表示に要らない更新履歴の頁と見つからない頁を後から読む塊へ移し、185.4KBにした (#3832)
+    // その後の取り込みで再び186.2KBになったので、部品の頁の経路を確かめるだけで最初の script に入っていた部品の表と使い方の表をカタログの頁の塊へ移した (#3868)
+    // 目盛りを足して186.3KBになったので、更新履歴の頁と見つからない頁と組み込みの見本の頁だけが使う字を、最初に読む言葉の表から各頁と一緒に後から読む塊へ移し、185.7KBにした (#3880)
+    // 0.90.0の前の取り込みで186.2KBになったので、後から読む列の図と配管の図の再生の部品だけが使う語を、最初に読む言葉の表から各図の置き場へ移し、185.7KBにした (#4046)
+    // 軽い入口がHTMLの形の変換を隣のfileから出す形 (#4109) で変換は最初に読む塊から外れたが、軽い入口の共有の部品の塊の分かれ方が変わってgzipで約0.8KB縮みにくくなり、186.7KBになったので、本人が選んで上限を187KBに上げた
+    expect(loaded, report).toBeLessThanOrEqual(187 * 1024);
     // 分ける前は最初に読む量が全部の合計と同じだった (0.44.0 の後の main で 277.59KB)。見本と部品の図の記法は gzip で 20KB を超えるので、
     // 外せば全部の合計より 20KB 以上小さくなる
     expect(all - loaded, report).toBeGreaterThanOrEqual(20 * 1024);
@@ -82,6 +119,7 @@ describe("公開する頁 (#2995)", () => {
       "pipes-merged",
       "valve-near-pipe",
       "line-near-border",
+      "line-behind-box",
       "text-touches-border",
       "badge-on-frame",
     ];
@@ -91,29 +129,43 @@ describe("公開する頁 (#2995)", () => {
     ).toEqual([]);
   });
 
-  // 部品の説明 (各ブロックの `gallery/desc.ts`) は部品の頁だけが見せる。最初に読む script に入ると、日英で 100 件を超える字が
-  // gzip で 7KB ほど上の上限を押し上げるので、どの説明の字も最初の script に入っていないことを確かめる (#3531)
-  it("first-load-carries-no-part-desc", async () => {
-    const blocks = join(__dirname, "../../../../packages/dragon/src/blocks");
-    const files = readdirSync(blocks)
-      .map((name) => join(blocks, name, "gallery", "desc.ts"))
-      .filter((path) => existsSync(path));
-    const descs = (
-      await Promise.all(files.map(async (path) => Object.values(((await import(/* @vite-ignore */ path)) as { desc: Record<string, string> }).desc)))
-    ).flat();
-    expect(descs.length, "部品の説明の字を数えられない (gallery/desc.ts が無い)").toBeGreaterThan(0);
-    const first = firstLoadFiles(builtDir())
-      .filter((name) => name.endsWith(".js"))
-      .map((name) => readFileSync(join(builtDir(), "assets", name), "utf8"))
-      .join("\n");
+  // 部品の使い方の表 (各ブロックの `gallery/uses.ts`) はカタログの頁だけが見本を探すのに使う。最初に読む script に入ると、
+  // 67 件の表が gzip で約 3KB 上の上限を押し上げるので、表の鍵 (`head:axis` など) が最初の script に無いことを確かめる (#3868)
+  it("first-load-skips-part-uses", () => {
+    const { first } = PART_DESCS.get();
+    const keys = Object.values(BLOCK_USES).flatMap((uses) => Object.keys(uses));
+    expect(keys.length, "部品の使い方の表の鍵を数えられない").toBeGreaterThan(0);
     expect(first.length, "build した頁が最初に読む script が無い (走査の空振り)").toBeGreaterThan(0);
     expect(
-      descs.filter((desc) => first.includes(desc) || first.includes(JSON.stringify(desc).slice(1, -1))).map((desc) => desc.slice(0, 40)),
-      "最初に読む script に在る部品の説明の字",
+      keys.filter((key) => first.includes(JSON.stringify(key))),
+      "最初に読む script に在る部品の使い方の表の鍵",
     ).toEqual([]);
+  });
+
+  // 部品の説明 (各ブロックの `gallery/desc.ts`) は部品の頁だけが見せる。最初に読む script に入ると、日英で 100 件を超える字が
+  // gzip で 7KB ほど上の上限を押し上げるので、どの説明の字も最初の script に入っていないことを確かめる (#3531)
+  describe.for(DESC_BLOCKS)("%s", (block) => {
+    it("first-load-carries-no-part-desc", () => {
+      const { descs, first } = PART_DESCS.get();
+      const own = descs[block] ?? [];
+      expect(own.length, `${block} の部品の説明の字を数えられない`).toBeGreaterThan(0);
+      expect(first.length, "build した頁が最初に読む script が無い (走査の空振り)").toBeGreaterThan(0);
+      expect(
+        own.filter((desc) => first.includes(desc) || first.includes(JSON.stringify(desc).slice(1, -1))).map((desc) => desc.slice(0, 40)),
+        "最初に読む script に在る部品の説明の字",
+      ).toEqual([]);
+    });
+  });
+
+  // 全てのブロックの説明を 1 件で読むと、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。ブロックごとの件に分ける
+  it("part-desc-cases-follow-blocks", ({ task }) => {
+    expect(DESC_BLOCKS.length, "部品の説明を数えられない (gallery/desc.ts が無い)").toBeGreaterThan(1);
+    expect(casesNamed(task.file, "first-load-carries-no-part-desc").sort(), "ブロックごとの件").toEqual(DESC_BLOCKS);
+    // ブロックごとに分けた件は、全ての説明の字を合わせた重さを見ないので、ここで見る。
     // 外した字が最初の script をどれだけ軽くしたか。説明の字を足して gzip で比べる
+    const { descs, first } = PART_DESCS.get();
     const gz = (text: string): number => gzipSync(Buffer.from(text)).length;
-    expect(gz(`${first}\n${descs.join("\n")}`) - gz(first), "部品の説明の字を外しても、最初に読む script が gzip で 5,000 バイト軽くならない").toBeGreaterThanOrEqual(5000);
+    expect(gz(`${first}\n${Object.values(descs).flat().join("\n")}`) - gz(first), "部品の説明の字を外しても、最初に読む script が gzip で 5,000 バイト軽くならない").toBeGreaterThanOrEqual(5000);
   });
 
   it("page-draws-with-package-parts", () => {
@@ -125,7 +177,10 @@ describe("公開する頁 (#2995)", () => {
       // package の中の file を直に読まず、公開している入口から読む。字の入口は使い方の頁の本文が `` ` `` で囲んで名指す (#3155)。図の部品は軽い入口から読む (#3248)
       // ブロックの置き場の見本帳の分 (`packages/dragon/src/blocks/<名前>/gallery/`) と、その型 (`packages/dragon/src/blocks/gallery.ts`) だけは、見本帳が直に読む。
       // package の入口はこの分を持たないため (#3345)。型の file は型だけを持ち、棚の部品と見本を探す関数に見本帳が渡す道具の形を決める (#3350)
-      expect(text, `${path} が package の中の file を直に読んでいる`).not.toMatch(/@cardenelabs\/dragon\/(?!(?:fonts|light)["'`])|packages\/dragon\/src(?!\/blocks\/(?:[^/"'`\s]+\/gallery\/|gallery["'`]))/u);
+      // 編集画面の書き出すの釦は、図を画像にする入口 (`@cardenelabs/dragon/capture`) を釦を押した時に読む (#3644)
+      // 埋め込みの頁は、外の頁に置く図と同じSDKの入口 (`@cardenelabs/dragon/embed`) で図を置く。頁は後から読む塊で、最初に読む script に入らない (#3700)
+      // カタログの見本の札は、図を組み込んだ先と同じ帯の頭を帯の入口 (`@cardenelabs/dragon/header`) で作る。入口は帯の頭だけを持ち、図の部品を持たない (#3713)
+      expect(text, `${path} が package の中の file を直に読んでいる`).not.toMatch(/@cardenelabs\/dragon\/(?!(?:fonts|light|capture|embed|header)["'`])|packages\/dragon\/src(?!\/blocks\/(?:[^/"'`\s]+\/gallery\/|gallery["'`]))/u);
       // 既定の入口を 1 か所でも読むと、全ての種類の部品が頁に入る (型だけの読み込みは消えるので数えない)
       expect(text, `${path} が既定の入口から部品を読んでいる`).not.toMatch(/^import (?!type )[^;]*from\s+["']@cardenelabs\/dragon["']/mu);
       if (/\b(mountDiagram|renderDiagram)\b/u.test(text)) {
@@ -143,7 +198,10 @@ describe("公開する頁 (#2995)", () => {
     const parents = routes.filter((route) => routes.some((other) => other.startsWith(`${route}/`)));
     const want = [...routes.map((route) => `${route}.html`), ...parents.map((route) => `${route}/index.html`)].sort();
     const dir = builtDir();
-    const copies = (readdirSync(dir, { recursive: true }) as string[]).filter((path) => path.endsWith(".html") && path !== "index.html" && path !== "404.html").sort();
+    // 見本の頁のscriptの1行の置き方が開く頁 (`script/demo.html`、#3701) とstandaloneの見本 (`standalone/demo.html`、#4100) は、見本帳の頁の写しではなく入口を読む別の頁なので数えない
+    const copies = (readdirSync(dir, { recursive: true }) as string[])
+      .filter((path) => path.endsWith(".html") && path !== "index.html" && path !== "404.html" && path !== "script/demo.html" && path !== "standalone/demo.html")
+      .sort();
     expect(copies, "build した頁の経路の写しが、経路の表とカタログの分類と部品の表から導いた一覧と違う").toEqual(want);
     const index = readFileSync(join(dir, "index.html"), "utf8");
     for (const copy of copies) expect(readFileSync(join(dir, copy), "utf8") === index, `${copy} が index.html の写しでない`).toBe(true);
@@ -176,6 +234,8 @@ describe("公開する頁 (#2995)", () => {
     const project = {
       vitest: {
         filenamePattern: [],
+        // 分けた実行 (`--shard`) でない回。準備の段は `config.shard` を見て一覧を絞るかを決める (#3946)
+        config: {},
         getRelevantTestSpecifications: () => Promise.resolve([{ moduleId: join(process.cwd(), "packages/dragon/test/test-limits.test.ts") }]),
       },
       provide: (key: string, value: unknown) => {

@@ -13,8 +13,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkText } from "../src/check";
-// `dragon check --layout` と同じく、崩れを数える前に全ての図の種類の部品を読む
-import "../src/kinds/all";
+// `dragon check --layout` と同じく、崩れを数える前に描く部品を読む。この検査は試す図だけを描くので、共通の登録と試す図の登録だけを読む (#3763)
+import "../src/kinds/basics";
+import "../src/kind-use/try";
 import { api } from "./diagram-support";
 import { draw } from "./render-support";
 import { mountTry, releaseTry, sessionOf, type TryPlayer } from "./try-support";

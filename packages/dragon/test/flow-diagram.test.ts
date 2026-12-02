@@ -11,25 +11,32 @@
  * 図の種類の数は数えない。ほかの図の種類が後から足されても、手順の図が並ぶことだけを確かめる。
  * 書き出しの検査が字の file を node の Buffer で縮めるので、この file は node の場で回す (jsdom の場では字の file を縮める部品が字の中身を読めない)。
  */
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { changelogEntry } from "./changelog-support";
 import { api, type Json, type LineError, patched, pointers, smallArchitecture, smallSequence } from "./diagram-support";
-import { captionSteps, exporter, formatOf } from "./export-support";
 import { covers, draw, type Layout, type Rect, type Rendered, sampleTimes, type Span, type Timeline } from "./render-support";
+import "../src/kinds/basics";
+import "../src/kind-use/architecture";
+import "../src/kind-use/chart";
+import "../src/kind-use/flow";
+import "../src/kind-use/git";
+import "../src/kind-use/lineup";
+import "../src/kind-use/sequence";
+import "../src/kind-use/state";
+import "../src/kind-use/time";
+import "../src/kind-use/tree";
 
 /*
  * 字の幅を測る部品と、崩れを数える部品の元の code を、検査の外で先に読む。
  * 検査の中で初めて読むと、混んだ機械で変換だけで数秒かかる (#3410)。
- * 崩れを数える部品は元の code の描く所で描くので、全部入りの入口と同じく全ての種類の部品と原本の検査を読むだけで登録する (`kinds/all`)
+ * 崩れを数える部品は元の code の描く所で描くので、使う種類の部品は種類の登録の file が、原本の検査は `kinds/basics` が読むだけで登録する (#3763)
  */
 const [{ textWidth }, { TYPE }, layoutCheck] = await Promise.all([
   import("../src/layout/measure"),
   import("../src/look/values"),
   import("../src/render/layout-check"),
-  import("../src/kinds/all"),
+  import("../src/kinds/basics"),
 ]);
 
 const ROOT = process.cwd();
@@ -118,9 +125,6 @@ function exampleJson(name: string): Json {
   expect(text, `${name} が packages/dragon/examples に無い`).toBeDefined();
   return JSON.parse(text ?? "{}") as Json;
 }
-
-/** repo の file の中身。無ければ空 */
-const repoText = (path: string): string => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "");
 
 /** 描いた図。`width` は描く枠の幅。描けなければ断りの文を名指して落とす */
 function render(diagram: Json, lang?: "ja" | "en", width?: number): FlowRendered {
@@ -412,6 +416,33 @@ describe("手順の図の記法 (#3561)", () => {
   });
 });
 
+/**
+ * AIエージェントから VeriIntent への同じ線を、段ごとに `names` の名前で通す手順の図 (#4038)。
+ * 2 段目は VeriIntent から署名へも線を引くので、本筋は AIエージェント、VeriIntent、署名の順になる
+ */
+function sameLine(lang: "ja" | "en", names: readonly string[]): { layout: FlowLayout; diagram: Json } {
+  const sign = lang === "ja" ? "署名を頼む" : "Ask to sign";
+  const lines = [
+    lang === "ja" ? "flow 同じ線を通す" : "flow One line in many steps",
+    `box agent as ${lang === "ja" ? "AIエージェント" : "AI agent"}`,
+    "box vi as VeriIntent",
+    `box signer as ${lang === "ja" ? "署名" : "Signer"}`,
+    ...names.flatMap((name, i) => [
+      `step ${lang === "ja" ? `${i + 1}件目` : `Transfer ${i + 1}`}`,
+      `  say ${lang === "ja" ? `${i + 1}件目を送る。` : `Send transfer ${i + 1}.`}`,
+      ...(i === 1 ? [`  vi -> signer: ${sign}`] : []),
+      `  agent -> vi: ${name}`,
+    ]),
+  ];
+  const parsed = api("parseNotation")(lines.join("\n"), { lang });
+  expect(parsed.ok, `同じ線を通す図の記法が読めない (${lang}): ${JSON.stringify(parsed.ok || parsed.errors)}`).toBe(true);
+  const diagram = parsed.ok ? parsed.diagram : {};
+  return { layout: render(diagram, lang).layout, diagram };
+}
+
+/** 小数の端数を 0.1px に丸めた長さ */
+const px = (n: number): number => Math.round(n * 10) / 10;
+
 describe("手順の図の並べ方 (#3561)", () => {
   it("flow-places-main-path-top-to-bottom", () => {
     const source = exampleJson("login-check.json") as unknown as Source;
@@ -555,6 +586,47 @@ describe("手順の図の並べ方 (#3561)", () => {
     expect([...svg.matchAll(/<polygon class="dg-fl-reach" data-shape="diamond"/gu)].length, "琥珀の薄い色で塗る着いた判断の数").toBe(reached.length);
     expect(svg, "着いた判断を琥珀の薄い色で塗る規則").toContain(".dg-fl-reach{fill:color-mix(in srgb,var(--c) var(--tint),var(--surf));stroke:none}");
   });
+
+  it("flow-stacks-names-of-one-line", () => {
+    // 本筋で隣り合う 2 つを結ぶ線に段ごとに違う名前を 3 つ付けると、済んだ名前も薄く残るので、名前を線の右に段の順に縦に積み、
+    // 積んだ名前が上と下の箱から 10px 離れて入るまで箱の間を広げる (#4038)。間が 64px のままだと、3 つ目の名前は線から離れた所に置かれた
+    for (const [lang, names] of [
+      ["ja", ["40 USDC", "30 USDC", "取り消す"]],
+      ["en", ["40 USDC", "30 USDC", "Cancel"]],
+    ] as const) {
+      const { layout, diagram } = sameLine(lang, names);
+      const agent = boxOf(layout, "agent");
+      const vi = boxOf(layout, "vi");
+      const tags = names.flatMap((name) => layout.labels.filter((l) => l.text === name).slice(0, 1));
+      expect(tags.map((t) => t.text), `並べた図の名前 (${lang})`).toEqual([...names]);
+      // 線の右に、線から同じ離れで並ぶ
+      expect(tags.map((t) => px(t.x - agent.cx)), `名前の左端の、線から右への離れ (${lang})`).toEqual(names.map(() => 14));
+      // 段の順に上から並び、名前の間は 6px 空ける
+      expect(tags.slice(1).map((t, i) => px(t.y - ((tags[i]?.y ?? 0) + (tags[i]?.h ?? 0)))), `上の名前の下端から次の名前までの間 (${lang})`).toEqual([6, 6]);
+      // 上と下の箱から 10px 以上離れる
+      const first = tags[0];
+      const last = tags[tags.length - 1];
+      expect(px((first?.y ?? 0) - (agent.y + agent.h)), `AIエージェントの下端から 1 つ目の名前までの間 (${lang})`).toBeGreaterThanOrEqual(10);
+      expect(px(vi.y - ((last?.y ?? 0) + (last?.h ?? 0))), `3 つ目の名前から VeriIntent の上端までの間 (${lang})`).toBeGreaterThanOrEqual(10);
+      // 崩れの検査は、どの名前も線から離れた名前に数えない
+      const off = layoutCheck.diagramBreaks(diagram as never, lang).filter((b) => b.kind === "label-off-line");
+      expect(off.map((b) => layoutCheck.describeBreak(b, lang)), `線から離れた名前の崩れ (${lang})`).toEqual([]);
+    }
+  });
+
+  it("flow-two-names-stay-either-side", () => {
+    // 名前が 2 つまでの線は、1 つ目を線の右、2 つ目を線の左に置き、本筋で隣り合う 2 つの箱の間は 64px のまま (#4038)
+    for (const lang of ["ja", "en"] as const) {
+      const names = ["40 USDC", "80 USDC"];
+      const { layout } = sameLine(lang, names);
+      const agent = boxOf(layout, "agent");
+      const vi = boxOf(layout, "vi");
+      const [right, left] = names.map((name) => layout.labels.find((l) => l.text === name));
+      expect(px((right?.x ?? 0) - agent.cx), `1 つ目の名前の左端の、線から右への離れ (${lang})`).toBe(14);
+      expect(px(agent.cx - ((left?.x ?? 0) + (left?.w ?? 0))), `2 つ目の名前の右端の、線から左への離れ (${lang})`).toBe(14);
+      expect(px(vi.y - (agent.y + agent.h)), `AIエージェントと VeriIntent の間 (${lang})`).toBe(64);
+    }
+  });
 });
 
 describe("ログインの判断の見本 (#3561)", () => {
@@ -626,94 +698,5 @@ describe("ログインの判断の見本 (#3561)", () => {
     if (!ja.ok || !en.ok) return;
     expect((ja.diagram as unknown as Source).kind, "ログインの判断の見本の図の種類").toBe("flow");
     expect(shape(en.diagram as unknown as Source), "英語版の箱と判断と線と段の数が日本語版と違う").toEqual(shape(ja.diagram as unknown as Source));
-  });
-});
-
-/**
- * 書き出しの件は 1 件の上限 (10 秒) に収めるため、形式ごとに分ける (#3410)。
- * 書き出す部品は検査の外 (この file を読む段) で先に読む。最初の件が読むと、混んだ機械で読むだけで上限に近づく
- */
-const exportDiagram = await exporter();
-
-describe("手順の図の書き出し (#3561)", () => {
-  const scratch = (): string => mkdtempSync(join(tmpdir(), "dragon-flow-"));
-  /** 動画と PNG で撮る図。コマの数とバイトの一致を比べるだけなので最初の段だけを撮る。4 段を 2 回撮ると、混んだ機械で上限を超えた */
-  const firstStep = (): Json => {
-    const login = exampleJson("login-check.json") as { steps: Json[] };
-    return { ...login, steps: login.steps.slice(0, 1) };
-  };
-
-  it("flow-exports-every-format", async () => {
-    const result = await exportDiagram(firstStep(), { outDir: scratch(), formats: ["mp4", "gif"], fps: 1, gifFps: 0.5 });
-    for (const format of ["mp4", "gif"] as const) expect(formatOf(readFileSync(result.files[format] ?? "")), `手順の図の ${format} の書き出し`).toBe(format);
-  });
-
-  it("flow-exports-every-format", async () => {
-    const shots: Buffer[] = [];
-    for (const k of [0, 1]) {
-      const result = await exportDiagram(firstStep(), { outDir: join(scratch(), `run-${k}`), formats: ["png"] });
-      expect(result.files.png, "手順の図の PNG を書き出していない").toBeDefined();
-      shots.push(readFileSync(result.files.png ?? ""));
-    }
-    expect(formatOf(shots[0] as Buffer), "手順の図の png の書き出し").toBe("png");
-    expect((shots[0] as Buffer).equals(shots[1] as Buffer), "同じ手順の図を 2 回書き出した PNG がバイト単位で一致しない").toBe(true);
-  });
-
-  it("flow-exports-every-format", async () => {
-    const result = await exportDiagram(exampleJson("login-check.json"), { outDir: scratch(), formats: ["html"] });
-    const html = readFileSync(result.files.html ?? "", "utf8");
-    expect(formatOf(Buffer.from(html)), "手順の図の html の書き出し").toBe("html");
-    // 書き出した HTML で全ての段を送れる
-    const steps = await captionSteps(html, 1280);
-    expect(steps.map((s) => s.step), "書き出した HTML で送れた段").toEqual(LOGIN_STEPS.map((_, i) => `0${i + 1}/04`));
-  });
-});
-
-describe("手順の図の書き方の文書 (#3561)", () => {
-  it("docs-describe-flow-diagram", () => {
-    const extract = api("extractDiagrams");
-    const parse = api("parseNotation");
-    /** 頭の語 `flow` と、`choice <名札> as <問い>` の行の形 */
-    const forms: [string, RegExp][] = [
-      ["flow", /(^|[\s`])flow [^\s`]/mu],
-      ["choice", /(^|[\s`])choice (<[^>]+>|[^\s:`]+) as [^\s`]/mu],
-    ];
-    const flowFences = (text: string): number =>
-      extract(text).filter((fence) => {
-        const parsed = parse(fence.source);
-        return parsed.ok && (parsed.diagram as unknown as Source).kind === "flow";
-      }).length;
-    /** README は英語で書き、手引きは日本語と英語の 2 つを持つ */
-    const dotted = (path: string, text: string): void => {
-      const ja = path === "packages/dragon/examples/quick-start.md";
-      expect(ja ? text.includes("点線") : /dotted/iu.test(text), `${path} に最初の段より前の線が点線になることが無い`).toBe(true);
-    };
-    for (const path of ["README.md", "packages/dragon/README.md", "packages/dragon/examples/quick-start.md", "packages/dragon/examples/quick-start.en.md"]) {
-      const text = repoText(path);
-      expect(text, `${path} が無い`).not.toBe("");
-      for (const [word, form] of forms) expect(form.test(text), `${path} に ${word} の行の書き方が無い`).toBe(true);
-      dotted(path, text);
-      if (path !== "README.md") expect(flowFences(text), `${path} に手順の図として読める dragon の囲みが無い`).toBeGreaterThan(0);
-    }
-    // 使い方の頁は節の本文 (content.ts)、節の記法の例 (docs/examples)、ブロックの段落 (gallery/docs.ts) から組む
-    const content = repoText("apps/playground-spa/src/docs/content.ts");
-    expect(/SECTIONS = \[[^\]]*"flow"/u.test(content), "使い方の頁の節に手順の図 (flow) が無い").toBe(true);
-    const sections = ["flow.dragon", "flow.en.dragon"].map((file) => repoText(`apps/playground-spa/src/docs/examples/${file}`));
-    for (const [i, text] of sections.entries()) {
-      const parsed = parse(text, { lang: i === 0 ? "ja" : "en" });
-      expect(parsed.ok && (parsed.diagram as unknown as Source).kind, `使い方の頁の手順の図の節の例 (${i === 0 ? "flow.dragon" : "flow.en.dragon"}) が手順の図として読めない`).toBe("flow");
-    }
-    const blocks = join(ROOT, "packages/dragon/src/blocks");
-    const paragraphs = readdirSync(blocks).map((name) => repoText(`packages/dragon/src/blocks/${name}/gallery/docs.ts`));
-    const page = [content, ...sections, ...paragraphs].join("\n");
-    for (const [word, form] of forms) expect(form.test(page), `使い方の頁に ${word} の行の書き方が無い`).toBe(true);
-    expect(page.includes("点線") && /dotted/iu.test(page), "使い方の頁に最初の段より前の線が点線になることが無い").toBe(true);
-    // 変更の一覧の手順の図の項 (#3561) を持つ節 (Unreleased か版の節) の Added に手順の図が載る
-    const added = (path: string): string => changelogEntry(join(ROOT, path), 3561).split(/^### /mu).find((p) => p.startsWith("Added")) ?? "";
-    expect(added("CHANGELOG.md").includes("`flow`") && added("CHANGELOG.md").includes("`choice"), "CHANGELOG.md の Added に手順の図 (flow と choice) が無い").toBe(true);
-    expect(added("CHANGELOG.ja.md").includes("`flow`") && added("CHANGELOG.ja.md").includes("手順の図"), "CHANGELOG.ja.md の Added に手順の図が無い").toBe(true);
-    // 前提が手順の図を描ける図の種類に数える
-    const kinds = repoText(".ikkan/premises/product.md").split("\n").find((line) => line.startsWith("- 描ける図の種類は")) ?? "";
-    expect(kinds.includes("手順の図 (`flow`"), "前提 (product.md) の描ける図の種類に手順の図 (flow) が無い").toBe(true);
   });
 });

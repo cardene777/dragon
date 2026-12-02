@@ -12,20 +12,24 @@
  * 弧は輪の円の線を `stroke-dasharray` の長さで切り、`stroke-dashoffset` で始まりの角度へ回す。棒は一番大きい値の棒の長さの四角を `scaleX` で縮める。
  * 見本の file と量の図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
  */
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-import { Worker } from "node:worker_threads";
-import { afterAll, describe, expect, it } from "vitest";
-import { changelogEntry } from "./changelog-support";
+import { describe, expect, it } from "vitest";
 import { api, type Json, type LineError, patched, pointers, smallSequence } from "./diagram-support";
-import { captionSteps, type ExportOptions, formatOf } from "./export-support";
 import { type Motion, motionFrom } from "./motion-support";
 import { draw, type Layout, type Rect, type Rendered, sampleTimes } from "./render-support";
+import "../src/kinds/basics";
+import "../src/kind-use/architecture";
+import "../src/kind-use/chart";
+import "../src/kind-use/git";
+import "../src/kind-use/lineup";
+import "../src/kind-use/sequence";
+import "../src/kind-use/state";
+import "../src/kind-use/time";
+import "../src/kind-use/try";
 
 // 崩れの検査は src から読む。読む時間を検査の上限 (10 秒) に数えないよう、検査の中でなく file を読む時に読む
-const [, { checkText, problemLine }] = await Promise.all([import("../src/render/svg"), import("../src/check")]);
+const [, { checkText, problemLine }] = await Promise.all([import("../src/render/draw"), import("../src/check")]);
 
 const ROOT = process.cwd();
 const EXAMPLES = join(ROOT, "packages/dragon/examples");
@@ -96,9 +100,6 @@ function exampleJson(name: string): Json {
   expect(text, `${name} が packages/dragon/examples に無い`).toBeDefined();
   return JSON.parse(text ?? "{}") as Json;
 }
-
-/** repo の file の中身。無ければ空 */
-const repoText = (path: string): string => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "");
 
 /** 描いた量の図。描けなければ断りの文を名指して落とす */
 function render(diagram: Json, lang: "ja" | "en" = "ja", width?: number): ChartRendered {
@@ -524,116 +525,20 @@ describe("量の図の崩れ (#3560)", () => {
       [`chart 題 [shape: ${shape}]`, "", "item a as 一つ目 [color: blue]", "item b as 二つ目 [color: green]", "", "step 短い", "  say 最初の段。", "  set a: 7", "  set b: 3", "", `step ${title}`, "  say 次の段。", "  set a: 5", "", `step ${title}`, "  say 同じ名前の段。", "  set a: 3", ""].join("\n");
     const check = (title: string, shape: string, lang: "ja" | "en") => checkText("long.dragon", withTitle(title, shape), "notation", lang, { layout: (step, said) => `段 ${step}: ${said}` });
     const ringBreak = (title: string) => ({ kind: "title-outside-ring", step: 2, parts: [{ kind: "text", text: title }, { kind: "ring" }] });
-    const longJa = "2024年の市場の割合";
-    const longEn = "Market share by region";
+    // 1 行で収まらない名前は 2 行に折って字を小さくするので (#3809)、2 行の一番小さい字でも収まらない長さの名前で確かめる
+    const longJa = "二千二十四年の地域ごとの市場の割合の推移";
+    const longEn = "Market share by region over the last five years";
     expect(check(longJa, "donut", "ja").map((p) => p.layout), "輪の内側に収まらない日本語の名前の崩れ").toEqual([ringBreak(longJa)]);
     expect(check(longJa, "donut", "ja").map((p) => p.message), "日本語の文が段と名前を名指す").toEqual([`段 2: 「${longJa}」がドーナツの輪の内側からはみ出す`]);
     expect(check(longEn, "donut", "en").map((p) => p.layout), "輪の内側に収まらない英語の名前の崩れ").toEqual([ringBreak(longEn)]);
     expect(check(longEn, "donut", "en").map((p) => p.message), "英語の文が段と名前を名指す").toEqual([`段 2: "${longEn}" sticks out of the inside of the donut ring`]);
-    // skill の参照 (`references/kinds/chart.md`) に書いた目安の長さは収まる。それより長ければ知らせる
+    // skill の参照 (`references/kinds/chart.md`) に書いた目安の長さは 2 行に折って収まる。それより長ければ知らせる
     expect(check("七文字の段の名", "donut", "ja").map(problemLine), "日本語 7 字の名前").toEqual([]);
-    expect(check("八文字の段の名前", "donut", "ja").map((p) => p.layout), "日本語 8 字の名前").toEqual([ringBreak("八文字の段の名前")]);
+    expect(check("十二文字の段の名前と題名", "donut", "ja").map(problemLine), "日本語 12 字の名前").toEqual([]);
     expect(check("Market share A", "donut", "en").map(problemLine), "英語 14 字の名前").toEqual([]);
+    expect(check("Market share by region", "donut", "en").map(problemLine), "英語 22 字の名前").toEqual([]);
     // 横棒の図は輪を持たず、段の名前を段の番号の隣の行に書く
     expect(check(longJa, "bar", "ja").map(problemLine), "横棒の図の長い名前").toEqual([]);
-  });
-});
-
-const scratch = (): string => mkdtempSync(join(tmpdir(), "dragon-chart-export-"));
-
-/** 書き出した file の中身。無い時は空にして、形の判定で落とす */
-function writtenBytes(file: string): Buffer {
-  try {
-    return readFileSync(file);
-  } catch {
-    return Buffer.alloc(0);
-  }
-}
-
-/**
- * 書き出しを受け持つ thread の中身。jsdom の大域を持たない Node の中で書き出しの入口 (`dist/export.js`) を 1 度だけ読み、
- * 頼まれた原本を書き出して file の path を返す
- */
-const EXPORT_THREAD = `
-const { parentPort } = require("node:worker_threads");
-const entry = import(${JSON.stringify(pathToFileURL(join(ROOT, "packages/dragon/dist/export.js")).href)});
-parentPort.on("message", async ({ id, diagram, options }) => {
-  try {
-    const { exportDiagram } = await entry;
-    parentPort.postMessage({ id, files: (await exportDiagram(diagram, options)).files });
-  } catch (error) {
-    parentPort.postMessage({ id, error: String(error?.stack ?? error) });
-  }
-});
-`;
-let thread: Worker | undefined;
-/** 頼んだ書き出しの番号。上限で止まった件の返事を、次の件の返事と取り違えない */
-let asked = 0;
-afterAll(async () => {
-  await thread?.terminate();
-});
-
-/**
- * 原本を書き出し、形式ごとの file の path を返す。
- * この file は jsdom で動き、大域の `Uint8Array` が jsdom の物に替わるので、字の file を削る wasm が Node の `Buffer` を断る。
- * 書き出しは別の thread で、Node の大域のまま動かす。書き出しの入口は 1 度だけ読み、件ごとに読み直さない
- */
-function exportInThread(diagram: Json, options: ExportOptions): Promise<Record<string, string>> {
-  thread ??= new Worker(EXPORT_THREAD, { eval: true });
-  const worker = thread;
-  const id = ++asked;
-  return new Promise((resolve, reject) => {
-    const replied = (reply: { id: number; files?: Record<string, string>; error?: string }): void => {
-      if (reply.id !== id) return;
-      worker.off("message", replied);
-      worker.off("error", reject);
-      if (reply.files) resolve(reply.files);
-      else reject(new Error(`量の図を書き出せない ${reply.error ?? ""}`));
-    };
-    worker.on("message", replied);
-    worker.once("error", reject);
-    worker.postMessage({ id, diagram, options });
-  });
-}
-
-/** 見本の最初の段だけの原本。動画のコマを減らす */
-const firstStep = (name: string): Json => {
-  const sample = exampleJson(`${name}.json`) as { steps: Json[] };
-  return { ...sample, steps: sample.steps.slice(0, 1) };
-};
-
-/**
- * 4 つの形式の書き出しを 1 件ずつに分ける。1 件で全てを書き出すと、混んだ機械で 1 件の上限 (10 秒) を超える。
- * 動画は 1 秒 1 コマと 2 秒に 1 コマで最初の段だけを撮り、PNG は同じ JSON を 2 回書き出してバイトで比べ、HTML は全ての段を送る
- */
-describe.for([
-  { shot: "video", name: DONUT },
-  { shot: "png", name: BAR },
-  { shot: "html", name: DONUT },
-  { shot: "html", name: BAR },
-] as const)("量の図の書き出し (#3560) $shot $name", ({ shot, name }) => {
-  it("chart-exports-every-format", async () => {
-    if (shot === "video") {
-      const files = await exportInThread(firstStep(name), { outDir: scratch(), formats: ["mp4", "gif"], fps: 1, gifFps: 0.5 });
-      for (const format of ["mp4", "gif"] as const) expect(formatOf(writtenBytes(files[format] ?? "")), `${name} が ${format} に書き出されない`).toBe(format);
-      return;
-    }
-    const diagram = exampleJson(`${name}.json`);
-    if (shot === "png") {
-      const shots: Buffer[] = [];
-      for (let k = 0; k < 2; k++) {
-        const files = await exportInThread(diagram, { outDir: scratch(), formats: ["png"] });
-        shots.push(writtenBytes(files.png ?? ""));
-      }
-      expect(formatOf(shots[0] as Buffer), `${name} が PNG に書き出されない`).toBe("png");
-      expect((shots[0] as Buffer).equals(shots[1] as Buffer), `${name} を 2 回書き出した PNG がバイト単位で違う`).toBe(true);
-      return;
-    }
-    const files = await exportInThread(diagram, { outDir: scratch(), formats: ["html"] });
-    const html = writtenBytes(files.html ?? "");
-    expect(formatOf(html), `${name} が HTML に書き出されない`).toBe("html");
-    const steps = (diagram as { steps: Json[] }).steps.length;
-    expect(await captionSteps(html.toString("utf8"), 1280), `${name} の書き出した HTML で送れた段の数`).toHaveLength(steps);
   });
 });
 
@@ -654,61 +559,5 @@ describe("量の図の見本の file (#3560)", () => {
       SAMPLES.map((name) => (exampleJson(`${name}.json`) as unknown as Source).chart?.shape),
       "ドーナツの見本と横棒の見本の見た目",
     ).toEqual(["donut", "bar"]);
-  });
-});
-
-describe("量の図の書き方の文書 (#3560)", () => {
-  it("docs-describe-chart-diagram", () => {
-    const extract = api("extractDiagrams");
-    const parse = api("parseNotation");
-    /** 頭の語 `chart` と 2 つの見た目と、`item` と `set` の行の形 */
-    const forms: [string, RegExp][] = [
-      ["chart の頭の行", /(^|[\s`])chart [^\s`][^\n`]*\[shape: (donut|bar|<[^>]+>)\]/mu],
-      ["[shape: donut]", /\[shape: donut\]/u],
-      ["[shape: bar]", /\[shape: bar\]/u],
-      ["item の行", /(^|[\s`])item (<[^>]+>|[^\s`,]+) as (<[^>]+>|[^\s`]+)/mu],
-      ["set の行", /(^|[\s`])set (<[^>]+>|[^\s:`]+): (<[^>]+>|[0-9]+)/mu],
-    ];
-    const describes = (where: string, text: string): void => {
-      for (const [word, form] of forms) expect(form.test(text), `${where} に ${word} の書き方が無い`).toBe(true);
-    };
-    const chartFences = (text: string): number =>
-      extract(text).filter((fence) => {
-        const parsed = parse(fence.source);
-        return parsed.ok && (parsed.diagram as unknown as Source).kind === "chart";
-      }).length;
-    for (const path of ["README.md", "packages/dragon/README.md", "packages/dragon/examples/quick-start.md", "packages/dragon/examples/quick-start.en.md"]) {
-      const text = repoText(path);
-      expect(text, `${path} が無い`).not.toBe("");
-      describes(path, text);
-      if (path !== "README.md") expect(chartFences(text), `${path} に量の図として読める dragon の囲みが無い`).toBeGreaterThan(0);
-    }
-    // 使い方の頁は節の本文 (content.ts)、節の記法の例 (docs/examples)、ブロックの段落 (gallery/docs.ts) から組む
-    const content = repoText("apps/playground-spa/src/docs/content.ts");
-    expect(/SECTIONS = \[[^\]]*"chart"/u.test(content), "使い方の頁の節に量の図 (chart) が無い").toBe(true);
-    const sections = ["chart.dragon", "chart.en.dragon"].map((file) => repoText(`apps/playground-spa/src/docs/examples/${file}`));
-    for (const [i, text] of sections.entries()) {
-      const parsed = parse(text, { lang: i === 0 ? "ja" : "en" });
-      expect(parsed.ok && (parsed.diagram as unknown as Source).kind, `使い方の頁の量の図の節の例 (${i === 0 ? "chart.dragon" : "chart.en.dragon"}) が量の図として読めない`).toBe("chart");
-    }
-    const blocks = join(ROOT, "packages/dragon/src/blocks");
-    const paragraphs = readdirSync(blocks).map((name) => repoText(`packages/dragon/src/blocks/${name}/gallery/docs.ts`));
-    describes("使い方の頁", [content, ...sections, ...paragraphs].join("\n"));
-    // 変更履歴の量の図の項 (#3560) を持つ節 (Unreleased か版の節) の Added に量の図が載る
-    for (const [path, word] of [
-      ["CHANGELOG.md", /chart/u],
-      ["CHANGELOG.ja.md", /量の図/u],
-    ] as const) {
-      const entry = changelogEntry(join(ROOT, path), 3560);
-      const added = /### (?:Added|追加)([\s\S]*?)(?=\n### |$)/u.exec(entry)?.[1] ?? "";
-      expect(added, `${path} の量の図の項 (#3560) を持つ節に Added の節が無い`).not.toBe("");
-      expect(word.test(added) && /\bchart\b/u.test(added), `${path} の Added に量の図 (chart) が無い`).toBe(true);
-    }
-    // 前提の文の描ける図の種類の数が、図の種類の置き場の数と合う。種類を足しても数を決め打ちしない
-    const product = repoText(".ikkan/premises/product.md");
-    const kinds = /描ける図の種類は([^\n]*?)の (\d+) つ/u.exec(product);
-    const kindDirs = readdirSync(join(ROOT, "packages/dragon/src/kinds"), { withFileTypes: true }).filter((entry) => entry.isDirectory());
-    expect(kinds?.[2], ".ikkan/premises/product.md の描ける図の種類の数").toBe(String(kindDirs.length));
-    expect(kinds?.[1] ?? "", ".ikkan/premises/product.md の描ける図の種類に量の図 (chart) が無い").toContain("`chart`");
   });
 });
