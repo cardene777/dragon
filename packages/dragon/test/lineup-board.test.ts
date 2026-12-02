@@ -17,7 +17,6 @@ import { api, type Json, type LineError, pointers } from "./diagram-support";
 import { BOARD_CARDS, type BoardLayout, type BoardRendered, boardLineup, centersDuring, codeLines, DONE, DOING, fileText, inside, KANA, type Lang, LANGS, laneOf, lineEvent, overlaps, parsed, partsOf, type Point, REVIEW, render, type Seat, seatsAt, seenOf, shapeOf, shownAt, type Source, stillOf, TODO } from "./lineup-board-support";
 import { motionFrom } from "./motion-support";
 import { draw, type Rect, type Rendered } from "./render-support";
-import { SMALLEST_TEXT_SIZE } from "../src/look/values";
 import "../src/kinds/basics";
 import "../src/kind-use/lineup";
 import "../src/kind-use/sequence";
@@ -468,10 +467,9 @@ describe("狭い枠のボード (#3624)", () => {
             for (const seat of seats) expect(inside(seat, lane), `${where} (幅 ${width}) の ${lane.id} の ${seat.id} が帯の外に在る`).toBe(true);
           }
         }
-        // 一番小さい字が 10.5px に届く時だけ全体を出す
+        // 幅390は帯を積めば一番小さい字が 10.5px に届くので全体を出し、幅324は届かないので寄って追う (#4141)
         const view = draw("chooseView")(rendered as unknown as Rendered, width);
-        const smallest = Math.min(1, width / layout.width) * SMALLEST_TEXT_SIZE;
-        expect(view.mode, `${where} (幅 ${width}) の見せ方`).toBe(smallest >= 10.5 ? "fixed" : "follow");
+        expect(view.mode, `${where} (幅 ${width}) の見せ方`).toBe(width === 390 ? "fixed" : "follow");
       }
     }
   });
