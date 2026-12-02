@@ -679,8 +679,8 @@ describe("書いた図が使う個別ブロックだけを読む軽い入口 (#3
     if (!loaded) return;
     const { whole, parsed } = loaded;
     expect(parsed.ok, "既定の入口で舞台の見本を読めない").toBe(true);
-    if (!parsed.ok) return;
     const { fromText, fromKind, fromJson } = loaded;
+    if (!parsed.ok || !fromText || !fromKind || !fromJson) return;
     expect(fromText.before, "舞台を読む処理を読む前に舞台の記法を読んだ時の誤り").toContain("loadFor");
     expect(fromText.after, "loadFor の後に舞台の記法を読めない").toBe("読めた");
     // 見本帳は種類の塊 (loadKind) を待ってから記法を読むので、試す図の塊を読めば舞台の記法も読める
