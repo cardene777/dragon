@@ -30,7 +30,7 @@ class QuietObserver {
   disconnect(): void {}
 }
 globalThis.ResizeObserver ??= QuietObserver as unknown as typeof ResizeObserver;
-window.matchMedia ??= ((query: string) => ({
+window.matchMedia = (query: string) => ({
   matches: false,
   media: query,
   onchange: null,
@@ -39,7 +39,7 @@ window.matchMedia ??= ((query: string) => ({
   addListener: () => undefined,
   removeListener: () => undefined,
   dispatchEvent: () => false,
-})) as typeof window.matchMedia;
+});
 
 type Span = { text: string; role?: string };
 interface Highlight {
