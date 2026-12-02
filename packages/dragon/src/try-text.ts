@@ -33,6 +33,9 @@ export interface TryText {
    * 読み手が足した段の題と本文は、送った、釦を押した、書き換えたの 3 つ
    */
   tryAsk: string;
+  /** 舞台 (#3593) の「やり直す」の釦の字と、台帳で畳んだ古い行の数の字 */
+  tryReset: string;
+  tryMoreRows: (n: number) => string;
   tryEditForm: string;
   trySend: string;
   tryApply: string;
@@ -93,6 +96,8 @@ export const TRY_TEXT: Record<NotationLang, TryText> = {
     tryResend: "直して送り直す",
     tryStoppedBody: (name, node, error) => `${name}が${node}の関門で止まった(${error})。`,
     tryAsk: "送る値",
+    tryReset: "やり直す",
+    tryMoreRows: (n) => `ほか ${n} 行`,
     tryEditForm: "チップを書き換える",
     trySend: "送る",
     tryApply: "決める",
@@ -136,6 +141,8 @@ export const TRY_TEXT: Record<NotationLang, TryText> = {
     tryResend: "fix and resend",
     tryStoppedBody: (name, node, error) => `${name} stopped at the gate on ${node} (${error}).`,
     tryAsk: "Values to send",
+    tryReset: "Reset",
+    tryMoreRows: (n) => `${n} more`,
     tryEditForm: "Edit a chip",
     trySend: "Send",
     tryApply: "Apply",

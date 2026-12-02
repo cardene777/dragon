@@ -219,6 +219,17 @@ function plan(step: DiagramModel["steps"][number], needle?: Needle, trip = false
       out.busy = Math.max(out.busy, b);
       return;
     }
+    // 舞台の札 (#3593) は、前の札が着いてから走り出す。札が順に走るので、どこからどこへ運ばれたかを 1 枚ずつ追える
+    if (event.type === "pass") {
+      const a = cursor;
+      const b = a + MOTION.drawCarry;
+      out.edges.push({ event: e, a, b, carries: false, coin: false, named: false });
+      cursor = b;
+      arrived = b;
+      changes = 0;
+      out.busy = Math.max(out.busy, b);
+      return;
+    }
     if (event.type === "line" || event.type === "seal" || event.type === "open" || event.type === "pick" || event.type === "stamp") {
       const a = cursor;
       const b = a + LINEUP_LENGTH[event.type];

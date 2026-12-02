@@ -995,6 +995,9 @@ It then draws only that scene's exchanges in order and shows its answer.
 Its `route` is one path whose 2 to 4 nodes are the parties.
 Its `ask` has the five fields tag, scene, sender, receiver and content, and each exchange and each scene's answer is an `item`.
 The [notation guide](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#scenes-look-of-a-try-diagram) shows a full example.
+A try diagram that writes `choose`, `press`, `group`, `box` and `answer` lines instead of part lines is a stage.
+The reader picks values and presses the button, only the lines whose `[when: ]` holds for those values play as steps, and a one-line answer comes last.
+The [notation guide](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#stage-of-a-try-diagram) shows every line and a full example.
 
 ```dragon
 architecture Send orders to the warehouse

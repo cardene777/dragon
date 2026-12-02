@@ -15,5 +15,7 @@ export const block: Block = {
   name: "press",
   rank: 111,
   attach: { how: "place", only: "try" },
+  // 試す図の舞台 (#3593) の欄。舞台は押す釦を持つので、釦のブロックを持ち主にする。軽い入口は舞台を持つ原本を読む前に、このブロックを読む
+  fields: ["stage"],
   words: { heads: ["press"], attrs: { press: ["from", "into", "take", "at"] } },
 };

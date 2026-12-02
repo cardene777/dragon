@@ -119,6 +119,18 @@ async function loadUserBlocks(defines: boolean): Promise<void> {
 }
 
 /**
+ * 試す図の舞台 (#3593) の記法か、舞台 (`blocks.stage`) を持つ原本なら、舞台を読んで書き戻す試す図の部品の組を読む。
+ * 舞台かを見分ける処理は試す図の記法の時だけ後から読み、script の1行の入口が最初に読む量に入れない
+ */
+async function loadStage(source: string | object): Promise<void> {
+  const stage =
+    typeof source === "string"
+      ? diagramKind(source) === "try" && (await import("./stage-heads")).isStageText(source)
+      : (source as { blocks?: { stage?: unknown } }).blocks?.stage !== undefined;
+  if (stage) await loadParts("try");
+}
+
+/**
  * 記法か原本 (版1か版2) の図を読んで書き戻すのに要る、個別ブロックの読み方だけを読む (#3349)。描く部品は読まない。
  * 原本を渡した時は、原本を書き戻した記法を読むのに要るブロックも読む (時間軸の図の線は、拡大の範囲のブロックが読む時に確かめる)。
  * 足すブロックの定義の行を持つ記法と、定義 (`define`) を持つ原本では、定義を読む処理も読む (#3399)。
@@ -130,11 +142,11 @@ export async function loadReadings(source: string | object): Promise<void> {
   const kind = diagramKind(diagram);
   if (kind && (KIND_FOLDERS as Readonly<Record<string, { fields?: readonly string[] }>>)[kind]?.fields) await loadParts(kind);
   if (typeof diagram === "string") {
-    await Promise.all([loadBlocks(blocksUsedBy(diagram)), loadUserBlocks(definesBlocks(diagram)), loadIconSets(diagram)]);
+    await Promise.all([loadBlocks(blocksUsedBy(diagram)), loadUserBlocks(definesBlocks(diagram)), loadIconSets(diagram), loadStage(diagram)]);
     return;
   }
   // 定義 (`define`) を書き戻す処理は定義を読む処理と一緒に読むので、書き戻す前に読む (#3633)
-  await Promise.all([loadBlocks(blocksUsedBy(diagram)), loadIconSets(diagram), loadUserBlocks((diagram as Diagram).define !== undefined)]);
+  await Promise.all([loadBlocks(blocksUsedBy(diagram)), loadIconSets(diagram), loadUserBlocks((diagram as Diagram).define !== undefined), loadStage(diagram)]);
   let printed: string;
   try {
     // 読むのに要るブロックを数えるだけなので、省かずに書く。省く形は読み直して確かめるので、まだ読んでいないブロックで落ちる
