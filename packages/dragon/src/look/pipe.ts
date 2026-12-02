@@ -51,6 +51,9 @@ export const PIPE_TYPE = {
   rowNow: text(14, 700, "mono"),
 } as const;
 
+/** 配管の図に描く字のうち一番小さい元の大きさ。 */
+export const PIPE_SMALLEST_TEXT_SIZE = Math.min(...Object.values(PIPE_TYPE).map((style) => style.size));
+
 /**
  * 値のパイプを流れる値と移す額の札の動き (Tracelyth #168)。`dots` と `call` は流れの点線の間合い、`coinH` と `coinPad` は額の札の高さと左右の余白、
  * `travel` は札が道を進む秒、`linger` は着いた後に残る秒、`scale` は札を大きく描く倍率、`pause` は着いた後に止まる秒

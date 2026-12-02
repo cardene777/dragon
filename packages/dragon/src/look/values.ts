@@ -275,7 +275,7 @@ export const TYPE = {
   noteExample: text(12.5, 500),
   /**
    * 量の目盛り (#3880)。目盛りの名前、「値 / 上限 単位」の字、増えた量の札の字、上限を超えた札の字。
-   * 列の図は箱の名前 (`boxName`) が読める幅で横に並べるので、目盛りの字はその幅の縮みでも 10.5 を下回らない大きさにする
+   * 列の図は一番小さい字が読める幅で横に並べるので、目盛りの字もその幅の縮みで 10.5 を下回らない大きさにする
    */
   gaugeName: text(11.5, 600),
   gaugeValue: text(12, 700, "mono"),
@@ -285,6 +285,9 @@ export const TYPE = {
   /** 並べる見せ方の場面の図で、場面が分かれる箱か帯の上の縁に掛ける札の字 (#4019) */
   sceneFork: text(12, 700),
 } as const;
+
+/** 図の中に描く字のうち一番小さい元の大きさ。見せ方と狭い幅の並べ方は、箱の名前でなくこの値を使う。 */
+export const SMALLEST_TEXT_SIZE = Math.min(...Object.values(TYPE).map((style) => style.size));
 
 /** 置き場所と部品の大きさ。単位は図の座標 (字が原寸の時の px)。 */
 export const LOOK = {
@@ -951,7 +954,7 @@ export const MOTION = {
   chart: { move: 0.8 },
 } as const;
 
-/** 見せ方を決める字の大きさ。全体を枠に収めた時の箱の名前がこれを下回ると寄って追う。 */
+/** 見せ方を決める字の大きさ。全体を枠に収めた時の一番小さい字がこれを下回ると寄って追う。 */
 export const READABLE_PX = 10.5;
 /** 図の幅と高さに収める枠 (`fitWide` と `fitNarrow`) で、人の名前の字を描く大きさの下限 (px)。関数のモーダルで広い図の名前が読めなくなるのを防ぐ (Tracelyth #230) */
 export const FILL_NAME_PX = 8;
@@ -963,7 +966,7 @@ export const FILL_NAME_PX = 8;
 export const WRAP = { least: 16, last: 4 } as const;
 
 /**
- * 配管の図の値のうち、最初に読む処理が使う物 (#3720)。`narrowPx` は再生の部品が狭い枠で槽の残高の字を読める大きさにする字の大きさ (px)、
+ * 配管の図の値のうち、最初に読む処理が使う物 (#3720)。`narrowPx` は再生の部品が狭い枠で一番小さい字を読める大きさにする字の大きさ (px)、
  * `busCase` と `chipOff` は崩れの確かめが流れの札を管から離す間、`moveTravel` と `movePause` は時系列の計画が移す額の札を待つ秒。
  * 配管の図の見た目の値 (`look/pipe.ts`) は後から読む塊に入れるので、最初に読む処理はここから読み、`look/pipe.ts` も同じ値をここから持つ
  */
