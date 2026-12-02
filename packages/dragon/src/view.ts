@@ -1,7 +1,7 @@
 /**
  * 見せ方を字の大きさで選ぶ。
  *
- * 全体を枠の幅へ収めた時の箱の名前の字が 10.5px 以上なら、全体を止めて中だけ動かす (`fixed`)。
+ * 全体を枠の幅へ収めた時の図の中の一番小さい字が 10.5px 以上なら、全体を止めて中だけ動かす (`fixed`)。
  * 枠が元の幅より広くても図は元の幅で描くので、字の大きさは元の字の大きさを超えない (#3934)。
  * 下回るなら、動く所へ寄って追い、隅の全体図で今どこかを示す (`follow`)。
  * 枠の高さを渡すと、全体を枠の幅と高さの両方へ収めた時の字で選ぶ (#3047)。高さの決まった置き場で、縦に長い図を縮めすぎないため。
@@ -11,7 +11,7 @@
  * 場面を選ぶ見た目の選べる図 (`[shape: scenes]`、#3873) も、選んだ場面のやり取りだけを描いて寄って追わないので止める (#4083)。
  * 再生の部品と書き出しと全体図の検査は、どれもこの決まりを読む。
  */
-import { READABLE_PX, TYPE } from "./look/values";
+import { READABLE_PX, SMALLEST_TEXT_SIZE, TYPE } from "./look/values";
 import type { Rendered } from "./render/draw";
 import type { ViewMode } from "./schema";
 
@@ -41,7 +41,8 @@ export function chooseView(rendered: Pick<Rendered, "layout" | "view" | "scenes"
   const byWidth = Math.min(1, Math.max(0, frameWidth) / rendered.layout.width);
   const scale = frameHeight === undefined ? byWidth : Math.min(byWidth, Math.max(0, frameHeight) / rendered.layout.height);
   const textPx = scale * TYPE.boxName.size;
+  const leastTextPx = scale * SMALLEST_TEXT_SIZE;
   if (staysFixed(rendered)) return { mode: "fixed", textPx };
   if (rendered.view) return { mode: rendered.view, textPx };
-  return { mode: textPx >= READABLE_PX ? "fixed" : "follow", textPx };
+  return { mode: leastTextPx >= READABLE_PX ? "fixed" : "follow", textPx };
 }

@@ -4,7 +4,7 @@
  * 箱 (`box`) は宣言した順に左から並ぶ。`[order: none]` の箱は順番の無い置き場で、チップを格子に並べ、点線の枠で描く。
  * ほかの箱は札で、チップを `line` に書いた順に上から積み、札の下の端に `note` の字 (`sub` と段の中の `note`) を大きく出す。
  * どの札も同じ幅と高さにし、高さは札に積む最も多い枚数で決まる。置き場と札が隣り合う所には左から右へ向く矢印を置く。
- * 枠の幅 (`width`) を渡し、横に並べると箱の名前が `READABLE_PX` に届かない時は縦に組む。置き場を札の列の幅の帯にし、
+ * 枠の幅 (`width`) を渡し、横に並べると一番小さい字が `READABLE_PX` に届かない時は縦に組む。置き場を札の列の幅の帯にし、
  * 続いた札を 1 列にまとめ、宣言した順に上から積む。帯と札の列の間の矢印は上から下へ向く。
  *
  * 図の上に段の題と文 (`say`) を段ごとに出し、その下に役 (`role`) の札を並べる。札の下には `line` を書いた段にだけ出る一言を置く。
@@ -23,14 +23,14 @@
  *
  * 層の見た目 (`[shape: layers]`、#3625) は箱を宣言した順に上から横の帯に重ね、帯の左に色の棒と層の名前と説明 (`sub`) を、その右に層の番号と印と札の列を置く。
  * 札 (チップ) は `line` を書いた段にその層の帯へ下り、`note` は書いた段からその層の帯に印を出して、次の `note` まで残す。層の間に矢印を置かない。
- * 横に並べると層の名前が `READABLE_PX` に届かない枠の幅では、帯の中で名前と説明の下に印と札の行を置いて縦に組む。
+ * 横に並べると一番小さい字が `READABLE_PX` に届かない枠の幅では、帯の中で名前と説明の下に印と札の行を置いて縦に組む。
  *
  * 階段の見た目 (`[shape: stairs]`、#3640) は層の見た目の帯を、下の層ほど同じ幅だけ右へずらした階段に置く。帯の中と印と札は層の見た目と同じ。
  * 全ての箱に `time` を書いた図は、経った時間の目盛りと針を添える。目盛りは 0 から 1、2、5 に 10 の累乗を掛けた間隔で数字を置き、単位は箱に書いた中で一番大きい単位にする。
  * 針は段ごとに、その段で最後に札を下ろした層までに経った時間 (その層の時間を含む) を指し、経った時間を書いた札を添える。札を下ろす前の段は 0 を指す。
  * 既定の幅では目盛りを階段の右に縦に置いて上から下へ時間を進め、携帯の幅では階段を幅いっぱいに描き、目盛りを階段の下に横に置いて左から右へ時間を進める。
  */
-import { type ColorKey, LOOK, READABLE_PX, type TextStyle, TYPE, WRAP } from "../../look/values";
+import { type ColorKey, LOOK, READABLE_PX, SMALLEST_TEXT_SIZE, type TextStyle, TYPE, WRAP } from "../../look/values";
 import { LINEUP_LOOK } from "../../look/lineup";
 import type { DiagramModel, DiagramEvent } from "../../schema";
 import { DEFAULT_LANG, LANE_MOST, type NotationLang } from "../../words";
@@ -331,7 +331,7 @@ export interface LineupLayout extends Layout {
 }
 
 export interface LineupOptions {
-  /** 描く枠の幅。渡すと、横に並べると箱の名前が読めない幅で縦に組む */
+  /** 描く枠の幅。渡すと、横に並べると一番小さい字が読めない幅で縦に組む */
   width?: number;
   lang?: NotationLang;
 }
@@ -459,13 +459,13 @@ export function layoutLineup(diagram: DiagramModel, options: LineupOptions = {})
   if (shape === "layers" || shape === "stairs") {
     const stairs = shape === "stairs";
     const wide = arrangeLayers(diagram, words, false, lang, stairs);
-    if (width === undefined || (width / wide.width) * Y.type.name.size >= READABLE_PX) return wide;
+    if (width === undefined || (width / wide.width) * SMALLEST_TEXT_SIZE >= READABLE_PX) return wide;
     return arrangeLayers(diagram, words, true, lang, stairs);
   }
   const look = shape === "stations" ? "stations" : "board";
   const row = arrange(diagram, words, look, false, lang);
-  // 量の目盛り (#3880) を持つ図は、目盛りの字が箱の名前より小さいので、目盛りの字も読める幅でだけ横に並べる
-  const smallest = (diagram.gauge ?? []).length > 0 ? Math.min(TYPE.boxName.size, GAUGE_TEXT_MIN) : TYPE.boxName.size;
+  // 量の目盛り (#3880) を持つ図も含め、図の中の一番小さい字が読める幅でだけ横に並べる
+  const smallest = (diagram.gauge ?? []).length > 0 ? Math.min(SMALLEST_TEXT_SIZE, GAUGE_TEXT_MIN) : SMALLEST_TEXT_SIZE;
   if (width === undefined || (width / row.width) * smallest >= READABLE_PX) return row;
   return arrange(diagram, words, look, true, lang);
 }

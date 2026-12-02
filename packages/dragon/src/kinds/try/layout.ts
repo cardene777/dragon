@@ -20,7 +20,7 @@
  */
 import { SCENES_LOOK, SCENES_TYPE } from "../../look/scenes";
 import { TRY_LOOK } from "../../look/try";
-import { COLOR_ORDER, type ColorKey, LOOK, READABLE_PX, TYPE } from "../../look/values";
+import { COLOR_ORDER, type ColorKey, LOOK, READABLE_PX, SMALLEST_TEXT_SIZE, TYPE } from "../../look/values";
 import type { DiagramModel, TryPart } from "../../schema";
 import { askFields, fromsOf, intoOf, takesOf, type TryRecord, type TryState, TryRun } from "../../try-state";
 import { TRY_TEXT } from "../../try-text";
@@ -471,8 +471,8 @@ export function layoutTry(
   };
   const wide = Math.max(base, ...logParts.map((p) => T.margin * 2 + logRowW(p.id)));
   const frame = options.width;
-  /** 幅 `w` の図を枠に縮めても箱の名前の字が読める大きさに届くか。枠を渡さない時は縮めない */
-  const readable = (w: number): boolean => frame === undefined || (frame / w) * TYPE.boxName.size >= READABLE_PX;
+  /** 幅 `w` の図を枠に縮めても一番小さい字が読める大きさに届くか。枠を渡さない時は縮めない */
+  const readable = (w: number): boolean => frame === undefined || (frame / w) * SMALLEST_TEXT_SIZE >= READABLE_PX;
   const stacked = !readable(wide);
 
   // 待ち行列の横に出す、釦が上から何件を取り出すかの字と、その字が要る幅。2 つ以上の待ち行列から集める釦は、そのどれにも出す (#3453)。
