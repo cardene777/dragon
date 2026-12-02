@@ -7,6 +7,7 @@
  *
  * 部品の行と早見の行は、図に 1 つ足した図を `printNotation` で書き、足す前の図を書いた行との差から作る。
  * 部品はブロックの置き場の `gallery/shelf.ts` が名前と組み立てを持ち、棚はブロックの並びの順に並べる (#3350)。
+ * 部品の名前もこの file が出す (`partNames`)。名前を最初に読む頁の字の表から引くと、同じ値の組み立ても最初に読む塊に入るため (#4162)。
  * dragon記法の語 (`group` や `[tag: …]`) は `@cardenelabs/dragon` だけが持ち、ここには写さない。
  * 差の行のうち、最初の `step` の行より前の行は宣言、`step` の行から後の行は段の中の行として扱う。
  * 差は行の並びを保って取る。`group … end` のように同じ行 (`end`) が何度も出る塊も、足した塊のまま取り出せる。
@@ -15,7 +16,8 @@ import { type Diagram, type DiagramEvent, FORMAT_VERSION, type NotationLang, pri
 
 // 見本帳の分の型は npm に出す入口から出さず、ブロックの置き場の型の file から読む
 import type { ShelfEdge, ShelfKit, ShelfPart } from "../../../../packages/dragon/src/blocks/gallery";
-import { BLOCK_ORDER, BLOCK_SHELF } from "../catalog/blocks.gen";
+import { BLOCK_ORDER } from "../catalog/blocks.gen";
+import { BLOCK_SHELF } from "../catalog/blocks-shelf.gen";
 
 /** 足した行。`declarations` は最初の段の見出しより前、`steps` は見出しから後に足された行 */
 export interface Added {
@@ -167,6 +169,9 @@ function kitOf(lang: NotationLang): ShelfKit {
 
 const KITS: Readonly<Record<NotationLang, ShelfKit>> = { ja: kitOf("ja"), en: kitOf("en") };
 const BUILD = new Map(SHELF.map(([id, part]) => [id, part.build]));
+
+/** 棚の部品の見出しに出す名前。鍵は棚の部品の id で、`lang` は頁の言葉 */
+export const partNames = (lang: NotationLang): Readonly<Record<PartId, string>> => Object.fromEntries(SHELF.map(([id, part]) => [id, part[lang]])) as Record<PartId, string>;
 
 /** 部品を `base` の図に足した時に足される行。`lang` は部品が足す名前の言葉。棚に無い id は何も足さない */
 export const partLines = (id: PartId, base: Diagram, lang: NotationLang): Added => addedLines(base, BUILD.get(id)?.(base, KITS[lang]) ?? base);

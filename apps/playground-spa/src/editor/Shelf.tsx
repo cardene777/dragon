@@ -59,6 +59,8 @@ export function Shelf({ lang, base, active, open, onClose, onNew, onSample, onPa
   const templates = useLater(LATER_SHELF);
   const rows = both(kinds, templates.status);
   const parts = useMemo(() => (base && kinds === "ready" && templates.status === "ready" ? templates.value.partEntries(base, lang) : []), [base, lang, kinds, templates]);
+  // 部品の名前は雛形の塊が持つ (#4162)。部品の行は雛形が届いてから並べるので、名前も同じ時に揃う
+  const names = useMemo(() => (templates.status === "ready" ? templates.value.partNames(lang) : undefined), [lang, templates]);
   const notes = useLater(LATER_SYNTAX);
   const syntax = useMemo(() => {
     if (kinds !== "ready" || templates.status !== "ready" || notes.status !== "ready") return [];
@@ -70,7 +72,7 @@ export function Shelf({ lang, base, active, open, onClose, onNew, onSample, onPa
   const matches = (...texts: string[]): boolean => q === "" || texts.some((text) => text.toLowerCase().includes(q));
 
   const shownGroups = groups.map((g) => ({ ...g, samples: g.samples.filter((s) => matches(s.title, s.key)) })).filter((g) => g.samples.length > 0);
-  const shownParts = parts.filter((p) => matches(t.parts[p.id], ...p.lines));
+  const shownParts = parts.filter((p) => matches(names?.[p.id] ?? "", ...p.lines));
   const shownSyntax = syntax.filter((s) => matches(s.note, ...s.lines));
   // 部品の行は全ての種類の塊と雛形の塊を、記法の行はそれに加えて早見の説明の塊を待つ。待つ間と読めなかった時は、空の知らせの代わりに読み込み中か読み直す釦を出す
   const status = tab === "notation" ? both(rows, notes.status) : rows;
@@ -140,7 +142,7 @@ export function Shelf({ lang, base, active, open, onClose, onNew, onSample, onPa
             <p className="pg-shelf-hint">{t.partsHint}</p>
             {shownParts.map((p) => (
               <button key={p.id} type="button" className="pg-entry pg-entry-button" data-playground={`part-${p.id}`} onClick={() => onPart(p.id)}>
-                <span className="pg-entry-name">{t.parts[p.id]}</span>
+                <span className="pg-entry-name">{names?.[p.id]}</span>
                 <code className="pg-entry-code">{p.lines.join("\n")}</code>
               </button>
             ))}

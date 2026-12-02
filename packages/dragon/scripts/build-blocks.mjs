@@ -16,6 +16,7 @@
  * - `apps/playground-spa/src/catalog/blocks-docs.gen.ts` ... 見本帳の分のうち、使い方の頁だけが読む段落 (`BLOCK_DOCS`) の表
  * - `apps/playground-spa/src/catalog/blocks-uses.gen.ts` ... 見本帳の分のうち、部品の頁が見本を探す関数 (`BLOCK_USES`) の表
  * - `apps/playground-spa/src/catalog/blocks-desc.gen.ts` ... 見本帳の分のうち、部品の頁だけが出す説明 (`BLOCK_DESC`) の表 (#3531)
+ * - `apps/playground-spa/src/catalog/blocks-shelf.gen.ts` ... 見本帳の分のうち、後から読む編集画面の棚の雛形だけが読む棚の部品 (`BLOCK_SHELF`) の表 (#4162)
  * - `apps/playground-spa/src/catalog/inputs.gen.ts` ... 図種固有の入力ブロックが持つ名前と属性の定義
  * - `docs/design/base/GRAMMAR.md` の部品と使い方の表 ... 各置き場の `gallery/rule.ts` の行を、ブロックの並びの順に並べた表の行
  *
@@ -24,6 +25,7 @@
  * 使い方の頁の段落を別の file に分けるのは、上の表と同じ module に置くと、最初に読む塊へ全てのブロックの段落が入るため (#3341)。
  * 塊は module ごとに分かれ、最初の画面が読む `BLOCK_TEXT` と同じ module の値は、後から読む頁だけが使う値も最初の塊に入る。
  * 見本を探す関数も同じ理由で別の file に分ける。部品の説明も同じ理由で分け、置き場でも名前 (`gallery/text.ts`) と別の file に置く (#3531)。
+ * 棚の部品も同じ理由で分ける。棚の部品は名前と組み立てを1つの値に持ち、名前を引くだけでも組み立てが最初の塊に入るため (#4162)。
  * `GRAMMAR.md` は人が読む文書なので、部品と使い方の表の行だけを書き換え、見出しと表の頭の行とほかの節は触らない。
  * `rule.ts` は TypeScript なので読み込まず、行の 3 つの欄の字 (`part`、`rule`、`name`) を JSON の字として読む。
  * 読み違えると見本帳の検査 (`block-gallery.test.ts` の `grammar-parts-table-from-blocks`) が、読み込んだ行と表の行の食い違いで落ちる。
@@ -51,8 +53,8 @@ export const CATALOG = join(here, "../../../apps/playground-spa/src/catalog/bloc
 export const GRAMMAR = join(here, "../../../docs/design/base/GRAMMAR.md");
 /** 見本帳の分の file。file ごとに file の名前と同じ名前の値を出す (`gallery/text.ts` は `text`) */
 export const GALLERY_FILES = ["text", "desc", "shelf", "docs", "rule", "uses"];
-/** 見本帳の分のうち、`catalog` の隣の別の file に書き出す分と、その file の名前。使い方の頁と部品の頁だけが読む */
-const APART_FILES = { desc: "blocks-desc.gen.ts", docs: "blocks-docs.gen.ts", uses: "blocks-uses.gen.ts" };
+/** 見本帳の分のうち、`catalog` の隣の別の file に書き出す分と、その file の名前。使い方の頁と部品の頁と、後から読む棚の雛形だけが読む */
+const APART_FILES = { desc: "blocks-desc.gen.ts", docs: "blocks-docs.gen.ts", shelf: "blocks-shelf.gen.ts", uses: "blocks-uses.gen.ts" };
 /** 部品と使い方の表の見出し */
 const GRAMMAR_TABLE = "## 部品と使い方";
 

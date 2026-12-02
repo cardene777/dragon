@@ -13,7 +13,8 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { atLoad } from "../../../../packages/dragon/test/at-load";
 
-import { BLOCK_ORDER, BLOCK_SHELF, BLOCK_TEXT } from "../catalog/blocks.gen";
+import { BLOCK_ORDER, BLOCK_TEXT } from "../catalog/blocks.gen";
+import { BLOCK_SHELF } from "../catalog/blocks-shelf.gen";
 import type { Lang } from "../text";
 import { builtDir, firstLoadFiles, root } from "./playground-support";
 
@@ -29,6 +30,8 @@ const ENGLISH_SENTENCE = "Diagrams you gave up on because the template could not
 const ENGLISH_EXAMPLE_LINE = "  say The app makes a one-time code_verifier and uses its SHA-256 as the code_challenge. It also makes a state to recognise the return trip and keeps it.";
 /** 棚の雛形だけが持つ語。記法の早見の出典の行に置く穴の英語の名前 */
 const SHELF_WORD = "source name";
+/** 棚の部品の名前だけが持つ語。箱の中の処理の部品の英語の名前 (#4162) */
+const SHELF_PART_NAME = "Action inside a box";
 
 /** 字の並びが script の中で取りうる形。build は字の並びをそのままか、`"` の囲みの中の書き方で書く */
 const plainForms = (word: string): string[] => [word, JSON.stringify(word).slice(1, -1)];
@@ -115,6 +118,13 @@ describe("最初に読む script から英語の字と見本と棚の雛形を�
   it("first-load-carries-no-shelf-templates", () => {
     expectMoved(SHELF_WORD, "shelf-items", "編集画面の棚の雛形", quotedForms);
   });
+
+  // 頁の字の表が棚の部品の名前を引くと、名前と同じ値に在る組み立ても最初の script に入る (#4162)
+  it("first-load-carries-no-shelf-parts", () => {
+    // 選んだ名前が部品の定義から消えると、最初の script に無いことが何も確かめなくなる
+    expect(BLOCK_SHELF.act.action.en, "選んだ名前が箱の中の処理の部品の英語の名前と違う").toBe(SHELF_PART_NAME);
+    expectMoved(SHELF_PART_NAME, "shelf-items", "編集画面の棚の部品", quotedForms);
+  });
 });
 
 describe("後から読むと、分ける前と同じ物を返す (#3646)", () => {
@@ -129,14 +139,8 @@ describe("後から読むと、分ける前と同じ物を返す (#3646)", () =>
     );
     expect(english, "英語の字の定義 (`english.ts`) が無い").toBeDefined();
     expect(text.TEXT.en, "後から読んだ英語の字が、英語の字の定義と違う").toEqual(english?.EN_TEXT);
-    // 部品の名前と棚の部品の名前は、ブロックの見本帳の分の英語の名前から直に作った物と同じ
+    // 部品の名前は、ブロックの見本帳の分の英語の名前から直に作った物と同じ。棚の部品の名前は棚の雛形が持つ (#4162)
     expect(text.TEXT.en.site.catalog.parts, "後から読んだ英語の部品の名前").toEqual(Object.fromEntries(Object.entries(BLOCK_TEXT).map(([name, names]) => [name, names.en])));
-    const shelfNames = BLOCK_ORDER.flatMap((name) => {
-      const shelf: Readonly<Record<string, Readonly<Record<Lang, string>>>> | { none: string } = BLOCK_SHELF[name];
-      return "none" in shelf ? [] : Object.entries(shelf).map(([id, part]) => [id, part.en] as const);
-    });
-    expect(shelfNames.length, "棚の部品の名前を数えられない").toBeGreaterThan(0);
-    expect(text.TEXT.en.shelf.parts, "後から読んだ英語の棚の部品の名前").toEqual(Object.fromEntries(shelfNames));
   });
 
   it("later-english-examples-match", async () => {
@@ -175,6 +179,13 @@ describe("後から読むと、分ける前と同じ物を返す (#3646)", () =>
         return { id, lines: [...added.declarations, ...added.steps] };
       });
       expect(templates.partEntries(read.diagram, lang), `後から読んだ棚の部品の行 (${lang})`).toEqual(parts);
+      // 棚の部品の名前は、ブロックの見本帳の分の名前から直に作った物と同じ (#4162)
+      const names = BLOCK_ORDER.flatMap((name) => {
+        const shelf: Readonly<Record<string, Readonly<Record<Lang, string>>>> | { none: string } = BLOCK_SHELF[name];
+        return "none" in shelf ? [] : Object.entries(shelf).map(([id, part]) => [id, part[lang]] as const);
+      });
+      expect(names.length, `棚の部品の名前を数えられない (${lang})`).toBeGreaterThan(0);
+      expect(templates.partNames(lang), `後から読んだ棚の部品の名前 (${lang})`).toEqual(Object.fromEntries(names));
       const syntax = direct.syntaxLines(lang);
       expect(syntax.length, `記法の早見の行を数えられない (${lang})`).toBeGreaterThan(0);
       expect(templates.syntaxLines(lang), `後から読んだ記法の早見の行 (${lang})`).toEqual(syntax);
