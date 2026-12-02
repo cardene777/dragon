@@ -22,6 +22,12 @@ interface ReleaseChecks {
   secretFiles: (files: string[]) => string[];
   judgeSecurity: (input: { vulnerabilityExit: number; leakExit: number; packedFiles: string[] }) => string[];
   judgeRollback: (input: { previous: string | undefined; info: { version?: string; tarball?: string; deprecated?: string } | undefined }) => string[];
+  waitForServed: (input: {
+    version: string;
+    look: () => { listed: boolean; latest: string } | Promise<{ listed: boolean; latest: string }>;
+    pause: () => Promise<unknown>;
+    tries: number;
+  }) => Promise<{ listed: boolean; latest: string }>;
   judgeAfter: (input: { version: string; latest: string; installedVersion: string; pagesStatus: number }) => string[];
 }
 
@@ -139,6 +145,50 @@ describe("版を出す前と出した後の確かめ (#3589)", () => {
     expect(judgeAfter({ ...good, installedVersion: "0.70.0\n" }), "答えの末尾の改行で版が違うと読んだ").toEqual([]);
     expect(judgeAfter({ ...good, installedVersion: "0.69.0" }).join("\n"), "入れた dragon の版が違う回を通した").toContain("--version");
     expect(judgeAfter({ ...good, pagesStatus: 404 }).join("\n"), "GitHub Pages が 404 を返した回を通した").toContain("404");
+  });
+
+  it("release-after-waits-until-npm-serves-version", async () => {
+    const waitForServed = await pick("waitForServed");
+    const answers = [
+      { listed: false, latest: "0.95.0" },
+      { listed: true, latest: "0.95.0" },
+      { listed: true, latest: "0.96.0" },
+    ];
+    let looked = 0;
+    let paused = 0;
+    const served = await waitForServed({
+      version: "0.96.0",
+      look: () => answers[looked++] ?? answers.at(-1)!,
+      pause: () => {
+        paused += 1;
+        return Promise.resolve();
+      },
+      tries: 40,
+    });
+    expect(served, "出した版が引けて最新になった答えを返さない").toEqual({ listed: true, latest: "0.96.0" });
+    expect(looked, "出した版が引けて最新になった後も引き直した").toBe(3);
+    expect(paused, "答えを引く前か揃った後にも待った").toBe(2);
+  });
+
+  it("release-after-stops-waiting-after-last-try", async () => {
+    const waitForServed = await pick("waitForServed");
+    let looked = 0;
+    let paused = 0;
+    const served = await waitForServed({
+      version: "0.96.0",
+      look: () => {
+        looked += 1;
+        return { listed: false, latest: "0.95.0" };
+      },
+      pause: () => {
+        paused += 1;
+        return Promise.resolve();
+      },
+      tries: 5,
+    });
+    expect(served.listed, "最後まで出した版を引けない回を通した").toBe(false);
+    expect(looked, "決めた回数だけ答えを引かなかった").toBe(5);
+    expect(paused, "最後の答えを引いた後にも待った").toBe(4);
   });
 });
 
