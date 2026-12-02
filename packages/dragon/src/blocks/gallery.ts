@@ -14,6 +14,7 @@
  * 一覧は `scripts/build-blocks.mjs` が置き場の dir から書き出す (`apps/playground-spa/src/catalog/blocks.gen.ts`)。
  * 使い方の頁の段落は使い方の頁だけが読む `blocks-docs.gen.ts` に、見本を探す関数は部品の頁が読む `blocks-uses.gen.ts` に書き出す (#3341、#3350)。
  * 部品の説明も部品の頁だけが読む `blocks-desc.gen.ts` に書き出し、見本帳が最初に読む塊に入れない (#3531)。
+ * 棚の部品は後から読む棚の雛形だけが読む `blocks-shelf.gen.ts` に書き出す。名前も組み立てと一緒に棚の雛形が持つ (#4162)。
  */
 import type { Carry, Diagram, DiagramEvent, LabelSide, LineupItem, TryPart } from "../schema";
 import type { None } from "./block";
