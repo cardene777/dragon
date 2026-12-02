@@ -263,6 +263,48 @@ describe("版の記録 (#3151)", () => {
     }
   });
 
+  it("changelog-0-96-0-lists-every-merged-issue", () => {
+    // 0.95.0 の後に取り込んだ課題の項を 0.96.0 で出す (#4168)。試す図の舞台 (#3593)、検査の場面 (#3597)、直し10個 (#4135から#4144) はそれぞれ1つの項を、頁ごとのHTML (#4124) は2つの項を持つ。#3597 は 0.70.0 の節から、#4124 は 0.95.0 の節から移した
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 96, `package の版 ${version()} が 0.96.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.96\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.96.0"), "0.96.0");
+      expect(released, `${file} に日付付きの ## [0.96.0] の節が無い`).not.toBe("");
+      for (const [issue, times] of [
+        ["(#3593)", 1],
+        ["(#3597)", 1],
+        ["(#4124)", 2],
+        ["(#4135)", 1],
+        ["(#4136)", 1],
+        ["(#4137)", 1],
+        ["(#4138)", 1],
+        ["(#4139)", 1],
+        ["(#4140)", 1],
+        ["(#4141)", 1],
+        ["(#4142)", 1],
+        ["(#4143)", 1],
+        ["(#4144)", 1],
+      ] as const) {
+        expect(released.split(issue).length - 1, `${file} の 0.96.0 の節が ${issue} の項を ${times} 回持たない`).toBe(times);
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
+  it("changelog-released-sections-drop-later-issues", () => {
+    // 出した版に入っていない課題の項を、その版の節に置かない (#4168)。#3597 は 0.70.0 (2026-11-10) の後に、#4124 は npm の 0.95.0 の公開 (2026-12-01 22:28) の後に既定の枝へ入った
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released070 = section(text.replace(/^## \[0\.70\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.70.0"), "0.70.0");
+      expect(released070, `${file} に日付付きの ## [0.70.0] の節が無い`).not.toBe("");
+      expect(released070, `${file} の 0.70.0 の節に (#3597) の項が有る`).not.toContain("(#3597)");
+      const released095 = section(text.replace(/^## \[0\.95\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.95.0"), "0.95.0");
+      expect(released095, `${file} に日付付きの ## [0.95.0] の節が無い`).not.toBe("");
+      expect(released095, `${file} の 0.95.0 の節に (#4124) の項が有る`).not.toContain("(#4124)");
+    }
+  });
+
   it("changelog-0-95-0-lists-every-merged-issue", () => {
     // 0.94.0 の後に取り込んだ課題の項を 0.95.0 で出す (#4125)。guideの目次の概要の行 (#4117)、編集画面のHTMLの札 (#4113)、見本帳のコードの欄の構文色 (#4111)、購入を試す図の札の絵の直し (#4112)、携帯の幅の図の頁のヘッダーの下段の直し (#4121) はそれぞれ1つの項を、再生の操作の共通ヘッダー (#4114) はAddedとChangedの2つの項を持つ
     const [major = 0, minor = 0] = version().split(".").map(Number);
