@@ -109,7 +109,7 @@ const ALL_KIND_TESTS = ["packages/dragon/test/examples.test.ts", "packages/drago
 it("related-runtime-skips-dist-in-urls", () => {
   const table = JSON.parse(text("test-support/related-table.json")) as { runtime: { pattern: string }[] };
   const rules = table.runtime.map(({ pattern }) => new RegExp(pattern, "u"));
-  expect(rules.some((rule) => rule.test('const script = "https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.95/dist/cdn/dragon.js";'))).toBe(false);
+  expect(rules.some((rule) => rule.test('const script = "https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js";'))).toBe(false);
   expect(rules.some((rule) => rule.test('join(ROOT, "dist/cdn")'))).toBe(true);
   expect(rules.some((rule) => rule.test('const entry = "../dist/index.js";'))).toBe(true);
 });
