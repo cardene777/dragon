@@ -11,7 +11,7 @@ import introEn from "../../../packages/dragon/examples/intro.en.dragon?raw";
 import oauthEn from "../../../packages/dragon/examples/oauth.en.dragon?raw";
 
 import type { FirstScreenKey } from "./examples";
-import { type CountedPart, partTexts, shelfTexts, type Text } from "./text";
+import { type CountedPart, partTexts, type Text } from "./text";
 
 export const EN_TEXT = {
   title: "dragon — write it as text, get a moving diagram",
@@ -99,7 +99,6 @@ export const EN_TEXT = {
     kinds: { checkout: "Checkout", sequence: "Sequence", architecture: "Architecture", state: "State", git: "Git graph", time: "Time diagram", tree: "Tree diagram", lineup: "Lineup", try: "Try diagram", pipe: "Pipe diagram", chart: "Chart", flow: "Flow diagram", cycle: "Cycle diagram", mind: "Mind map", er: "Table relation diagram", matrix: "Two-axis matrix", venn: "Set overlap diagram", sankey: "Sankey diagram", cards: "Owner card diagram", judge: "Judge table" },
     partsHint: "Click to add to the editor. Declarations go before the first step, step lines go to the last step",
     notationHint: "Line shapes, in the words of the notation you are writing",
-    parts: shelfTexts("en"),
     // 記法の早見の説明は `editor/syntax-text.ts` が持つ
   },
   code: {

@@ -2,8 +2,8 @@
  * 頁の言葉。日本語と英語の 2 つを持ち、上の帯の切り替えで替える (#2995、#3030、#3032、#3033)。
  *
  * 記法の語 (`時系列図` や `帯`) は見本の file が持ち、ここには持たない。
- * 部品の名前と、編集画面の棚の部品の名前はブロックの見本帳の分が持ち、
- * 書き出した一覧 (`catalog/blocks.gen.ts`) から全てのブロックの分を引く。ブロックの名前を手で並べない (#3345、#3350)。
+ * 部品の名前はブロックの見本帳の分が持ち、書き出した一覧 (`catalog/blocks.gen.ts`) から全てのブロックの分を引く。ブロックの名前を手で並べない (#3345、#3350)。
+ * 編集画面の棚の部品の名前は、棚の部品を組み立てる処理と一緒に後から読む棚の雛形 (`editor/shelf-items.ts`) が持つ (#4162)。
  *
  * この file は最初に読む script に入るので、最初の画面と、後から読む塊が届く前と届かない時に出す字だけを持つ (#3565)。
  * カタログの頁だけが使う字 (図の種類の説明と、一覧と検索と拡大の字) は `catalog/text.ts` が、
@@ -12,8 +12,7 @@
  * 頁は英語の塊が届くまで英語で描かない。開く言葉は `openLang`、替える言葉は `langChanger` が、届いてから描く側へ渡す。
  * 図の種類を足す時は、名前をここと `english.ts` の `shelf.kinds` に、説明を `catalog/text.ts` の `kinds` に、早見の説明を `editor/syntax-text.ts` に書く。
  */
-import { BLOCK_ORDER, BLOCK_SHELF, BLOCK_TEXT } from "./catalog/blocks.gen";
-import type { PartId as ShelfPartId } from "./editor/shelf-items";
+import { BLOCK_TEXT } from "./catalog/blocks.gen";
 import type { FirstScreenKey } from "./examples";
 import { laterChunk, whenReady } from "./site/later";
 
@@ -24,15 +23,6 @@ type PartTexts = { readonly [K in keyof typeof BLOCK_TEXT]: (typeof BLOCK_TEXT)[
 
 /** 全てのブロックの、見本帳の一覧の名前 */
 export const partTexts = (lang: Lang): PartTexts => Object.fromEntries(Object.entries(BLOCK_TEXT).map(([name, text]) => [name, text[lang]])) as PartTexts;
-
-/** 全てのブロックが棚に置く部品の名前。鍵は棚の部品の id */
-export const shelfTexts = (lang: Lang): Readonly<Record<ShelfPartId, string>> =>
-  Object.fromEntries(
-    BLOCK_ORDER.flatMap((name) => {
-      const shelf: Readonly<Record<string, Readonly<Record<Lang, string>>>> | { none: string } = BLOCK_SHELF[name];
-      return "none" in shelf ? [] : Object.entries(shelf).map(([id, part]) => [id, part[lang]]);
-    }),
-  ) as Record<ShelfPartId, string>;
 
 /** 状態の欄で数える図の部品 (#3261)。量の図は項目を数える (#3560) */
 export type CountedPart = "box" | "branch" | "row" | "lane" | "part" | "item";
@@ -122,7 +112,6 @@ const JA = {
     kinds: { checkout: "購入を試す図", sequence: "時系列図", architecture: "構成図", state: "状態遷移図", git: "枝分かれの図", time: "時間軸の図", tree: "木の図", lineup: "列の図", try: "試す図", pipe: "配管の図", chart: "量の図", flow: "手順の図", cycle: "回り続ける図", mind: "考えを広げる地図", er: "表どうしの関係の図", matrix: "2つの軸で置く図", venn: "集合の重なりの図", sankey: "量の行き先の図", cards: "持ち主ごとのカードの図", judge: "判定の表" },
     partsHint: "押すと書く欄に足す。宣言の行は最初の段の前、段の中の行は最後の段に入る",
     notationHint: "行の形。書く欄の記法と同じ言葉の語で出す",
-    parts: shelfTexts("ja"),
     // 記法の早見の説明は `editor/syntax-text.ts` が持ち、記法の見出しが後から読む
   },
   code: {
