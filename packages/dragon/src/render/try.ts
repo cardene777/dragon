@@ -12,6 +12,7 @@ import { logRows } from "../blocks/log/draw";
 import { queueFrames } from "../blocks/queue/draw";
 import { routeNet } from "../blocks/route/draw";
 import { hasWide, textBox } from "../layout/measure";
+import { drawInspect } from "./inspect";
 import { drawStage } from "./stage";
 import { type Point, type Rect, unionRect } from "../layout/scene";
 import type { TryLayout, TryMoment } from "../kinds/try/layout";
@@ -141,7 +142,7 @@ export function drawTry(
   timeline: Timeline,
   ctx: Ctx,
 ): { base: string; lit: string; node: string; top: string; css: string } {
-  if (layout.stage !== undefined) return drawStage(layout.stage, timeline, ctx);
+  if (layout.stage !== undefined) return layout.stage.inspect !== undefined ? drawInspect(layout.stage, timeline, ctx) : drawStage(layout.stage, timeline, ctx);
   // 場面を選ぶ見た目の図 (#3873) は、場面の図の描き方が物とやり取りを描く。網と待ち行列の見た目の規則は書かない
   if (layout.scenes) return drawScenes(layout.scenes, ctx);
   const { m } = ctx;

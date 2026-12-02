@@ -672,6 +672,10 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
   The words under the tank amounts (Pending, Final, Undone), the labels on the sender's and receiver's tanks (In, Out), and the text of a folded box were fixed for each language. Pass `words.pipe` to `renderDiagram` or `mountDiagram` to replace any of them; `{steps}`, `{parties}`, and `{name}` in the folded box text and title become the numbers and the party name. Words you leave out keep the words of `lang`, and a diagram drawn without `words` is the same as before.
 
+- **A stage can be an inspect scene: open what arrives and run the checks in order, drawn in three looks** (#3597)
+
+  Write `box` lines outside any band, and `test <name>: <description> [fail, why]` lines between `inspect <box>: <item> [from, to, key, ok, ng, look]` and `end`. On press, the item arrives from the sending box, opens with the key, and the checks run in the order written. A check fails when its `fail` condition holds. The `ok` reply goes to the receiving box when every check passes, and the `ng` reply when any fails. The looks are circuit and signal (`circuit`, the default), papers and stamps (`paper`) and a 3D inspection line (`iso`): the writer picks one with `look`, and the reader can switch with the Circuit, Paper and 3D buttons under the figure. An inspect scene always fits the whole figure in a narrow frame instead of following. The new example is `canton-checks` in `packages/dragon/examples/`.
+
 ## [0.69.0] - 2026-11-09
 
 ### Added

@@ -10,6 +10,8 @@
  * - `name <名札>: <名前>`
  * - `step <段の題>` の下に、字下げした `say <本文>`、`<名札> -> <名札>, <名札>: <札の字>`、`row <名札>: <台帳の行>`、`note <名札>: <状態の字> [color: <色>]`
  * - `answer <答えの一文> [tone: warn]` と、字下げした `say <理由>`
+ * - 検査の場面 (#3597) は、帯の外に書いた `box` の行と、`inspect <箱>: <物> [from: <箱>, to: <箱>, key: <字>, ok: <字>, ng: <字>, look: <見た目>]` から `end` まで、
+ *   字下げした `test <名前>: <説明> [fail: <欄> = <値>, why: <落ちた理由>]` の行で書く。検査の場面の舞台は `group` と `step` の行を書けない
  *
  * 名札の所には箱の名札のほか、選んだ値を `for` に持つ箱を表す `{欄}` と、選ばれなかった値を `for` に持つ箱を表す `{ほか}` (`{others}`) を書ける。
  * 欄と値と名札と `{…}` の名前は、全ての行を読んでから行の順に確かめ、最初の誤りを行の誤りにする。
@@ -19,17 +21,21 @@ import { fail } from "./read-kit";
 import type { Diagram } from "./schema";
 import {
   OTHERS,
+  STAGE_LOOKS,
   type StageAnswer,
   type StageBox,
   type StageColor,
   type StageCond,
   type StageGroup,
+  type StageInspect,
   type StageLine,
+  type StageLook,
   type StageName,
   type StagePick,
   type StagePress,
   type StageScene,
   type StageSpec,
+  type StageTest,
   startPicks,
   waitingStep,
 } from "./stage";
@@ -61,13 +67,20 @@ interface StageMessages {
   unknownValue: (value: string, field: string, values: readonly string[]) => string;
   unknownBox: (ref: string) => string;
   unknownFor: (value: string) => string;
+  inspectTwice: string;
+  inspectUnclosed: (at: string) => string;
+  emptyInspect: (at: string) => string;
+  testOutside: string;
+  inspectMix: (word: string) => string;
+  badLook: (value: string) => string;
+  missingBox: (ref: string) => string;
 }
 
 const list = (items: readonly string[], sep: string): string => items.join(sep);
 
 const MESSAGES: Record<NotationLang, StageMessages> = {
   ja: {
-    badHead: (word) => `舞台の図の行を ${word} で始められない。choose、press、wait、group、box、end、name、step、answer、say、row、note か <名札> -> <名札> で始める`,
+    badHead: (word) => `舞台の図の行を ${word} で始められない。choose、press、wait、group、box、end、name、step、answer、say、row、note、inspect、test か <名札> -> <名札> で始める`,
     needs: (word) => `舞台の図に ${word} の行を書く`,
     shape: (form) => `${form} の形で書く`,
     boxOutside: "box の行は group と end の間に書く",
@@ -88,9 +101,16 @@ const MESSAGES: Record<NotationLang, StageMessages> = {
     unknownValue: (value, field, values) => `${value} は ${field} の値に無い。値は ${list(values, "、")}`,
     unknownBox: (ref) => `${ref} は箱の名札でも {欄} でも {ほか} でもない`,
     unknownFor: (value) => `for の ${value} はどの選ぶ欄の値にも無い`,
+    inspectTwice: "inspect の行は 1 つの図に 1 つだけ書ける",
+    inspectUnclosed: (at) => `inspect ${at} を end で閉じる`,
+    emptyInspect: (at) => `inspect ${at} に test の行を 1 つ以上書く`,
+    testOutside: "test の行は inspect と end の間に書く",
+    inspectMix: (word) => `inspect の行を持つ図に ${word} の行を書けない`,
+    badLook: (value) => `look に ${value} を書けない。${STAGE_LOOKS.join("、")} を書く`,
+    missingBox: (ref) => `${ref} は box の行に無い`,
   },
   en: {
-    badHead: (word) => `A stage line cannot start with ${word}. Start it with choose, press, wait, group, box, end, name, step, answer, say, row, note or <id> -> <id>`,
+    badHead: (word) => `A stage line cannot start with ${word}. Start it with choose, press, wait, group, box, end, name, step, answer, say, row, note, inspect, test or <id> -> <id>`,
     needs: (word) => `Write a ${word} line in a stage diagram`,
     shape: (form) => `Write it as ${form}`,
     boxOutside: "Write box lines between group and end",
@@ -111,6 +131,13 @@ const MESSAGES: Record<NotationLang, StageMessages> = {
     unknownValue: (value, field, values) => `${value} is not a value of ${field}. The values are ${list(values, ", ")}`,
     unknownBox: (ref) => `${ref} is not a box id, a {field} or {others}`,
     unknownFor: (value) => `${value} in for is not a value of any choose field`,
+    inspectTwice: "Write only one inspect line in a diagram",
+    inspectUnclosed: (at) => `Close inspect ${at} with end`,
+    emptyInspect: (at) => `Write at least one test line in inspect ${at}`,
+    testOutside: "Write test lines between inspect and end",
+    inspectMix: (word) => `A diagram with an inspect line cannot have ${word} lines`,
+    badLook: (value) => `look cannot be ${value}. Write ${STAGE_LOOKS.join(", ")}`,
+    missingBox: (ref) => `${ref} is not written in a box line`,
   },
 };
 
@@ -146,9 +173,9 @@ function split(source: SourceLine, from: number, m: StageMessages): Split {
       if (attrs.has(key)) throw fail(source, at, m.attrTwice(key));
       attrs.set(key, { value: (pair[2] as string).trim(), at });
       last = key;
-    } else if (last === "when" && piece !== "") {
-      const when = attrs.get("when") as Attr;
-      when.value = `${when.value}, ${piece}`;
+    } else if ((last === "when" || last === "fail") && piece !== "") {
+      const cont = attrs.get(last) as Attr;
+      cont.value = `${cont.value}, ${piece}`;
     } else if (/^[a-z]+$/u.test(piece)) {
       flags.add(piece);
     } else {
@@ -209,6 +236,14 @@ export function parseStage(lines: readonly SourceLine[], lang: NotationLang): Di
   const answers: StageAnswer[] = [];
   const checks: Check[] = [];
   let group: { group: StageGroup; source: SourceLine } | undefined;
+  /** 帯の外に書いた箱と、その最初の行 */
+  const loose: StageBox[] = [];
+  let looseAt: SourceLine | undefined;
+  let inspect: StageInspect | undefined;
+  /** 閉じていない検査の場面 */
+  let inspecting: SourceLine | undefined;
+  /** 検査の場面の舞台に書けない行 (`group` と `step`) の最初の行 */
+  let mixed: { source: SourceLine; word: string } | undefined;
   let current: { kind: "scene"; scene: StageScene } | { kind: "answer"; answer: StageAnswer } | undefined;
   const fieldsNow = (): string[] => picks.map((p) => p.field);
 
@@ -236,9 +271,10 @@ export function parseStage(lines: readonly SourceLine[], lang: NotationLang): Di
     });
   };
   // 名札の所は箱の名札か、`{欄}` か `{ほか}` を名指す
+  const allIds = (): string[] => [...loose.map((b) => b.id), ...groups.flatMap((g) => g.boxes.map((b) => b.id))];
   const checkRefs = (source: SourceLine, refs: readonly string[]): void => {
     checks.push(() => {
-      const ids = groups.flatMap((g) => g.boxes.map((b) => b.id));
+      const ids = allIds();
       for (const ref of refs) {
         const brace = /^\{([^{}]+)\}$/u.exec(ref);
         const known = brace ? (OTHERS as readonly string[]).includes(brace[1] as string) || fieldsNow().includes(brace[1] as string) : ids.includes(ref);
@@ -256,6 +292,11 @@ export function parseStage(lines: readonly SourceLine[], lang: NotationLang): Di
       if (group.group.boxes.length === 0) throw fail(group.source, 0, m.emptyGroup(group.group.name));
       throw fail(group.source, 0, m.groupUnclosed(group.group.name));
     }
+    if (word !== "test" && word !== "end" && inspecting && inspect) {
+      if (inspect.tests.length === 0) throw fail(inspecting, 0, m.emptyInspect(inspect.at));
+      throw fail(inspecting, 0, m.inspectUnclosed(inspect.at));
+    }
+    if ((word === "group" || word === "step") && mixed === undefined) mixed = { source, word };
     if (word === "choose") {
       const s = split(source, rest, m);
       allow(source, s, ["not", "start"], [], m);
@@ -297,18 +338,20 @@ export function parseStage(lines: readonly SourceLine[], lang: NotationLang): Di
       const made: StageGroup = { name, boxes: [] };
       groups.push(made);
       group = { group: made, source };
+    } else if (word === "end" && inspecting && inspect) {
+      if (inspect.tests.length === 0) throw fail(inspecting, 0, m.emptyInspect(inspect.at));
+      inspecting = undefined;
     } else if (word === "end") {
       if (!group) throw fail(source, 0, m.endOutside);
       if (group.group.boxes.length === 0) throw fail(group.source, 0, m.emptyGroup(group.group.name));
       group = undefined;
     } else if (word === "box") {
-      if (!group) throw fail(source, 0, m.boxOutside);
       const s = split(source, rest, m);
       allow(source, s, ["over", "note", "for", "rows"], [], m);
       const named = /^(\S+)(?:\s+as\s+(.+))?$/u.exec(s.main);
       if (!named || /[[\]「」=:,]/u.test(named[1] as string)) throw fail(source, 0, m.shape("box <名札> as <名前>"));
       const id = named[1] as string;
-      if (groups.some((g) => g.boxes.some((b) => b.id === id))) throw fail(source, rest + 1, m.twice("box", id));
+      if (allIds().includes(id)) throw fail(source, rest + 1, m.twice("box", id));
       const box: StageBox = { id };
       if (named[2] !== undefined) box.name = named[2].trim();
       for (const key of ["over", "note", "for"] as const) {
@@ -324,7 +367,54 @@ export function parseStage(lines: readonly SourceLine[], lang: NotationLang): Di
       if (forAttr) checks.push(() => {
         if (!picks.some((p) => p.values.some((v) => v.value === forAttr.value))) throw fail(source, forAttr.at, m.unknownFor(forAttr.value));
       });
-      group.group.boxes.push(box);
+      if (group) group.group.boxes.push(box);
+      else {
+        loose.push(box);
+        looseAt ??= source;
+      }
+    } else if (word === "inspect") {
+      const s = split(source, rest, m);
+      allow(source, s, ["from", "to", "key", "ok", "ng", "look"], [], m);
+      if (inspect) throw fail(source, 0, m.inspectTwice);
+      const { refs, text: item } = refsAndText(source, s.main, "inspect <名札>: <物>", m);
+      if (refs.length !== 1) throw fail(source, 0, m.shape("inspect <名札>: <物>"));
+      const made: StageInspect = { at: refs[0] as string, item, tests: [] };
+      for (const key of ["from", "to", "key", "ok", "ng"] as const) {
+        const attr = s.attrs.get(key);
+        if (attr) made[key] = attr.value;
+      }
+      const look = s.attrs.get("look");
+      if (look) {
+        if (!(STAGE_LOOKS as readonly string[]).includes(look.value)) throw fail(source, look.at, m.badLook(look.value));
+        made.look = look.value as StageLook;
+      }
+      inspect = made;
+      inspecting = source;
+      // 検査する箱と送る箱と返す箱は、帯の外の box の行に書いた箱を名指す
+      checks.push(() => {
+        const ids = loose.map((b) => b.id);
+        for (const ref of [made.at, made.from, made.to]) {
+          if (ref === undefined || ids.includes(ref)) continue;
+          const head = source.text.indexOf(ref, ref === made.at ? rest : source.text.lastIndexOf("["));
+          throw fail(source, Math.max(0, head), m.missingBox(ref));
+        }
+      });
+    } else if (word === "test") {
+      if (!inspecting || !inspect) throw fail(source, 0, m.testOutside);
+      const s = split(source, rest, m);
+      allow(source, s, ["fail", "why"], [], m);
+      const colon = s.main.indexOf(":");
+      const name = colon < 0 ? "" : s.main.slice(0, colon).trim();
+      const said = colon < 0 ? "" : s.main.slice(colon + 1).trim();
+      if (name === "" || said === "") throw fail(source, 0, m.shape("test <名前>: <説明>"));
+      const test: StageTest = { name, text: said };
+      const failed = s.attrs.get("fail");
+      if (failed) test.fail = conds(source, failed, m);
+      const why = s.attrs.get("why");
+      if (why) test.why = why.value;
+      inspect.tests.push(test);
+      checkWhen(source, test.fail);
+      checkText(source, test.why);
     } else if (word === "name") {
       const s = split(source, rest, m);
       allow(source, s, ["when"], [], m);
@@ -395,9 +485,12 @@ export function parseStage(lines: readonly SourceLine[], lang: NotationLang): Di
   }
   const last = body[body.length - 1] as SourceLine;
   if (group) throw fail(group.source, 0, group.group.boxes.length === 0 ? m.emptyGroup(group.group.name) : m.groupUnclosed(group.group.name));
+  if (inspecting && inspect) throw fail(inspecting, 0, inspect.tests.length === 0 ? m.emptyInspect(inspect.at) : m.inspectUnclosed(inspect.at));
+  if (inspect && mixed) throw fail(mixed.source, 0, m.inspectMix(mixed.word));
+  if (!inspect && looseAt) throw fail(looseAt, 0, m.boxOutside);
   if (picks.length === 0) throw fail(last, 0, m.needs("choose"));
   if (!press) throw fail(last, 0, m.needs("press"));
-  if (groups.length === 0) throw fail(last, 0, m.needs("group"));
+  if (!inspect && groups.length === 0) throw fail(last, 0, m.needs("group"));
   for (const check of checks) check();
 
   const stage: StageSpec = {
@@ -405,7 +498,9 @@ export function parseStage(lines: readonly SourceLine[], lang: NotationLang): Di
     press,
     ...(wait !== undefined ? { wait } : {}),
     groups,
+    ...(loose.length > 0 ? { boxes: loose } : {}),
     ...(names.length > 0 ? { names } : {}),
+    ...(inspect ? { inspect } : {}),
     script,
     answers,
   };
@@ -421,6 +516,15 @@ function attrs(pairs: readonly (readonly [string, string | undefined])[], flags:
 const printWhen = (when: readonly StageCond[] | undefined): string | undefined =>
   when === undefined ? undefined : when.map((c) => `${c.field} ${c.op} ${c.values.join(" | ")}`).join(", ");
 
+/** 箱の行。帯の中の箱は字下げする */
+const boxLine = (b: StageBox, indent: string): string =>
+  `${indent}box ${b.id}${b.name === undefined ? "" : ` as ${b.name}`}${attrs([
+    ["over", b.over],
+    ["note", b.note],
+    ["for", b.for],
+    ["rows", b.rows === undefined ? undefined : String(b.rows)],
+  ])}`;
+
 /** 舞台の欄を記法に書き戻す。読む処理と行き来して同じ原本になる形で書く */
 export function printStage(title: string, stage: StageSpec): string {
   const blocks: string[][] = [[`try ${title}`]];
@@ -435,22 +539,29 @@ export function printStage(title: string, stage: StageSpec): string {
     `press ${stage.press.text}${stage.press.keep ? " [keep]" : ""}`,
     ...(stage.wait !== undefined ? [`wait ${stage.wait}`] : []),
   ]);
-  blocks.push(
-    stage.groups.flatMap((g) => [
-      `group ${g.name}`,
-      ...g.boxes.map(
-        (b) =>
-          `  box ${b.id}${b.name === undefined ? "" : ` as ${b.name}`}${attrs([
-            ["over", b.over],
-            ["note", b.note],
-            ["for", b.for],
-            ["rows", b.rows === undefined ? undefined : String(b.rows)],
+  if (stage.boxes !== undefined && stage.boxes.length > 0) blocks.push(stage.boxes.map((b) => boxLine(b, "")));
+  if (stage.groups.length > 0) blocks.push(stage.groups.flatMap((g) => [`group ${g.name}`, ...g.boxes.map((b) => boxLine(b, "  ")), "end"]));
+  if (stage.names !== undefined && stage.names.length > 0) blocks.push(stage.names.map((n) => `name ${n.box}: ${n.name}${attrs([["when", printWhen(n.when)]])}`));
+  const inspect = stage.inspect;
+  if (inspect !== undefined)
+    blocks.push([
+      `inspect ${inspect.at}: ${inspect.item}${attrs([
+        ["from", inspect.from],
+        ["to", inspect.to],
+        ["key", inspect.key],
+        ["ok", inspect.ok],
+        ["ng", inspect.ng],
+        ["look", inspect.look],
+      ])}`,
+      ...inspect.tests.map(
+        (t) =>
+          `  test ${t.name}: ${t.text}${attrs([
+            ["fail", printWhen(t.fail)],
+            ["why", t.why],
           ])}`,
       ),
       "end",
-    ]),
-  );
-  if (stage.names !== undefined && stage.names.length > 0) blocks.push(stage.names.map((n) => `name ${n.box}: ${n.name}${attrs([["when", printWhen(n.when)]])}`));
+    ]);
   for (const scene of stage.script) {
     blocks.push([
       `step ${scene.title}`,

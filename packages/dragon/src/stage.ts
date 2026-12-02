@@ -8,8 +8,13 @@
  * 読み替えの決まり。
  * 字の所の `{欄}` は選んだ値の見せる字 (`as`) に、名札の所 (線の両端、`row` と `note` の箱) の `{欄}` はその値を `for` に持つ箱に読み替える。
  * `{ほか}` (英語の記法では `{others}`) は、箱の `for` に書いた値のうち、どの欄でも選ばれなかった値に読み替える。
+ *
+ * 検査の場面 (#3597) の舞台は、帯と段の代わりに、帯の外の箱 (`boxes`) と検査の場面 (`inspect`) を持つ。
+ * 押すと、物が届いて開く段、検査を書いた順に走らせる段、応答を返す段の 3 つを足す。`fail` の条件が成り立つ検査だけが落ちる。
  */
-import type { DiagramEvent, Step } from "./schema";
+import type { Step } from "./schema";
+import { TRY_TEXT } from "./try-text";
+import type { NotationLang } from "./words";
 
 /** 舞台の行の条件 1 つ。`=` は選んだ値が `values` のどれかの時、`!=` はどれでもない時に成り立つ */
 export interface StageCond {
@@ -85,13 +90,45 @@ export interface StageAnswer {
   when?: StageCond[];
 }
 
-/** 原本の舞台の欄 (`blocks.stage`) */
+/** 検査の場面の見た目。回路と信号、書類と判、立体の検査場 */
+export type StageLook = "circuit" | "paper" | "iso";
+export const STAGE_LOOKS: readonly StageLook[] = ["circuit", "paper", "iso"];
+/** `look` を書かない検査の場面の見た目 */
+export const DEFAULT_LOOK: StageLook = "circuit";
+
+/** 検査の場面の検査 1 つ (`test`)。`fail` の条件が全て成り立つ時に落ち、`why` は落ちた理由 */
+export interface StageTest {
+  name: string;
+  text: string;
+  fail?: StageCond[];
+  why?: string;
+}
+
+/**
+ * 検査の場面 (`inspect … end`)。箱 `at` が `from` の箱から届いた `item` を `key` で開け、`tests` を書いた順に走らせる。
+ * 全て通れば `ok` の字を、1 つでも落ちれば `ng` の字を応答として `to` の箱へ返す
+ */
+export interface StageInspect {
+  at: string;
+  item: string;
+  from?: string;
+  to?: string;
+  key?: string;
+  ok?: string;
+  ng?: string;
+  look?: StageLook;
+  tests: StageTest[];
+}
+
+/** 原本の舞台の欄 (`blocks.stage`)。検査の場面の舞台は帯と段を持たず、帯の外の箱 (`boxes`) と `inspect` を持つ */
 export interface StageSpec {
   picks: StagePick[];
   press: StagePress;
   wait?: string;
   groups: StageGroup[];
+  boxes?: StageBox[];
   names?: StageName[];
+  inspect?: StageInspect;
   script: StageScene[];
   answers: StageAnswer[];
 }
@@ -106,10 +143,32 @@ export type StageEvent =
   | { type: "pass"; from: string; to: string[]; label: string }
   | { type: "ledger"; at: string[]; text: string }
   | { type: "status"; at: string[]; text: string; color?: StageColor }
-  | { type: "answer"; text: string; say?: string; tone?: "warn" };
+  | { type: "answer"; text: string; say?: string; tone?: "warn" }
+  | { type: "look"; look: StageLook }
+  | { type: "deliver" }
+  | { type: "unseal" }
+  | { type: "probe"; n: number; ok: boolean }
+  | { type: "verdict"; ok: boolean; word: string };
+
+/** 検査の場面の出来事の種類。段の中で 1 つずつ順に起こす */
+export const INSPECT_EVENTS: ReadonlySet<string> = new Set([
+  "deliver",
+  "unseal",
+  "probe",
+  "verdict",
+]);
 
 /** 舞台の出来事の種類 */
-export const STAGE_EVENTS: ReadonlySet<string> = new Set(["round", "rename", "pass", "ledger", "status", "answer"]);
+export const STAGE_EVENTS: ReadonlySet<string> = new Set([
+  "round",
+  "rename",
+  "pass",
+  "ledger",
+  "status",
+  "answer",
+  "look",
+  ...INSPECT_EVENTS,
+]);
 
 /** 台帳の行 1 つ。`n` は何回目に押した時に足したか */
 export interface BoardRow {
@@ -126,9 +185,21 @@ export interface BoardBox {
   more: number;
 }
 
+/** 検査 1 つの印。走る前は持たない */
+export type InspectMark = "ok" | "ng";
+
+/** 段を終えた時の検査の場面の様子。`tests` は検査ごとの印、`verdict` は返した応答 */
+export interface InspectBoard {
+  arrived: boolean;
+  opened: boolean;
+  tests: (InspectMark | undefined)[];
+  verdict?: { ok: boolean; word: string };
+}
+
 /** 段を終えた時の舞台の様子。`waiting` は 1 度も押していない間 */
 export interface Board {
   boxes: Record<string, BoardBox>;
+  inspect?: InspectBoard;
   answer?: { text: string; say?: string; tone?: "warn" };
   waiting: boolean;
 }
@@ -138,8 +209,24 @@ export const OTHERS = ["ほか", "others"] as const;
 
 const PLACEHOLDER = /\{([^{}]+)\}/gu;
 
-/** 舞台の全ての箱 (帯の順、帯の中は書いた順) */
-export const stageBoxes = (spec: StageSpec): StageBox[] => spec.groups.flatMap((g) => g.boxes);
+/** 舞台の全ての箱 (帯の外の箱、帯の順、帯の中は書いた順) */
+export const stageBoxes = (spec: StageSpec): StageBox[] => [
+  ...(spec.boxes ?? []),
+  ...spec.groups.flatMap((g) => g.boxes),
+];
+
+/** 検査が落ちるか。`fail` を書かない検査は落ちない */
+export const testFails = (test: StageTest, picks: Picks): boolean =>
+  test.fail !== undefined && test.fail.length > 0 && holds(test.fail, picks);
+
+/** 段の出来事から決まる検査の場面の見た目。読み手が選んだ見た目 (`look` の出来事) か、書き手が決めた見た目 */
+export function lookOf(spec: StageSpec, steps: readonly Step[]): StageLook {
+  let look = spec.inspect?.look ?? DEFAULT_LOOK;
+  for (const step of steps)
+    for (const event of step.events)
+      if (event.type === "look") look = (event as unknown as { look: StageLook }).look;
+  return look;
+}
 
 /** 条件 `when` が、選んだ値 `picks` で全て成り立つか。条件を持たない行は常に成り立つ */
 export function holds(when: readonly StageCond[] | undefined, picks: Picks): boolean {
@@ -152,7 +239,9 @@ export function holds(when: readonly StageCond[] | undefined, picks: Picks): boo
 
 /** 欄 `field` の値 `value` の見せる字 */
 export function labelOf(spec: StageSpec, field: string, value: string): string {
-  return spec.picks.find((p) => p.field === field)?.values.find((v) => v.value === value)?.as ?? value;
+  return (
+    spec.picks.find((p) => p.field === field)?.values.find((v) => v.value === value)?.as ?? value
+  );
 }
 
 /** 箱の `for` に書いた値のうち、どの欄でも選ばれなかった値 (書いた順) */
@@ -169,7 +258,8 @@ export function othersOf(spec: StageSpec, picks: Picks): string[] {
 /** 字の所の読み替え。知らない名前の `{…}` はそのまま残す */
 export function fillText(spec: StageSpec, picks: Picks, text: string): string {
   return text.replace(PLACEHOLDER, (whole, key: string) => {
-    if ((OTHERS as readonly string[]).includes(key)) return othersOf(spec, picks).join(key === "ほか" ? "、" : ", ");
+    if ((OTHERS as readonly string[]).includes(key))
+      return othersOf(spec, picks).join(key === "ほか" ? "、" : ", ");
     const value = picks[key];
     return value === undefined ? whole : labelOf(spec, key, value);
   });
@@ -180,7 +270,11 @@ export function boxesOf(spec: StageSpec, picks: Picks, ref: string): string[] {
   const match = /^\{([^{}]+)\}$/u.exec(ref);
   if (!match) return [ref];
   const key = match[1] as string;
-  const values = (OTHERS as readonly string[]).includes(key) ? othersOf(spec, picks) : picks[key] === undefined ? [] : [picks[key] as string];
+  const values = (OTHERS as readonly string[]).includes(key)
+    ? othersOf(spec, picks)
+    : picks[key] === undefined
+      ? []
+      : [picks[key]];
   return stageBoxes(spec)
     .filter((b) => b.for !== undefined && values.includes(b.for))
     .map((b) => b.id);
@@ -214,20 +308,99 @@ export function keepApart(spec: StageSpec, picks: Picks, changed?: string): Pick
 
 /** 選んだ値で成り立つ名前の替え (`rename`) */
 const renames = (spec: StageSpec, picks: Picks): StageEvent[] =>
-  (spec.names ?? []).filter((n) => holds(n.when, picks)).map((n) => ({ type: "rename", id: n.box, name: fillText(spec, picks, n.name) }));
+  (spec.names ?? [])
+    .filter((n) => holds(n.when, picks))
+    .map((n) => ({ type: "rename", id: n.box, name: fillText(spec, picks, n.name) }));
 
-/** 最初の段。題は釦の字、本文は押す前の案内 (書かなければ釦の字) で、選んだ値で成り立つ名前の替えを持つ */
-export function waitingStep(spec: StageSpec, picks: Picks): Step {
-  return { title: spec.press.text, body: spec.wait ?? spec.press.text, events: renames(spec, picks) as DiagramEvent[] };
+/** 最初の段。題は釦の字、本文は押す前の案内 (書かなければ釦の字) で、選んだ値で成り立つ名前の替えを持つ。読み手が見た目を選んだ時は `look` の出来事も持つ */
+export function waitingStep(spec: StageSpec, picks: Picks, look?: StageLook): Step {
+  const events: StageEvent[] = [
+    ...(look === undefined ? [] : [{ type: "look" as const, look }]),
+    ...renames(spec, picks),
+  ];
+  return { title: spec.press.text, body: spec.wait ?? spec.press.text, events };
+}
+
+/** 選んだ値で成り立つ最初の答えの出来事 */
+function answerEvent(spec: StageSpec, picks: Picks): StageEvent | undefined {
+  const answer = spec.answers.find((a) => holds(a.when, picks));
+  if (!answer) return undefined;
+  const fill = (text: string): string => fillText(spec, picks, text);
+  return {
+    type: "answer",
+    text: fill(answer.text),
+    ...(answer.say !== undefined ? { say: fill(answer.say) } : {}),
+    ...(answer.tone !== undefined ? { tone: answer.tone } : {}),
+  };
+}
+
+/** 検査の場面の箱の見せる名前。選んだ値で替えた名前があればそれを使う */
+function inspectName(spec: StageSpec, picks: Picks, id: string): string {
+  const renamed = renames(spec, picks).find((e) => e.type === "rename" && e.id === id);
+  if (renamed?.type === "rename") return renamed.name;
+  const box = stageBoxes(spec).find((b) => b.id === id);
+  return box?.name ?? id;
+}
+
+/** 検査の場面を押した時の 3 つの段。物が届いて開く段、検査を書いた順に走らせる段、応答を返して答えを出す段 */
+function inspectSteps(
+  spec: StageSpec,
+  inspect: StageInspect,
+  picks: Picks,
+  n: number,
+  lang: NotationLang,
+): Step[] {
+  const w = TRY_TEXT[lang];
+  const at = inspectName(spec, picks, inspect.at);
+  const from = inspect.from === undefined ? undefined : inspectName(spec, picks, inspect.from);
+  const to = inspect.to === undefined ? undefined : inspectName(spec, picks, inspect.to);
+  const passed = inspect.tests.map((t) => !testFails(t, picks));
+  const ok = passed.every(Boolean);
+  const word = ok ? (inspect.ok ?? "OK") : (inspect.ng ?? "NG");
+  const arrive = w.inspectArrive(inspect.item, from);
+  const open = inspect.key === undefined ? undefined : w.inspectOpen(at, inspect.item, inspect.key);
+  const run = w.inspectRun(at, inspect.item, inspect.tests.length);
+  const reply = w.inspectReply(word, to);
+  const answer = answerEvent(spec, picks);
+  const steps: { title: string; body: string; events: StageEvent[] }[] = [
+    {
+      title: arrive,
+      body: open === undefined ? arrive : w.inspectBoth(arrive, open),
+      events: [
+        { type: "round", n },
+        ...renames(spec, picks),
+        { type: "deliver" },
+        ...(inspect.key === undefined ? [] : [{ type: "unseal" as const }]),
+      ],
+    },
+    {
+      title: run,
+      body: run,
+      events: passed.map((p, i) => ({ type: "probe" as const, n: i, ok: p })),
+    },
+    {
+      title: reply,
+      body: reply,
+      events: [{ type: "verdict", ok, word }, ...(answer ? [answer] : [])],
+    },
+  ];
+  return steps.map((s) => ({ title: s.title, body: s.body, events: s.events }));
 }
 
 /**
  * 釦を押した時に足す段。書き手の段ごとに、選んだ値で成り立つ行だけを読み替えて出来事にし、最初の段の頭に何回目に押したか (`round`) と名前の替えを、
  * 最後の段の終わりに成り立つ最初の答え (`answer`) を置く。読み替えた箱が無くなった行は出来事にしない
  */
-export function pressSteps(spec: StageSpec, picks: Picks, n: number): Step[] {
+export function pressSteps(
+  spec: StageSpec,
+  picks: Picks,
+  n: number,
+  lang: NotationLang = "ja",
+): Step[] {
+  if (spec.inspect !== undefined) return inspectSteps(spec, spec.inspect, picks, n, lang);
   const fill = (text: string): string => fillText(spec, picks, text);
-  const boxes = (refs: string[]): string[] => unique(refs.flatMap((ref) => boxesOf(spec, picks, ref)));
+  const boxes = (refs: string[]): string[] =>
+    unique(refs.flatMap((ref) => boxesOf(spec, picks, ref)));
   const scenes = spec.script.length > 0 ? spec.script : [{ title: spec.press.text, lines: [] }];
   const steps = scenes.map((scene, i): { title: string; body: string; events: StageEvent[] } => {
     const events: StageEvent[] = i === 0 ? [{ type: "round", n }, ...renames(spec, picks)] : [];
@@ -236,45 +409,64 @@ export function pressSteps(spec: StageSpec, picks: Picks, n: number): Step[] {
       if (line.type === "pass") {
         const from = boxes([line.from])[0];
         const to = boxes(line.to).filter((id) => id !== from);
-        if (from !== undefined && to.length > 0) events.push({ type: "pass", from, to, label: fill(line.label) });
+        if (from !== undefined && to.length > 0)
+          events.push({ type: "pass", from, to, label: fill(line.label) });
         continue;
       }
       const at = boxes(line.at);
       if (at.length === 0) continue;
       if (line.type === "ledger") events.push({ type: "ledger", at, text: fill(line.text) });
-      else events.push({ type: "status", at, text: fill(line.text), ...(line.color !== undefined ? { color: line.color } : {}) });
+      else
+        events.push({
+          type: "status",
+          at,
+          text: fill(line.text),
+          ...(line.color !== undefined ? { color: line.color } : {}),
+        });
     }
     return { title: fill(scene.title), body: fill(scene.body ?? scene.title), events };
   });
-  const answer = spec.answers.find((a) => holds(a.when, picks));
+  const answer = answerEvent(spec, picks);
   const last = steps[steps.length - 1];
-  if (answer && last)
-    last.events.push({
-      type: "answer",
-      text: fill(answer.text),
-      ...(answer.say !== undefined ? { say: fill(answer.say) } : {}),
-      ...(answer.tone !== undefined ? { tone: answer.tone } : {}),
-    });
-  return steps.map((s) => ({ title: s.title, body: s.body, events: s.events as DiagramEvent[] }));
+  if (answer && last) last.events.push(answer);
+  return steps.map((s) => ({ title: s.title, body: s.body, events: s.events }));
 }
 
 /** 段の出来事のうち舞台の出来事 */
-export const stageEvents = (step: Step): StageEvent[] => step.events.filter((e) => STAGE_EVENTS.has(e.type)) as unknown as StageEvent[];
+export const stageEvents = (step: Step): StageEvent[] =>
+  step.events.filter((e) => STAGE_EVENTS.has(e.type)) as unknown as StageEvent[];
 
 /**
  * 舞台の様子を出来事ごとに辿る。押した回の初め (`round`) で箱の名前と状態の字と色と答えを戻し、台帳の行は残す。
  * 様子を写す時 (`board`) は、箱ごとに新しい `cap(id)` 行を出して残りを `more` に数える。`cap` が `undefined` を返す箱は全ての行を出す
  */
 export class BoardRun {
-  private readonly boxes: Map<string, { name: string; status?: string; color?: StageColor; rows: BoardRow[] }>;
+  private readonly boxes: Map<
+    string,
+    { name: string; status?: string; color?: StageColor; rows: BoardRow[] }
+  >;
   private readonly names: Map<string, string>;
   private n = 0;
   private answer: Board["answer"];
   private waiting = true;
+  private inspect: InspectBoard | undefined;
+  private readonly spec: StageSpec;
+  private readonly lang: NotationLang;
 
-  constructor(spec: StageSpec) {
+  constructor(spec: StageSpec, lang: NotationLang = "ja") {
+    this.spec = spec;
+    this.lang = lang;
     this.names = new Map(stageBoxes(spec).map((b) => [b.id, b.name ?? b.id]));
     this.boxes = new Map(stageBoxes(spec).map((b) => [b.id, { name: b.name ?? b.id, rows: [] }]));
+    this.inspect = this.freshInspect();
+  }
+
+  /** 押す前の検査の場面の様子。検査の場面を持たない舞台は持たない */
+  private freshInspect(): InspectBoard | undefined {
+    const inspect = this.spec.inspect;
+    return inspect === undefined
+      ? undefined
+      : { arrived: false, opened: false, tests: inspect.tests.map(() => undefined) };
   }
 
   apply(event: StageEvent): void {
@@ -286,6 +478,21 @@ export class BoardRun {
         box.name = this.names.get(id) ?? id;
         delete box.status;
         delete box.color;
+      }
+      this.inspect = this.freshInspect();
+    } else if (event.type === "deliver") {
+      if (this.inspect) this.inspect.arrived = true;
+    } else if (event.type === "unseal") {
+      if (this.inspect) this.inspect.opened = true;
+    } else if (event.type === "probe") {
+      if (this.inspect) this.inspect.tests[event.n] = event.ok ? "ok" : "ng";
+    } else if (event.type === "verdict") {
+      if (this.inspect) this.inspect.verdict = { ok: event.ok, word: event.word };
+      const to = this.spec.inspect?.to;
+      const box = to === undefined ? undefined : this.boxes.get(to);
+      if (box) {
+        box.status = TRY_TEXT[this.lang].inspectGot(event.word);
+        box.color = event.ok ? "green" : "amber";
       }
     } else if (event.type === "rename") {
       const box = this.boxes.get(event.id);
@@ -301,7 +508,11 @@ export class BoardRun {
         else delete box.color;
       }
     } else if (event.type === "answer") {
-      this.answer = { text: event.text, ...(event.say !== undefined ? { say: event.say } : {}), ...(event.tone !== undefined ? { tone: event.tone } : {}) };
+      this.answer = {
+        text: event.text,
+        ...(event.say !== undefined ? { say: event.say } : {}),
+        ...(event.tone !== undefined ? { tone: event.tone } : {}),
+      };
     }
   }
 
@@ -318,13 +529,30 @@ export class BoardRun {
         more: box.rows.length - rows.length,
       };
     }
-    return { boxes: shown, ...(this.answer ? { answer: { ...this.answer } } : {}), waiting: this.waiting };
+    const inspect =
+      this.inspect === undefined
+        ? undefined
+        : {
+            ...this.inspect,
+            tests: [...this.inspect.tests],
+            ...(this.inspect.verdict ? { verdict: { ...this.inspect.verdict } } : {}),
+          };
+    return {
+      boxes: shown,
+      ...(inspect ? { inspect } : {}),
+      ...(this.answer ? { answer: { ...this.answer } } : {}),
+      waiting: this.waiting,
+    };
   }
 }
 
 /** 段ごとの、その段の出来事を全て当てた後の舞台の様子。台帳の行は `rows` を書いた箱だけ新しい `rows` 行を出し、残りを `more` に数える */
-export function stageBoards(spec: StageSpec, steps: readonly Step[]): Board[] {
-  const run = new BoardRun(spec);
+export function stageBoards(
+  spec: StageSpec,
+  steps: readonly Step[],
+  lang: NotationLang = "ja",
+): Board[] {
+  const run = new BoardRun(spec, lang);
   const most = new Map(stageBoxes(spec).map((b) => [b.id, b.rows]));
   return steps.map((step) => {
     for (const event of stageEvents(step)) run.apply(event);
@@ -335,6 +563,7 @@ export function stageBoards(spec: StageSpec, steps: readonly Step[]): Board[] {
 /** 押した後の原本の段から、次に押す回の番号 */
 export function nextRound(steps: readonly Step[]): number {
   let n = 0;
-  for (const step of steps) for (const event of stageEvents(step)) if (event.type === "round") n = Math.max(n, event.n);
+  for (const step of steps)
+    for (const event of stageEvents(step)) if (event.type === "round") n = Math.max(n, event.n);
   return n + 1;
 }

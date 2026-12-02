@@ -26,6 +26,7 @@ import { askFields, fromsOf, intoOf, takesOf, type TryRecord, type TryState, Try
 import { TRY_TEXT } from "../../try-text";
 import { DEFAULT_LANG, type NotationLang } from "../../words";
 import { textWidth } from "../../layout/measure";
+import { layoutInspect } from "../../inspect-layout";
 import { layoutStage, type StageLayout } from "../../stage-layout";
 import { type Layout, labelStyle, labelText, type Point, type Rect } from "../../layout/scene";
 import { wrap } from "../../layout/wrap";
@@ -359,7 +360,7 @@ export function layoutTry(
   options: TryOptions = {},
 ): TryLayout {
   if (diagram.try?.stage !== undefined) {
-    const placed = layoutStage(diagram, lang, options.width);
+    const placed = diagram.try.stage.inspect !== undefined ? layoutInspect(diagram, lang) : layoutStage(diagram, lang, options.width);
     return {
       kind: "try",
       arrangement: placed.width < TRY_LOOK.width ? "stack" : "row",
