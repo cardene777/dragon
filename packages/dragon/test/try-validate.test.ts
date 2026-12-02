@@ -5,19 +5,18 @@
  * 軽い入口は原本を渡す前に `loadFor` を待ち、その原本が使う試す図の部品とブロックの読み方と検査だけを読む。
  */
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import * as whole from "@cardenelabs/dragon";
 import type { Diagram } from "../src/schema";
+import * as whole from "./all-kinds";
+import { exampleFiles, exampleText } from "./diagram-data";
 
 type Lang = "ja" | "en";
 type FieldError = { pointer: string; message: string };
 type Checked = { ok: true } | { ok: false; errors: FieldError[] };
 type Source = Diagram;
 
-const EXAMPLES = join(process.cwd(), "packages/dragon/examples");
-const TRY_FILES = readdirSync(EXAMPLES).filter((file) => file.endsWith(".dragon") && /^try\b/mu.test(readFileSync(join(EXAMPLES, file), "utf8"))).sort();
+const TRY_FILES = exampleFiles().filter((file) => file.endsWith(".dragon") && /^try\b/mu.test(exampleText(file))).sort();
 const SCENE_FILES = ["reply-ways.dragon", "reply-ways.en.dragon"] as const;
 
 const languageOf = (file: string): Lang => (file.endsWith(".en.dragon") ? "en" : "ja");
@@ -25,7 +24,7 @@ const languageOf = (file: string): Lang => (file.endsWith(".en.dragon") ? "en" :
 /** 見本の記法を読み、記法から読んだ印を JSON の往復で外してから `readDiagram` で原本として読む */
 function readExample(file: string): Source {
   const lang = languageOf(file);
-  const text = readFileSync(join(EXAMPLES, file), "utf8");
+  const text = exampleText(file);
   const parsed = whole.parseNotation(text, { lang });
   expect(parsed.ok, `${file} の記法を読めない: ${parsed.ok ? "" : JSON.stringify(parsed.errors)}`).toBe(true);
   const raw = JSON.parse(JSON.stringify(parsed.ok ? parsed.diagram : {})) as Source;
