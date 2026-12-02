@@ -18,6 +18,7 @@ import { api, type Json, type LineError, pointers } from "./diagram-support";
 import { BOARD_CARDS, type BoardLayout, type BoardRendered, boardLineup, centersDuring, codeLines, DOING, DONE, inside, KANA, LANGS, laneOf, overlaps, partsOf, REVIEW, render, seatsAt, shapeOf, shownAt, type Source, stillOf, TODO } from "./lineup-board-support";
 import { motionFrom } from "./motion-support";
 import { draw, type Rendered } from "./render-support";
+import { SMALLEST_TEXT_SIZE } from "../src/look/values";
 import "../src/kinds/basics";
 import "../src/kind-use/lineup";
 
@@ -300,10 +301,10 @@ describe("狭い枠の流れの線 (#3624)", () => {
         expect((back.points.at(-1)?.[1] ?? 0) < (back.points[0]?.[1] ?? 0), `幅 ${width} の戻りの線が上へ戻らない`).toBe(true);
         for (const seat of layout.chips) expect(overlaps(back.label, seat), `幅 ${width} の差し戻しの札が ${seat.id} に重なる`).toBe(false);
       }
-      // 全体を出す見せ方で、枠に収めた字が 10.5px 以上ある
+      // 一番小さい字が 10.5px に届く時だけ全体を出す
       const view = draw("chooseView")(rendered as unknown as Rendered, width);
-      expect(view.mode, `幅 ${width} の見せ方`).toBe("fixed");
-      expect(view.textPx, `幅 ${width} の枠に収めた字の大きさ`).toBeGreaterThanOrEqual(10.5);
+      const smallest = Math.min(1, width / layout.width) * SMALLEST_TEXT_SIZE;
+      expect(view.mode, `幅 ${width} の見せ方`).toBe(smallest >= 10.5 ? "fixed" : "follow");
       for (const lane of layout.lanes) expect(inside(lane.title, { x: 0, y: 0, w: layout.width, h: layout.height }), `幅 ${width} の ${lane.id} の名前が図の外に在る`).toBe(true);
     }
   });

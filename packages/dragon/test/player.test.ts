@@ -11,7 +11,8 @@ import { pageHtml } from "../src/export/html";
 import { planPage } from "../src/export/page";
 import { mountFramedDiagram } from "../src/frame";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PIPE_TYPE } from "../src/look/pipe";
+import { PIPE_SMALLEST_TEXT_SIZE } from "../src/look/pipe";
+import { READABLE_PX, ZOOM } from "../src/look/values";
 import { atLoad } from "./at-load";
 import { api, exampleJson, type Json } from "./diagram-support";
 import { motionFrom, tagOpacity } from "./motion-support";
@@ -1214,13 +1215,11 @@ describe("段を送る時に図を置き直さない (#3445)", () => {
   });
 });
 
-describe("狭い枠で配管の図を箱の名前が読める大きさから始める (#3483)", () => {
-  /** 箱の名前を画面で読める字の大きさの下限 (`look/values.ts` の `READABLE_PX`) */
-  const READABLE_PX = 10.5;
+describe("狭い枠で配管の図を一番小さい字が読める大きさから始める (#3483)", () => {
   /** 狭い枠の並べ方 (残高と札の字を大きくした図) にならない広い枠の幅 */
   const WIDE = 1200;
   const SOURCE = READABLE_SOURCE;
-  /** 置く側が渡す、箱の名前が読める大きさで始める設定 */
+  /** 置く側が渡す、一番小さい字が読める大きさで始める設定 */
   const READABLE = { lang: "ja", zoom: "readable" } as PlayerOptions;
 
   /** 幅 `width` で並べた見本の配管の図。準備の段が同じ原本と設定 ({ lang: "ja", width }) で描いた物 */
@@ -1243,17 +1242,17 @@ describe("狭い枠で配管の図を箱の名前が読める大きさから始�
     const shown = (): number => Number.parseFloat(frame().querySelector<SVGElement>("svg")?.style.width || "0");
     /** 並べた図の幅。描いた図の `viewBox` の幅 */
     const drawn = (): number => Number(frame().querySelector("svg")?.getAttribute("viewBox")?.split(" ")[2] ?? Number.NaN);
-    /** 画面で見える箱の名前の字の大きさ (px)。図の中の字の大きさに、置いた図の幅と並べた図の幅の比を掛ける */
-    const namePx = (): number => (PIPE_TYPE.party.size * shown()) / drawn();
+    /** 画面で見える一番小さい字の大きさ (px)。図の中の字の大きさに、置いた図の幅と並べた図の幅の比を掛ける */
+    const smallestPx = (): number => (PIPE_SMALLEST_TEXT_SIZE * shown()) / drawn();
     const level = (): string => host.querySelector('[data-dragon="zoom-level"]')?.textContent ?? "";
-    return { host, player, frame, shown, drawn, namePx, level };
+    return { host, player, frame, shown, drawn, smallestPx, level };
   }
 
-  it("player-pipe-readable-zoom-names", () => {
-    const { frame, drawn, namePx } = place(() => PHONE, READABLE);
-    expect(namePx(), `幅 ${PHONE} の枠に置いた ${SOURCE} の箱の名前の字`).toBeGreaterThanOrEqual(READABLE_PX);
-    // 倍率は箱の名前の字から求め、読める大きさを拡大の釦 1 回分より大きく超えない
-    expect(namePx(), `幅 ${PHONE} の枠に置いた ${SOURCE} の箱の名前の字が大きすぎる`).toBeLessThan(READABLE_PX * 1.25);
+  it("player-pipe-readable-zoom-smallest-text", () => {
+    const { frame, drawn, smallestPx } = place(() => PHONE, READABLE);
+    expect(smallestPx(), `幅 ${PHONE} の枠に置いた ${SOURCE} の一番小さい字`).toBeGreaterThanOrEqual(READABLE_PX);
+    // 倍率は一番小さい字から求め、読める大きさを拡大の釦 1 回分より大きく超えない
+    expect(smallestPx(), `幅 ${PHONE} の枠に置いた ${SOURCE} の一番小さい字が大きすぎる`).toBeLessThan(READABLE_PX * 1.25);
     expect(frame().dataset.dragon, "寄せた図を横に送る枠にしていない").toBe("pan");
     // 寄せて読む図は広い枠と同じ並べ方で描く。狭い枠で大きくした残高と札の字を、さらに寄せて枠からはみ出させない
     expect(drawn(), "狭い枠の並べ方 (残高と札の字を大きくした図) を寄せている").toBeCloseTo(laid(WIDE).width, -1);
@@ -1296,16 +1295,17 @@ describe("狭い枠で配管の図を箱の名前が読める大きさから始�
     expect(apart, `${SOURCE} に関わる関係者が枠に収まらない段が無い (左の端へ送る形を確かめていない)`).toBeGreaterThan(0);
   });
 
-  it("player-pipe-readable-zoom-steps-back-to-whole", () => {
+  it("player-pipe-readable-zoom-steps-back-to-base", () => {
     const { host, frame, shown, level } = place(() => PHONE, READABLE);
-    expect(level(), "拡大の度合いの札が寄せた倍率を示さない").toBe(`${Math.round((shown() / PHONE) * 100)}%`);
+    expect(level(), "拡大の度合いの札が寄せた倍率を示さない").toBe(`${ZOOM.max * 100}%`);
     expect(Number.parseInt(level(), 10), "寄せた倍率が 100% を超えない").toBeGreaterThan(100);
+    const base = shown() / ZOOM.max;
     const zoomOut = host.querySelector<HTMLButtonElement>('button[data-dragon="zoom-out"]');
     expect(zoomOut, "縮小の釦が無い").not.toBeNull();
     for (let i = 0; i < 20 && zoomOut && !zoomOut.disabled; i++) zoomOut.click();
     expect(level(), "縮小の釦を押していった後の度合い").toBe("100%");
-    expect(shown(), "100% の図が枠の幅に収まらない").toBeCloseTo(PHONE, 0);
-    expect(frame().dataset.dragon, "100% の図を横に送る枠のまま").toBe("zoom-frame");
+    expect(shown(), "100% の図が始めの幅に戻らない").toBeCloseTo(base, 0);
+    expect(frame().dataset.dragon, "100% の図を横に送る枠でない").toBe("pan");
   });
 
   it("player-pipe-readable-zoom-follows-resize", () => {
@@ -1322,17 +1322,17 @@ describe("狭い枠で配管の図を箱の名前が読める大きさから始�
     };
     try {
       let width = PHONE;
-      const { shown, namePx, level } = place(() => width, READABLE);
-      expect(namePx(), `幅 ${PHONE} の枠で置いた箱の名前の字`).toBeGreaterThanOrEqual(READABLE_PX);
+      const { shown, smallestPx, level } = place(() => width, READABLE);
+      expect(smallestPx(), `幅 ${PHONE} の枠で置いた一番小さい字`).toBeGreaterThanOrEqual(READABLE_PX);
       // 携帯を横にして枠が 600px 以上に広がると、拡大を外して原寸で描く
       width = 800;
       for (const watch of watchers) watch();
       expect(level(), "幅 800 の枠に広げた後の度合い").toBe("100%");
       expect(shown(), "幅 800 の枠に広げた後の図の幅").toBeCloseTo(laid(800).width, 0);
-      // 600px 未満へ戻すと、箱の名前が読める倍率で置き直す
+      // 600px 未満へ戻すと、一番小さい字が読める倍率で置き直す
       width = PHONE;
       for (const watch of watchers) watch();
-      expect(namePx(), `幅 ${PHONE} の枠へ戻した後の箱の名前の字`).toBeGreaterThanOrEqual(READABLE_PX);
+      expect(smallestPx(), `幅 ${PHONE} の枠へ戻した後の一番小さい字`).toBeGreaterThanOrEqual(READABLE_PX);
     } finally {
       win.ResizeObserver = saved;
     }

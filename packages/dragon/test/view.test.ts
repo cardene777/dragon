@@ -1,12 +1,13 @@
 /**
  * 見せ方を字の大きさで選ぶ (#2985)。
  *
- * 置き場所を決めた後に全体を枠の幅へ収めて、字が 10.5px 以上なら全体を止めて中だけ動かす (`fixed`)。
+ * 置き場所を決めた後に全体を枠の幅へ収めて、一番小さい字が 10.5px 以上なら全体を止めて中だけ動かす (`fixed`)。
  * 下回るなら寄って動かし、全体図で今どこかを示す (`follow`)。書き手が原本の `view` で決めた時はそれに従う。
  */
 import { describe, expect, it } from "vitest";
 import { api, exampleJson, type Json, patched } from "./diagram-support";
 import { draw, type Rendered } from "./render-support";
+import { SMALLEST_TEXT_SIZE } from "../src/look/values";
 import "../src/kind-use/architecture";
 import "../src/kind-use/sequence";
 
@@ -14,13 +15,13 @@ const READABLE = 10.5;
 
 /** 全体を収めた時の字が 10.5px 以上になる、一番狭い枠の幅 (整数)。 */
 function narrowestReadable(rendered: Rendered): number {
-  const choose = draw("chooseView");
+  const shown = (width: number): number => Math.min(1, width / rendered.layout.width) * SMALLEST_TEXT_SIZE;
   let low = 1;
   let high = 20_000;
-  expect(choose(rendered, high).textPx, "広い枠でも字が読める大きさにならない").toBeGreaterThanOrEqual(READABLE);
+  expect(shown(high), "広い枠でも一番小さい字が読める大きさにならない").toBeGreaterThanOrEqual(READABLE);
   while (low < high) {
     const mid = Math.floor((low + high) / 2);
-    if (choose(rendered, mid).textPx >= READABLE) high = mid;
+    if (shown(mid) >= READABLE) high = mid;
     else low = mid + 1;
   }
   return low;
@@ -35,7 +36,10 @@ describe("字の大きさで選ぶ", () => {
       const rendered = renderOf(exampleJson(file));
       const width = narrowestReadable(rendered);
       const at = choose(rendered, width);
-      expect(at.textPx, `${file} の ${width} の枠の字`).toBeGreaterThanOrEqual(READABLE);
+      expect(
+        (width / rendered.layout.width) * SMALLEST_TEXT_SIZE,
+        `${file} の ${width} の枠の一番小さい字`,
+      ).toBeGreaterThanOrEqual(READABLE);
       expect(at.mode, `${file} の ${width} の枠`).toBe("fixed");
       expect(choose(rendered, width * 3).mode, `${file} の広い枠`).toBe("fixed");
     }
@@ -47,7 +51,10 @@ describe("字の大きさで選ぶ", () => {
       const rendered = renderOf(exampleJson(file));
       const width = narrowestReadable(rendered);
       const at = choose(rendered, width - 1);
-      expect(at.textPx, `${file} の ${width - 1} の枠の字`).toBeLessThan(READABLE);
+      expect(
+        ((width - 1) / rendered.layout.width) * SMALLEST_TEXT_SIZE,
+        `${file} の ${width - 1} の枠の一番小さい字`,
+      ).toBeLessThan(READABLE);
       expect(at.mode, `${file} の ${width - 1} の枠`).toBe("follow");
       expect(choose(rendered, 200).mode, `${file} の狭い枠`).toBe("follow");
     }

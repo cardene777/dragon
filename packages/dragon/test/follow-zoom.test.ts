@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 寄って追う窓を、段で動く物が今の大きさの窓に収まらない段で、箱の名前の字が読める大きさになるまで引く (#3871)。
+ * 寄って追う窓を、段で動く物が今の大きさの窓に収まらない段で、一番小さい字が読める大きさになるまで引く (#3871)。
  *
  * 引くのは字が読める大きさ (`READABLE_PX`、10.5px) になる所までで、それでも収まらない段は線の先の箱と線の札から窓に入れる。
  * 窓の端で切れる線の元の箱と足した枝には、名前を書いた札を窓の枠の内に出す。
@@ -23,7 +23,7 @@ import { ARCHITECTURE, ISSUE_CASES, MIND, SEQUENCE, STATE, STATE_BACK } from "./
 import type prepare from "./follow-zoom.prepare";
 import { prepared } from "./prepared";
 import type { Rect } from "./render-support";
-import { READABLE_PX, TYPE } from "../src/look/values";
+import { READABLE_PX, SMALLEST_TEXT_SIZE } from "../src/look/values";
 import "../src/kind-use/architecture";
 import "../src/kind-use/mind";
 import "../src/kind-use/sequence";
@@ -32,8 +32,8 @@ import "../src/render/look-all";
 
 afterEach(releasePlaced);
 
-/** 箱の名前の字を読める大きさまで縮める倍率。窓はこれより小さく引かない */
-const FLOOR = READABLE_PX / TYPE.boxName.size;
+/** 一番小さい字を読める大きさまで縮める倍率。窓はこれより小さく引かない */
+const FLOOR = READABLE_PX / SMALLEST_TEXT_SIZE;
 
 type Point = [number, number];
 
@@ -142,20 +142,20 @@ describe("寄って追う窓を読める大きさまで引く (#3871)", () => {
       ).toBeLessThanOrEqual(0.5);
   });
 
-  it("follow-zoom-wide-steps-zoom-out", () => {
+  it("follow-zoom-wide-steps-stop-at-readable", () => {
     /** 課題の図ごとの、動く物が今の大きさの窓に収まらない段 */
     const wide: Record<string, number> = { state: 3, architecture: 2, mind: 1 };
-    const flat: string[] = [];
+    const small: string[] = [];
     for (const width of [360, 390]) {
       for (const [name, text] of ISSUE_CASES) {
         const step = wide[name] as number;
         const p = place(`課題の${name}の図`, diagramOf(text), width);
         const k = p.scaleAt(step);
-        if (k >= 0.999) flat.push(`${name} (幅 ${width}) の段 ${step + 1} の倍率 ${round(k)}`);
+        if (k < FLOOR - 0.001) small.push(`${name} (幅 ${width}) の段 ${step + 1} の倍率 ${round(k)}`);
         releasePlaced();
       }
     }
-    expect(flat, "動く物が窓に収まらないのに窓を引かない段").toEqual([]);
+    expect(small, "動く物が窓に収まらない段で、一番小さい字が読めない倍率まで窓を引いた段").toEqual([]);
   });
 
   it("follow-zoom-never-below-readable", () => {
@@ -165,14 +165,14 @@ describe("寄って追う窓を読める大きさまで引く (#3871)", () => {
       for (const [name, text] of ISSUE_CASES) {
         const p = place(`課題の${name}の図`, diagramOf(text), width);
         for (let s = 0; s < p.steps; s++) {
-          const px = p.scaleAt(s) * TYPE.boxName.size;
+          const px = p.scaleAt(s) * SMALLEST_TEXT_SIZE;
           if (px < READABLE_PX - 0.01)
-            small.push(`${name} (幅 ${width}) の段 ${s + 1} の箱の名前の字 ${round(px)}px`);
+            small.push(`${name} (幅 ${width}) の段 ${s + 1} の一番小さい字 ${round(px)}px`);
         }
         releasePlaced();
       }
     }
-    expect(small, "課題の図で、箱の名前の字が読める大きさを下回る段").toEqual([]);
+    expect(small, "課題の図で、一番小さい字が読める大きさを下回る段").toEqual([]);
     // 全ての見本は、準備の段が描いた絵の窓の動きの倍率の最小で見る
     const { zoomed, files } = prepared<ReturnType<typeof prepare>>(import.meta.url);
     expect(files, "見本の置き場に記法の見本が無い").toBeGreaterThan(0);
@@ -187,17 +187,17 @@ describe("寄って追う窓を読める大きさまで引く (#3871)", () => {
       "寄って追う形になる見本が無い",
     ).toBeGreaterThan(0);
     const low = zoomed
-      .filter((z) => z.least * TYPE.boxName.size < READABLE_PX - 0.01)
+      .filter((z) => z.least * SMALLEST_TEXT_SIZE < READABLE_PX - 0.01)
       .map(
-        (z) => `${z.name} (幅 ${z.width}) の箱の名前の字 ${round(z.least * TYPE.boxName.size)}px`,
+        (z) => `${z.name} (幅 ${z.width}) の一番小さい字 ${round(z.least * SMALLEST_TEXT_SIZE)}px`,
       );
-    expect(low, "寄って追う窓の箱の名前の字が読める大きさを下回る見本").toEqual([]);
+    expect(low, "寄って追う窓の一番小さい字が読める大きさを下回る見本").toEqual([]);
   });
 
   it("follow-zoom-architecture-cut-source-gets-tag", () => {
     const p = place("課題の構成図", diagramOf(ARCHITECTURE), 360);
     const win = p.windowAt(2);
-    // 窓は箱の名前の字が読める大きさになる所までしか引かないので、窓が映す図の幅は 360 / FLOOR (約 446) を超えない。
+    // 窓は一番小さい字が読める大きさになる所までしか引かないので、窓が映す図の幅は 360 / FLOOR を超えない。
     // 線の元の「呼ぶ側」の左の端から線の先の「記録」の右の端まで (579) は一度に映らず、線の先から入れた窓の端で「呼ぶ側」が切れる
     expect(
       tagProblem(p, 2, "呼ぶ側"),
@@ -236,14 +236,14 @@ describe("寄って追う窓を読める大きさまで引く (#3871)", () => {
       .map((i) => tagProblem(p, step, i.name))
       .filter((x): x is string => x !== undefined);
     expect(problems, "幅360の木の図の段2で、切れた足した枝の名前の札").toEqual([]);
-    // 足した枝の左の端から右の端まで (622) は、読める大きさまで引いた窓 (約 446) に一度に映らない
+    // 足した枝の左の端から右の端まで (622) は、読める大きさまで引いた窓に一度に映らない
     expect(
       cut.length,
       "幅360の木の図の段2で、読める大きさより小さく引いて全ての枝を映している",
     ).toBeGreaterThan(0);
   });
 
-  it("follow-zoom-overview-frame-grows", () => {
+  it("follow-zoom-overview-frame-matches-readable-scale", () => {
     const p = place("課題の構成図", diagramOf(ARCHITECTURE), 360);
     const vp = p.figure.querySelector(".dg-mm-vp");
     expect(vp, "幅360の構成図に全体図の今見ている所の枠が無い").not.toBeNull();
@@ -251,7 +251,7 @@ describe("寄って追う窓を読める大きさまで引く (#3871)", () => {
       Number(vp?.getAttribute("width")) *
       (p.value(vp as Element, "transform", p.stillAt(s))?.[2] ?? 1);
     const k = p.scaleAt(2);
-    expect(k, "幅360の構成図の段3で窓を引かない").toBeLessThan(0.999);
+    expect(k, "幅360の構成図の段3で一番小さい字が読めない倍率まで窓を引いた").toBeGreaterThanOrEqual(FLOOR);
     expect(p.scaleAt(0), "幅360の構成図の段1で窓を引いた").toBeCloseTo(1, 6);
     expect(
       frameW(2) / frameW(0),
