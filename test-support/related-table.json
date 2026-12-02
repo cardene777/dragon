@@ -18,7 +18,7 @@
   ],
   "runtime": [
     {
-      "pattern": "[\"'/]dist[\"'/]",
+      "pattern": "(?<!https?://[^\"'\\s]*)[\"'/]dist[\"'/]",
       "why": "dist の file を読むか、build した命令 (dist/cli.js) を起こす検査は、tsup.config.ts と tsup.frame.config.ts の全ての entry の src を確かめる",
       "to": [
         "packages/dragon/src/index.ts",
