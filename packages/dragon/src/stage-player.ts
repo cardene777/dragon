@@ -6,8 +6,6 @@
  * 押すと、選んだ値で成り立つ行だけを段にして (`pressSteps`) 再生の部品へ渡し、足した最初の段から流す。
  * `keep` の無い図は押すたびに最初の段の後ろを差し替え、値を選び直すと最初の段だけに戻す。
  * `keep` の図は押すたびに段を積み、やり直す釦で最初の段だけに戻して選ぶ欄を初めの値に戻す。
- * 検査の場面 (#3597) の図は、押す釦の後ろに見た目の切替 (`button[data-dragon="look"]`) を並べる。切り替えると、選んだ値を保ったまま最初の段だけに戻し、
- * 選んだ見た目を最初の段の `look` の出来事に持つ。
  * 選んだ値は再生の部品の今の原本と、この部品の中だけに持ち、どこにも保存しない。
  * 見た目は試す図の操作の見た目 (`try-player.ts` の `ensureTryCss`) を使い、押す釦だけを図の色で塗る。
  */
@@ -15,7 +13,7 @@ import { textWidth } from "./layout/measure";
 import { TRY_LOOK } from "./look/try";
 import { LOOK, TYPE } from "./look/values";
 import type { DiagramModel, Step } from "./schema";
-import { DEFAULT_LOOK, keepApart, labelOf, nextRound, type Picks, pressSteps, STAGE_LOOKS, type StageLook, type StageSpec, startPicks, waitingStep } from "./stage";
+import { keepApart, labelOf, nextRound, type Picks, pressSteps, type StageSpec, startPicks, waitingStep } from "./stage";
 import { ensureTryCss, type TryControls } from "./try-player";
 import type { Styles } from "./adopt-css";
 import { TRY_TEXT } from "./try-text";
@@ -25,12 +23,7 @@ const px = (v: number): string => `${v}px`;
 
 const stageCss = (): string => {
   const tint = `var(--c-${TRY_LOOK.color.part})`;
-  return [
-    `.dg-ask[data-stage] .dg-act[data-dragon="press"]{border-color:${tint};background:${tint};color:var(--on-c)}`,
-    `.dg-ask[data-stage] .dg-looks{display:flex;gap:4px;flex-wrap:nowrap;grid-column:1/-1}`,
-    `.dg-ask[data-stage] .dg-looks .dg-act{flex:1 1 auto;width:auto}`,
-    `.dg-ask[data-stage] .dg-act[data-dragon="look"][aria-pressed="true"]{border-color:${tint};color:${tint}}`,
-  ].join("");
+  return `.dg-ask[data-stage] .dg-act[data-dragon="press"]{border-color:${tint};background:${tint};color:var(--on-c)}`;
 };
 
 /** 押す釦を図の色で塗る。操作を置く時に 1 度だけ入れる。口`styles`を渡された時は口で図を置いた所の根へ入れる (#3695) */
@@ -60,8 +53,6 @@ export function mountStageControls(
   if (spec === undefined) throw new Error("mountStageControls は舞台を持つ試す図にだけ置く");
   const words = TRY_TEXT[lang];
   let picks: Picks = startPicks(spec);
-  /** 読み手が選んだ見た目。選ぶまでは書き手が決めた見た目で描く */
-  let look: StageLook | undefined;
   let steps: Step[] = [waitingStep(spec, picks)];
 
   const tools = doc.createElement("div");
@@ -112,26 +103,6 @@ export function mountStageControls(
   };
   row.append(button("press", spec.press.text, "submit"));
   if (spec.press.keep) row.append(button("reset", words.tryReset, "button"));
-  const lookButtons = new Map<StageLook, HTMLButtonElement>();
-  if (spec.inspect !== undefined) {
-    const group = doc.createElement("div");
-    group.className = "dg-looks";
-    group.setAttribute("role", "group");
-    group.setAttribute("aria-label", words.lookGroup);
-    for (const name of STAGE_LOOKS) {
-      const b = button("look", words.lookNames[name], "button");
-      b.dataset.look = name;
-      group.append(b);
-      lookButtons.set(name, b);
-    }
-    row.append(group);
-  }
-  /** 見た目の切替に今の見た目を出す */
-  const syncLook = (): void => {
-    const now = look ?? spec.inspect?.look ?? DEFAULT_LOOK;
-    for (const [name, b] of lookButtons) b.setAttribute("aria-pressed", String(name === now));
-  };
-  syncLook();
   form.append(row);
   const reason = doc.createElement("p");
   reason.className = "dg-why";
@@ -159,27 +130,20 @@ export function mountStageControls(
     if (!select || field === undefined) return;
     picks = keepApart(spec, { ...picks, [field]: select.value }, field);
     sync();
-    if (!spec.press.keep) replace([waitingStep(spec, picks, look)]);
+    if (!spec.press.keep) replace([waitingStep(spec, picks)]);
   };
   const onSubmit = (event: Event): void => {
     event.preventDefault();
-    const base = spec.press.keep ? steps : [waitingStep(spec, picks, look)];
-    const added = pressSteps(spec, picks, nextRound(base), lang);
+    const base = spec.press.keep ? steps : [waitingStep(spec, picks)];
+    const added = pressSteps(spec, picks, nextRound(base));
     replace([...base, ...added], base.length);
   };
   const onClick = (event: Event): void => {
-    const chosen = (event.target as Element | null)?.closest?.<HTMLButtonElement>('button[data-dragon="look"]');
-    if (chosen) {
-      look = chosen.dataset.look as StageLook;
-      syncLook();
-      replace([waitingStep(spec, picks, look)]);
-      return;
-    }
     const target = (event.target as Element | null)?.closest?.('button[data-dragon="reset"]');
     if (!target) return;
     picks = startPicks(spec);
     sync();
-    replace([waitingStep(spec, picks, look)]);
+    replace([waitingStep(spec, picks)]);
   };
   form.addEventListener("change", onChange);
   form.addEventListener("submit", onSubmit);
@@ -216,6 +180,5 @@ export function stageTexts(spec: StageSpec, lang: NotationLang): string[] {
     else if (typeof value === "object" && value !== null) for (const v of Object.values(value)) walk(v);
   };
   walk(spec);
-  const looks = spec.inspect === undefined ? [] : [...Object.values(w.lookNames), w.lookGroup, w.inspectPassed, w.inspectFailed(), w.inspectNow(0, 0), w.inspectWaiting, w.inspectReplyHead, w.inspectGot(""), w.inspectArrive("", ""), w.inspectOpen("", "", ""), w.inspectRun("", "", 0), w.inspectReply("", ""), "OK NG ✓✗"];
-  return [...out, ...looks, w.tryReset, w.tryMoreRows(0), "0123456789、, "];
+  return [...out, w.tryReset, w.tryMoreRows(0), "0123456789、, "];
 }

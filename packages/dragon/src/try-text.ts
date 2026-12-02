@@ -36,25 +36,6 @@ export interface TryText {
   /** 舞台 (#3593) の「やり直す」の釦の字と、台帳で畳んだ古い行の数の字 */
   tryReset: string;
   tryMoreRows: (n: number) => string;
-  /** 検査の場面 (#3597) の見た目の切替の名前と、切替の束の名前 */
-  lookNames: Record<"circuit" | "paper" | "iso", string>;
-  lookGroup: string;
-  /** 検査の場面の段の題。物が届く、鍵で開ける、検査で確かめる、応答を返す */
-  inspectArrive: (item: string, from?: string) => string;
-  inspectOpen: (at: string, item: string, key: string) => string;
-  inspectRun: (at: string, item: string, count: number) => string;
-  inspectReply: (word: string, to?: string) => string;
-  /** 2 つの文を 1 つの段の本文につなぐ */
-  inspectBoth: (a: string, b: string) => string;
-  /** 応答を受けた箱の字と、検査の場面の読み出しの字 */
-  inspectGot: (word: string) => string;
-  inspectPassed: string;
-  inspectFailed: (why?: string) => string;
-  inspectNow: (n: number, count: number) => string;
-  inspectWaiting: string;
-  inspectReplyHead: string;
-  /** 書類と判の見た目で、落ちた検査の行に押す判の字 */
-  inspectStamp: string;
   tryEditForm: string;
   trySend: string;
   tryApply: string;
@@ -117,20 +98,6 @@ export const TRY_TEXT: Record<NotationLang, TryText> = {
     tryAsk: "送る値",
     tryReset: "やり直す",
     tryMoreRows: (n) => `ほか ${n} 行`,
-    lookNames: { circuit: "回路", paper: "書類", iso: "立体" },
-    lookGroup: "見た目",
-    inspectArrive: (item, from) => (from === undefined ? `${item} が届く` : `${from} から ${item} が届く`),
-    inspectOpen: (at, item, key) => `${at} が ${key} で ${item} を開ける`,
-    inspectRun: (at, item, count) => `${at} が ${item} を ${count} つの検査で確かめる`,
-    inspectReply: (word, to) => (to === undefined ? `${word} を返す` : `${to} へ ${word} を返す`),
-    inspectBoth: (a, b) => `${a}。${b}`,
-    inspectGot: (word) => `${word} を受けた`,
-    inspectPassed: "通る",
-    inspectFailed: (why) => (why === undefined ? "落ちる" : `落ちる。${why}`),
-    inspectNow: (n, count) => `検査 ${n} / ${count}`,
-    inspectWaiting: "届くのを待つ",
-    inspectReplyHead: "応答",
-    inspectStamp: "否",
     tryEditForm: "チップを書き換える",
     trySend: "送る",
     tryApply: "決める",
@@ -176,20 +143,6 @@ export const TRY_TEXT: Record<NotationLang, TryText> = {
     tryAsk: "Values to send",
     tryReset: "Reset",
     tryMoreRows: (n) => `${n} more`,
-    lookNames: { circuit: "Circuit", paper: "Paper", iso: "3D" },
-    lookGroup: "Look",
-    inspectArrive: (item, from) => (from === undefined ? `${item} arrives` : `${item} arrives from ${from}`),
-    inspectOpen: (at, item, key) => `${at} opens ${item} with ${key}`,
-    inspectRun: (at, item, count) => `${at} checks ${item} with ${count} checks`,
-    inspectReply: (word, to) => (to === undefined ? `Returns ${word}` : `Returns ${word} to ${to}`),
-    inspectBoth: (a, b) => `${a}. ${b}`,
-    inspectGot: (word) => `Got ${word}`,
-    inspectPassed: "Passes",
-    inspectFailed: (why) => (why === undefined ? "Fails" : `Fails. ${why}`),
-    inspectNow: (n, count) => `Check ${n} / ${count}`,
-    inspectWaiting: "Waiting for it to arrive",
-    inspectReplyHead: "Reply",
-    inspectStamp: "✗",
     tryEditForm: "Edit a chip",
     trySend: "Send",
     tryApply: "Apply",

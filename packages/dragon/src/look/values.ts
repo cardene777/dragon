@@ -952,11 +952,6 @@ export const MOTION = {
   pipe: { beat: 0.55, most: 3.3, level: 0.7, slug: 0.9, lever: 0.6, needle: 0.9, lamp: 0.4, wave: 2.8 },
   /** 量の図 (#3560)。段を送った時に、弧と棒が前の段の値から新しい値へ動く長さ `move` */
   chart: { move: 0.8 },
-  /**
-   * 舞台の検査の場面 (#3597)。物が届く長さ `deliver`、鍵で開ける長さ `unseal`、検査 1 つを走らせて印を出すまで `probe`、
-   * 応答が返す箱へ届くまで `verdict`。出来事は前の出来事が済んでから順に起こす
-   */
-  inspect: { deliver: 0.8, unseal: 0.6, probe: 0.85, verdict: 0.9 },
 } as const;
 
 /** 見せ方を決める字の大きさ。全体を枠に収めた時の一番小さい字がこれを下回ると寄って追う。 */
