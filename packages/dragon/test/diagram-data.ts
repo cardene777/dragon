@@ -4,7 +4,7 @@
  * 件の検査 (`diagram-support.ts` が書き出し直す) と、1 回の実行の準備の段 (`<名前>.prepare.ts`) が共に使う。
  * 準備の段は vitest の件の外で動くので、この file は vitest を読まない。
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -12,6 +12,10 @@ export type Json = null | boolean | number | string | Json[] | { [key: string]: 
 // 例の置き場は repo の根 (vitest を回す場所) から引く。
 // jsdom の環境で回す検査では `import.meta.url` が `file:` の URL にならず、そこから file を開けないため
 const examples = join(process.cwd(), "packages/dragon/examples");
+
+export function exampleFiles(): string[] {
+  return readdirSync(examples);
+}
 
 export function exampleText(file: string): string {
   return readFileSync(join(examples, file), "utf8");
