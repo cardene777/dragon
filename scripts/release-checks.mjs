@@ -182,6 +182,22 @@ export function judgeRollback({ previous, info }) {
 }
 
 /**
+ * 出した版が npm から引けて、最新の版がその版になるまで待つ (#4176)
+ *
+ * @param {{ version: string, look: () => { listed: boolean, latest: string } | Promise<{ listed: boolean, latest: string }>, pause: () => Promise<unknown>, tries: number }} input
+ * @returns {Promise<{ listed: boolean, latest: string }>} 最後に引いた答え
+ */
+export async function waitForServed({ version, look, pause, tries }) {
+  let served = { listed: false, latest: "" };
+  for (let tried = 0; tried < tries; tried += 1) {
+    served = await look();
+    if (served.listed && served.latest === version) return served;
+    if (tried + 1 < tries) await pause();
+  }
+  return served;
+}
+
+/**
  * 配った後の確かめ
  *
  * @param {{ version: string, latest: string, installedVersion: string, pagesStatus: number }} input
@@ -316,13 +332,19 @@ const MODES = {
 
   async after() {
     const version = packageVersion();
-    // 出した直後は npm の最新の答えが前の版のままのことがあるので、少し待って引き直す
-    let latest = "";
-    for (let tried = 0; tried < 6; tried += 1) {
-      latest = String(npmView([PACKAGE, "dist-tags.latest"]) ?? "");
-      if (latest === version) break;
-      await wait(10_000);
-    }
+    // npm が大きな包みを配り始めるまで十数分掛かることがあるので、出した版が引けて最新になるまで 30 秒おきに最長 20 分待つ
+    const served = await waitForServed({
+      version,
+      look: () => ({
+        listed: npmView([`${PACKAGE}@${version}`, "version"]) === version,
+        latest: String(npmView([PACKAGE, "dist-tags.latest"]) ?? ""),
+      }),
+      pause: () => wait(30_000),
+      tries: 40,
+    });
+    if (!served.listed)
+      throw new Unchecked(`npm がまだ ${PACKAGE}@${version} を配っていない (30 秒おきに 20 分待った)`);
+    const latest = served.latest;
     const work = mkdtempSync(join(tmpdir(), "dragon-release-after-"));
     let installedVersion = "";
     try {
