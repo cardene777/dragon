@@ -1,0 +1,1 @@
+var i=/^(route|queue|chain|log|ask|side|check|item)(\s|$)/u,o=/^(group|box|answer|wait|inspect)(\s|$)/u;function u(r){const s=r.split(/\r?\n/u).map(t=>t.trim()).filter(t=>t!==""&&!t.startsWith("//"));if(s[0]?.split(/\s/u)[0]!=="try")return!1;const e=s.slice(1);return!e.some(t=>i.test(t))&&e.some(t=>o.test(t))}export{u as isStageText};

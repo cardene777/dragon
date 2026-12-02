@@ -1,0 +1,2 @@
+var r=/^(route|queue|chain|log|ask|side|check|item)(\s|$)/u,i=/^(group|box|answer|wait|inspect)(\s|$)/u;function a(o){let s=o.split(/\r?\n/u).map(t=>t.trim()).filter(t=>t!==""&&!t.startsWith("//"));if(s[0]?.split(/\s/u)[0]!=="try")return!1;let e=s.slice(1);return!e.some(t=>r.test(t))&&e.some(t=>i.test(t))}export{a};
+//# sourceMappingURL=chunk-CEDZEROV.js.map
