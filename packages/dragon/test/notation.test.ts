@@ -483,13 +483,35 @@ describe("記法から JSON へ", () => {
       const stages = api("extractDiagrams")(part).flatMap((fence) => {
         const parsed = parse(fence.source);
         const diagram = (parsed.ok ? parsed.diagram : {}) as StageDiagram;
-        return diagram.blocks?.stage ? [diagram.blocks.stage] : [];
+        // 検査の場面 (#3597) の見本は docs-describe-try-inspect が数えるので、ここでは帯と段を持つ舞台だけを数える
+        return diagram.blocks?.stage && !("inspect" in diagram.blocks.stage) ? [diagram.blocks.stage] : [];
       });
       expect(stages, `${path} の試す図の小節に読める舞台の見本が無い`).toHaveLength(1);
       const [stage] = stages;
       expect(stage?.press?.keep, `${path} の舞台の見本の press が keep を持たない`).toBe(true);
       expect((stage?.answers ?? []).length, `${path} の舞台の見本に answer の行が無い`).toBeGreaterThan(0);
       expect((stage?.script ?? []).flatMap((s) => s.lines ?? []).some((line) => (line.when ?? []).length > 0), `${path} の舞台の見本に [when: ] を付けた行が無い`).toBe(true);
+    }
+  });
+
+  it("docs-describe-try-inspect", () => {
+    // 記法の手引き 2 つの試す図の小節が、検査の場面 (#3597) の行の書き方と見た目の選び方と、読める検査の場面の見本を持つ。種類ごとの書き方は README から手引きへ移した (#3881)
+    const headings = { ja: "試す図", en: "Try diagram" } as const;
+    type InspectDiagram = { blocks?: { stage?: { inspect?: { tests?: { fail?: unknown[] }[] } } } };
+    for (const { path, lang, kinds } of GUIDES) {
+      const section = sectionOf(readRepo(path), kinds);
+      const part = section.split(new RegExp(`^### ${headings[lang]}$`, "mu"))[1]?.split(/^#{2,3} /mu)[0] ?? "";
+      expect(part, `${path} の ${kinds} の節に ### ${headings[lang]} の小節が無い`).not.toBe("");
+      for (const word of ["inspect <", "test <", "circuit", "paper", "iso"]) expect(part, `${path} の試す図の小節に検査の場面の ${word} の書き方が無い`).toContain(word);
+      for (const attr of ["from", "to", "key", "ok", "ng", "look", "fail", "why"]) expect(part, `${path} の試す図の小節に検査の場面の ${attr} の書き方が無い`).toContain(`\`${attr}`);
+      const parse = api("parseNotation");
+      const inspects = api("extractDiagrams")(part).flatMap((fence) => {
+        const parsed = parse(fence.source);
+        const diagram = (parsed.ok ? parsed.diagram : {}) as InspectDiagram;
+        return diagram.blocks?.stage?.inspect ? [diagram.blocks.stage.inspect] : [];
+      });
+      expect(inspects, `${path} の試す図の小節に読める検査の場面の見本が無い`).toHaveLength(1);
+      expect((inspects[0]?.tests ?? []).some((t) => (t.fail ?? []).length > 0), `${path} の検査の場面の見本に fail を付けた test が無い`).toBe(true);
     }
   });
 

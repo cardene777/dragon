@@ -1,0 +1,31 @@
+// Press to see how Node B checks a View with five checks on Canton and how the failing check and reply change with the problem in the View
+try Which check finds what
+
+choose Problem: none as No problem, conformance as Re-running gives a different result, authorization as Required party authorization is missing, consistency as Input contract already spent, time as ledger time is outside the bounds, root as Does not match the root hash message [start: consistency]
+press Check
+wait Pick a problem in the View, then press Check
+
+box Sequencer [note: Carries it encrypted]
+box B as Node B [over: Participant Node, note: Hosts Bob and checks the View it receives on its own]
+box Mediator [note: Collects responses]
+
+inspect B: View [from: Sequencer, to: Mediator, key: B's private key, ok: Approve, ng: Reject]
+  test conformance: Re-runs the Daml logic and checks that the result matches what the View claims [fail: Problem = conformance, why: The re-run result differs from the View's claim]
+  test authorization: Checks that every action was authorized by the required parties [fail: Problem = authorization, why: Required party authorization is missing]
+  test consistency: Checks that the input contracts are still active in the local ACS [fail: Problem = consistency, why: An input contract is already spent]
+  test time bounds: Checks that ledger time is within the allowed bounds relative to sequencing time [fail: Problem = time, why: ledger time is outside the bounds]
+  test root hash: Checks that the received View matches the root hash message [fail: Problem = root, why: Does not match the root hash]
+end
+
+answer All five checks pass and the node returns Approve [when: Problem = none]
+  say When every check passes for every received View, the node creates an Approve mediator response.
+answer The conformance check fails and the node returns Reject [tone: warn, when: Problem = conformance]
+  say The View is invalid or the sender is dishonest.
+answer The authorization check fails and the node returns Reject [tone: warn, when: Problem = authorization]
+  say The authorizations from the signatories and controllers are incomplete.
+answer The consistency check fails and the node returns Reject [tone: warn, when: Problem = consistency]
+  say A spent contract cannot be used again, so this check prevents double spending within one Synchronizer.
+answer The time bounds check fails and the node returns Reject [tone: warn, when: Problem = time]
+  say The allowed bounds are set by the Synchronizer parameters.
+answer The root hash check fails and the node returns Reject [tone: warn, when: Problem = root]
+  say An honest node finds it here when the sender sends a different View to each node.

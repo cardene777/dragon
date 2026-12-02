@@ -54,6 +54,8 @@ import txBlockJa from "../../../packages/dragon/examples/tx-block.dragon?raw";
 import txBlockEn from "../../../packages/dragon/examples/tx-block.en.dragon?raw";
 import cantonNetworkJa from "../../../packages/dragon/examples/canton-network.dragon?raw";
 import cantonNetworkEn from "../../../packages/dragon/examples/canton-network.en.dragon?raw";
+import cantonChecksJa from "../../../packages/dragon/examples/canton-checks.dragon?raw";
+import cantonChecksEn from "../../../packages/dragon/examples/canton-checks.en.dragon?raw";
 import walletJa from "../../../packages/dragon/examples/wallet.dragon?raw";
 import walletEn from "../../../packages/dragon/examples/wallet.en.dragon?raw";
 import bridgeJa from "../../../packages/dragon/examples/bridge.dragon?raw";
@@ -226,6 +228,7 @@ export const LATER_EXAMPLES: Record<LaterExampleKey, Record<Lang, string>> = {
   auction: { ja: auctionJa, en: auctionEn },
   "tx-block": { ja: txBlockJa, en: txBlockEn },
   "canton-network": { ja: cantonNetworkJa, en: cantonNetworkEn },
+  "canton-checks": { ja: cantonChecksJa, en: cantonChecksEn },
   swap: { ja: swapJa, en: swapEn },
   "swap-revert": { ja: swapRevertJa, en: swapRevertEn },
   "swap-two-hops": { ja: swapTwoHopsJa, en: swapTwoHopsEn },

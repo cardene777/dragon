@@ -16,6 +16,7 @@ import type { DiagramModel } from "./schema";
 import { type Board, BoardRun, STAGE_EVENTS, type StageEvent, type StageSpec, stageBoxes, stageBoards } from "./stage";
 import { TRY_TEXT } from "./try-text";
 import type { NotationLang } from "./words";
+import type { InspectLayout } from "./inspect-layout";
 
 /** 舞台の字の形 */
 export const STAGE_TYPE = {
@@ -109,6 +110,8 @@ export interface StageLayout {
   wait: string;
   /** 畳んだ行の数ごとの字 */
   more: Record<string, string>;
+  /** 検査の場面 (#3597) の置き場所。検査の場面を持つ舞台だけが持つ */
+  inspect?: InspectLayout;
 }
 
 const S = TRY_LOOK.stage;
