@@ -14,7 +14,7 @@
  */
 import type { Step } from "./schema";
 import { TRY_TEXT } from "./try-text";
-import type { NotationLang } from "./words";
+import { DEFAULT_LANG, type NotationLang } from "./words";
 
 /** 舞台の行の条件 1 つ。`=` は選んだ値が `values` のどれかの時、`!=` はどれでもない時に成り立つ */
 export interface StageCond {
@@ -395,7 +395,7 @@ export function pressSteps(
   spec: StageSpec,
   picks: Picks,
   n: number,
-  lang: NotationLang = "ja",
+  lang: NotationLang = DEFAULT_LANG,
 ): Step[] {
   if (spec.inspect !== undefined) return inspectSteps(spec, spec.inspect, picks, n, lang);
   const fill = (text: string): string => fillText(spec, picks, text);
@@ -453,7 +453,7 @@ export class BoardRun {
   private readonly spec: StageSpec;
   private readonly lang: NotationLang;
 
-  constructor(spec: StageSpec, lang: NotationLang = "ja") {
+  constructor(spec: StageSpec, lang: NotationLang = DEFAULT_LANG) {
     this.spec = spec;
     this.lang = lang;
     this.names = new Map(stageBoxes(spec).map((b) => [b.id, b.name ?? b.id]));
@@ -550,7 +550,7 @@ export class BoardRun {
 export function stageBoards(
   spec: StageSpec,
   steps: readonly Step[],
-  lang: NotationLang = "ja",
+  lang: NotationLang = DEFAULT_LANG,
 ): Board[] {
   const run = new BoardRun(spec, lang);
   const most = new Map(stageBoxes(spec).map((b) => [b.id, b.rows]));

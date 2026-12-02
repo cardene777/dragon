@@ -1644,7 +1644,7 @@ answer Every node can read the transfer {sender}→{receiver} [tone: warn, when:
 
 An inspect scene is a stage where a box opens what arrives, runs the checks in the order written, and replies differently when one of them fails. Write `box` lines outside any band instead of `group` and `step` lines, and write `test` lines between `inspect` and `end`.
 
-- `inspect <id>: <item> [from: <id>, to: <id>, key: <key text>, ok: <reply when all pass>, ng: <reply when one fails>, look: <look>]` is the box that inspects and the item that arrives. `from` is the box that sends the item, `to` is the box that gets the reply, and `key` is the key text that opens the item: with it, an opening step is shown. `ok` and `ng` are the replies when every check passes and when any check fails
+- `inspect <id>: <item> [from: <id>, to: <id>, key: <key text>, ok: <reply when all pass>, ng: <reply when one fails>, look: <look>]` names the inspection box. The item after the colon is what arrives. `from` is the box that sends the item, and `to` is the box that gets the reply. `key` is the key text that opens the item. When it is present, an opening step is shown. `ok` and `ng` are the replies when every check passes and when any check fails
 - An indented `test <name>: <description> [fail: <field> = <value>, why: <reason>]` is one check. It fails when the `fail` condition holds, and `why` is shown in the readout and the reply
 - `look` is the look: `circuit` (circuit and signal), `paper` (papers and stamps) or `iso` (3D inspection line). Without it, the scene is drawn as `circuit`. The reader can also switch with the Circuit, Paper and 3D buttons under the figure
 

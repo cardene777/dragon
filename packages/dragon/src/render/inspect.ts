@@ -8,10 +8,11 @@
  * 図の一番外の `g` は見た目の名前を `data-look` に持つ。
  */
 import type { InspectLayout, IsoGeom, CircuitGeom, PaperGeom } from "../inspect-layout";
-import { INSPECT_TYPE, isoPoint } from "../inspect-layout";
+import { INSPECT_TYPE as INSPECT_LAYOUT_TYPE, isoPoint } from "../inspect-layout";
 import { clip, type StageLayout, wrapText } from "../stage-layout";
 import { hasWide, textBox, textWidth } from "../layout/measure";
 import type { Point } from "../layout/scene";
+import { INSPECT_LOOK, INSPECT_TYPE } from "../look/inspect";
 import { EASE, LOOK, type TextStyle } from "../look/values";
 import type { Timeline } from "../timeline";
 import type { Shown } from "./ink";
@@ -20,7 +21,7 @@ import { type Ctx, cssFont as font, esc, r1, sansOf } from "./parts";
 import { drawStageAnswer, momentTimes, STAGE_CSS, shownKfOf } from "./stage";
 
 const S = LOOK.stroke;
-const T = INSPECT_TYPE;
+const T = INSPECT_LAYOUT_TYPE;
 const INF = Number.POSITIVE_INFINITY;
 /** 検査 1 つの時刻のうち、今の検査へ動く長さ */
 const TRAVEL = 0.3;
@@ -29,17 +30,7 @@ const textCss = (name: string, style: TextStyle, fill: string): string =>
   `.${name}{${font(style)};fill:${fill}}.${name}j{${font(sansOf(style))}}`;
 const cls = (base: string, text: string): string => (hasWide(text) ? `${base} ${base}j` : base);
 
-/** 書類の色。書類は表示の明暗に依らず紙の色で描く */
-const PAPER = {
-  sheet: "#f4ecdc",
-  ink: "#2a2418",
-  mute: "#776b56",
-  rule: "#d6c9ae",
-  hanko: "#c43e2c",
-  ok: "#2f8f57",
-  env: "#efe3c9",
-  flap: "#e2d3b2",
-};
+const PAPER = INSPECT_LOOK.paper;
 
 const INSPECT_CSS = [
   `.dg-in-blk{fill:var(--surf);stroke:var(--line);stroke-width:${S.slot}}`,
@@ -58,15 +49,15 @@ const INSPECT_CSS = [
   textCss("dg-in-ngc", T.caption, "var(--t-amber)"),
   textCss("dg-in-key", T.note, "var(--t-violet)"),
   textCss("dg-in-pk", T.caption, "var(--on-c)"),
-  `.dg-in-glyph{font:800 15px var(--mono)}`,
+  `.dg-in-glyph{${font(INSPECT_TYPE.glyph)}}`,
   `.dg-in-p-sheet{fill:${PAPER.sheet}}`,
-  `.dg-in-p-shadow{fill:#000;opacity:.28}`,
+  `.dg-in-p-shadow{fill:${INSPECT_LOOK.shade};opacity:.28}`,
   `.dg-in-p-rule{stroke:${PAPER.rule};stroke-width:1}`,
   textCss("dg-in-p-nm", T.name, PAPER.ink),
   textCss("dg-in-p-nt", T.note, PAPER.mute),
   textCss("dg-in-p-cap", T.caption, PAPER.mute),
   textCss("dg-in-p-title", T.value, PAPER.ink),
-  `.dg-in-p-hanko{font:800 20px var(--sans);fill:${PAPER.hanko}}`,
+  `.dg-in-p-hanko{${font(INSPECT_TYPE.hanko)};fill:${PAPER.hanko}}`,
   `.dg-in-i-sign{fill:var(--surf);stroke:var(--line);stroke-width:${S.slot}}`,
 ].join("");
 
@@ -192,8 +183,8 @@ function lock(pen: Pen, x: number, y: number, color: string, opensAt?: number): 
   const frames: Frame[] = [
     [0, { transform: "none" }],
     [opensAt, { transform: "none" }, EASE.out],
-    [opensAt + 0.3, { transform: "translateY(-3px) rotate(28deg)" }],
-    [pen.m.total, { transform: "translateY(-3px) rotate(28deg)" }],
+    [opensAt + 0.3, { transform: `translateY(${r1(-3)}px) rotate(28deg)` }],
+    [pen.m.total, { transform: `translateY(${r1(-3)}px) rotate(28deg)` }],
   ];
   return (
     body +
@@ -582,7 +573,7 @@ function drawPaper(
       ]
     : [[0, { opacity: 1 }]];
   const seal = pen.moving(
-    `<circle cx="${r1(e.x + e.w / 2)}" cy="${r1(e.y + e.h * 0.55)}" r="12" style="fill:var(--c-violet)"/>${lock(pen, e.x + e.w / 2, e.y + e.h * 0.55 + 1, "#1b1030")}`,
+    `<circle cx="${r1(e.x + e.w / 2)}" cy="${r1(e.y + e.h * 0.55)}" r="12" style="fill:var(--c-violet)"/>${lock(pen, e.x + e.w / 2, e.y + e.h * 0.55 + 1, PAPER.lock)}`,
     sealFrames,
     "",
     true,
@@ -592,8 +583,8 @@ function drawPaper(
     const d = t.deliver;
     node.push(
       pen.moving(envelope, [
-        [0, { opacity: 0, transform: "translateX(-40px)" }],
-        [d[0], { opacity: 0, transform: "translateX(-40px)" }, EASE.out],
+        [0, { opacity: 0, transform: `translateX(${r1(-40)}px)` }],
+        [d[0], { opacity: 0, transform: `translateX(${r1(-40)}px)` }, EASE.out],
         [d[1], { opacity: 1, transform: "translateX(0)" }],
         [pen.m.total, { opacity: 1, transform: "translateX(0)" }],
       ]),
@@ -642,7 +633,7 @@ function drawPaper(
     if (p && !ok)
       node.push(
         pen.showing(
-          `<rect x="${r1(doc.x + 6)}" y="${r1(y)}" width="${r1(doc.w - 12)}" height="${g.rowH}" style="fill:rgba(196,62,44,.12)"/>`,
+          `<rect x="${r1(doc.x + 6)}" y="${r1(y)}" width="${r1(doc.w - 12)}" height="${g.rowH}" style="fill:${PAPER.fail}"/>`,
           [[p[1] - 0.2, INF]],
         ),
       );
@@ -745,8 +736,8 @@ function drawPaper(
       pen.moving(
         `<rect x="${r1(lt.x + 4)}" y="${r1(lt.y + 5)}" width="${r1(lt.w)}" height="${r1(lt.h)}" rx="6" class="dg-in-p-shadow"/><rect x="${r1(lt.x)}" y="${r1(lt.y)}" width="${r1(lt.w)}" height="${r1(lt.h)}" rx="6" class="dg-in-p-sheet"/>${texts.join("")}<circle cx="${r1(lt.x + lt.w - 22)}" cy="${r1(lt.y + lt.h - 22)}" r="12" style="fill:${color}"/>`,
         [
-          [0, { opacity: 0, transform: "translateX(-30px)" }],
-          [v[0], { opacity: 0, transform: "translateX(-30px)" }, EASE.out],
+          [0, { opacity: 0, transform: `translateX(${r1(-30)}px)` }],
+          [v[0], { opacity: 0, transform: `translateX(${r1(-30)}px)` }, EASE.out],
           [v[0] + 0.45, { opacity: 1, transform: "translateX(0)" }],
           [pen.m.total, { opacity: 1, transform: "translateX(0)" }],
         ],
@@ -785,8 +776,8 @@ function isoBox(
 /** 立体の面の色。面ごとに少し暗くする */
 const faces = (color: string): [string, string, string] => [
   color,
-  `color-mix(in srgb,${color} 78%,#000)`,
-  `color-mix(in srgb,${color} 62%,#000)`,
+  `color-mix(in srgb,${color} 78%,${INSPECT_LOOK.shade})`,
+  `color-mix(in srgb,${color} 62%,${INSPECT_LOOK.shade})`,
 ];
 const ground = (pct: number): string => `color-mix(in srgb,var(--line) ${pct}%,var(--sunk))`;
 
@@ -901,7 +892,7 @@ function drawIso(
     const tag =
       failed >= 0
         ? pen.moving(
-            `<rect x="${r1(tx - 2)}" y="${r1(ty - 6)}" width="22" height="13" rx="3" style="fill:var(--c-amber)"/><text x="${r1(tx + 9)}" y="${r1(ty + 4)}" text-anchor="middle" style="font:800 9px var(--mono);fill:#2a1a03">NG</text>`,
+            `<rect x="${r1(tx - 2)}" y="${r1(ty - 6)}" width="22" height="13" rx="3" style="fill:var(--c-amber)"/><text x="${r1(tx + 9)}" y="${r1(ty + 4)}" text-anchor="middle" style="${font(INSPECT_TYPE.tag)};fill:${INSPECT_LOOK.iso.tag}">NG</text>`,
             [
               ...popFrames(pen, (t.probes[failed] as Span2)[1]).slice(0, 3),
               ...(t.verdict
@@ -917,7 +908,7 @@ function drawIso(
           )
         : "";
     const [sx2, sy2] = isoPoint(g, 0.3, 0.6, 0.75);
-    const sealColor = t.ok === false ? "#7a4a08" : "#145c35";
+    const sealColor = t.ok === false ? INSPECT_LOOK.iso.ng : INSPECT_LOOK.iso.ok;
     const seal = t.verdict
       ? pen.moving(
           `<ellipse cx="${r1(sx2)}" cy="${r1(sy2)}" rx="11" ry="6.4" style="fill:${sealColor}"/>`,
@@ -932,7 +923,7 @@ function drawIso(
       t.verdict && t.ok !== undefined
         ? layer(faces(t.ok ? "var(--c-green)" : "var(--c-amber)"), t.verdict[0] + 0.42)
         : "",
-      lock(pen, lx - 1, ly + 1, "#24163f", t.unseal?.[0]),
+      lock(pen, lx - 1, ly + 1, INSPECT_LOOK.iso.lock, t.unseal?.[0]),
       tag,
       seal,
     ].join("");
