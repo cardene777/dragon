@@ -51,7 +51,7 @@
 | 枠が広い時、`side`の行を持つ試す図の高さが、同じ部品を縦に積んだ試す図の高さより低い | `pnpm exec vitest run packages/dragon/test/interactive-side.test.ts`の検査`interactive-side-is-lower-than-stack`が通る | #3429 |
 | 横に並べると字が`READABLE_PX`より小さくなる狭い枠では、`side`の行に書いた部品を、`side`の行を持たない試す図と同じ四角で縦に積む | `pnpm exec vitest run packages/dragon/test/interactive-side.test.ts`の検査`interactive-side-stacks-when-narrow`が通る | #3429 |
 | 横に並べた時、網を運ばれるチップの道の最後の点が送り先の待ち行列の席に着き、部品の題とチップの四角が重ならない | `pnpm exec vitest run packages/dragon/test/interactive-side.test.ts`の検査`interactive-side-trip-reaches-queue`が通る | #3429 |
-| 横に並べた試す図を寄って追う見せ方で再生すると、チップが待ち行列へ入る段の窓がその待ち行列の四角を含む | `pnpm exec vitest run packages/dragon/test/interactive-side.test.ts`の検査`interactive-side-follow-holds-queue`が通る | #3429 |
+| 幅600pxの枠で横に並べた試す図を寄って追う見せ方で再生すると、チップが待ち行列へ入る段の窓は字を縮めず、待ち行列の四角の一部を映す (#4141で、待ち行列を全部含むまで字を縮める形から変えた) | `pnpm exec vitest run packages/dragon/test/interactive-side.test.ts`の検査`interactive-side-follow-keeps-text-readable-when-queue-does-not-fit`が通る | #3429、#4141 |
 | 常に、`side`の行を持たない試す図の記法は今どおり読めて、書き戻して読み直すと元の原本と同じJSONになり、見本の指紋が変わらない | `pnpm exec vitest run packages/dragon/test/interactive-diagram.test.ts packages/dragon/test/examples-svg.test.ts`の検査`interactive-notation-parses`と`interactive-round-trip-keeps-json`と`examples-svg-unchanged`が通る | #3429 |
 | 英語と日本語の手引きの試す図の小節と、使い方の頁の試す図の節が、`side`の行の書き方を持つ | `pnpm exec vitest run packages/dragon/test/kind-playground.test.ts`の検査`docs-describe-try-side`が通る | #3429 #3881 |
 | `packages/dragon/package.json`の`version`が`0.57.0`で、英語と日本語の変更履歴の`## [0.57.0]`の節が`(#3429)`の項を持ち、その項が`side`を名指す | `pnpm exec vitest run packages/dragon/test/release-records.test.ts`の検査`changelog-0-57-0-adds-try-side`が通る | #3429 |
@@ -137,7 +137,7 @@
 | その図は、枠を寄せた図の高さまで伸ばし、枠の中を縦に送らず横にだけ送る | `pnpm exec vitest run packages/dragon/test/player.test.ts`の検査`player-pipe-readable-zoom-frame-height`が通る | #3483 |
 | その図で段を進めると、枠がその段に関わる関係者の所へ横に送られ、全体の線が枠の見ている所を示す | `pnpm exec vitest run packages/dragon/test/player.test.ts`の検査`player-pipe-readable-zoom-follows-step`が通る | #3483 |
 | その図の拡大の度合いの札は寄せた倍率を示し、縮小の釦を押していくと100%で図の全体を枠の幅に収める | `pnpm exec vitest run packages/dragon/test/player.test.ts`の検査`player-pipe-readable-zoom-steps-back-to-whole`が通る | #3483 |
-| その図の枠が600px以上へ広がると拡大を外して原寸で描き、600px未満へ戻ると箱の名前が読める倍率で置き直す | `pnpm exec vitest run packages/dragon/test/player.test.ts`の検査`player-pipe-readable-zoom-follows-resize`が通る | #3483 |
+| その図の枠が600px以上へ広がると拡大を外して原寸で描き、600px未満へ戻ると一番小さい字が読める倍率で置き直す (#4141で箱の名前から変えた) | `pnpm exec vitest run packages/dragon/test/player.test.ts`の検査`player-pipe-readable-zoom-follows-resize`が通る | #3483 |
 | `packages/dragon/README.md`と`packages/dragon/README.ja.md`と`plugins/dragon/skills/dragon/references/setup.md`に、`zoom: "readable"`の渡し方と、600px未満の枠の配管の図だけに効くことが載る | `pnpm exec vitest run packages/dragon/test/player.test.ts`の検査`player-docs-describe-readable-zoom`が通る | #3483 |
 | `zoom`を渡さない時は、幅390の枠に置いた配管の見本を今どおり枠の幅に収める | `pnpm exec vitest run packages/dragon/test/player.test.ts`の検査`player-pipe-narrow-fits-readable-figures`が通る | #3483 |
 | 幅600px以上の枠では、`zoom: "readable"`を渡しても配管の図を拡大せず原寸で描く | `pnpm exec vitest run packages/dragon/test/player.test.ts`の検査`player-pipe-readable-zoom-wide-frame-native`が通る | #3483 |

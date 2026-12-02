@@ -147,7 +147,7 @@
 | 呼ばれるコントラクトを全て四角の箱で描いて高さを揃え、トークンの箱も高さを揃え、どの段でも呼ばれない値の持ち主は人と同じ大きさの丸で描く | `pnpm exec vitest run packages/dragon/test/pipe-layout-quality.test.ts`の検査`pipe-contracts-share-shape-and-height`が通る | #3721、#3761 |
 | 薄く描く線は表の縁に沿って走らず、箱の中を通らない | `pnpm exec vitest run packages/dragon/test/pipe-layout-quality.test.ts`の検査`pipe-faint-lines-avoid-boxes`が通る | #3721 |
 | 値の変わった表を薄く描かない | `pnpm exec vitest run packages/dragon/test/pipe-layout-quality.test.ts`の検査`pipe-changed-table-not-faded`が通る | #3721 |
-| `fitWide`だけを渡した図は枠より広ければ全体を枠に収めて狭ければ原寸のまま始め、`fitNarrow`も渡した600px以上の枠では名前の字が10.5pxに、携帯の幅の枠では槽の残高の字が読める大きさになる幅で始める | `pnpm exec vitest run packages/dragon/test/pipe-layout-quality.test.ts`の検査`pipe-fit-wide-keeps-readable-text`が通る | #3721、#3761 |
+| `fitWide`だけを渡した図は枠より広ければ全体を枠に収めて狭ければ原寸のまま始め、`fitNarrow`も渡した600px以上の枠では名前の字が10.5pxに、携帯の幅の枠では図の中の一番小さい字が10.5px以上になる幅で始める (#4141で槽の残高の字から変えた) | `pnpm exec vitest run packages/dragon/test/pipe-layout-quality.test.ts`の検査`pipe-fit-wide-keeps-readable-text`が通る | #3721、#3761 |
 | 暗い色味で、薄く描く線と表の縁の背景との明るさの比が、明るい色味の同じ部品の比を下回らない | `pnpm exec vitest run packages/dragon/test/pipe-layout-quality.test.ts`の検査`pipe-dark-faint-parts-stay-visible`が通る | #3721 |
 | 動画とGIFに書き出した各段の絵の部品の位置が図の置き場所と同じで、重なりが0件 | `pnpm exec vitest run packages/dragon/test/pipe-layout-quality.test.ts`の検査`pipe-export-frames-keep-layout`が通る | #3721 |
 | 置き場所の検査`dragon check --layout`が、重なりと文字の上を通る線と高さ200px以上の空き帯を持つパイプ図を拒む | `pnpm exec vitest run packages/dragon/test/pipe-layout-quality.test.ts`の検査`layout-check-refuses-pipe-breaks`が通る | #3721 |

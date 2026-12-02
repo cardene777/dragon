@@ -4,7 +4,7 @@
 |---|---|---|
 | 列の図のボードは、帯を横に並べた形 (幅1100) でも、狭い幅 (390と324) で帯を上から積んだ形でも、帯の間に向きの印を描かず、並べ方も帯の間の印を持たない | `pnpm exec vitest run packages/dragon/test/lineup-board.test.ts` check `lineup-board-no-lane-mark` passes | #4060 |
 | ボードの帯の間は、横に並べた形でも帯を積んだ形でも16pxのまま | `pnpm exec vitest run packages/dragon/test/lineup-board.test.ts` check `lineup-board-lane-gap-stays` passes | #4060 |
-| 狭い幅のボードは、帯を図の幅にして上から積み、帯の中に札を2つずつ並べ、全体を出す見せ方で枠に収めた字が10.5px以上ある | `pnpm exec vitest run packages/dragon/test/lineup-board.test.ts` check `lineup-board-narrow-stacks-lanes` passes | #4060 |
+| 狭い幅のボードは、帯を図の幅にして上から積み、帯の中に札を2つずつ並べ、幅390の枠では全体を出す見せ方で一番小さい字が10.5px以上あり、幅324の枠では寄って追う (#4141で変えた) | `pnpm exec vitest run packages/dragon/test/lineup-board.test.ts` check `lineup-board-narrow-stacks-lanes` passes | #4060 |
 | 差し戻しの段は、今と同じく戻りの線と「差し戻し」の札を描く | `pnpm exec vitest run packages/dragon/test/lineup-board.test.ts` check `lineup-board-send-back-draws-a-return-line` passes | #4060 |
 | 寄って追う窓で切れた箱の名前を出す札の印は、札の色で塗った閉じた三角で、尖った先が切れた箱の続く側を向く | `pnpm exec vitest run packages/dragon/test/follow-ends.test.ts` check `follow-ends-tag-arrow-filled` passes | #4060 |
 | 寄って追う窓の札の印を、塗らない線だけの開いたV字で描かない | `pnpm exec vitest run packages/dragon/test/follow-ends.test.ts` check `follow-ends-tag-arrow-not-open` passes | #4060 |

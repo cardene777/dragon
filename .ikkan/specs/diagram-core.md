@@ -446,7 +446,7 @@
 | 幅360pxで課題の最小の状態の図の段4を開くと、線の先の「失敗」の箱と「失敗する」の札が窓の中に在る | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-state-target-in-window`が通る | #3871 |
 | 幅360pxで課題の最小の構成図の段3を開くと、線の先の「記録」の箱と「記録する」の札が窓の中に在る | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-architecture-target-in-window`が通る | #3871 |
 | 段で動く物が今の大きさの窓に収まらない段は、窓を引いて図を縮めて見せる (課題の3つの図、幅360pxと390px) | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-wide-steps-zoom-out`が通る | #3871 |
-| 窓を引いた段でも、窓に映る箱の名前の字は読める大きさ (`READABLE_PX`、10.5px) を下回らない (課題の3つの図と、寄って追う形になる全ての見本、幅360pxと390px) | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-never-below-readable`が通る | #3871 |
+| 窓を引いた段でも、窓に映る一番小さい字は読める大きさ (`READABLE_PX`、10.5px) を下回らない (#4141で箱の名前の字から変えた) (課題の3つの図と、寄って追う形になる全ての見本、幅360pxと390px) | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-never-below-readable`が通る | #3871 |
 | 幅360pxで課題の最小の構成図の段3を開くと、窓の端で切れる線の元の「呼ぶ側」の箱に、名前を書いた札を窓の枠の内に出す | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-architecture-cut-source-gets-tag`が通る | #3871 |
 | 幅360pxで課題の最小の木の図の段2を開くと、番号の丸に近い側の足した枝が窓の中に在り、窓の端で切れる足した枝には名前を書いた札を窓の枠の内に出す | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-mind-cut-branches-get-tags`が通る | #3871 |
 | 寄って追う形の全体図に出す今見ている所の枠は、窓を引いた段で、窓が映す図の広さに合わせて大きくなる | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-overview-frame-grows`が通る | #3871 |
