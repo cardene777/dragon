@@ -57,7 +57,6 @@ import {
   PLAIN_TEXT,
   READABLE_PX,
   resolvePalette,
-  SMALLEST_TEXT_SIZE,
   stillThemeCss,
   type Theme,
   TYPE,
@@ -919,7 +918,7 @@ function followView(
   });
   /**
    * 段 `s` で窓を引く倍率と、引いた窓の真ん中 (#3871)。段で動く物が今の大きさの窓に収まる段は `undefined` を返し、今の寄せ方のまま寄る。
-   * 引くのは図の中の一番小さい字が読める大きさ (`READABLE_PX`) になる所までで、段で動く物と線の端の箱と番号の丸の全てが入るならそこで止める。
+   * 引くのは箱の名前の字が読める大きさ (`READABLE_PX`) になる所までで、段で動く物と線の端の箱と番号の丸の全てが入るならそこで止める。
    * 全てが入らない段は、段の最初の線の先の箱と線の札を先に入れ、次に番号の丸を、残りは番号の丸に近い順に入る間だけ入れ、
    * 囲んだ所を窓に残したまま全てを囲んだ所の真ん中へ寄せる。引いた窓が図より広い向きは図の真ん中に置く
    */
@@ -934,10 +933,7 @@ function followView(
     const all = [...moving, ...near.ends, ...disc];
     const u = unionRect(all);
     const room = F.zoomRoom;
-    const k = Math.max(
-      Math.min(1, READABLE_PX / SMALLEST_TEXT_SIZE),
-      Math.min(1, vw / (u.w + room * 2), below / (u.h + room * 2)),
-    );
+    const k = Math.max(Math.min(1, READABLE_PX / TYPE.boxName.size), Math.min(1, vw / (u.w + room * 2), below / (u.h + room * 2)));
     const [W, H] = [vw / k, below / k];
     const away = (p: Rect): number => (b ? Math.hypot(Math.max(0, p.x - b.x, b.x - p.x - p.w), Math.max(0, p.y - b.y, b.y - p.y - p.h)) : 0);
     const near1 = (list: Rect[]): Rect[] => [...list].sort((p, q) => away(p) - away(q));

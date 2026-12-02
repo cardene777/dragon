@@ -244,7 +244,7 @@ export function followEnds<L extends Layout>(
             };
             const next = timeline.steps[s + 1]?.start ?? timeline.last;
             const blocks = [...layout.labels.filter((l) => l.step === s), ...layout.boxes, ...at(s).added, ...(at(s).blocks ?? [])];
-            return [...at(s).ends, ...(at(s).named ?? [])]
+            return [...at(s).ends, ...(k < 1 ? (at(s).named ?? []) : [])]
               .map((e) => {
                 const body =
                   k < 1

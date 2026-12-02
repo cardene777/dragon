@@ -22,7 +22,7 @@
 import { FIGURE_TEXT, joinWords } from "./figure-text";
 import { OP_TEXT, type PipeLayout } from "./kinds/pipe/layout";
 import { PIPE_PLAYER_WORDS } from "./pipe-words";
-import { PIPE_SMALLEST_TEXT_SIZE, PIPE_TYPE } from "./look/pipe";
+import { PIPE_TYPE } from "./look/pipe";
 import { FILL_NAME_PX, LOOK, PIPE_FIRST, READABLE_PX, TYPE, ZOOM } from "./look/values";
 import { checkPasses, isFault, PipeRun, quantityText } from "./pipe-run";
 import type { Styles } from "./adopt-css";
@@ -455,36 +455,41 @@ interface PipeFitOptions {
 }
 
 /**
+ * 図の字の高さ `heights` のうち最も小さい字が、画面で `size` px 以上に見える図の幅 (px)。高さが 0 の字は数えない。
+ * 電話の幅でも広い枠と同じ並びで描く図 (Tracelyth #87) はちょうどこの幅で置くので、割り算の誤差で字が下限をわずかに下回らないよう 1px 単位へ切り上げる (#3720)。
+ * 字を持たない図は 0 を返し、幅を縛らない
+ */
+function widthFor(layout: PipeLayout, heights: number[], size: number): number {
+  const shown = heights.filter((h) => h > 0);
+  return shown.length > 0 ? Math.ceil((layout.width * size) / Math.min(...shown)) : 0;
+}
+
+/**
  * 拡大していない配管の図の幅 (px)。`frame` は枠の幅。
- * 枠の幅が `ZOOM.fit` より狭い時は図を枠の幅に収める (#3418)。ただし収めると一番小さい字が `PIPE_FIRST.narrowPx` に届かない図は、字が届く幅で置いて横に送る (#3450)。
- * 読める大きさで始める図は、拡大の上限でも一番小さい字が `READABLE_PX` に届く幅を下限にし、そこから読める倍率まで寄せる (#3483)。
+ * 枠の幅が `ZOOM.fit` より狭い時は図を枠の幅に収める (#3418)。ただし収めると槽の残高の字が `PIPE_FIRST.narrowPx` に届かない図は、字が届く幅で置いて横に送る (#3450)。
+ * 読める大きさで始める図は、縮めた時に全体を見せるので、残高の字に関わらず枠の幅に収める (#3483)。
  * 広い時は枠より広い図も縮めずに置く (#3398)。どちらも図を元の大きさより大きく描かない (#3305)。
  * `fitWide` を渡した時は、600px 以上の枠でも枠より広い図を枠の幅に収め、「+」で寄せ「−」で全体へ戻す (Tracelyth #177)。
  * `fitNarrow` も渡した時は、枠より狭い図も枠の幅に広げて始める (Tracelyth #194)。広げるのは原寸までにし、文字と札を原寸より大きく描かない (Tracelyth #221)。
  * 枠の幅に収めると人の名前の字が `FILL_NAME_PX` より小さくなる図は、名前がその大きさになる幅で描く (Tracelyth #230)
  */
 export function pipeBaseWidth(layout: PipeLayout, frame: number, options: PipeFitOptions): number {
-  const natural = Math.ceil(layout.width);
-  if (frame < ZOOM.fit) {
-    const readable = options.zoom
-      ? (natural * READABLE_PX) / (PIPE_SMALLEST_TEXT_SIZE * ZOOM.max)
-      : (natural * PIPE_FIRST.narrowPx) / PIPE_SMALLEST_TEXT_SIZE;
-    return Math.min(natural, Math.max(frame, readable));
-  }
+  if (frame < ZOOM.fit)
+    return Math.min(layout.width, Math.max(frame, options.zoom ? 0 : widthFor(layout, (layout.levels ?? []).map((level) => level.text.h), PIPE_FIRST.narrowPx)));
   if (options.fitWide && options.fitNarrow) return Math.min(layout.width, Math.max(frame, (layout.width * FILL_NAME_PX) / PIPE_TYPE.party.size));
   return options.fitWide ? Math.min(layout.width, frame) : layout.width;
 }
 
 /**
- * 読める大きさで始める図 (`zoom: "readable"`) の拡大の度合い (#3483)。配管の図で最も小さい字が、画面で
+ * 読める大きさで始める図 (`zoom: "readable"`) の拡大の度合い (#3483)。並べた図で最も小さい関係者の名前の字が、画面で
  * `READABLE_PX` 以上に見える度合いを拡大の上限までで求め、計算の誤差で下回らないよう 0.01 刻みで切り上げる。
- * 字の大きさは配管の図の字の表から読む。設定を渡さない図と、枠が `ZOOM.fit` 以上の図は拡大しない
+ * 字の大きさは並べた図の名札から読み、字の表を引き込まない。
+ * 設定を渡さない図と、枠が `ZOOM.fit` 以上の図は拡大しない。名前を持たない図は求める度合いが 0 になり、拡大しない
  */
 export function pipeReadableZoom(layout: PipeLayout, frame: number, options: PipeFitOptions): number {
   if (!options.zoom || frame >= ZOOM.fit) return ZOOM.min;
-  const need =
-    (READABLE_PX * Math.ceil(layout.width)) /
-    (PIPE_SMALLEST_TEXT_SIZE * pipeBaseWidth(layout, frame, options));
+  const names = (layout.parties ?? []).map((party) => party.label.h);
+  const need = (READABLE_PX * layout.width) / (Math.min(...names) * pipeBaseWidth(layout, frame, options));
   return Math.min(ZOOM.max, Math.max(ZOOM.min, Math.ceil(need * 100) / 100));
 }
 
