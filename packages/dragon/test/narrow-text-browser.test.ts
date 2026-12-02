@@ -3,20 +3,20 @@
  * 購入の図はShadow DOMの中へ描くため、ここで測る通常の図の字を持たないので外す。
  */
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { atLoad } from "./at-load";
 import { fileChromium } from "./page-needs";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const CDN = join(ROOT, "dist/cdn");
+// package の根を字で書いて dir を歩くと、関係する検査を選ぶ命令がどの変更でもこの検査を選ぶ (#3763)。歩く dir と読む dir だけを書く
+const CDN = fileURLToPath(new URL("../dist/cdn", import.meta.url));
 const ENTRY = "dragon.js";
 const PAGE = "http://localhost/";
 const LOCAL_ROOT = `${PAGE}cdn/`;
 const SETTLE = 15_000;
 const PAGES_AT_ONCE = 6;
-const EXAMPLES = join(ROOT, "examples");
+const EXAMPLES = fileURLToPath(new URL("../examples", import.meta.url));
 const FONT_CSS =
   /^https:\/\/cdn\.jsdelivr\.net\/npm\/@fontsource-variable\/(noto-sans-jp|jetbrains-mono)@[^/]+\/index\.css$/u;
 
