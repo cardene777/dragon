@@ -369,7 +369,7 @@
 | 線の端の箱が今の窓に全部入る段 (support-ticketの段1から段5、subscriptionの段1から段4、salaryの段1) を幅390に置いた時、窓の位置は今のままで、札を出さない | `pnpm exec vitest run packages/dragon/test/follow-ends.test.ts`の検査`follow-ends-fitting-steps-kept`が通る | #3836 |
 | 幅760で寄って追う形になるmindとstateの見本5件 (budget-app.en、dao-proposal.en、wallet-ux.en、order.en、support-ticket.en) を置いた時、全ての段の窓の位置は今のままで、札を出さない | `pnpm exec vitest run packages/dragon/test/follow-ends.test.ts`の検査`follow-ends-wide-windows-kept`が通る | #3836 |
 | 止めて置く図と、全体を止める見せ方のmindとsankeyとstateの図には札を描かない | `pnpm exec vitest run packages/dragon/test/follow-ends.test.ts`の検査`follow-ends-no-tag-without-follow`が通る | #3836 |
-| 線の端の箱を挙げない種類 (木の図の見本hd-walletと構成図の見本) を幅390に置いた時、窓の位置は今のままで、札を描かない | `pnpm exec vitest run packages/dragon/test/follow-ends.test.ts`の検査`follow-ends-other-kinds-kept`が通る | #3836 |
+| 線の端の箱を挙げない種類 (木の図の見本hd-walletと構成図の見本) を幅390に置いた時、窓は一番小さい字を縮めない倍率で決めた位置に在り、札を描かない (#4141で、窓を引くのをやめたためhd-walletの段5の窓の位置が変わった) | `pnpm exec vitest run packages/dragon/test/follow-ends.test.ts`の検査`follow-ends-other-kinds-use-readable-window`が通る | #3836、#4141 |
 | 軽い入口が最初に読むscriptのgzip後の合計が上限90,000byte以下に収まる | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-within-budget`が通る | #3836 |
 | 見本帳の最初に読むscriptとCSSのgzip後の合計が上限186KB以下に収まる | `pnpm exec vitest run apps/playground-spa/src/lib/playground.test.ts`の検査`page-bundle-within-budget`が通る | #3836 |
 | sankeyの見本6件(day-hours、fee-split、phone-storage、revenue、salary、token-allocation)を幅390で寄って追う形に置いた時、全体図に部品が1つ以上描かれ、どの部品も全体図の描く所に収まる | `pnpm exec vitest run packages/dragon/test/follow-overview.test.ts`の検査`overview-has-parts-day-hours`と`overview-has-parts-fee-split`と`overview-has-parts-phone-storage`と`overview-has-parts-revenue`と`overview-has-parts-salary`と`overview-has-parts-token-allocation`が通る | #3849 |
@@ -445,11 +445,11 @@
 | 場面を並べて見せる図は、印刷の形で全ての場面を最後の段の形で積む | `pnpm exec vitest run packages/dragon/test/scenes.test.ts` check `scenes-print-stacks-all-at-last-step` passes | #3938 |
 | 幅360pxで課題の最小の状態の図の段4を開くと、線の先の「失敗」の箱と「失敗する」の札が窓の中に在る | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-state-target-in-window`が通る | #3871 |
 | 幅360pxで課題の最小の構成図の段3を開くと、線の先の「記録」の箱と「記録する」の札が窓の中に在る | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-architecture-target-in-window`が通る | #3871 |
-| 段で動く物が今の大きさの窓に収まらない段は、窓を引いて図を縮めて見せる (課題の3つの図、幅360pxと390px) | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-wide-steps-zoom-out`が通る | #3871 |
+| 段で動く物が今の大きさの窓に収まらない段でも、窓は一番小さい字が10.5pxを割る倍率まで引かない (課題の3つの図、幅360pxと390px。#4141で、窓を引いて図を縮める形から変えた) | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-wide-steps-stop-at-readable`が通る | #3871、#4141 |
 | 窓を引いた段でも、窓に映る一番小さい字は読める大きさ (`READABLE_PX`、10.5px) を下回らない (#4141で箱の名前の字から変えた) (課題の3つの図と、寄って追う形になる全ての見本、幅360pxと390px) | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-never-below-readable`が通る | #3871 |
 | 幅360pxで課題の最小の構成図の段3を開くと、窓の端で切れる線の元の「呼ぶ側」の箱に、名前を書いた札を窓の枠の内に出す | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-architecture-cut-source-gets-tag`が通る | #3871 |
 | 幅360pxで課題の最小の木の図の段2を開くと、番号の丸に近い側の足した枝が窓の中に在り、窓の端で切れる足した枝には名前を書いた札を窓の枠の内に出す | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-mind-cut-branches-get-tags`が通る | #3871 |
-| 寄って追う形の全体図に出す今見ている所の枠は、窓を引いた段で、窓が映す図の広さに合わせて大きくなる | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-overview-frame-grows`が通る | #3871 |
+| 寄って追う形の全体図に出す今見ている所の枠は、窓が映す図の広さと同じ比で大きさが変わり、窓は一番小さい字が10.5pxを割る倍率まで引かない (#4141で、窓を引くのを一番小さい字で止める形に変えた) | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-overview-frame-matches-readable-scale`が通る | #3871、#4141 |
 | 段で動く物が今の大きさで窓に収まる段は窓を引かず、今と同じ所に止まる。窓を引いた段の次の収まる段は、元の大きさに戻る | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-fitting-steps-unchanged`が通る | #3871 |
 | 時系列図の窓は、段で動く物が収まらない段でも引かない | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-sequence-never-zooms`が通る | #3871 |
 | 線の端の箱が窓に収まる段は、窓を寄せ直さず今の所に止まる | `pnpm exec vitest run packages/dragon/test/follow-ends.test.ts`の検査`follow-ends-fitting-steps-kept`が通る | #3871 |
