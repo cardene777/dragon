@@ -627,8 +627,15 @@ describe("検査の場面の見本を Chromium で触る (#3597)", () => {
   const file = join(process.cwd(), "packages/dragon/examples/canton-checks.dragon");
   // 舞台の見本と同じく、字を切り出して埋める書き出しは触る検査の上限に入れず、先に 1 度だけ行う
   let html = "";
+  // 書き出せない時は、落とす訳を触る検査の名前の下に出すため、ここでは落とさずに持つ
+  let failure = "";
   beforeAll(async () => {
-    if (existsSync(file)) html = await htmlOf(parsedTry(readFileSync(file, "utf8")));
+    if (!existsSync(file)) return;
+    try {
+      html = await htmlOf(parsedTry(readFileSync(file, "utf8")));
+    } catch (error) {
+      failure = error instanceof Error ? error.message : String(error);
+    }
   });
 
   // 検査の場面の見本は、広い枠でも携帯の幅でも選ぶ欄と検査する釦と見た目の切替が枠に収まり、どの見た目でも押すと答えの一文が出る
@@ -637,6 +644,7 @@ describe("検査の場面の見本を Chromium で触る (#3597)", () => {
     async () => {
       expect(existsSync(file), "packages/dragon/examples に canton-checks.dragon が無い").toBe(true);
       if (!existsSync(file)) return;
+      expect(failure, "canton-checks.dragon を書き出せない").toBe("");
       for (const width of [1440, 390]) {
         const { result } = await withPage(
           html,
