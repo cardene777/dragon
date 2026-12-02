@@ -13,5 +13,6 @@
 | 押した後の最後に、選んだ値で成り立つ`answer`の一文と理由が答えの欄に出て、`tone: warn`の答えは黄で出る | `pnpm exec vitest run packages/dragon/test/interactive-stage.test.ts`の検査`stage-answer-shows-matching-tone`が通る | #3593 |
 | `canton-network`の見本を日本語で`packages/dragon/examples`に置き、`dragon check --layout`に掛けた時、誤りと字の重なりが0件になる | `pnpm exec vitest run packages/dragon/test/interactive-stage.test.ts`の検査`stage-canton-network-sample-clean`が通る | #3593 |
 | `canton-network`の見本を書き出したHTMLを幅1440と幅390で開いた時、選ぶ欄3つと「送る」と「やり直す」の釦が枠の中に収まり、押すと答えの一文が出る | `pnpm exec vitest run packages/dragon/test/interactive-browser.test.ts`の検査`stage-export-plays-in-browser`が通る | #3593 |
-| 2つの言葉のREADMEの試す図の節が、舞台の行の書き方と見本を持つ | `pnpm exec vitest run packages/dragon/test/notation.test.ts`の検査`docs-describe-try-stage`が通る | #3593 |
 | 常に、今ある試す図の見本`tx-block`は記法から読んだ原本が`tx-block.json`と一致する | `pnpm exec vitest run packages/dragon/test/interactive-diagram.test.ts`の検査`tx-block-example-matches-json`が通る | #3593 |
+| `canton-network`の見本を英語でも`packages/dragon/examples`に置き、見本帳の試す図に2つの言葉の見本として並ぶ | `pnpm exec vitest run apps/playground-spa/src/lib/catalog-chunks.test.ts`の検査`catalog-notation-in-two-chunks`が通る | #3593 |
+| 2つの言葉の記法の手引き (`quick-start`) の試す図の節が、舞台の行の書き方と見本を持つ | `pnpm exec vitest run packages/dragon/test/notation.test.ts`の検査`docs-describe-try-stage`が通る | #3593 |
