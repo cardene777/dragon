@@ -14,6 +14,11 @@ import { api, exampleJson, type Json } from "./diagram-support";
 import { draw, type Player } from "./render-support";
 import "../src/kind-use/architecture";
 import "../src/kind-use/flow";
+import "../src/kind-use/judge";
+import "../src/kind-use/pipe";
+import "../src/kind-use/sequence";
+import { pipeBaseWidth, pipeReadableZoom } from "../src/kinds/pipe";
+import type { PipeLayout } from "../src/kinds/pipe/layout";
 
 type Diagramish = { [key: string]: Json };
 
@@ -21,6 +26,24 @@ type Diagramish = { [key: string]: Json };
 const NATURAL_PX = 13;
 /** 説明の頁の図の枠の幅 */
 const PAGE_WIDTH = 728;
+/** 幅390pxの頁の左右16pxずつを除いた図の枠 */
+const PHONE_FRAME = 358;
+
+/** 描いたSVGの見た目の規則から、図の中で最も小さい字の元の大きさを読む */
+function smallestText(svg: string): number {
+  const sizes = [...svg.matchAll(/font(?:-size)?:[^;}]*?([0-9.]+)px/gu)].map((match) => Number(match[1]));
+  const smallest = Math.min(...sizes.filter((size) => size > 0));
+  expect(Number.isFinite(smallest), "描いたSVGに字の大きさが無い").toBe(true);
+  return smallest;
+}
+
+/** 見本の記法を読み、描ける形にする */
+function exampleDiagram(file: string, lang: "ja" | "en" = "ja"): Diagramish {
+  const text = readFileSync(join(__dirname, "../examples", file), "utf8");
+  const read = api("parseNotation")(text, { lang });
+  expect(read.ok, `${file} を読めない: ${read.ok ? "" : JSON.stringify(read.errors)}`).toBe(true);
+  return (read.ok ? read.diagram : {}) as Diagramish;
+}
 
 /** skill の資料の例の、縦に長い手順の図の原文 */
 function tallFlow(): Diagramish {
@@ -99,6 +122,38 @@ describe("止めて見せる図を元の幅より大きく描かない (#3934)",
       }
       expect(draw("chooseView")(rendered, 4000).textPx, `${name} / 広い枠の字が元の大きさにならない`).toBeCloseTo(NATURAL_PX);
     }
+  });
+});
+
+describe("狭い枠で図の字を10.5pxより小さくしない (#4141)", () => {
+  it("choose-view-follows-when-smallest-text-under-10-5", () => {
+    const rendered = draw("renderDiagram")(exampleDiagram("api.dragon"), { lang: "ja" });
+    const smallest = smallestText(rendered.svg);
+    const scale = PHONE_FRAME / rendered.layout.width;
+    expect(scale * NATURAL_PX, "箱の名前は10.5px以上に残る倍率").toBeGreaterThanOrEqual(10.5);
+    expect(scale * smallest, "図の中で最も小さい字は10.5pxを割る倍率").toBeLessThan(10.5);
+    expect(draw("chooseView")(rendered, PHONE_FRAME).mode, `枠${PHONE_FRAME}pxの見せ方`).toBe("follow");
+  });
+
+  it("pipe-starts-at-zoom-for-smallest-text", () => {
+    const rendered = draw("renderDiagram")(exampleDiagram("swap.dragon"), { lang: "ja" });
+    const layout = rendered.layout as PipeLayout;
+    const smallest = smallestText(rendered.svg);
+    const options = { zoom: "readable" as const };
+    const shown = (smallest * pipeBaseWidth(layout, PHONE_FRAME, options) * pipeReadableZoom(layout, PHONE_FRAME, options)) / layout.width;
+    expect(shown, `枠${PHONE_FRAME}pxで始める配管の図の最も小さい字`).toBeGreaterThanOrEqual(10.5);
+  });
+
+  it("choose-view-keeps-author-and-fixed-kinds", () => {
+    const apiDiagram = exampleDiagram("api.dragon");
+    const authored = draw("renderDiagram")({ ...apiDiagram, view: "fixed" });
+    const followed = draw("renderDiagram")({ ...apiDiagram, view: "follow" });
+    const pipe = draw("renderDiagram")(exampleDiagram("swap.dragon"), { lang: "ja" });
+    const judge = draw("renderDiagram")(exampleDiagram("airdrop-check.dragon"), { lang: "ja" });
+    expect(draw("chooseView")(authored, 1).mode, "原本でfixedと決めた図").toBe("fixed");
+    expect(draw("chooseView")(followed, 2400).mode, "原本でfollowと決めた図").toBe("follow");
+    expect(draw("chooseView")(pipe, 1).mode, "配管の図").toBe("fixed");
+    expect(draw("chooseView")(judge, 1).mode, "判定の表を持つ図").toBe("fixed");
   });
 });
 
