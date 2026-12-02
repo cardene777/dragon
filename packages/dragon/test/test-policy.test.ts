@@ -225,12 +225,13 @@ describe("検査の回し方と外した検査の記録 (#3381)", () => {
     expect(command, "配る前のテストが e2e を回す").not.toMatch(/e2e|playwright\s+test|test:e2e/iu);
   });
 
-  it("checks-reached-row-is-none", () => {
-    // 課題ごとの実装の関門は記録したテスト命令だけを回し、欄 `届く検査` は `無し` にする (本人が2026-11-21に決めた、#3813)。
+  it("checks-reached-row-is-issue-checks-only", () => {
+    // 課題ごとの実装の関門は記録したテスト命令だけを回し、欄 `届く検査` は `課題の検査だけ` にする (本人が2026-11-21に決めた、#3813)。
+    // ikkanの関門は `無し` を一式と同じ命令の時だけ通すので、課題ごとに記録した命令だけを回す形は `課題の検査だけ` と書く (#4165)
     // 管の図の中心の file を変えると届く検査が全ての検査に近い数になり、1 回 5 分の上限の中で回り切らずに関門が止まった
     const rows = reachedRows();
     expect(rows, "`.ikkan/checks.md` の欄 `届く検査` が 1 行でない").toHaveLength(1);
-    expect(rows[0]?.[1] ?? "", "欄 `届く検査` が `無し` でない").toMatch(/^無し/u);
+    expect(rows[0]?.[1] ?? "", "欄 `届く検査` が `課題の検査だけ` でない").toMatch(/^課題の検査だけ/u);
   });
 
   it("suite-commands-pass-near-limit-reporter", () => {
@@ -331,7 +332,7 @@ describe("検査の回し方と外した検査の記録 (#3381)", () => {
     const text = readFileSync(join(ROOT, ".ikkan/checks.md"), "utf8");
     const intro = text.slice(0, text.search(/^\|/mu));
     expect(sentenceWith(intro, ["照合の段", "一式"]), "`.ikkan/checks.md` の冒頭が、通らない照合の段が一式を回すと書いている").toBeUndefined();
-    expect(sentenceWith(intro, ["実装の", "関門", "記録した命令", "`届く検査`", "`無し`"]), "`.ikkan/checks.md` の冒頭が、実装の関門は記録した命令だけを回し欄 `届く検査` を `無し` にすると書いていない").toBeDefined();
+    expect(sentenceWith(intro, ["実装の", "関門", "記録した命令", "`届く検査`", "`課題の検査だけ`"]), "`.ikkan/checks.md` の冒頭が、実装の関門は記録した命令だけを回し欄 `届く検査` を `課題の検査だけ` にすると書いていない").toBeDefined();
   });
 
   it("checks-intro-says-scripts-only-change-picks-script-readers", () => {

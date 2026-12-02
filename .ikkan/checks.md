@@ -1,6 +1,6 @@
 # 検査の方針
 
-課題ごとの実装のstepの関門は、テストを書くstepが記録した命令 (受入条件が名指した検査) だけを回し、欄`届く検査`は`無し`にする (本人が2026-11-21に外すと決めた、#3813)。
+課題ごとの実装のstepの関門は、テストを書くstepが記録した命令 (受入条件が名指した検査) だけを回し、欄`届く検査`は`課題の検査だけ`にする (本人が2026-11-21に外すと決めた、#3813)。
 管の図の中心のfileを変えると届く検査が全ての検査に近い数になり、1回5分の上限の中で回り切らずに関門が止まるため。
 変えた所に関係する検査を広く回したい時は、手で`pnpm build:packages && pnpm typecheck && pnpm test:related`を打つ。
 検査はbuildした`dist`を読み、`pnpm test:related`はbuildしないので、buildを先に回す。
@@ -40,7 +40,7 @@ npm へ出して見本帳を配った後は、配った後の関門 (`deployed.s
 | 通った行の形 | `^\s*✓\s+\S+\s+>\s+(?:.*\s+>\s+)?(.+?)\s+\d+ms$` |
 | 落ちた行の形 | `^\s*×\s+\S+\s+>\s+(?:.*\s+>\s+)?(.+?)\s+\d+ms$` |
 | 一式の重さ | 軽い |
-| 届く検査 | 無し (本人が2026-11-21に外すと決めた。課題ごとの関門は記録したテスト命令だけを回す) |
+| 届く検査 | 課題の検査だけ (本人が2026-11-21に外すと決めた。課題ごとの関門は記録したテスト命令だけを回す) |
 | 写した記録の検査 | `bash -c 'pnpm build:packages && pnpm exec vitest run packages/dragon/test/test-policy.test.ts --reporter=verbose'` |
 | 配る前のテスト | `bash -c 'pnpm build && pnpm typecheck && pnpm lint && pnpm exec vitest run packages/ --shard=1/3 --reporter=verbose --reporter=./scripts/near-limit-reporter.mjs && pnpm exec vitest run packages/ --shard=2/3 --reporter=verbose --reporter=./scripts/near-limit-reporter.mjs && pnpm exec vitest run packages/ --shard=3/3 --reporter=verbose --reporter=./scripts/near-limit-reporter.mjs && pnpm exec vitest run apps/ --reporter=verbose --reporter=./scripts/near-limit-reporter.mjs'` |
 | 配る前の動作 | `bash -c 'pnpm build:packages && pnpm --filter @cardenelabs/dragon check:pack'` |
