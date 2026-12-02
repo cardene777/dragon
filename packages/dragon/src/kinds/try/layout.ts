@@ -991,15 +991,19 @@ export function tryFocusParts(layout: TryLayout, diagram: DiagramModel, step: nu
   return [...lead, ...lines, ...rest];
 }
 
-/** 全体図に描く試す図の部品 (#3337)。網の節と待ち行列の枠と、最後の時点に出ているブロックと記録と、舞台の帯と箱 */
+/** 全体図に描く試す図の部品 (#3337)。網の節と待ち行列の枠と、最後の時点に出ているブロックと記録と、舞台の帯と箱と検査の場面の箱 */
 export function tryOverview(layout: TryLayout): TryOverviewShape[] {
   const color = T.color.part;
   const last = layout.moments[layout.moments.length - 1];
   const r = T.route.r;
+  const inspect = layout.stage?.inspect?.geom;
+  const inspectBoxes = inspect?.kind === "circuit" ? [inspect.source, inspect.board, inspect.target] : inspect?.kind === "paper" ? [inspect.envelope, inspect.doc, inspect.tray] : inspect?.kind === "iso" ? [inspect.panel] : [];
   return [
     // 舞台 (#3593) は帯を地に、帯に並べた箱を札に描く
     ...(layout.stage?.bands ?? []).map((b) => ({ rect: b.rect, band: true, color })),
     ...Object.values(layout.stage?.cards ?? {}).map((c) => ({ rect: c.rect, band: false, color })),
+    // 検査の場面 (#3597) は送る箱と検査する箱と応答を受ける箱を札に描く
+    ...inspectBoxes.flatMap((rect) => (rect === undefined ? [] : [{ rect, band: false, color }])),
     ...layout.queues.map((q) => ({ rect: q.box, band: true, color })),
     ...layout.routes.flatMap((route) =>
       route.nodes.map((n) => ({
