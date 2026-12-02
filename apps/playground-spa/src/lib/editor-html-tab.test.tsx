@@ -18,7 +18,7 @@ class QuietObserver {
   disconnect(): void {}
 }
 globalThis.ResizeObserver ??= QuietObserver as unknown as typeof ResizeObserver;
-window.matchMedia ??= ((query: string) => ({
+window.matchMedia = ((query: string) => ({
   matches: false,
   media: query,
   onchange: null,
