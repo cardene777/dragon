@@ -13,7 +13,7 @@
 import type { JudgeLayout, JudgeRow } from "../kinds/judge/layout";
 import { noteGlyph } from "../blocks/pop/draw";
 import { judgeNoteId } from "../kinds/judge/layout";
-import { FONT_VARS, LOOK, type Palette, PLAIN_TEXT, paletteVars, type Theme } from "../look/values";
+import { FONT_VARS, LOOK, type Palette, PLAIN_TEXT, paletteVars, stillThemeCss, type Theme } from "../look/values";
 
 const J = LOOK.judge;
 const N = LOOK.note;
@@ -59,11 +59,12 @@ export const JUDGE_CSS = [
   `.dg-judge .dg-jm svg{display:block;width:${px(J.icon)};height:${px(J.icon)}}`,
   '.dg-judge .dg-jm[data-mark="pass"]{color:var(--c-green)}',
   '.dg-judge .dg-jm[data-mark="fail"]{color:var(--c-rose)}',
+  '.dg-judge .dg-jm[data-mark="fail"] .dg-jx{color:var(--t-rose)}',
   `.dg-judge .dg-jm[data-mark="skip"]{color:var(--mute);font-size:${px(J.dash)}}`,
   `.dg-judge .dg-jx{font-size:${px(J.small)};font-weight:700;font-family:var(--mono)}`,
   `.dg-judge .dg-jp{display:inline-block;border-radius:${px(J.pill)};padding:${px(J.pillY)} ${px(J.pillX)};font-size:${px(J.verdict)};font-weight:700;transition:opacity .3s}`,
-  `.dg-judge .dg-jp[data-verdict="pass"]{background:${MIX("c-green", 14)};color:var(--c-green)}`,
-  `.dg-judge .dg-jp[data-verdict="block"]{background:${MIX("c-rose", 14)};color:var(--c-rose)}`,
+  `.dg-judge .dg-jp[data-verdict="pass"]{background:${MIX("c-green", 14)};color:var(--t-green)}`,
+  `.dg-judge .dg-jp[data-verdict="block"]{background:${MIX("c-rose", 14)};color:var(--t-rose)}`,
   // 札で見せない表の規則の note は、見出しの狭い列に折らず、表の下に番号の丸と規則の名前と一緒に並べ、表の幅で折る (#4008)
   `.dg-judge .dg-jrl{list-style:none;margin:${px(J.notes.top)} 0 0;padding:0 ${px(J.padX)};display:grid;row-gap:${px(J.notes.gap)}}`,
   ".dg-judge .dg-jri{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:baseline}",
@@ -115,7 +116,7 @@ const ruleLabel = (no: number, name: string, noted: boolean): string => `<span c
 const noteAttr = (id: string | undefined): string => (id === undefined ? "" : ` data-note="${esc(id)}"`);
 
 /** 判定の表を HTML の字にする。見た目の規則と色の変数を表の根に持ち、頁に置いただけで描ける */
-export function judgeMarkup(layout: JudgeLayout, palette: Palette, theme: Theme): string {
+export function judgeMarkup(layout: JudgeLayout, palette: Palette, theme: Theme, figure?: { className: string; dark: Palette }): string {
   const { pop, rules, rows, words } = layout.judge;
   const verdictCol = rules.length;
   const cards = new Set((layout.noteCards ?? []).map((note) => note.box));
@@ -151,9 +152,10 @@ export function judgeMarkup(layout: JudgeLayout, palette: Palette, theme: Theme)
             ],
       );
   const notes = noted.length === 0 ? "" : `<ol class="dg-jrl" data-dragon="judge-rule-notes">${noted.join("")}</ol>`;
+  const figureCss = figure ? stillThemeCss(`.${figure.className}`, palette[theme].bg ?? "", figure.dark, `${paletteVars(palette, theme)};`) : "";
   return (
-    `<div class="dg-judge" data-dragon="judge" data-corner="${palette.corner}" style="${FONT_VARS.replace(/"/g, "&quot;")};${paletteVars(palette, theme)}">` +
-    `<style>${JUDGE_CSS}${rows.some((row) => row.scene !== undefined) ? FOLLOW_CSS : ""}</style>` +
+    `<div class="dg-judge${figure ? ` ${figure.className}` : ""}" data-dragon="judge" data-corner="${palette.corner}" style="${FONT_VARS.replace(/"/g, "&quot;")};${figure ? "" : paletteVars(palette, theme)}">` +
+    `<style>${JUDGE_CSS}${figureCss}${rows.some((row) => row.scene !== undefined) ? FOLLOW_CSS : ""}</style>` +
     `<div class="dg-jw" data-dragon="judge-scroll"><table class="dg-jt"><thead><tr>${heads.join("")}</tr></thead><tbody>${body.join("")}</tbody></table></div>${notes}</div>`
   );
 }

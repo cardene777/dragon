@@ -109,7 +109,7 @@ export interface KindParts<L extends Layout = Layout> {
    * 再生の部品は描いた HTML の根を枠に置いて縮めず、段が替わるたびに `show` で今の段を図に書く
    */
   html?: {
-    markup(this: void, layout: L, palette: import("../look/values").Palette, theme: import("../look/values").Theme): string;
+    markup(this: void, layout: L, palette: import("../look/values").Palette, theme: import("../look/values").Theme, figure?: { className: string; dark: import("../look/values").Palette }): string;
     /** 書き出す絵の形 (#3891)。頁の HTML を写さずに SVG の要素だけで描いた絵を返す。`renderDiagram` の `picture` で描く */
     picture?(this: void, layout: L, palette: import("../look/values").Palette, theme: import("../look/values").Theme): string;
     show(this: void, figure: HTMLElement | SVGElement, step: number): void;

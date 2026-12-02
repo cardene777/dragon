@@ -123,6 +123,13 @@ export function paletteVars(palette: Palette, theme: Theme): string {
     .join(";");
 }
 
+/** 頁に止めて置く図の明暗の規則。頁が明暗を名指す時はその値を使い、名指さない頁では端末の暗い表示に従う */
+export function stillThemeCss(selector: string, lightBg: string, darkPalette: Palette, light = "", darkLook = ""): string {
+  const pageBg = (bg: string): string => `--bg:var(--dragon-figure-background,${bg})`;
+  const dark = `${paletteVars(darkPalette, "dark")}${darkLook ? `;${darkLook}` : ""};${pageBg(darkPalette.dark.bg ?? "")}`;
+  return `${selector}{${light}${pageBg(lightBg)}}:root[data-theme="dark"] ${selector}{${dark}}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) ${selector}{${dark}}}`;
+}
+
 /**
  * 字の並び (#3847)。同梱した 2 つの字を先に名指し、その後に代わりの字を並べて総称の字で終える。
  * 同梱した字を読まない頁でも、図の字と帯の字がブラウザの既定の字 (日本語では明朝) に落ちない。
