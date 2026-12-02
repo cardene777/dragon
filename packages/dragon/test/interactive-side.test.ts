@@ -213,13 +213,16 @@ describe("試す図の部品を横に並べる形 (#3429)", () => {
       }
   });
 
-  it("interactive-side-follow-holds-queue", () => {
+  it("interactive-side-follow-keeps-text-readable-when-queue-does-not-fit", () => {
     const diagram = parsedTry(sideTry({ send: true }));
     const placed = place("side", diagram as { [key: string]: Json }, 600);
-    const layout = placed.layout as unknown as SideLayout;
+    // 再生の部品は一番小さい字を保てない横並びを枠の幅で縦に組み直すので、置き直した後の配置で窓を確かめる
+    const layout = layoutOf(diagram, 600);
     const pool = partOf(layout, "pool");
     const win = placed.windowAt(1);
-    expect(overflow(pool, win), `送る段の窓 ${JSON.stringify(win)} が待ち行列 pool ${JSON.stringify(pool)} からはみ出す`).toBeLessThanOrEqual(0.5);
+    expect(placed.scaleAt(1), "送る段で一番小さい字を縮める").toBe(1);
+    expect(overlaps(pool, win), `送る段の窓 ${JSON.stringify(win)} に待ち行列 pool ${JSON.stringify(pool)} が映らない`).toBe(true);
+    expect(overflow(pool, win), "待ち行列全体が入るまで字を縮める").toBeGreaterThan(0.5);
   });
 });
 

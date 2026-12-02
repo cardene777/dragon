@@ -369,7 +369,7 @@
 | 線の端の箱が今の窓に全部入る段 (support-ticketの段1から段5、subscriptionの段1から段4、salaryの段1) を幅390に置いた時、窓の位置は今のままで、札を出さない | `pnpm exec vitest run packages/dragon/test/follow-ends.test.ts`の検査`follow-ends-fitting-steps-kept`が通る | #3836 |
 | 幅760で寄って追う形になるmindとstateの見本5件 (budget-app.en、dao-proposal.en、wallet-ux.en、order.en、support-ticket.en) を置いた時、全ての段の窓の位置は今のままで、札を出さない | `pnpm exec vitest run packages/dragon/test/follow-ends.test.ts`の検査`follow-ends-wide-windows-kept`が通る | #3836 |
 | 止めて置く図と、全体を止める見せ方のmindとsankeyとstateの図には札を描かない | `pnpm exec vitest run packages/dragon/test/follow-ends.test.ts`の検査`follow-ends-no-tag-without-follow`が通る | #3836 |
-| 線の端の箱を挙げない種類 (木の図の見本hd-walletと構成図の見本) を幅390に置いた時、窓の位置は今のままで、札を描かない | `pnpm exec vitest run packages/dragon/test/follow-ends.test.ts`の検査`follow-ends-other-kinds-kept`が通る | #3836 |
+| 線の端の箱を挙げない種類 (木の図の見本hd-walletと構成図の見本) を幅390に置いた時、窓は一番小さい字を縮めない倍率で決めた位置に在り、札を描かない (#4141で、窓を引くのをやめたためhd-walletの段5の窓の位置が変わった) | `pnpm exec vitest run packages/dragon/test/follow-ends.test.ts`の検査`follow-ends-other-kinds-use-readable-window`が通る | #3836、#4141 |
 | 軽い入口が最初に読むscriptのgzip後の合計が上限90,000byte以下に収まる | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-within-budget`が通る | #3836 |
 | 見本帳の最初に読むscriptとCSSのgzip後の合計が上限186KB以下に収まる | `pnpm exec vitest run apps/playground-spa/src/lib/playground.test.ts`の検査`page-bundle-within-budget`が通る | #3836 |
 | sankeyの見本6件(day-hours、fee-split、phone-storage、revenue、salary、token-allocation)を幅390で寄って追う形に置いた時、全体図に部品が1つ以上描かれ、どの部品も全体図の描く所に収まる | `pnpm exec vitest run packages/dragon/test/follow-overview.test.ts`の検査`overview-has-parts-day-hours`と`overview-has-parts-fee-split`と`overview-has-parts-phone-storage`と`overview-has-parts-revenue`と`overview-has-parts-salary`と`overview-has-parts-token-allocation`が通る | #3849 |
@@ -445,11 +445,11 @@
 | 場面を並べて見せる図は、印刷の形で全ての場面を最後の段の形で積む | `pnpm exec vitest run packages/dragon/test/scenes.test.ts` check `scenes-print-stacks-all-at-last-step` passes | #3938 |
 | 幅360pxで課題の最小の状態の図の段4を開くと、線の先の「失敗」の箱と「失敗する」の札が窓の中に在る | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-state-target-in-window`が通る | #3871 |
 | 幅360pxで課題の最小の構成図の段3を開くと、線の先の「記録」の箱と「記録する」の札が窓の中に在る | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-architecture-target-in-window`が通る | #3871 |
-| 段で動く物が今の大きさの窓に収まらない段は、窓を引いて図を縮めて見せる (課題の3つの図、幅360pxと390px) | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-wide-steps-zoom-out`が通る | #3871 |
-| 窓を引いた段でも、窓に映る箱の名前の字は読める大きさ (`READABLE_PX`、10.5px) を下回らない (課題の3つの図と、寄って追う形になる全ての見本、幅360pxと390px) | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-never-below-readable`が通る | #3871 |
+| 段で動く物が今の大きさの窓に収まらない段でも、窓は一番小さい字が10.5pxを割る倍率まで引かない (課題の3つの図、幅360pxと390px。#4141で、窓を引いて図を縮める形から変えた) | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-wide-steps-stop-at-readable`が通る | #3871、#4141 |
+| 窓を引いた段でも、窓に映る一番小さい字は読める大きさ (`READABLE_PX`、10.5px) を下回らない (#4141で箱の名前の字から変えた) (課題の3つの図と、寄って追う形になる全ての見本、幅360pxと390px) | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-never-below-readable`が通る | #3871 |
 | 幅360pxで課題の最小の構成図の段3を開くと、窓の端で切れる線の元の「呼ぶ側」の箱に、名前を書いた札を窓の枠の内に出す | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-architecture-cut-source-gets-tag`が通る | #3871 |
 | 幅360pxで課題の最小の木の図の段2を開くと、番号の丸に近い側の足した枝が窓の中に在り、窓の端で切れる足した枝には名前を書いた札を窓の枠の内に出す | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-mind-cut-branches-get-tags`が通る | #3871 |
-| 寄って追う形の全体図に出す今見ている所の枠は、窓を引いた段で、窓が映す図の広さに合わせて大きくなる | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-overview-frame-grows`が通る | #3871 |
+| 寄って追う形の全体図に出す今見ている所の枠は、窓が映す図の広さと同じ比で大きさが変わり、窓は一番小さい字が10.5pxを割る倍率まで引かない (#4141で、窓を引くのを一番小さい字で止める形に変えた) | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-overview-frame-matches-readable-scale`が通る | #3871、#4141 |
 | 段で動く物が今の大きさで窓に収まる段は窓を引かず、今と同じ所に止まる。窓を引いた段の次の収まる段は、元の大きさに戻る | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-fitting-steps-unchanged`が通る | #3871 |
 | 時系列図の窓は、段で動く物が収まらない段でも引かない | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts`の検査`follow-zoom-sequence-never-zooms`が通る | #3871 |
 | 線の端の箱が窓に収まる段は、窓を寄せ直さず今の所に止まる | `pnpm exec vitest run packages/dragon/test/follow-ends.test.ts`の検査`follow-ends-fitting-steps-kept`が通る | #3871 |
@@ -482,3 +482,14 @@
 | 5つの色味の明るい側と暗い側の全てで、試す図と判定の表の見本を描いた頁を`axe-core`の規則`color-contrast`で調べると、違反が0件 | `pnpm exec vitest run packages/dragon/test/palette-contrast-browser.test.ts --reporter=verbose` check `axe-color-contrast-try-and-judge` passes | #4140 |
 | 色を直した後も、全ての色味の明暗それぞれで、色覚の型を模した2色の差と通常の見え方の差が今の下限を満たす | `pnpm exec vitest run packages/dragon/test/look.test.ts --reporter=verbose` check `palettes-keep-cvd-separation` passes | #4140 |
 | 描き方のfileは色と字の大きさを直に書かず、値の表から読む | `pnpm exec vitest run packages/dragon/test/look.test.ts --reporter=verbose` check `renderers-read-values-from-one-table` passes | #4140 |
+| 幅390と320の頁で全ての見本 (日本語と英語) を再生の部品で描くと、図の中の一番小さい字 (字の大きさに画面への縮尺を掛けた値。隅の全体図、隠れた字、出てくる途中の動きの字を除く) が10.5px以上 | `pnpm exec vitest run packages/dragon/test/narrow-text-browser.test.ts --reporter=verbose` check `narrow-figures-keep-text-at-least-10-5px` passes | #4141 |
+| 見せ方を選ぶ関数 (`chooseView`) は、全体を枠へ収めた時に図の中の一番小さい字が10.5pxを割る図に、寄って追う形を返す | `pnpm exec vitest run packages/dragon/test/fixed-view-size.test.ts --reporter=verbose` check `choose-view-follows-when-smallest-text-under-10-5` passes | #4141 |
+| 配管の図は、枠が狭い時、図の中の一番小さい字が10.5px以上に見える倍率で始める | `pnpm exec vitest run packages/dragon/test/fixed-view-size.test.ts --reporter=verbose` check `pipe-starts-at-zoom-for-smallest-text` passes | #4141 |
+| 縮めずに収まる幅 (図の幅以上) では、今と同じく全体を止めて見せ、元の幅より大きく描かない | `pnpm exec vitest run packages/dragon/test/fixed-view-size.test.ts --reporter=verbose` check `choose-view-text-capped-at-natural` passes | #4141 |
+| 書き手が原本の`view`で決めた図と、寄って追う形にしない種類 (判定の表) と、場面を持つ図は、今と同じく書き手の決めた形と止めた形で見せる | `pnpm exec vitest run packages/dragon/test/fixed-view-size.test.ts --reporter=verbose` check `choose-view-keeps-author-and-fixed-kinds` passes | #4141 |
+| 図の幅より狭い枠は、説明の頁の幅でも一番小さい字で見せ方を決める。見せ方を書かない注文の図は、元の幅の枠では全体を止めて見せ、幅720pxの枠では寄って追う | `pnpm exec vitest run packages/dragon/test/state-diagram.test.ts --reporter=verbose` check `order-chooses-view-from-smallest-text` passes | #4141 |
+| 寄って追う窓は、段で動く物が窓に収まらない段でも、窓に映る一番小さい字が10.5pxを割る倍率まで引かない (課題の3つの図と、寄って追う形になる全ての見本、幅360pxと390px) | `pnpm exec vitest run packages/dragon/test/follow-zoom.test.ts --reporter=verbose` check `follow-zoom-never-below-readable` passes | #4141 |
+| 幅600pxの枠で横に並べた試す図を寄って追う見せ方で再生すると、チップが待ち行列へ入る段の窓は字を縮めず、待ち行列の四角の一部を映す | `pnpm exec vitest run packages/dragon/test/interactive-side.test.ts --reporter=verbose` check `interactive-side-follow-keeps-text-readable-when-queue-does-not-fit` passes | #4141 |
+| 列の図のボードは、帯を積んでも一番小さい字が10.5pxを割る幅324の枠では寄って追い、割らない幅390の枠では全体を止めて見せる | `pnpm exec vitest run packages/dragon/test/lineup-board.test.ts --reporter=verbose` check `lineup-board-narrow-stacks-lanes` passes | #4141 |
+| 列の図の駅の流れも、一番小さい字が10.5pxを割る幅324の枠では寄って追い、割らない幅390の枠では全体を止めて見せる | `pnpm exec vitest run packages/dragon/test/lineup-stations.test.ts --reporter=verbose` check `lineup-stations-narrow-runs-down` passes | #4141 |
+| `fitWide`と`fitNarrow`を渡した配管の図は、携帯の幅の枠では図の中の一番小さい字が10.5px以上になる幅で始める | `pnpm exec vitest run packages/dragon/test/pipe-layout-quality.test.ts --reporter=verbose` check `pipe-fit-wide-keeps-readable-text` passes | #4141 |

@@ -8,6 +8,7 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ### Fixed
 
+- Narrow diagrams now keep their smallest text at 10.5px or larger by following the action instead of shrinking the whole figure, and pipe diagrams start at a readable zoom (#4141)
 - The checkout player now reports its initial step, validates playback speed like other players, and mounts notation through the light entry without loading the JSON schema check (#4138)
 - Players now ignore step controls after `destroy()` instead of calling `onStep` (#4137)
 - Rows-style Sankey diagrams now keep descending bands and their amount tags inside the frame when the first row starts with a flow (#4139)

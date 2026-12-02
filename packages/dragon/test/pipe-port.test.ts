@@ -512,9 +512,9 @@ describe("再生の部品", () => {
     const m = mount(source, 390, { lang: "ja", zoom: "readable" });
     expect(m.frame()?.dataset.dragon, "狭い枠の図を送る枠にしていない").toBe("pan");
     expect(m.player.held, "置いた時から送らない間").toBe(false);
-    // 拡大と縮小をした後は送らない間にし、段を選ぶと送り直す
-    m.button("zoom-in")?.click();
-    expect(m.player.held, "拡大した後").toBe(true);
+    // 読める上限の倍率から縮小した後は送らない間にし、段を選ぶと送り直す
+    m.button("zoom-out")?.click();
+    expect(m.player.held, "縮小した後").toBe(true);
     m.player.goTo(1);
     expect(m.player.held, "段を選んだ後").toBe(false);
     // 図を回して送った後も送らない間にする

@@ -29,7 +29,7 @@ import "./built-globals";
  * 崩れを数える部品と知らせる文の元の code を、検査の外で先に読む。
  * 検査の中で初めて読むと、混んだ機械で変換だけで数秒かかる (#3410)
  */
-const [{ findBreaks }, { describeBreak, checkLayoutText }, { PIPE_LOOK }, page, { FILL_NAME_PX, PIPE_FIRST, ZOOM }] = await Promise.all([
+const [{ findBreaks }, { describeBreak, checkLayoutText }, { PIPE_LOOK, PIPE_SMALLEST_TEXT_SIZE }, page, { FILL_NAME_PX, PIPE_FIRST, ZOOM }] = await Promise.all([
   import("../src/render/breaks"),
   import("../src/render/layout-check"),
   import("../src/look/pipe"),
@@ -881,18 +881,18 @@ describe("再生の部品", () => {
   }
 
   // 2 つの枠と枠に収まる図を 1 件で描いて置くと、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。枠ごとの件に分ける
-  // #3721 は全体を枠に収めると名前の字が10.5pxを下回る図を、名前が10.5pxに見える幅で始めた。パッチの並べ方 (#3761) はこの下限を持たず、
+  // #3721 は全体を枠に収めると名前の字が10.5pxを下回る図を、名前が10.5pxに見える幅で始めた。#4141 は配管の図の一番小さい字へ下限を広げた。パッチの並べ方 (#3761) はこの下限を持たず、
   // 600px以上の枠は `fitWide` だけなら全体を収め (Tracelyth #177)、`fitNarrow` も渡すと名前の字を `FILL_NAME_PX` に届く幅で始める (Tracelyth #230)。
-  // 600pxより狭い枠は `fitWide` を読まず、槽の残高の字が `PIPE_FIRST.narrowPx` に届く幅で始めて横に送る (#3450)
+  // 600pxより狭い枠は `fitWide` を読まず、一番小さい字が `PIPE_FIRST.narrowPx` に届く幅で始めて横に送る (#3450、#4141)
   describe.for([1200, 390])("%ipx の枠", (frame) => {
     it("pipe-fit-wide-keeps-readable-text", () => {
       const wide = parse(gridText(3, 3, { layout: "top" }));
       const layout = api.renderDiagram(wide, { lang: "ja", width: frame }).layout;
       expect(layout.width, "図が1300pxより狭い").toBeGreaterThan(1300);
       const phone = frame < ZOOM.fit;
-      // 600px以上の枠は人の名前の字、狭い枠は槽の残高の字の大きさを見る
+      // 600px以上の枠は人の名前の字、狭い枠は字の表の一番小さい大きさを見る
       const [what, floor, size] = phone
-        ? ["槽の残高の字", PIPE_FIRST.narrowPx, Math.min(...layout.levels.map((l) => l.text.h))]
+        ? ["一番小さい字", PIPE_FIRST.narrowPx, PIPE_SMALLEST_TEXT_SIZE]
         : ["名前の字", FILL_NAME_PX, Math.min(...layout.parties.map((p) => p.label.h))];
       // 全体を枠に収めると字が下限を下回る図
       expect((size * Math.min(frame, layout.width)) / layout.width, `全体を収めても${what}が下限に届く図`).toBeLessThan(floor);

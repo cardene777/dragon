@@ -1,0 +1,128 @@
+/**
+ * 幅390pxと320pxの頁で全見本を描き、図の中の字が10.5pxより小さくならないことをChromiumで確かめる (#4141)。
+ * 購入の図はShadow DOMの中へ描くため、ここで測る通常の図の字を持たないので外す。
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { atLoad } from "./at-load";
+import { fileChromium } from "./page-needs";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const CDN = join(ROOT, "dist/cdn");
+const ENTRY = "dragon.js";
+const PAGE = "http://localhost/";
+const LOCAL_ROOT = `${PAGE}cdn/`;
+const SETTLE = 15_000;
+const PAGES_AT_ONCE = 6;
+const EXAMPLES = join(ROOT, "examples");
+const FONT_CSS =
+  /^https:\/\/cdn\.jsdelivr\.net\/npm\/@fontsource-variable\/(noto-sans-jp|jetbrains-mono)@[^/]+\/index\.css$/u;
+
+interface Measurement {
+  width: number;
+  file: string;
+  min: number;
+  text: string;
+  mode: string;
+}
+
+const escape = (text: string): string => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+
+/** `examples`の配下にある日本語と英語の全ての見本 */
+function exampleFiles(dir = EXAMPLES): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    return entry.isDirectory() ? exampleFiles(path) : entry.name.endsWith(".dragon") ? [relative(EXAMPLES, path)] : [];
+  });
+}
+
+function isPurchaseDiagram(source: string): boolean {
+  return source
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line && !line.startsWith("//"))
+    ?.startsWith("checkout") ?? false;
+}
+
+const MEASURED = await atLoad("幅390pxと320pxで全見本の字を測る", async () => {
+  const browser = await fileChromium();
+  const rows: Measurement[] = [];
+  const excluded: string[] = [];
+  const files = exampleFiles().sort();
+  for (const width of [390, 320]) {
+    const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: "reduce" });
+    context.setDefaultTimeout(SETTLE);
+    try {
+      const measured = await Promise.all(
+        Array.from({ length: PAGES_AT_ONCE }, async (_, column) => {
+          const columnRows: Array<{ index: number; row: Measurement }> = [];
+          for (let index = column; index < files.length; index += PAGES_AT_ONCE) {
+            const file = files[index];
+            if (file === undefined) continue;
+            const source = readFileSync(join(EXAMPLES, file), "utf8");
+            if (isPurchaseDiagram(source)) {
+              if (width === 390) excluded.push(source);
+              continue;
+            }
+            const lang = file.endsWith(".en.dragon") ? "en" : "ja";
+            const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{margin:0;padding:0 16px}</style><script type="module" src="${LOCAL_ROOT}${ENTRY}"></script></head><body><pre class="dragon">${escape(source)}</pre></body></html>`;
+            const page = await context.newPage();
+            await page.route("**/*", async (route) => {
+              const url = route.request().url();
+              if (url === PAGE) return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
+              if (url.startsWith(LOCAL_ROOT)) {
+                const path = join(CDN, url.slice(LOCAL_ROOT.length));
+                return route.fulfill({ contentType: path.endsWith(".js") ? "text/javascript" : "application/json", body: readFileSync(path) });
+              }
+              if (FONT_CSS.test(url)) return route.fulfill({ contentType: "text/css", body: "" });
+              return route.abort();
+            });
+            try {
+              await page.goto(PAGE);
+              await page.waitForFunction(() => document.querySelector('[data-dragon="figure"], [data-dragon="judge"]') !== null, undefined, { timeout: SETTLE });
+              await page.waitForTimeout(600);
+              const found = await page.evaluate((frameWidth) => {
+                const items = [...document.querySelectorAll<SVGTextElement | SVGTSpanElement | HTMLElement>("svg text, svg tspan, [data-dragon='judge'] span, [data-dragon='judge'] th, [data-dragon='judge'] td")]
+                  .filter((element) => element.textContent?.trim() && !element.querySelector("tspan") && !element.closest('[data-dragon="overview"]'))
+                  .map((element) => {
+                    const style = getComputedStyle(element);
+                    const rect = element.getBoundingClientRect();
+                    const ctm = element instanceof SVGGraphicsElement ? element.getScreenCTM() : null;
+                    return { element, style, rect, size: Number.parseFloat(style.fontSize), scale: ctm ? Math.round(Math.hypot(ctm.a, ctm.b) * 100) / 100 : 1 };
+                  })
+                  .filter(({ style, rect }) => style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) !== 0 && rect.width > 0 && rect.right >= 0 && rect.left <= frameWidth);
+                const counts = new Map<number, number>();
+                for (const item of items) counts.set(item.scale, (counts.get(item.scale) ?? 0) + 1);
+                const scale = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 1;
+                const least = items.filter((item) => item.scale === scale).sort((a, b) => a.size - b.size)[0];
+                return { min: least ? Math.round(least.size * scale * 10) / 10 : Number.NaN, text: least?.element.textContent?.trim().slice(0, 16) ?? "", mode: document.querySelector("[data-view]")?.getAttribute("data-view") ?? "" };
+              }, width);
+              columnRows.push({ index, row: { width, file, ...found } });
+            } finally {
+              await page.close();
+            }
+          }
+          return columnRows;
+        }),
+      );
+      rows.push(...measured.flat().sort((a, b) => a.index - b.index).map(({ row }) => row));
+    } finally {
+      await context.close();
+    }
+  }
+  return { excluded, rows };
+});
+
+describe("狭い頁の全見本の文字サイズ (#4141)", () => {
+  it("narrow-figures-keep-text-at-least-10-5px", () => {
+    const { excluded, rows } = MEASURED.get();
+    expect(excluded).not.toHaveLength(0);
+    expect(excluded.every(isPurchaseDiagram)).toBe(true);
+    const failures = rows
+      .filter((row) => !Number.isFinite(row.min) || row.min < 10.5)
+      .map((row) => `幅${row.width}px、見本${row.file}、一番小さい字${row.min}px、「${row.text}」、見せ方${row.mode}`);
+    expect(failures).toEqual([]);
+  });
+});

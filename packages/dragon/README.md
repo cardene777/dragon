@@ -642,8 +642,8 @@ The motion, the step label, and `onStep` all follow this speed.
 Changing it during playback continues from the current point.
 `speed` and `setSpeed` take a finite number greater than 0 and throw a `RangeError` for anything else.
 
-In a frame narrower than 600px, a pipe diagram starts scaled to fit the frame width, so its box names look small.
-Pass `zoom: "readable"` to start zoomed in, so box names are readable (10.5px or larger on screen).
+In a frame narrower than 600px, a pipe diagram keeps its smallest text at 10.5px or larger and pans sideways when the whole diagram does not fit.
+Pass `zoom: "readable"` to start zoomed in until the smallest text is 10.5px or larger on screen.
 The frame grows to the zoomed diagram's height, and the diagram pans sideways.
 As the steps advance, the view pans to the parties in each step.
 The zoom-out button returns to the fitted view.
