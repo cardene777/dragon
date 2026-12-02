@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Diagram } from "../src/schema";
 import * as whole from "./all-kinds";
+import { atLoad } from "./at-load";
 import { exampleFiles, exampleText } from "./diagram-data";
 
 type Lang = "ja" | "en";
@@ -74,10 +75,23 @@ function lightChecks(cases: { file: string; lang: Lang; source: Source }[]): { l
   return JSON.parse(output) as { loadedBefore: boolean; results: { file: string; checked: Checked }[] };
 }
 
+const REFUSED_SCENES = await atLoad("答えを外した場面を新しい Node の軽い入口で検査する", () => {
+  const cases = SCENE_FILES.map(withoutFirstAnswer);
+  return { cases, light: lightChecks(cases) };
+});
+
+const ANSWERED_SAMPLES = await atLoad("答えを持つ試す図を新しい Node の軽い入口で検査する", () => {
+  const cases = TRY_FILES.map((file) => ({
+    file,
+    lang: languageOf(file),
+    source: readExample(file),
+  }));
+  return { cases, light: lightChecks(cases) };
+});
+
 describe("試す図の原本の検査 (#4136)", () => {
   it("try-validate-refuses-scene-without-answer", () => {
-    const cases = SCENE_FILES.map(withoutFirstAnswer);
-    const light = lightChecks(cases);
+    const { cases, light } = REFUSED_SCENES.get();
     expect(light.loadedBefore, "軽い入口が loadFor より前から try の部品を読んでいた").toBe(false);
     for (const one of cases) {
       const entries = [
@@ -98,12 +112,7 @@ describe("試す図の原本の検査 (#4136)", () => {
   });
 
   it("try-validate-keeps-answered-samples", () => {
-    const cases = TRY_FILES.map((file) => ({
-      file,
-      lang: languageOf(file),
-      source: readExample(file),
-    }));
-    const light = lightChecks(cases);
+    const { cases, light } = ANSWERED_SAMPLES.get();
     const failures: string[] = [];
     for (const one of cases) {
       const results = [
