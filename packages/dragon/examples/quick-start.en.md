@@ -1588,60 +1588,6 @@ step Notify lets the screen move on
   ask notify2, notify, worker, screen, Say it is done
 ```
 
-#### Stage of a try diagram
-
-A stage is a try diagram where the reader picks values and presses a button.
-Only the lines that hold for those values play as steps, and a one-line answer comes last.
-Write `group`, `box` and `answer` lines after `try`, without part lines, to make a stage.
-
-- `choose <field>: <value> as <label>, <value> [not: <field>, start: <value>]` is a pick. A value with `as` shows that label in the pick and wherever it is filled in. A value equal to the `not` field cannot be picked: picking it changes the other field to another value. `start` is the value picked at first
-- `press <button text> [keep]` is the button. With `keep`, each press stacks ledger rows, and a Reset button goes back to before the first press. Without it, picking a value again goes back to before the press
-- `wait <guide>` is the guide shown in the answer area before a press
-- `box <id> as <name> [over: <small text>, note: <short note>, for: <value>, rows: <count>]` is a box. Boxes between `group <band name>` and `end` sit side by side in the band. `over` is the small text above the name, and `note` is the short note below it. `for` is the picked value the box stands for. `rows` is how many ledger rows it shows, and older rows fold into "n more"
-- `name <id>: <name>` changes the name of a box
-- Under `step <title>`, a card line `<id> -> <id>, <id>: <card text>` runs a card along the lines. A ledger line `row <id>, <id>: <row text>` adds a ledger row. A status line `note <id>, <id>: <status text> [color: <color>]` changes the status text and color
-- `answer <answer> [tone: warn]` is the answer shown at the end of the last step. Write the reason on an indented `say` line. An answer with `tone: warn` is shown in amber
-
-Every line can carry `[when: <field> = <value> | <value>, <field> != <value>]`, and plays only when every condition holds.
-`{field}` in text becomes the label of the picked value, and `{field}` in an id position becomes the box whose `for` is that value. `{others}` becomes the `for` values that no field picked, and in an id position the boxes whose `for` is one of them.
-
-```dragon
-try Who can see a transfer
-
-choose system: canton as Canton Network, eth as Ethereum
-choose sender: Alice, Bob, Carol
-choose receiver: Bob, Carol, Alice [not: sender, start: Carol]
-press Send [keep]
-wait Pick the values and press Send
-
-group Nodes
-  box A as Node A [for: Alice, rows: 4]
-  box B as Node B [for: Bob, rows: 4]
-  box C as Node C [for: Carol, rows: 4]
-end
-group Global Synchronizer
-  box Sequencer [over: carrier, note: orders and carries, rows: 4]
-end
-
-name Sequencer: block proposer [when: system = eth]
-
-step The sender's node sends
-  say On {system}, {sender} sends.
-  {sender} -> Sequencer: ciphertext [when: system = canton]
-  {sender} -> Sequencer: transfer [when: system = eth]
-
-step Nodes that get the contents add a ledger row
-  Sequencer -> {receiver}: View [when: system = canton]
-  Sequencer -> A, B, C: contents [when: system = eth]
-  row {sender}, {receiver}: {sender}→{receiver} 100 USD [when: system = canton]
-  row A, B, C: {sender}→{receiver} 100 USD [when: system = eth]
-  note {others}: nothing arrives [color: slate, when: system = canton]
-
-answer The transfer {sender}→{receiver} never reaches the node of {others} [when: system = canton]
-  say Only the nodes of {sender} and {receiver} read the contents.
-answer Every node can read the transfer {sender}→{receiver} [tone: warn, when: system = eth]
-```
-
 ### Pipe diagram
 
 Start with `pipe <title>` to draw a pipe diagram, which follows one transaction step by step: the calls between contracts, the balances, and the stored values.

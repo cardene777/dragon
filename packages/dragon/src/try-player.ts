@@ -23,7 +23,6 @@ import { LOOK, TYPE } from "./look/values";
 import { cssFont as font } from "./render/parts";
 import type { DiagramModel, Step, TryPart } from "./schema";
 import { accepts, askFields, fromsOf, intoOf, stopOf, takesOf, type TryState } from "./try-state";
-import { mountStageControls, stageTexts } from "./stage-player";
 import type { Styles } from "./adopt-css";
 import { TRY_TEXT } from "./try-text";
 import type { NotationLang } from "./words";
@@ -99,7 +98,6 @@ export function ensureTryCss(doc: Document, styles?: Styles): void {
 
 /** 書き出した頁で試す図の操作が出しうる字。字の file に残す */
 export function tryTexts(model: DiagramModel, lang: NotationLang): string[] {
-  if (model.try?.stage !== undefined) return stageTexts(model.try.stage, lang);
   const w = TRY_TEXT[lang];
   const parts = model.try?.parts ?? [];
   return [
@@ -170,8 +168,7 @@ export interface TryControls {
 
 /**
  * 試す図の操作を作る。`model` は今の原本を描いた形、`layout` はその置き場所。
- * `add` は読み手の操作で作った段を受け取り、今の原本に足して描き直せた時に真を返す。
- * 舞台 (#3593) を持つ図は舞台の操作 (`stage-player.ts`) を置き、段を全て差し替える `set` を使う
+ * `add` は読み手の操作で作った段を受け取り、今の原本に足して描き直せた時に真を返す
  */
 export function mountTryControls(
   doc: Document,
@@ -180,9 +177,7 @@ export function mountTryControls(
   layout: TryLayout,
   lang: NotationLang,
   add: (step: Step) => boolean,
-  set?: (steps: Step[], from?: number) => boolean,
 ): TryControls {
-  if (model.try?.stage !== undefined && set !== undefined) return mountStageControls(doc, styles, model, lang, set);
   ensureTryCss(doc, styles);
   const words = TRY_TEXT[lang];
   const parts = model.try?.parts ?? [];

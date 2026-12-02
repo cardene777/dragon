@@ -915,9 +915,6 @@ if (read.ok) {
 箱の行の属性 `link` に飛び先を書くと、描いた図でその箱が飛び先への link になる。
 段の中の `source <名前> [url: <URL>]` の行は段の出典になり、1 つの段に何行でも書け、読み上げの段の一覧に名前の link で出る。
 飛び先と出典の URL には、`/` で始まる path か、`http://` か `https://` で始まる URL か、`#` で始まる頁の中の場所だけを書ける。
-部品の行の代わりに `choose` と `press` と `group` と `box` と `answer` の行を書いた試す図は舞台になる。
-読み手が値を選んで釦を押すと、選んだ値で `[when: ]` が成り立つ行だけが段として流れ、最後に答えの一文が出る。
-全ての行の書き方と見本は[記法の手引き](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.md#試す図の舞台)にある。
 
 ```dragon
 architecture 注文を倉庫へ回す

@@ -12,7 +12,6 @@
  * 書き出しは `scripts/build-validator.mjs` が ajv の設定 `{ allErrors: true, discriminator: true, strictTypes: false, messages: false }` で行う。
  * ajv の英語の文は書き出さないので、誤りの `message` は持たない。
  */
-import type { StageEvent, StageSpec } from "./stage";
 import type { UserBlocks } from "./user-blocks";
 import type { GitBranch } from "./blocks/branch/block";
 import type { ChartItem } from "./blocks/chart-item/block";
@@ -139,8 +138,7 @@ export type DiagramEvent =
   | CardMake
   | CardMove
   | CardDelete
-  | CardRefuse
-  | StageEvent;
+  | CardRefuse;
 
 /**
  * 時間軸の図 (#3165) の印の色を変える出来事と範囲の括弧の出来事と、目盛りと区切りと印の列と節目の型は、
@@ -399,8 +397,6 @@ export interface DiagramBlocks {
   check?: TryCheck[];
   /** 配管の図 (#3389) の始めの値。残高と、残高でない値 */
   hold?: PipeHold[];
-  /** 試す図の舞台 (#3593)。部品 (`part`) と一緒に書けない */
-  stage?: StageSpec;
   /** 表どうしの関係の図 (#3618) の表。書いた順に左から右へ並べる */
   table?: ErTable[];
   /** 集合の重なりの図 (#3620) の集まり。宣言した順に円を置く */
@@ -492,7 +488,7 @@ export interface DiagramModel {
   /** 列の図のチップと役と、見た目 (#3625)。見た目は版2の原本の根の `lineup` の欄から移す */
   lineup?: { items: LineupItem[]; roles?: LineupRole[]; shape?: LineupShape };
   /** 試す図 (#3337) の部品とチップと関門 (#3476)。版1の原本に無かった種類なので、版2の原本の `part` と `item` と `check` をそのまま持つ */
-  try?: { parts: TryPart[]; items: TryItem[]; sides?: string[][]; checks?: TryCheck[]; stage?: StageSpec; shape?: TryShape };
+  try?: { parts: TryPart[]; items: TryItem[]; sides?: string[][]; checks?: TryCheck[]; shape?: TryShape };
   /**
    * 配管の図 (#3389) の始めの値と、`[fold]` の呼び出しを畳んだ箱。版1の原本に無かった種類なので、版2の原本の `hold` をそのまま持つ。
    * `folds` は描く処理が畳んだ図 (`kinds/pipe/layout.ts` の `foldPipe`) だけが持ち、原本は持たない

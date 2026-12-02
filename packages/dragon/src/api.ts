@@ -140,25 +140,6 @@ export type { TreeLayout, TreeLink, TreePlaced, TreeRun } from "./kinds/tree/lay
 export type { SceneLanePlaced, SceneRowPlaced, ScenesPlaced, SceneText, TryChainPlaced, TryLayout, TryLogPlaced, TryMoment, TryNetLink, TryNodePlaced, TryPartPlaced, TryQueuePlaced, TryRoutePlaced, TryTitle } from "./kinds/try/layout";
 // 場面を選ぶ見た目の答えの一文と理由 (#3873)。場面の図 (`ScenesPlaced`) の答えが持つ
 export type { SceneAnswer } from "./kinds/try/scenes";
-export type { StageAnswerBox, StageBand, StageCard, StageLayout, StageMoment, StagePass, StageText } from "./stage-layout";
-export type {
-  Board,
-  BoardBox,
-  BoardRow,
-  StageAnswer,
-  StageBox,
-  StageColor,
-  StageCond,
-  StageEvent,
-  StageGroup,
-  StageLine,
-  StageName,
-  StagePick,
-  StagePress,
-  StageScene,
-  StageSpec,
-  StageValue,
-} from "./stage";
 export type { TryBlock, TryRecord, TryState, TryTrip } from "./try-state";
 export type {
   PipeArgRow,

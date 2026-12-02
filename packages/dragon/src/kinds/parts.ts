@@ -100,8 +100,7 @@ export interface KindParts<L extends Layout = Layout> {
   validate?(this: void, diagram: import("../schema").Diagram, lang: NotationLang): string[];
   notation?: {
     matches(text: string): boolean;
-    /** 記法へ書き戻す。`undefined` を返した図は共通の書き戻しに任せる (試す図は舞台の図だけを書き戻す、#3593) */
-    print?(this: void, diagram: import("../schema").Diagram): string | undefined;
+    print?(this: void, diagram: import("../schema").Diagram): string;
     /** 記法を読む。`lang` は誤りの文の言葉、`note` は 1 行目に `note` を書かない図の説明の見せ方の既定 (Markdown の頁の `note: pop`、#3890) */
     read(text: string, lang?: NotationLang, note?: import("../blocks/pop/block").NoteMode): import("../parser").Parsed;
   };

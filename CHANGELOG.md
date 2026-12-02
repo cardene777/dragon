@@ -6,12 +6,6 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ## [Unreleased]
 
-### Added
-
-- **A try diagram can be a stage: pick values, press, and read the answer** (#3593)
-
-  A stage has no part lines. The reader picks values in drop-downs (`choose`) and presses one button (`press`). Only the lines whose `[when: ]` holds for the picks play as steps: cards run between boxes, boxes add ledger rows and change their status, and a one-line `answer` comes last. Boxes sit side by side in bands (`group`), `{field}` fills in the picked value or the box that stands for it, and `{others}` the values nobody picked. With `keep`, each press stacks ledger rows, older rows fold into "n more", and a Reset button goes back to the start. The new example is `canton-network` in `packages/dragon/examples/`.
-
 ### Fixed
 
 - Narrow diagrams now keep their smallest text at 10.5px or larger by following the action instead of shrinking the whole figure, and pipe diagrams start at a readable zoom (#4141)

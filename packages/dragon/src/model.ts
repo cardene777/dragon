@@ -58,7 +58,6 @@ const rooted = (from: object): Obj => Object.fromEntries(ROOTED.flatMap((key) =>
 /**
  * 描く処理の形を版2の原本にする。空の並びは書かず、`blocks` の欄は `HOMES` の順に並べる。
  * 試す図 (#3337) は版1に無かった種類なので `HOMES` を通さず、部品 (`part`) とチップ (`item`) と並べる組 (`side`) と関門 (`check`、#3476) をこの順に置く。
- * 舞台 (#3593) を持つ試す図は、舞台の欄 (`stage`) だけを置く。
  * 量の図 (#3560) も版1に無かった種類で、見た目と項目を `blocks` でなく根の種類の欄 (`chart`) のまま移す。2つの軸で置く図 (#3622) の軸と課題と、回り続ける図の見た目 (#3638) も根の欄 (`matrix` と `cycle`) のまま移す
  * 手順の図 (#3561) も版1に無かった種類なので、箱 (`box`) と判断 (`choice`) と中身の帯 (`strip`) と今回は通らない道 (`path`) をこの順に置く。
  * パイプ図の置き方 (`layout`、Tracelyth #165) は、見せ方と同じく根の欄のまま移す
@@ -68,9 +67,7 @@ export function fromModel(model: DiagramModel, version: number): Diagram {
   if (own) return own.from(model, version);
   const source = model as unknown as Obj;
   const blocks: Obj = {};
-  if (model.kind === "try" && model.try?.stage !== undefined) {
-    blocks.stage = model.try.stage;
-  } else if (model.kind === "try") {
+  if (model.kind === "try") {
     blocks.part = model.try?.parts ?? [];
     if (!blank(model.try?.items)) blocks.item = model.try?.items;
     if (!blank(model.try?.sides)) blocks.side = model.try?.sides;
@@ -145,7 +142,6 @@ export function toModel(diagram: Diagram): DiagramModel {
         items: (b.item ?? []) as TryItem[],
         ...(b.side !== undefined ? { sides: b.side } : {}),
         ...(b.check !== undefined ? { checks: b.check } : {}),
-        ...(b.stage !== undefined ? { stage: b.stage } : {}),
         ...(diagram.try !== undefined ? { shape: diagram.try.shape } : {}),
       },
     };

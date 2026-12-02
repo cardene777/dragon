@@ -1572,59 +1572,6 @@ step 後で知らせると画面はすぐ進む
   ask 知らせる2, 後で知らせる, 処理の係, 画面, 終わったと知らせる
 ```
 
-#### 試す図の舞台
-
-舞台は、読み手が値を選んで釦を押すと、選んだ値で成り立つ行だけが段として流れ、最後に答えの一文が出る試す図。
-部品の行を書かずに、`try` の後に `group` と `box` と `answer` の行を書くと舞台になる。
-
-- `choose <欄>: <値> as <見せる字>, <値> [not: <欄>, start: <値>]` は選ぶ欄。`as` を書いた値は、選ぶ欄と読み替えた字にその字を出す。`not` に書いた欄と同じ値は選べず、同じ値を選ぶともう一方の欄が別の値に替わる。`start` は初めに選んでおく値
-- `press <釦の字> [keep]` は押す釦。`keep` を書くと押すたびに台帳の行を積み、「やり直す」の釦で押す前に戻る。書かなければ、値を選び直すと押す前に戻る
-- `wait <案内>` は、押す前に答えの欄に出す案内
-- `group <帯の名前>` から `end` までの間の `box <名札> as <名前> [over: <上の字>, note: <一言>, for: <値>, rows: <行の数>]` は帯に横に並べる箱。`over` は名前の上の小さな字、`note` は名前の下の一言、`for` はこの箱が受け持つ選ぶ値、`rows` は台帳に出す行の数で、古い行は「ほか n 行」に畳む
-- `name <名札>: <名前>` は箱の名前を替える行
-- `step <段の題>` の下には、札が走る線 `<名札> -> <名札>, <名札>: <札の字>` と、台帳に行を足す `row <名札>, <名札>: <台帳の行>` と、状態の字と色を替える `note <名札>, <名札>: <状態の字> [color: <色>]` を書く
-- `answer <答えの一文> [tone: warn]` は最後の段の終わりに出す答えで、字下げした `say` の行に理由を書く。`tone: warn` の答えは黄で出す
-
-どの行にも `[when: <欄> = <値> | <値>, <欄> != <値>]` を付けられ、全ての条件が成り立つ時だけ流れる。
-字の所の `{欄}` は選んだ値の字に、名札の所の `{欄}` はその値を `for` に持つ箱に読み替わる。`{ほか}` は、`for` に書いた値のうちどの欄でも選ばれなかった値に読み替わり、名札の所ではその値を `for` に持つ箱になる。
-
-```dragon
-try 送金の中身は誰に見えるのか
-
-choose 仕組み: canton as Canton Network, eth as Ethereum
-choose 送り手: Alice, Bob, Carol
-choose 送り先: Bob, Carol, Alice [not: 送り手, start: Carol]
-press 送る [keep]
-wait 値を選んで「送る」を押します
-
-group ノード
-  box A as Node A [for: Alice, rows: 4]
-  box B as Node B [for: Bob, rows: 4]
-  box C as Node C [for: Carol, rows: 4]
-end
-group Global Synchronizer
-  box Sequencer [over: 運ぶ人, note: 順序を付けて運ぶ, rows: 4]
-end
-
-name Sequencer: ブロックの提案者 [when: 仕組み = eth]
-
-step 送り手のノードが送る
-  say {仕組み} で {送り手} が送る。
-  {送り手} -> Sequencer: 暗号文 [when: 仕組み = canton]
-  {送り手} -> Sequencer: 送金 [when: 仕組み = eth]
-
-step 中身が届くノードの台帳に行が増える
-  Sequencer -> {送り先}: View [when: 仕組み = canton]
-  Sequencer -> A, B, C: 中身 [when: 仕組み = eth]
-  row {送り手}, {送り先}: {送り手}→{送り先} 100 ドル [when: 仕組み = canton]
-  row A, B, C: {送り手}→{送り先} 100 ドル [when: 仕組み = eth]
-  note {ほか}: 何も届かない [color: slate, when: 仕組み = canton]
-
-answer {送り手}→{送り先} の送金は {ほか} のノードに届きません [when: 仕組み = canton]
-  say {送り手} と {送り先} のノードだけが中身を読みます。
-answer {送り手}→{送り先} の送金は全てのノードが読めます [tone: warn, when: 仕組み = eth]
-```
-
 ### 配管の図
 
 `pipe <題>` で始めると、1 つのトランザクションの中で、Contract の呼び出しと残高と記録の値が段ごとにどう動くかを追う配管の図になる。
