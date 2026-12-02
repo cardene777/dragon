@@ -6,11 +6,23 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ## [Unreleased]
 
+## [0.96.0] - 2026-12-02
+
 ### Added
 
 - **A try diagram can be a stage: pick values, press, and read the answer** (#3593)
 
   A stage has no part lines. The reader picks values in drop-downs (`choose`) and presses one button (`press`). Only the lines whose `[when: ]` holds for the picks play as steps: cards run between boxes, boxes add ledger rows and change their status, and a one-line `answer` comes last. Boxes sit side by side in bands (`group`), `{field}` fills in the picked value or the box that stands for it, and `{others}` the values nobody picked. With `keep`, each press stacks ledger rows, older rows fold into "n more", and a Reset button goes back to the start. The new example is `canton-network` in `packages/dragon/examples/`, in Japanese and English, and the catalog lists it with the try diagrams.
+
+- **A stage can be an inspect scene: open what arrives and run the checks in order, drawn in three looks** (#3597)
+
+  Write `box` lines outside any band, and `test <name>: <description> [fail, why]` lines between `inspect <box>: <item> [from, to, key, ok, ng, look]` and `end`. On press, the item arrives from the sending box, opens with the key, and the checks run in the order written. A check fails when its `fail` condition holds. The `ok` reply goes to the receiving box when every check passes, and the `ng` reply when any fails. The looks are circuit and signal (`circuit`, the default), papers and stamps (`paper`) and a 3D inspection line (`iso`): the writer picks one with `look`, and the reader can switch with the Circuit, Paper and 3D buttons under the figure. In a narrow frame, an inspect scene follows the active area without shrinking the figure. The new example is `canton-checks` in `packages/dragon/examples/`, in Japanese and English, and the catalog lists it with the try diagrams.
+
+- `diagramToHtml` now accepts `page: true` to return a complete HTML page that can be opened as-is (#4124)
+
+### Changed
+
+- The editor's HTML tab and the gallery's code panel now show complete per-diagram HTML pages (#4124)
 
 ### Fixed
 
@@ -29,7 +41,6 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ### Added
 
-- `diagramToHtml` now accepts `page: true` to return a complete HTML page that can be opened as-is (#4124)
 - The guide now puts an Overview row at the top of each chapter group in the left contents menu. It opens the same chapter map as the chapter tab in the header and marks the row while that map is open (#4117)
 - The code panel of each gallery sample now colors the notation, JSON, and HTML forms the same way as the editor (#4111)
 - The editor has an HTML tab next to the notation and JSON tabs: it shows the diagram in the HTML form, redraws the diagram as you edit it, and reports mistakes line by line (#4113)
@@ -37,7 +48,6 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ### Changed
 
-- The editor's HTML tab and the gallery's code panel now show complete per-diagram HTML pages (#4124)
 - Framed diagrams, the gallery's diagram page, and the editor now show the playback buttons and the step number on the left of the header's lower row; the step title and body stay under the diagram, and the per-step progress bar is removed everywhere. A diagram placed with `mountDiagram` without a header keeps the buttons under the diagram (#4114)
 
 ### Fixed
@@ -671,10 +681,6 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 - **A pipe diagram can be drawn in the caller's own words** (#3584)
 
   The words under the tank amounts (Pending, Final, Undone), the labels on the sender's and receiver's tanks (In, Out), and the text of a folded box were fixed for each language. Pass `words.pipe` to `renderDiagram` or `mountDiagram` to replace any of them; `{steps}`, `{parties}`, and `{name}` in the folded box text and title become the numbers and the party name. Words you leave out keep the words of `lang`, and a diagram drawn without `words` is the same as before.
-
-- **A stage can be an inspect scene: open what arrives and run the checks in order, drawn in three looks** (#3597)
-
-  Write `box` lines outside any band, and `test <name>: <description> [fail, why]` lines between `inspect <box>: <item> [from, to, key, ok, ng, look]` and `end`. On press, the item arrives from the sending box, opens with the key, and the checks run in the order written. A check fails when its `fail` condition holds. The `ok` reply goes to the receiving box when every check passes, and the `ng` reply when any fails. The looks are circuit and signal (`circuit`, the default), papers and stamps (`paper`) and a 3D inspection line (`iso`): the writer picks one with `look`, and the reader can switch with the Circuit, Paper and 3D buttons under the figure. In a narrow frame, an inspect scene follows the active area without shrinking the figure. The new example is `canton-checks` in `packages/dragon/examples/`, in Japanese and English, and the catalog lists it with the try diagrams.
 
 ## [0.69.0] - 2026-11-09
 
