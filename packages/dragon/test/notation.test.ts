@@ -468,6 +468,31 @@ describe("記法から JSON へ", () => {
     }
   });
 
+  it("docs-describe-try-stage", () => {
+    // 記法の手引き 2 つの試す図の小節が、舞台 (#3593) の行の書き方と、読める舞台の見本を持つ。種類ごとの書き方は README から手引きへ移した (#3881)
+    const headings = { ja: "試す図", en: "Try diagram" } as const;
+    type StageDiagram = { kind?: string; blocks?: { stage?: { press?: { keep?: boolean }; script?: { lines?: { when?: unknown[] }[] }[]; answers?: unknown[] } } };
+    for (const { path, lang, kinds } of GUIDES) {
+      const section = sectionOf(readRepo(path), kinds);
+      const part = section.split(new RegExp(`^### ${headings[lang]}$`, "mu"))[1]?.split(/^#{2,3} /mu)[0] ?? "";
+      expect(part, `${path} の ${kinds} の節に ### ${headings[lang]} の小節が無い`).not.toBe("");
+      for (const word of ["choose <", "press <", "wait <", "group <", "box <", "name <", "row <", "note <", "answer <", "[when: ", lang === "ja" ? "{ほか}" : "{others}"])
+        expect(part, `${path} の試す図の小節に舞台の ${word} の書き方が無い`).toContain(word);
+      for (const attr of ["as", "not", "start", "keep", "over", "for", "rows", "tone"]) expect(part, `${path} の試す図の小節に舞台の ${attr} の書き方が無い`).toContain(`\`${attr}`);
+      const parse = api("parseNotation");
+      const stages = api("extractDiagrams")(part).flatMap((fence) => {
+        const parsed = parse(fence.source);
+        const diagram = (parsed.ok ? parsed.diagram : {}) as StageDiagram;
+        return diagram.blocks?.stage ? [diagram.blocks.stage] : [];
+      });
+      expect(stages, `${path} の試す図の小節に読める舞台の見本が無い`).toHaveLength(1);
+      const [stage] = stages;
+      expect(stage?.press?.keep, `${path} の舞台の見本の press が keep を持たない`).toBe(true);
+      expect((stage?.answers ?? []).length, `${path} の舞台の見本に answer の行が無い`).toBeGreaterThan(0);
+      expect((stage?.script ?? []).flatMap((s) => s.lines ?? []).some((line) => (line.when ?? []).length > 0), `${path} の舞台の見本に [when: ] を付けた行が無い`).toBe(true);
+    }
+  });
+
   it("readme-opens-with-catalog-install-and-first-diagram", () => {
     // 4 つの README は、何をする道具かの後に見本帳の場所、入れ方、最初の図の順に並び、もう 1 つの言葉の README へ link する (#3317)
     const CATALOG = "https://cardene777.github.io/dragon/";

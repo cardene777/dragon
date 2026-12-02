@@ -1,0 +1,59 @@
+// Canton Network と Ethereum で、3 人の送金の中身がどのノードの台帳に残るかを、押して比べる
+try 送金の中身は誰に見えるのか
+
+choose 仕組み: canton as Canton Network, eth as Ethereum
+choose 送り手: Alice, Bob, Carol
+choose 送り先: Bob, Carol, Alice [not: 送り手, start: Carol]
+press 送る [keep]
+wait 仕組みと 2 人を選んで「送る」を押します
+
+group 送金アプリ
+  box アプリ as 送金アプリ [note: 選んだ 2 人の間で 100 ドルを送る]
+end
+group ノード
+  box A as Node A [over: Participant Node, note: Alice を host する, for: Alice, rows: 4]
+  box B as Node B [over: Participant Node, note: Bob を host する, for: Bob, rows: 4]
+  box C as Node C [over: Participant Node, note: Carol を host する, for: Carol, rows: 4]
+end
+group Global Synchronizer
+  box Sequencer [note: 順序を付けて運ぶ, rows: 4]
+  box Mediator [note: 確かめた結果を集める, rows: 4]
+end
+
+name Sequencer: ブロックの提案者 [when: 仕組み = eth]
+name Mediator: Mediator は無い [when: 仕組み = eth]
+
+step 送り手のノードがコマンドを受ける
+  say 送金アプリが {送り手} のノードへ、{送り先} に 100 ドルを送るコマンドを渡す。
+  アプリ -> {送り手}: コマンド
+
+step 送り手のノードが次へ渡す
+  say {仕組み} で、{送り手} のノードが送金を次へ渡す。
+  {送り手} -> Sequencer: 暗号文 [when: 仕組み = canton]
+  {送り手} -> Sequencer: 送金 [when: 仕組み = eth]
+  row Sequencer: 暗号文 宛先 {送り手}と{送り先} [when: 仕組み = canton]
+  row Sequencer: {送り手}→{送り先} 100 ドル [when: 仕組み = eth]
+  note Sequencer: 暗号文と宛先だけを見る [color: amber, when: 仕組み = canton]
+  note Sequencer: 中身を読める [color: green, when: 仕組み = eth]
+
+step 中身が届くノードの台帳に行が増える
+  say 中身を受け取ったノードだけが、自分の台帳に送金の行を足す。
+  Sequencer -> {送り手}, {送り先}: View [when: 仕組み = canton]
+  Sequencer -> A, B, C: 中身 [when: 仕組み = eth]
+  row {送り手}, {送り先}: {送り手}→{送り先} 100 ドル [when: 仕組み = canton]
+  row A, B, C: {送り手}→{送り先} 100 ドル [when: 仕組み = eth]
+  note {送り手}, {送り先}: 中身を読める [color: green, when: 仕組み = canton]
+  note {ほか}: 何も届かない [color: slate, when: 仕組み = canton]
+  note A, B, C: 中身を読める [color: green, when: 仕組み = eth]
+
+step 確かめた結果を集める
+  say {仕組み} で、送金が正しいことを確かめる。
+  {送り先} -> Mediator: Confirmation [when: 仕組み = canton]
+  row Mediator: {送り手}と{送り先}の確認 [when: 仕組み = canton]
+  note Mediator: Confirmation だけを見る [color: amber, when: 仕組み = canton]
+  note Mediator: 各ノードが確かめる [color: slate, when: 仕組み = eth]
+
+answer {送り手}→{送り先} の送金は {ほか} のノードに届きません [when: 仕組み = canton]
+  say {送り手} と {送り先} のノードだけが中身を読みます。Sequencer と Mediator は間に立ちますが、中身を読めません。
+answer {送り手}→{送り先} の送金は全てのノードが読めます [tone: warn, when: 仕組み = eth]
+  say {ほか} はこの送金に関わっていませんが、この送金は {ほか} のノードの台帳にも残ります。

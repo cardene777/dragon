@@ -15,6 +15,8 @@ import * as dragon from "../src/core";
 // 判定の表 (#3879) と購入の図は種類の読み方が記法を読むので、参照の囲みを読む前にその種類を登録する。購入の図の囲みは早見表が持つ (#3909)
 import "../src/kind-use/checkout";
 import "../src/kind-use/judge";
+// 試す図の舞台 (#3593) も種類の読み方が記法を読むので、参照の囲みを読む前に試す図の種類を登録する
+import "../src/kind-use/try";
 // 資料の例の図を描いて崩れを数える (#3909)。例が載せる図の種類だけを登録する
 import "../src/kind-use/architecture";
 import "../src/kind-use/chart";

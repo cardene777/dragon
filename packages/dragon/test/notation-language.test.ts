@@ -15,6 +15,8 @@ import "../src/kind-use/git";
 // 記法の手引きの判定の表の囲み (#3879) は、判定の表の読み方で読む
 import "../src/kind-use/judge";
 import "../src/kind-use/sequence";
+// 記法の手引きの試す図の舞台の囲み (#3593) は、試す図の種類の読み方で読む
+import "../src/kind-use/try";
 import "../src/kind-use/state";
 import "../src/kind-use/time";
 import "../src/kind-use/tree";

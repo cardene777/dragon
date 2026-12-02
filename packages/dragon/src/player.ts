@@ -597,6 +597,7 @@ export function mountDiagram(
         rendered.layout as TryLayout,
         lang,
         (added) => add(added),
+        (next, from) => set(next, from),
       )
     : undefined;
   // 配管の図の段の矢印と呼び出しの結果は帯の下に置き、段を送る釦を図のすぐ下に保つ (#3418、#3450)。配管の図を描けたので、配管の図の塊は届いている
@@ -1112,9 +1113,15 @@ export function mountDiagram(
    * 動きを嫌う設定では足した段の止め絵で止め、そうでなければ足した段を流して、その段の止め絵で止める。
    * 描けない原本になる時は段を足さずに訳を出し、偽を返す
    */
-  const add = (added: Step): boolean => {
+  const add = (added: Step): boolean => (session ? set([...session.steps, added], session.steps.length) : false);
+
+  /**
+   * 試す図の今の原本の段を `nextSteps` に差し替えて描き直す (舞台、#3593)。`from` を渡した時はその段へ移って流し、最後の段の止め絵で止める。
+   * 渡さない時と動きを嫌う設定では最後の段の止め絵で止める。描けない原本になる時は段を替えずに訳を出し、偽を返す
+   */
+  const set = (nextSteps: Step[], from?: number): boolean => {
     if (!session || !controls) return false;
-    const next = keepParsed(session, { ...session, steps: [...session.steps, added] });
+    const next = keepParsed(session, { ...session, steps: nextSteps });
     let drawn: Rendered;
     try {
       // 足した後も今の枠の幅で並べる。狭い枠で縦に組んだ形のまま描き直す (#3366)
@@ -1139,9 +1146,10 @@ export function mountDiagram(
     mode = viewOf(width, height);
     controls.update(drawn.layout as TryLayout);
     controls.arrange(mode, width);
-    step = count - 1;
+    const begin = from === undefined ? count - 1 : Math.min(count - 1, Math.max(0, from));
+    playing = !reduce && from !== undefined;
+    step = playing ? begin : count - 1;
     const span = timeline.steps[step] as Span;
-    playing = !reduce;
     at = playing ? span.start : (timeline.stills[step] ?? span.start);
     place(markup());
     show();

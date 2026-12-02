@@ -646,6 +646,39 @@ describe("書いた図が使う個別ブロックだけを読む軽い入口 (#3
     expect(out.loaded, "移れる道の無い状態遷移図で読んだ個別ブロック").not.toContain("side-path");
   });
 
+  it("light-load-for-reads-stage", async () => {
+    // 舞台の記法を読む処理は後から読む (#3593)。読む前は待つ関数を名指して止め、記法か舞台を持つ原本を loadFor に渡した後は読んで書き戻せる
+    const whole = await importEntry<Entry & { printNotation(diagram: unknown): string }>(name);
+    expect(whole, "既定の入口を読めない").toBeDefined();
+    if (!whole) return;
+    const text = readFileSync(join(EXAMPLES, "canton-network.dragon"), "utf8");
+    const parsed = whole.parseNotation(text);
+    expect(parsed.ok, "既定の入口で舞台の見本を読めない").toBe(true);
+    if (!parsed.ok) return;
+    const fromText = inFreshNode<{ before: string; after: string }>(`
+      const text = ${JSON.stringify(text)};
+      const first = () => { const read = light.parseNotation(text); return read.ok ? "読めた" : read.errors[0].message; };
+      out.before = first();
+      await light.loadFor(text);
+      out.after = first();
+    `);
+    expect(fromText.before, "舞台を読む処理を読む前に舞台の記法を読んだ時の誤り").toContain("loadFor");
+    expect(fromText.after, "loadFor の後に舞台の記法を読めない").toBe("読めた");
+    // 見本帳は種類の塊 (loadKind) を待ってから記法を読むので、試す図の塊を読めば舞台の記法も読める
+    const fromKind = inFreshNode<{ after: string }>(`
+      await light.loadKind("try");
+      const read = light.parseNotation(${JSON.stringify(text)});
+      out.after = read.ok ? "読めた" : read.errors[0].message;
+    `);
+    expect(fromKind.after, "試す図の種類を loadKind で読んだ後に舞台の記法を読めない").toBe("読めた");
+    const fromJson = inFreshNode<{ printed: string }>(`
+      const source = ${JSON.stringify(parsed.diagram)};
+      await light.loadFor(source);
+      try { out.printed = light.printNotation(source); } catch (e) { out.printed = e.message; }
+    `);
+    expect(fromJson.printed, "舞台を持つ原本を loadFor に渡した後に書き戻した字").toBe(whole.printNotation(parsed.diagram));
+  });
+
   /** 後から読む種類の原本の見本ごとに 1 件。原本から引く個別ブロックが記法から引く物より少ないと、書き戻した字が既定の入口と食い違うか、書き戻した記法を読めない (#3580) */
   describe.for(JSON_SAMPLES)("$file", ({ file, source }) => {
     it("light-load-for-reads-json-blocks", async () => {

@@ -26,6 +26,7 @@ import { askFields, fromsOf, intoOf, takesOf, type TryRecord, type TryState, Try
 import { TRY_TEXT } from "../../try-text";
 import { DEFAULT_LANG, type NotationLang } from "../../words";
 import { textWidth } from "../../layout/measure";
+import { layoutStage, type StageLayout } from "../../stage-layout";
 import { type Layout, labelStyle, labelText, type Point, type Rect } from "../../layout/scene";
 import { wrap } from "../../layout/wrap";
 import { pickScene, readScenes, type SceneAnswer, type SceneRow, type Scenes } from "./scenes";
@@ -169,6 +170,8 @@ export interface TryLayout extends Layout {
   valueField?: number;
   /** チップごとの、図に出す名前。書き手が書いた名前も読み手が打った名前も切らずに出す (#3458) */
   names: Record<string, string>;
+  /** 舞台 (#3593) の置き場所。舞台を持つ図だけが持ち、部品の欄は空にする */
+  stage?: StageLayout;
   /** 場面を選ぶ見た目の図 (`[shape: scenes]`、#3873) の場面の図。持つ図は部品を積まない */
   scenes?: ScenesPlaced;
 }
@@ -355,6 +358,33 @@ export function layoutTry(
   lang: NotationLang = DEFAULT_LANG,
   options: TryOptions = {},
 ): TryLayout {
+  if (diagram.try?.stage !== undefined) {
+    const placed = layoutStage(diagram, lang, options.width);
+    return {
+      kind: "try",
+      arrangement: placed.width < TRY_LOOK.width ? "stack" : "row",
+      width: placed.width,
+      height: placed.height,
+      regions: [],
+      boxes: [],
+      lifelines: [],
+      edges: [],
+      labels: [],
+      actions: [],
+      badges: [],
+      paths: [],
+      ends: [],
+      parts: [],
+      states: [],
+      moments: [],
+      routes: [],
+      queues: [],
+      chains: [],
+      chip: { w: 0, h: 0 },
+      names: {},
+      stage: placed.stage,
+    };
+  }
   // 場面を選ぶ見た目の図 (#3873) は、書き手の最後の段が選ぶ場面のやり取りと答えを全て描いた止め絵を並べる
   if (diagram.try?.shape === "scenes") return layoutScenes(diagram, { ...options, rows: true, answer: true });
   const words = TRY_TEXT[lang];
@@ -960,12 +990,15 @@ export function tryFocusParts(layout: TryLayout, diagram: DiagramModel, step: nu
   return [...lead, ...lines, ...rest];
 }
 
-/** 全体図に描く試す図の部品 (#3337)。網の節と待ち行列の枠と、最後の時点に出ているブロックと記録 */
+/** 全体図に描く試す図の部品 (#3337)。網の節と待ち行列の枠と、最後の時点に出ているブロックと記録と、舞台の帯と箱 */
 export function tryOverview(layout: TryLayout): TryOverviewShape[] {
   const color = T.color.part;
   const last = layout.moments[layout.moments.length - 1];
   const r = T.route.r;
   return [
+    // 舞台 (#3593) は帯を地に、帯に並べた箱を札に描く
+    ...(layout.stage?.bands ?? []).map((b) => ({ rect: b.rect, band: true, color })),
+    ...Object.values(layout.stage?.cards ?? {}).map((c) => ({ rect: c.rect, band: false, color })),
     ...layout.queues.map((q) => ({ rect: q.box, band: true, color })),
     ...layout.routes.flatMap((route) =>
       route.nodes.map((n) => ({
