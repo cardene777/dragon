@@ -170,8 +170,9 @@ describe("縦に組んだ列の図を寄って追う窓 (#3365)", () => {
 
   it("follow-stack-wide-stays-row", () => {
     const diagram = auction();
-    const svg = mounted(diagram, 880);
-    expect(svg.getAttribute("data-view"), "幅 880 の枠の見せ方").toBe("fixed");
-    expect(svg.getAttribute("data-lineup-arrangement"), "幅 880 の枠の並べ方").toBe("row");
+    // 横に並べた図 (幅934px) を縮めずに収める枠では、横に並べたまま全体を止める。図を縮めないので、それより狭い枠では縦に組む (#4141)
+    const svg = mounted(diagram, 960);
+    expect(svg.getAttribute("data-view"), "幅 960 の枠の見せ方").toBe("fixed");
+    expect(svg.getAttribute("data-lineup-arrangement"), "幅 960 の枠の並べ方").toBe("row");
   });
 });
