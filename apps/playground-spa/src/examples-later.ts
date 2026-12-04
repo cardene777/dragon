@@ -204,6 +204,24 @@ import refundCheckJa from "../../../packages/dragon/examples/refund-check.dragon
 import refundCheckEn from "../../../packages/dragon/examples/refund-check.en.dragon?raw";
 import airdropCheckJa from "../../../packages/dragon/examples/airdrop-check.dragon?raw";
 import airdropCheckEn from "../../../packages/dragon/examples/airdrop-check.en.dragon?raw";
+import utxoSetJa from "../../../packages/dragon/examples/utxo-set.dragon?raw";
+import utxoSetEn from "../../../packages/dragon/examples/utxo-set.en.dragon?raw";
+import warehouseLotsJa from "../../../packages/dragon/examples/warehouse-lots.dragon?raw";
+import warehouseLotsEn from "../../../packages/dragon/examples/warehouse-lots.en.dragon?raw";
+import damlAcsJa from "../../../packages/dragon/examples/daml-acs.dragon?raw";
+import damlAcsEn from "../../../packages/dragon/examples/daml-acs.en.dragon?raw";
+import couponDoubleJa from "../../../packages/dragon/examples/coupon-double.dragon?raw";
+import couponDoubleEn from "../../../packages/dragon/examples/coupon-double.en.dragon?raw";
+import utxoChainJa from "../../../packages/dragon/examples/utxo-chain.dragon?raw";
+import utxoChainEn from "../../../packages/dragon/examples/utxo-chain.en.dragon?raw";
+import utxoDamlJa from "../../../packages/dragon/examples/utxo-daml.dragon?raw";
+import utxoDamlEn from "../../../packages/dragon/examples/utxo-daml.en.dragon?raw";
+import sqlNosqlJa from "../../../packages/dragon/examples/sql-nosql.dragon?raw";
+import sqlNosqlEn from "../../../packages/dragon/examples/sql-nosql.en.dragon?raw";
+import restGraphqlJa from "../../../packages/dragon/examples/rest-graphql.dragon?raw";
+import restGraphqlEn from "../../../packages/dragon/examples/rest-graphql.en.dragon?raw";
+import gitSvnJa from "../../../packages/dragon/examples/git-svn.dragon?raw";
+import gitSvnEn from "../../../packages/dragon/examples/git-svn.en.dragon?raw";
 
 import type { LaterExampleKey } from "./examples";
 import type { Lang } from "./text";
@@ -309,6 +327,15 @@ export const LATER_EXAMPLES: Record<LaterExampleKey, Record<Lang, string>> = {
   "book-club": { ja: bookClubJa, en: bookClubEn },
   "cafe-points": { ja: cafePointsJa, en: cafePointsEn },
   "nft-escrow": { ja: nftEscrowJa, en: nftEscrowEn },
+  "utxo-set": { ja: utxoSetJa, en: utxoSetEn },
+  "warehouse-lots": { ja: warehouseLotsJa, en: warehouseLotsEn },
+  "daml-acs": { ja: damlAcsJa, en: damlAcsEn },
+  "coupon-double": { ja: couponDoubleJa, en: couponDoubleEn },
+  "utxo-chain": { ja: utxoChainJa, en: utxoChainEn },
+  "utxo-daml": { ja: utxoDamlJa, en: utxoDamlEn },
+  "sql-nosql": { ja: sqlNosqlJa, en: sqlNosqlEn },
+  "rest-graphql": { ja: restGraphqlJa, en: restGraphqlEn },
+  "git-svn": { ja: gitSvnJa, en: gitSvnEn },
 };
 
 /**

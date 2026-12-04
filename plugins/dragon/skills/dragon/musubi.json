@@ -22,7 +22,7 @@
       "file": "references/setup.md"
     },
     "cheatsheet": {
-      "version": "1.3.0",
+      "version": "1.4.0",
       "file": "references/cheatsheet.md"
     },
     "plan": {
@@ -120,6 +120,14 @@
     "venn": {
       "version": "1.0.0",
       "file": "references/kinds/venn.md"
+    },
+    "stock": {
+      "version": "1.0.0",
+      "file": "references/kinds/stock.md"
+    },
+    "pairs": {
+      "version": "1.0.0",
+      "file": "references/kinds/pairs.md"
     }
   }
 }

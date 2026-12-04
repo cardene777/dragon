@@ -1,0 +1,25 @@
+// A Daml contract never changes after it is created. Exercising a choice archives it and creates a new contract.
+// The amounts are sample values that show the shape.
+stock The Daml active contract set changes [look: zones]
+
+pool acs as Active contract set [note: Contracts active now]
+
+item iou1 as Iou#1 in acs [amount: 100 USD, lock: Owner Alice]
+item iou2 as Iou#2 in acs [amount: 40 USD, lock: Owner Carol]
+
+event transfer as Exercise Transfer [note: Alice to Bob]
+
+step The active contracts
+  say The active contract set holds two Iou contracts issued by the bank.
+
+step The choice archives a contract
+  say When Alice exercises Transfer on Iou#1, Iou#1 is archived and leaves the active contracts.
+  use transfer: iou1
+
+step A new contract is created
+  say In the same transaction, Iou#3 is created with Bob as the owner.
+  make transfer: iou3 as Iou#3 [amount: 100 USD, lock: Owner Bob]
+
+step Count the active contracts
+  say The active contracts add up to 140 USD, the same as before the transaction.
+  pick unused [sum: Active Iou total]

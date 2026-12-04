@@ -1,6 +1,6 @@
 {
   "title": "dragon の図の原本 (版2)",
-  "description": "図の宣言を blocks のブロックの名前ごとの欄に置き、段ごとに起きることを steps に置く。座標は持たない。ブロックの欄の形はブロックの置き場が持ち、build の時に scripts/build-validator.mjs がこの骨組みに束ねて diagram.schema.json を書き出す。箱は枝分かれの図と時間軸の図と木の図だけが持たなくてよく、試す図は持たない。列の図の箱は列になり、並べられる札の数の上限 (limit) を 1 から 12 まで持てて、見た目を根の lineup の欄に持てる。層の見た目 (layers) の列の図は箱を 8 つまで持ち、順番の無い置き場と上限と役と、封と開けると選ぶと札の出来事を持たない。流れの線の見た目 (stations) の列の図は封と開けると選ぶと札の出来事を持たない。階段の見た目 (stairs) の列の図は層の見た目と同じ決まりを持ち、層の時間 (time) を全ての箱に持つかどの箱にも持たない。ほかの列の図の箱は time を持たない。配管の図の箱は関係者になり、始めの値 (hold) は配管の図と、根の sequence の欄に見た目を書いたシーケンス図が持ち、置き方 (layout) は配管の図だけが持つ。シーケンス図は見た目を根の sequence の欄に持てる。量の図は箱を持たず、見た目と項目を根の chart の欄に持つ。表どうしの関係の図は箱を持たず、表を blocks.table に持つ。2つの軸で置く図は箱をちょうど 4 つ持ち、書いた順に左上、右上、左下、右下の区画にし、軸と課題を根の matrix の欄に持つ。集合の重なりの図は箱を持たず、集まりを blocks.circle に、見た目を根の venn の欄に持つ。判定の表は箱を持たず、規則と例を根の judge の欄に持ち、段を規則の列ごとに 1 つと判定の 1 つで持つ。",
+  "description": "図の宣言を blocks のブロックの名前ごとの欄に置き、段ごとに起きることを steps に置く。座標は持たない。ブロックの欄の形はブロックの置き場が持ち、build の時に scripts/build-validator.mjs がこの骨組みに束ねて diagram.schema.json を書き出す。箱は枝分かれの図と時間軸の図と木の図だけが持たなくてよく、試す図は持たない。列の図の箱は列になり、並べられる札の数の上限 (limit) を 1 から 12 まで持てて、見た目を根の lineup の欄に持てる。層の見た目 (layers) の列の図は箱を 8 つまで持ち、順番の無い置き場と上限と役と、封と開けると選ぶと札の出来事を持たない。流れの線の見た目 (stations) の列の図は封と開けると選ぶと札の出来事を持たない。階段の見た目 (stairs) の列の図は層の見た目と同じ決まりを持ち、層の時間 (time) を全ての箱に持つかどの箱にも持たない。ほかの列の図の箱は time を持たない。配管の図の箱は関係者になり、始めの値 (hold) は配管の図と、根の sequence の欄に見た目を書いたシーケンス図が持ち、置き方 (layout) は配管の図だけが持つ。シーケンス図は見た目を根の sequence の欄に持てる。量の図は箱を持たず、見た目と項目を根の chart の欄に持つ。表どうしの関係の図は箱を持たず、表を blocks.table に持つ。2つの軸で置く図は箱をちょうど 4 つ持ち、書いた順に左上、右上、左下、右下の区画にし、軸と課題を根の matrix の欄に持つ。集合の重なりの図は箱を持たず、集まりを blocks.circle に、見た目を根の venn の欄に持つ。判定の表は箱を持たず、規則と例を根の judge の欄に持ち、段を規則の列ごとに 1 つと判定の 1 つで持つ。物の集まりの図は箱を持たず、入れ物と物と出来事と規則と順番の帯と表を根の stock の欄に持ち、段の中で起きることを stock- で始まる出来事で持つ。部品の対応の図は箱を持たず、2 つの列と部品を根の pairs の欄に持ち、段の中で起きることを pairs- で始まる出来事で持つ。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -38,7 +38,9 @@
         "sankey",
         "checkout",
         "cards",
-        "judge"
+        "judge",
+        "stock",
+        "pairs"
       ]
     },
     "title": {
@@ -428,6 +430,14 @@
     "judge": {
       "description": "判定の表の規則と例と判定の語 (#3879)。判定の表だけが書け、ブロックの宣言の欄 (blocks) を使わない",
       "$ref": "#/definitions/judge"
+    },
+    "stock": {
+      "description": "物の集まりの図 (#4178) の入れ物と物と出来事と規則と順番の帯と表。物の集まりの図だけが書け、ブロックの宣言の欄 (blocks) を使わない",
+      "$ref": "#/definitions/stock"
+    },
+    "pairs": {
+      "description": "部品の対応の図 (#4178) の 2 つの列と部品。部品の対応の図だけが書け、ブロックの宣言の欄 (blocks) を使わない",
+      "$ref": "#/definitions/pairs"
     }
   },
   "allOf": [
@@ -1103,6 +1113,66 @@
         "properties": {
           "judge": {
             "$ref": "#/definitions/absent"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "stock"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "stock": {
+            "$ref": "#/definitions/absent"
+          },
+          "steps": {
+            "items": {
+              "properties": {
+                "events": {
+                  "items": {
+                    "$ref": "#/definitions/notStockEvent"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "pairs"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "pairs": {
+            "$ref": "#/definitions/absent"
+          },
+          "steps": {
+            "items": {
+              "properties": {
+                "events": {
+                  "items": {
+                    "$ref": "#/definitions/notPairsEvent"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -2772,6 +2842,388 @@
               "$ref": "#/definitions/text"
             }
           }
+        },
+        {
+          "description": "物の集まりの図の入力。出来事の中に現れ、指す物へ参照の線を伸ばす",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "event",
+            "item"
+          ],
+          "properties": {
+            "type": {
+              "const": "stock-input"
+            },
+            "id": {
+              "$ref": "#/definitions/id"
+            },
+            "event": {
+              "$ref": "#/definitions/id"
+            },
+            "item": {
+              "$ref": "#/definitions/id"
+            },
+            "proof": {
+              "$ref": "#/definitions/text"
+            }
+          }
+        },
+        {
+          "description": "物の集まりの図の出来事から物への参照の線",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "event",
+            "items"
+          ],
+          "properties": {
+            "type": {
+              "const": "stock-point"
+            },
+            "event": {
+              "$ref": "#/definitions/id"
+            },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/definitions/id"
+              }
+            }
+          }
+        },
+        {
+          "description": "物の集まりの図の入力の証明が、指す物の使える条件を満たす",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "input"
+          ],
+          "properties": {
+            "type": {
+              "const": "stock-unlock"
+            },
+            "input": {
+              "$ref": "#/definitions/id"
+            }
+          }
+        },
+        {
+          "description": "物の集まりの図の出来事が物を使い切る",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "event",
+            "items"
+          ],
+          "properties": {
+            "type": {
+              "const": "stock-use"
+            },
+            "event": {
+              "$ref": "#/definitions/id"
+            },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/definitions/id"
+              }
+            }
+          }
+        },
+        {
+          "description": "物の集まりの図の出来事が新しい物を作る",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "event",
+            "id",
+            "name"
+          ],
+          "properties": {
+            "type": {
+              "const": "stock-make"
+            },
+            "event": {
+              "$ref": "#/definitions/id"
+            },
+            "id": {
+              "$ref": "#/definitions/id"
+            },
+            "name": {
+              "$ref": "#/definitions/text"
+            },
+            "amount": {
+              "$ref": "#/definitions/text"
+            },
+            "lock": {
+              "$ref": "#/definitions/text"
+            }
+          }
+        },
+        {
+          "description": "物の集まりの図の出来事を規則で確かめる",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "event"
+          ],
+          "properties": {
+            "type": {
+              "const": "stock-check"
+            },
+            "event": {
+              "$ref": "#/definitions/id"
+            }
+          }
+        },
+        {
+          "description": "物の集まりの図の規則が外れる。stop の後の規則は確かめない",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "rule"
+          ],
+          "properties": {
+            "type": {
+              "const": "stock-fail"
+            },
+            "rule": {
+              "$ref": "#/definitions/id"
+            },
+            "value": {
+              "$ref": "#/definitions/text"
+            },
+            "stop": {
+              "const": true
+            }
+          }
+        },
+        {
+          "description": "物の集まりの図の出来事を断る",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "event",
+            "reason"
+          ],
+          "properties": {
+            "type": {
+              "const": "stock-refuse"
+            },
+            "event": {
+              "$ref": "#/definitions/id"
+            },
+            "reason": {
+              "$ref": "#/definitions/text"
+            }
+          }
+        },
+        {
+          "description": "物の集まりの図の順番の帯の出来事を並べ直す",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "queue",
+            "events"
+          ],
+          "properties": {
+            "type": {
+              "const": "stock-line"
+            },
+            "queue": {
+              "$ref": "#/definitions/id"
+            },
+            "events": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/definitions/id"
+              }
+            }
+          }
+        },
+        {
+          "description": "物の集まりの図の物か表の行に印を付ける。unused は今使われていない全ての物、sum は合計の札の名前",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "stock-pick"
+            },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/definitions/id"
+              }
+            },
+            "unused": {
+              "const": true
+            },
+            "sum": {
+              "$ref": "#/definitions/text"
+            }
+          }
+        },
+        {
+          "description": "物の集まりの図の、入力が指す物と作った物の金額の差の札",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "event",
+            "name"
+          ],
+          "properties": {
+            "type": {
+              "const": "stock-diff"
+            },
+            "event": {
+              "$ref": "#/definitions/id"
+            },
+            "name": {
+              "$ref": "#/definitions/text"
+            }
+          }
+        },
+        {
+          "description": "物の集まりの図の表の行の値を書き換える",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "row",
+            "value"
+          ],
+          "properties": {
+            "type": {
+              "const": "stock-set"
+            },
+            "row": {
+              "$ref": "#/definitions/id"
+            },
+            "value": {
+              "$ref": "#/definitions/text"
+            },
+            "by": {
+              "$ref": "#/definitions/id"
+            }
+          }
+        },
+        {
+          "description": "物の集まりの図の入れ物か表の説明を書き換える",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "target",
+            "text"
+          ],
+          "properties": {
+            "type": {
+              "const": "stock-note"
+            },
+            "target": {
+              "$ref": "#/definitions/id"
+            },
+            "text": {
+              "$ref": "#/definitions/text"
+            }
+          }
+        },
+        {
+          "description": "部品の対応の図の 2 つの部品を対で結ぶ",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "left",
+            "right",
+            "text"
+          ],
+          "properties": {
+            "type": {
+              "const": "pairs-pair"
+            },
+            "left": {
+              "$ref": "#/definitions/id"
+            },
+            "right": {
+              "$ref": "#/definitions/id"
+            },
+            "text": {
+              "$ref": "#/definitions/text"
+            }
+          }
+        },
+        {
+          "description": "部品の対応の図の部品の横に例の札の組を出す",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "part",
+            "before",
+            "after"
+          ],
+          "properties": {
+            "type": {
+              "const": "pairs-example"
+            },
+            "part": {
+              "$ref": "#/definitions/id"
+            },
+            "before": {
+              "$ref": "#/definitions/text"
+            },
+            "after": {
+              "$ref": "#/definitions/text"
+            }
+          }
+        },
+        {
+          "description": "部品の対応の図の違う所の帯を出す。of は関わる対の左の部品",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "name",
+            "left",
+            "right"
+          ],
+          "properties": {
+            "type": {
+              "const": "pairs-differ"
+            },
+            "name": {
+              "$ref": "#/definitions/text"
+            },
+            "left": {
+              "$ref": "#/definitions/text"
+            },
+            "right": {
+              "$ref": "#/definitions/text"
+            },
+            "of": {
+              "$ref": "#/definitions/id"
+            }
+          }
         }
       ]
     },
@@ -4065,6 +4517,299 @@
         "stop": {
           "description": "照らせない印。この規則の後の列のセルを照らさず「—」にする",
           "const": true
+        }
+      }
+    },
+    "stock": {
+      "description": "物の集まりの図の宣言。look の zones は 2 つの区画の見え方、shape の chain は出来事の連なり",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "look": {
+          "enum": [
+            "zones"
+          ]
+        },
+        "shape": {
+          "enum": [
+            "chain"
+          ]
+        },
+        "queue": {
+          "description": "順番の帯",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "name"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/id"
+            },
+            "name": {
+              "$ref": "#/definitions/text"
+            }
+          }
+        },
+        "table": {
+          "description": "その場で書き換える 2 列の表",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "name",
+            "rows"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/id"
+            },
+            "name": {
+              "$ref": "#/definitions/text"
+            },
+            "key": {
+              "$ref": "#/definitions/text"
+            },
+            "value": {
+              "$ref": "#/definitions/text"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/stockRow"
+              }
+            }
+          }
+        },
+        "pool": {
+          "description": "入れ物",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "name"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/id"
+            },
+            "name": {
+              "$ref": "#/definitions/text"
+            },
+            "note": {
+              "$ref": "#/definitions/text"
+            }
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "description": "規則。書いた順に 1 から番号を付ける",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/definitions/id"
+              },
+              "name": {
+                "$ref": "#/definitions/text"
+              }
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "description": "物。in は入れ物の名札で、入れ物の外の物は持たない",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/definitions/id"
+              },
+              "name": {
+                "$ref": "#/definitions/text"
+              },
+              "in": {
+                "$ref": "#/definitions/id"
+              },
+              "amount": {
+                "$ref": "#/definitions/text"
+              },
+              "lock": {
+                "$ref": "#/definitions/text"
+              },
+              "note": {
+                "$ref": "#/definitions/text"
+              }
+            }
+          }
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "description": "出来事。earlier はそれより前の履歴を省いた出来事",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/definitions/id"
+              },
+              "name": {
+                "$ref": "#/definitions/text"
+              },
+              "note": {
+                "$ref": "#/definitions/text"
+              },
+              "earlier": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "stockRow": {
+      "description": "表の行",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "value"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "name": {
+          "$ref": "#/definitions/text"
+        },
+        "value": {
+          "$ref": "#/definitions/text"
+        }
+      }
+    },
+    "pairs": {
+      "description": "部品の対応の図の宣言。sides はちょうど 2 つで 1 つ目が左、look の middle は対の中身を真ん中の列に置く見え方",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sides",
+        "parts"
+      ],
+      "properties": {
+        "look": {
+          "enum": [
+            "middle"
+          ]
+        },
+        "sides": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "description": "列",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/definitions/id"
+              },
+              "name": {
+                "$ref": "#/definitions/text"
+              }
+            }
+          }
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "description": "部品。side は列の名札",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "side"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/definitions/id"
+              },
+              "name": {
+                "$ref": "#/definitions/text"
+              },
+              "side": {
+                "$ref": "#/definitions/id"
+              },
+              "note": {
+                "$ref": "#/definitions/text"
+              }
+            }
+          }
+        }
+      }
+    },
+    "notStockEvent": {
+      "description": "物の集まりの図だけが書ける出来事を書けない",
+      "not": {
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "stock-input",
+              "stock-point",
+              "stock-unlock",
+              "stock-use",
+              "stock-make",
+              "stock-check",
+              "stock-fail",
+              "stock-refuse",
+              "stock-line",
+              "stock-pick",
+              "stock-diff",
+              "stock-set",
+              "stock-note"
+            ]
+          }
+        }
+      }
+    },
+    "notPairsEvent": {
+      "description": "部品の対応の図だけが書ける出来事を書けない",
+      "not": {
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "pairs-pair",
+              "pairs-example",
+              "pairs-differ"
+            ]
+          }
         }
       }
     },
@@ -6915,70 +7660,116 @@
                                         }
                                       },
                                       "else": {
-                                        "properties": {
-                                          "blocks": {
+                                        "if": {
+                                          "required": [
+                                            "kind"
+                                          ],
+                                          "properties": {
+                                            "kind": {
+                                              "const": "stock"
+                                            }
+                                          }
+                                        },
+                                        "then": {
+                                          "required": [
+                                            "stock"
+                                          ],
+                                          "properties": {
+                                            "blocks": {
+                                              "description": "物の集まりの図はブロックの宣言を持たず、入れ物と物と出来事を根の stock の欄に持つ",
+                                              "additionalProperties": false
+                                            }
+                                          }
+                                        },
+                                        "else": {
+                                          "if": {
                                             "required": [
-                                              "box"
+                                              "kind"
                                             ],
                                             "properties": {
-                                              "box": {
-                                                "minItems": 1
-                                              },
-                                              "strip": {
-                                                "$ref": "#/definitions/plainStrip"
-                                              },
-                                              "path": {
-                                                "$ref": "#/definitions/absent"
-                                              },
-                                              "branch": {
-                                                "$ref": "#/definitions/absent"
-                                              },
-                                              "scale": {
-                                                "$ref": "#/definitions/absent"
-                                              },
-                                              "period": {
-                                                "$ref": "#/definitions/absent"
-                                              },
-                                              "row": {
-                                                "$ref": "#/definitions/absent"
-                                              },
-                                              "task": {
-                                                "$ref": "#/definitions/absent"
-                                              },
-                                              "point": {
-                                                "$ref": "#/definitions/absent"
-                                              },
-                                              "zoom": {
-                                                "$ref": "#/definitions/absent"
-                                              },
-                                              "item": {
-                                                "$ref": "#/definitions/absent"
-                                              },
-                                              "role": {
-                                                "$ref": "#/definitions/absent"
-                                              },
-                                              "part": {
-                                                "$ref": "#/definitions/absent"
-                                              },
-                                              "hold": {
-                                                "$ref": "#/definitions/absent"
-                                              },
-                                              "side": {
-                                                "$ref": "#/definitions/absent"
-                                              },
-                                              "check": {
-                                                "$ref": "#/definitions/absent"
-                                              },
-                                              "choice": {
-                                                "$ref": "#/definitions/absent"
-                                              },
-                                              "gauge": {
-                                                "$ref": "#/definitions/absent"
+                                              "kind": {
+                                                "const": "pairs"
                                               }
                                             }
                                           },
-                                          "steps": {
-                                            "$ref": "#/definitions/plainSteps"
+                                          "then": {
+                                            "required": [
+                                              "pairs"
+                                            ],
+                                            "properties": {
+                                              "blocks": {
+                                                "description": "部品の対応の図はブロックの宣言を持たず、列と部品を根の pairs の欄に持つ",
+                                                "additionalProperties": false
+                                              }
+                                            }
+                                          },
+                                          "else": {
+                                            "properties": {
+                                              "blocks": {
+                                                "required": [
+                                                  "box"
+                                                ],
+                                                "properties": {
+                                                  "box": {
+                                                    "minItems": 1
+                                                  },
+                                                  "strip": {
+                                                    "$ref": "#/definitions/plainStrip"
+                                                  },
+                                                  "path": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "branch": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "scale": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "period": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "row": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "task": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "point": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "zoom": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "item": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "role": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "part": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "hold": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "side": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "check": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "choice": {
+                                                    "$ref": "#/definitions/absent"
+                                                  },
+                                                  "gauge": {
+                                                    "$ref": "#/definitions/absent"
+                                                  }
+                                                }
+                                              },
+                                              "steps": {
+                                                "$ref": "#/definitions/plainSteps"
+                                              }
+                                            }
                                           }
                                         }
                                       }

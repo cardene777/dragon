@@ -1,0 +1,29 @@
+// 表の形のデータベースと文書の形のデータベースの用語を、同じ役どうしで結ぶ。
+pairs SQLとNoSQLの用語
+
+side sql as SQL
+side nosql as NoSQL
+
+part table as 表 in sql
+part row as 行 in sql
+part column as 列 in sql [note: 型が決まる]
+part collection as collection in nosql
+part document as document in nosql
+part field as field in nosql [note: 型は文書ごと]
+
+step 表とcollection
+  say どちらも同じ種類の記録を集めた物。
+  pair table = collection: 同じ種類の記録の集まり
+
+step 行とdocument
+  say どちらも1件の記録。
+  pair row = document: 1件の記録
+  example document: 1つの行 -> 入れ子の文書
+
+step 列とfield
+  say どちらも記録の中の1つの値。
+  pair column = field: 記録の中の1つの値
+
+step 違う所 形の決まり
+  say SQLは表を作る時に列の形を決め、NoSQLは文書ごとに違う欄を持てる。
+  differ 形の決まり [left: 表を作る時に列の形を決める, right: 文書ごとに違う欄を持てる, of: column]

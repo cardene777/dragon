@@ -792,9 +792,12 @@ it("stock-sums-and-diffs-amounts", () => {
       sum?.closest("[data-stock-item], [data-stock-container]") ?? null,
       `${where}の合計の札が物か入れ物の中に在る`,
     ).toBeNull();
+    // 前の段にこの合計の札は無い。前の段が別の名前の合計の札を出すことはある
     if (step > 0)
       expect(
-        allAt(d.doc, "[data-stock-sum]", step - 1).length,
+        allAt(d.doc, "[data-stock-sum]", step - 1).filter((el) =>
+          textAt(el, step - 1).includes(flat(name)),
+        ).length,
         `${where}の前の段に合計の札が在る`,
       ).toBe(0);
     const tag = (d.layout.tags ?? []).find((t) => t.kind === "sum" && t.step === step);
@@ -1191,7 +1194,19 @@ it("stock-and-pairs-documented-for-skill", () => {
       /^\d+\.\d+\.\d+$/u,
     );
   }
-  expect(unreadable(cheatsheet, "references/cheatsheet.md"), "早見表の読めない囲み").toEqual([]);
+  // 早見表のうち、この課題が足した stock と pairs の囲みが読める。ほかの種類の囲みは後から読む種類で、この検査は読み込まない
+  const added = new Set<string>(["stock", "pairs"]);
+  expect(
+    fences(cheatsheet)
+      .filter((source) => added.has(headWord(source)))
+      .flatMap((source) => {
+        const parsedFence = parse(source, { lang: "en" });
+        return parsedFence.ok
+          ? []
+          : [`references/cheatsheet.md: ${parsedFence.errors[0]?.message ?? ""}`];
+      }),
+    "早見表の stock と pairs の読めない囲み",
+  ).toEqual([]);
 });
 
 /** 1 file の再生の script が出す物 */

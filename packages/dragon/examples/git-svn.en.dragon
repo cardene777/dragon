@@ -1,0 +1,28 @@
+// Join the Git and Subversion commands that play the same role, and show where each one records a change.
+pairs Git and Subversion commands
+
+side git as Git
+side svn as Subversion
+
+part clone as git clone in git
+part commit as git commit in git
+part pull as git pull in git
+part checkout as svn checkout in svn
+part svncommit as svn commit in svn
+part update as svn update in svn
+
+step Get a local copy
+  say Both bring the contents of a repository to your machine.
+  pair clone = checkout: Sets up a local working copy
+
+step Record a change
+  say Both bundle changes into one record.
+  pair commit = svncommit: Turns changes into one record
+
+step Take in other changes
+  say Both bring in the changes other people recorded.
+  pair pull = update: Takes in other people's changes
+
+step Difference Where the record goes
+  say A Git commit records in the local repository, and a Subversion commit records in the server repository.
+  differ Where the record goes [left: Records in the local repository, right: Records in the server repository, of: commit]

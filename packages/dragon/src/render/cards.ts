@@ -16,8 +16,8 @@ import { CARDS_LOOK, CARDS_TYPE } from "../look/cards";
 import { type ColorKey, EASE, LOOK, MOTION } from "../look/values";
 import { partRadius } from "./corner";
 import { ALWAYS, type Shown } from "./ink";
-import type { Frame } from "./motion";
 import { arrowHead, type Ctx, cssFont as font, cssMix as mix, nodeAttr, pathOf, r1, sansOf } from "./parts";
+import { eventAt, stepGroup, windowOf } from "./step-groups";
 
 const L = CARDS_LOOK;
 const T = CARDS_TYPE;
@@ -63,31 +63,6 @@ const CARDS_CSS = [
   `.dg-cd-tw{${font(T.was)};fill:var(--mute)}`,
   `.dg-cd-tws{fill:none;stroke:var(--c);stroke-width:${L.total.strike}}`,
 ].join("");
-
-/** 段 `s` の組が見えている間。最初の段は図の始まりから (最初の段の前の全体も最初の段の出来事より前の形で見せる)、最後の段は繰り返す前まで */
-function windowOf(ctx: Ctx, s: number): Shown {
-  const { steps } = ctx.t;
-  const next = steps[s + 1];
-  return [s === 0 ? 0 : (steps[s]?.start ?? 0), next ? next.start : ctx.m.last];
-}
-
-/** 段の組の動き。段の始まりに一瞬で替わり、最後の段は繰り返す前に消えていく */
-function stepStyle(ctx: Ctx, s: number): string {
-  const { m } = ctx;
-  const [a, b] = windowOf(ctx, s);
-  const cut = MOTION.lineup.cut;
-  const frames: Frame[] = a <= 0 ? [[0, { opacity: 1 }]] : [[0, { opacity: 0 }], [a - cut, { opacity: 0 }], [a, { opacity: 1 }]];
-  if (s === ctx.t.steps.length - 1) frames.push([b, { opacity: 1 }, EASE.inOut], [m.total, { opacity: 0 }]);
-  else frames.push([b, { opacity: 1 }], [b + cut, { opacity: 0 }], [m.total, { opacity: 0 }]);
-  return m.kf(frames);
-}
-
-/** 段 `s` の組。`data-dg-only` に段の番号を持つ */
-const stepGroup = (ctx: Ctx, s: number, body: string): string => (body === "" ? "" : `<g data-dg-only="${s}" class="dg-a" style="${stepStyle(ctx, s)}">${body}</g>`);
-
-/** 段 `s` の出来事 `event` が起きる時刻。時刻の表に無ければ段の始まり */
-const eventAt = (ctx: Ctx, s: number, event: number | undefined): number =>
-  (event === undefined ? undefined : ctx.t.events.find((e) => e.step === s && e.event === event)?.at) ?? ctx.t.steps[s]?.start ?? 0;
 
 /** 列の地と見出し。見出しは上の角だけ丸めた形で、名前と添え書きを持つ */
 function columnFrame(column: CardsColumn, ctx: Ctx): string {

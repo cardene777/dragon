@@ -1,0 +1,29 @@
+// Each output is a line from the transaction that created it to the transaction that spent it. The open ends form the UTXO set.
+// The amounts are sample values that show the shape.
+stock Outputs chain transactions together [shape: chain]
+
+pool utxo as UTXO set
+
+event g as Tx a1f3 [from: earlier]
+event t1 as Tx b7c2
+event t2 as Tx f6a7
+
+step An earlier transaction creates outputs
+  say Tx a1f3 creates two outputs for Alice.
+  make g: o1 as a1f3:0 [amount: 0.5 BTC]
+  make g: o2 as a1f3:1 [amount: 0.3 BTC]
+
+step Tx b7c2 takes both
+  say Tx b7c2 spends both outputs and creates one for Bob and one for change.
+  use t1: o1, o2
+  make t1: o3 as b7c2:0 [amount: 0.6 BTC]
+  make t1: o4 as b7c2:1 [amount: 0.19 BTC]
+
+step Bob spends his output
+  say Bob spends b7c2:0 in tx f6a7, which creates an output for Carol.
+  use t2: o3
+  make t2: o5 as f6a7:0 [amount: 0.59 BTC]
+
+step The open ends are the set
+  say The outputs no transaction has spent match the contents of the set one by one.
+  pick unused

@@ -1,0 +1,45 @@
+// Join the parts of UTXO and Daml that play the same role one pair at a time, then list two differences.
+pairs UTXO parts and Daml parts
+
+side utxo as UTXO (Bitcoin)
+side daml as Daml (Canton)
+
+part out as Output in utxo
+part lock as Spending condition in utxo [note: pubkey script]
+part spend as Spending as an input in utxo
+part uset as UTXO set in utxo
+part urule as Rule refusing spent outputs in utxo
+part contract as Contract in daml
+part party as Signatory and controller in daml
+part exercise as Exercising a consuming choice in daml
+part acs as Active contract set in daml
+part crule as Rule refusing consumed contracts in daml
+
+step Outputs and contracts
+  say An output can be spent once, and a contract cannot change after it is created and can only be archived.
+  pair out = contract: Never changes, and goes away once used
+
+step Conditions and parties
+  say Whoever meets the output's condition can spend it, and in Daml the controller exercises the choice.
+  pair lock = party: Decides who can act
+
+step Spending and consuming choices
+  say Spending as an input has the same shape as exercising a consuming choice: the used thing goes away and a new one is created.
+  pair spend = exercise: The used thing goes away and the same transaction creates a new one
+  example exercise: Alice's IOU -> Bob's IOU
+
+step The set and the active contract set
+  say The outputs not spent yet have the same shape as the contracts active now.
+  pair uset = acs: What is active on the ledger now
+
+step Rule and rule
+  say The rule refusing transactions that spend used outputs has the same shape as the rule refusing consumed contracts.
+  pair urule = crule: Nothing used can be used again
+
+step Difference 1 What a thing holds
+  say An output holds an amount and a pubkey script with conditions, and a template decides the data of a contract.
+  differ What a thing holds [left: An amount and a pubkey script with conditions, right: Data the template decides, of: out]
+
+step Difference 2 Who holds the state
+  say A Bitcoin full node holds the whole chain it checked, and a Canton participant node holds only the data of its parties.
+  differ Who holds the state [left: A full node holds the whole chain it checked, right: A participant node holds only the data of its parties, of: uset]
