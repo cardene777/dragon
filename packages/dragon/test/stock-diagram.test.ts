@@ -51,6 +51,9 @@ import {
   ZONES,
   MIDDLE,
 } from "./stock-pairs-support";
+// 既定の入口と軽い入口と 1 file の再生の script を組み立てた `dist` から読み、どれも全ての種類を読めるので、全ての種類を読む助けの file に型だけでつなぐ (#3763)。
+// 関係する検査を選ぶ命令は、どの種類の描く所を変えてもこの検査を選ぶ。型だけなので、検査の中で src を読み込まない
+import type {} from "./all-kinds";
 
 /** 2 つの種類の登録の file。まだ無い間もこの file を読み込めるよう、名前を字で持って読む */
 const STOCK_USE = "../src/kind-use/stock";
