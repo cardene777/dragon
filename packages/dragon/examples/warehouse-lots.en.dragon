@@ -1,0 +1,27 @@
+// A shipment takes whole lots off a warehouse shelf and puts the rest back as a new lot.
+// The box counts and dates are sample values that show the shape.
+stock A shipment regroups the lots on a shelf
+
+pool shelf as Shelf A stock [note: Lots ready to ship]
+
+item l1 as Lot L-101 in shelf [amount: 120 boxes, lock: Ships by end of Mar]
+item l2 as Lot L-102 in shelf [amount: 80 boxes, lock: Ships by end of Apr]
+item l3 as Lot L-103 in shelf [amount: 50 boxes, lock: Ships by end of May]
+
+event ship as Shipment 2041 [note: Sends 150 boxes]
+
+step The shelf now
+  say Shelf A holds three lots, each with a box count and a date to ship by.
+  pick l1, l2, l3 [sum: Shelf A stock]
+
+step Use the oldest lots first
+  say The shipment takes L-101 and L-102, the lots that expire first, off the shelf whole.
+  use ship: l1, l2
+
+step Put the rest back as a new lot
+  say The 50 boxes the shipment did not need go back on the shelf as the new lot L-104.
+  make ship: l4 as Lot L-104 [amount: 50 boxes, lock: Ships by end of Apr]
+
+step Count the shelf again
+  say The stock of shelf A is the sum of the lots that remain.
+  pick unused [sum: Shelf A stock]

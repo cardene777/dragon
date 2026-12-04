@@ -97,7 +97,8 @@ export interface KindParts<L extends Layout = Layout> {
     from(this: void, model: DiagramModel, version: number): import('../schema').Diagram;
     to(this: void, diagram: import('../schema').Diagram): DiagramModel;
   };
-  validate?(this: void, diagram: import("../schema").Diagram, lang: NotationLang): string[];
+  /** 原本の形に書けない検査。字だけの誤りは宣言の欄 (`/blocks`) の誤りにし、欄の場所を持つ誤りはその場所のまま返す (#4178) */
+  validate?(this: void, diagram: import("../schema").Diagram, lang: NotationLang): (string | import("../schema").FieldError)[];
   notation?: {
     matches(text: string): boolean;
     /** 記法へ書き戻す。`undefined` を返した図は共通の書き戻しに任せる (試す図は舞台の図だけを書き戻す、#3593) */

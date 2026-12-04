@@ -105,7 +105,9 @@ function shapeOf(text: string): unknown {
 }
 
 // 後から読む塊は file を読み込む段で待つ。前処理で 25 ミリ秒ずつ見て待つと、混んだ機械で 1 件 10 秒の上限を超えた (#3759)
-const EXAMPLES_READY = await atLoad("見本帳の後から読む見本の塊を待つ", () => whenReady(LATER_EXAMPLES));
+const EXAMPLES_READY = await atLoad("見本帳の後から読む見本の塊を待つ", () =>
+  whenReady(LATER_EXAMPLES),
+);
 
 beforeAll(() => {
   EXAMPLES_READY.get();
@@ -113,16 +115,21 @@ beforeAll(() => {
 
 describe("見本が少ない図の種類に見本を足す (#3615)", () => {
   it("every-kind-has-four-examples", () => {
-    // 判定の表 (#3879) と持ち主ごとのカードの図 (#3846) を足して 20 種類
-    expect(KINDS.length, "カタログの図の種類の数").toBe(20);
-    const short = KINDS.map((kind) => ({ kind, count: samplesOf(kind).length })).filter(({ count }) => count < 4);
+    // 判定の表 (#3879) と持ち主ごとのカードの図 (#3846) を足して 20 種類、物の集まり (stock) と部品の対応 (pairs) を足して 22 種類 (#4178)
+    expect(KINDS.length, "カタログの図の種類の数").toBe(22);
+    const short = KINDS.map((kind) => ({ kind, count: samplesOf(kind).length })).filter(
+      ({ count }) => count < 4,
+    );
     expect(short, "見本が 4 枚に届かない種類").toEqual([]);
   });
 
   it("added-examples-have-both-langs", () => {
     for (const key of Object.keys(ADDED)) {
       for (const file of [`${key}.dragon`, `${key}.en.dragon`]) {
-        expect(existsSync(join(EXAMPLES_DIR, file)), `packages/dragon/examples/${file} が無い`).toBe(true);
+        expect(
+          existsSync(join(EXAMPLES_DIR, file)),
+          `packages/dragon/examples/${file} が無い`,
+        ).toBe(true);
       }
       expect(registered(key), `${key} が見本の一覧 (EXAMPLE_KEYS) に無い`).toBe(true);
       const ja = textOf(key, "ja");
@@ -130,7 +137,10 @@ describe("見本が少ない図の種類に見本を足す (#3615)", () => {
       expect(ja, `${key} の日本語の記法が届かない`).not.toBe("");
       expect(en, `${key} の英語の記法が届かない`).not.toBe("");
       expect(shapeOf(en), `${key} の英語版の形が日本語版と違う`).toEqual(shapeOf(ja));
-      expect(exampleInfo(key as (typeof EXAMPLE_KEYS)[number], "ja")?.kind, `${key} の図の種類`).toBe(ADDED[key]?.kind);
+      expect(
+        exampleInfo(key as (typeof EXAMPLE_KEYS)[number], "ja")?.kind,
+        `${key} の図の種類`,
+      ).toBe(ADDED[key]?.kind);
     }
   });
 
@@ -151,7 +161,9 @@ describe("見本が少ない図の種類に見本を足す (#3615)", () => {
   it("added-examples-cover-general-and-web3", () => {
     const added = Object.entries(ADDED).filter(([key]) => registered(key));
     expect(added.length, "見本の一覧に載った足した見本の数").toBe(Object.keys(ADDED).length);
-    expect(new Set(added.map(([, info]) => info.field)), "足した見本の題材の分野").toEqual(new Set(["general", "web3"]));
+    expect(new Set(added.map(([, info]) => info.field)), "足した見本の題材の分野").toEqual(
+      new Set(["general", "web3"]),
+    );
     const fields = new Map<Kind, Set<Field>>();
     for (const [key, info] of [...Object.entries(EXISTING), ...added]) {
       if (!info.field || !registered(key)) continue;
@@ -165,7 +177,10 @@ describe("見本が少ない図の種類に見本を足す (#3615)", () => {
   it("existing-examples-stay", () => {
     for (const [key, info] of Object.entries(EXISTING)) {
       expect(registered(key), `${key} が見本の一覧から消えた`).toBe(true);
-      expect(exampleInfo(key as (typeof EXAMPLE_KEYS)[number], "ja")?.kind, `${key} の図の種類`).toBe(info.kind);
+      expect(
+        exampleInfo(key as (typeof EXAMPLE_KEYS)[number], "ja")?.kind,
+        `${key} の図の種類`,
+      ).toBe(info.kind);
     }
   });
 });

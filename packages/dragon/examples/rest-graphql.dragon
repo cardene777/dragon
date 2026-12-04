@@ -1,0 +1,29 @@
+// RESTとGraphQLで、読む入口と書く入口と返す形の決め方を結ぶ。
+pairs RESTとGraphQLの部品
+
+side rest as REST
+side gql as GraphQL
+
+part resource as リソースのURL in rest [note: GET /users/42]
+part verb as 書き換えのメソッド in rest [note: POST / PUT]
+part shape as サーバーが返す形を決める in rest
+part query as query in gql [note: user(id 42)]
+part mutation as mutation in gql
+part select as クライアントが欄を選ぶ in gql
+
+step 読む入口
+  say RESTはURLで読む物を指し、GraphQLはqueryで読む物を指す。
+  pair resource = query: 読む物を指す
+
+step 書く入口
+  say RESTはPOSTやPUTで書き、GraphQLはmutationで書く。
+  pair verb = mutation: 書き換えを頼む
+  example mutation: POST /users -> createUser
+
+step 返す形
+  say 返す欄を決めるのは、RESTではサーバー、GraphQLではクライアントになる。
+  pair shape = select: 返す欄の決め方
+
+step 違う所 入口の数
+  say RESTはリソースごとにURLを持ち、GraphQLは1つの入口で全てを受ける。
+  differ 入口の数 [left: リソースごとにURLを持つ, right: 1つの入口で全てを受ける, of: resource]

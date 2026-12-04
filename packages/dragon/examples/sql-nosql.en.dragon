@@ -1,0 +1,29 @@
+// Join the terms of a table database and a document database that play the same role.
+pairs SQL and NoSQL terms
+
+side sql as SQL
+side nosql as NoSQL
+
+part table as Table in sql
+part row as Row in sql
+part column as Column in sql [note: Fixed type]
+part collection as Collection in nosql
+part document as Document in nosql
+part field as Field in nosql [note: Type per document]
+
+step Table and collection
+  say Both gather records of the same kind.
+  pair table = collection: A set of records of one kind
+
+step Row and document
+  say Both are one record.
+  pair row = document: One record
+  example document: A flat row -> A nested document
+
+step Column and field
+  say Both are one value inside a record.
+  pair column = field: One value in a record
+
+step Difference The shape rules
+  say SQL fixes the shape of the columns when the table is made, and NoSQL lets each document have different fields.
+  differ The shape rules [left: Column shapes are fixed with the table, right: Each document can have its own fields, of: column]

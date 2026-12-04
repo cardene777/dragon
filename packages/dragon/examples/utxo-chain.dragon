@@ -1,0 +1,29 @@
+// 出力は作った取引から出て、使った取引へ入る線になる。まだ使われていない端の出力がUTXOの集合になる。
+// 額は形を見せるための見本の値。
+stock 出力が取引をつなぐ [shape: chain]
+
+pool utxo as UTXOの集合
+
+event g as 取引a1f3 [from: earlier]
+event t1 as 取引b7c2
+event t2 as 取引f6a7
+
+step 前の取引が出力を出す
+  say 取引a1f3が、Aliceへの出力を2つ出す。
+  make g: o1 as a1f3:0 [amount: 0.5 BTC]
+  make g: o2 as a1f3:1 [amount: 0.3 BTC]
+
+step 取引b7c2が2つを受ける
+  say 取引b7c2は2つの出力を使い、Bobへの出力とお釣りの出力を出す。
+  use t1: o1, o2
+  make t1: o3 as b7c2:0 [amount: 0.6 BTC]
+  make t1: o4 as b7c2:1 [amount: 0.19 BTC]
+
+step Bobが使う
+  say Bobは取引f6a7でb7c2:0を使い、Carolへの出力を出す。
+  use t2: o3
+  make t2: o5 as f6a7:0 [amount: 0.59 BTC]
+
+step 端の出力が集合になる
+  say どの取引にも入っていない端の出力が、集合の中身と1つずつ一致する。
+  pick unused

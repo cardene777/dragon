@@ -52,6 +52,8 @@ import type { ErCell, ErField, ErFormula, ErLookup, ErTable } from "./blocks/tab
 import type { VennCount, VennNone, VennSet } from "./blocks/circle/block";
 import type { Gauge, GaugeSet } from "./blocks/gauge/block";
 import type { CardDelete, CardItem, CardMake, CardMove, CardRefuse } from "./blocks/card/block";
+import type { StockSpec, StockStepEvent } from "./stock/types";
+import type { PairsSpec, PairsStepEvent } from "./pairs/types";
 import { FORMAT_VERSION } from "./model";
 import { READ_MESSAGES } from "./read-messages";
 import { DEFAULT_LANG, type NotationLang } from "./words";
@@ -140,6 +142,8 @@ export type DiagramEvent =
   | CardMove
   | CardDelete
   | CardRefuse
+  | StockStepEvent
+  | PairsStepEvent
   | StageEvent;
 
 /**
@@ -180,6 +184,9 @@ export type { Gauge, GaugeSet };
 
 /** 持ち主ごとのカードの図 (#3846) のカードと、段の中のカードの出来事の型は持ち主ごとのカードのブロックが持つ */
 export type { CardDelete, CardItem, CardMake, CardMove, CardRefuse };
+
+/** 物の集まりの図と部品の対応の図 (#4178) の宣言と、段の中の出来事の型は、それぞれの種類の置き場が持つ */
+export type { PairsSpec, PairsStepEvent, StockSpec, StockStepEvent };
 
 /** 木の図 (#3233) の葉を出す出来事と親を組む出来事の型は、葉と組んだ親のブロックが持つ (#3348) */
 export type { TreeLeaf, TreeNode };
@@ -361,7 +368,7 @@ export interface DiagramScenes {
 }
 
 /** 図の種類。最初の行の頭の語で、原本の `kind` の欄 */
-export type DiagramKind = "checkout" | "sequence" | "architecture" | "state" | "git" | "time" | "tree" | "lineup" | "try" | "pipe" | "chart" | "flow" | "cycle" | "mind" | "er" | "matrix" | "venn" | "sankey" | "judge" | "cards";
+export type DiagramKind = "checkout" | "sequence" | "architecture" | "state" | "git" | "time" | "tree" | "lineup" | "try" | "pipe" | "chart" | "flow" | "cycle" | "mind" | "er" | "matrix" | "venn" | "sankey" | "judge" | "cards" | "stock" | "pairs";
 
 /** 中身の帯。題と欄の名前の並び。物差しの欄は時間軸の図だけが書ける */
 export interface Strip {
@@ -450,6 +457,10 @@ export interface Diagram {
   try?: { shape: TryShape };
   /** 判定の表 (#3879) の規則と例と判定の語。判定の表だけが書き、ブロックの宣言の欄 (`blocks`) を使わない */
   judge?: import("./judge/types").JudgeSpec;
+  /** 物の集まりの図 (#4178) の宣言。物の集まりの図だけが書き、ブロックの宣言の欄 (`blocks`) を使わない */
+  stock?: StockSpec;
+  /** 部品の対応の図 (#4178) の列と部品。部品の対応の図だけが書き、ブロックの宣言の欄 (`blocks`) を使わない */
+  pairs?: PairsSpec;
   blocks: DiagramBlocks;
   /** 段。場面を書いた図 (#3878) では、全ての場面に共通の段 */
   steps: Step[];
@@ -516,6 +527,10 @@ export interface DiagramModel {
   judge?: import("./judge/types").JudgeSpec;
   /** 持ち主ごとのカードの図 (#3846) の、最初の段より前から在るカード。版1の原本に無かった種類なので、版2の原本の `card` をそのまま持つ */
   cards?: { items: CardItem[] };
+  /** 物の集まりの図 (#4178) の宣言。版1の原本に無かった種類なので、版2の原本の根の `stock` の欄をそのまま持つ */
+  stock?: StockSpec;
+  /** 部品の対応の図 (#4178) の列と部品。版1の原本に無かった種類なので、版2の原本の根の `pairs` の欄をそのまま持つ */
+  pairs?: PairsSpec;
 }
 
 /**

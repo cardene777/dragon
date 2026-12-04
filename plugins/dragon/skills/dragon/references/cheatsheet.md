@@ -70,6 +70,8 @@ The first word of a diagram is its kind.
 | `cycle` | Steps that go around again and again: a sprint, a review loop | [cycle](kinds/cycle.md) |
 | `lineup` | Items that line up and move between lanes: queues, bids, stages | [lineup](kinds/lineup.md) |
 | `cards` | Who holds which card and how much, as cards are made, deleted, moved and refused | [cards](kinds/cards.md) |
+| `stock` | A pool of things that never change, where events use whole things up and make new ones: UTXO, warehouse lots, active contracts | [stock](kinds/stock.md) |
+| `pairs` | Two systems whose parts play the same roles, joined pair by pair, and where they differ | [pairs](kinds/pairs.md) |
 | `pipe` | One transaction through contracts: calls, balances, stored values, reverts | [pipe](kinds/pipe.md) |
 | `git` | Commits, branches, merges, rebases, cherry-picks, moving refs | [git](kinds/git.md) |
 | `tree` | Values that fold up into one root: Merkle trees and proofs | [tree](kinds/tree.md) |
@@ -248,6 +250,40 @@ step Hand it over
   say Ann gives her ticket to Ben.
   ann -> t1: Give
   item t1 in ben
+```
+
+### stock
+
+```dragon
+stock A transaction changes the pool
+
+pool utxo as UTXO set
+
+item a as a1f3:0 in utxo [amount: 0.5 BTC]
+item b as c9d2:1 in utxo [amount: 0.3 BTC]
+
+event tx as Tx b7c2
+
+step Spend and make
+  say The transaction uses both outputs and makes a new one.
+  use tx: a, b
+  make tx: c as b7c2:0 [amount: 0.8 BTC]
+```
+
+### pairs
+
+```dragon
+pairs SQL and NoSQL terms
+
+side sql as SQL
+side nosql as NoSQL
+
+part table as Table in sql
+part collection as Collection in nosql
+
+step Table and collection
+  say Both gather records of the same kind.
+  pair table = collection: A set of records of one kind
 ```
 
 ### pipe

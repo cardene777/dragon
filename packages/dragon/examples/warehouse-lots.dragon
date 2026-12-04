@@ -1,0 +1,27 @@
+// 倉庫の棚のロットを出荷で丸ごと使い、余りを新しいロットとして棚に戻す。
+// 箱の数と期限は形を見せるための見本の値。
+stock 出荷が棚のロットを組み替える
+
+pool shelf as 棚Aの在庫 [note: 出荷できるロット]
+
+item l1 as ロットL-101 in shelf [amount: 120 箱, lock: 3月末まで]
+item l2 as ロットL-102 in shelf [amount: 80 箱, lock: 4月末まで]
+item l3 as ロットL-103 in shelf [amount: 50 箱, lock: 5月末まで]
+
+event ship as 出荷#2041 [note: 150箱を出す]
+
+step 棚の在庫
+  say 棚Aには3つのロットが在り、どれも箱の数と出せる期限を持つ。
+  pick l1, l2, l3 [sum: 棚Aの在庫]
+
+step 期限の早いロットから使う
+  say 出荷は期限の早いL-101とL-102を丸ごと棚から出す。
+  use ship: l1, l2
+
+step 余りを新しいロットにする
+  say 出荷で使わなかった50箱は、新しいロットL-104として棚に戻る。
+  make ship: l4 as ロットL-104 [amount: 50 箱, lock: 4月末まで]
+
+step 棚の在庫を数え直す
+  say 棚Aの在庫は、残ったロットを足した数になる。
+  pick unused [sum: 棚Aの在庫]

@@ -50,7 +50,7 @@ export function readDiagram(input: unknown, options: CheckOptions = {}): Read {
   if (newer !== undefined) return { ok: false, errors: [newer] };
   if (isParsed(input)) {
     const unsafe = unsafeValues(input as Diagram, lang);
-    unsafe.push(...(readyParts((input as Diagram).kind)?.validate?.(input as Diagram, lang) ?? []).map(message=>({pointer:"/blocks",message})));
+    unsafe.push(...(readyParts((input as Diagram).kind)?.validate?.(input as Diagram, lang) ?? []).map((error) => (typeof error === "string" ? { pointer: "/blocks", message: error } : error)));
     return unsafe.length > 0 ? { ok: false, errors: unsafe } : { ok: true, diagram: input as Diagram, warnings: [] };
   }
   const checked = validateDiagram(input, options);

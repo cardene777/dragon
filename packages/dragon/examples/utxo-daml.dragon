@@ -1,0 +1,45 @@
+// UTXOの部品とDamlの部品を、同じ役どうしで1組ずつ結び、最後に違う所を2つ並べる。
+pairs UTXOの部品とDamlの部品
+
+side utxo as UTXO(Bitcoin)
+side daml as Daml(Canton)
+
+part out as 出力 in utxo
+part lock as 使える条件 in utxo [note: pubkey script]
+part spend as 入力として使うこと in utxo
+part uset as UTXOの集合 in utxo
+part urule as 使用済みの出力を断る規則 in utxo
+part contract as 契約 in daml
+part party as signatoryとcontroller in daml
+part exercise as 消費するchoiceの実行 in daml
+part acs as active contract set in daml
+part crule as 消費された契約を使えない規則 in daml
+
+step 出力と契約
+  say 出力は1度だけ使え、契約は作られた後に変えられずアーカイブだけができる。
+  pair out = contract: 作られた後は変わらず、使うと消える
+
+step 条件と当事者
+  say 出力の条件を満たせる者がその出力を使え、Damlではcontrollerがchoiceを実行する。
+  pair lock = party: 誰が動かせるかを決める
+
+step 使うことと消費するchoice
+  say 入力として使うことは、消費するchoiceの実行と同じ形で、使った物が消え新しい物が作られる。
+  pair spend = exercise: 使った物は消え、同じ取引で新しい物が作られる
+  example exercise: AliceのIOU -> BobのIOU
+
+step 集合とactive contract set
+  say まだ使われていない出力の集まりは、今有効な契約の集まりと同じ形になる。
+  pair uset = acs: 台帳で今有効な物の集まり
+
+step 規則と規則
+  say 使用済みの出力を使う取引を断る規則は、消費された契約を使えない規則と同じ形になる。
+  pair urule = crule: 使い終えた物を使わせない
+
+step 違う所1 物の中身
+  say 出力は金額と条件付きのpubkey scriptを持ち、契約のdataはtemplateが決める。
+  differ 物の中身 [left: 金額と条件付きのpubkey script, right: templateが決めるdata, of: out]
+
+step 違う所2 誰が状態を持つか
+  say Bitcoinのfull nodeは検証したブロックチェーンを持ち、Cantonの参加者のnodeは関わるdataだけを持つ。
+  differ 誰が状態を持つか [left: full nodeは検証したブロックチェーンを持つ, right: 参加者のnodeは関わる当事者のdataだけを持つ, of: uset]

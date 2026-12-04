@@ -1,0 +1,27 @@
+// 取引が出力を使い切って新しい出力を作り、UTXOの集合の中身が入れ替わる。
+// 額は形を見せるための見本の値。
+stock 取引がUTXOの集合を入れ替える
+
+pool utxo as UTXOの集合 [note: 台帳の今の状態]
+
+item a as a1f3:0 in utxo [amount: 0.5 BTC, lock: Aliceの鍵]
+item b as c9d2:1 in utxo [amount: 0.3 BTC, lock: Aliceの鍵]
+item c as 9e41:0 in utxo [amount: 0.4 BTC, lock: Carolの鍵]
+
+event tx as 取引b7c2
+
+step 今の集合
+  say 集合の中の3つの出力が、台帳の今の状態になる。
+
+step 入力の出力を使い切る
+  say 取引b7c2はAliceの2つの出力を丸ごと使い、使った出力は集合の外へ出る。
+  use tx: a, b
+
+step 新しい出力を加える
+  say 取引b7c2はBobへの出力とAliceへのお釣りの出力を作り、空いた所に入る。
+  make tx: d as b7c2:0 [amount: 0.6 BTC, lock: Bobの鍵]
+  make tx: e as b7c2:1 [amount: 0.19 BTC, lock: Aliceの鍵]
+
+step Aliceの持ち物を数える
+  say Aliceの持ち物は、Aliceの鍵で使える出力を拾って足した額になる。
+  pick e [sum: Aliceの鍵で使える出力]

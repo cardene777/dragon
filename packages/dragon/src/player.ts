@@ -611,6 +611,7 @@ export function mountDiagram(
    * 列の図は枠の幅で箱の並べ方を変える (#3351)。横に並べると一番小さい字が読めない幅では縦に組んだ図を描き直す。
    * 試す図も同じ幅で縦に組み、縦に組んだ形は枠の幅で描くので、幅が変わった時も描き直す (#3366)。
    * 配管の図は描いた時と枠の幅が変わった時に、測った枠の幅で描き直す (#3418)。
+   * 物の出入りの図と部品の対応の図は、狭い並べ方に替わる幅と、狭い並べ方のまま枠の幅が変わった時に描き直す (#4178)。
    * 描き直した時だけ真を返す。段と時刻の表は原本だけで決まるので、描き直しても変わらない
    */
   const arrange = (w: number): boolean => {
@@ -621,11 +622,15 @@ export function mountDiagram(
       rendered = renderDiagram(source, pipeOptions(measured));
       return true;
     }
-    if (kind !== "lineup" && kind !== "try") return false;
+    const stacks = kind === "stock" || kind === "pairs";
+    if (kind !== "lineup" && kind !== "try" && !stacks) return false;
     const next = renderDiagram(source, { ...options, open, width: w });
-    const before = rendered.layout as { arrangement?: string; width: number };
-    const after = next.layout as { arrangement?: string; width: number };
-    if (before.arrangement === after.arrangement && (kind !== "try" || before.width === after.width)) return false;
+    const before = rendered.layout as { arrangement?: string; width: number; narrow?: boolean };
+    const after = next.layout as { arrangement?: string; width: number; narrow?: boolean };
+    const same = stacks
+      ? before.narrow === after.narrow && (!after.narrow || before.width === after.width)
+      : before.arrangement === after.arrangement && (kind !== "try" || before.width === after.width);
+    if (same) return false;
     rendered = next;
     controls?.update(next.layout as TryLayout);
     return true;

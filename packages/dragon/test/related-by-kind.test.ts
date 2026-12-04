@@ -145,9 +145,11 @@ describe("図の種類の描く所を変えた時に選ぶ検査の数 (#3763)",
   // 色味ごとの止め絵のコントラストを確かめる`palette-contrast-browser.test.ts` (#4140) も、全ての種類を描く助けの file を読むので選ぶため、上限を1つ上げた (#4154)
   // 幅390と320で全見本の字を測る`narrow-text-browser.test.ts` (#4141) は組み立てた`dist`の1行の入口を読むので、どの種類を変えても選ぶ。
   // 配管の図と時系列図の見せ方を確かめる`fixed-view-size.test.ts` (#4141) は配管の図と時系列図の登録を読むので、その2つを変えた時に選ぶ。上限を2つ上げた (#4160)
-  it("related-pipe-draw-picks-at-most-164", () => {
+  // 物の集まりの図と部品の対応の図の検査 (`stock-diagram.test.ts`、#4178) は、既定の入口と軽い入口と 1 file の再生の script (`player.global.js`) を組み立てた`dist`から読むので、どの種類を変えても選ぶ。
+  // 1 file の再生の script と軽い入口で描けることが受入条件なので、`dist`を読まない形にできない。配管の図とベン図と順の図の上限を1つずつ上げた (#4178)
+  it("related-pipe-draw-picks-at-most-165", () => {
     const chosen = pick(`${PACKAGE_DIR}/src/render/pipe.ts`);
-    expect(chosen.length, `render/pipe.ts で選んだ検査の file が ${chosen.length}`).toBeLessThanOrEqual(164);
+    expect(chosen.length, `render/pipe.ts で選んだ検査の file が ${chosen.length}`).toBeLessThanOrEqual(165);
   });
 
   // 全ての種類の全体図の部品を数える検査 (`overview-all-kinds.test.ts`、#3852) は、どの種類を変えても選ぶので、ベン図と順の図の上限を 1 つずつ上げた。
@@ -173,9 +175,10 @@ describe("図の種類の描く所を変えた時に選ぶ検査の数 (#3763)",
   // 全ての種類を描く`player-dispose.test.ts`、全部入りと軽い入口を比べる`try-validate.test.ts`、軽い入口で購入の図を描く`checkout.test.ts`、書き出しの準備の段を読むGIFの速さの検査`export-gif-rates.test.ts`、組み立てた頁で配管の図を確かめる`pipe-scroller-focusable-browser.test.ts`の5つも、どれも全ての種類を遅れて読む口を持つ入口を読むので選ぶため、上限を5つ上げた (#4154)
   // 色味ごとの止め絵のコントラストを確かめる`palette-contrast-browser.test.ts` (#4140) も、全ての種類を描く助けの file を読むので選ぶため、上限を1つ上げた (#4154)
   // 幅390と320で全見本の字を測る`narrow-text-browser.test.ts` (#4141) は組み立てた`dist`の1行の入口を読むので、どの種類を変えても選ぶ。上限を1つ上げた (#4160)
-  it("related-venn-draw-picks-at-most-145", () => {
+  // 物の集まりの図と部品の対応の図の検査 (#4178) も選ぶので、上限を1つ上げた (理由は配管の図の上限の上に書いた)
+  it("related-venn-draw-picks-at-most-146", () => {
     const chosen = pick(`${PACKAGE_DIR}/src/render/venn.ts`);
-    expect(chosen.length, `render/venn.ts で選んだ検査の file が ${chosen.length}`).toBeLessThanOrEqual(145);
+    expect(chosen.length, `render/venn.ts で選んだ検査の file が ${chosen.length}`).toBeLessThanOrEqual(146);
   });
 
   // jsDelivr の入口を読む検査 (`pipe-ahead.test.ts`、#3753) は、入口が読む軽い入口が時系列図の登録を最初から読むので選ばれる
@@ -197,9 +200,10 @@ describe("図の種類の描く所を変えた時に選ぶ検査の数 (#3763)",
   // 色味ごとの止め絵のコントラストを確かめる`palette-contrast-browser.test.ts` (#4140) も、全ての種類を描く助けの file を読むので選ぶため、上限を1つ上げた (#4154)
   // 幅390と320で全見本の字を測る`narrow-text-browser.test.ts` (#4141) は組み立てた`dist`の1行の入口を読むので、どの種類を変えても選ぶ。
   // 配管の図と時系列図の見せ方を確かめる`fixed-view-size.test.ts` (#4141) は配管の図と時系列図の登録を読むので、その2つを変えた時に選ぶ。上限を2つ上げた (#4160)
-  it("related-sequence-layout-picks-at-most-194", () => {
+  // 物の集まりの図と部品の対応の図の検査 (#4178) も選ぶので、上限を1つ上げた (理由は配管の図の上限の上に書いた)
+  it("related-sequence-layout-picks-at-most-195", () => {
     const chosen = pick(`${PACKAGE_DIR}/src/kinds/sequence/layout.ts`);
-    expect(chosen.length, `kinds/sequence/layout.ts で選んだ検査の file が ${chosen.length}`).toBeLessThanOrEqual(194);
+    expect(chosen.length, `kinds/sequence/layout.ts で選んだ検査の file が ${chosen.length}`).toBeLessThanOrEqual(195);
   });
 
   it("related-pipe-draw-skips-other-kind-tests", () => {

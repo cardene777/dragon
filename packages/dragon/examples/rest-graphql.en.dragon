@@ -1,0 +1,29 @@
+// Join how REST and GraphQL read, write, and decide the shape of a response.
+pairs REST and GraphQL parts
+
+side rest as REST
+side gql as GraphQL
+
+part resource as Resource URL in rest [note: GET /users/42]
+part verb as Write method in rest [note: POST / PUT]
+part shape as The server shapes the reply in rest
+part query as Query in gql [note: user(id 42)]
+part mutation as Mutation in gql
+part select as The client picks the fields in gql
+
+step Reading
+  say REST names what to read with a URL, and GraphQL names it with a query.
+  pair resource = query: Names what to read
+
+step Writing
+  say REST writes with POST or PUT, and GraphQL writes with a mutation.
+  pair verb = mutation: Asks for a change
+  example mutation: POST /users -> createUser
+
+step The shape of the reply
+  say The server decides the fields in REST, and the client decides them in GraphQL.
+  pair shape = select: Who decides the fields
+
+step Difference The number of endpoints
+  say REST has a URL for each resource, and GraphQL takes everything at one endpoint.
+  differ The number of endpoints [left: A URL for each resource, right: One endpoint for everything, of: resource]

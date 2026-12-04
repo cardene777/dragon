@@ -1,0 +1,35 @@
+// Two orders try to use the same single-use coupon at once, and only the order checked first gets it.
+// The amounts and dates are sample values that show the shape.
+stock A coupon that works once
+
+queue order as Order queue
+
+pool valid as Usable coupons
+
+rule r1 as The coupon is still usable
+rule r2 as The coupon has not expired
+
+item c1 as SPRING10 in valid [amount: 10 USD, lock: Until Apr 30]
+
+event o1 as Order 18 [note: 32 USD order]
+event o2 as Order 19 [note: 58 USD order]
+
+step Two orders arrive
+  say Both orders arrive pointing at the same coupon.
+  point o1: c1
+  point o2: c1
+
+step They get an order
+  say Order 18 goes first and order 19 goes second.
+  line order: o1, o2
+
+step Check order 18
+  say Order 18 passes both rules and uses up the coupon.
+  check o1
+  use o1: c1
+
+step Check order 19
+  say The coupon is no longer usable, so order 19 stops at the first rule and is refused.
+  check o2
+  fail r1: SPRING10 is used [stop]
+  refuse o2: Used twice

@@ -11,10 +11,12 @@ import { kind as judgeKind } from "./judge/kind";
 import { kind as lineupKind } from "./lineup/kind";
 import { kind as matrixKind } from "./matrix/kind";
 import { kind as mindKind } from "./mind/kind";
+import { kind as pairsKind } from "./pairs/kind";
 import { kind as pipeKind } from "./pipe/kind";
 import { kind as sankeyKind } from "./sankey/kind";
 import { kind as sequenceKind } from "./sequence/kind";
 import { kind as stateKind } from "./state/kind";
+import { kind as stockKind } from "./stock/kind";
 import { kind as timeKind } from "./time/kind";
 import { kind as treeKind } from "./tree/kind";
 import { kind as tryKind } from "./try/kind";
@@ -34,10 +36,12 @@ export const KIND_FOLDERS = {
   "lineup": lineupKind,
   "matrix": matrixKind,
   "mind": mindKind,
+  "pairs": pairsKind,
   "pipe": pipeKind,
   "sankey": sankeyKind,
   "sequence": sequenceKind,
   "state": stateKind,
+  "stock": stockKind,
   "time": timeKind,
   "tree": treeKind,
   "try": tryKind,

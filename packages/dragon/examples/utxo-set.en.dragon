@@ -1,0 +1,27 @@
+// A transaction spends whole outputs and creates new ones, so the contents of the UTXO set change.
+// The amounts are sample values that show the shape.
+stock A transaction changes the UTXO set
+
+pool utxo as UTXO set [note: The ledger as it stands]
+
+item a as a1f3:0 in utxo [amount: 0.5 BTC, lock: Alice's key]
+item b as c9d2:1 in utxo [amount: 0.3 BTC, lock: Alice's key]
+item c as 9e41:0 in utxo [amount: 0.4 BTC, lock: Carol's key]
+
+event tx as Tx b7c2
+
+step The set now
+  say The three outputs in the set are the state of the ledger.
+
+step Spend the inputs
+  say Tx b7c2 spends both of Alice's outputs whole, and they leave the set.
+  use tx: a, b
+
+step Add the new outputs
+  say Tx b7c2 creates an output for Bob and a change output for Alice, and they fill the free places.
+  make tx: d as b7c2:0 [amount: 0.6 BTC, lock: Bob's key]
+  make tx: e as b7c2:1 [amount: 0.19 BTC, lock: Alice's key]
+
+step Count what Alice holds
+  say Alice holds the sum of the outputs her key can spend.
+  pick e [sum: Outputs Alice's key can spend]

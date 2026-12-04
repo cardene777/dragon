@@ -1,0 +1,28 @@
+// GitとSubversionの命令を、同じ役どうしで結び、記録する場所の違いを並べる。
+pairs GitとSubversionの命令
+
+side git as Git
+side svn as Subversion
+
+part clone as git clone in git
+part commit as git commit in git
+part pull as git pull in git
+part checkout as svn checkout in svn
+part svncommit as svn commit in svn
+part update as svn update in svn
+
+step 手元に持つ
+  say どちらも、リポジトリの中身を手元に持ってくる。
+  pair clone = checkout: 手元に作業の場を作る
+
+step 変更を記録する
+  say どちらも、変更を1つの記録にまとめる。
+  pair commit = svncommit: 変更を1つの記録にする
+
+step 他の人の変更を取り込む
+  say どちらも、他の人が記録した変更を手元に取り込む。
+  pair pull = update: 他の人の変更を取り込む
+
+step 違う所 記録する場所
+  say Gitのcommitは手元のリポジトリに記録し、Subversionのcommitはサーバーのリポジトリに記録する。
+  differ 記録する場所 [left: 手元のリポジトリに記録する, right: サーバーのリポジトリに記録する, of: commit]

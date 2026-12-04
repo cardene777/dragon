@@ -249,3 +249,7 @@ export type { CheckoutBlock, CheckoutDefinition, ReadCheckout } from "./checkout
 export type { CheckoutQuote, CheckoutState, CheckoutEvent, CheckoutView, CheckoutModel, CheckoutOptions, CheckoutController } from "./checkout/types";
 // 判定の表の原本の `judge` の欄の型 (#3879)
 export type { JudgeCase, JudgeFail, JudgeRule, JudgeSpec } from "./judge/types";
+// 物の集まりの図の原本の `stock` の欄の型と、段の中の出来事の型 (#4178)
+export type { StockCheck, StockDiff, StockEventDecl, StockFail, StockInput, StockItem, StockLine, StockLook, StockMake, StockNote, StockPick, StockPoint, StockPool, StockQueue, StockRefuse, StockRow, StockRule, StockSet, StockShape, StockSpec, StockStepEvent, StockTable, StockUnlock, StockUse } from "./stock/types";
+// 部品の対応の図の原本の `pairs` の欄の型と、段の中の出来事の型 (#4178)
+export type { PairsDiffer, PairsExample, PairsLook, PairsPair, PairsPart, PairsSide, PairsSpec, PairsStepEvent } from "./pairs/types";

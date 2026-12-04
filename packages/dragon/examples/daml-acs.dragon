@@ -1,0 +1,25 @@
+// Damlの契約は作られた後に変わらず、choiceを実行するとアーカイブされて、新しい契約が作られる。
+// 額は形を見せるための見本の値。
+stock Damlのactive contract setが入れ替わる [look: zones]
+
+pool acs as active contract set [note: 今有効な契約]
+
+item iou1 as Iou#1 in acs [amount: 100 USD, lock: ownerはAlice]
+item iou2 as Iou#2 in acs [amount: 40 USD, lock: ownerはCarol]
+
+event transfer as Transferの実行 [note: AliceからBobへ]
+
+step 有効な契約
+  say active contract setには、Bankが出したIouの契約が2つ在る。
+
+step choiceが契約をアーカイブする
+  say AliceがIou#1のTransferを実行すると、Iou#1はアーカイブされて有効な契約から外れる。
+  use transfer: iou1
+
+step 新しい契約が作られる
+  say 同じ取引で、ownerがBobのIou#3が作られる。
+  make transfer: iou3 as Iou#3 [amount: 100 USD, lock: ownerはBob]
+
+step 有効な契約を数える
+  say 有効な契約の額を足すと、取引の前と同じ140 USDになる。
+  pick unused [sum: 有効なIouの合計]

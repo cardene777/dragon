@@ -1,0 +1,35 @@
+// 1回だけ使えるクーポンを2つの注文が同時に使おうとし、先に通った注文だけが使える。
+// 額と日付は形を見せるための見本の値。
+stock 1回だけ使えるクーポン
+
+queue order as 注文の順番
+
+pool valid as 使えるクーポン
+
+rule r1 as クーポンが使える側に在る
+rule r2 as 期限が切れていない
+
+item c1 as SPRING10 in valid [amount: 1000 円, lock: 4月30日まで]
+
+event o1 as 注文#18 [note: 3200円の注文]
+event o2 as 注文#19 [note: 5800円の注文]
+
+step 2つの注文が届く
+  say 2つの注文が、同じクーポンを指して届く。
+  point o1: c1
+  point o2: c1
+
+step 順番が付く
+  say 注文#18が先、注文#19が後に並ぶ。
+  line order: o1, o2
+
+step 注文#18を確かめる
+  say 注文#18は2つの規則を通り、クーポンを使い切る。
+  check o1
+  use o1: c1
+
+step 注文#19を確かめる
+  say クーポンはもう使える側に無いので、注文#19は1つ目の規則で止まって断られる。
+  check o2
+  fail r1: SPRING10は使用済み [stop]
+  refuse o2: 二重の使用
