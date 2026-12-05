@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>UTXOを丸ごと使いお釣りを作る</title>
+</head>
+<body>
+<ol class="fig-steps">
+  <li data-title="出力を丸ごと使用"></li>
+  <li data-title="Bobへ払う出力を作成"></li>
+  <li data-title="余りをお釣りと手数料に分割"></li>
+  <li data-title="お釣りを忘れた場合"></li>
+</ol>
+<div class="board coins">
+  <div class="chain">
+    <div class="disc" data-owner="alice" data-hl="1" data-spent-from="2" data-into="b7c2" style="--v:100">
+      <span class="face"><span class="lk"><svg class="shut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><svg class="open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.8"/></svg><span class="key"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 20 3M16 7l3 3M14 9l2 2"/></svg></span></span><b>50,000</b><small>sat</small><em>使用済み</em></span>
+      <span class="cid">a1f3:0</span>
+    </div>
+    <div class="ar" data-dim="1"></div>
+    <div class="tx" data-id="b7c2" data-dim="1"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></span><span class="nm">取引 <code>b7c2</code></span><span class="to"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="av" data-owner="bob">B</span></span></div>
+    <div class="stub" data-from="2"></div>
+    <div class="fan" data-from="2">
+      <div class="fan-row">
+        <div class="ar"></div>
+        <div class="disc" data-owner="bob" data-hl="2" data-out-of="b7c2" style="--v:60">
+          <span class="face"><span class="lk"><svg class="shut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><b>30,000</b><small>sat</small></span>
+          <span class="cid">b7c2:0</span>
+        </div>
+      </div>
+      <div class="fan-row" data-until="2">
+        <div class="ar soft"></div>
+        <span class="fee rest" data-out-of="b7c2">余り <b>20,000</b><span class="unit">sat</span></span>
+      </div>
+      <div class="fan-row" data-from="3" data-until="3">
+        <div class="ar"></div>
+        <div class="disc" data-owner="alice" data-hl="3" data-out-of="b7c2" style="--v:38">
+          <span class="face"><span class="lk"><svg class="shut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><b>19,000</b><small>sat</small></span>
+          <span class="cid">b7c2:1</span>
+        </div>
+      </div>
+      <div class="fan-row" data-from="3" data-until="3">
+        <div class="ar soft"></div>
+        <span class="fee" data-out-of="b7c2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8l-9-5-9 5v8l9 5z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>手数料 <b>1,000</b><span class="unit">sat</span></span>
+      </div>
+      <div class="fan-row" data-from="4">
+        <div class="ar" data-ng-from="4"></div>
+        <span class="fee bad" data-hl="4" data-out-of="b7c2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8l-9-5-9 5v8l9 5z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>手数料 <b>20,000</b><span class="unit">sat</span></span>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
