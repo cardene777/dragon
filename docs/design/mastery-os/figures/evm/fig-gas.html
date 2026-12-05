@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ガスが尽きると命令の前で止まる</title>
+</head>
+<body>
+<ol class="fig-steps">
+  <li data-title="使えるガス"></li>
+  <li data-title="PUSH1 3を動かす"></li>
+  <li data-title="PUSH1 5を動かす"></li>
+  <li data-title="ADDの前で止まる"></li>
+</ol>
+<div class="board">
+<div class="lane">
+  <div class="prog"><p class="prog-h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/></svg>命令と使うガス</p><div class="op" data-hl="2" data-done-from="3"><span class="op-at"><svg class="go" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span><code class="op-c">PUSH1 3</code><span class="op-gas">3 gas</span></div><div class="op" data-hl="3" data-done-from="4"><span class="op-at"><svg class="go" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span><code class="op-c">PUSH1 5</code><span class="op-gas">3 gas</span></div><div class="op" data-ng-from="4"><span class="op-at"><svg class="go" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span><code class="op-c">ADD</code><span class="op-gas">3 gas</span></div></div>
+  <div class="gas"><p class="g-h">使えるガス</p><div class="g-cells"><span class="cell" data-spent-from="2"></span><span class="cell" data-spent-from="2"></span><span class="cell" data-spent-from="2"></span><span class="cell" data-spent-from="3"></span><span class="cell" data-spent-from="3"></span><span class="cell" data-spent-from="3"></span></div><p class="g-left">残り <b><span class="roll"><span data-until="1">6</span><span data-from="2" data-until="2">3</span><span data-from="3">0</span></span></b> gas</p></div>
+  <div class="stack-box"><div class="well small"><div class="tile" data-from="2" data-until="3">3</div><div class="tile" data-from="3" data-until="3">5</div></div><p class="cap">スタック</p><span class="vd block" data-from="4">取り消し</span></div>
+</div>
+</div>
+</body>
+</html>

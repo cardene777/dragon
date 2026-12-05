@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>同じ額を2回使わせない</title>
+</head>
+<body>
+<ol class="fig-steps">
+  <li data-title="使う前"></li>
+  <li data-title="1回目の取引"></li>
+  <li data-title="同じ物をもう一度"></li>
+  <li data-title="次の新しい取引"></li>
+</ol>
+<div class="board coins">
+  <div class="duel">
+    <section class="side">
+      <p class="side-h">UTXO方式</p>
+      <div class="stack"><div class="disc" data-owner="alice" data-hl="3" data-spent-from="2" data-into="d4e1" style="--v:100"><span class="face"><span class="lk"><svg class="shut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><svg class="open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.8"/></svg><span class="key"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 20 3M16 7l3 3M14 9l2 2"/></svg></span></span><b>6,000</b><small>sat</small><em>使用済み</em></span><span class="cid">a1f3:0</span></div><div class="disc" data-owner="alice" data-spent-from="4" data-into="7a90" style="--v:67"><span class="face"><span class="lk"><svg class="shut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><svg class="open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.8"/></svg><span class="key"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 20 3M16 7l3 3M14 9l2 2"/></svg></span></span><b>4,000</b><small>sat</small><em>使用済み</em></span><span class="cid">c9d2:1</span></div></div>
+      <div class="txs">
+        <div class="tx" data-id="d4e1" data-from="2" data-ok-from="2" data-dim="3 4"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></span><span class="nm">a1f3:0を使う<code>取引 d4e1</code></span><span class="vd pass">受け入れる</span></div>
+        <div class="tx" data-id="5bc8" data-from="3" data-ng-from="3" data-dim="4"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></span><span class="nm">a1f3:0をもう一度使う<code>取引 5bc8</code></span><span class="vd block">断る</span></div>
+        <div class="tx" data-id="7a90" data-from="4" data-ok-from="4"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></span><span class="nm">c9d2:1を使う<code>取引 7a90</code></span><span class="vd pass">受け入れる</span></div>
+      </div>
+    </section>
+    <section class="side">
+      <p class="side-h">アカウント方式</p>
+      <div class="state"><p class="state-h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>ステート<span class="root" data-hl="2 4">stateRoot <code><span class="roll"><span data-until="1">0x8b07…e512</span><span data-from="2" data-until="3">0xd41c…07fb</span><span data-from="4">0x5be3…91a0</span></span></code></span></p><div class="acct" data-owner="alice"><div class="a-id"><span class="a-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.2-8.2"/><path d="m16 7 2.5 2.5"/></svg></span><span class="a-nm">Alice</span><span class="a-ad">0x7e3a…09a1</span></div><div class="a-kv"><div class="a-row" data-field="balance" data-dim="3"><span class="a-k">balance</span><span class="a-v big" data-hl="2 4"><b><span class="roll"><span data-until="1">5</span><span data-from="2" data-until="3">3.9958</span><span data-from="4">2.9916</span></span></b><small>ETH</small><span class="delta" data-from="2" data-until="2">−1.0042</span><span class="delta" data-from="4" data-until="4">−1.0042</span></span></div><div class="a-row" data-field="nonce"><span class="a-k">nonce</span><span class="a-v" data-hl="2 4"><b><span class="roll"><span data-until="1">5</span><span data-from="2" data-until="3">6</span><span data-from="4">7</span></span></b><span class="delta" data-from="2" data-until="2">+1</span><span class="delta" data-from="4" data-until="4">+1</span></span></div><div class="a-row" data-field="storageRoot" data-dim="3"><span class="a-k">storageRoot</span><span class="a-v hash"><code>0x56e8…b421</code><span class="a-tag">空</span></span></div><div class="a-row" data-field="codeHash" data-dim="3"><span class="a-k">codeHash</span><span class="a-v hash"><code>0xc5d2…a470</code><span class="a-tag">空</span></span></div></div></div></div>
+      <div class="txs">
+        <div class="tx" data-id="n5" data-from="2" data-ok-from="2" data-dim="3 4"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></span><span class="nm">Aliceが送る<code>nonce 5</code></span><span class="vd pass">実行する</span></div>
+        <div class="tx" data-id="n5again" data-from="3" data-ng-from="3" data-dim="4"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></span><span class="nm">同じ取引をもう一度<code>nonce 5</code></span><span class="vd block">断る</span></div>
+        <div class="tx" data-id="n6" data-from="4" data-ok-from="4"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></span><span class="nm">Aliceが次に送る<code>nonce 6</code></span><span class="vd pass">実行する</span></div>
+      </div>
+    </section>
+  </div>
+</div>
+</body>
+</html>

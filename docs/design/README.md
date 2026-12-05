@@ -11,6 +11,12 @@ dragon は 0.35.0 で作り直し (#2982)、 ここに残すのは作り直し�
 新しい描画 (#2985) は、ここと同じ見た目で描く。
 開き方と中身は [`base/README.md`](base/README.md) が持つ。
 
+## `mastery-os/`
+
+MasteryOSの学習ページで、dragonの種類では描けずにHTMLで描いた図11枚と、図を組む部品のCSS。
+同じ図を記法で描けるようにする時の見本 (#4182)。
+図の一覧、段の印、動きの決まりは [`mastery-os/README.md`](mastery-os/README.md) が持つ。
+
 ## `app.pen`
 
 作り直す前の見本帳の画面 9 種の構成を描いた設計 file。 Pencil で開く。
