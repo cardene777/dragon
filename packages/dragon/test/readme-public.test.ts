@@ -447,6 +447,24 @@ describe("README の説明の頁の節がヘッダーのタブと開いている
     });
   });
 
+  it("readme-guide-overview-lists-no-route", () => {
+    expectGuidePageDescribes("全体像の図と話題の並びを重ねない形", {
+      en: {
+        "全体像の頁は最初の ## より前の文と全体像の図を出す": /overview page shows the text before the first `##` and the overview figure/u,
+        "全体像の図を持たない頁は全体像の頁に話題を書いた順に並べる": /page with no overview figure.*overview page.*topics in order/u,
+      },
+      ja: {
+        "全体像の頁は最初の ## より前の文と全体像の図を出す": /全体像の頁は.*最初の`##`より前の文.*全体像の図を出す/u,
+        "全体像の図を持たない頁は全体像の頁に話題を書いた順に並べる": /全体像の図を持たない頁は.*全体像の頁.*話題を書いた順に並べる/u,
+      },
+    });
+    for (const readme of READMES.filter((r) => r.npm)) {
+      // 全体像の図と並べて話題の並びを出すと書く文だけに当てる。図を持たない頁の並びを書く文には当てない
+      const route = readme.lang === "en" ? /the overview, and the topics in order/u : /全体像と話題の道筋を出す/u;
+      expect(route.test(guidePageSection(readme)), `${readme.path} の全体像の図と並べて話題の並び (道筋) を出す文が残る`).toBe(false);
+    }
+  });
+
   it("readme-guide-describes-heading-shapes", () => {
     expectGuidePageDescribes("見出しの段ごとの形", {
       en: {

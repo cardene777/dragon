@@ -745,6 +745,14 @@ describe("説明の頁の手引きがヘッダーのタブと開いている話�
     expect(missing, "page.md が書かない全体像と携帯の幅の形").toEqual([]);
   });
 
+  it("skill-page-overview-lists-no-route", () => {
+    const missing = absent(read(PAGE), {
+      "話題が1つの頁は全体像の図の後に話題の並びを出す": /page with one topic.*overview figure.*followed by the topic/u,
+      "全体像の図を持たない頁は話題の並びを出す": /page with no overview figure.*topics in order/u,
+    });
+    expect(missing, "page.md が話題の並びを出す全体像の形を絞って書かない").toEqual([]);
+  });
+
   it("skill-page-describes-heading-shapes", () => {
     const missing = absent(read(PAGE), {
       "h1 は暗い帯に明るい字": /\(`#`\)[^\n]*dark band with light text/u,
