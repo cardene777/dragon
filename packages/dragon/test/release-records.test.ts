@@ -292,6 +292,21 @@ describe("版の記録 (#3151)", () => {
     }
   });
 
+  it("changelog-0-97-0-lists-every-merged-issue", () => {
+    // 0.96.0 の後に取り込んだ課題の項を 0.97.0 で出す (#4186)。物の集まりの図と部品の対応の図 (#4178) と、話題のタブに分けた頁の全体像の並びの直し (#4185) はそれぞれ1つの項を持つ。#4178 の項は取り込んだ時に足していなかったので、版の課題で書く
+    const [major = 0, minor = 0] = version().split(".").map(Number);
+    expect(major > 0 || minor >= 97, `package の版 ${version()} が 0.97.0 より前`).toBe(true);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.97\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.97.0"), "0.97.0");
+      expect(released, `${file} に日付付きの ## [0.97.0] の節が無い`).not.toBe("");
+      for (const issue of ["(#4178)", "(#4185)"]) {
+        expect(released.split(issue).length - 1, `${file} の 0.97.0 の節が ${issue} の項を 1 回持たない`).toBe(1);
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
   it("changelog-released-sections-drop-later-issues", () => {
     // 出した版に入っていない課題の項を、その版の節に置かない (#4168)。#3597 は 0.70.0 (2026-11-10) の後に、#4124 は npm の 0.95.0 の公開 (2026-12-01 22:28) の後に既定の枝へ入った
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
