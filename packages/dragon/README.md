@@ -429,7 +429,8 @@ The right end of the header (the top of the menu on a page without a header) hol
 The page opens light even when the computer shows dark, and the switch turns the page and its figures dark together, and light again on the next click.
 The browser keeps the choice, so guide pages from the same place open in it again.
 A page set to dark still prints light.
-The overview page shows the text before the first `##`, the overview, and the topics in order.
+The overview page shows the text before the first `##` and the overview figure.
+A page with no overview figure has an overview page that lists the topics in order.
 The overview page has no menu on the left and centers the text.
 A topic page opens on a list of its questions and their one-sentence answers.
 Inside a topic each question is its own page: clicking a row of the list or a question in the menu shows only that question's section.
@@ -449,7 +450,7 @@ The menu then shows the short name, and the section keeps the whole question as 
 `[menu: ]` with no name stops the export with the line named.
 A ```` ```dragon ```` figure before the first `##` becomes the overview at the top of the page.
 Text written before the figure stays above it, and text written after the figure is shown under it inside the overview.
-The topics follow it in the order they are written.
+On a page with one topic, a link to the topic follows the overview figure.
 A quote (`>`) right after a `###` title is shown under the title as the one-sentence answer.
 Other quotes stay quotes.
 A `<details>` block with a `<summary>` line becomes a check question.

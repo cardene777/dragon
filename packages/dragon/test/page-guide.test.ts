@@ -1616,10 +1616,6 @@ describe("左の目次と全体像 (#3961)", () => {
     const figures = [...doc.querySelectorAll(".pg-figure")].filter((f) => squash(f.textContent).startsWith("architecture 送金が通る道"));
     expect(figures.length, "頭の段落の後に書いた図の数").toBe(1);
     expect(figures[0]?.closest("section.pg-overview"), "頭の段落の後に書いた図が全体像の中に無い").toBe(overview);
-    expect(
-      [...(overview?.querySelectorAll(".pg-figure, ol.pg-route") ?? [])].map((el) => (el.matches(".pg-figure") ? "図" : "道筋")),
-      "全体像の中の図と、その後の話題の道筋 (ol.pg-route)",
-    ).toEqual(["図", "道筋"]);
     // 頁の上のヘッダーの最初のタブは全体像へ移る (#4024)
     expect(overview?.id ?? "", "全体像に場所の名前が無い").not.toBe("");
     const first = doc.querySelector("header.pg-head nav.pg-head-tabs a");
@@ -1627,12 +1623,6 @@ describe("左の目次と全体像 (#3961)", () => {
       { href: decodeURIComponent(first?.getAttribute("href") ?? ""), text: squash(first?.textContent) },
       "頁の上のヘッダーの最初のタブが全体像へ移らない",
     ).toEqual({ href: `#${overview?.id ?? ""}`, text: "全体像" });
-    const route = [...(overview?.querySelectorAll("ol.pg-route a") ?? [])].map((a) => decodeURIComponent(a.getAttribute("href") ?? ""));
-    expect(route, "道筋が書いた順に話題を指さない").toEqual(["#止める仕組み", "#記録", "#送り直す仕組み"]);
-    expect(
-      route.map((href) => doc.getElementById(href.slice(1))?.matches("section.pg-topic") ?? false),
-      "道筋の行き先が話題 (section.pg-topic) でない",
-    ).toEqual([true, true, true]);
   });
 
   it("guide-topics-flow-one-after-another", async () => {
@@ -1715,13 +1705,13 @@ describe("全体像の図の後の段落と章ごとの番号 (#3969)", () => {
       AFTER_FIGURE.filter((text) => top.includes(text)),
       "図の後の段落が図の上の頁の頭 (header.pg-top) に出る",
     ).toEqual([]);
-    // 全体像の中は、図、図の後の段落を書いた順、話題の道筋の順に並ぶ。札と図と道筋の中の段落は数えない
+    // 全体像の中は、図、図の後の段落を書いた順に並ぶ。札と図の中の段落は数えない
     expect(
-      [...(overview?.querySelectorAll(".pg-figure, p, ol.pg-route") ?? [])]
-        .filter((el) => !el.parentElement?.closest(".pg-figure, ol.pg-route, .pg-tc"))
-        .map((el) => (el.matches(".pg-figure") ? "図" : el.matches("ol.pg-route") ? "道筋" : squash(el.textContent))),
-      "全体像の中の図と、図の後の段落と、話題の道筋 (ol.pg-route) の並び",
-    ).toEqual(["図", ...AFTER_FIGURE, "道筋"]);
+      [...(overview?.querySelectorAll(".pg-figure, p") ?? [])]
+        .filter((el) => !el.parentElement?.closest(".pg-figure, .pg-tc"))
+        .map((el) => (el.matches(".pg-figure") ? "図" : squash(el.textContent))),
+      "全体像の中の図と、図の後の段落の並び",
+    ).toEqual(["図", ...AFTER_FIGURE]);
     expect(textWithout(overview ?? doc.createElement("section"), ".pg-tc"), "図の前の文が全体像の中にも出る").not.toContain(BEFORE_FIGURE);
     expect(
       AFTER_FIGURE.map((text) => [...doc.querySelectorAll("p")].filter((p) => !p.closest(".pg-tc") && squash(p.textContent) === text).length),
@@ -1800,9 +1790,55 @@ const EMBEDDED = await atLoad("色味を名指した止めて置く塊と名指�
  * 全体像の図で`link: #<話題のid>`を持つ箱を押すと、その話題のタブに切り替わる。話題が1つの頁はタブを持たず、全ての節を1つの頁に積む。
  */
 describe("話題のタブ (#3991)", () => {
+  it("guide-split-overview-has-no-route", async () => {
+    const doc = await exportedGuide(writeOverviewGuide());
+    if (!doc) return;
+    const overview = doc.querySelector("section.pg-overview");
+    expect(overview, "話題が2つ以上で全体像の図を持つ頁の全体像 (section.pg-overview) が無い").not.toBeNull();
+    expect(overview?.querySelectorAll("ol.pg-route").length, "話題が2つ以上で全体像の図を持つ頁の全体像に話題の道筋 (ol.pg-route) が残る").toBe(0);
+  });
+
+  it("guide-split-overview-shows-no-route-on-open", () => {
+    const seen = TABBED.get();
+    if (!seen) return;
+    const start = seen.start.get();
+    expect(start.route, "話題が2つ以上で全体像の図を持つ頁を開いた時に、見えている話題の道筋のlinkが残る").toEqual([]);
+    expect(start.tabs.filter((tab) => tab.current).map((tab) => tab.text), "話題が2つ以上で全体像の図を持つ頁を開いた時に、全体像のタブに印が付かない").toEqual(["全体像"]);
+  });
+
+  it("guide-split-overview-keeps-figure-text-and-next", async () => {
+    const doc = await exportedGuide(writeOverviewGuide());
+    if (!doc) return;
+    const overview = doc.querySelector("section.pg-overview");
+    const firstTopic = doc.querySelector("section.pg-topic");
+    expect(overview, "話題が2つ以上で全体像の図を持つ頁の全体像 (section.pg-overview) が無い").not.toBeNull();
+    expect(firstTopic?.id ?? "", "最初の話題 (section.pg-topic) に場所の名前が無い").not.toBe("");
+    // 全体像の中は、図、図の後の段落を書いた順、最初の話題へ進むlinkの順に並ぶ。札と図の中の段落は数えない
+    expect(
+      [...(overview?.querySelectorAll(".pg-figure, p, .pg-pager a") ?? [])]
+        .filter((el) => !el.parentElement?.closest(".pg-figure, .pg-tc"))
+        .map((el) => (el.matches(".pg-figure") ? "図" : el.matches("a") ? decodeURIComponent(el.getAttribute("href") ?? "") : squash(el.textContent))),
+      "全体像の図、図の後の段落、最初の話題へ進むlinkの順",
+    ).toEqual(["図", ...AFTER_FIGURE, `#${firstTopic?.id ?? ""}`]);
+  });
+
+  it("guide-single-topic-overview-keeps-route", async () => {
+    const doc = await exportedGuide(writeStackGuide());
+    if (!doc) return;
+    const overview = doc.querySelector("section.pg-overview");
+    expect(overview, "話題が1つで全体像の図を持つ頁の全体像 (section.pg-overview) が無い").not.toBeNull();
+    expect(
+      [...(overview?.querySelectorAll(".pg-figure, ol.pg-route") ?? [])].map((el) => (el.matches(".pg-figure") ? "図" : "道筋")),
+      "話題が1つで全体像の図を持つ頁の図の後の話題の道筋 (ol.pg-route)",
+    ).toEqual(["図", "道筋"]);
+    expect([...(overview?.querySelectorAll("ol.pg-route a") ?? [])].map((a) => decodeURIComponent(a.getAttribute("href") ?? "")), "話題が1つの道筋が話題を指さない").toEqual(["#止める仕組み"]);
+  });
+
   it("guide-tabs-open-on-overview", async () => {
     const doc = await exportedGuide(writeLinkedGuide());
     if (!doc) return;
+    expect(doc.querySelector("section.pg-overview"), "全体像の図を持たない話題が2つ以上の頁に全体像 (section.pg-overview) が在る").toBeNull();
+    expect(doc.querySelector("div.pg-start"), "全体像の図を持たない話題が2つ以上の頁の最初の頁 (div.pg-start) が無い").not.toBeNull();
     const glossaryId = [...doc.querySelectorAll("section.pg-topic")].find((topic) => topic.querySelector(".pg-glossary"))?.id ?? "";
     expect(glossaryId, "用語の話題に場所の名前が無い").not.toBe("");
     expect(

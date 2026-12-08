@@ -11,7 +11,7 @@ Write the page in Markdown with `layout: guide` between `---` lines at the top.
 |---|---|
 | `# <title>` | The page title. On a page with two or more topics, the header at the top shows it |
 | Text before the first `##` | The opening, shown at the top of the page. Text after the overview fence is shown under the overview figure instead |
-| A ```` ```dragon ```` fence before the first `##` | The overview at the top of the page, followed by the topics in order |
+| A ```` ```dragon ```` fence before the first `##` | A page with one topic shows the overview figure followed by the topic list. A page with two or more topics shows the overview figure without the topic list because the header tabs already list the topics. A page with no overview figure has an overview page that lists the topics in order |
 | `## <topic>` | A topic. Put related questions under one topic. A page with one topic shows every section on one page, with the menu on the left. A page with two or more topics splits into an overview page and one page per topic: the tabs in the header open the overview and each topic, and the menu on the left opens the questions of the open topic |
 | `### <question>` | A question section, shown with no number. On a page with one topic, the menu on the left lists the questions, and a click scrolls to the section. On a page split into topic pages, each question is its own page, and a click in the menu shows only that question |
 | `[menu: <short name>]` at the end of a `###` | The short name the menu shows for a long question |
