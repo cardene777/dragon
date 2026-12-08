@@ -200,3 +200,14 @@
 | 検索の欄の当たりの一覧と確かめる問いの印は、「概要」の行を問いの行として数えない | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-menu-overview-not-counted-as-question` passes | #4117 |
 | 章が1つのguide (章のタブに分けない頁) の左の目次は、「概要」の行を持たない | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-single-chapter-menu-has-no-overview-row` passes | #4117 |
 | 左の目次の問いの行は、開いている章の問いだけを書いた順に並べる | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-menu-lists-open-chapter-only` passes | #4117 |
+| 話題が2つ以上で全体像の図を持つ頁を書き出すと、全体像 (`section.pg-overview`) の中に話題の並び (`ol.pg-route`) が無い | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-split-overview-has-no-route` passes | #4185 |
+| 話題が2つ以上で全体像の図を持つ頁を開くと、見えている話題の並びのlinkが0個で、全体像のタブに印が付く | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-split-overview-shows-no-route-on-open` passes | #4185 |
+| 話題が2つ以上で全体像の図を持つ頁の全体像の中は、図、図の後の段落を書いた順、最初の話題へ進むlinkの順に並ぶ | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-split-overview-keeps-figure-text-and-next` passes | #4185 |
+| 話題が1つで全体像の図を持つ頁を書き出すと、全体像の中の図の後に話題の並びが在り、その話題 (`#止める仕組み`) を指す | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-single-topic-overview-keeps-route` passes | #4185 |
+| 話題が2つ以上で全体像の図を持たない頁を開くと、最初の頁に話題の並びが見え、書いた順に話題を指す | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-tabs-open-on-overview` passes | #4185 |
+| 頁の説明の文に置いた図は頁の頭の全体像として出て、ヘッダーの最初のタブが全体像を指す | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-overview-from-lead-figure` passes | #4185 |
+| 全体像の図より後に書いた段落は、全体像の中で図の後に書いた順に出て、図の前の文は頁の頭に残る | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-overview-keeps-text-after-figure` passes | #4185 |
+| packageのREADMEの2つの説明の頁の節は、全体像の頁が最初の`##`より前の文と全体像を出し、全体像の図を持たない頁は全体像の頁に話題を書いた順に並べると書き、全体像の図と並べて話題の並びを出すとは書かない | `pnpm exec vitest run packages/dragon/test/readme-public.test.ts --reporter=verbose` check `readme-guide-overview-lists-no-route` passes | #4185 |
+| AIのskillの頁の文書 (`page.md`) の全体像の行は、話題の並びを出すのは話題が1つの頁と全体像の図を持たない頁だけだと書く | `pnpm exec vitest run packages/dragon/test/notation-skill.test.ts --reporter=verbose` check `skill-page-overview-lists-no-route` passes | #4185 |
+| packageのREADMEの2つの説明の頁の節は、全体像の頁が左の目次を出さずに本文を中央に置くと書く | `pnpm exec vitest run packages/dragon/test/readme-public.test.ts --reporter=verbose` check `readme-guide-describes-overview-and-phone` passes | #4185 |
+| `page.md`は、全体像の頁が左の目次を出さずに本文を中央に置くと書く | `pnpm exec vitest run packages/dragon/test/notation-skill.test.ts --reporter=verbose` check `skill-page-describes-overview-and-phone` passes | #4185 |
