@@ -147,6 +147,10 @@ package を import して描く時は、`parseNotation` で読んだ結果を `m
 <td align="center"><a href="packages/dragon/examples/quick-start.md#持ち主ごとのカードの図"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/ja/kinds/cards-dark.png"><img src="docs/readme/ja/kinds/cards.png" alt="持ち主ごとのカードの図" width="260"></picture><br>持ち主ごとのカードの図</a></td>
 </tr>
 <tr>
+<td align="center"><a href="packages/dragon/examples/quick-start.md#物の集まりの図"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/ja/kinds/stock-dark.png"><img src="docs/readme/ja/kinds/stock.png" alt="物の集まりの図" width="260"></picture><br>物の集まりの図</a></td>
+<td align="center"><a href="packages/dragon/examples/quick-start.md#部品の対応の図"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/ja/kinds/pairs-dark.png"><img src="docs/readme/ja/kinds/pairs.png" alt="部品の対応の図" width="260"></picture><br>部品の対応の図</a></td>
+</tr>
+<tr>
 <td align="center"><a href="packages/dragon/examples/quick-start.md#購入操作図">購入操作図</a><br>読む人が条件を変えられる購入の模型</td>
 </tr>
 <tr>

@@ -2356,6 +2356,57 @@ step Bob tries to send 500
   refuse n2: Not enough balance
 ```
 
+### Stock diagram
+
+Start with `stock <title>` to draw a stock diagram.
+It shows how events use whole items from a pool and make new items.
+
+- `pool <id> as <name>` declares the pool before the first `step`
+- `item <id> as <name> in <pool> [amount: <number> <unit>]` puts an item in the pool
+- `event <id> as <name>` declares an event
+- `use <event>: <item>, <item>` uses items inside a step
+- `make <event>: <id> as <name> [amount: <number> <unit>]` makes an item inside a step
+
+```dragon
+stock A transaction changes the UTXO set
+
+pool utxo as UTXO set
+
+item a as a1f3:0 in utxo [amount: 0.5 BTC]
+item b as c9d2:1 in utxo [amount: 0.3 BTC]
+
+event tx as Tx b7c2
+
+step Spend and make
+  say The transaction uses both outputs and makes a new one.
+  use tx: a, b
+  make tx: c as b7c2:0 [amount: 0.8 BTC]
+```
+
+### Pairs diagram
+
+Start with `pairs <title>` to draw a pairs diagram.
+It places the parts of two systems in columns and joins parts that play the same role.
+
+- `side <id> as <name>` declares a column before the first `step`; write exactly two
+- `part <id> as <name> in <side>` puts a part in a column
+- `pair <left part> = <right part>: <text>` joins two parts inside a step
+- `differ <name> [left: <text>, right: <text>, of: <left part>]` shows a difference inside a step
+
+```dragon
+pairs SQL and NoSQL terms
+
+side sql as SQL
+side nosql as NoSQL
+
+part table as Table in sql
+part collection as Collection in nosql
+
+step Table and collection
+  say Both gather records of the same kind.
+  pair table = collection: A set of records of one kind
+```
+
 ### Checkout diagram
 
 Start with `checkout <title>` to draw a checkout diagram, a purchase model the reader can change. Its blocks for parties, order flow, product, delivery, budget, approval, payment, order, and scenarios are described in [`src/checkout/README.md`](https://github.com/cardene777/dragon/blob/main/packages/dragon/src/checkout/README.md). The examples are the `examples/purchase-*.en.dragon` files.

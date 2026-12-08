@@ -22,8 +22,10 @@ import "../src/kind-use/architecture";
 import "../src/kind-use/chart";
 import "../src/kind-use/flow";
 import "../src/kind-use/matrix";
+import "../src/kind-use/pairs";
 import "../src/kind-use/sequence";
 import "../src/kind-use/state";
+import "../src/kind-use/stock";
 import "../src/kind-use/time";
 import { KIND_FOLDERS } from "../src/kinds/index";
 
