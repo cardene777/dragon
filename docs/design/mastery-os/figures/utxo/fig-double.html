@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>同じUTXOを2回使おうとする</title>
+</head>
+<body>
+<ol class="fig-steps">
+  <li data-title="2つの取引が同じ出力を指定"></li>
+  <li data-title="先に届いたb7c2を受け入れ"></li>
+  <li data-title="後から届いたc4d8を拒否"></li>
+</ol>
+<div class="board coins">
+  <div class="chain duo">
+    <div class="disc" data-owner="alice" data-hl="1" data-spent-from="2" data-into="b7c2" style="--v:100">
+      <span class="face"><span class="lk"><svg class="shut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><svg class="open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.8"/></svg><span class="key"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 20 3M16 7l3 3M14 9l2 2"/></svg></span></span><b>50,000</b><small>sat</small><em>使用済み</em></span>
+      <span class="cid">a1f3:0</span>
+    </div>
+    <div class="stub"></div>
+    <div class="fan">
+      <div class="fan-row">
+        <div class="ar" data-ok-from="2"><span class="chip" data-owner="alice" data-until="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 20 3M16 7l3 3M14 9l2 2"/></svg></span></div>
+        <div class="tx" data-id="b7c2" data-hl="2" data-ok-from="2"><span class="ord">1</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></span><span class="nm">取引 <code>b7c2</code></span><span class="to"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="av" data-owner="bob">B</span></span></div>
+        <span class="vd pass" data-from="2">✓ 受け入れる</span>
+      </div>
+      <div class="fan-row">
+        <div class="ar" data-ng-from="3"><span class="chip" data-owner="alice" data-until="2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 20 3M16 7l3 3M14 9l2 2"/></svg></span><span class="chip ng" data-from="3">✕</span></div>
+        <div class="tx" data-id="c4d8" data-hl="3" data-ng-from="3"><span class="ord">2</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></span><span class="nm">取引 <code>c4d8</code></span><span class="to"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="av" data-owner="carol">C</span></span></div>
+        <span class="vd block" data-from="3">✕ 断る</span>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
