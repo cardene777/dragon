@@ -2338,6 +2338,57 @@ step Bobが500を送ろうとする
   refuse n2: 残高が足りない
 ```
 
+### 物の集まりの図
+
+`stock <題>`で始めると、物の集まりの図になる。
+出来事が集まりの中の物を使い切り、新しい物を作る様子を段ごとに描く。
+
+- `pool <名札> as <名前>`は集まりで、最初の`step`より前に書く
+- `item <名札> as <名前> in <集まり> [amount: <数> <単位>]`は集まりに入る物
+- `event <名札> as <名前>`は出来事
+- 段の中の`use <出来事>: <物>, <物>`は物を使い切る
+- 段の中の`make <出来事>: <名札> as <名前> [amount: <数> <単位>]`は物を作る
+
+```dragon
+stock 取引でUTXOの集合が変わる
+
+pool utxo as UTXOの集合
+
+item a as a1f3:0 in utxo [amount: 0.5 BTC]
+item b as c9d2:1 in utxo [amount: 0.3 BTC]
+
+event tx as 取引b7c2
+
+step 使って作る
+  say 取引が2つの出力を使い、新しい出力を作る。
+  use tx: a, b
+  make tx: c as b7c2:0 [amount: 0.8 BTC]
+```
+
+### 部品の対応の図
+
+`pairs <題>`で始めると、部品の対応の図になる。
+2つの仕組みの部品を列に並べ、同じ役を持つ部品を線で結ぶ。
+
+- `side <名札> as <名前>`は列で、最初の`step`より前に2つ書く
+- `part <名札> as <名前> in <列>`は列に置く部品
+- 段の中の`pair <左の部品> = <右の部品>: <共通点>`は2つの部品を結ぶ
+- 段の中の`differ <名前> [left: <文>, right: <文>, of: <左の部品>]`は2つの仕組みの違いを示す
+
+```dragon
+pairs SQLとNoSQLの用語
+
+side sql as SQL
+side nosql as NoSQL
+
+part table as テーブル in sql
+part collection as コレクション in nosql
+
+step テーブルとコレクション
+  say どちらも同じ種類のレコードを集める。
+  pair table = collection: 同じ種類のレコードの集まり
+```
+
 ### 購入操作図
 
 `checkout <題>` で始めると購入操作図になる。読む人が条件を変えられる購入の模型で、関係者、注文の流れ、商品、配送、予算、承認、支払い、注文、場面のブロックは [`src/checkout/README.md`](https://github.com/cardene777/dragon/blob/main/packages/dragon/src/checkout/README.md) に書いてある。見本は `examples/purchase-*.dragon` の file。

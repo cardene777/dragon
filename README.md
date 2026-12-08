@@ -149,6 +149,10 @@ Select a kind to read how to write it.
 <td align="center"><a href="packages/dragon/examples/quick-start.en.md#owner-card-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/cards-dark.png"><img src="docs/readme/kinds/cards.png" alt="An owner card diagram" width="260"></picture><br>Owner card diagram</a></td>
 </tr>
 <tr>
+<td align="center"><a href="packages/dragon/examples/quick-start.en.md#stock-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/stock-dark.png"><img src="docs/readme/kinds/stock.png" alt="A stock diagram" width="260"></picture><br>Stock diagram</a></td>
+<td align="center"><a href="packages/dragon/examples/quick-start.en.md#pairs-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/pairs-dark.png"><img src="docs/readme/kinds/pairs.png" alt="A pairs diagram" width="260"></picture><br>Pairs diagram</a></td>
+</tr>
+<tr>
 <td align="center"><a href="packages/dragon/examples/quick-start.en.md#checkout-diagram">Checkout diagram</a><br>A purchase model the reader can change</td>
 </tr>
 <tr>
