@@ -200,3 +200,4 @@
 | 検索の欄の当たりの一覧と確かめる問いの印は、「概要」の行を問いの行として数えない | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-menu-overview-not-counted-as-question` passes | #4117 |
 | 章が1つのguide (章のタブに分けない頁) の左の目次は、「概要」の行を持たない | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-single-chapter-menu-has-no-overview-row` passes | #4117 |
 | 左の目次の問いの行は、開いている章の問いだけを書いた順に並べる | `pnpm exec vitest run packages/dragon/test/page-guide.test.ts --reporter=verbose` check `guide-menu-lists-open-chapter-only` passes | #4117 |
+

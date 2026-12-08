@@ -109,3 +109,4 @@ Fix figures that break, text that sticks out of its box, and sections whose answ
 The worked examples are [Library loans](example-library-loans.md) and [Support desk](example-support-desk.md).
 
 A page can also be written in the HTML form that [#3908](https://github.com/cardene777/dragon/issues/3908) adds.
+

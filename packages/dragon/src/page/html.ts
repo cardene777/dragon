@@ -1162,3 +1162,4 @@ export function pairPageHtml(first: RenderedPage, second: RenderedPage): string 
   const other = `<template id="pg-lang-other" data-lang="${second.lang}" data-title="${escapeHtml(second.titleText)}">${guideLayout(second, true)}</template>`;
   return documentHtml(first, STYLE + STYLE_GUIDE + STYLE_LANG, `${guideLayout(first, true)}\n${other}`, RUNTIME_PAIR);
 }
+
