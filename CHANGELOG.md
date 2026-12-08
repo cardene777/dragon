@@ -6,6 +6,10 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- A guide page split into topic tabs no longer draws the row of topics under the overview figure, since the header tabs already list the topics; a page with one topic and the first page of a split page with no overview figure keep the row (#4185)
+
 ## [0.96.0] - 2026-12-02
 
 ### Added

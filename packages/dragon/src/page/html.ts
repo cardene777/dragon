@@ -1039,14 +1039,14 @@ function menuHtml(page: RenderedPage, guide: RenderedGuide, split: boolean, lang
 }
 
 /**
- * 頁の頭の全体像 (#3961)。頭の中身の最初の図と、図の後に書いた頭の中身 (#3969) と、`##` の話題を書いた順に並べた道筋。図の無い頁は空の字。
+ * 頁の頭の全体像 (#3961)。頭の中身の最初の図と、図の後に書いた頭の中身 (#3969)。話題が1つの頁だけ、`##` の話題を書いた順に並べた道筋を持つ。図の無い頁は空の字。
  * 図の後の中身は下線が開く札を持ち、札をすぐ下に開く置き場 (`data-terms`) に入れる
  */
-function overviewHtml(guide: RenderedGuide, lang: PageLang, after = ""): string {
+function overviewHtml(guide: RenderedGuide, lang: PageLang, split: boolean, after = ""): string {
   if (!guide.overview) return "";
   const words = WORDS[lang];
   const text = guide.overviewText || guide.overviewTerms.length > 0 ? `<div class="pg-overview-text" data-terms>${guide.overviewText}${termCards(guide.overviewTerms, lang)}</div>` : "";
-  return `<section class="pg-overview" id="${escapeHtml(guide.overviewId)}" aria-label="${escapeHtml(words.whole)}">${guide.overview}${text}${routeHtml(guide, lang)}${after}</section>`;
+  return `<section class="pg-overview" id="${escapeHtml(guide.overviewId)}" aria-label="${escapeHtml(words.whole)}">${guide.overview}${text}${split ? "" : routeHtml(guide, lang)}${after}</section>`;
 }
 
 /** `##` の話題 (用語の話題を除く) を書いた順に並べた道筋。話題が無い頁は空の字 */
@@ -1113,7 +1113,7 @@ function guideLayout(page: RenderedPage, langs = false): string {
   const menu = guide.topics.length === 0 ? "" : menuHtml(page, guide, split, langs);
   const main = guide.topics.length === 0 ? "" : `<main class="pg-main">${topics}</main>`;
   const go = split ? pagerHtml(page.lang, undefined, order[1]) : "";
-  const start = guide.overview ? overviewHtml(guide, page.lang, go) : split ? `<div class="pg-start">${routeHtml(guide, page.lang)}${go}</div>` : "";
+  const start = guide.overview ? overviewHtml(guide, page.lang, split, go) : split ? `<div class="pg-start">${routeHtml(guide, page.lang)}${go}</div>` : "";
   // 頁に分けた頁は、題と全体像と話題のタブを頁の上のヘッダーに並べる (#4024)。全体像は目次を出さないので、目次を出さない印を付けて始める
   const header = split
     ? `<header class="pg-head"><a class="pg-head-title" href="#${escapeHtml(head.id)}">${withoutLinks(page.title)}</a>` +
