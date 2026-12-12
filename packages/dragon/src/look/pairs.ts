@@ -52,7 +52,7 @@ export const PAIRS_LOOK = {
   side: { head: 40, pad: 10, radius: 14 },
   part: {
     minW: 140,
-    maxW: 220,
+    maxW: 232,
     padX: 12,
     padY: 10,
     lineH: 17,
@@ -63,7 +63,7 @@ export const PAIRS_LOOK = {
     minH: 44,
     strong: 2.2,
   },
-  gap: { min: 150, padX: 28, padLeast: 14, labelW: 190 },
+  gap: { min: 150, padX: 28, padLeast: 14, labelW: 192 },
   label: { padX: 10, padY: 6, lineH: 16, radius: 8 },
   dot: 4,
   line: 1.6,

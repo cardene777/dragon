@@ -14,7 +14,9 @@ import "../src/kind-use/flow";
 import "../src/kind-use/git";
 // 記法の手引きの判定の表の囲み (#3879) は、判定の表の読み方で読む
 import "../src/kind-use/judge";
+import "../src/kind-use/pairs";
 import "../src/kind-use/sequence";
+import "../src/kind-use/stock";
 // 記法の手引きの試す図の舞台の囲み (#3593) は、試す図の種類の読み方で読む
 import "../src/kind-use/try";
 import "../src/kind-use/state";

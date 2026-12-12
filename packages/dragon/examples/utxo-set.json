@@ -1,0 +1,98 @@
+{
+  "version": 2,
+  "kind": "stock",
+  "title": "取引がUTXOの集合を入れ替える",
+  "stock": {
+    "pool": {
+      "id": "utxo",
+      "name": "UTXOの集合",
+      "note": "台帳の今の状態"
+    },
+    "items": [
+      {
+        "id": "a",
+        "name": "a1f3:0",
+        "in": "utxo",
+        "amount": "0.5 BTC",
+        "lock": "Aliceの鍵"
+      },
+      {
+        "id": "b",
+        "name": "c9d2:1",
+        "in": "utxo",
+        "amount": "0.3 BTC",
+        "lock": "Aliceの鍵"
+      },
+      {
+        "id": "c",
+        "name": "9e41:0",
+        "in": "utxo",
+        "amount": "0.4 BTC",
+        "lock": "Carolの鍵"
+      }
+    ],
+    "events": [
+      {
+        "id": "tx",
+        "name": "取引b7c2"
+      }
+    ]
+  },
+  "blocks": {},
+  "steps": [
+    {
+      "title": "今の集合",
+      "body": "集合の中の3つの出力が、台帳の今の状態になる。",
+      "events": []
+    },
+    {
+      "title": "入力の出力を使い切る",
+      "body": "取引b7c2はAliceの2つの出力を丸ごと使い、使った出力は集合の外へ出る。",
+      "events": [
+        {
+          "type": "stock-use",
+          "event": "tx",
+          "items": [
+            "a",
+            "b"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "新しい出力を加える",
+      "body": "取引b7c2はBobへの出力とAliceへのお釣りの出力を作り、空いた所に入る。",
+      "events": [
+        {
+          "type": "stock-make",
+          "event": "tx",
+          "id": "d",
+          "name": "b7c2:0",
+          "amount": "0.6 BTC",
+          "lock": "Bobの鍵"
+        },
+        {
+          "type": "stock-make",
+          "event": "tx",
+          "id": "e",
+          "name": "b7c2:1",
+          "amount": "0.19 BTC",
+          "lock": "Aliceの鍵"
+        }
+      ]
+    },
+    {
+      "title": "Aliceの持ち物を数える",
+      "body": "Aliceの持ち物は、Aliceの鍵で使える出力を拾って足した額になる。",
+      "events": [
+        {
+          "type": "stock-pick",
+          "items": [
+            "e"
+          ],
+          "sum": "Aliceの鍵で使える出力"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,165 @@
+{
+  "version": 2,
+  "kind": "pairs",
+  "title": "UTXOの部品とDamlの部品",
+  "pairs": {
+    "sides": [
+      {
+        "id": "utxo",
+        "name": "UTXO(Bitcoin)"
+      },
+      {
+        "id": "daml",
+        "name": "Daml(Canton)"
+      }
+    ],
+    "parts": [
+      {
+        "id": "out",
+        "name": "出力",
+        "side": "utxo"
+      },
+      {
+        "id": "lock",
+        "name": "使える条件",
+        "side": "utxo",
+        "note": "pubkey script"
+      },
+      {
+        "id": "spend",
+        "name": "入力として使うこと",
+        "side": "utxo"
+      },
+      {
+        "id": "uset",
+        "name": "UTXOの集合",
+        "side": "utxo"
+      },
+      {
+        "id": "urule",
+        "name": "使用済みの出力を断る規則",
+        "side": "utxo"
+      },
+      {
+        "id": "contract",
+        "name": "契約",
+        "side": "daml"
+      },
+      {
+        "id": "party",
+        "name": "signatoryとcontroller",
+        "side": "daml"
+      },
+      {
+        "id": "exercise",
+        "name": "消費するchoiceの実行",
+        "side": "daml"
+      },
+      {
+        "id": "acs",
+        "name": "active contract set",
+        "side": "daml"
+      },
+      {
+        "id": "crule",
+        "name": "消費された契約を使えない規則",
+        "side": "daml"
+      }
+    ]
+  },
+  "blocks": {},
+  "steps": [
+    {
+      "title": "出力と契約",
+      "body": "出力は1度だけ使え、契約は作られた後に変えられずアーカイブだけができる。",
+      "events": [
+        {
+          "type": "pairs-pair",
+          "left": "out",
+          "right": "contract",
+          "text": "作られた後は変わらず、使うと消える"
+        }
+      ]
+    },
+    {
+      "title": "条件と当事者",
+      "body": "出力の条件を満たせる者がその出力を使え、Damlではcontrollerがchoiceを実行する。",
+      "events": [
+        {
+          "type": "pairs-pair",
+          "left": "lock",
+          "right": "party",
+          "text": "誰が動かせるかを決める"
+        }
+      ]
+    },
+    {
+      "title": "使うことと消費するchoice",
+      "body": "入力として使うことは、消費するchoiceの実行と同じ形で、使った物が消え新しい物が作られる。",
+      "events": [
+        {
+          "type": "pairs-pair",
+          "left": "spend",
+          "right": "exercise",
+          "text": "使った物は消え、同じ取引で新しい物が作られる"
+        },
+        {
+          "type": "pairs-example",
+          "part": "exercise",
+          "before": "AliceのIOU",
+          "after": "BobのIOU"
+        }
+      ]
+    },
+    {
+      "title": "集合とactive contract set",
+      "body": "まだ使われていない出力の集まりは、今有効な契約の集まりと同じ形になる。",
+      "events": [
+        {
+          "type": "pairs-pair",
+          "left": "uset",
+          "right": "acs",
+          "text": "台帳で今有効な物の集まり"
+        }
+      ]
+    },
+    {
+      "title": "規則と規則",
+      "body": "使用済みの出力を使う取引を断る規則は、消費された契約を使えない規則と同じ形になる。",
+      "events": [
+        {
+          "type": "pairs-pair",
+          "left": "urule",
+          "right": "crule",
+          "text": "使い終えた物を使わせない"
+        }
+      ]
+    },
+    {
+      "title": "違う所1 物の中身",
+      "body": "出力は金額と条件付きのpubkey scriptを持ち、契約のdataはtemplateが決める。",
+      "events": [
+        {
+          "type": "pairs-differ",
+          "name": "物の中身",
+          "left": "金額と条件付きのpubkey script",
+          "right": "templateが決めるdata",
+          "of": "out"
+        }
+      ]
+    },
+    {
+      "title": "違う所2 誰が状態を持つか",
+      "body": "Bitcoinのfull nodeは検証したブロックチェーンを持ち、Cantonの参加者のnodeは関わるdataだけを持つ。",
+      "events": [
+        {
+          "type": "pairs-differ",
+          "name": "誰が状態を持つか",
+          "left": "full nodeは検証したブロックチェーンを持つ",
+          "right": "参加者のnodeは関わる当事者のdataだけを持つ",
+          "of": "uset"
+        }
+      ]
+    }
+  ]
+}

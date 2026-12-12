@@ -1,0 +1,98 @@
+{
+  "version": 2,
+  "kind": "stock",
+  "title": "A transaction changes the UTXO set",
+  "stock": {
+    "pool": {
+      "id": "utxo",
+      "name": "UTXO set",
+      "note": "The ledger as it stands"
+    },
+    "items": [
+      {
+        "id": "a",
+        "name": "a1f3:0",
+        "in": "utxo",
+        "amount": "0.5 BTC",
+        "lock": "Alice's key"
+      },
+      {
+        "id": "b",
+        "name": "c9d2:1",
+        "in": "utxo",
+        "amount": "0.3 BTC",
+        "lock": "Alice's key"
+      },
+      {
+        "id": "c",
+        "name": "9e41:0",
+        "in": "utxo",
+        "amount": "0.4 BTC",
+        "lock": "Carol's key"
+      }
+    ],
+    "events": [
+      {
+        "id": "tx",
+        "name": "Tx b7c2"
+      }
+    ]
+  },
+  "blocks": {},
+  "steps": [
+    {
+      "title": "The set now",
+      "body": "The three outputs in the set are the state of the ledger.",
+      "events": []
+    },
+    {
+      "title": "Spend the inputs",
+      "body": "Tx b7c2 spends both of Alice's outputs whole, and they leave the set.",
+      "events": [
+        {
+          "type": "stock-use",
+          "event": "tx",
+          "items": [
+            "a",
+            "b"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Add the new outputs",
+      "body": "Tx b7c2 creates an output for Bob and a change output for Alice, and they fill the free places.",
+      "events": [
+        {
+          "type": "stock-make",
+          "event": "tx",
+          "id": "d",
+          "name": "b7c2:0",
+          "amount": "0.6 BTC",
+          "lock": "Bob's key"
+        },
+        {
+          "type": "stock-make",
+          "event": "tx",
+          "id": "e",
+          "name": "b7c2:1",
+          "amount": "0.19 BTC",
+          "lock": "Alice's key"
+        }
+      ]
+    },
+    {
+      "title": "Count what Alice holds",
+      "body": "Alice holds the sum of the outputs her key can spend.",
+      "events": [
+        {
+          "type": "stock-pick",
+          "items": [
+            "e"
+          ],
+          "sum": "Outputs Alice's key can spend"
+        }
+      ]
+    }
+  ]
+}

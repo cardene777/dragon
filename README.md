@@ -167,7 +167,7 @@ Select a kind to read how to write it.
 | Source | JSON with a skeleton of kind, title, and steps, and a field for each block name (`blocks`). It carries a format version, and older versions are converted when read |
 | Notation | The dragon notation. The first English word of each line decides its kind. It converts to and from JSON, and names and text can be in any language |
 | Renderer | Draws the source on a page and plays it one step at a time |
-| Diagram kinds | Sequence diagram, architecture diagram, state diagram, git graph, time diagram, tree diagram, lineup diagram, try diagram, pipe diagram, chart, flow diagram, cycle diagram, mind map, table relation diagram, two-axis matrix, set overlap diagram, Sankey diagram, owner card diagram, checkout diagram, judge table |
+| Diagram kinds | Sequence diagram, architecture diagram, state diagram, git graph, time diagram, tree diagram, lineup diagram, try diagram, pipe diagram, chart, flow diagram, cycle diagram, mind map, table relation diagram, two-axis matrix, set overlap diagram, Sankey diagram, owner card diagram, checkout diagram, judge table, stock diagram, pairs diagram |
 | Export | The `dragon export` command writes MP4, GIF, HTML, PNG, and SVG from the same source |
 | HTML form | A diagram can also be written in HTML, one element per notation line, such as `<dg-sequence>` and `<dg-box>`. The `dragon convert` command turns notation and Markdown pages into HTML and back |
 

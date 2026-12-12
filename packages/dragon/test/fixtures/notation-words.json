@@ -19,7 +19,9 @@
     "venn",
     "sankey",
     "cards",
-    "judge"
+    "judge",
+    "stock",
+    "pairs"
   ],
   "HEADS": [
     "group",
