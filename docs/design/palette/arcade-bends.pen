@@ -1,0 +1,1002 @@
+{
+  "version": "2.21",
+  "children": [
+    {
+      "type": "frame",
+      "id": "WlnyH",
+      "x": 0,
+      "y": 0,
+      "name": "arcade の線の曲がり (#3358)",
+      "fill": "#04100a",
+      "layout": "vertical",
+      "gap": 28,
+      "padding": 40,
+      "children": [
+        {
+          "type": "frame",
+          "id": "pSSHd",
+          "name": "見出し",
+          "layout": "vertical",
+          "gap": 8,
+          "children": [
+            {
+              "type": "text",
+              "id": "Vs0Ed",
+              "name": "題",
+              "fill": "#d8f5e1",
+              "content": "arcade の線の曲がり (#3358)",
+              "fontFamily": "Noto Sans JP",
+              "fontSize": 28,
+              "fontWeight": "700"
+            },
+            {
+              "type": "text",
+              "id": "xZq3R",
+              "name": "説明1",
+              "fill": "#8fb39c",
+              "content": "NOW は今の形、変更後は選んだ案 C。45度以上曲がる折れ目だけを直角にし、点で区切った曲線 (gitの枝、同じ箱へ戻る輪) は半径12の丸めのまま残す。",
+              "fontFamily": "Noto Sans JP",
+              "fontSize": 14,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "text",
+              "id": "jrCLg",
+              "name": "説明2",
+              "fill": "#8fb39c",
+              "content": "変更後は線と矢じりの継ぎ目も尖らせる。線の端は丸いまま。拡大は書き出しの PNG の4倍で、今の形の最初の曲がりを中心に切り出した。",
+              "fontFamily": "Noto Sans JP",
+              "fontSize": 14,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "y0GdG",
+          "name": "構成図",
+          "gap": 20,
+          "children": [
+            {
+              "type": "frame",
+              "id": "vR0UO",
+              "name": "構成図 の札",
+              "width": 170,
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "XP9Sa",
+                  "name": "構成図 の名前",
+                  "fill": "#d8f5e1",
+                  "content": "構成図",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 18,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "JpGT7",
+                  "name": "構成図 の説明",
+                  "fill": "#8fb39c",
+                  "textGrowth": "fixed-width",
+                  "width": 170,
+                  "content": "ccip。箱をつなぐ線の折れ目 (90度) が直角になる",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Q5K0Ts",
+              "name": "NOW",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "pTXK7",
+                  "name": "NOW の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/architecture-now.png",
+                    "mode": "contain"
+                  },
+                  "width": 560,
+                  "height": 307
+                },
+                {
+                  "type": "text",
+                  "id": "urWy9",
+                  "name": "NOW の題",
+                  "fill": "#8fb39c",
+                  "content": "NOW",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "EtjKc",
+              "name": "変更後",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "d9EKNA",
+                  "name": "変更後 の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/architecture-after.png",
+                    "mode": "contain"
+                  },
+                  "width": 560,
+                  "height": 307
+                },
+                {
+                  "type": "text",
+                  "id": "EsnZ5",
+                  "name": "変更後 の題",
+                  "fill": "#8fb39c",
+                  "content": "変更後",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "e9aHz",
+              "name": "NOW 拡大",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "xMCRr",
+                  "name": "NOW 拡大 の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/architecture-now-zoom.png",
+                    "mode": "contain"
+                  },
+                  "width": 160,
+                  "height": 160
+                },
+                {
+                  "type": "text",
+                  "id": "J6T8Vz",
+                  "name": "NOW 拡大 の題",
+                  "fill": "#8fb39c",
+                  "content": "NOW 4倍",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "vpng0",
+              "name": "変更後 拡大",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "gDHQI",
+                  "name": "変更後 拡大 の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/architecture-after-zoom.png",
+                    "mode": "contain"
+                  },
+                  "width": 160,
+                  "height": 160
+                },
+                {
+                  "type": "text",
+                  "id": "g0lbW6",
+                  "name": "変更後 拡大 の題",
+                  "fill": "#8fb39c",
+                  "content": "変更後 4倍",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "vpc3G",
+          "name": "状態遷移図",
+          "gap": 20,
+          "children": [
+            {
+              "type": "frame",
+              "id": "UpnOV",
+              "name": "状態遷移図 の札",
+              "width": 170,
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "ywyiD",
+                  "name": "状態遷移図 の名前",
+                  "fill": "#d8f5e1",
+                  "content": "状態遷移図",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 18,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "rsoNs",
+                  "name": "状態遷移図 の説明",
+                  "fill": "#8fb39c",
+                  "textGrowth": "fixed-width",
+                  "width": 170,
+                  "content": "order。脇道の点線の折れ目は直角、同じ箱へ戻る輪は丸いまま",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Tlt8x",
+              "name": "NOW",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "rjSOW",
+                  "name": "NOW の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/state-now.png",
+                    "mode": "contain"
+                  },
+                  "width": 560,
+                  "height": 378
+                },
+                {
+                  "type": "text",
+                  "id": "D8JQp",
+                  "name": "NOW の題",
+                  "fill": "#8fb39c",
+                  "content": "NOW",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "ZF9l4",
+              "name": "変更後",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "n47s3f",
+                  "name": "変更後 の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/state-after.png",
+                    "mode": "contain"
+                  },
+                  "width": 560,
+                  "height": 378
+                },
+                {
+                  "type": "text",
+                  "id": "V4v9s9",
+                  "name": "変更後 の題",
+                  "fill": "#8fb39c",
+                  "content": "変更後",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "xwWZN",
+              "name": "NOW 拡大",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "zB8RS",
+                  "name": "NOW 拡大 の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/state-now-zoom.png",
+                    "mode": "contain"
+                  },
+                  "width": 160,
+                  "height": 160
+                },
+                {
+                  "type": "text",
+                  "id": "t0nPn",
+                  "name": "NOW 拡大 の題",
+                  "fill": "#8fb39c",
+                  "content": "NOW 4倍",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "vURZ0",
+              "name": "変更後 拡大",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "sUMef",
+                  "name": "変更後 拡大 の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/state-after-zoom.png",
+                    "mode": "contain"
+                  },
+                  "width": 160,
+                  "height": 160
+                },
+                {
+                  "type": "text",
+                  "id": "CKxqp",
+                  "name": "変更後 拡大 の題",
+                  "fill": "#8fb39c",
+                  "content": "変更後 4倍",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "J77oAf",
+          "name": "gitの図",
+          "gap": 20,
+          "children": [
+            {
+              "type": "frame",
+              "id": "VdG1H",
+              "name": "gitの図 の札",
+              "width": 170,
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "B0iWM",
+                  "name": "gitの図 の名前",
+                  "fill": "#d8f5e1",
+                  "content": "gitの図",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 18,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "XzzpC",
+                  "name": "gitの図 の説明",
+                  "fill": "#8fb39c",
+                  "textGrowth": "fixed-width",
+                  "width": 170,
+                  "content": "merge。枝の線は点で区切った曲線なので丸いまま",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "vRGhY",
+              "name": "NOW",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "pMRND",
+                  "name": "NOW の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/git-now.png",
+                    "mode": "contain"
+                  },
+                  "width": 400,
+                  "height": 390
+                },
+                {
+                  "type": "text",
+                  "id": "wBx1B",
+                  "name": "NOW の題",
+                  "fill": "#8fb39c",
+                  "content": "NOW",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "P8SlF",
+              "name": "変更後",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "FZUWM",
+                  "name": "変更後 の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/git-after.png",
+                    "mode": "contain"
+                  },
+                  "width": 400,
+                  "height": 390
+                },
+                {
+                  "type": "text",
+                  "id": "OuC8I",
+                  "name": "変更後 の題",
+                  "fill": "#8fb39c",
+                  "content": "変更後",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "YAYtr",
+              "name": "NOW 拡大",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "k7k1Gr",
+                  "name": "NOW 拡大 の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/git-now-zoom.png",
+                    "mode": "contain"
+                  },
+                  "width": 160,
+                  "height": 160
+                },
+                {
+                  "type": "text",
+                  "id": "LeQ21",
+                  "name": "NOW 拡大 の題",
+                  "fill": "#8fb39c",
+                  "content": "NOW 4倍",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "tUvBN",
+              "name": "変更後 拡大",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "Bakg0",
+                  "name": "変更後 拡大 の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/git-after-zoom.png",
+                    "mode": "contain"
+                  },
+                  "width": 160,
+                  "height": 160
+                },
+                {
+                  "type": "text",
+                  "id": "yC6dh",
+                  "name": "変更後 拡大 の題",
+                  "fill": "#8fb39c",
+                  "content": "変更後 4倍",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "E8BMAF",
+          "name": "木",
+          "gap": 20,
+          "children": [
+            {
+              "type": "frame",
+              "id": "CbGga",
+              "name": "木 の札",
+              "width": 170,
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "cKiUM",
+                  "name": "木 の名前",
+                  "fill": "#d8f5e1",
+                  "content": "木",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 18,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "VybbP",
+                  "name": "木 の説明",
+                  "fill": "#8fb39c",
+                  "textGrowth": "fixed-width",
+                  "width": 170,
+                  "content": "merkle。親と子をつなぐ線の折れ目が直角になる",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "X1pqv",
+              "name": "NOW",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "G7O4Rp",
+                  "name": "NOW の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/tree-now.png",
+                    "mode": "contain"
+                  },
+                  "width": 560,
+                  "height": 364
+                },
+                {
+                  "type": "text",
+                  "id": "h0MND",
+                  "name": "NOW の題",
+                  "fill": "#8fb39c",
+                  "content": "NOW",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "x3WHh3",
+              "name": "変更後",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "RH6aw",
+                  "name": "変更後 の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/tree-after.png",
+                    "mode": "contain"
+                  },
+                  "width": 560,
+                  "height": 364
+                },
+                {
+                  "type": "text",
+                  "id": "Oeaty",
+                  "name": "変更後 の題",
+                  "fill": "#8fb39c",
+                  "content": "変更後",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "q2Itkw",
+              "name": "NOW 拡大",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "ip01l",
+                  "name": "NOW 拡大 の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/tree-now-zoom.png",
+                    "mode": "contain"
+                  },
+                  "width": 160,
+                  "height": 160
+                },
+                {
+                  "type": "text",
+                  "id": "EVs16",
+                  "name": "NOW 拡大 の題",
+                  "fill": "#8fb39c",
+                  "content": "NOW 4倍",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "ZnCwV",
+              "name": "変更後 拡大",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "l81SsC",
+                  "name": "変更後 拡大 の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/tree-after-zoom.png",
+                    "mode": "contain"
+                  },
+                  "width": 160,
+                  "height": 160
+                },
+                {
+                  "type": "text",
+                  "id": "K8fE0I",
+                  "name": "変更後 拡大 の題",
+                  "fill": "#8fb39c",
+                  "content": "変更後 4倍",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "W3rmCP",
+          "name": "試す図",
+          "gap": 20,
+          "children": [
+            {
+              "type": "frame",
+              "id": "C9g1qo",
+              "name": "試す図 の札",
+              "width": 170,
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "aMaGw",
+                  "name": "試す図 の名前",
+                  "fill": "#d8f5e1",
+                  "content": "試す図",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 18,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "dF6AF",
+                  "name": "試す図 の説明",
+                  "fill": "#8fb39c",
+                  "textGrowth": "fixed-width",
+                  "width": 170,
+                  "content": "tx-block。機械の列の hash と prev をつなぐ線の折れ目が直角になる",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "u6U3W4",
+              "name": "NOW",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "rMvbH",
+                  "name": "NOW の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/try-now.png",
+                    "mode": "contain"
+                  },
+                  "width": 400,
+                  "height": 459
+                },
+                {
+                  "type": "text",
+                  "id": "S5FSvG",
+                  "name": "NOW の題",
+                  "fill": "#8fb39c",
+                  "content": "NOW",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "a3gAPt",
+              "name": "変更後",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "rXOOv",
+                  "name": "変更後 の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/try-after.png",
+                    "mode": "contain"
+                  },
+                  "width": 400,
+                  "height": 459
+                },
+                {
+                  "type": "text",
+                  "id": "YJSBp",
+                  "name": "変更後 の題",
+                  "fill": "#8fb39c",
+                  "content": "変更後",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Ey73K",
+              "name": "NOW 拡大",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "odM4p",
+                  "name": "NOW 拡大 の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/try-now-zoom.png",
+                    "mode": "contain"
+                  },
+                  "width": 160,
+                  "height": 160
+                },
+                {
+                  "type": "text",
+                  "id": "h4TSps",
+                  "name": "NOW 拡大 の題",
+                  "fill": "#8fb39c",
+                  "content": "NOW 4倍",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "XOGnC",
+              "name": "変更後 拡大",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "KBGcF",
+                  "name": "変更後 拡大 の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/try-after-zoom.png",
+                    "mode": "contain"
+                  },
+                  "width": 160,
+                  "height": 160
+                },
+                {
+                  "type": "text",
+                  "id": "rPnBq",
+                  "name": "変更後 拡大 の題",
+                  "fill": "#8fb39c",
+                  "content": "変更後 4倍",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Gv1vS",
+          "name": "paper",
+          "gap": 20,
+          "children": [
+            {
+              "type": "frame",
+              "id": "UKmWN",
+              "name": "paper の札",
+              "width": 170,
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "n7yRo",
+                  "name": "paper の名前",
+                  "fill": "#d8f5e1",
+                  "content": "paper (変えない)",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 18,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "IE0sd",
+                  "name": "paper の説明",
+                  "fill": "#8fb39c",
+                  "textGrowth": "fixed-width",
+                  "width": 170,
+                  "content": "clear、paper、night は折れ目も曲線も今の半径12の丸めのまま",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "v4TGs",
+              "name": "paper NOW",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "Rj5Ti",
+                  "name": "paper NOW の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/paper-now.png",
+                    "mode": "contain"
+                  },
+                  "width": 560,
+                  "height": 378
+                },
+                {
+                  "type": "text",
+                  "id": "S15bZ",
+                  "name": "paper NOW の題",
+                  "fill": "#8fb39c",
+                  "content": "NOW (明るい頁)",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "nYJBB",
+              "name": "paper 拡大",
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "ajAnn",
+                  "name": "paper 拡大 の絵",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img4/paper-now-zoom.png",
+                    "mode": "contain"
+                  },
+                  "width": 160,
+                  "height": 160
+                },
+                {
+                  "type": "text",
+                  "id": "jXgX9",
+                  "name": "paper 拡大 の題",
+                  "fill": "#8fb39c",
+                  "content": "NOW 4倍",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "fileToken": "653a9dcf-7dc8-40f7-96cc-19cf9ba4ecbe"
+}

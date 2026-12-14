@@ -1170,3 +1170,10 @@ const local = editorUrl(source, { base: "http://localhost:5173/" });
 ## License
 
 MIT
+
+## Purchase interaction extension
+
+`@cardenelabs/dragon/checkout` mounts a purchase model from semantic blocks in `checkout` notation.
+Product prices, delivery options and other article-specific values live in the `.dragon` source.
+See `src/checkout/README.md` and `examples/checkout/acp-purchase.dragon` for the supported format.
+This dedicated entry is separate from `parseNotation`, `renderDiagram` and SVG/video export.

@@ -39,6 +39,10 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./checkout": {
+      "import": { "types": "./dist/checkout.d.ts", "default": "./dist/checkout.js" },
+      "require": { "types": "./dist/checkout.d.cts", "default": "./dist/checkout.cjs" }
+    },
     "./light": {
       "import": {
         "types": "./dist/light/index.d.ts",

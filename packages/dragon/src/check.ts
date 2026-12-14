@@ -8,6 +8,7 @@
  * 注釈を除いた最初の行が `blocks` の版の行の記法は、図ではなく足したブロックの定義の file として読む (#3508)。
  * 共有のブロック集へ PR を出す前に、組み立て直していない `dragon` で定義と、定義を渡した見本を確かめるため。
  */
+import { isCheckoutNotation, parseCheckout } from "./checkout/read";
 import { extractDiagrams } from "./markdown";
 import { parseNotation } from "./parser";
 import type { LayoutBreak } from "./render/breaks";
@@ -67,6 +68,11 @@ export function checkText(file: string, text: string, form: "notation" | "markdo
   }
   const pieces = form === "markdown" ? extractDiagrams(text) : [{ source: text, line: 1 }];
   return pieces.flatMap(({ source, line }) => {
+    if (isCheckoutNotation(source)) {
+      const read = parseCheckout(source);
+      if (!read.ok) return read.errors.map((error): Problem => ({ file, line: line + error.line - 1, column: error.column, severity: "error", message: error.message }));
+      return layout === undefined ? [] : [{ file, line, column: 1, severity: "warning" as const, message: "checkout の配置はレスポンシブなHTMLです。ブラウザで端点と狭い幅を確認してください" }];
+    }
     const parsed = parseNotation(source, { lang, ...(blocks !== undefined ? { blocks } : {}) });
     const found = parsed.ok ? (parsed.notices ?? []).map((n) => ({ ...n, severity: "warning" as const })) : parsed.errors.map((e) => ({ ...e, severity: "error" as const }));
     const problems: Problem[] = found.map(({ line: at, column, message, severity }) => ({ file, line: line + at - 1, column, severity, message }));

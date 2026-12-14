@@ -1,0 +1,1727 @@
+{
+  "version": "2.21",
+  "children": [
+    {
+      "type": "frame",
+      "id": "h0kvN",
+      "x": 0,
+      "y": 0,
+      "name": "arcade 色味",
+      "width": 1200,
+      "fill": "#030805",
+      "layout": "vertical",
+      "gap": 32,
+      "padding": 40,
+      "children": [
+        {
+          "type": "frame",
+          "id": "a5LzT",
+          "name": "見出し",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 8,
+          "children": [
+            {
+              "type": "frame",
+              "id": "VYj0t",
+              "name": "題",
+              "gap": 14,
+              "alignItems": "end",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "oypgF",
+                  "name": "id",
+                  "fill": "#3cff78",
+                  "effect": {
+                    "type": "shadow",
+                    "shadowType": "outer",
+                    "color": "#3cff7866",
+                    "blur": 12
+                  },
+                  "content": "ARCADE",
+                  "fontFamily": "JetBrains Mono",
+                  "fontSize": 26,
+                  "fontWeight": "700",
+                  "letterSpacing": 4
+                },
+                {
+                  "type": "text",
+                  "id": "rvqQw",
+                  "name": "名前",
+                  "fill": "#e3f7e8",
+                  "content": "アーケードの画面",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 18,
+                  "fontWeight": "700"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "v3RFI0",
+              "name": "説明",
+              "fill": "#b4d4bd",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "bitsumiの頁と同じ色でdragonの図を描く色味。明るい頁に置いても暗い頁と同じ色で描き、影は付けない。列の図は#3351で入った卓の形で描き直した。",
+              "lineHeight": 1.6,
+              "fontFamily": "Noto Sans JP",
+              "fontSize": 14,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "c2RGpu",
+          "name": "GROUND  地と字と線",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 12,
+          "children": [
+            {
+              "type": "text",
+              "id": "S7LW6q",
+              "name": "GROUND  地と字と線 題",
+              "fill": "#3cff78",
+              "content": "GROUND  地と字と線",
+              "fontFamily": "JetBrains Mono",
+              "fontSize": 12,
+              "fontWeight": "700",
+              "letterSpacing": 2
+            },
+            {
+              "type": "frame",
+              "id": "Xtzt6",
+              "name": "地と字と線の並び",
+              "width": "fill_container",
+              "gap": 12,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "geG9U",
+                  "name": "page",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "kFYg8",
+                      "name": "page 色",
+                      "width": "fill_container",
+                      "stroke": "#1a3d29",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "mNkJZ",
+                          "name": "page 線の色",
+                          "fill": "#030805",
+                          "width": "fill_container",
+                          "height": 40
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "bCiQM",
+                      "name": "page 名",
+                      "fill": "#e3f7e8",
+                      "content": "頁の地",
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Nl2A1",
+                      "name": "page 値",
+                      "fill": "#86a991",
+                      "content": "#030805",
+                      "fontFamily": "JetBrains Mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "lEK6h",
+                  "name": "bg",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "SJTKi",
+                      "name": "bg 色",
+                      "width": "fill_container",
+                      "stroke": "#1a3d29",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "BCNSE",
+                          "name": "bg 線の色",
+                          "fill": "#04100a",
+                          "width": "fill_container",
+                          "height": 40
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "C7ZczP",
+                      "name": "bg 名",
+                      "fill": "#e3f7e8",
+                      "content": "図の地",
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "H9IlXa",
+                      "name": "bg 値",
+                      "fill": "#86a991",
+                      "content": "#04100a",
+                      "fontFamily": "JetBrains Mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "GDngO",
+                  "name": "surf",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "eFG6R",
+                      "name": "surf 色",
+                      "width": "fill_container",
+                      "stroke": "#1a3d29",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "VUxuP",
+                          "name": "surf 線の色",
+                          "fill": "#071a10",
+                          "width": "fill_container",
+                          "height": 40
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "T1octe",
+                      "name": "surf 名",
+                      "fill": "#e3f7e8",
+                      "content": "面",
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "eYGrB",
+                      "name": "surf 値",
+                      "fill": "#86a991",
+                      "content": "#071a10",
+                      "fontFamily": "JetBrains Mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "RkReQ",
+                  "name": "sunk",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "l9sJ2D",
+                      "name": "sunk 色",
+                      "width": "fill_container",
+                      "stroke": "#1a3d29",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "xp4gt",
+                          "name": "sunk 線の色",
+                          "fill": "#020604",
+                          "width": "fill_container",
+                          "height": 40
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "oPm4R",
+                      "name": "sunk 名",
+                      "fill": "#e3f7e8",
+                      "content": "沈んだ面",
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Oq3WN",
+                      "name": "sunk 値",
+                      "fill": "#86a991",
+                      "content": "#020604",
+                      "fontFamily": "JetBrains Mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Bj1H1",
+                  "name": "ink",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "MNRz0",
+                      "name": "ink 色",
+                      "width": "fill_container",
+                      "stroke": "#1a3d29",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "NfV57",
+                          "name": "ink 線の色",
+                          "fill": "#e3f7e8",
+                          "width": "fill_container",
+                          "height": 40
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "SDtMT",
+                      "name": "ink 名",
+                      "fill": "#e3f7e8",
+                      "content": "字",
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "K1ykI",
+                      "name": "ink 値",
+                      "fill": "#86a991",
+                      "content": "#e3f7e8",
+                      "fontFamily": "JetBrains Mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Wlx5v",
+                  "name": "ink2",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "fHY6y",
+                      "name": "ink2 色",
+                      "width": "fill_container",
+                      "stroke": "#1a3d29",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "d3uXSP",
+                          "name": "ink2 線の色",
+                          "fill": "#b4d4bd",
+                          "width": "fill_container",
+                          "height": 40
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "V5QbXT",
+                      "name": "ink2 名",
+                      "fill": "#e3f7e8",
+                      "content": "字2",
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Oor5f",
+                      "name": "ink2 値",
+                      "fill": "#86a991",
+                      "content": "#b4d4bd",
+                      "fontFamily": "JetBrains Mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "kCtBo",
+                  "name": "mute",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "GYiuv",
+                      "name": "mute 色",
+                      "width": "fill_container",
+                      "stroke": "#1a3d29",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "c06dp",
+                          "name": "mute 線の色",
+                          "fill": "#86a991",
+                          "width": "fill_container",
+                          "height": 40
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "guWdx",
+                      "name": "mute 名",
+                      "fill": "#e3f7e8",
+                      "content": "薄い字",
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "D4Z5O",
+                      "name": "mute 値",
+                      "fill": "#86a991",
+                      "content": "#86a991",
+                      "fontFamily": "JetBrains Mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "f6sEfp",
+                  "name": "line",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "T94j4",
+                      "name": "line 色",
+                      "width": "fill_container",
+                      "stroke": "#1a3d29",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "VO5r4",
+                          "name": "line 線の色",
+                          "fill": "#2f6b45",
+                          "width": "fill_container",
+                          "height": 40
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "p2HXrT",
+                      "name": "line 名",
+                      "fill": "#e3f7e8",
+                      "content": "線",
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "vNZXe",
+                      "name": "line 値",
+                      "fill": "#86a991",
+                      "content": "#2f6b45",
+                      "fontFamily": "JetBrains Mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "N9Ajo",
+          "name": "ROLES  5つの色と灰 (上が線の色、下が字の色)",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 12,
+          "children": [
+            {
+              "type": "text",
+              "id": "pFIuQ",
+              "name": "ROLES  5つの色と灰 (上が線の色、下が字の色) 題",
+              "fill": "#3cff78",
+              "content": "ROLES  5つの色と灰 (上が線の色、下が字の色)",
+              "fontFamily": "JetBrains Mono",
+              "fontSize": 12,
+              "fontWeight": "700",
+              "letterSpacing": 2
+            },
+            {
+              "type": "frame",
+              "id": "SwtEQ",
+              "name": "5つの色の並び",
+              "width": "fill_container",
+              "gap": 12,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "nAshI",
+                  "name": "blue",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "V5sHE",
+                      "name": "blue 色",
+                      "width": "fill_container",
+                      "stroke": "#1a3d29",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "X2HEk",
+                          "name": "blue 線の色",
+                          "fill": "#2ea7c4",
+                          "width": "fill_container",
+                          "height": 40
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "sJi9s",
+                          "name": "blue 字の色",
+                          "fill": "#6fd3ea",
+                          "width": "fill_container",
+                          "height": 18
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "X60gDy",
+                      "name": "blue 名",
+                      "fill": "#e3f7e8",
+                      "content": "青",
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "q3XFO",
+                      "name": "blue 値",
+                      "fill": "#86a991",
+                      "content": "#2ea7c4 / #6fd3ea",
+                      "fontFamily": "JetBrains Mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "AapNC",
+                  "name": "amber",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "OpACn",
+                      "name": "amber 色",
+                      "width": "fill_container",
+                      "stroke": "#1a3d29",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "Lqala",
+                          "name": "amber 線の色",
+                          "fill": "#ff9a45",
+                          "width": "fill_container",
+                          "height": 40
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "zfPs1",
+                          "name": "amber 字の色",
+                          "fill": "#ffbe85",
+                          "width": "fill_container",
+                          "height": 18
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "e29x2",
+                      "name": "amber 名",
+                      "fill": "#e3f7e8",
+                      "content": "琥珀",
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "EH3aU",
+                      "name": "amber 値",
+                      "fill": "#86a991",
+                      "content": "#ff9a45 / #ffbe85",
+                      "fontFamily": "JetBrains Mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "IPHJI",
+                  "name": "green",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "UkUsA",
+                      "name": "green 色",
+                      "width": "fill_container",
+                      "stroke": "#1a3d29",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "rkLER",
+                          "name": "green 線の色",
+                          "fill": "#3cff78",
+                          "width": "fill_container",
+                          "height": 40
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "eyLBG",
+                          "name": "green 字の色",
+                          "fill": "#8fffb0",
+                          "width": "fill_container",
+                          "height": 18
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "OTmQV",
+                      "name": "green 名",
+                      "fill": "#e3f7e8",
+                      "content": "緑",
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "yOtph",
+                      "name": "green 値",
+                      "fill": "#86a991",
+                      "content": "#3cff78 / #8fffb0",
+                      "fontFamily": "JetBrains Mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "j2UTl",
+                  "name": "violet",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "IVLA4",
+                      "name": "violet 色",
+                      "width": "fill_container",
+                      "stroke": "#1a3d29",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "K991tv",
+                          "name": "violet 線の色",
+                          "fill": "#8b63d9",
+                          "width": "fill_container",
+                          "height": 40
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "xpitv",
+                          "name": "violet 字の色",
+                          "fill": "#bba0fb",
+                          "width": "fill_container",
+                          "height": 18
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "WIL2x",
+                      "name": "violet 名",
+                      "fill": "#e3f7e8",
+                      "content": "菫",
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "B9Lvf5",
+                      "name": "violet 値",
+                      "fill": "#86a991",
+                      "content": "#8b63d9 / #bba0fb",
+                      "fontFamily": "JetBrains Mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "QMDLI",
+                  "name": "rose",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "TzW72",
+                      "name": "rose 色",
+                      "width": "fill_container",
+                      "stroke": "#1a3d29",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "vwE87",
+                          "name": "rose 線の色",
+                          "fill": "#d0457f",
+                          "width": "fill_container",
+                          "height": 40
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "I0VEq6",
+                          "name": "rose 字の色",
+                          "fill": "#ff86b6",
+                          "width": "fill_container",
+                          "height": 18
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "loiGM",
+                      "name": "rose 名",
+                      "fill": "#e3f7e8",
+                      "content": "桃",
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "bUJbh",
+                      "name": "rose 値",
+                      "fill": "#86a991",
+                      "content": "#d0457f / #ff86b6",
+                      "fontFamily": "JetBrains Mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "TFc3g",
+                  "name": "slate",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "QGIbk",
+                      "name": "slate 色",
+                      "width": "fill_container",
+                      "stroke": "#1a3d29",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "id": "a5IeY",
+                          "name": "slate 線の色",
+                          "fill": "#5a8a6b",
+                          "width": "fill_container",
+                          "height": 40
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "g7tKp",
+                          "name": "slate 字の色",
+                          "fill": "#86a991",
+                          "width": "fill_container",
+                          "height": 18
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "Pfbdy",
+                      "name": "slate 名",
+                      "fill": "#e3f7e8",
+                      "content": "灰",
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "kM8bS",
+                      "name": "slate 値",
+                      "fill": "#86a991",
+                      "content": "#5a8a6b / #86a991",
+                      "fontFamily": "JetBrains Mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "FltAO",
+          "name": "LINEUP  列の図",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 12,
+          "children": [
+            {
+              "type": "text",
+              "id": "CT7PN",
+              "name": "LINEUP  列の図を卓の形で描いた絵 題",
+              "fill": "#3cff78",
+              "content": "LINEUP  列の図を卓の形で描いた絵",
+              "fontFamily": "JetBrains Mono",
+              "fontSize": 12,
+              "fontWeight": "700",
+              "letterSpacing": 2
+            },
+            {
+              "type": "frame",
+              "id": "v7PGW",
+              "name": "列の図 前と今",
+              "width": "fill_container",
+              "gap": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "xbWmu",
+                  "name": "前の列の図",
+                  "width": 548,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "FIGlh",
+                      "name": "BEFORE  前の描き方 札",
+                      "fill": "#04100a",
+                      "stroke": "#2f6b45",
+                      "strokeWidth": 1,
+                      "padding": [
+                        3,
+                        8
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "caGiy",
+                          "name": "BEFORE  前の描き方 札の字",
+                          "fill": "#86a991",
+                          "content": "BEFORE  前の描き方",
+                          "fontFamily": "JetBrains Mono",
+                          "fontSize": 11,
+                          "fontWeight": "700",
+                          "letterSpacing": 1.5
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "aTfqw",
+                      "name": "前の列の図 絵",
+                      "width": 548,
+                      "height": 513,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "img/lineup.png",
+                        "mode": "contain"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "id": "UB7Zt",
+                      "name": "前の列の図 説明",
+                      "fill": "#86a991",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "前に見せた板の絵。チップに名前と値が無く、枠と光りが無く、見出しが普通の字だった。",
+                      "lineHeight": 1.5,
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "PtZHW",
+                  "name": "今の列の図",
+                  "width": 548,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "s3zvG",
+                      "name": "NOW  今の描き方 札",
+                      "fill": "#0b2a17",
+                      "stroke": "#3cff78",
+                      "strokeWidth": 1,
+                      "padding": [
+                        3,
+                        8
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "rq5b0",
+                          "name": "NOW  今の描き方 札の字",
+                          "fill": "#3cff78",
+                          "content": "NOW  今の描き方",
+                          "fontFamily": "JetBrains Mono",
+                          "fontSize": 11,
+                          "fontWeight": "700",
+                          "letterSpacing": 1.5
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "SfAUZ",
+                      "name": "今の列の図 絵",
+                      "width": 548,
+                      "height": 486,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "img2/lineup-pick.png",
+                        "mode": "contain"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "id": "dziYS",
+                      "name": "今の列の図 説明",
+                      "fill": "#86a991",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "#3351の卓の形。役の札を上に、金額を大きく出すビルダーの札を中に、順番の無い置き場を左右に置く。選ばれた札は菫、署名済みは桃、自分の取引は琥珀、裏の取引は青で描く。",
+                      "lineHeight": 1.5,
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "PxQLV",
+              "name": "列の図 2段目",
+              "width": "fill_container",
+              "gap": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "UdEaf",
+                  "name": "封をした段",
+                  "width": 548,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "jn7IO",
+                      "name": "封をした段 絵",
+                      "width": 548,
+                      "height": 486,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "img2/lineup-bid.png",
+                        "mode": "contain"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "id": "de6Np",
+                      "name": "封をした段 説明",
+                      "fill": "#86a991",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "3段目。封をした札は灰の斜線で中身を隠し、金額だけを強調の緑で出す。リレーの札が緑で光る。",
+                      "lineHeight": 1.5,
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "xWK1U",
+                  "name": "5つの色",
+                  "width": 548,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "e40pkw",
+                      "name": "5つの色 絵",
+                      "width": 548,
+                      "height": 226,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "img2/colors.png",
+                        "mode": "contain"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "id": "XWWSd",
+                      "name": "5つの色 説明",
+                      "fill": "#86a991",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "5つの色と灰を、列とチップに1つずつ付けた絵。色を付けたチップだけが枠の色で光る。",
+                      "lineHeight": 1.5,
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "qGZP2",
+                      "name": "見分けの差",
+                      "width": "fill_container",
+                      "stroke": "#1a3d29",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "padding": 16,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "e2OzM8",
+                          "name": "見分けの差 題",
+                          "fill": "#e3f7e8",
+                          "content": "5つの色の見分けの差 (近い2色の差の最小)",
+                          "fontFamily": "Noto Sans JP",
+                          "fontSize": 13,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "B62dp",
+                          "name": "見分けの差の並び",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "xrpsA",
+                              "name": "普通 の差",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 4,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "KGUWS",
+                                  "name": "普通 の名",
+                                  "fill": "#86a991",
+                                  "content": "普通",
+                                  "fontFamily": "Noto Sans JP",
+                                  "fontSize": 11,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "m3929",
+                                  "name": "普通 の値",
+                                  "fill": "#3cff78",
+                                  "content": "18.4",
+                                  "fontFamily": "JetBrains Mono",
+                                  "fontSize": 22,
+                                  "fontWeight": "700"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "oWYEu",
+                                  "name": "普通 の下限",
+                                  "fill": "#86a991",
+                                  "content": "下限 15",
+                                  "fontFamily": "JetBrains Mono",
+                                  "fontSize": 11,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "wJg5E",
+                              "name": "1型 の差",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 4,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "w0M8K",
+                                  "name": "1型 の名",
+                                  "fill": "#86a991",
+                                  "content": "1型",
+                                  "fontFamily": "Noto Sans JP",
+                                  "fontSize": 11,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "zeEfg",
+                                  "name": "1型 の値",
+                                  "fill": "#3cff78",
+                                  "content": "14.5",
+                                  "fontFamily": "JetBrains Mono",
+                                  "fontSize": 22,
+                                  "fontWeight": "700"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "GkGml",
+                                  "name": "1型 の下限",
+                                  "fill": "#86a991",
+                                  "content": "下限 6",
+                                  "fontFamily": "JetBrains Mono",
+                                  "fontSize": 11,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "co5vn",
+                              "name": "2型 の差",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 4,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "v9OqS",
+                                  "name": "2型 の名",
+                                  "fill": "#86a991",
+                                  "content": "2型",
+                                  "fontFamily": "Noto Sans JP",
+                                  "fontSize": 11,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "zxODW",
+                                  "name": "2型 の値",
+                                  "fill": "#3cff78",
+                                  "content": "9.6",
+                                  "fontFamily": "JetBrains Mono",
+                                  "fontSize": 22,
+                                  "fontWeight": "700"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "JkXvX",
+                                  "name": "2型 の下限",
+                                  "fill": "#86a991",
+                                  "content": "下限 6",
+                                  "fontFamily": "JetBrains Mono",
+                                  "fontSize": 11,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "zDX2l",
+                              "name": "3型 の差",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 4,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "bI0Hf",
+                                  "name": "3型 の名",
+                                  "fill": "#86a991",
+                                  "content": "3型",
+                                  "fontFamily": "Noto Sans JP",
+                                  "fontSize": 11,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "bLCUQ",
+                                  "name": "3型 の値",
+                                  "fill": "#3cff78",
+                                  "content": "15.6",
+                                  "fontFamily": "JetBrains Mono",
+                                  "fontSize": 22,
+                                  "fontWeight": "700"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "bWiZy",
+                                  "name": "3型 の下限",
+                                  "fill": "#86a991",
+                                  "content": "下限 6",
+                                  "fontFamily": "JetBrains Mono",
+                                  "fontSize": 11,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "N489cA",
+                          "name": "見分けの差 本文",
+                          "fill": "#b4d4bd",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "dragonの検査は普通の見え方で15以上、色覚の3つの型で6以上を求める。琥珀だけbitsumiの橙を少し赤に寄せたため、2型でも緑と分かれる。",
+                          "lineHeight": 1.6,
+                          "fontFamily": "Noto Sans JP",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Z4bopy",
+              "name": "列の図 3段目",
+              "width": "fill_container",
+              "gap": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "dwb4d",
+                  "name": "携帯の幅",
+                  "width": 300,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "k1QAa",
+                      "name": "携帯の幅 絵",
+                      "width": 300,
+                      "height": 863,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "img2/lineup-narrow.png",
+                        "mode": "contain"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "id": "GlMvc",
+                      "name": "携帯の幅 説明",
+                      "fill": "#86a991",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "幅360pxで縦に組んだ絵。色の付け方は横の形と同じ。",
+                      "lineHeight": 1.5,
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "cMi4Y",
+                  "name": "明るい頁の列",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 16,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "cJa8b",
+                      "name": "明るい頁の列の図",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "m0uHY",
+                          "name": "ON A LIGHT PAGE  明るい頁に置いた時 札",
+                          "fill": "#04100a",
+                          "stroke": "#2f6b45",
+                          "strokeWidth": 1,
+                          "padding": [
+                            3,
+                            8
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "m5yCN",
+                              "name": "ON A LIGHT PAGE  明るい頁に置いた時 札の字",
+                              "fill": "#86a991",
+                              "content": "ON A LIGHT PAGE  明るい頁に置いた時",
+                              "fontFamily": "JetBrains Mono",
+                              "fontSize": 11,
+                              "fontWeight": "700",
+                              "letterSpacing": 1.5
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "w4bg4w",
+                          "name": "明るい頁の列の図 絵",
+                          "width": "fill_container",
+                          "height": 706,
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "img2/lineup-on-light.png",
+                            "mode": "contain"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "id": "khfeF",
+                          "name": "明るい頁の列の図 説明",
+                          "fill": "#86a991",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "明るい頁 (#f4f6f4) に置いた絵。arcadeは明るい頁でも暗い頁と同じ値で描く。",
+                          "lineHeight": 1.5,
+                          "fontFamily": "Noto Sans JP",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "M1iCA",
+                      "name": "角の注記",
+                      "width": "fill_container",
+                      "stroke": "#1a3d29",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "padding": 16,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "OYuDX",
+                          "name": "角の注記 題",
+                          "fill": "#e3f7e8",
+                          "content": "角の形はこの課題では変えない",
+                          "fontFamily": "Noto Sans JP",
+                          "fontSize": 13,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "U6KIyE",
+                          "name": "角の注記 本文",
+                          "fill": "#b4d4bd",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "箱の右上と左下を落とす形は#3344で足す。この課題を取り込んだ時点の箱は、上の絵の丸い角のまま。",
+                          "lineHeight": 1.6,
+                          "fontFamily": "Noto Sans JP",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "QcCLU",
+          "name": "FIGURES  ほかの図の種類",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 12,
+          "children": [
+            {
+              "type": "text",
+              "id": "biQp7",
+              "name": "FIGURES 題",
+              "fill": "#3cff78",
+              "content": "FIGURES  ほかの6つの図の種類をarcadeで描いた絵",
+              "fontFamily": "JetBrains Mono",
+              "fontSize": 12,
+              "fontWeight": "700",
+              "letterSpacing": 2
+            },
+            {
+              "type": "frame",
+              "id": "e4uMhK",
+              "name": "図の1段目",
+              "width": "fill_container",
+              "gap": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "QeCud",
+                  "name": "状態の図",
+                  "width": 548,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "sdukv",
+                      "name": "状態の図 絵",
+                      "width": 548,
+                      "height": 375,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "img2/state.png",
+                        "mode": "contain"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "id": "nItU1",
+                      "name": "状態の図 説明",
+                      "fill": "#86a991",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "状態の図 (ネット通販の注文)。今の状態は青で光り、脇道は桃の点線で描く。",
+                      "lineHeight": 1.5,
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "L9iAQ",
+                  "name": "構成図",
+                  "width": 548,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "hzChz",
+                      "name": "構成図 絵",
+                      "width": 548,
+                      "height": 307,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "img2/architecture.png",
+                        "mode": "contain"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "id": "x9WBI",
+                      "name": "構成図 説明",
+                      "fill": "#86a991",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "構成図 (Chainlink CCIP)。チェーンの帯は青と琥珀と緑で分け、トークンの印だけは金の色で描く。",
+                      "lineHeight": 1.5,
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "bQeKO",
+              "name": "図の2段目",
+              "width": "fill_container",
+              "gap": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "JEeqc",
+                  "name": "時系列図",
+                  "width": 548,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "f4dm4",
+                      "name": "時系列図 絵",
+                      "width": 548,
+                      "height": 667,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "img2/sequence.png",
+                        "mode": "contain"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "id": "BGI8W",
+                      "name": "時系列図 説明",
+                      "fill": "#86a991",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "時系列図 (OAuth 2.0)。アプリは青、認可サーバーは菫で描き、今の段の線だけを濃く出す。",
+                      "lineHeight": 1.5,
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "i8xgR6",
+                  "name": "時間の図",
+                  "width": 548,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "B7LVZ",
+                      "name": "時間の図 絵",
+                      "width": 548,
+                      "height": 534,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "img2/time.png",
+                        "mode": "contain"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "id": "jy0HU",
+                      "name": "時間の図 説明",
+                      "fill": "#86a991",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "時間の図 (Ethereumのブロックの確定)。ブロックは青、票は琥珀、正当化は菫で描く。",
+                      "lineHeight": 1.5,
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "syTXF",
+              "name": "図の3段目",
+              "width": "fill_container",
+              "gap": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "zXOFk",
+                  "name": "枝の図",
+                  "width": 548,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "bTne5",
+                      "name": "枝の図 絵",
+                      "width": 548,
+                      "height": 535,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "img2/git.png",
+                        "mode": "contain"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "id": "Cm4HQ",
+                      "name": "枝の図 説明",
+                      "fill": "#86a991",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "枝の図 (merge commitで取り込む)。mainは青、fixは菫、featureは緑で描く。",
+                      "lineHeight": 1.5,
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "v9Cf8",
+                  "name": "木の図",
+                  "width": 548,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "yEXy6",
+                      "name": "木の図 絵",
+                      "width": 548,
+                      "height": 361,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "img2/tree.png",
+                        "mode": "contain"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "id": "j8l5L",
+                      "name": "木の図 説明",
+                      "fill": "#86a991",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "木の図 (Merkle木で取引を証明する)。枝は線の色、根の印は緑で描く。",
+                      "lineHeight": 1.5,
+                      "fontFamily": "Noto Sans JP",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "fileToken": "f21144bd-5d34-4da8-bdf6-1b422fc9ed61"
+}

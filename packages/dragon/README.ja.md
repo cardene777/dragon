@@ -1174,3 +1174,10 @@ const local = editorUrl(source, { base: "http://localhost:5173/" });
 ## license
 
 MIT
+
+## 購入操作の拡張
+
+`@cardenelabs/dragon/checkout`は、`checkout`記法のブロックから購入条件・承認・支払い・注文の操作図を組み立てる専用の入口です。
+単価や配送などの記事固有の値は`.dragon`に置きます。
+仕様と例は`src/checkout/README.md`と`examples/checkout/acp-purchase.dragon`を参照してください。
+既存の`parseNotation`・`renderDiagram`・SVGや動画の書き出しへの対応とは別です。

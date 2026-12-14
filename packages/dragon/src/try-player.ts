@@ -60,6 +60,19 @@ function tryCss(): string {
     `.dg-in:focus{outline:${hair} solid ${tint};border-color:${tint}}`,
     // 選ぶ欄はブラウザの矢印を描かず、右に矢印の場所を空けて、dragon が描く矢印 (.dg-caret) を右の縁から字と同じ余白で置く (#3492)
     `select.dg-in{appearance:none;-webkit-appearance:none;padding-right:${px(A.inset + A.arrow)}}`,
+    // 選択肢を開いた所も図の紙と配色にそろえる。対応しないブラウザでは元の選ぶ欄と操作を保つ。
+    // select 自体を使うので、矢印キー、確定、Escape と支援技術への名前はブラウザが担当する。
+    '@supports (appearance:base-select){',
+    'select.dg-in,select.dg-in::picker(select){appearance:base-select}',
+    'select.dg-in{display:flex;align-items:center;cursor:pointer}',
+    'select.dg-in::picker-icon{display:none}',
+    `select.dg-in::picker(select){box-sizing:border-box;min-inline-size:anchor-size(width);max-inline-size:calc(100vw - ${px(P.gap * 2)});margin-block-start:${px(A.label)};padding:${px(A.label)};border:${hair} solid var(--line);border-radius:${px(A.radius)};background:var(--surf);color:var(--ink);box-shadow:0 ${px(P.gap / 2)} ${px(P.gap * 2)} color-mix(in srgb,var(--ink) 16%,transparent);${font(TYPE.askInput)}}`,
+    `select.dg-in option{display:flex;align-items:center;gap:${px(P.gap)};box-sizing:border-box;min-block-size:${px(P.touch)};padding:${px(A.label)} ${px(A.inset)};border-radius:${px(A.radius / 2)};white-space:nowrap;cursor:pointer}`,
+    `select.dg-in option:checked{background:color-mix(in srgb,${tint} 12%,var(--surf));color:var(--ink)}`,
+    'select.dg-in option:is(:hover,:focus){background:var(--sunk);color:var(--ink)}',
+    `select.dg-in option::checkmark{order:1;margin-inline-start:auto;color:${tint}}`,
+    '.dg-player[data-corner="cut"] select.dg-in::picker(select){border-radius:0}',
+    '}',
     `.dg-caret{position:absolute;right:${px(A.inset + LOOK.stroke.hair)};bottom:${px((P.touch - A.caret.h) / 2)};width:${px(A.caret.w)};height:${px(A.caret.h)};margin:0;padding:0;border:0;color:var(--mute);pointer-events:none}`,
     // 矢印の山形は、対角が矢印の幅になる正方形の右と下の縁を 45 度回して描く (#3499)。左右の角が枠の左右の端に、下の角が枠の下の端に来る
     `.dg-caret::before{content:"";position:absolute;left:50%;top:${px(A.caret.h - A.caret.w / 2)};width:${px(A.caret.w / Math.SQRT2)};height:${px(A.caret.w / Math.SQRT2)};box-sizing:border-box;border-right:${px(A.caret.line)} solid currentColor;border-bottom:${px(A.caret.line)} solid currentColor;transform:translate(-50%,-50%) rotate(45deg)}`,

@@ -1,0 +1,1319 @@
+{
+  "version": "2.21",
+  "children": [
+    {
+      "type": "frame",
+      "id": "P6chYj",
+      "x": 0,
+      "y": 0,
+      "name": "ARCADE CORNERS #3344",
+      "width": 1560,
+      "fill": "#030805",
+      "layout": "vertical",
+      "gap": 44,
+      "padding": 48,
+      "children": [
+        {
+          "type": "frame",
+          "id": "aFmmG",
+          "name": "Header",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 10,
+          "children": [
+            {
+              "type": "text",
+              "id": "qAvRf",
+              "name": "Kicker",
+              "fill": "#3cff78",
+              "content": "DRAGON / PALETTE arcade / CORNERS",
+              "fontFamily": "JetBrains Mono",
+              "fontSize": 14,
+              "fontWeight": "700",
+              "letterSpacing": 2
+            },
+            {
+              "type": "text",
+              "id": "zv37I",
+              "name": "Title",
+              "fill": "#e3f7e8",
+              "content": "arcade で描いた図の箱の角を、bitsumi と同じ形にする",
+              "fontFamily": "Noto Sans JP",
+              "fontSize": 30,
+              "fontWeight": "700"
+            },
+            {
+              "type": "text",
+              "id": "RD0LD",
+              "name": "Lead",
+              "fill": "#b4d4bd",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "図の箱と囲みと図の枠は右上と左下を 8 落とし (幅か高さの 4 分の 1 を超える時は縮める)、絵柄の枠やチップや札などの小さな部品は角の無い四角にする。clear、paper、night は今の丸い角のまま。線の折れ目は #3358 で扱う。",
+              "lineHeight": 1.7,
+              "fontFamily": "Noto Sans JP",
+              "fontSize": 15,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "ELgPU",
+          "name": "REFERENCE",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 18,
+          "children": [
+            {
+              "type": "frame",
+              "id": "t1p4fa",
+              "name": "REFERENCE heading",
+              "gap": 14,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "rmGjS",
+                  "name": "REFERENCE tag",
+                  "fill": "#3cff78",
+                  "content": "REFERENCE",
+                  "fontFamily": "JetBrains Mono",
+                  "fontSize": 15,
+                  "fontWeight": "700",
+                  "letterSpacing": 2
+                },
+                {
+                  "type": "text",
+                  "id": "H7asR",
+                  "name": "REFERENCE note",
+                  "fill": "#86a991",
+                  "content": "#3337 の見本の板 (tx-block)。外の札は右上と左下を落とし、中の札は四角",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 14,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "PWGDH",
+              "name": "REFERENCE rule",
+              "fill": "#2f6b45",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "qbHPe",
+              "name": "Reference row",
+              "gap": 28,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "oOEsx",
+                  "name": "tx-block image",
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "img3/ref-tx-block.png",
+                    "mode": "contain"
+                  },
+                  "width": 700,
+                  "height": 221
+                },
+                {
+                  "type": "text",
+                  "id": "h2rie",
+                  "name": "Reference note",
+                  "fill": "#b4d4bd",
+                  "textGrowth": "fixed-width",
+                  "width": 640,
+                  "content": "bitsumi の頁は「角を丸めず、カードと図の枠だけを落とす」決まりで、記事の mermaid の図の箱と囲みは 8 落とす。dragon の arcade も同じ幅に揃える。",
+                  "lineHeight": 1.7,
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 14,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "vIgSk",
+          "name": "FIGURES",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 18,
+          "children": [
+            {
+              "type": "frame",
+              "id": "tNRyR",
+              "name": "FIGURES heading",
+              "gap": 14,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "V214Z2",
+                  "name": "FIGURES tag",
+                  "fill": "#3cff78",
+                  "content": "FIGURES",
+                  "fontFamily": "JetBrains Mono",
+                  "fontSize": 15,
+                  "fontWeight": "700",
+                  "letterSpacing": 2
+                },
+                {
+                  "type": "text",
+                  "id": "c6nLeh",
+                  "name": "FIGURES note",
+                  "fill": "#86a991",
+                  "content": "arcade の今 (BEFORE) と、角を落とした形 (NOW)。全ての図の種類",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 14,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "v9T3U",
+              "name": "FIGURES rule",
+              "fill": "#2f6b45",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "Z1otL",
+              "name": "構成図 row",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "zw3eq",
+                  "name": "構成図 label",
+                  "fill": "#e3f7e8",
+                  "content": "構成図",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 16,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "frame",
+                  "id": "PbxkZ",
+                  "name": "構成図 pair",
+                  "gap": 40,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "lEMj3",
+                      "name": "構成図 before",
+                      "width": 700,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "bz40T",
+                          "name": "BEFORE tag",
+                          "stroke": "#86a991",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "padding": [
+                            4,
+                            10
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "tG5uT",
+                              "name": "BEFORE",
+                              "fill": "#86a991",
+                              "content": "BEFORE",
+                              "fontFamily": "JetBrains Mono",
+                              "fontSize": 12,
+                              "fontWeight": "700",
+                              "letterSpacing": 2
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "WT2pn",
+                          "name": "構成図 before image",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "img3/architecture-before.png",
+                            "mode": "contain"
+                          },
+                          "width": 700,
+                          "height": 392
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Y3iIL",
+                      "name": "構成図 now",
+                      "width": 700,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "nrbv5",
+                          "name": "NOW tag",
+                          "stroke": "#3cff78",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "padding": [
+                            4,
+                            10
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "DS3f2",
+                              "name": "NOW",
+                              "fill": "#3cff78",
+                              "content": "NOW",
+                              "fontFamily": "JetBrains Mono",
+                              "fontSize": 12,
+                              "fontWeight": "700",
+                              "letterSpacing": 2
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "AD0uK",
+                          "name": "構成図 now image",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "img3/architecture-now.png",
+                            "mode": "contain"
+                          },
+                          "width": 700,
+                          "height": 392
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "ljhtZ",
+              "name": "卓の並び row",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "Xy83m",
+                  "name": "卓の並び label",
+                  "fill": "#e3f7e8",
+                  "content": "卓の並び",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 16,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "frame",
+                  "id": "H050fU",
+                  "name": "卓の並び pair",
+                  "gap": 40,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "l1Eoz",
+                      "name": "卓の並び before",
+                      "width": 700,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "oKBkA",
+                          "name": "BEFORE tag",
+                          "stroke": "#86a991",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "padding": [
+                            4,
+                            10
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "kKA5g",
+                              "name": "BEFORE",
+                              "fill": "#86a991",
+                              "content": "BEFORE",
+                              "fontFamily": "JetBrains Mono",
+                              "fontSize": 12,
+                              "fontWeight": "700",
+                              "letterSpacing": 2
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "rGEeN",
+                          "name": "卓の並び before image",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "img3/lineup-before.png",
+                            "mode": "contain"
+                          },
+                          "width": 700,
+                          "height": 621
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "u3hVzs",
+                      "name": "卓の並び now",
+                      "width": 700,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "vqb3o",
+                          "name": "NOW tag",
+                          "stroke": "#3cff78",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "padding": [
+                            4,
+                            10
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "CF2Xd",
+                              "name": "NOW",
+                              "fill": "#3cff78",
+                              "content": "NOW",
+                              "fontFamily": "JetBrains Mono",
+                              "fontSize": 12,
+                              "fontWeight": "700",
+                              "letterSpacing": 2
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "Puu2c",
+                          "name": "卓の並び now image",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "img3/lineup-now.png",
+                            "mode": "contain"
+                          },
+                          "width": 700,
+                          "height": 621
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "N4l6g",
+              "name": "時系列の図 row",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "WbuQl",
+                  "name": "時系列の図 label",
+                  "fill": "#e3f7e8",
+                  "content": "時系列の図",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 16,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "frame",
+                  "id": "u6BLp",
+                  "name": "時系列の図 pair",
+                  "gap": 40,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "XyHLv",
+                      "name": "時系列の図 before",
+                      "width": 700,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "Tn1ai",
+                          "name": "BEFORE tag",
+                          "stroke": "#86a991",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "padding": [
+                            4,
+                            10
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "Pcsb6",
+                              "name": "BEFORE",
+                              "fill": "#86a991",
+                              "content": "BEFORE",
+                              "fontFamily": "JetBrains Mono",
+                              "fontSize": 12,
+                              "fontWeight": "700",
+                              "letterSpacing": 2
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "sb1x4",
+                          "name": "時系列の図 before image",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "img3/sequence-before.png",
+                            "mode": "contain"
+                          },
+                          "width": 700,
+                          "height": 852
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "aRewe",
+                      "name": "時系列の図 now",
+                      "width": 700,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "RGLlJ",
+                          "name": "NOW tag",
+                          "stroke": "#3cff78",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "padding": [
+                            4,
+                            10
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "SFQAR",
+                              "name": "NOW",
+                              "fill": "#3cff78",
+                              "content": "NOW",
+                              "fontFamily": "JetBrains Mono",
+                              "fontSize": 12,
+                              "fontWeight": "700",
+                              "letterSpacing": 2
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "SDwp6",
+                          "name": "時系列の図 now image",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "img3/sequence-now.png",
+                            "mode": "contain"
+                          },
+                          "width": 700,
+                          "height": 852
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "h7UhM",
+              "name": "状態遷移図 row",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "S8AmWv",
+                  "name": "状態遷移図 label",
+                  "fill": "#e3f7e8",
+                  "content": "状態遷移図",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 16,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "frame",
+                  "id": "I5J1v",
+                  "name": "状態遷移図 pair",
+                  "gap": 40,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "h84xU",
+                      "name": "状態遷移図 before",
+                      "width": 700,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "FIRdt",
+                          "name": "BEFORE tag",
+                          "stroke": "#86a991",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "padding": [
+                            4,
+                            10
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "u9sWb",
+                              "name": "BEFORE",
+                              "fill": "#86a991",
+                              "content": "BEFORE",
+                              "fontFamily": "JetBrains Mono",
+                              "fontSize": 12,
+                              "fontWeight": "700",
+                              "letterSpacing": 2
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "J1o0w",
+                          "name": "状態遷移図 before image",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "img3/state-before.png",
+                            "mode": "contain"
+                          },
+                          "width": 700,
+                          "height": 478
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "s0wnM",
+                      "name": "状態遷移図 now",
+                      "width": 700,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "ggCuW",
+                          "name": "NOW tag",
+                          "stroke": "#3cff78",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "padding": [
+                            4,
+                            10
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "O74lX",
+                              "name": "NOW",
+                              "fill": "#3cff78",
+                              "content": "NOW",
+                              "fontFamily": "JetBrains Mono",
+                              "fontSize": 12,
+                              "fontWeight": "700",
+                              "letterSpacing": 2
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "pPSfS",
+                          "name": "状態遷移図 now image",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "img3/state-now.png",
+                            "mode": "contain"
+                          },
+                          "width": 700,
+                          "height": 478
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "tu3m1",
+              "name": "時間の図 row",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "sDJqr",
+                  "name": "時間の図 label",
+                  "fill": "#e3f7e8",
+                  "content": "時間の図",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 16,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "frame",
+                  "id": "VcSUn",
+                  "name": "時間の図 pair",
+                  "gap": 40,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "K1yu2t",
+                      "name": "時間の図 before",
+                      "width": 700,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "F1ALJb",
+                          "name": "BEFORE tag",
+                          "stroke": "#86a991",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "padding": [
+                            4,
+                            10
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "MWJxY",
+                              "name": "BEFORE",
+                              "fill": "#86a991",
+                              "content": "BEFORE",
+                              "fontFamily": "JetBrains Mono",
+                              "fontSize": 12,
+                              "fontWeight": "700",
+                              "letterSpacing": 2
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "sBnJE",
+                          "name": "時間の図 before image",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "img3/time-before.png",
+                            "mode": "contain"
+                          },
+                          "width": 700,
+                          "height": 682
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "UW5Wc",
+                      "name": "時間の図 now",
+                      "width": 700,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "qLSXC",
+                          "name": "NOW tag",
+                          "stroke": "#3cff78",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "padding": [
+                            4,
+                            10
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "bNxVF",
+                              "name": "NOW",
+                              "fill": "#3cff78",
+                              "content": "NOW",
+                              "fontFamily": "JetBrains Mono",
+                              "fontSize": 12,
+                              "fontWeight": "700",
+                              "letterSpacing": 2
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "w09zC",
+                          "name": "時間の図 now image",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "img3/time-now.png",
+                            "mode": "contain"
+                          },
+                          "width": 700,
+                          "height": 682
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "qvhRq",
+              "name": "git の図 row",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "paxgz",
+                  "name": "git の図 label",
+                  "fill": "#e3f7e8",
+                  "content": "git の図",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 16,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "frame",
+                  "id": "VMyz6",
+                  "name": "git の図 pair",
+                  "gap": 40,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "O1MrC0",
+                      "name": "git の図 before",
+                      "width": 700,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "WUuA5",
+                          "name": "BEFORE tag",
+                          "stroke": "#86a991",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "padding": [
+                            4,
+                            10
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "oMZR0",
+                              "name": "BEFORE",
+                              "fill": "#86a991",
+                              "content": "BEFORE",
+                              "fontFamily": "JetBrains Mono",
+                              "fontSize": 12,
+                              "fontWeight": "700",
+                              "letterSpacing": 2
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "P9JMNt",
+                          "name": "git の図 before image",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "img3/git-before.png",
+                            "mode": "contain"
+                          },
+                          "width": 700,
+                          "height": 683
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "AcOoL",
+                      "name": "git の図 now",
+                      "width": 700,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "U7vIW7",
+                          "name": "NOW tag",
+                          "stroke": "#3cff78",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "padding": [
+                            4,
+                            10
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "Zu9wN",
+                              "name": "NOW",
+                              "fill": "#3cff78",
+                              "content": "NOW",
+                              "fontFamily": "JetBrains Mono",
+                              "fontSize": 12,
+                              "fontWeight": "700",
+                              "letterSpacing": 2
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "ZepSp",
+                          "name": "git の図 now image",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "img3/git-now.png",
+                            "mode": "contain"
+                          },
+                          "width": 700,
+                          "height": 683
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "N9zu7",
+              "name": "木の図 row",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "d8ZwNw",
+                  "name": "木の図 label",
+                  "fill": "#e3f7e8",
+                  "content": "木の図",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 16,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "frame",
+                  "id": "c59gLu",
+                  "name": "木の図 pair",
+                  "gap": 40,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "o1z6sv",
+                      "name": "木の図 before",
+                      "width": 700,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "eIeDH",
+                          "name": "BEFORE tag",
+                          "stroke": "#86a991",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "padding": [
+                            4,
+                            10
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "z09E1N",
+                              "name": "BEFORE",
+                              "fill": "#86a991",
+                              "content": "BEFORE",
+                              "fontFamily": "JetBrains Mono",
+                              "fontSize": 12,
+                              "fontWeight": "700",
+                              "letterSpacing": 2
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "cNZ5R",
+                          "name": "木の図 before image",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "img3/tree-before.png",
+                            "mode": "contain"
+                          },
+                          "width": 700,
+                          "height": 461
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "am3FA",
+                      "name": "木の図 now",
+                      "width": 700,
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "IqFOc",
+                          "name": "NOW tag",
+                          "stroke": "#3cff78",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "padding": [
+                            4,
+                            10
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "TfeMq",
+                              "name": "NOW",
+                              "fill": "#3cff78",
+                              "content": "NOW",
+                              "fontFamily": "JetBrains Mono",
+                              "fontSize": 12,
+                              "fontWeight": "700",
+                              "letterSpacing": 2
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "P7pjc",
+                          "name": "木の図 now image",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "img3/tree-now.png",
+                            "mode": "contain"
+                          },
+                          "width": 700,
+                          "height": 461
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "SEwmt",
+          "name": "PLAYER",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 18,
+          "children": [
+            {
+              "type": "frame",
+              "id": "uJumE",
+              "name": "PLAYER heading",
+              "gap": 14,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "Bj1jv",
+                  "name": "PLAYER tag",
+                  "fill": "#3cff78",
+                  "content": "PLAYER",
+                  "fontFamily": "JetBrains Mono",
+                  "fontSize": 15,
+                  "fontWeight": "700",
+                  "letterSpacing": 2
+                },
+                {
+                  "type": "text",
+                  "id": "j6nqCk",
+                  "name": "PLAYER note",
+                  "fill": "#86a991",
+                  "content": "書き出した HTML の再生の枠は 8 落として切り抜き、釦と見どころの印は四角",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 14,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "PjH15",
+              "name": "PLAYER rule",
+              "fill": "#2f6b45",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "e0q0Oa",
+              "name": "Player pair",
+              "gap": 40,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "A7ZfOU",
+                  "name": "Player before",
+                  "width": 700,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "VvEAP",
+                      "name": "BEFORE tag",
+                      "stroke": "#86a991",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "padding": [
+                        4,
+                        10
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "Ik3G9",
+                          "name": "BEFORE",
+                          "fill": "#86a991",
+                          "content": "BEFORE",
+                          "fontFamily": "JetBrains Mono",
+                          "fontSize": 12,
+                          "fontWeight": "700",
+                          "letterSpacing": 2
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "L1Xkt",
+                      "name": "Player before image",
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "img3/player-before.png",
+                        "mode": "contain"
+                      },
+                      "width": 700,
+                      "height": 756
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "pudTu",
+                  "name": "Player now",
+                  "width": 700,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "ZJeet",
+                      "name": "NOW tag",
+                      "stroke": "#3cff78",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "padding": [
+                        4,
+                        10
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "TcfHf",
+                          "name": "NOW",
+                          "fill": "#3cff78",
+                          "content": "NOW",
+                          "fontFamily": "JetBrains Mono",
+                          "fontSize": 12,
+                          "fontWeight": "700",
+                          "letterSpacing": 2
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "s99EK",
+                      "name": "Player now image",
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "img3/player-now.png",
+                        "mode": "contain"
+                      },
+                      "width": 700,
+                      "height": 756
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "rHCOy",
+          "name": "OTHER PALETTES",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 18,
+          "children": [
+            {
+              "type": "frame",
+              "id": "e3syf",
+              "name": "OTHER PALETTES heading",
+              "gap": 14,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "SCtui",
+                  "name": "OTHER PALETTES tag",
+                  "fill": "#3cff78",
+                  "content": "OTHER PALETTES",
+                  "fontFamily": "JetBrains Mono",
+                  "fontSize": 15,
+                  "fontWeight": "700",
+                  "letterSpacing": 2
+                },
+                {
+                  "type": "text",
+                  "id": "FYPps",
+                  "name": "OTHER PALETTES note",
+                  "fill": "#86a991",
+                  "content": "clear、paper、night は今の丸い角のまま変えない (例は paper の明るい頁)",
+                  "fontFamily": "Noto Sans JP",
+                  "fontSize": 14,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "h7nTr7",
+              "name": "OTHER PALETTES rule",
+              "fill": "#2f6b45",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "Eq84H",
+              "name": "Other row",
+              "gap": 40,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "ciS02",
+                  "name": "Paper keeps",
+                  "width": 700,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "A3NfT",
+                      "name": "PAPER  KEEP tag",
+                      "stroke": "#86a991",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "padding": [
+                        4,
+                        10
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "q0km7t",
+                          "name": "PAPER  KEEP",
+                          "fill": "#86a991",
+                          "content": "PAPER  KEEP",
+                          "fontFamily": "JetBrains Mono",
+                          "fontSize": 12,
+                          "fontWeight": "700",
+                          "letterSpacing": 2
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "AbNUm",
+                      "name": "Paper keeps image",
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "img3/paper-before.png",
+                        "mode": "contain"
+                      },
+                      "width": 700,
+                      "height": 392
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "fileToken": "73f29f9d-b89f-491a-9641-48d34fbedb4b"
+}
