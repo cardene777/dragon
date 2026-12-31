@@ -1,0 +1,22 @@
+// 売上から残るお金までを、引いていく順に見せる。
+chart 売上から残るお金 [shape: waterfall, unit: 万円]
+item sales as 売上 [color: blue, icon: tabler:building-store]
+item buy as 仕入れ [icon: tabler:package]
+item ship as 送料 [icon: tabler:truck]
+item pay as 人の給料 [icon: tabler:users]
+item ad as 広告 [icon: tabler:speakerphone]
+item left as 残り [color: green, icon: tabler:pig-money]
+about sales: 先月に靴とほかの品物で受け取った代金。
+about buy: 売れた靴を工場から買った時の代金。
+about ship: お客さんへ送る分と、返品で戻る分。
+about pay: 店の2人と、手伝いの1人の分。
+about ad: 検索の画面に出す広告の代金。
+about left: 次の月の仕入れと、貯めておく分に回す。
+step 引いていく
+  say 728万円の売上から、154万円が残る。
+  set sales: 728
+  set buy: -380
+  set ship: -84
+  set pay: -70
+  set ad: -40
+  set left: 154

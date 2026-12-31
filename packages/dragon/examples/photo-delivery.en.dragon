@@ -1,4 +1,4 @@
-// Draw a setup that receives photos, shrinks them and delivers them, with colored icons made for this sample.
+// Receives photos, shrinks them, and delivers them from a nearby store.
 // The icons were made for this sample and are not icons a provider hands out. Convert the latest icons from the provider with dragon icon and use those.
 architecture Receive, shrink and deliver photos
 

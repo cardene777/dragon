@@ -23,8 +23,9 @@ const JA_USAGE = [
   "使い方: dragon export <図の file (.json か .dragon)> [設定]",
   "  --out <dir>        書き出す先 (既定は今の dir)",
   "  --width <px>       枠の幅。見せ方を選び、寄って見せる窓の幅になる",
-  "  --palette <名前>   色味 (clear / paper / night / arcade / sea)",
-  "  --line <名前>      線の描き方 (ruler / pen)。pen は手描きのペンの線、既定は ruler",
+  "  --palette <名前>   色味 (clear / paper / night / arcade / sea / handwritten)",
+  "  --design <名前>    見た目 (classic / handwritten)。既定は handwritten",
+  "  --line <名前>      線の描き方 (ruler / pen)。既定は手描き風の pen。まっすぐな線は ruler",
   "  --theme <明暗>     light か dark",
   "  --lang <言葉>      図の中の字の言葉 (ja か en)。既定は記法の file の言葉で、JSON は ja",
   "  --fps <数>         mp4 の 1 秒のコマの数 (既定 30)",
@@ -34,7 +35,20 @@ const JA_USAGE = [
   "  --blocks <file>    足したブロックの定義の file を読み、その定義で図を描いて書き出す",
 ];
 const EN_USAGE_HEAD = "Usage: dragon export <diagram file (.json or .dragon)> [options]";
-const OPTIONS = ["--out", "--width", "--palette", "--line", "--theme", "--lang", "--fps", "--gif-fps", "--format", "--step", "--blocks"];
+const OPTIONS = [
+  "--out",
+  "--width",
+  "--palette",
+  "--design",
+  "--line",
+  "--theme",
+  "--lang",
+  "--fps",
+  "--gif-fps",
+  "--format",
+  "--step",
+  "--blocks",
+];
 
 const INSTALL_ADD = "pnpm add -D playwright-core";
 const INSTALL_CHROMIUM = "pnpm exec playwright-core install chromium";

@@ -1,0 +1,5 @@
+parts Receipt number
+code 2027-00010
+step Read
+  part 1-4 as Year: 2027
+  part 6-10 as Serial number: Tenth receipt

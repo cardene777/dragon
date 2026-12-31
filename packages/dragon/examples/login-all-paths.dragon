@@ -5,7 +5,7 @@ flow ログインの全ての道
 box input as 入力
 choice pw as パスワードは正しい？
 choice otp as 2FAは正しい？
-box done as ログイン [color: green]
+box done as ログイン [color: blue]
 box err as エラーを出す [color: rose]
 
 step 入力する

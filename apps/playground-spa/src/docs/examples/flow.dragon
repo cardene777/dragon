@@ -2,7 +2,7 @@ flow 申し込みの受け付け
 
 box form as 申し込みを受ける
 choice ok as 書けている？
-box send as 受け付ける [color: green]
+box send as 受け付ける [color: blue]
 box back as 書き直してもらう [color: rose]
 
 ok -> back: いいえ

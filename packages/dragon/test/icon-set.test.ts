@@ -9,6 +9,7 @@
  * 形が合うかは、描いた path と元の path を同じ平たくし方 (`flattenPath`) で点に崩し、外形の枠を比べて確かめる。
  * 平たくし方は縮めても同じ所で点を取るので、縮め方が正しければ枠は丸めの誤差の内で一致する。
  */
+import type {} from "./all-kinds";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,7 +28,11 @@ const ROOT = dirname(fileURLToPath(new URL("../package.json", import.meta.url)))
 /** Tabler の線の絵柄の置き場。devDependency の `@tabler/icons` が持つ */
 const TABLER = join(ROOT, "node_modules", "@tabler", "icons", "icons", "outline");
 const ICONS = (dragon as unknown as { ICONS: Record<string, string> }).ICONS;
-const renderDiagram = (dragon as unknown as { renderDiagram: (diagram: Json) => { svg: string } }).renderDiagram;
+const renderDiagram = (
+  dragon as unknown as {
+    renderDiagram: (diagram: Json, options?: { design: "classic" }) => { svg: string };
+  }
+).renderDiagram;
 /** npm に出す file の一覧。準備の段 (`test-support/pack-setup.ts`) が 1 度だけ作る */
 const packedFiles = (): string[] => ((inject as (key: string) => unknown)("dragonPackFiles") as string[] | undefined) ?? [];
 
@@ -69,7 +74,11 @@ function expectedBounds(name: string): Bounds {
 
 /** 描いた SVG の絵柄の path。手描きの絵柄も絵柄集の絵柄も、絵柄の class (`dg-gl`) を持つ */
 function glyphs(svg: string): Glyph[] {
-  return [...svg.matchAll(/<path class="dg-gl" transform="translate\([-\d.]+ [-\d.]+\) scale\(([-\d.]+)\)" d="([^"]*)"\/>/gu)].map((match) => ({
+  return [
+    ...svg.matchAll(
+      /<path class="dg-gl"(?: style="[^"]*")? transform="translate\([-\d.]+ [-\d.]+\) scale\(([-\d.]+)\)" d="([^"]*)"\/>/gu,
+    ),
+  ].map((match) => ({
     scale: Number(match[1]),
     d: match[2] ?? "",
     element: match[0],
@@ -82,10 +91,10 @@ const near = (a: Bounds, b: Bounds): boolean => a.every((value, index) => Math.a
 const glyphLike = (svg: string, want: Bounds): Glyph | undefined => glyphs(svg).find((glyph) => near(boundsOf(flattenPath(glyph.d).flat()), want));
 
 /** 記法を既定の入口で読んで描いた SVG。読めない時は誤りの文を添えて落とす */
-function svgOf(text: string): string {
+function svgOf(text: string, design?: "classic"): string {
   const parsed = api("parseNotation")(text);
   expect(parsed.ok, `記法を読めない: ${JSON.stringify(parsed.ok ? [] : parsed.errors)}`).toBe(true);
-  return parsed.ok ? renderDiagram(parsed.diagram).svg : "";
+  return parsed.ok ? renderDiagram(parsed.diagram, design ? { design } : undefined).svg : "";
 }
 
 const withIcon = (base: Json, list: "boxes" | "regions", icon: string): Json => {
@@ -117,15 +126,35 @@ describe("Tabler の絵柄を箱と区画に描く (#3493)", () => {
   });
 
   it("tabler-icon-matches-house-stroke", () => {
-    const text = ["architecture 絵柄", "", "box 鍵 [icon: key]", "box 橋 [icon: tabler:building-bridge-2]", "", "step 渡る", "  say 鍵から橋へ渡る。", "  鍵 -> 橋: 渡る"].join("\n");
-    const svg = svgOf(text);
+    const text = [
+      "architecture 絵柄",
+      "",
+      "box 鍵 [icon: key]",
+      "box 橋 [icon: tabler:building-bridge-2]",
+      "",
+      "step 渡る",
+      "  say 鍵から橋へ渡る。",
+      "  鍵 -> 橋: 渡る",
+    ].join("\n");
+    const svg = svgOf(text, "classic");
     const house = glyphs(svg).find((glyph) => glyph.d === ICONS.key);
     const tabler = glyphLike(svg, expectedBounds("building-bridge-2"));
     expect(house, "手描きの鍵の絵柄が無い").toBeDefined();
     expect(tabler, "石の橋の絵柄が無い").toBeDefined();
     expect(tabler?.scale, "絵柄集の絵柄の縮みが手描きの絵柄と違う").toBe(house?.scale);
     // 線の太さは絵柄の class (`dg-gl`) の決まりが持つ。要素に太さを書くと手描きの絵柄とずれる
-    expect(tabler?.element, "絵柄集の絵柄が線の太さを自分で持つ").not.toMatch(/stroke-width|style=/u);
+    expect(tabler?.element, "絵柄集の絵柄が線の太さを自分で持つ").not.toMatch(
+      /stroke-width|style=/u,
+    );
+    const ink = svgOf(text);
+    const houseInk = glyphs(ink).find((glyph) => glyph.d === ICONS.key);
+    const tablerInk = glyphLike(ink, expectedBounds("building-bridge-2"));
+    expect(houseInk).toBeDefined();
+    expect(tablerInk?.scale).toBe(houseInk?.scale);
+    const width = (glyph: Glyph | undefined) =>
+      /stroke-width:([\d.]+)/u.exec(glyph?.element ?? "")?.[1];
+    expect(width(houseInk)).toBeDefined();
+    expect(width(tablerInk)).toBe(width(houseInk));
   });
 
   it("tabler-paths-convert-to-20-grid", () => {
@@ -185,13 +214,19 @@ describe("Tabler の名前を確かめる (#3493)", () => {
 // 件ごとの Node を file を読み込む段で 1 つずつ順に起こし、件はその結果を読む
 
 const LIGHT_TABLER = await atLoad("Tabler の図を新しい Node の軽い入口で描く", () => {
-  const text = boxText("tabler:building-bridge-2");
-  return inFreshNode<{ svg?: string; loaded: unknown }>(`
+  const text = boxText("tabler:building-bridge-2").replace(
+    "[icon:",
+    "[note: 二つの岸を結ぶ, icon:",
+  );
+  return inFreshNode<{ svg?: string; whole?: string; loaded: unknown }>(`
       const text = ${JSON.stringify(text)};
       await light.loadFor(text);
       const parsed = light.parseNotation(text);
       out.svg = parsed.ok ? light.renderDiagram(parsed.diagram).svg : "読めない: " + JSON.stringify(parsed.errors);
       out.loaded = ${TABLER_LOADED};
+      const full = await import("@cardenelabs/dragon");
+      const original = full.parseNotation(text);
+      out.whole = original.ok ? full.renderDiagram(original.diagram).svg : undefined;
     `);
 });
 
@@ -216,11 +251,10 @@ const LIGHT_BEFORE_LOAD = await atLoad("絵柄集を読む前に Tabler の図�
 
 describe("軽い入口は Tabler を使う図の時だけ読む (#3493)", () => {
   it("light-loads-tabler-for-tabler-diagram", () => {
-    const text = boxText("tabler:building-bridge-2");
-    const whole = svgOf(text);
     const out = LIGHT_TABLER.get();
     expect(out.loaded, "loadFor を待っても絵柄集を読まない").toBe(true);
-    expect(out.svg, "軽い入口の SVG が既定の入口と違う").toBe(whole);
+    expect(out.whole, "配布物の既定の入口で描けない").toMatch(/^<svg\b/u);
+    expect(out.svg, "軽い入口の SVG が既定の入口と違う").toBe(out.whole);
   });
 
   it("light-skips-tabler-for-plain-diagram", () => {
@@ -271,5 +305,29 @@ describe("書き出した頁と package (#3493)", () => {
     const notice = readFileSync(join(ROOT, "THIRD_PARTY_NOTICES.md"), "utf8");
     const license = readFileSync(join(ROOT, "node_modules", "@tabler", "icons", "LICENSE"), "utf8").trim();
     expect(notice, "利用許諾の表示に Tabler の MIT の全文が無い").toContain(license);
+  });
+
+  it("technology-logo-and-handwritten-font-notices-ship", () => {
+    expect(packedFiles()).toContain("THIRD_PARTY_NOTICES.md");
+    const source = readFileSync(join(ROOT, "scripts", "build-info-logos.mjs"), "utf8");
+    const versions =
+      /const sourceNote = "[^"\n]* Generated from Iconify Logos ([\d.]+) and Simple Icons ([\d.]+),/u.exec(
+        source,
+      );
+    if (!versions) throw new Error("sourceNoteからロゴの版を読み取れない");
+    const notice = readFileSync(join(ROOT, "THIRD_PARTY_NOTICES.md"), "utf8");
+    const sections = new Map(
+      Array.from(
+        notice.matchAll(/^## ([^\n]+)\n([\s\S]*?)(?=^## |(?![\s\S]))/gmu),
+        ([, title, body]) => [title, body],
+      ),
+    );
+    expect(sections.get("SVG Logos")).toContain(
+      `Package: \`@iconify-json/logos\` ${versions[1]}\n`,
+    );
+    expect(sections.get("Simple Icons")).toContain(
+      `Package: \`@iconify-json/simple-icons\` ${versions[2]}\n`,
+    );
+    expect(sections.get("Yusei Magic")).toContain("SIL Open Font License 1.1");
   });
 });

@@ -33,7 +33,7 @@ interface Playground {
   exampleText: (key: string, lang: Lang) => string | undefined;
   LATER_EXAMPLES: { start: () => void; state: () => { status: string } };
   sampleGroups: (lang: Lang, arrived: boolean) => { kind: string; samples: { key: string }[] }[];
-  syntaxLines: (lang: Lang) => { id: string; lines: string[] }[];
+  shelfSections: (kind: "chart" | "cycle" | "lineup" | "matrix" | "sankey" | "venn", lang: Lang) => { id: string; rows: { code: string }[] }[];
   samplesOf: (kind: string) => string[];
 }
 
@@ -43,9 +43,9 @@ interface Playground {
  */
 const playgroundFile = (path: string): Promise<object> => import(/* @vite-ignore */ join(ROOT, "apps/playground-spa/src", path));
 
-const { EXAMPLE_KEYS, exampleText, LATER_EXAMPLES, sampleGroups, syntaxLines, samplesOf } = Object.assign(
+const { EXAMPLE_KEYS, exampleText, LATER_EXAMPLES, sampleGroups, shelfSections, samplesOf } = Object.assign(
   {},
-  ...(await Promise.all(["examples.ts", "editor/shelf-first.ts", "editor/shelf-items.ts", "catalog/catalog.ts"].map(playgroundFile))),
+  ...(await Promise.all(["examples.ts", "editor/shelf-first.ts", "docs/guide-rows.ts", "catalog/catalog.ts"].map(playgroundFile))),
 ) as Playground;
 
 /** 層の見た目の見本。Web3 の L2 の取引が確定するまでと、一般の Web の頼みが画面から置き場まで届くまで */
@@ -247,9 +247,9 @@ describe("層の見た目の棚 (#3625)", () => {
   it("lineup-layers-shelf-template-reads", () => {
     for (const lang of LANGS) {
       // 記法の早見の図の種類の行に、層の見た目の頭の行が在る
-      const kinds = syntaxLines(lang).find((s) => s.id === "kind")?.lines ?? [];
+      const kinds = shelfSections("lineup", lang)[0]?.rows.map((row) => row.code) ?? [];
       expect(
-        kinds.some((line) => /^lineup <[^>]+> \[shape: layers\]$/u.test(line)),
+        kinds.includes("[shape: layers]"),
         `棚の記法の早見 (${lang}) に lineup の層の見た目の頭の行が無い: ${kinds.join(" / ")}`,
       ).toBe(true);
       // 列の図の見本の束に層の見た目の見本が在り、どの雛形も誤り無く層の見た目の列の図として読める

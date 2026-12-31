@@ -36,6 +36,8 @@ export interface ChartSetMessages {
   chartSetShape: string;
   /** 宣言していない項目 `id` の値を書いた */
   chartUndeclaredItem: (id: string) => string;
+  /** 内訳を持つ項目に値を書いた */
+  chartSetWhole: (id: string) => string;
   /** 値 `value` が 0 以上の数でない */
   chartSetAmount: (value: string) => string;
   /** 漏斗の見た目で、項目 `item` の値 `value` が前の項目 `before` の値 `beforeValue` より大きい (#3621) */
@@ -159,7 +161,9 @@ export const reading: BlockReading<ChartSetMessages> = {
     // どの項目にも入らない数は漏斗と折れ線のほかの見た目で書ける。漏斗と折れ線の見た目では宣言していない項目として断る
     const isNone = id === CHART_NONE && takesNone(state.figure.chart.shape?.value);
     if (!isNone && !state.figure.chart.items.some((item) => item.id === id)) throw fail(source, idAt, m.chartUndeclaredItem(id));
-    if (!AMOUNT.test(raw)) throw fail(source, rawAt, m.chartSetAmount(raw));
+    if (state.figure.chart.items.some((item) => item.in === id)) throw fail(source, idAt, m.chartSetWhole(id));
+    const signed = state.figure.chart.shape?.value === "waterfall" && raw.startsWith("-");
+    if (!AMOUNT.test(signed ? raw.slice(1) : raw)) throw fail(source, rawAt, m.chartSetAmount(raw));
     step.events.push({ type: "set", item: id, value: Number(raw) });
     funnelOf(state)?.sets.push({ id, value: Number(raw), source, at: rawAt });
     dotsDraftOf(state)?.now.set(id, Number(raw));
@@ -193,6 +197,7 @@ export const reading: BlockReading<ChartSetMessages> = {
     ja: {
       chartSetShape: "量の図の値は段の中に set <項目>: <値> の形で書く",
       chartUndeclaredItem: (id) => `${id} という項目は宣言していない。最初の step より前に item ${id} の行で宣言する`,
+      chartSetWhole: (id) => `${id} の値は内訳の値を足した数になる。set は内訳の項目にだけ書く`,
       chartSetAmount: (value) => `${value} は量の図の値に書けない。値は 0 以上の数で、単位を付けずに書く`,
       chartFunnelRises: FUNNEL_TEXT.ja.rises,
       chartFunnelUnset: FUNNEL_TEXT.ja.unset,
@@ -203,6 +208,7 @@ export const reading: BlockReading<ChartSetMessages> = {
     en: {
       chartSetShape: "Write a chart value inside a step as set <item>: <value>",
       chartUndeclaredItem: (id) => `No item named ${id} is declared. Declare it with an item ${id} line before the first step`,
+      chartSetWhole: (id) => `The value of ${id} is the sum of its parts. Write set lines only for the parts`,
       chartSetAmount: (value) => `${value} cannot be a chart value. Write a number of 0 or more, without a unit`,
       chartFunnelRises: FUNNEL_TEXT.en.rises,
       chartFunnelUnset: FUNNEL_TEXT.en.unset,

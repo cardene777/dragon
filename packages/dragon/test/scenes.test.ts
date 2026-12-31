@@ -8,14 +8,14 @@
  * 書かない図は並べる見せ方で描く。並べる見せ方は同じ箱を全ての場面で同じ横の位置に描き、共通の段の線を灰色、場面の段の線を場面の色で描いて、
  * 分かれる箱か帯の上の縁に場面の色の「ここから分かれる」の札を付ける (#4019)。印刷の形では、どちらの見せ方でも全ての場面を最後の段まで進めて縦に並べる。
  *
- * 検査は手順の図と列の図に同じ書き方で 2 つの場面を書き、場面ごとに描いた図 (`renderDiagram` の `scenes`) と、頁に置いた再生の部品を確かめる。
+ * 検査はフロー図と担当表に同じ書き方で 2 つの場面を書き、場面ごとに描いた図 (`renderDiagram` の `scenes`) と、頁に置いた再生の部品を確かめる。
  * 画面の大きさを測れない jsdom では、押した箱と場面の枠の四角を検査が決め、札をその四角から置く位置を確かめる。
  * 場面を持つ図は寄って追わず、見せ方を選ぶ決まりは枠の幅に依らず止めた形を選ぶ (#4018)。
  * 検査は種類を登録しない入口と、使う 2 つの種類の登録の file だけを読む (#3763)。
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import "./built-globals";
 import * as dragon from "../src/core";
 import "../src/kind-use/flow";
@@ -29,7 +29,7 @@ const WRONG = "宛先が違う送金";
 const REASON = "宛先が登録されていない";
 
 /**
- * 手順の図の 2 つの場面。共通の段は 2 つで、通る送金は 2 段を足して 4 段、宛先が違う送金は 1 段を足して 3 段目で止まる。
+ * フロー図の 2 つの場面。共通の段は 2 つで、通る送金は 2 段を足して 4 段、宛先が違う送金は 1 段を足して 3 段目で止まる。
  * `head` は 1 行目の後ろに書く属性、`look` は宛先を確かめる箱の行の属性
  */
 const flowScenes = (head = "", look = ""): string =>
@@ -141,13 +141,13 @@ const mounted: { destroy(): void }[] = [];
 const hosts: HTMLElement[] = [];
 
 /** 記法 `text` の図を頁に置く。置けない時は判定の文で落とし、`undefined` を返す */
-function mount(text: string): { host: HTMLElement; player: dragon.Player } | undefined {
+function mount(text: string, options: dragon.PlayerOptions = { controls: "full" }): { host: HTMLElement; player: dragon.Player } | undefined {
   const diagram = diagramOf(text);
   if (diagram === undefined) return undefined;
   const host = document.createElement("div");
   document.body.appendChild(host);
   hosts.push(host);
-  const player = dragon.mountDiagram(host, diagram, { lang: "ja" });
+  const player = dragon.mountDiagram(host, diagram, { lang: "ja", ...options });
   mounted.push(player);
   return { host, player };
 }
@@ -374,7 +374,7 @@ describe("1 つの図の場面 (#3878)", () => {
   });
 
   it("scenes-own-steps-only-in-their-scene", () => {
-    const read = scenesOf(flowScenes());
+    const read = scenesOf(flowScenes(), { design: "classic" });
     if (!read) return;
     const [pass, wrong] = read.scenes;
     if (!pass || !wrong) return;
@@ -386,6 +386,32 @@ describe("1 つの図の場面 (#3878)", () => {
     expect(wrong.diagram.steps.map((s) => s.title), `${WRONG} の場面の段`).toEqual(["頼む", "確かめる", "差し戻す"]);
     // 描いた SVG も、場面の線の数だけ段で引く線を持つ
     for (const scene of [pass, wrong]) expect(svgOf(scene.svg).querySelectorAll("path.dg-e-on").length, `${scene.name} の場面の SVG の線の数`).toBe(edgesOf(scene).length);
+  });
+
+  it("場面を並べた図でも再生の釦は1つで、止めた所から続ける", () => {
+    vi.useFakeTimers();
+    try {
+      const placed = mount(flowScenes(), { controls: "single" });
+      expect(placed).toBeDefined();
+      const { host, player } = placed!;
+      const button = host.querySelector<HTMLButtonElement>('[data-dragon="toggle"]')!;
+      const panel = panelOf(host, PASS);
+      expect(host.querySelectorAll(".dg-play button")).toHaveLength(1);
+      expect(button.getAttribute("aria-label")).toBe("動かす");
+      button.click();
+      const start = atOf(panel);
+      vi.advanceTimersByTime(180);
+      button.click();
+      expect(player.playing).toBe(false);
+      expect(button.getAttribute("aria-label")).toBe("続ける");
+      expect(atOf(panel)).toBeCloseTo(start + 0.18);
+      button.click();
+      expect(atOf(panel)).toBeCloseTo(start + 0.18);
+      vi.advanceTimersByTime(60_000);
+      expect(button.getAttribute("aria-label")).toBe("動かす");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("scenes-stop-holds-and-shows-reason", () => {
@@ -449,7 +475,7 @@ describe("1 つの図の場面 (#3878)", () => {
         expect(marks.length, `${where} の分かれ目の札の数`).toBe(1);
         expect(marks[0]?.textContent, `${where} の分かれ目の札の字`).toBe(lang === "ja" ? "ここから分かれる" : "splits here");
         expect(marks[0]?.getAttribute("style") ?? "", `${where} の分かれ目の札の色`).toContain(`var(--c-${scene.color})`);
-        // 札は分かれる箱 (手順の図は宛先を確かめる箱、列の図は待ちの帯) の上の縁に掛かる
+        // 札は分かれる箱 (フロー図は宛先を確かめる箱、担当表は待ちの帯) の上の縁に掛かる
         const fork = kind === "flow" ? "look" : "wait";
         const badge = badgeOf(scene);
         const box = lanesOf(scene).find((b) => b.id === fork);
@@ -551,7 +577,7 @@ describe("1 つの図の場面 (#3878)", () => {
       const read = scenesOf(text);
       const placed = mount(text);
       if (!read || !placed) continue;
-      // 同じ箱 (列の図の列) は全ての場面で同じ横の位置に描く
+      // 同じ箱 (担当表の列) は全ての場面で同じ横の位置に描く
       const [first, second] = read.scenes.map(lanesOf);
       for (const lane of first ?? []) expect(second?.find((l) => l.id === lane.id)?.x, `${kind} の ${lane.id} の横の位置が場面で違う`).toBeCloseTo(lane.x, 6);
       placed.player.goTo(3);
@@ -571,7 +597,7 @@ describe("1 つの図の場面 (#3878)", () => {
         { name: WRONG, step: 2, reason: REASON, title: WRONG },
       ],
     });
-    // 列の図も同じ書き方で同じ場面を持つ
+    // 担当表も同じ書き方で同じ場面を持つ
     expect(shapes.lineup, "列の図の場面が手順の図と違う").toEqual(shapes.flow);
   });
 
@@ -753,7 +779,7 @@ describe("1 つの図の場面 (#3878)", () => {
   });
 
   it("scenes-in-try-refused", () => {
-    // 試す図の段の後ろに scene を書く。scene の行は 9 行目
+    // シミュレーション図の段の後ろに scene を書く。scene の行は 9 行目
     const text =
       "try 網\n\nroute 網: あなた - 甲 - 作る人 [from: あなた, to: 作る人]\nqueue 待ち\nask 名前, 値 [into: 待ち, via: 網]\n\n" +
       "step 網を伝わる\n  say 送ったチップが網を伝わる。\nscene 別の道\n  step 別の段\n    say 別の道を通る。\nend\n";

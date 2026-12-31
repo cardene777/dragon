@@ -1,5 +1,5 @@
 /**
- * 配管の図の呼び出しの札の置き場所を探す道具 (#3737)。
+ * お金の流れ図の呼び出しの札の置き場所を探す道具 (#3737)。
  *
  * 札の候補は格子に並べ、候補ごとに障りの物と重なるか、重なる面積の和、道の点までの一番近い隔たりを測る。
  * 道具は前もって候補の列ごとに相手を絞って速く答えるが、答えは全部の物と全部の点を順に見る定義と同じ値にする。
@@ -163,7 +163,7 @@ const measured = await (async (): Promise<{ within: number; nearest: number } | 
   const within = vi.spyOn(spot.PathPoints.prototype, "nearestWithin");
   const nearest = vi.spyOn(spot.PathPoints.prototype, "nearest");
   try {
-    renderDiagram(exampleJson("aggregator.json"), { open: [2] });
+    renderDiagram(exampleJson("aggregator.json"), { open: [2], design: "classic", line: "ruler" });
     return { within: within.mock.calls.length, nearest: nearest.mock.calls.length };
   } finally {
     within.mockRestore();

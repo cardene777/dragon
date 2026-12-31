@@ -65,7 +65,10 @@ type Parsed = { ok: true; diagram: unknown } | { ok: false; errors: { message: s
 const api = dragon as unknown as {
   checkLayoutText: (text: string, options: { lang: "ja" | "en" }) => LayoutBreak[];
   parseNotation: (text: string, options: { lang: "ja" | "en" }) => Parsed;
-  renderDiagram: (diagram: unknown, options?: { lang: "ja" | "en" }) => { layout: Laid };
+  renderDiagram: (
+    diagram: unknown,
+    options?: { lang: "ja" | "en"; design?: "classic" },
+  ) => { layout: Laid };
 };
 
 const ROOT = process.cwd();
@@ -80,10 +83,11 @@ const BETWEEN = [
   "packages/dragon/test/fixtures/layout/eval-bridge.dragon",
 ];
 
-function laid(file: string): Laid {
+function laid(file: string, design?: "classic"): Laid {
   const parsed = api.parseNotation(readFileSync(file, "utf8"), { lang: "ja" });
-  if (!parsed.ok) throw new Error(`記法を読めない: ${parsed.errors.map((e) => e.message).join(" / ")}`);
-  return api.renderDiagram(parsed.diagram, { lang: "ja" }).layout;
+  if (!parsed.ok)
+    throw new Error(`記法を読めない: ${parsed.errors.map((e) => e.message).join(" / ")}`);
+  return api.renderDiagram(parsed.diagram, { lang: "ja", design }).layout;
 }
 
 /**
@@ -155,12 +159,25 @@ const besideFrames = (layout: Laid): Label[] =>
 describe.for(BETWEEN)("囲みの外へ出る線の名前 (#3554) %s", (path) => {
   it("label-frame-between-groups-clear", () => {
     const file = join(ROOT, path);
-    const layout = laid(file);
+    const layout = laid(file, "classic");
     // 図が囲みの枠線の近くに置く名前を持つことを先に確かめる。持たなければ、枠線に近い名前0件は当たり前になる
     expect(besideFrames(layout).length, "囲みの枠線の近くに置いた名前").toBeGreaterThan(0);
     expect(nearFrames(layout), "囲みの枠線に近いかまたぐ名前").toEqual([]);
     expect(strayLabels(layout), "自分の線の脇に無いか、別の線が自分の線より近い名前").toEqual([]);
     const breaks = api.checkLayoutText(readFileSync(file, "utf8"), { lang: "ja" });
-    expect(breaks.filter((b) => b.kind === "label-on-frame"), "囲みの枠線に乗る名前の知らせ").toEqual([]);
+    expect(
+      breaks.filter((b) => b.kind === "label-on-frame"),
+      "囲みの枠線に乗る名前の知らせ",
+    ).toEqual([]);
+  });
+
+  it("handwritten-keeps-connector-labels-off-frames", () => {
+    const file = join(ROOT, path);
+    const layout = laid(file);
+    expect(layout.labels.length, "線の名前が描かれている").toBeGreaterThan(0);
+    const groups = new Map(layout.regions.map((region) => [region.id, region]));
+    expect(groups.size, "囲みが描かれている").toBeGreaterThan(0);
+    expect(nearFrames(layout), "囲みの枠線に近いかまたぐ名前").toEqual([]);
+    expect(strayLabels(layout), "自分の線の脇に無いか、別の線が自分の線より近い名前").toEqual([]);
   });
 });

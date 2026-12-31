@@ -8,23 +8,14 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { api, exampleText, type LineError, type Parsed } from "./diagram-support";
-// src の全ての file を読んで確かめるので、どの file を変えてもこの検査が選ばれるよう、全ての種類を読む助けの file に型だけでつなぐ (#3763)
-import type {} from "./all-kinds";
-import "../src/kind-use/flow";
-import "../src/kind-use/git";
-// 記法の手引きの判定の表の囲み (#3879) は、判定の表の読み方で読む
-import "../src/kind-use/judge";
-import "../src/kind-use/sequence";
-// 記法の手引きの試す図の舞台の囲み (#3593) は、試す図の種類の読み方で読む
-import "../src/kind-use/try";
-import "../src/kind-use/state";
-import "../src/kind-use/time";
-import "../src/kind-use/tree";
+// 日英の手引きに載る全種類の見本を、各種類の読み方で読む。
+import "./all-kinds";
 
 /** 仮名と漢字。英語の誤りの文に入らない */
 const KANA_KANJI = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
 
-const firstError = (parsed: Parsed): LineError | undefined => (parsed.ok ? undefined : parsed.errors[0]);
+const firstError = (parsed: Parsed): LineError | undefined =>
+  parsed.ok ? undefined : parsed.errors[0];
 
 describe("誤りの文の言葉", () => {
   const base = ["sequence Errors", "box app as App", "box api as API", "step Call", "  say App calls API.", "  app -> api: call"];
@@ -75,6 +66,15 @@ describe("誤りの文の言葉", () => {
     expect(firstError(parse(cases.宣言していない箱 ?? ""))).toMatchObject({ line: 6, column: 10 });
     expect(firstError(parse(cases.宣言していない箱 ?? ""))?.message).toContain("nowhere");
   });
+
+  it("names the opening line and id of an unclosed sequence group", () => {
+    const parse = api("parseNotation");
+    for (const lang of ["ja", "en"] as const) {
+      const error = firstError(parse(cases.閉じていない区画!, { lang }));
+      expect(error).toMatchObject({ line: 2, column: 1 });
+      expect(error?.message).toContain("group zone");
+    }
+  });
 });
 
 describe("使い方の文書", () => {
@@ -116,7 +116,7 @@ describe("使い方の文書", () => {
   });
 
   it("quick-start-covers-git", () => {
-    // 書き方の手引きは書き方の全部を名乗るので、枝分かれの図 (#3164) の行の形と例も載せる (#3202)
+    // 書き方の手引きは書き方の全部を名乗るので、Gitのブランチ図 (#3164) の行の形と例も載せる (#3202)
     const extract = api("extractDiagrams");
     const parse = api("parseNotation");
     for (const [file, heading] of [
@@ -139,7 +139,7 @@ describe("使い方の文書", () => {
   });
 
   it("quick-start-covers-time", () => {
-    // 書き方の手引きは書き方の全部を名乗るので、時間軸の図 (#3165) の行の形と例も載せる (#3221)
+    // 書き方の手引きは書き方の全部を名乗るので、タイムライン (#3165) の行の形と例も載せる (#3221)
     const extract = api("extractDiagrams");
     const parse = api("parseNotation");
     for (const [file, heading] of [
@@ -162,7 +162,7 @@ describe("使い方の文書", () => {
   });
 
   it("quick-start-covers-tree", () => {
-    // 書き方の手引きは書き方の全部を名乗るので、木の図 (#3233) の行の形と例も載せる (#3235)
+    // 書き方の手引きは書き方の全部を名乗るので、ツリー図 (#3233) の行の形と例も載せる (#3235)
     const extract = api("extractDiagrams");
     const parse = api("parseNotation");
     for (const [file, heading] of [

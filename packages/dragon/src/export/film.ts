@@ -11,6 +11,7 @@
 
 /** CSS の 1px を何画素で撮るか。mp4 と PNG はこの倍率で、GIF は 1 倍で詰める */
 export const FILM_SCALE = 2;
+export const OVERVIEW_HOLD_SECONDS = 1;
 
 /** 既定の 1 秒のコマの数。mp4 は 30 コマ、GIF は 10 コマ */
 export const FILM_RATES = { fps: 30, gifFps: 10 } as const;
@@ -34,6 +35,7 @@ export interface FilmPlan {
   gifFrames: GifFramePlan[];
   /** GIF の色の表を作る絵の時刻 (秒)。最初の絵と段ごとの止め絵 */
   samples: number[];
+  holdFrom?: number;
 }
 
 /** GIF の k 枚目を k / gifFps 秒に最も近い元のコマへ置き、1/100 秒の丸めを次のコマへ持ち越す */
@@ -51,18 +53,21 @@ export function planGifFrames(total: number, fps: number, gifFps: number, source
  */
 export function planFilm(
   timeline: { total: number; stills: readonly number[] },
-  want: { mp4: boolean; gif: boolean; fps?: number; gifFps?: number },
+  want: { mp4: boolean; gif: boolean; fps?: number; gifFps?: number; holdOverview?: boolean },
 ): FilmPlan {
   const gifFps = want.gifFps ?? FILM_RATES.gifFps;
   const fps = want.mp4 ? (want.fps ?? FILM_RATES.fps) : gifFps;
-  const frames = Math.round(timeline.total * fps);
+  const holdFrom = want.holdOverview ? timeline.total : undefined;
+  const total = timeline.total + (want.holdOverview ? OVERVIEW_HOLD_SECONDS : 0);
+  const frames = Math.round(total * fps);
   return {
-    total: timeline.total,
+    total,
     fps,
     frames,
     mp4: want.mp4,
-    gifFrames: want.gif ? planGifFrames(timeline.total, fps, gifFps, frames) : [],
-    samples: [0, ...timeline.stills],
+    gifFrames: want.gif ? planGifFrames(total, fps, gifFps, frames) : [],
+    samples: [0, ...timeline.stills, ...(holdFrom === undefined ? [] : [holdFrom])],
+    ...(holdFrom === undefined ? {} : { holdFrom }),
   };
 }
 
@@ -81,7 +86,12 @@ export function stepAt(starts: readonly number[], t: number): number {
 /** mp4 を詰める時に使う `mediabunny` の部品。型だけを読み、字の並びにして頁へ送る `makeFilm` に import を残さない */
 type FilmMediabunny = Pick<
   typeof import("mediabunny"),
-  "BufferTarget" | "Mp4OutputFormat" | "Output" | "QUALITY_MEDIUM" | "VideoSampleSource" | "VideoSample"
+  | "BufferTarget"
+  | "Mp4OutputFormat"
+  | "Output"
+  | "QUALITY_MEDIUM"
+  | "VideoSampleSource"
+  | "VideoSample"
 >;
 
 /** 詰める道具。`mb` は `mediabunny`、`gif` は `gifenc` の module (使う部品だけを持つ物でもよい) */

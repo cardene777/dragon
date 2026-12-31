@@ -7,6 +7,9 @@
  * 助詞で折れない和文 (漢字だけの名前など) は、`anyTwoRows` が字の間の全ての所を返す
  */
 
+import { currentDesign } from "../look/design";
+import { HAN, wordBoundary } from "./word-break";
+
 /** 後ろで折ってよい助詞。和文の問いは助詞の後で折り、助詞を行の頭に送らない */
 const PARTICLES = new Set([..."はがをにでとへもの"]);
 /** 後ろで折ってよい読点 */
@@ -35,11 +38,27 @@ export function twoRows(text: string): string[][] {
     const next = chars[k] as string;
     const space = /\s/u.test(next);
     const particle = PARTICLES.has(prev) && k >= 2 && !(isKana(chars[k - 2]) && isKana(next));
-    if (!space && !particle && !COMMAS.has(prev)) continue;
+    const word = currentDesign().composition
+      ? wordBoundary(prev, next) && !counted(chars, k)
+      : space || particle || COMMAS.has(prev);
+    if (!word) continue;
     const rows = splitAt(chars, k);
     if (rows) out.push(rows);
   }
   return out;
+}
+
+/** `k`の前が、数と単位の途中か (「3か月」の「か」の後) */
+const counted = (chars: string[], k: number): boolean =>
+  /[かヶカヵケ]/u.test(chars[k - 1]!) && /[0-9０-９]/u.test(chars[k - 2] ?? "");
+
+/** 数と単位の後で折った 2 行。「生後3か月未満」を「生後3か月」と「未満」に分ける */
+export function counterRows(text: string): string[][] {
+  const unit = /[0-9０-９]+(?:[かヶカヵケ][月所国年]|[年月日時分秒回人個円歳割])/gu;
+  return [...text.matchAll(unit)].flatMap((hit) => {
+    const at = [...text.slice(0, hit.index + hit[0].length)].length;
+    return HAN.test([...text][at] ?? "") ? [splitAt([...text], at) ?? []] : [];
+  }).filter((rows) => rows.length > 0);
 }
 
 /** 字を 2 行に折れる全ての所の 2 行。和文は字の間で、欧文は空白の後で折る */
@@ -47,9 +66,17 @@ export function anyTwoRows(text: string): string[][] {
   const chars = [...text];
   const out: string[][] = [];
   for (let k = 1; k < chars.length; k++) {
+    if (currentDesign().composition && !(HAN.test(chars[k - 1]!) && HAN.test(chars[k]!))) continue;
     if (!isWide(chars[k]) && !isWide(chars[k - 1]) && !/\s/u.test(chars[k - 1] as string)) continue;
     const rows = splitAt(chars, k);
     if (rows) out.push(rows);
   }
   return out;
+}
+
+/** A folded reading order keeps the last column of one row above the first of the next. */
+export function foldedSlot(index: number, columns: number): { row: number; col: number } {
+  const row = Math.floor(index / columns);
+  const offset = index % columns;
+  return { row, col: row % 2 ? columns - 1 - offset : offset };
 }

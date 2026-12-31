@@ -75,7 +75,8 @@ function columnsRight(): Json {
   };
 }
 
-const layoutOf = (diagram: Json): Layout => draw("renderDiagram")(diagram).layout;
+const layoutOf = (diagram: Json, classic = false): Layout =>
+  draw("renderDiagram")(diagram, classic ? { design: "classic", line: "ruler" } : {}).layout;
 
 function expectGaps(name: string, layout: Layout): void {
   const { boxes, labels } = layout;
@@ -174,7 +175,7 @@ describe("寄せの指示", () => {
 
     // 指示した側が図の左端でも、名前はその側に置かれ、図の外へ出ない
     for (const side of ["left", "right"] as const) {
-      const arch = layoutOf(architectureSides(side));
+      const arch = layoutOf(architectureSides(side), true);
       const [line] = arch.edges;
       const [label] = arch.labels;
       expect(line && label, `${side} の線と名前`).toBeTruthy();
@@ -187,6 +188,11 @@ describe("寄せの指示", () => {
       expect(apart, `${side === "left" ? "左" : "右"}の名前と線の間が 14px でない`).toBeCloseTo(14, 5);
       expect(label.x, `${side} の名前が図の左に出ない`).toBeGreaterThanOrEqual(0);
       expect(label.x + label.w, `${side} の名前が図の右に出ない`).toBeLessThanOrEqual(arch.width);
+
+      const hand = layoutOf(architectureSides(side));
+      expect(hand.labels).toHaveLength(1);
+      expect(hand.labels[0]?.text.trim()).toBe("脇に置く名前");
+      expectGaps(`手書き風の ${side} の名前`, hand);
     }
   });
 });

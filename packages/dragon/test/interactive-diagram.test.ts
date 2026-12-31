@@ -16,7 +16,7 @@ import { api, exampleJson, type Json, type LineError } from "./diagram-support";
 import { draw } from "./render-support";
 import {
   KANA,
-  mountTry,
+  mountClassicTry as mountTry,
   parsedTry,
   pressButton,
   releaseTry,
@@ -303,7 +303,7 @@ describe("試す図の描き方 (#3337)", () => {
   it("interactive-chip-shows-name-and-order-value", () => {
     const diagram = parsedTry(smallTry({ examples: true }));
     const svg = new DOMParser().parseFromString(
-      draw("renderDiagram")(diagram).svg,
+      draw("renderDiagram")(diagram, { design: "classic", line: "ruler" }).svg,
       "image/svg+xml",
     );
     const values: Record<string, string[]> = { ...SMALL_VALUES, me: ["me", "bob", "2", "6"] };

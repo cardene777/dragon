@@ -6,7 +6,7 @@
     "box": [
       {
         "id": "dApp",
-        "name": "取引所の dApp",
+        "name": "取引所のdApp",
         "sub": "取引を組む",
         "color": "blue",
         "icon": "app"
@@ -20,7 +20,7 @@
       },
       {
         "id": "ノード",
-        "name": "RPC ノード",
+        "name": "RPCノード",
         "sub": "取引を受け付ける",
         "color": "slate",
         "icon": "server"
@@ -37,7 +37,7 @@
   "steps": [
     {
       "title": "署名を頼む",
-      "body": "dApp が送る取引を組み、ウォレットに署名と送信を頼む。",
+      "body": "dAppが送る取引を組み、ウォレットに署名と送信を頼む。",
       "code": "eth_sendTransaction",
       "events": [
         {
@@ -64,7 +64,7 @@
     },
     {
       "title": "送る",
-      "body": "ウォレットが署名した取引を RPC ノードへ送る。",
+      "body": "ウォレットが署名した取引をRPCノードへ送る。",
       "code": "eth_sendRawTransaction",
       "events": [
         {
@@ -95,15 +95,15 @@
       ]
     },
     {
-      "title": "受領書を受け取る",
-      "body": "dApp が取引の受領書を引き、成功したことを画面に出す。",
+      "title": "レシートを受け取る",
+      "body": "dAppが取引のレシートを取き、成功したことを画面に出す。",
       "code": "eth_getTransactionReceipt",
       "events": [
         {
           "type": "edge",
           "from": "dApp",
           "to": "ノード",
-          "label": "受領書を引く",
+          "label": "レシートを取く",
           "carry": {
             "kind": "envelope"
           }

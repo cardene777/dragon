@@ -1,0 +1,16 @@
+sequence ログインの流れ
+
+box user as 利用者 [icon: user]
+box api as 受付 [main, icon: server]
+box db as 会員の記録 [icon: database]
+
+about user: 画面にIDとパスワードを入れる人。
+about api: 会員かどうかを確かめて、結果を返す。
+about db: 会員の名前と、変換したパスワードを持つ。
+
+step 確かめる
+  user -> api: IDとパスワード
+  api -> db: 会員を探す
+  db -> api: 見つかった
+step 結果を返す
+  api -> user: ログインできた

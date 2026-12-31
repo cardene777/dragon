@@ -1,3 +1,4 @@
+import { currentDesign } from "../../look/design";
 /**
  * 目盛りと針の描き方と、時間軸の図のブロックの描き方が共に受ける描く状態 (#3165、#3348)。
  *
@@ -9,6 +10,7 @@
  * 描き方は描いた物を層 (`base`、`lit`、`node`、`top`) に積み、呼ぶ順が動きの名前の番号を決める。
  * この file は時間軸の図を描く部品だけが読み、見本帳を開いた時に読む塊に入れない (#3248)。
  */
+import { partReveal } from "../../render/reveal";
 import type { TimeLayout } from "../../kinds/time/layout";
 import { hasWide, textBox } from "../../layout/measure";
 import type { Rect } from "../../layout/scene";
@@ -40,6 +42,7 @@ export interface TimeKit {
   /** 印の列 `row` の目盛り `u` の印を塗る時刻 */
   readonly filled: (row: string, u: number) => number | undefined;
   /** 印の列の並びの上端と下端 */
+  readonly stages?: readonly [number, number][];
   readonly rowsTop: number;
   readonly rowsBottom: number;
 }
@@ -97,13 +100,16 @@ export function axisTicks(k: TimeKit): void {
   const T = LOOK.time;
   const { layout, ctx, base } = k;
   const { axis } = layout;
+  const start = base.length;
   const x = (u: number): number => r1(axis.x + u * axis.unit);
-  const majors = (layout.longTicks ?? layout.ticks.map((t) => t.at)).map((u) => `M ${x(u)} ${r1(axis.line - T.major / 2)} V ${r1(axis.line + T.major / 2)}`);
+  const look=layout.compact ? currentDesign().composition : undefined;
+  const major=look ? 2*look.time.tick/currentDesign().type!.unit : T.major;
+  const majors = (layout.longTicks ?? layout.ticks.map((t) => t.at)).map((u) => `M ${x(u)} ${r1(axis.line - major / 2)} V ${r1(axis.line + major / 2)}`);
   const minors = layout.minor.map((u) => `M ${x(u)} ${r1(axis.line - T.minor / 2)} V ${r1(axis.line + T.minor / 2)}`);
   base.push(`<path class="dg-tm-ax" d="M ${x(0)} ${r1(axis.line)} H ${x(axis.count)} ${[...majors, ...minors].join(" ")}"/>`);
   // 軸の線と目盛りの線は、軸の両端に長い目盛りの線の長さで、線の太さを持って引く
   const half = LOOK.stroke.timeAxis / 2;
-  frame(k, { kind: "ticks" }, { x: axis.x - half, y: axis.line - T.major / 2, w: axis.count * axis.unit + half * 2, h: T.major });
+  frame(k, { kind: "ticks" }, { x: axis.x - half, y: axis.line - major / 2, w: axis.count * axis.unit + half * 2, h: major });
   for (const t of layout.ticks) {
     base.push(write(ctx.ink, ja("dg-tm-tk", t.text), t.left, t.y, t.text, TYPE.timeTick));
     frame(k, { kind: "text", text: t.text }, textBox(t.text, t.left, t.y, TYPE.timeTick));
@@ -114,6 +120,7 @@ export function axisTicks(k: TimeKit): void {
     frame(k, { kind: "text", text: p.name }, textBox(p.name, p.x + p.w / 2, p.nameY, TYPE.timePeriod, "middle"));
     frame(k, { kind: "text", text: p.range }, textBox(p.range, p.x + p.w / 2, p.rangeY, TYPE.timeRange, "middle"));
   }
+  if (ctx.paper) base.push(partReveal(ctx, "axis", base.splice(start).join(""), k.stages?.[0]?.[0] ?? ctx.t.steps[0]?.start ?? 0, k.stages?.[0]?.[1]));
 }
 
 /** 範囲の括弧と囲み。括弧は次の括弧が来る段まで、囲みは最後まで出し、囲みの字は縁の札にする */

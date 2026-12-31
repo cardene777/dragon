@@ -798,7 +798,7 @@ describe("説明の頁の検索の欄 (#3897)", () => {
       "READMEの説明の頁の節が検索の欄を書く",
     ).toMatch(/search box/u);
     expect(
-      section(read("packages/dragon/README.ja.md"), "### 説明の頁"),
+      section(read("packages/dragon/README.ja.md"), "### 説明のページ"),
       "日本語のREADMEの説明の頁の節が検索の欄を書く",
     ).toMatch(/検索の欄/u);
     expect(

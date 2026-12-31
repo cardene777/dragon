@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 試す図の部品を横に並べる行 (`side`、#3429)。
+ * シミュレーション図の部品を横に並べる行 (`side`、#3429)。
  *
  * 最初の段より前に `side <部品>, <部品>` を書くと、枠が広い時はその部品を書いた順に左から並べ、縦に積んだ時より図が低くなる。
  * 同じ行の待ち行列はチップと題が入る幅だけを取り、残りの幅を網と機械の列に渡す。
@@ -69,7 +69,12 @@ interface SideLayout {
 
 /** 枠の幅 `width` で描いた試す図の置き場所 */
 const layoutOf = (diagram: unknown, width?: number): SideLayout =>
-  draw("renderDiagram")(diagram, { lang: "ja", ...(width === undefined ? {} : { width }) }).layout as unknown as SideLayout;
+  draw("renderDiagram")(diagram, {
+    design: "classic",
+    line: "ruler",
+    lang: "ja",
+    ...(width === undefined ? {} : { width }),
+  }).layout as unknown as SideLayout;
 
 /** 部品の四角 */
 function partOf(layout: SideLayout, id: string): Rect {
@@ -227,7 +232,7 @@ describe("試す図の部品を横に並べる形 (#3429)", () => {
 });
 
 /**
- * 待ち列 passed と記録の列 rejects を横に並べる試す図 (#3506)。関門 gate で止まったチップを rejects に残す。
+ * 待ち列 passed と記録の列 rejects を横に並べるシミュレーション図 (#3506)。関門 gate で止まったチップを rejects に残す。
  * 書き手の例の段で 3 件を止めるので、最後の段の記録の列は 3 件の記録を持つ。`side` で `side` の行を差し替える (空の並びで持たない)
  */
 function logSideTry(side: readonly string[] = ["side passed, rejects"]): string {

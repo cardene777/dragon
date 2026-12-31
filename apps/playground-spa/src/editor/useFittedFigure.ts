@@ -12,7 +12,7 @@
 import { type Diagram, type LineStyle, lookOf, mountDiagram, type Player, READABLE_PX as VIEW_READABLE_PX, type Theme } from "@cardenelabs/dragon/light";
 import { type RefObject, useEffect, useRef, useState } from "react";
 
-import { useKind, useLine, useLook } from "../site/kinds";
+import { useKind, useLine, useLook, useLogos } from "../site/kinds";
 import type { Lang } from "../text";
 import { fitScale } from "./fit";
 
@@ -46,6 +46,7 @@ interface Options {
   controls?: HTMLElement | null;
   /** 寄って追う図も枠の高さに収める。枠の高さが決まっている置き場だけで使い、図に合わせて伸びる枠では使わない */
   fitHeight?: boolean;
+  grow?: boolean;
   /** 寄って追う図の窓の下の全体図を、枠の中で見える高さに収める (#3554)。枠の高さが決まっていて図を枠の中で送る置き場 (編集画面) だけで使う */
   fitOverview?: boolean;
   /** 再生の部品を置いた時にそれを、片付けた時に `null` を受け取る。段へ移る時と図の上を囲む時に呼ぶ (#3178) */
@@ -57,7 +58,18 @@ const px = (value: string): number => Number.parseFloat(value) || 0;
 export function useFittedFigure(
   host: RefObject<HTMLDivElement | null>,
   diagram: Diagram | null,
-  { palette, theme, lang, line, onStep, controls, fitHeight = false, fitOverview = false, onPlayer }: Options,
+  {
+    palette,
+    theme,
+    lang,
+    line,
+    onStep,
+    controls,
+    fitHeight = false,
+    grow = false,
+    fitOverview = false,
+    onPlayer,
+  }: Options,
 ): Fit | null {
   const [fit, setFit] = useState<Fit | null>(null);
   // 図の種類の部品と、手描きの線を選んだ時は描き替える処理 (#3643) が届くまでは置かない (#3248)
@@ -65,7 +77,9 @@ export function useFittedFigure(
   const lineReady = useLine(line).status === "ready";
   // 種類の行に `[shape: pipe]` を書いた時系列図は、パイプ図の部品で描く見た目の塊 (#3720) も届くまで置かない
   const lookReady = useLook(lookOf(diagram)).status === "ready";
-  const ready = kindReady && lineReady && lookReady;
+  // 説明に書いた技術のロゴが届くまで置かない。読めなかった時は、ロゴ無しで描く
+  const logosReady = useLogos(diagram).status !== "loading";
+  const ready = kindReady && lineReady && lookReady && logosReady;
   // 段の知らせ先は描くたびに替わりうるので、置き直さずに最新の物を呼ぶ
   const stepTo = useRef(onStep);
   const playerTo = useRef(onPlayer);
@@ -103,7 +117,14 @@ export function useFittedFigure(
       const readable = fitHeight ? VIEW_READABLE_PX : undefined;
       // 横に送る図は再生の部品が原寸の幅で置くので、縮めた倍率で枠の高さを決めると図の下が切れる
       const pan = frame.dataset.dragon === "pan";
-      const scale = pan ? 1 : fitScale(inner, { width: view.width, height: view.height }, namePx, readable);
+      const scale = pan
+        ? 1
+        : fitScale(
+            grow ? { ...inner, height: Infinity } : inner,
+            { width: view.width, height: view.height },
+            namePx,
+            readable,
+          );
       // 切り上げで、伸ばした枠の中で測り直しても倍率が下がらない (図の高さが枠の中の高さを超えない)。
       // 割り算の誤差で 1px 伸び続けないよう、0.01px 未満の端数は切り上げない
       const frameHeight = Math.ceil(view.height * scale - 0.01) + px(style.paddingTop) + px(style.paddingBottom);
@@ -117,7 +138,7 @@ export function useFittedFigure(
       player.destroy();
       playerTo.current?.(null);
     };
-  }, [host, diagram, ready, palette, theme, lang, line, controls, fitHeight, fitOverview]);
+  }, [host, diagram, ready, palette, theme, lang, line, controls, fitHeight, fitOverview, grow]);
 
   return fit;
 }

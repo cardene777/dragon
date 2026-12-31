@@ -7,6 +7,7 @@
  * `tabler:<名前>` は絵柄集の絵柄で、登録簿 (`sets.ts`) に登録した表から引く (#3493)。手描きの絵柄と同じ格子なので、同じ縮みで描く。
  * 色付きの絵柄 (`paint` の行を持つ印のブロック、#3633) は、定義を読む処理と一緒に後から読む描き方 (`paint.ts`) が、形ごとに定義の色で塗って描く。箱の色の線では描かない。
  */
+import { currentDesign } from "../../look/design";
 import { LOOK } from "../../look/values";
 import { userBlock, userBlockReader } from "../../user-blocks";
 import { ICONS } from "./icons";
@@ -32,7 +33,9 @@ export function glyph(name: string | undefined, x: number, y: number, scale: num
   const art = userBlockReader()?.paint(name, x, y, scale);
   if (art) return art;
   const d = name === undefined ? undefined : pathOf(name);
-  return d ? `<path class="${cls}" transform="translate(${r1(x)} ${r1(y)}) scale(${scale})" d="${d}"/>` : "";
+  const hand = currentDesign().surface;
+  const pen = hand ? ` style="fill:none;stroke-width:${(hand.glyph / scale)};stroke-linecap:round;stroke-linejoin:round"` : "";
+  return d ? `<path class="${cls}"${pen} transform="translate(${r1(x)} ${r1(y)}) scale(${scale})" d="${d}"/>` : "";
 }
 
 /**

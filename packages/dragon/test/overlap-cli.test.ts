@@ -9,7 +9,7 @@
  * 重なりは図を描いた時に決まり、書き出す形に依らないので、Chromium を起こさない HTML で書き出して確かめる (#3599)。
  *
  * 命令を包んで走らせる検査は、この file に集める (#3837)。
- * 命令は書き出しから時系列図の登録まで読むので、命令を読む検査の file を別に足すと、時系列図の描く所を変えた時に選ぶ検査の上限 (`related-by-kind.test.ts`) を超える。
+ * 命令は書き出しからシーケンス図の登録まで読むので、命令を読む検査の file を別に足すと、シーケンス図の描く所を変えた時に選ぶ検査の上限 (`related-by-kind.test.ts`) を超える。
  *
  * 組み上がった命令 (`dist/cli.js`) は包まずに走らせ、重ならない図で標準エラーに何も出さないことを `overlap-notice.test.ts` が確かめる。
  */
@@ -163,8 +163,8 @@ const stepLine = (file: string, at: number): number | undefined => stepLines(rea
 
 // 言葉ごとに1件1回の命令に分ける (#3410)。2回の命令を1件で起こすと、混んだ機械で1件の上限 (10秒) を超えた
 describe.for([
-  { lang: "ja", said: "段 2: 「今回は通らない」と「脇道」が重なる" },
-  { lang: "en", said: 'Step 2: "Not taken this time" and "Side path" overlap' },
+  { lang: "ja", said: "段 2: 「支払い待ち」と「支払い済み」が重なる" },
+  { lang: "en", said: 'Step 2: "支払い待ち" and "支払い済み" overlap' },
 ] as const)("崩れを確かめる命令が字どうしの重なりを知らせる (#3790) $lang", ({ lang, said }) => {
   it("check-layout-reports-text-overlaps", async () => {
     const ran = await runInProcess(["check", OVERLAPPING, "--layout", "--lang", lang]);

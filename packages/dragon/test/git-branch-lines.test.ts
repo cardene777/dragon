@@ -47,8 +47,14 @@ vi.mock("../src/kinds/git/layout", async (importOriginal) => {
  * 描く部品と崩れを数える部品の元の code を、検査の外 (この file を読む段) で先に読む。
  * 検査の中で初めて読むと、混んだ機械では変換だけで 1 件の上限 (10 秒) に近づく (#3410)
  */
-const [{ renderDiagram }, { parseNotation }, { checkLayoutText }, { checkText, problemLine }, { APART, LOOK }] = await Promise.all([
-  // 図の種類の部品は上の種類の登録の file が、個別ブロックの読み方は `kinds/basics` が登録する (#3763)。描く本体だけを読むと、枝分かれの図の記法を読めない
+const [
+  { renderDiagram },
+  { parseNotation },
+  { checkLayoutText },
+  { checkText, problemLine },
+  { APART, LOOK },
+] = await Promise.all([
+  // 図の種類の部品は上の種類の登録の file が、個別ブロックの読み方は `kinds/basics` が登録する (#3763)。描く本体だけを読むと、Gitのブランチ図の記法を読めない
   import("../src/render/draw"),
   import("../src/parser"),
   import("../src/render/layout-check"),
@@ -128,7 +134,8 @@ function laid(text: string, lang: "ja" | "en" = "ja"): GitLaid {
  * 誤りの行も返し、記法を読めずに崩れを数えなかった回を、崩れの無い回と取り違えない
  */
 function problems(file: string, text: string, lang: "ja" | "en"): string[] {
-  const head = (step: number, said: string): string => (lang === "ja" ? `段 ${step}: ${said}` : `Step ${step}: ${said}`);
+  const head = (step: number, said: string): string =>
+    lang === "ja" ? `段 ${step}: ${said}` : `Step ${step}: ${said}`;
   return checkText(file, text, "notation", lang, { layout: head }).map(problemLine);
 }
 
@@ -251,13 +258,23 @@ describe("重なる枝の線を名指して知らせる (#3547)", () => {
       overlap.on = false;
     }
     // 戻した線は、fix と feature の線が B の真下の同じ所から出る
-    const [fix, feature] = [branchLines(moved, "B", "fix")[0]?.points[0], branchLines(moved, "B", "feature")[0]?.points[0]];
-    expect(fix && feature ? Math.hypot(fix[0] - feature[0], fix[1] - feature[1]) : undefined, "戻した fix と feature の線の出口の間").toBeLessThan(0.5);
-    const hit = ja.find((line) => line.includes("線 B → fix (段 2)") && line.includes("線 B → feature (段 2)"));
-    expect(hit, `段 2 で重なる B → fix と B → feature の線を名指す行が無い\n${ja.join("\n")}`).toBeDefined();
-    expect(hit, "重なる線の知らせの行の形").toMatch(/^.+merge\.dragon:\d+:1 warning 段 2: /u);
-    const hitEn = en.find((line) => line.includes("line B → fix (step 2)") && line.includes("line B → feature (step 2)"));
-    expect(hitEn, `英語の行が重なる線を名指さない\n${en.join("\n")}`).toMatch(/warning Step 2: /u);
+    const [fix, feature] = [
+      branchLines(moved, "B", "fix")[0]?.points[0],
+      branchLines(moved, "B", "feature")[0]?.points[0],
+    ];
+    expect(
+      fix && feature ? Math.hypot(fix[0] - feature[0], fix[1] - feature[1]) : undefined,
+      "戻した fix と feature の線の出口の間",
+    ).toBeLessThan(0.5);
+    const hit = ja.find(
+      (line) => line.includes("線 B → F (段 3)") && line.includes("線 B → C (段 4)"),
+    );
+    expect(hit, `重なる B → F と B → C の線を名指す行が無い\n${ja.join("\n")}`).toBeDefined();
+    expect(hit, "重なる線の知らせの行の形").toMatch(/^.+merge\.dragon:\d+:1 warning 段 4: /u);
+    const hitEn = en.find(
+      (line) => line.includes("line B → F (step 3)") && line.includes("line B → C (step 4)"),
+    );
+    expect(hitEn, `英語の行が重なる線を名指さない\n${en.join("\n")}`).toMatch(/warning Step 4: /u);
   });
 
   it("layout-check-skips-redrawn-branch-line", () => {
@@ -272,7 +289,7 @@ describe("重なる枝の線を名指して知らせる (#3547)", () => {
   });
 
   it("layout-check-skips-fanning-lines", () => {
-    // 試す図の網では、あなたのノードから node-1 と node-2 へ 2 本の線が別々の向きに広がる
+    // シミュレーション図の網では、あなたのノードから node-1 と node-2 へ 2 本の線が別々の向きに広がる
     const text = read("tx-block.dragon");
     expect(text, "網があなたから 2 つのノードへ線を出さない (確かめる相手が無い)").toMatch(/あなた - node-1.*あなた - node-2/u);
     for (const name of ["tx-block.dragon", "tx-block.en.dragon"]) expect(closeLines(name), `${name} の広がる線を重なる線に数える`).toEqual([]);

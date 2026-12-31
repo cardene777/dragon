@@ -1,3 +1,4 @@
+import { boxLook } from "../look/design";
 /**
  * 場面を選ぶ見た目の選べる図 (`try` の `[shape: scenes]`、#3873) の描き方。
  *
@@ -13,7 +14,7 @@ import { lifeline } from "../blocks/lifeline/draw";
 import type { SceneLanePlaced, SceneRowPlaced, ScenesPlaced, SceneText } from "../kinds/try/layout";
 import { textBox } from "../layout/measure";
 import { labelStyle, type Rect } from "../layout/scene";
-import { SCENES_LOOK, SCENES_TYPE } from "../look/scenes";
+import { sceneLaneName, scenePaper, SCENES_LOOK, SCENES_TYPE } from "../look/scenes";
 import { LOOK, type TextStyle, TYPE } from "../look/values";
 import { frameShape, partRadius } from "./corner";
 import { ALWAYS } from "./ink";
@@ -81,13 +82,18 @@ function line(
 }
 
 /** 番号の丸。丸と番号の字を 1 つの組にし、番号の字だけを字に持つ */
-const badge = (row: SceneRowPlaced): string =>
-  `<g class="dg-sc-b dg-popc" data-scene-badge="${row.n}"><circle cx="${r1(row.badge[0])}" cy="${r1(row.badge[1])}" r="${LOOK.badge.r}"/>` +
-  `<text x="${r1(row.badge[0])}" y="${r1(row.badge[1] + LOOK.baseline.badge)}" text-anchor="middle">${row.n}</text></g>`;
+const badge = (row: SceneRowPlaced): string => {
+  const paper = scenePaper();
+  const [x, y] = row.badge;
+  return (
+    `<g class="dg-sc-b dg-popc" data-scene-badge="${row.n}"${paper ? ' data-picture-number=""' : ""}><circle cx="${r1(x)}" cy="${r1(y)}" r="${paper?.number ?? LOOK.badge.r}"/>` +
+    `<text x="${r1(x)}" y="${r1(paper ? y : y + LOOK.baseline.badge)}" text-anchor="middle"${paper ? ' dominant-baseline="central"' : ""}>${row.n}</text></g>`
+  );
+};
 
 /** やり取りの組の属性。送り手と受け手と送り手の色を持ち、再生の部品と確かめがこの属性で読む */
 const rowAttrs = (row: SceneRowPlaced, cls: string, now: boolean): string =>
-  ` class="${cls}" data-scene-row="${esc(row.id)}" data-from="${esc(row.from)}" data-to="${esc(row.to)}" data-color="${row.color}" style="${cs(row.color)}"${now ? " data-now" : ""}`;
+  ` class="${cls}" data-scene-row="${esc(row.id)}" data-from="${esc(row.from)}" data-to="${esc(row.to)}" data-color="${row.color}" style="${cs(row.color)}"${now ? ' data-now=""' : ""}${scenePaper() ? ` data-detail-wire="${esc(row.from + ">" + row.to)}"` : ""}`;
 
 /** 広い幅の物。時系列図の箱と同じ地と縁で、今のやり取りの両端の物だけ色の縁と淡い光を出す。名前の札の四角を組の最初の四角にする */
 function wideLane(lane: SceneLanePlaced, ctx: Ctx, on: boolean): string {
@@ -97,29 +103,32 @@ function wideLane(lane: SceneLanePlaced, ctx: Ctx, on: boolean): string {
   const out = S.halo / 2;
   const halo = { x: lane.box.x - out, y: lane.box.y - out, w: lane.box.w + out * 2, h: lane.box.h + out * 2 };
   return (
-    `<g class="dg-scl" data-scene-lane="${esc(lane.name)}" data-color="${lane.color}" style="${cs(lane.color)}"${on ? " data-on" : ""}>` +
-    `${shape("dg-st", lane.box, LOOK.box.radius, ` ${ctx.sh}`)}${shape("dg-halo", halo, LOOK.box.radius + out)}${shape("dg-on", lane.box, LOOK.box.radius)}` +
-    `${line(ctx, "dg-sn", lane.label, TYPE.boxName, "middle", true)}</g>`
+    `<g class="dg-scl" data-scene-lane="${esc(lane.name)}" data-color="${lane.color}" style="${cs(lane.color)}"${on ? ' data-on=""' : ""}${scenePaper() ? ` data-detail-id="${esc(lane.name)}"` : ""}>` +
+    `${shape("dg-st", lane.box, boxLook().radius, ` ${ctx.sh}`)}${shape("dg-halo", halo, boxLook().radius + out)}${shape("dg-on", lane.box, boxLook().radius)}` +
+    `${line(ctx, "dg-sn dg-sc-lane-name", lane.label, sceneLaneName(), "middle", true)}</g>`
   );
 }
 
 /** 広い幅のやり取り。矢印は送り手の色の線に点を流した形で、名前は済んだら灰の字、今は色の札に入れる。注記は生存線の上の札 */
 function wideRow(row: SceneRowPlaced, ctx: Ctx, now: boolean): string {
-  const style = labelStyle(row.lines.map((l) => l.text).join(""));
+  const originalStyle = labelStyle(row.lines.map((l) => l.text).join(""));
+  const captionSize = scenePaper()?.caption;
+  const style = captionSize === undefined ? originalStyle : { ...originalStyle, size: captionSize };
   const cls = style.family === "mono" ? "dg-sc-tx dg-sc-txm" : "dg-sc-tx";
   const texts = row.lines.map((t) => line(ctx, cls, t, style, "middle", true)).join("");
   const radius = partRadius(ctx.corner, LOOK.label.radius);
   if (row.note || !row.arrow)
     return `<g${rowAttrs(row, "dg-scr", now)}>${rectOf("dg-sc-nb", row.box, partRadius(ctx.corner, LOOK.action.radius))}${badge(row)}${texts}</g>`;
   const { x0, x1, y } = row.arrow;
+  const paper = scenePaper();
   const d = `M ${r1(x0)} ${r1(y)} L ${r1(x1)} ${r1(y)}`;
   const head = arrowHead([
     [x0, y],
     [x1, y],
   ]);
   return (
-    `<g${rowAttrs(row, "dg-scr", now)}>` +
-    `<path class="dg-sc-ln" pathLength="1" stroke-dasharray="1 2" d="${d}"/><path class="dg-flow" d="${d}"/><path class="dg-sc-hd" d="${head}"/>` +
+    `<g${rowAttrs(row, "dg-scr", now)}${paper && x1 < x0 ? ' data-scene-return=""' : ""}>` +
+    `<path class="dg-sc-ln${paper ? " dg-picture-wire" : ""}"${paper ? ' data-picture-wire=""' : ' pathLength="1" stroke-dasharray="1 2"'} d="${d}"/><path class="dg-flow" d="${d}"/><path class="dg-sc-hd${paper ? " dg-picture-wire" : ""}" d="${head}"/>` +
     `${rectOf("dg-sc-gr", row.box, radius)}${rectOf("dg-sc-pill", row.box, radius)}${texts}${badge(row)}</g>`
   );
 }
@@ -153,7 +162,7 @@ function answerOf(placed: ScenesPlaced, ctx: Ctx): string {
   const why = answer.why
     .map((t) => line(ctx, "dg-sca-w", t, SCENES_TYPE.answerWhy, "start", false))
     .join("");
-  return `<g class="dg-sca" data-scene-answer-figure style="${cs("green")}">${head}${why}</g>`;
+  return `<g class="dg-sca" data-scene-answer-figure="" style="${cs("green")}">${head}${why}</g>`;
 }
 
 /**
@@ -177,11 +186,27 @@ export function drawScenes(
       css: SCENES_CSS,
     };
   const life = placed.life;
+  const paper = scenePaper();
+  const paperCss = paper
+    ? [
+        `.dg-scl .dg-st{fill:var(--surf);stroke:var(--ink);stroke-width:${paper.rim};filter:none}`,
+        ".dg-scl .dg-halo,.dg-scl .dg-on{display:none!important}",
+        `.dg-scr[data-scene-row] .dg-sc-ln,.dg-scr[data-scene-row] .dg-sc-hd{stroke:var(--ink);stroke-width:${paper.wire};opacity:1}`,
+        ".dg-scr .dg-sc-ln{stroke-dasharray:none}",
+        `.dg-scr[data-scene-return] .dg-sc-ln{stroke-dasharray:${paper.dash}}`,
+        ".dg-scr .dg-flow,.dg-scr .dg-sc-pill{display:none!important}",
+        `.dg-scr[data-scene-row] .dg-sc-tx{font-size:${paper.caption}px;fill:var(--ink);fill-opacity:1}`,
+        `.dg-scr[data-scene-row] .dg-sc-b circle{fill:var(--number-paper,var(--bg));stroke:var(--number-outline,var(--ink));stroke-width:${paper.numberStroke}}`,
+        `.dg-scr[data-scene-row] .dg-sc-b text{font-size:${paper.numberType}px;fill:var(--number-ink,var(--ink))}`,
+        `.dg-ll.dg-ll{stroke:var(--hair);stroke-width:${paper.lifeline};stroke-dasharray:none}`,
+        ".dg-scr .dg-sc-gr{display:inline}",
+      ].join("")
+    : "";
   return {
     base: life ? placed.lanes.map((lane) => lifeline(lane.cx, life.y1, life.y2)).join("") : "",
     lit: "",
     node: placed.lanes.map((lane) => wideLane(lane, ctx, lit.has(lane.name))).join(""),
     top: placed.rows.map((row, k) => wideRow(row, ctx, k === now)).join("") + answerOf(placed, ctx),
-    css: SCENES_CSS,
+    css: SCENES_CSS + paperCss + `.dg-sc-lane-name.dg-sc-lane-name{${font(sceneLaneName())}}`,
   };
 }

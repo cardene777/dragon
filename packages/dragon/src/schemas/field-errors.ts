@@ -4,7 +4,7 @@
  * 原本の JSON を読む時だけ要るので、原本の検査の塊 (`schemas/validator.ts`) と一緒に後から読み、最初に読む束に入れない
  */
 import type { ErrorObject } from "ajv";
-import { ICON_NAMES } from "../blocks/icon/block";
+import { ICON_NAMES } from "../blocks/icon/names";
 import type { Allowed, FieldMessages, Forbidden } from "../field-messages";
 import { toVersion1Pointer, version1SectionOf } from "../model";
 import { nearest } from "../nearest";
@@ -51,7 +51,7 @@ const ABSENT_KINDS: Record<string, string> = {
   color: "time",
   meters: "time",
   region: "sequence / architecture / state",
-  icon: "sequence / architecture / state / git / time / tree / pipe / flow / cycle",
+  icon: "sequence / architecture / state / git / time / tree / lineup / pipe / flow / cycle / cards",
   link: "sequence / architecture / state / git / time / tree / flow / cycle",
   gist: "pipe",
   chart: "chart",
@@ -225,6 +225,13 @@ export function toFieldError(error: ErrorObject, errors: readonly ErrorObject[],
       return { pointer: at, message: m.minItems(Number(params.limit)) };
     case "maxItems":
       return { pointer: at, message: m.maxItems(Number(params.limit)) };
+    case "minProperties":
+      return { pointer: at, message: m.minProperties(Number(params.limit)) };
+    case "dependencies": {
+      const field = String(params.property);
+      const required = String(params.missingProperty);
+      return { pointer: `${at}/${escape(required)}`, message: m.dependencies(field, required) };
+    }
     case "minimum":
       return { pointer: at, message: m.minimum(Number(params.limit)) };
     case "exclusiveMinimum":

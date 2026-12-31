@@ -17,6 +17,7 @@ Pick `tree` instead when values fold up into one root, and `architecture` when t
 | `idea <id> as <name>` | The topic in the middle, written inside a step. A mind map has exactly one idea without `of` |
 | `idea <id> as <name> of <parent>` | An idea joined to its parent, written inside a step. An idea of the topic is a branch, and an idea of a branch is a leaf |
 | `idea <id> as <name> of <parent> [color: <color>]` | A branch with its own color. Its lines and leaves take the color |
+| `idea <id> as <name> [icon: <name>]` | Draws a named icon above the topic or idea. The declaration can also include `of <parent>` |
 
 ## How to write it well
 
@@ -60,4 +61,43 @@ step Sharing branch
   idea share as Sharing of app
   idea family as Shared family book of share
   idea split as Split shared costs of share
+```
+
+## The same diagram in JSON
+
+This short JSON draws the [mind example in the cheatsheet](../cheatsheet.md#mind).
+
+```json
+{
+  "kind": "mind",
+  "title": "Features of a budget app",
+  "steps": [
+    {
+      "title": "The topic",
+      "say": "The app is the topic in the middle.",
+      "ideas": [
+        {
+          "id": "app",
+          "name": "Budget app"
+        }
+      ]
+    },
+    {
+      "title": "Input",
+      "say": "Ways to log money grow out of it.",
+      "ideas": [
+        {
+          "id": "input",
+          "name": "Input",
+          "of": "app"
+        },
+        {
+          "id": "scan",
+          "name": "Scan receipts",
+          "of": "input"
+        }
+      ]
+    }
+  ]
+}
 ```

@@ -5,6 +5,22 @@ Read this page first, and plan the figures with it ([plan](plan.md)).
 Open a kind's own file under `kinds/` only when a figure needs more than this page shows.
 Shared syntax: [notation](notation.md). Workflow: [SKILL.md](../SKILL.md).
 
+In diagrams that support clickable details, write `about <id>: <text>` for a box or a group, or `about a->b: <text>` for a line. Write it before the first `step`. Click that part in HTML to open its details.
+
+You can write a diagram as dragon notation or as short JSON. Use the examples for each kind to choose the field names.
+
+Run `dragon redraw order.html --out refreshed` to redraw a saved HTML diagram with the installed version and keep the original. See [embedding and HTML](embed.md) for pages that load dragon from the CDN.
+
+| Notation | Short JSON |
+| --- | --- |
+| `word id as name [attributes]` | Plural array such as `boxes`, `items`, or `terms`. Use the same attribute names inside each object. |
+| `word id: value` | A map from ids to values under the word, such as `"set": { "count": 40 }`. |
+| `a -> b: text [attributes]` | A `lines` entry with `from`, `to`, `text`, and any attributes. |
+| `word value` | A field such as `now`, `code`, `range`, or `scale`. |
+| Head-line `[attributes]` | Top-level fields such as `"shape": "bar"` or `"unit": "%"`. |
+
+Rows can contain numbers, strings, or booleans. For named items, a string supplies both the name and the id; either field can fill in for the other. When all content belongs to one step, place its fields at the top level and omit `steps`. When `steps` is present, a flow's top-level `lines` are unused paths. A step can omit `say`. Run `dragon schema <kind>` for the fields and `dragon check <file.json>` to locate errors by JSON path.
+
 ## The same diagram in three forms
 
 ```dragon
@@ -17,30 +33,13 @@ step Send
 
 ```json
 {
-  "version": 2,
   "kind": "sequence",
   "title": "Ping",
-  "blocks": {
-    "box": [
-      { "id": "a", "name": "A" },
-      { "id": "b", "name": "B" }
-    ]
-  },
-  "steps": [
-    {
-      "title": "Send",
-      "body": "ping",
-      "events": [
-        {
-          "type": "edge",
-          "from": "a",
-          "to": "b",
-          "label": "ping",
-          "carry": { "kind": "envelope" }
-        }
-      ]
-    }
-  ]
+  "boxes": [
+    { "id": "a", "name": "A" },
+    { "id": "b", "name": "B" }
+  ],
+  "steps": [{ "title": "Send", "lines": [{ "from": "a", "to": "b", "text": "ping" }] }]
 }
 ```
 
@@ -59,32 +58,50 @@ step Send
 
 The first word of a diagram is its kind.
 
-| Kind | Use it when the explanation is about | Details |
+In `flow`, `state`, and `steps`, use `color: blue` for a successful finish, `color: rose` for a stopped finish, and `color: amber` for waiting. Green marks the focus.
+
+| Group | Kind | Question |
 |---|---|---|
-| `architecture` | The parts of a system, where they live (groups), and what flows between them | [architecture](kinds/architecture.md) |
-| `sequence` | Messages between parties in time order: requests, API calls, sign-in, protocols | [sequence](kinds/sequence.md) |
-| `state` | One thing moving between states: an order, a ticket, a connection | [state](kinds/state.md) |
-| `flow` | A procedure that branches at yes/no choices: a login check, a review, a deploy gate | [flow](kinds/flow.md) |
-| `judge` | Cases checked rule by rule with ✓ and ✕, each getting a pass or block verdict | [judge](kinds/judge.md) |
-| `time` | When events happen on evenly spaced time: slots, epochs, waiting periods | [time](kinds/time.md) |
-| `cycle` | Steps that go around again and again: a sprint, a review loop | [cycle](kinds/cycle.md) |
-| `lineup` | Items that line up and move between lanes: queues, bids, stages | [lineup](kinds/lineup.md) |
-| `cards` | Who holds which card and how much, as cards are made, deleted, moved and refused | [cards](kinds/cards.md) |
-| `stock` | A pool of things that never change, where events use whole things up and make new ones: UTXO, warehouse lots, active contracts | [stock](kinds/stock.md) |
-| `pairs` | Two systems whose parts play the same roles, joined pair by pair, and where they differ | [pairs](kinds/pairs.md) |
-| `pipe` | One transaction through contracts: calls, balances, stored values, reverts | [pipe](kinds/pipe.md) |
-| `git` | Commits, branches, merges, rebases, cherry-picks, moving refs | [git](kinds/git.md) |
-| `tree` | Values that fold up into one root: Merkle trees and proofs | [tree](kinds/tree.md) |
-| `er` | Rows of tables that point at each other by keys, and one value followed through them | [er](kinds/er.md) |
-| `mind` | Ideas spread out from one topic, branch by branch | [mind](kinds/mind.md) |
-| `chart` | The sizes of a few items, step by step: shares as a donut, amounts as bars | [chart](kinds/chart.md) |
-| `sankey` | Where one amount goes and how much goes to each place | [sankey](kinds/sankey.md) |
-| `matrix` | Items sorted into four areas by two measures | [matrix](kinds/matrix.md) |
-| `venn` | How two or three groups overlap and how many fall in each region | [venn](kinds/venn.md) |
-| `try` | A model the reader drives by typing values and pressing buttons | [try](kinds/try.md) |
-| `checkout` | Purchase terms the reader changes, approves and pays for | [checkout](kinds/checkout.md) |
+| Structure | [`architecture`](kinds/architecture.md) | Which parts make up the system, and what passes between them? |
+| | [`pipe`](kinds/pipe.md) | Where does money or another balance flow, and which calls cause it? |
+| | [`layers`](kinds/layers.md) | What does each layer rely on below it? |
+| Process | [`flow`](kinds/flow.md) | Which path does a decision lead to? |
+| | [`sequence`](kinds/sequence.md) | Who sends what to whom, and in what order? |
+| | [`state`](kinds/state.md) | Which events move something from one state to another? |
+| | [`steps`](kinds/steps.md) | What should I do first, next, and last? |
+| | [`cycle`](kinds/cycle.md) | Which steps repeat, and where does the next round begin? |
+| | [`git`](kinds/git.md) | How do commits and branches diverge, merge, or move? |
+| Relations | [`er`](kinds/er.md) | Which tables and fields refer to one another? |
+| | [`mind`](kinds/mind.md) | Which ideas grow out of a main idea? |
+| | [`tree`](kinds/tree.md) | What branches from parent to child, such as an organization, site map, or Merkle tree? |
+| | [`match`](kinds/match.md) | Which items on one side match which items on the other? |
+| | [`net`](kinds/net.md) | What is connected, and how strong are the connections? |
+| Time and numbers | [`chart`](kinds/chart.md) | How do the values compare, change, or divide the whole? |
+| | [`time`](kinds/time.md) | When did events happen, and how far apart were they? |
+| | [`plan`](kinds/plan.md) | When does each task start and finish, and what does it depend on? |
+| | [`sankey`](kinds/sankey.md) | How much moves from each source to each destination? |
+| | [`sum`](kinds/sum.md) | Which amounts and operations produce the result? |
+| | [`scale`](kinds/scale.md) | Where does a value sit against its target or range? |
+| | [`heat`](kinds/heat.md) | Where or when is there more of something? |
+| | [`stat`](kinds/stat.md) | Which key numbers should the reader see first? |
+| Comparison | [`judge`](kinds/judge.md) | Which cases meet each rule, and what is the result? |
+| | [`matrix`](kinds/matrix.md) | Where do items sit against two measures? |
+| | [`compare`](kinds/compare.md) | What changed or differs between two options, row by row? |
+| | [`table`](kinds/table.md) | How do several candidates compare across the same rows? |
+| | [`venn`](kinds/venn.md) | Which items belong to each set and to their overlaps? |
+| | [`pairs`](kinds/pairs.md) | Which parts correspond, and what differs between them? |
+| Parts and roles | [`lineup`](kinds/lineup.md) | What sits in each lane or layer, and how does it move? |
+| | [`cards`](kinds/cards.md) | Who holds each card before and after a handoff? |
+| | [`nest`](kinds/nest.md) | Which smaller scopes belong inside which larger ones? |
+| | [`parts`](kinds/parts.md) | What does each part of a code, term, or label mean? |
+| | [`stock`](kinds/stock.md) | What is available, what was used, and what remains? |
+| | [`try`](kinds/try.md) | What happens when a reader changes an input and tries it? |
+| | [`checkout`](kinds/checkout.md) | How does a purchase move from selection to payment and receipt? |
 
 ### architecture
+
+Omit shape for left-to-right placement. Use `[shape: layers]` to stack groups or `[shape: rooms]` for room walls with doorways. Add `[main]` to a line to emphasize it and its two box outlines.
+`strip` and `set` attach a receipt showing the changed fields to the receiving box in the handwritten design.
 
 ```dragon
 architecture Upload a photo
@@ -97,7 +114,7 @@ end
 
 step Upload
   say The app sends the photo, and the API checks it and stores it.
-  app -> api: upload
+  app -> api: upload [main]
   api -> store: save
 ```
 
@@ -121,7 +138,7 @@ step Ask
 state A support ticket
 
 box open as Open
-box done as Done [color: green]
+box done as Done [color: blue]
 
 step Open it
   say A report opens the ticket.
@@ -142,7 +159,7 @@ flow Check a password
 
 box input as Input
 choice pw as Password correct?
-box done as Signed in [color: green]
+box done as Signed in [color: blue]
 box err as Show an error [color: rose]
 
 pw -> err: No
@@ -199,6 +216,10 @@ step Retry
 
 ### cycle
 
+Use `[shape: groups]` for panels, `[shape: ring]` for a ring, or `[shape: center]` to feature the current task in a card. With no shape, two to five stages with at least five boxes and at least two tasks in one stage use panels. A return such as `sell -> shelf: Out of stock` keeps the ring. Lines going forward must go to the next box.
+
+In the handwritten look, an arrow draws itself unless it carries something. Use `[carry: package]` on the first line for a shared icon or on an individual edge to override it. Use `from` for the source box icon and `none` to draw an arrow with no cargo. On returns, write any carry on the edge itself.
+
 ```dragon
 cycle The weekly review
 
@@ -222,7 +243,7 @@ step Look back
 lineup A queue
 
 box wait as Waiting
-box done as Done [color: green]
+box done as Done [color: blue]
 
 item a, b
 
@@ -375,10 +396,12 @@ step Input
 
 ### chart
 
-The head line needs a shape: `donut`, `bar`, `funnel`, `dots` or `line`.
+The head line needs a shape: `donut`, `bar`, `column`, `funnel`, `waterfall`, `dots` or `line`.
+
+A line chart uses a closer scale when its positive values are close together. Set `axis: zero` to start at zero.
 
 ```dragon
-chart Share by OS [shape: bar]
+chart Share by OS [shape: bar, unit: %]
 
 item ios as iOS
 item android as Android
@@ -485,6 +508,200 @@ scenario declined as "Payment declined" [outcome: decline]
 scenario missing as "Lost response" [outcome: lost]
 ```
 
+### layers
+
+Something built in layers, each one held up by the one below: a web app from the page down to the machine, a network stack, a company from the shop floor to the office.
+Pick `nest` when a wide scope contains a narrow one, and `architecture` when things flow between parts.
+
+```dragon
+layers A web app
+box page as Page [note: what people see]
+box api as API [note: rules and checks, color: green]
+box db as Database [note: what is kept]
+```
+
+### match
+
+Which thing on the left goes with which thing on the right: questions and the team that answers them, dishes and drinks, fields in two systems.
+Pick `pairs` when every part has exactly one partner and the point is how they differ, and `net` when there are no two sides.
+
+```dragon
+match Who answers what
+group asks as Questions
+  box late as Not here yet
+  box size as Wrong size
+end
+group teams as Teams
+  box ship as Delivery
+  box back as Returns
+end
+step Sort
+  late -> ship
+  size -> back
+```
+
+### net
+
+How things are connected and how strongly, with no order or direction to it: items bought together, people who work together, topics that come up together.
+Pick `architecture` when something flows along the lines, and `mind` when everything spreads from one idea.
+
+```dragon
+net Bought together
+box shoe as Shoes [main]
+box sock as Socks
+box lace as Laces
+step Count
+  shoe -> sock: 96 times
+  shoe -> lace: 31 times
+```
+
+### steps
+
+A procedure with one path and no branches: how to return a parcel, how to apply, how to brew coffee.
+Pick `flow` when it branches on a question, `cycle` when it goes around again, and `state` when one thing changes status.
+
+```dragon
+steps Return a parcel
+box ask as Ask online
+box pack as Box it
+box send as Hand it over
+box paid as Get the money back [color: blue]
+step Go
+  ask -> pack
+  pack -> send
+  send -> paid
+```
+
+### plan
+
+Tasks laid out over dates, and where things stand today: a product launch, a move, a release.
+Pick `time` when the scale is hours, seconds, slots, or day numbers instead of calendar dates.
+
+```dragon
+plan Launch
+scale 2027-01-01 2027-03-31
+task design as Design 2027-01-05 2027-01-31
+task build as Build 2027-02-01 2027-03-10
+point open as Open at 2027-03-20 [color: blue]
+step Today
+  now -> 2027-02-10
+```
+
+### sum
+
+How an amount is worked out: a price with shipping and a discount, a bill, a score.
+Pick `chart` with `[shape: waterfall]` when the sizes of the changes matter more than the formula.
+
+```dragon
+sum What you pay
+step Add up
+  term shoes as Shoes: $85
+  term ship as Shipping: $8 [op: +]
+  term off as Discount: $5 [op: −]
+  term total as You pay: $88 [op: =, main]
+```
+
+### scale
+
+Whether one value is too low, right, or too high: stock on hand, hours of sleep, a temperature.
+Pick `stat` for several numbers at once, and `chart` when it changes over time.
+
+```dragon
+scale Shoes in stock [unit: pairs]
+range 0 100
+band Too few: 0 20 [color: rose]
+band Right: 20 70 [color: green]
+band Too many: 70 100 [color: amber]
+step Now
+  set now: 12
+```
+
+### heat
+
+Where a count is high across two sets of categories: orders by weekday and hour, errors by service and region.
+Pick `chart` when there is only one set of categories, and `table` when the cells are words.
+
+```dragon
+heat Orders by day
+column sat as Sat
+column sun as Sun
+row noon as Noon
+row night as Night
+step Count
+  set noon.sat: 31
+  set noon.sun: 28
+  set night.sat: 57
+  set night.sun: 41
+```
+
+### stat
+
+The few numbers that matter, large: last month's shop, a status page, a report's first figure.
+Pick `chart` when the comparison between items is the point.
+
+```dragon
+stat Last month
+step Sum up
+  metric sales as Sales: $72,800 [main, note: 20% more, past: 480 562 607 728]
+  metric back as Returns: 41 [note: 6 fewer]
+```
+
+### compare
+
+Two states of one thing or two options, line by line: before and after a redesign, rent or buy.
+Pick `table` for three or more candidates, and `pairs` when parts of two systems play the same roles.
+
+```dragon
+compare Order page
+column before as Before
+column after as After [color: blue]
+step Compare
+  row Fields to fill: 12, 4
+  row Time to finish: 5 min, 1 min
+```
+
+### table
+
+Several candidates compared on the same points: plans, delivery options, libraries.
+Pick `compare` for exactly two, and `judge` when each row is a rule that passes or blocks.
+
+```dragon
+table Ways to ship
+column mail as Mail
+column fast as Express [main]
+column shop as Pick up
+step Compare
+  row Arrives in: 3 days, 1 day, Today
+  row Fee: $5, $9, $0
+  row Tracking: No, Yes, No
+```
+
+### nest
+
+Scopes inside scopes, where the inner one follows the outer one's rule or has its own: shipping zones, permission scopes, network boundaries.
+Pick `layers` when one thing rests on another, and `tree` when a parent has several children.
+
+```dragon
+nest Shipping zones
+box world as World [amount: $28]
+box home as Country [in: world, amount: $8]
+box city as City [in: home, amount: $0, color: blue]
+```
+
+### parts
+
+What each part of a code, an address, or a line of text means: an order number, an IP address, a URL.
+Pick `nest` when the parts are scopes rather than characters.
+
+```dragon
+parts Reading a tag
+code RN-240-W
+step Split
+  part 1-2 as Type: running
+  part 4-6 as Size: 24 cm
+  part 8-8 as Color: white
+```
+
 ## Parts
 
 Parts go inside a diagram of a kind above.
@@ -493,7 +710,7 @@ Parts go inside a diagram of a kind above.
 |---|---|---|
 | Note card `[note: pop]` | Long box notes move to a card that opens on a click, so the boxes stay small | `sequence`, `architecture`, `state`, `git`, `time`, `tree`, `flow`, and `lineup` where only gauges get cards |
 | Scene `scene ... end` | Up to three cases that share the first steps and then split, shown together or one at a time | `flow`, `lineup` |
-| Judge table | Cases checked rule by rule, each getting a verdict | The `judge` kind above |
+| Decision table | Cases checked rule by rule, each getting a verdict | The `judge` kind above |
 | Gauge `gauge` and `set` | An amount against a limit, as a bar that moves step by step | `flow`, `lineup` |
 | Your own block | A box, line or icon that no kind has | Any kind ([blocks](blocks.md)) |
 
@@ -548,7 +765,7 @@ end
 
 `gauge` before the first `step`, under its `on` box. `set <gauge>: <total>` in a step moves the bar.
 `set <gauge>: <confirmed> [hold: <held>]` paints the held amount in a pale shade after the confirmed one and lists both under the bar. A `set` without `hold` clears it.
-With `[note: pop]` on the first line of a flow or a lineup diagram, clicking a gauge opens a card that lists each step's change and value, up to the step on screen.
+With `[note: pop]` on the first line of a flow or an assignment board, clicking a gauge opens a card that lists each step's change and value, up to the step on screen.
 A total over `limit` grows in red and shows the `over` text.
 
 ```dragon

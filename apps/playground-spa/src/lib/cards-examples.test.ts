@@ -13,9 +13,15 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { KINDS, type Kind, samplesOf } from "../catalog/catalog";
 import { sampleGroups } from "../editor/shelf-first";
-import { syntaxLines } from "../editor/shelf-items";
-import { EXAMPLE_KEYS, type ExampleKey, exampleInfo, exampleText, LATER_EXAMPLES } from "../examples";
-import type { Lang } from "../text";
+import { shelfSections } from "../docs/guide-rows";
+import {
+  EXAMPLE_KEYS,
+  type ExampleKey,
+  exampleInfo,
+  exampleText,
+  LATER_EXAMPLES,
+} from "../examples";
+import { type Lang, whenText } from "../text";
 import { root } from "./playground-support";
 import { atLoad } from "../../../../packages/dragon/test/at-load";
 import { whenReady } from "../site/later";
@@ -62,7 +68,9 @@ function readsAsCards(text: string, lang: Lang): true | string {
 }
 
 // 後から読む塊はfileを読み込む段で待つ。前処理で25ミリ秒ずつ見て待つと、混んだ機械で1件10秒の上限を超えた (#3759)
-const EXAMPLES_READY = await atLoad("見本帳の後から読む見本の塊を待つ", () => whenReady(LATER_EXAMPLES));
+const EXAMPLES_READY = await atLoad("見本帳の後から読む見本の塊を待つ", () =>
+  Promise.all([whenReady(LATER_EXAMPLES), whenText("en")]),
+);
 
 beforeAll(() => {
   EXAMPLES_READY.get();
@@ -90,9 +98,14 @@ describe("持ち主ごとのカードの図の見本と棚 (#3846)", () => {
     }
     // 編集画面の棚から書き始められる
     for (const lang of LANGS) {
-      // 記法の早見の図の種類の行に、持ち主ごとのカードの図の頭の行が在る
-      const kinds = syntaxLines(lang).find((s) => s.id === "kind")?.lines ?? [];
-      expect(kinds.some((line) => /^cards <[^>]+>$/u.test(line)), `棚の記法の早見 (${lang}) にcardsの頭の行が無い: ${kinds.join(" / ")}`).toBe(true);
+      // 開いている図の種類が棚の先頭に来て、見本に使う行を説明する。
+      const section = shelfSections("cards", lang)[0];
+      expect(section?.id).toBe("cards");
+      const lines = section?.rows.map((row) => row.code) ?? [];
+      expect(
+        lines.some((line) => line.startsWith("item ")),
+        `棚の記法の早見 (${lang}) にitemの行が無い`,
+      ).toBe(true);
       // 見本の束に持ち主ごとのカードの図の束が在り、カタログの頁と同じ見本を持ち、どの雛形も持ち主ごとのカードの図として読める
       const group = sampleGroups(lang, true).find((g) => String(g.kind) === CARDS);
       expect(group, `棚の見本の束 (${lang}) に持ち主ごとのカードの図の束が無い`).toBeDefined();

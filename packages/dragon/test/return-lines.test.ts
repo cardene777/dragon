@@ -41,10 +41,11 @@ type Apart = { badge: number; line: number };
 const shared = (values as unknown as { APART?: Apart }).APART;
 const apart = (): Apart => shared ?? { badge: R, line: 2 * R };
 
-function layoutOf(file: string): Layout {
+function layoutOf(file: string, design?: "classic"): Layout {
   const parsed = parseNotation(readFileSync(file, "utf8"), { lang: "ja" });
-  if (!parsed.ok) throw new Error(`${file} を読めない: ${parsed.errors.map((e) => e.message).join(" / ")}`);
-  return renderDiagram(parsed.diagram, { lang: "ja" }).layout;
+  if (!parsed.ok)
+    throw new Error(`${file} を読めない: ${parsed.errors.map((e) => e.message).join(" / ")}`);
+  return renderDiagram(parsed.diagram, { lang: "ja", design }).layout;
 }
 
 /** 箱の名札 `a` と `b` を逆向きに結ぶ2本の線。`a`から出る線を先に返す */
@@ -133,7 +134,7 @@ describe("評価でClaudeが描いた支払いの図の行きと帰りの線 (#3
       ["支払いの図", PAYMENT_EVAL],
       ["もう1つの支払いの図", PAYMENT_BENT],
     ] as const) {
-      const layout = layoutOf(file);
+      const layout = layoutOf(file, "classic");
       const [there, back] = pairOf(layout, "api", "psp");
       expect(there.points.length, `${name} のAPIサーバーから決済代行への線が曲がらない`).toBeGreaterThan(2);
       const gaps = sideBySide(there.points, back.points);
@@ -165,8 +166,8 @@ describe("評価でClaudeが描いた支払いの図の行きと帰りの線 (#3
   it("return-lines-gap-from-check-value", () => {
     // 2本の線の真ん中どうしの間は、検査の下限に光った線の太さを足した値。光った線の縁どうしの間も下限を下回らない
     for (const [layout, a, b] of [
-      [layoutOf(PAYMENT_EVAL), "api", "oracle"],
-      [layoutOf(STATE_PAIR), "待ち", "作業中"],
+      [layoutOf(PAYMENT_EVAL, "classic"), "api", "oracle"],
+      [layoutOf(STATE_PAIR, "classic"), "待ち", "作業中"],
     ] as const) {
       const [there, back] = pairOf(layout, a, b);
       for (const { gap } of sideBySide(there.points, back.points)) expect(gap, `${a} と ${b} の行きと帰りの線の間`).toBeCloseTo(apart().line + LOOK.stroke.edgeOn, 6);

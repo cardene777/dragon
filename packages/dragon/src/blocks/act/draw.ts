@@ -24,7 +24,7 @@ export function action(a: SceneAction, at: number, until: number, ctx: Ctx, agai
   return shown
     .map(
       ([from, to]) =>
-        `<g class="dg-act dg-a" style="${cs(a.color)};${ctx.m.rise(from, to, true)}"><rect x="${r1(a.x)}" y="${r1(a.y)}" width="${r1(a.w)}" height="${a.h}" rx="${partRadius(ctx.corner, LOOK.action.radius)}"/><text x="${r1(a.x + a.w / 2)}" y="${r1(a.y + a.h / 2 + LOOK.baseline.action)}" text-anchor="middle">${esc(a.text)}</text></g>`,
+        `<g class="dg-act dg-a" data-act="${a.step}/${a.event}" style="${cs(a.color)};${ctx.m.rise(from, to, true)}"><rect x="${r1(a.x)}" y="${r1(a.y)}" width="${r1(a.w)}" height="${a.h}" rx="${partRadius(ctx.corner, LOOK.action.radius)}"/><text x="${r1(a.x + a.w / 2)}" y="${r1(a.y + a.h / 2 + LOOK.baseline.action)}" text-anchor="middle">${esc(a.text)}</text></g>`,
     )
     .join("");
 }

@@ -9,3 +9,5 @@
  */
 export const EDGE_PLAYER_ROOM_CSS =
   ".dg-player{padding-bottom:12px}.dg-bar,.dg-calls{padding:0 16px}";
+
+export const EXPORT_PAGE_ROOM_CSS = "#dragon{padding-block-start:24px}";

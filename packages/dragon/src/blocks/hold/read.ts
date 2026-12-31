@@ -11,8 +11,10 @@
  */
 import { faultAt, inPipeStep, pipeLine, readValueName, textAt, valueName } from "../../pipe-read";
 import { isAmount, quantityText } from "../../pipe-run";
+import { NUMBER_PLACES, PAINT_COLORS } from "../box/appearance";
+import { appearanceValue, paintValuesMessage } from "../box/appearance-read";
 import { fail, isOneOf, readAttrs, skipSpaces } from "../../read-kit";
-import { type DiagramModel, PIPE_LAYOUTS, type PipeLayoutName } from "../../schema";
+import { type DiagramModel, PIPE_LAYOUTS } from "../../schema";
 import type { SourceLine } from "../../tokenize";
 import type { BlockReading, FigureDraft, LineView, ParseState } from "../block";
 import { ETH } from "../definition-values";
@@ -143,11 +145,56 @@ function readHold(source: SourceLine, state: ParseState): void {
 function readLayout(source: SourceLine, state: ParseState): void {
   const { m } = state;
   state.beforeSteps(source);
-  const root: (FigureDraft["root"] & { layout?: PipeLayoutName }) | undefined = state.figure.root;
+  const root = state.figure.root;
   if (root?.layout !== undefined) throw fail(source, 0, m.layoutTwice);
   const shape = source.text.slice("layout".length).trim();
-  if (!isOneOf(PIPE_LAYOUTS, shape)) throw fail(source, 0, m.layoutBad(shape));
-  state.figure.root = { ...root, layout: shape } as FigureDraft["root"];
+  if (!isOneOf(PIPE_LAYOUTS, shape))
+    throw fail(source, skipSpaces(source.text, "layout".length), m.layoutBad(shape));
+  state.figure.root = { ...root, layout: shape };
+}
+
+function readNumbers(source: SourceLine, state: ParseState): void {
+  state.beforeSteps(source);
+  const root = state.figure.root;
+  if (root?.numbers)
+    throw fail(
+      source,
+      0,
+      state.lang === "ja" ? "numbers は1行だけ書ける" : "Write numbers only once",
+    );
+  const at = skipSpaces(source.text, "numbers".length);
+  const word = /^[^\s[]*/u.exec(source.text.slice(at))?.[0] ?? "";
+  const place = appearanceValue(source, at, "numbers", word, NUMBER_PLACES, state.lang);
+  const end = skipSpaces(source.text, at + word.length);
+  const keys = ["plus", "minus"] as const;
+  const attrs =
+    end === source.text.length
+      ? new Map()
+      : readAttrs(source, end, keys, {
+          ...state.m,
+          badAttr: (key) => paintValuesMessage("numbers", key, keys, state.lang),
+        });
+  const tones = Object.fromEntries(
+    keys.flatMap((key) => {
+      const value = attrs.get(key);
+      return value
+        ? [
+            [
+              key,
+              appearanceValue(
+                source,
+                source.text.indexOf(value.value, value.at + key.length),
+                key,
+                value.value,
+                PAINT_COLORS,
+                state.lang,
+              ),
+            ],
+          ]
+        : [];
+    }),
+  );
+  state.figure.root = { ...root, numbers: { place, ...tones } };
 }
 
 /** 置き方が通り道を空ける、呼ぶ人 `from` と呼ばれる箱 `to` の組 */
@@ -273,7 +320,8 @@ function readMove(source: SourceLine, state: ParseState, form: MoveForm): PipeMo
   const marks = found[form.marks];
   if (marks !== undefined) readAttrs(source, spot(form.marks), [], m);
   const quantity = readQuantity(source, state, found[1] ?? "", spot(1), found[2], spot(2));
-  const end = (k: number | undefined): string | undefined => (k === undefined ? undefined : state.boxAt(source, found[k] ?? "", spot(k)));
+  const end = (k: number | undefined): string | undefined =>
+    k === undefined ? undefined : state.boxAt(source, found[k] ?? "", spot(k));
   const from = end(form.from);
   const to = end(form.to);
   const event: PipeMove = {
@@ -293,7 +341,10 @@ function readMove(source: SourceLine, state: ParseState, form: MoveForm): PipeMo
 }
 
 /** 通り道の組の塊 (#3721)。書いた順に 1 組 1 行 */
-const routeLines = (diagram: DiagramModel): string[] => (diagram.routes?.length ? [diagram.routes.map((r) => `route ${r.from} -> ${r.to}`).join("\n")] : []);
+const routeLines = (diagram: DiagramModel): string[] =>
+  diagram.routes?.length
+    ? [diagram.routes.map((r) => `route ${r.from} -> ${r.to}`).join("\n")]
+    : [];
 
 /** 始めの値の塊。続けて宣言した同じ持ち主の残高は 1 行に並べる */
 function holdLines(diagram: DiagramModel): string[] {
@@ -334,6 +385,7 @@ export const reading: BlockReading<HoldMessages> = {
   read: {
     hold: readHold,
     layout: readLayout,
+    numbers: readNumbers,
     move: moveReader(FORMS.move),
     mint: moveReader(FORMS.mint),
     burn: moveReader(FORMS.burn),
@@ -362,11 +414,18 @@ export const reading: BlockReading<HoldMessages> = {
       moveEth: "ETH は move で動かせない。呼び出しの行に [value: <量> ETH] を付けて送る",
       layoutTwice: "layout の行は1つの図に1行だけ書ける",
       layoutBad: (shape) =>
-        shape === "" ? "layout の後に形の名前 (top、bottom、ledger、mesh、bus、auto のどれか) を書く" : `layout の形「${shape}」は書けない。top、bottom、ledger、mesh、bus、auto のどれかを書く`,
+        shape === ""
+          ? `layout の後に形の名前 (${PIPE_LAYOUTS.join("、")} のどれか) を書く`
+          : `layout の形「${shape}」は書けない。${PIPE_LAYOUTS.join("、")} のどれかを書く`,
       routeLineShape: "route は route <呼ぶ人> -> <呼ばれる箱> の形で 1 組 1 行に書く",
-      routeLineUnknown: (id) => `route の ${id} という名札の箱が無い。box ${id} で宣言した名札を書く`,
-      routeLineTwice: (from, to) => (from === to ? `route の呼ぶ人と呼ばれる箱に同じ ${from} を書いている` : `route ${from} -> ${to} を 2 度書いている`),
-      noteOnlyToken: "noteは配管の図ではトークンの箱にだけ書ける。トークンの箱は、holdの行で量の単位に名前を書いた箱",
+      routeLineUnknown: (id) =>
+        `route の ${id} という名札の箱が無い。box ${id} で宣言した名札を書く`,
+      routeLineTwice: (from, to) =>
+        from === to
+          ? `route の呼ぶ人と呼ばれる箱に同じ ${from} を書いている`
+          : `route ${from} -> ${to} を 2 度書いている`,
+      noteOnlyToken:
+        "noteは配管の図ではトークンの箱にだけ書ける。トークンの箱は、holdの行で量の単位に名前を書いた箱",
     },
     en: {
       holdShape: "Write hold as hold <owner>: <amount> <token>, <amount> <token> or hold <contract>: <name> <value>",
@@ -379,11 +438,19 @@ export const reading: BlockReading<HoldMessages> = {
       holdTwice: (owner, what) => `${what} of ${owner} is declared twice`,
       moveEth: "ETH cannot be moved with move. Send it with [value: <amount> ETH] on a call line",
       layoutTwice: "Write at most one layout line in a diagram",
-      layoutBad: (shape) => (shape === "" ? "Write a shape name (top, bottom, ledger, mesh, bus or auto) after layout" : `The layout shape "${shape}" is unknown. Write top, bottom, ledger, mesh, bus or auto`),
+      layoutBad: (shape) =>
+        shape === ""
+          ? `Write a shape name (${PIPE_LAYOUTS.join(", ")}) after layout`
+          : `The layout shape "${shape}" is unknown. Write one of ${PIPE_LAYOUTS.join(", ")}`,
       routeLineShape: "Write route as route <caller> -> <called box>, one pair per line",
-      routeLineUnknown: (id) => `route names ${id}, but no box has that id. Write an id declared with box ${id}`,
-      routeLineTwice: (from, to) => (from === to ? `route names ${from} as both the caller and the called box` : `route ${from} -> ${to} is written twice`),
-      noteOnlyToken: "In a pipe diagram, note can be written only on a token box, a box whose name is a unit on a hold line",
+      routeLineUnknown: (id) =>
+        `route names ${id}, but no box has that id. Write an id declared with box ${id}`,
+      routeLineTwice: (from, to) =>
+        from === to
+          ? `route names ${from} as both the caller and the called box`
+          : `route ${from} -> ${to} is written twice`,
+      noteOnlyToken:
+        "In a pipe diagram, note can be written only on a token box, a box whose name is a unit on a hold line",
     },
   },
 };

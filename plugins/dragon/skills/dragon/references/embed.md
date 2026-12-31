@@ -18,7 +18,10 @@ All five draw the same diagram from the same source. Check the notation with `dr
 Add `data-header` to the `<pre class="dragon">` block. Blocks without it stay plain diagrams. Pin the version to `<major>.<minor>` of the installed package.
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js"></script>
+<script
+  type="module"
+  src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js"
+></script>
 
 <pre class="dragon" data-header>
 sequence Take an order
@@ -47,15 +50,23 @@ step This week
 </pre>
 ```
 
-Run `dragon embed page.html` to make a file that reads nothing from outside. A `data-header` block keeps its bar, and the bar's Export menu saves the same seven formats as the jsDelivr page (PNG, SVG, HTML, GIF, MP4, notation, and JSON) without reading anything from outside. The saved HTML draws in the device's sans-serif fonts, like the embedded page. When every block is still, it draws them as SVGs and adds no script. From the package, `renderDiagram(diagram, { figure: true })` returns the same SVG.
+Run `dragon embed page.html` to make a file that reads nothing from outside and contains its handwritten typeface. A `data-header` block keeps its bar, and the bar's Export menu saves the same seven formats as the jsDelivr page (PNG, SVG, HTML, GIF, MP4, notation, and JSON) without reading anything from outside. When every block is still, it draws them as SVGs and adds no script. From the package, `renderDiagram(diagram, { figure: true })` returns the same SVG.
+
+Run `dragon redraw order.html --out refreshed` to redraw an exported HTML diagram or update the dragon CDN version in a page that loads it. For a file made with `dragon embed`, run `dragon embed` again on the original HTML.
 
 Set `--dragon-figure-background` on the figure or an ancestor, for example `.card { --dragon-figure-background: var(--surface); }`, to paint the figure background, the line outlines, and the label plates with the page's color on light and dark pages. A donut wraps a middle name that does not fit the ring onto two lines, and a step band (`cycle` with `[shape: band]`) writes the step names inside the chevrons.
+
+## A figure with details
+
+An interactive `architecture` or `cycle` embed opens on the still overview. Select a box, line, or group in the diagram to trace its related lines in order and open its details. Use `menu: auto`, `menu: right`, `menu: below`, or `menu: inside` on a line before the steps. Auto puts the details to the right when the figure and menu fit, or below otherwise. An explicit `mountDiagram(host, diagram, { menu: "below" })` takes precedence. Write descriptions using `about <id>: <text>` or `about a->b: <text>` before the first `step`.
+
+Playback buttons are hidden by default. Set `data-controls="single"` or `data-controls="full"` on the embedded block, or pass `controls: "single"` or `controls: "full"` to the player. The arrow keys step through the figure when these buttons are enabled. In an enabled player, selecting an item pauses playback and closing the details returns to the same step and time.
 
 ## A figure paused on one step
 
 When the page should open a diagram on one step, add `data-step` with the step number, counting from 1 as the step bar does.
-The block does not play when it is placed and waits on the still of that step, and the reader can still play it or move between steps with the bar.
-Sequence, architecture, state, and flow diagrams keep the labels of earlier lines in faint gray, so the flow up to that step reads in one picture.
+The block does not play when it is placed and waits on the still of that step, and readers can play or step through it when playback controls are enabled.
+Sequence, architecture, state, and flowcharts keep the labels of earlier lines in faint gray, so the flow up to that step reads in one picture.
 A number larger than the step count pauses on the last step, and a value that is not a whole number from 1 turns the block into an error message.
 
 ```html
@@ -75,12 +86,15 @@ step Close
 ## Write the diagram and the page in HTML
 
 When a report is one HTML file, write its diagrams in HTML too. Each notation line becomes one element: the diagram is `<dg-<kind>>` (`<dg-sequence>`, `<dg-flow>`), a declaration line is the element named after its block (`<dg-box>`, `<dg-choice>`), a step is `<dg-step>`, its `say` line is `<dg-body>`, and a line inside a step is `<dg-edge>`.
-The element and attribute names are the field names of the source JSON, so `dragon convert diagram.dragon` shows the HTML form of any notation, and a new notation word gets its element with the next release.
+The element and attribute names follow the versioned source model. Short JSON uses the names from the notation, such as `lines` for the edges of a step. Run `dragon convert diagram.dragon` to see the HTML form.
 Words and numbers are attributes, a box name or a line label is the element text, and a field that holds one small object is a hyphenated attribute (`carry-kind="coin"`).
 Close every element with its end tag. HTML does not close `<dg-box/>`.
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js"></script>
+<script
+  type="module"
+  src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js"
+></script>
 
 <dg-sequence title="Take an order">
   <dg-box id="shop">Shop</dg-box>
@@ -96,12 +110,13 @@ Close every element with its end tag. HTML does not close `<dg-box/>`.
 The same script line draws a `<dg-...>` diagram where it stands, with the same bar and steps as a `<pre class="dragon">` block, which still works.
 
 For a page that requests nothing from outside, copy `dist/standalone/` from the npm package or `dragon-standalone-<version>.zip` from the GitHub Release beside the page.
+The script loads the adjacent stylesheet and bundled fonts automatically, including on `file:` pages.
 
 ```html
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8">
+    <meta charset="UTF-8" />
     <title>Take an order</title>
   </head>
   <body>
@@ -153,14 +168,16 @@ A box inside a group returns the box, not the group, and lines and labels carry 
 
 ```html
 <script>
-document.addEventListener("click", (event) => {
-  const node = event.target.closest('[data-node]');
-  if (node) showNote(node.getAttribute("data-node"));
-});
+  document.addEventListener("click", (event) => {
+    const node = event.target.closest("[data-node]");
+    if (node) showNote(node.getAttribute("data-node"));
+  });
 </script>
 ```
 
 ## The SDK function
+
+`mountDiagram` and `mountDragon` fill in technology logos as they load. Await `loadInfoLogos(diagram)` before a synchronous `renderDiagram` call to include the logos.
 
 ```ts
 import { mountDragon } from "@cardenelabs/dragon/embed";
@@ -171,7 +188,12 @@ if (host === null) throw new Error("#figure not found");
 const embed = mountDragon(host, source, {
   lang: "en",
   look: { colors: { accent: "#2563eb" }, radius: "6px", frame: { border: "1px solid #e5e7eb" } },
-  buttons: ["code", "copy", "export", { id: "log", label: "Log", onClick: (placed) => console.log(placed.source) }],
+  buttons: [
+    "code",
+    "copy",
+    "export",
+    { id: "log", label: "Log", onClick: (placed) => console.log(placed.source) },
+  ],
 });
 host.addEventListener("dragon-export", (event) => console.log(event.detail.format));
 ```
@@ -206,11 +228,8 @@ The element sends four events with `bubbles` and `composed`:
 </script>
 
 <dragon-diagram>
-  sequence Take an order
-  box shop as Shop
-  box api as Order API
-  step Place the order
-    shop -> api: Send the order
+  sequence Take an order box shop as Shop box api as Order API step Place the order shop -> api:
+  Send the order
 </dragon-diagram>
 ```
 
@@ -219,7 +238,12 @@ The element sends four events with `bubbles` and `composed`:
 `embedUrl(source, { lang })` from `@cardenelabs/dragon` returns the gallery's embed page URL with the notation after `#`, which is not sent to any server. The page posts the four events as `{ source: "dragon", type, detail }`. Allow `clipboard-write` for the Copy button.
 
 ```html
-<iframe id="figure" title="Take an order" allow="clipboard-write" style="width: 100%; height: 560px; border: 0"></iframe>
+<iframe
+  id="figure"
+  title="Take an order"
+  allow="clipboard-write"
+  style="width: 100%; height: 560px; border: 0"
+></iframe>
 
 <script type="module">
   import { embedUrl } from "@cardenelabs/dragon";

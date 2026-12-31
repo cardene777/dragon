@@ -1,0 +1,9 @@
+scale 白い運動靴の残り [unit: 足]
+range 0 100
+band 足りない: 0 20 [color: rose]
+band ちょうどよい: 20 70 [color: green]
+
+step 見る
+  say 結果を確かめる。
+  set now: 12
+  source 使い方 [url: https://github.com/cardene777/dragon]

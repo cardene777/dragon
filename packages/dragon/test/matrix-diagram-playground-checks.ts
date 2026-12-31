@@ -25,13 +25,17 @@ interface SourceEvent {
 interface Source {
   kind: string;
   title: string;
-  matrix?: { axes: { name: string; from?: string; to?: string }[]; items: { id: string; name: string }[] };
+  matrix?: {
+    axes: { name: string; from?: string; to?: string }[];
+    items: { id: string; name: string }[];
+  };
   blocks: { box?: { id: string; name: string }[] };
   steps: { title: string; events: SourceEvent[] }[];
 }
 
 /** repo の file の中身。無ければ空 */
-const repoText = (path: string): string => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "");
+const repoText = (path: string): string =>
+  existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "";
 
 describe("2つの軸で置く図の書き方の文書 (#3622)", () => {
   it("matrix-docs-describe-the-notation", () => {
@@ -58,7 +62,9 @@ describe("2つの軸で置く図の書き方の文書 (#3622)", () => {
       expect(matrixFences(text), `${path} に 2つの軸で置く図として読める dragon の囲みが無い`).toBeGreaterThan(0);
     }
     // README の描ける図の欄に 2つの軸で置く図が載る
-    expect(/^\| Diagram kinds \|.*\btwo-axis matrix\b/imu.test(repoText("README.md")), "README.md の描ける図の欄に two-axis matrix が無い").toBe(true);
+    expect(repoText("README.md"), "README.md にQuadrant matrixの行が無い").toContain(
+      "| [Quadrant matrix](",
+    );
     // 使い方の頁は節の本文 (content.ts)、節の記法の例 (docs/examples)、ブロックの段落 (gallery/docs.ts) から組む
     const content = repoText("apps/playground-spa/src/docs/content.ts");
     expect(/SECTIONS = \[[^\]]*"matrix"/u.test(content), "使い方の頁の節に 2つの軸で置く図 (matrix) が無い").toBe(true);

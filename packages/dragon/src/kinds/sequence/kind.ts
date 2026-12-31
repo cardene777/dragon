@@ -7,6 +7,20 @@ import type { EagerKind } from "../kind";
 
 export const kind: EagerKind = {
   name: "sequence",
+  detail: {
+    resultsOnArrival: true,
+    headings: "sequence",
+    targets: ["box", "edge", "group"],
+    serial: true,
+  },
+  boxColors: "status",
   accepts: ["place", "connect", "ride-on-line", "attach-to-box", "attach-to-figure"],
   short: true,
+  notation: {
+    edgeFlags: ["reply", "send"],
+    placementOrder: {
+      ja: "箱は宣言した順に左から並ぶ",
+      en: "boxes run left to right in declaration order",
+    },
+  },
 };

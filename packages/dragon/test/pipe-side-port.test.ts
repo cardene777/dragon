@@ -1,5 +1,5 @@
 /**
- * 網型の配管の図で、槽と槽を繋ぐ値の管が槽の側面の平らな所に付くことを確かめる (#3775)。
+ * 網型のお金の流れ図で、槽と槽を繋ぐ値の管が槽の側面の平らな所に付くことを確かめる (#3775)。
  *
  * 記法はTracelythのカタログで槽どうしを繋ぐ管が出る14枚の図 (0.79.0の`traceToPipe`の出力) を写した。
  * 13枚は隣り合わない槽を繋ぎ、`erc20-transfer`は隣り合う槽を繋ぐ。
@@ -48,8 +48,14 @@ interface Layout {
   valuePipes: ValuePipe[];
 }
 interface Api {
-  parseNotation(text: string, options: { lang: string }): { ok: true; diagram: unknown } | { ok: false; errors: { line: number; message: string }[] };
-  renderDiagram(diagram: unknown, options: { lang: string }): { layout: Layout };
+  parseNotation(
+    text: string,
+    options: { lang: string },
+  ): { ok: true; diagram: unknown } | { ok: false; errors: { line: number; message: string }[] };
+  renderDiagram(
+    diagram: unknown,
+    options: { lang: string; design: "classic"; line: "ruler" },
+  ): { layout: Layout };
 }
 const api = dragon as unknown as Api;
 
@@ -76,8 +82,9 @@ function layoutOf(name: string): Layout {
 }
 function layoutOfText(text: string): Layout {
   const parsed = api.parseNotation(text, { lang: "ja" });
-  if (!parsed.ok) throw new Error(parsed.errors.map((e) => `${e.line}行目 ${e.message}`).join("\n"));
-  return api.renderDiagram(parsed.diagram, { lang: "ja" }).layout;
+  if (!parsed.ok)
+    throw new Error(parsed.errors.map((e) => `${e.line}行目 ${e.message}`).join("\n"));
+  return api.renderDiagram(parsed.diagram, { lang: "ja", design: "classic", line: "ruler" }).layout;
 }
 /** 2人の槽と槽を繋ぐ値の管と、両端の槽。箱から自分の槽へ書き込む管 (`from`と`to`が同じ) は数えない */
 function tankPipes(l: Layout): Array<{ pipe: ValuePipe; a: Tank; b: Tank }> {
@@ -139,7 +146,9 @@ function endsOf(l: Layout): Array<{ p: Point; t: Tank; pipe: ValuePipe }> {
 /** 槽の下の残高と増減と語の字の矩形。全ての段の分 */
 function textRects(l: Layout): Array<Rect & { name: string }> {
   return l.levels.flatMap((v) =>
-    [v.text, v.delta, v.tag, v.before?.text].flatMap((r) => (r ? [{ name: `${v.party} ${v.token} の字`, x: r.x, y: r.y, w: r.w, h: r.h }] : [])),
+    [v.text, v.delta, v.tag, v.before?.text].flatMap((r) =>
+      r ? [{ name: `${v.party} ${v.token} の字`, x: r.x, y: r.y, w: r.w, h: r.h }] : [],
+    ),
   );
 }
 /** 管を太さの分だけ広げた線分ごとに、槽か槽の下の字に重なる所を返す */

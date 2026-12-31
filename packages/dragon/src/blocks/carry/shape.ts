@@ -8,15 +8,32 @@ import type { BlockShape } from "../block";
 
 export const shape: BlockShape = {
   definitions: {
+    carryPreference: {
+      allOf: [
+        { $ref: "#/definitions/carry" },
+        { properties: { kind: { enum: ["coin", "none", "from", "icon"] } } },
+      ],
+    },
     carry: {
       description: "線の上を走る物。封筒 (メッセージや要求)、札 (名前のある値)、硬貨 (価値)、無し",
       type: "object",
       additionalProperties: false,
       required: ["kind"],
-      properties: { kind: { enum: ["envelope", "tag", "coin", "none"] }, text: { $ref: "#/definitions/text" } },
+      properties: {
+        kind: { enum: ["envelope", "tag", "coin", "none", "from", "icon"] },
+        text: { $ref: "#/definitions/text" },
+        name: { $ref: "#/definitions/text" },
+      },
       if: { required: ["kind"], properties: { kind: { const: "tag" } } },
       then: { required: ["text"] },
       else: { not: { required: ["text"] } },
+      allOf: [
+        {
+          if: { required: ["kind"], properties: { kind: { const: "icon" } } },
+          then: { required: ["name"] },
+          else: { not: { required: ["name"] } },
+        },
+      ],
     },
   },
 };

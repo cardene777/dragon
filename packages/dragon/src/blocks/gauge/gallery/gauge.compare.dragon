@@ -1,0 +1,11 @@
+compare 注文の画面を直す前と後
+column before as 直す前
+column after as 直した後 [color: blue]
+box orders as 注文
+box stock as 在庫
+gauge amount as 量の目盛り [limit: 10, unit: 足, over: 上限]
+
+step 見る
+  say 結果を確かめる。
+  row 書く欄の数: 12個, 4個
+  set amount: 4

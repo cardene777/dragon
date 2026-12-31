@@ -9,25 +9,15 @@
  * 足したブロック (`[block: +名前]`) を使う箱を持つ図は、描く流れがブロックの絵柄を箱に入れてから並べるので鍵が合わず、先に組まない。
  *
  * 入口が最初に読む量に入れないため、配管の図を描いた時だけ後から読む塊に置く。
- * 原本を読む部品と種類の部品の組は呼ぶ側 (`Composers`) から受け取り、この塊は型のほかに何も読まない。
+ * 描く処理と同じ設定で並べる関数は呼ぶ側から受け取り、この塊は型のほかに何も読まない。
  * 読むと、esbuild が入口と分け合う部品を塊に分け直し、最初に読む量が増える (分け直した塊の継ぎ目の分、#3753 で 1 回目に組んだ時に約 500 byte)
  */
-import type { KindParts } from "./kinds/parts";
-import type { RenderOptions } from "./render/draw";
-import type { Diagram, DiagramModel } from "./schema";
-import type { UserBlocks } from "./user-blocks";
+import type { RenderOptions, layoutFold } from "./render/draw";
+import type { Diagram } from "./schema";
 import type { NotationLang } from "./words";
 
 /** 空いた時間に `run` を回す */
 export type Idle = (run: () => void) => void;
-
-/** 描く流れが使う部品。呼ぶ側が読んだ物を渡す */
-export interface Composers {
-  readDiagram: (input: unknown, options: { lang: NotationLang }) => { ok: true; diagram: Diagram } | { ok: false };
-  toModel: (diagram: Diagram) => DiagramModel;
-  partsOf: (kind: string, lang: NotationLang) => KindParts | undefined;
-  withUserBlocks: <T>(sets: readonly (UserBlocks | undefined)[], run: () => T) => T;
-}
 
 /** 頁の空いた時間。`requestIdleCallback` を持たない環境 (Safari の古い版) では次の番に回す */
 const pageIdle: Idle = (run) => {
@@ -40,23 +30,19 @@ const pageIdle: Idle = (run) => {
  * 原本 `source` を `options` で描いた配管の図の、畳んだ箱を 1 つだけ開いた形を、空いた時間に 1 つずつ組む。
  * `options` には頁が図を描いた時と同じ設定を渡す。言葉と語が違うと覚えの鍵が合わない。配管の図でない原本は何もしない
  */
-export function composeAhead(source: unknown, options: RenderOptions & { lang: NotationLang }, use: Composers, idle: Idle = pageIdle): void {
-  const { lang } = options;
-  const read = use.readDiagram(source, { lang });
-  if (!read.ok || read.diagram.kind !== "pipe" || read.diagram.blocks.box?.some((box) => box.block !== undefined)) return;
-  const diagram = read.diagram;
-  const model = use.toModel(diagram);
-  const parts = use.partsOf(model.kind, lang);
-  if (!parts?.fold) return;
-  const { fold } = parts;
+export function composeAhead(
+  source: Diagram,
+  options: RenderOptions & { lang: NotationLang },
+  compose: typeof layoutFold,
+  idle: Idle = pageIdle,
+): void {
+  if (source.kind !== "pipe" || source.blocks.box?.some((box) => box.block !== undefined)) return;
   const opened = options.open ?? [];
-  /** 開いた箱の組 `open` の形を、描く流れと同じく足したブロックの定義を有効にして並べる */
-  const compose = (open: readonly number[]): { folds?: { call: number }[] } => {
-    const drawn = { ...options, open };
-    return use.withUserBlocks([options.blocks, diagram.define], () => parts.layout(fold(model, drawn, lang), lang, drawn)) as { folds?: { call: number }[] };
-  };
   idle(() => {
     // 最初の図の並べ方は頁が組んだばかりなので覚えに当たり、畳んだ箱の一覧だけを引く
-    for (const { call } of compose(opened).folds ?? []) if (!opened.includes(call)) idle(() => void compose([...opened, call]));
+    for (const { call } of compose(source, options, true)?.folds ?? []) {
+      if (!opened.includes(call))
+        idle(() => void compose(source, { ...options, open: [...opened, call] }, false));
+    }
   });
 }

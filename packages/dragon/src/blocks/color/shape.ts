@@ -5,6 +5,6 @@
  * 描く時には要らないので定義 (`block.ts`) に置かず、描く時に読む塊に入れない。
  */
 import type { BlockShape } from "../block";
-import { COLORS } from "./block";
+import { COLORS } from "./roles";
 
 export const shape: BlockShape = { definitions: { color: { enum: COLORS } } };

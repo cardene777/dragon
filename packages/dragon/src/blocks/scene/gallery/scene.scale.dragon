@@ -1,0 +1,12 @@
+scale 白い運動靴の残り [unit: 足] [scenes: pick]
+range 0 100
+band 足りない: 0 20 [color: rose]
+band ちょうどよい: 20 70 [color: green]
+
+step 見る
+  say 結果を確かめる。
+  set now: 12
+scene 保留
+  step 止める
+    stop 続ける前に確かめる。
+end

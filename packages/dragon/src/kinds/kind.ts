@@ -12,6 +12,10 @@
  * 最初に読む図の種類 (時系列図と構成図) の定義も並べ方を持たず、描く所は登録簿から並べ方を引く (#3763)。
  */
 import type { AttachHow, KindName } from "../blocks/block";
+import type { DiagramModel } from "../schema";
+
+type BoxColors = "status" | "category";
+type BoxFocus = "none" | "authored";
 
 interface KindBase {
   /** 置き場の dir の名前。最初の行の頭の語と同じ */
@@ -20,11 +24,43 @@ interface KindBase {
   accepts: readonly AttachHow[];
   /** Semantic input blocks read by the kind's own notation reader. */
   fields?: readonly string[];
+  /** 属性を持つ `<種類> <id> as <題>` の見出し。 */
+  namedHeading?: readonly string[];
+  /** 箱の色が状態を表すか、区別に使うか。 */
+  boxColors?: BoxColors | ((diagram: DiagramModel) => BoxColors);
+  /** 部品の色を省いた場合でも、互いの区別に色を使う見せ方。 */
+  distinguishColors?: readonly string[];
+  /** 個々の箱を主役として選べない構成。 */
+  boxFocus?: BoxFocus | ((diagram: DiagramModel) => BoxFocus | undefined);
+  drawingTypography?: true;
+  artworkLogoNames?: (info: import("../blocks/pop/block").Info) => readonly string[];
+  readerOnRender?: (diagram: import("../schema").Diagram) => boolean;
+  originalPage?:
+    true | ((diagram: import("../schema").Diagram | import("../schema").DiagramModel) => boolean);
+  operationPresentation?: true;
+  legacyStillExport?: true;
+  imageNumbering?: "edge-step" | "ordered-box";
+  trimHiddenReceiptRoom?: true;
+  detail?: import("../blocks/pop/block").DetailKind;
   /**
    * 宣言と段を省いた短い記法を読むか (#3438)。箱を線で結ぶ図の種類 (時系列図、構成図、状態遷移図) が名乗る。
    * 名乗った図は、1 行目の題と、段と、段の本文 (`say`) と、箱の宣言を省ける。省き方の決まりは `short-form.ts` が持つ
    */
   short?: true;
+  implicitStep?: true;
+  notation?: {
+    placement?: import("../layout/placement").PlacementRules;
+    placementOrder?: { ja: string; en: string };
+    groups?: number;
+    acrossGroups?: boolean;
+    selfEdges?: boolean;
+    minColumns?: number;
+    maxColumns?: number;
+    nestedBoxes?: boolean;
+    calendar?: boolean;
+    shapes?: readonly string[];
+    edgeFlags?: readonly string[];
+  };
 }
 
 /**
@@ -43,3 +79,11 @@ export interface LaterKindFolder extends KindBase {
 }
 
 export type Kind = EagerKind | LaterKindFolder;
+
+export function retainsPageTypography(
+  kind: Kind | undefined,
+  diagram: import("../schema").Diagram | import("../schema").DiagramModel,
+): boolean {
+  const original = kind?.originalPage;
+  return typeof original === "function" ? original(diagram) : original === true;
+}

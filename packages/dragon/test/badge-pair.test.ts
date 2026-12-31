@@ -76,7 +76,7 @@ describe("短い線の段の番号を線の始まりに置く (#3189)", () => {
   it("badge-short-line-at-start", () => {
     // 囲みの外へ下りる線の名前を囲みの枠線から離して置くと帯の間が広がり、線が短い線でなくなる (#3554)。
     // 名前を外した形で、帯の間を狭いままにして線を短くする
-    const { layout } = renderDiagram(fixture("pair-band.dragon", true));
+    const { layout } = renderDiagram(fixture("pair-band.dragon", true), { design: "classic" });
     const frames = frameLines([...layout.regions, ...(layout.strip ? [layout.strip] : [])]);
     for (const step of [0, 1]) {
       const { point, edge } = badgeOf(layout, step);
@@ -97,7 +97,7 @@ describe("短い線の段の番号を線の始まりに置く (#3189)", () => {
   it("badge-crowd-aside-clear-of-lines", () => {
     // 線の名前の置き場を空けると帯の間が広がって線が長くなり、番号が混まない (#3552)。
     // 名前を外した形で、帯の間を狭いままにして番号を混ませる
-    const { layout } = renderDiagram(fixture("crowd-side.dragon", true));
+    const { layout } = renderDiagram(fixture("crowd-side.dragon", true), { design: "classic" });
     const aside = layout.badges.flatMap((b) => {
       const { point, edge } = badgeOf(layout, b.step);
       return distanceTo(point, edge.points) > 0.5 ? [{ step: b.step, point, edge }] : [];
@@ -112,7 +112,7 @@ describe("短い線の段の番号を線の始まりに置く (#3189)", () => {
   });
 
   it("badge-long-line-unchanged", () => {
-    const { layout } = renderDiagram(fixture("pair-row.dragon"));
+    const { layout } = renderDiagram(fixture("pair-row.dragon"), { design: "classic" });
     const { point, edge } = badgeOf(layout, 0);
     expect(lengthOf(edge.points), "段 1 の線が長い線ではない").toBeGreaterThanOrEqual(LOOK.badge.short);
     const want = along(edge.points, LOOK.badge.along);

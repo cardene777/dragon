@@ -10,7 +10,7 @@
  * 描き方が字を折る所を広げたかは、描き方が字を折る処理 (`wrap`) に渡した幅で確かめる。処理を包んで、渡した幅と折った行を記録する。
  * 図を描く仕事は file を読み込む段 (`at-load.ts`) で済ませ、件は記録を読んで確かめる。
  * 全ての見本を描いて確かめる件と、`dragon check --layout` の件は、全ての種類を読む崩れの検査 (`layout-check.test.ts`) が持つ。
- * この file は列の図と判定の表の種類だけを読み、関係する検査を選ぶ命令がほかの種類の変更で選ばないようにする
+ * この file は担当表と判定表の種類だけを読み、関係する検査を選ぶ命令がほかの種類の変更で選ばないようにする
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -21,6 +21,7 @@ import "../src/kind-use/lineup";
 import type { LineupLayout, LineupText } from "../src/kinds/lineup/layout";
 import { hasWide, textWidth } from "../src/layout/measure";
 import { wrap } from "../src/layout/wrap";
+import { withDesign } from "../src/look/design";
 import { TYPE, type TextStyle } from "../src/look/values";
 import { atLoad } from "./at-load";
 
@@ -39,8 +40,8 @@ vi.mock("../src/layout/wrap", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/layout/wrap")>();
   return {
     ...real,
-    wrap: (text: string, style: TextStyle, width: number): string[] => {
-      const lines = real.wrap(text, style, width);
+    wrap: (text: string, style: TextStyle, width: number, minimum?: number): string[] => {
+      const lines = real.wrap(text, style, width, minimum);
       recorded.push({ text, size: style.size, width, lines });
       return lines;
     },
@@ -57,6 +58,20 @@ const SAY_LEAST = LEAST * SAY.size;
 
 /** 全角に直した字数。和文の字は 1 字、ほかの字 (欧文と空白) は半字に数える */
 const chars = (line: string): number => [...line].reduce((n, ch) => n + (hasWide(ch) ? 1 : 0.5), 0);
+
+it("wraps handwritten Japanese at word boundaries", () => {
+  withDesign("handwritten", () => {
+    const width = (line: string) => textWidth(line, SAY) + 0.1;
+    expect(wrap("東京から金沢までの往復交通費", SAY, width("東京から金沢までの"), 1)).toEqual([
+      "東京から金沢までの",
+      "往復交通費",
+    ]);
+    expect(wrap("発行した年", SAY, width("発行した"), 1)).toEqual(["発行した", "年"]);
+    expect(wrap("候補地", SAY, width("候補"), 1)).toEqual(["候補", "地"]);
+    expect(wrap("値段は1,200円", SAY, width("1,200円"), 1)).toEqual(["値段は", "1,200円"]);
+    expect(wrap("発送・返品", SAY, width("発送・"), 1)).toEqual(["発送・", "返品"]);
+  });
+});
 
 /** `work` の間に字を折る処理へ渡された記録 */
 function callsDuring<T>(work: () => T): { value: T; calls: WrapCall[] } {
@@ -80,7 +95,7 @@ function drawn(
 ): { layout: LineupLayout; svg: string; calls: WrapCall[] } {
   const diagram = diagramOf(text, lang);
   const { value, calls } = callsDuring(() =>
-    renderDiagram(diagram, { lang, ...(width === undefined ? {} : { width }) }),
+    renderDiagram(diagram, { lang, design: "classic", ...(width === undefined ? {} : { width }) }),
   );
   return { layout: value.layout as LineupLayout, svg: value.svg, calls };
 }
@@ -99,7 +114,7 @@ describe("字を折る処理は 16 字より狭い幅で折らない (#4009)", (
     for (const text of texts) {
       const at16 = wrap(text, SAY, SAY_LEAST);
       expect(at16.length, `${text} が 16 字の幅で 2 行以上に折れない`).toBeGreaterThan(1);
-      // 16 字より狭い幅 (列が 1 つの列の図の段の本文の 13.3 字、ほぼ 0、境の直前) を渡しても、16 字の幅で折った行と同じになる
+      // 16 字より狭い幅 (列が 1 つの担当表の段の本文の 13.3 字、ほぼ 0、境の直前) を渡しても、16 字の幅で折った行と同じになる
       for (const width of [166, 1, 0, SAY_LEAST - 0.1])
         expect(wrap(text, SAY, width), `${text} を幅 ${width} で折った行`).toEqual(at16);
     }

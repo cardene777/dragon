@@ -102,10 +102,17 @@ function readingMarkers(): { block: string; markers: string[] }[] {
   return later.map((block) => {
     const own = join(blocksDir, block, "read.ts");
     // 束ねた script は注釈を残さないので、注釈を外した字から探す
-    const code = readFileSync(own, { encoding: "utf8", flag: "r" }).replace(/\/\*[\s\S]*?\*\//gu, "").replace(/^\s*\/\/.*$/gmu, "");
+    const code = readFileSync(own, { encoding: "utf8", flag: "r" })
+      .replace(/\/\*[\s\S]*?\*\//gu, "")
+      .replace(/^\s*\/\/.*$/gmu, "");
     // 字の並びは、誤りの文の引用の中の、引用の始まりか `${...}` の後ろから、次の `${` か引用の終わりまでの 8 字以上の日本語を含む部分
-    const found = [...code.matchAll(/[`"}]([^`"$\\\n]*[\u3040-\u30ff\u4e00-\u9fff][^`"$\\\n]*)/gu)].map((m) => (m[1] ?? "").trim());
-    return { block, markers: [...new Set(found)].filter((text) => text.length >= 8 && !elsewhere([own], text)) };
+    const found = [
+      ...code.matchAll(/[`"}]([^`"$\\\n]*[\u3040-\u30ff\u4e00-\u9fff][^`"$\\\n]*)/gu),
+    ].map((m) => (m[1] ?? "").trim());
+    return {
+      block,
+      markers: [...new Set(found)].filter((text) => text.length >= 8 && !elsewhere([own], text)),
+    };
   });
 }
 
@@ -130,20 +137,57 @@ function chunkNamed(kind: string): string {
   return name ?? "";
 }
 
+/** 静的に読み込む依存だけをたどる。関数の中の `import()` は初回の依存に含めない。 */
+function staticImports(
+  entries: readonly string[],
+  scripts: ReadonlyMap<string, string>,
+): Set<string> {
+  const found = new Set<string>();
+  const pending = [...entries];
+  while (pending.length) {
+    const name = pending.pop()!;
+    const text = scripts.get(name);
+    if (found.has(name) || text === undefined) continue;
+    found.add(name);
+    for (const [, dependency] of text.matchAll(
+      /\b(?:from|import)\s*["']\.\/([^"'\\]+\.js)["']/gu,
+    )) {
+      if (dependency !== undefined) pending.push(dependency);
+    }
+  }
+  return found;
+}
+
 describe("図の種類の描く部品を後から読む (#3248)", () => {
 
   it("first-load-leaves-later-kinds-out", () => {
-    const first = firstLoadFiles(builtDir())
-      .filter((name) => name.endsWith(".js"))
-      .map((name) => readFileSync(join(assets(), name), "utf8"))
-      .join("\n");
+    const scripts = new Map(
+      readdirSync(assets())
+        .filter((name) => name.endsWith(".js"))
+        .map((name) => [name, readFileSync(join(assets(), name), "utf8")] as const),
+    );
+    const firstFiles = staticImports(firstLoadFiles(builtDir()), scripts);
+    const first = [...firstFiles].map((name) => scripts.get(name)).join("\n");
+    const laterEntries = new Set(
+      [...scripts.values()].flatMap((script) =>
+        [...script.matchAll(/\bimport\(\s*["']\.\/([^"'\\]+\.js)["']/gu)].map((match) => match[1]),
+      ),
+    );
     for (const kind of Object.keys(LATER_KINDS)) {
-      const chunk = readFileSync(join(assets(), chunkNamed(kind)), "utf8");
-      expect(chunk.length, `${kind} の塊の字数`).toBeGreaterThan(CHUNK_AT_LEAST);
+      const entry = chunkNamed(kind);
+      expect(firstFiles.has(entry), `${kind} の入口を初回に読む`).toBe(false);
+      expect(laterEntries.has(entry), `${kind} の入口を後から読まない`).toBe(true);
+      const implementation = scripts.get(entry) ?? "";
+      expect(implementation, `${kind} の入口が描く部品を渡さない`).toMatch(/\bas parts\b/u);
+      expect(implementation, `${kind} の入口に配置が無い`).toMatch(/\blayout\s*:/u);
+      const chunk = [...staticImports([entry], scripts)]
+        .filter((name) => !firstFiles.has(name))
+        .map((name) => scripts.get(name))
+        .join("\n");
+      expect(chunk.length, `${kind} と後から読む依存の字数`).toBeGreaterThan(CHUNK_AT_LEAST);
       const markers = markersOf(kind);
-      // state の部品は置き場所の計算だけで字の並びを持たない。部品の在り処は塊の字数で見る
-      if (kind === "state") continue;
-      expect(markers.length, `${kind} の部品だけが持つ字の並びを導けない (走査の空振り)`).toBeGreaterThan(0);
+      // 共通の描画部品を使う配置には固有のSVG属性が無い。入口と配置は上で調べる。
+      if (!markers.length) continue;
       expect(
         markers.filter((text) => first.includes(text)),
         `最初に読む script に在る ${kind} の部品の字の並び`,

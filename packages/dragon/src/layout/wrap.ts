@@ -3,7 +3,9 @@
  * 字の幅を測る所 (`measure.ts`) は全ての図が最初に読むので、折る処理を置くと最初に読む量の上限 (90KB) を超える
  */
 import { type TextStyle, WRAP } from "../look/values";
+import { currentDesign } from "../look/design";
 import { hasWide, textWidth } from "./measure";
+import { wordBoundary } from "./word-break";
 
 /** 字の後ろで折ってよい字か。読点と句点と閉じ括弧の前では折らない */
 const CLOSING = new Set([..."、。，．）」』！？,.)"]);
@@ -99,13 +101,68 @@ function wrapLine(text: string, style: TextStyle, room: number): string[] {
   return rowsOf(tokens, settle(tokens, style, room, fill(tokens, style, room)));
 }
 
+function wrapWords(text: string, style: TextStyle, room: number): string[] {
+  if (textWidth(text, style) <= room) return [text];
+  const chars = [...text];
+  const boundaries = [0];
+  for (let at = 1; at < chars.length; at++) {
+    if (wordBoundary(chars[at - 1]!, chars[at]!)) boundaries.push(at);
+  }
+  boundaries.push(chars.length);
+  const tokens = boundaries.slice(1).flatMap((end, i) => {
+    const token = chars.slice(boundaries[i], end).join("");
+    const han =
+      token.match(/[\p{Script=Han}々〆]+/gu)?.filter((run) => textWidth(run, style) > room) ?? [];
+    if (!han.length) return [token];
+    const fragments: string[] = [];
+    let rest = token;
+    for (const run of han) {
+      const index = rest.indexOf(run);
+      const [first, ...tail] = [...run];
+      fragments.push(rest.slice(0, index) + first, ...tail.slice(0, -1));
+      rest = (tail.at(-1) ?? "") + rest.slice(index + run.length);
+    }
+    return [...fragments, rest];
+  });
+  // Minimize the number of lines first, then balance their measured widths.
+  const best = new Map<number, { count: number; squares: number; next: number }>();
+  best.set(tokens.length, { count: 0, squares: 0, next: tokens.length });
+  for (let start = tokens.length - 1; start >= 0; start--) {
+    let line = "";
+    for (let end = start + 1; end <= tokens.length; end++) {
+      line += tokens[end - 1];
+      const used = textWidth(line.trim(), style);
+      if (used > room && end > start + 1) break;
+      const tail = best.get(end)!;
+      const cost = { count: tail.count + 1, squares: tail.squares + used ** 2, next: end };
+      const prior = best.get(start);
+      if (
+        !prior ||
+        cost.count < prior.count ||
+        (cost.count === prior.count && cost.squares <= prior.squares)
+      ) {
+        best.set(start, cost);
+      }
+    }
+  }
+  const starts: number[] = [];
+  for (let start = 0; start < tokens.length; start = best.get(start)!.next) starts.push(start);
+  return rowsOf(tokens, starts);
+}
+
 /**
  * 字を幅 `width` に収まる行に折る。和文は字の間で、欧文は空白の後で折る。
  * 幅は 1 行に `WRAP.least` 字入る幅 (字の大きさの `WRAP.least` 倍) を下限にし、それより狭い幅を渡されても下限の幅で折る (#4009)。
  * 描き方は折る所をこの幅まで広げて置く。最後の行が短い時は句読点の後で折り直すか行の長さを均す (`settle`)。
  * 書き手が改行で分けた字は改行の所で行を替え、分けた行ごとに折る。書き手が作った 1 行だけの短い行は折り直さない (#4016)
  */
-export function wrap(text: string, style: TextStyle, width: number): string[] {
-  const room = Math.max(width, WRAP.least * style.size);
-  return text.split("\n").flatMap((line) => wrapLine(line, style, room));
+export function wrap(
+  text: string,
+  style: TextStyle,
+  width: number,
+  minimum: number = WRAP.least,
+): string[] {
+  const room = Math.max(width, minimum * style.size);
+  const fold = currentDesign().composition ? wrapWords : wrapLine;
+  return text.split("\n").flatMap((line) => fold(line, style, room));
 }

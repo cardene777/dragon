@@ -59,6 +59,15 @@ export default defineConfig(({ command, mode }) => ({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      "@cardenelabs/dragon/light": path.resolve(
+        __dirname,
+        "../../packages/dragon/dist/light/browser.js",
+      ),
+      // Vite needs the original CSS imports so it can emit the hand font's unicode slices.
+      "@cardenelabs/dragon/fonts": path.resolve(
+        __dirname,
+        "../../packages/dragon/src/load-fonts.ts",
+      ),
     },
   },
   server: {

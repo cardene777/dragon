@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 回り続ける図の、時計の文字盤の見た目 (#3638)。
+ * 循環図の、時計の文字盤の見た目 (#3638)。
  *
  * 図の種類の行に `cycle <題> [shape: clock]` を書くと、手順を 12 時から右回りに、書いた順で手順の長さの弧に置く。`[shape: clock, turn: left]` は左回りに置く。
  * 手順の長さは箱の行に `box <名札> as <名前> [time: <長さ>]` で単位付き (`ms`、`s`、`min`、`h`、`d`) で書き、1 周は長さの合計にする。
@@ -417,7 +417,7 @@ describe("時計の文字盤の見た目の記法 (#3638)", () => {
     }
     // 小数の長さは読める
     expect(firstError(CLOCK.replace("[time: 25min]", "[time: 2.5min]"), "ja"), "小数の長さの箱が読めない").toBeUndefined();
-    // time と turn は回り続ける図の外では書けない
+    // time と turn は循環図の外では書けない
     const sequence = ["sequence 送る", "", "box a as 送る側 [time: 5s]", "box b as 受ける側", "", "step 送る", "  say 送る。", "  a -> b: 送る", ""].join("\n");
     expectRefused(sequence, "時系列図の箱の time", 3, ["time"]);
     expectRefused(sequence.replace(" [time: 5s]", "").replace("sequence 送る", "sequence 送る [turn: left]"), "時系列図の turn", 1, ["turn"]);

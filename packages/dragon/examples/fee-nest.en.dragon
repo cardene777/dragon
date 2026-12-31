@@ -1,0 +1,10 @@
+// Shipping zones nested from the widest to the smallest.
+nest Where the shipping fee changes
+box world as Overseas [amount: $28, icon: globe]
+box jp as Japan [in: world, amount: $8, icon: map]
+box kanto as Kanto [in: jp, amount: $5, icon: map]
+box tokyo as Central Tokyo [in: kanto, amount: $0, color: blue, icon: building-2]
+about world: Sent by air. Takes 7 to 10 days.
+about jp: Okinawa and remote islands cost $6 more.
+about kanto: Tokyo and the six prefectures around it.
+about tokyo: The warehouse is here, so the shop pays the fee.

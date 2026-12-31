@@ -1,0 +1,25 @@
+// 何で見ているかの割合を、年ごとの輪で比べる。
+chart 何で見ているかの移り変わり [shape: donut]
+item phone as スマホ
+item pc as パソコン
+item tab as タブレット
+item tv as テレビ
+about tv: 大きな画面で動画を見る人が増えた。
+step 2018年
+  say 2018年の割合。
+  set phone: 48
+  set pc: 41
+  set tab: 9
+  set tv: 2
+step 2022年
+  say 2022年の割合。
+  set phone: 63
+  set pc: 26
+  set tab: 7
+  set tv: 4
+step 2026年
+  say 2026年の割合。
+  set phone: 71
+  set pc: 16
+  set tab: 5
+  set tv: 8

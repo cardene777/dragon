@@ -1,0 +1,16 @@
+heat When orders come in [scenes: pick]
+column mon as Mon
+column tue as Tue
+row morning as Morning
+row noon as Noon
+
+step Read
+  say Read the result.
+  set morning.mon: 8
+  set morning.tue: 7
+  set noon.mon: 13
+  set noon.tue: 10
+scene Hold
+  step Stop
+    stop Check before continuing.
+end

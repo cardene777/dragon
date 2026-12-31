@@ -25,7 +25,7 @@ export const block: Block = {
   name: "task",
   // 印の列 (`row`、91) と同じ並びにし、語の表と書き戻しで印の列の直ぐ後ろに並べる
   rank: 91,
-  attach: { how: "place", only: "time" },
+  attach: { how: "place", only: "time", also: ["plan"] },
   words: { heads: ["task"], attrs: { task: ["color"] } },
 };
 

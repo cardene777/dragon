@@ -1,0 +1,11 @@
+net 靴と一緒に買われる物 [scenes: pick]
+box shoe as 運動靴 [main, note: 1か月に320足]
+box sock as 靴下
+
+step 見る
+  say 結果を確かめる。
+  shoe -> sock: 確かめる
+scene 保留
+  step 止める
+    stop 続ける前に確かめる。
+end

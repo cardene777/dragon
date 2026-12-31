@@ -222,13 +222,17 @@ const JSON_BEFORE_VALIDATOR = await atLoad("原本の JSON を検査を読む前
     `);
 });
 
-const JSON_AFTER_LOAD_FOR = await atLoad("原本の JSON を loadFor の後に新しい Node の軽い入口で描いて読む", async () => {
-  const whole = await wholeForNode<Entry & { readDiagram(input: unknown): unknown }>();
-  const parsed = whole.parseNotation(INTRO);
-  const diagram = JSON.parse(JSON.stringify(parsed.ok ? parsed.diagram : {})) as { blocks: { box: { icon?: string }[] } };
-  const bad = structuredClone(diagram);
-  (bad.blocks.box[0] as { icon?: string }).icon = "usr";
-  const out = inFreshNode<{ svg?: string; error?: string; read?: unknown; validator: unknown }>(`
+const JSON_AFTER_LOAD_FOR = await atLoad(
+  "原本の JSON を loadFor の後に新しい Node の軽い入口で描いて読む",
+  async () => {
+    const whole = await wholeForNode<Entry & { readDiagram(input: unknown): unknown }>();
+    const parsed = whole.parseNotation(INTRO);
+    const diagram = JSON.parse(JSON.stringify(parsed.ok ? parsed.diagram : {})) as {
+      blocks: { box: { icon?: string }[] };
+    };
+    const bad = structuredClone(diagram);
+    (bad.blocks.box[0] as { icon?: string }).icon = "usr";
+    const out = inFreshNode<{ svg?: string; error?: string; read?: unknown; validator: unknown }>(`
       const json = JSON.parse(${JSON.stringify(JSON.stringify(diagram))});
       const bad = JSON.parse(${JSON.stringify(JSON.stringify(bad))});
       await light.loadFor(json);
@@ -276,7 +280,7 @@ describe("記法から読んだ図は描く時の検査を省く (#3400)", () =>
 });
 
 /**
- * 新しい Node で jsdom の頁に試す図の見本を置き、読み手が値を送ってブロックを作る釦を押す式。
+ * 新しい Node で jsdom の頁にシミュレーション図の見本を置き、読み手が値を送ってブロックを作る釦を押す式。
  * `out.mounted`、`out.steps` (置いた時、送った後、押した後の原本の段の数)、`out.refused` (帯が出した断りの訳)、`out.error` を入れる。
  * `source` は図を作る式で、`text` (見本の記法) を読める
  */
@@ -301,6 +305,7 @@ function tryOnPage(source: string): string {
     let player;
     try {
       const diagram = await (async () => { ${source} })();
+      out.authoredSteps = diagram.steps.length;
       player = light.mountDiagram(host, diagram, { lang: "ja" });
       out.mounted = true;
       out.steps = [steps(player)];
@@ -318,16 +323,34 @@ function tryOnPage(source: string): string {
   `;
 }
 
-// 試す図を子の Node で置くと、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。file を読み込む段で済ませ、件はその結果を読む。
-// 試す図は書き手の最初の段だけを持つ図を写して置き、押すたびに段を足した図を写して描き直す。写した図も記法から読んだ図として描く
+// シミュレーション図を子の Node で置くと、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。file を読み込む段で済ませ、件はその結果を読む。
+// シミュレーション図は書き手の最初の段だけを持つ図を写して置き、押すたびに段を足した図を写して描き直す。写した図も記法から読んだ図として描く
 const TRIED = await atLoad("記法から読んだ試す図を新しい Node で置く", () =>
-  inFreshNode<{ mounted?: boolean; steps?: number[]; refused?: string; error?: string; validator: unknown }>(
-    tryOnPage(`await light.loadFor(text); const parsed = light.parseNotation(text); return parsed.diagram;`),
+  inFreshNode<{
+    mounted?: boolean;
+    authoredSteps?: number;
+    steps?: number[];
+    refused?: string;
+    error?: string;
+    validator: unknown;
+  }>(
+    tryOnPage(
+      `await light.loadFor(text); const parsed = light.parseNotation(text); return parsed.diagram;`,
+    ),
   ),
 );
 
 const CHECKOUTS_IN_NODE = await atLoad("記法から読んだ購入を試す図を新しい Node で置く", () =>
-  inFreshNode<{ results: { file: string; parsed: boolean; mounted?: boolean; steps?: number[]; error?: string }[]; validator: unknown }>(`
+  inFreshNode<{
+    results: {
+      file: string;
+      parsed: boolean;
+      mounted?: boolean;
+      steps?: number[];
+      error?: string;
+    }[];
+    validator: unknown;
+  }>(`
     const { JSDOM } = await import("jsdom");
     const dom = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true });
     for (const key of ["window", "document", "Node", "Element", "HTMLElement", "SVGElement", "Event", "MouseEvent", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame"]) globalThis[key] ??= key === "window" ? dom.window : dom.window[key];
@@ -357,13 +380,13 @@ const CHECKOUTS_IN_NODE = await atLoad("記法から読んだ購入を試す図�
   `),
 );
 
-// 原本の JSON から作った試す図も、同じく子の Node で置く仕事を file を読み込む段で済ませる (#3816)
+// 原本の JSON から作ったシミュレーション図も、同じく子の Node で置く仕事を file を読み込む段で済ませる (#3816)
 const TRIED_JSON = await atLoad("原本の JSON から作った試す図を新しい Node で置く", async () => {
   const whole = await wholeForNode<Entry>();
   const parsed = whole.parseNotation(TRY_EXAMPLE);
   const json = JSON.stringify(parsed.ok ? parsed.diagram : {});
   return inFreshNode<{ mounted?: boolean; error?: string; validator: unknown }>(
-    // loadKind と原本の JSON を渡した loadFor は検査も読むので、記法を渡した loadFor で試す図の部品だけを読む
+    // loadKind と原本の JSON を渡した loadFor は検査も読むので、記法を渡した loadFor でシミュレーション図の部品だけを読む
     tryOnPage(`await light.loadFor(text); return JSON.parse(${JSON.stringify(json)});`),
   );
 });
@@ -373,13 +396,19 @@ describe("記法から読んだ試す図は、置いた後に写した図も検�
     const out = TRIED.get();
     expect(out.error, "記法から読んだ試す図を軽い入口で置けない").toBeUndefined();
     expect(out.mounted).toBe(true);
-    expect(out.steps, "置いた後、値を送るたびとブロックを作るたびに段が 1 つずつ増えない").toEqual([1, 2, 3]);
+    const authored = out.authoredSteps ?? 0;
+    expect(authored, "記法の段が無い").toBeGreaterThan(0);
+    expect(out.steps, "置いた後、値を送るたびとブロックを作るたびに段が 1 つずつ増えない").toEqual([
+      authored,
+      authored + 1,
+      authored + 2,
+    ]);
     expect(out.refused ?? "", "読み手の操作を断った").not.toMatch(/schema check/u);
     expect(out.validator, "記法から読んだ試す図を置いて操作した後に、原本の形の検査を読んでいた").toBe(false);
   });
 
   it("light-refuses-json-try-before-validator", async () => {
-    // 原本の JSON から作った試す図は印を持たないので、今どおり loadFor を待つよう示して止まる
+    // 原本の JSON から作ったシミュレーション図は印を持たないので、今どおり loadFor を待つよう示して止まる
     const whole = await importEntry<Entry>(name);
     expect(whole, "既定の入口を読めない").toBeDefined();
     if (!whole) return;
@@ -634,7 +663,7 @@ describe("書いた図が使う個別ブロックだけを読む軽い入口 (#3
     });
   });
 
-  // 時系列図と構成図は軽い入口が最初から持ち、loadFor を待たずに描く (#3763)
+  // シーケンス図と構成図は軽い入口が最初から持ち、loadFor を待たずに描く (#3763)
   it("light-draws-sequence-and-architecture-without-load", async () => {
     const light = await freshLight<CaseLight & { kindLoaded(kind: string): boolean }>();
     const architecture = "architecture 橋\n\nbox eth as Ethereum\nbox cc as 橋\n\nstep 送る\n  say Ethereum が橋へ送る。\n  eth -> cc: 送る\n";
@@ -683,9 +712,13 @@ describe("書いた図が使う個別ブロックだけを読む軽い入口 (#3
     if (!parsed.ok || !fromText || !fromKind || !fromJson) return;
     expect(fromText.before, "舞台を読む処理を読む前に舞台の記法を読んだ時の誤り").toContain("loadFor");
     expect(fromText.after, "loadFor の後に舞台の記法を読めない").toBe("読めた");
-    // 見本帳は種類の塊 (loadKind) を待ってから記法を読むので、試す図の塊を読めば舞台の記法も読める
-    expect(fromKind.after, "試す図の種類を loadKind で読んだ後に舞台の記法を読めない").toBe("読めた");
-    expect(fromJson.printed, "舞台を持つ原本を loadFor に渡した後に書き戻した字").toBe(whole.printNotation(parsed.diagram));
+    // 見本帳は種類の塊 (loadKind) を待ってから記法を読むので、シミュレーション図の塊を読めば舞台の記法も読める
+    expect(fromKind.after, "試す図の種類を loadKind で読んだ後に舞台の記法を読めない").toBe(
+      "読めた",
+    );
+    expect(fromJson.printed, "舞台を持つ原本を loadFor に渡した後に書き戻した字").toBe(
+      whole.printNotation(parsed.diagram),
+    );
   });
 
   /** 後から読む種類の原本の見本ごとに 1 件。原本から引く個別ブロックが記法から引く物より少ないと、書き戻した字が既定の入口と食い違うか、書き戻した記法を読めない (#3580) */
@@ -760,12 +793,19 @@ describe("見本ごとに分けた軽い入口の件 (#3580)", () => {
   });
 
   it("light-json-samples-found", async () => {
-    // 原本の `blocks` の欄の鍵は、ブロックの名前か定義の `fields` で持ち主を引く。試す図の部品 (`part`) は部品の種類ごとに引くので除く
-    const { BLOCKS } = (await import("../src/blocks/index")) as unknown as { BLOCKS: Record<string, { name: string; fields?: readonly string[] }> };
-    const schema = JSON.parse(readFileSync(join(ROOT, "src/schemas/diagram.schema.json"), "utf8")) as { properties: { blocks: { properties: Record<string, unknown> } } };
-    const owned = new Set(Object.values(BLOCKS).flatMap((block) => [block.name, ...(block.fields ?? [])]));
-    const { KIND_FOLDERS } = await import('../src/kinds/index');
-    for (const kind of Object.values(KIND_FOLDERS) as { fields?: readonly string[] }[]) for (const field of kind.fields ?? []) owned.add(field);
+    // 原本の `blocks` の欄の鍵は、ブロックの名前か定義の `fields` で持ち主を引く。シミュレーション図の部品 (`part`) は部品の種類ごとに引くので除く
+    const { BLOCKS } = (await import("../src/blocks/index")) as unknown as {
+      BLOCKS: Record<string, { name: string; fields?: readonly string[] }>;
+    };
+    const schema = JSON.parse(
+      readFileSync(join(ROOT, "src/schemas/diagram.schema.json"), "utf8"),
+    ) as { properties: { blocks: { properties: Record<string, unknown> } } };
+    const owned = new Set(
+      Object.values(BLOCKS).flatMap((block) => [block.name, ...(block.fields ?? [])]),
+    );
+    const { KIND_FOLDERS } = await import("../src/kinds/index");
+    for (const kind of Object.values(KIND_FOLDERS) as { fields?: readonly string[] }[])
+      for (const field of kind.fields ?? []) owned.add(field);
     const keys = Object.keys(schema.properties.blocks.properties);
     expect(keys.length, "原本の blocks の欄の数 (走査の空振り)").toBeGreaterThan(0);
     expect(keys.filter((key) => key !== "part" && !owned.has(key)), "持ち主のブロックを引けない原本の blocks の欄").toEqual([]);
@@ -791,18 +831,25 @@ describe("見本ごとに分けた軽い入口の件 (#3580)", () => {
 // 件ごとに 2 つの入口を読み、軽い入口で見本の種類を読むと、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。
 // 2 つの入口を file を読み込む段で 1 度だけ読み、軽い入口は全ての見本が使う種類と絵柄集を読んでおく。件はその入口で描く。
 // 件が読み直す軽い入口 (`freshLight`) は読み込みの記録を消すが、ここで読んだ入口は読んだ物を持ったまま残る
-const ENTRIES = await atLoad("既定の入口と軽い入口を読み、見本が使う種類を軽い入口で読む", async () => {
-  const whole = await importEntry<Entry>(name);
-  const light = await importEntry<LightEntry>(`${name}/light`);
-  if (!whole || !light) throw new Error(`${whole ? "軽い" : "既定の"}入口を読めない`);
-  for (const file of DRAGON_FILES) {
-    const { kind, diagram } = example(whole, file);
-    await light.loadKind(kind);
-    // 絵柄集 Tabler の表は種類を読む関数では読まず、loadFor が読む (#3493)。表を使う見本 (橋の見本、#3489) だけ loadFor も待つ
-    if (JSON.stringify(diagram).includes('"tabler:')) await light.loadFor(diagram);
-  }
-  return { whole, light };
-});
+const ENTRIES = await atLoad(
+  "既定の入口と軽い入口を読み、見本が使う種類を軽い入口で読む",
+  async () => {
+    const whole = await importEntry<Entry & { loadInfoLogos(diagram: unknown): Promise<void> }>(
+      name,
+    );
+    const light = await importEntry<LightEntry>(`${name}/light`);
+    if (!whole || !light) throw new Error(`${whole ? "軽い" : "既定の"}入口を読めない`);
+    for (const file of DRAGON_FILES) {
+      const { kind, diagram } = example(whole, file);
+      await light.loadKind(kind);
+      const info = (diagram as { info?: unknown[] }).info;
+      if (info?.length) await whole.loadInfoLogos(diagram);
+      if (info?.length || JSON.stringify(diagram).includes('"tabler:'))
+        await light.loadFor(diagram);
+    }
+    return { whole, light };
+  },
+);
 
 // 読んでいない種類を新しい Node で描く仕事も、file を読み込む段で済ませる (#3816)。Node を起こせない時は結果を持たず、件が落とす
 const UNLOADED_KINDS = await atLoad("読んでいない種類を新しい Node の軽い入口で描く", () => {
@@ -811,15 +858,26 @@ const UNLOADED_KINDS = await atLoad("読んでいない種類を新しい Node �
         const fs = await import("node:fs");
         // 記法を読むには個別ブロックの読み方が要るので (#3349)、描く部品だけを確かめるよう原本を読む
         const read = (file) => JSON.parse(fs.readFileSync(new URL("./examples/" + file, "file://${ROOT}/"), "utf8"));
-        const later = ${JSON.stringify(Object.fromEntries(Object.entries(LATER_SAMPLES).map(([kind,file])=>[kind,file.replace(/\.dragon$/u,'.json')])))};
+        const initial = ${JSON.stringify(Object.fromEntries(Object.entries(LATER_SAMPLES).map(([kind, file]) => [kind, file.replace(/\.dragon$/u, ".json")])))};
+        const later = Object.fromEntries(Object.entries(initial).map(([kind, file]) => [kind, read(file)]));
+        const laterKinds = new Set(${JSON.stringify(LATER_KINDS)});
+        const whole = await import("${name}");
+        for (const file of fs.readdirSync(new URL("./examples/", "file://${ROOT}/")).sort()) {
+          if (!file.endsWith(".dragon") || file.endsWith(".en.dragon")) continue;
+          const text = fs.readFileSync(new URL("./examples/" + file, "file://${ROOT}/"), "utf8");
+          if (text.includes("tabler:")) continue;
+          const parsed = whole.parseNotation(text);
+          if (parsed.ok && laterKinds.has(parsed.diagram.kind) && !later[parsed.diagram.kind]) {
+            later[parsed.diagram.kind] = JSON.parse(JSON.stringify(parsed.diagram));
+          }
+        }
         const kept = { sequence: "api.json", architecture: "ccip.json" };
         const host = { ownerDocument: { defaultView: null } };
         const message = (run) => { try { run(); return "描けた"; } catch (e) { return e.message; } };
         out.refused = {}; out.kept = []; out.loaded = [];
         // 原本の JSON を描くには原本の形の検査が要るので (#3400)、先に検査だけを読み、描く部品が無い時の誤りを確かめる
         await light.loadValidator();
-        for (const [kind, file] of Object.entries(later)) {
-          const diagram = read(file);
+        for (const [kind, diagram] of Object.entries(later)) {
           out.refused[kind] = [message(() => light.renderDiagram(diagram)), message(() => light.mountDiagram(host, diagram))];
           await light.loadKind(kind);
           if (message(() => light.renderDiagram(diagram)) === "描けた") out.loaded.push(kind);
@@ -845,7 +903,9 @@ describe("図の種類の部品を後から読む軽い入口 (#3248)", () => {
     expect(out, "軽い入口を新しい Node で読めない").toBeDefined();
     if (!out) return;
     for (const kind of LATER_KINDS) {
-      for (const message of out.refused[kind] ?? []) expect(message, `読んでいない ${kind} を描いた時の誤り`).toContain(kind);
+      expect(out.refused[kind], `読んでいない ${kind} の描画と設置の結果`).toHaveLength(2);
+      for (const message of out.refused[kind] ?? [])
+        expect(message, `読んでいない ${kind} を描いた時の誤り`).toContain(kind);
     }
     expect(out.loaded.sort(), "loadKind を待った後に描けた種類").toEqual(LATER_KINDS);
     expect(out.kept, "loadKind を呼ばずに描けた種類").toEqual(["sequence", "architecture"]);
@@ -870,8 +930,12 @@ describe("図の種類の部品を後から読む軽い入口 (#3248)", () => {
       const { whole } = ENTRIES.get();
       const { diagram } = example(whole, file);
       // bitsumi と同じ呼び方。読んだ後に待たずに続けて描き、SVG と段の時刻と見せ方を読む
-      const rendered = whole.renderDiagram(diagram, { palette: "night", theme: "dark", still: true });
-      // HTML の表で描く種類 (判定の表、#3879) は、SVG の図の代わりに種類の名前を名乗る表の根を描く
+      const rendered = whole.renderDiagram(diagram, {
+        palette: "night",
+        theme: "dark",
+        still: true,
+      });
+      // HTML の表で描く種類 (判定表、#3879) は、SVG の図の代わりに種類の名前を名乗る表の根を描く
       const kind = (diagram as { kind?: string }).kind ?? "";
       expect(rendered.svg, `${file} の SVG`).toContain(HTML_KINDS.includes(kind) ? `data-dragon="${kind}"` : 'data-dragon="figure"');
       expect(rendered.timeline.stills.length, `${file} の段の時刻`).toBeGreaterThan(0);
@@ -879,7 +943,7 @@ describe("図の種類の部品を後から読む軽い入口 (#3248)", () => {
     });
   });
 
-  // 配管の図の決まりの表の検査 (`pipe-diagram-rules.test.ts`) は表を元の file から引くので、既定の入口が出すことはここで確かめる (#3763)
+  // お金の流れ図の決まりの表の検査 (`pipe-diagram-rules.test.ts`) は表を元の file から引くので、既定の入口が出すことはここで確かめる (#3763)
   it("default-entry-exports-pipe-rules", async () => {
     const whole = (await importEntry<Entry>(name)) as unknown as { PIPE_RULES?: unknown; pipeViolations?: unknown } | undefined;
     expect(whole?.PIPE_RULES, "配管の図の決まりの表 (PIPE_RULES) が既定の入口から出ていない").toBeDefined();
@@ -976,45 +1040,73 @@ const LIGHT_FRAME_PAGE = await atLoad("軽い入口だけを読む頁で、帯�
         window.seen ??= { loadError: String(error) };
       }
     </script></body></html>`;
-  const context = await (await fileChromium()).newContext({ viewport: { width: 900, height: 900 } });
-  context.setDefaultTimeout(10_000);
-  const loaded: string[] = [];
-  try {
-    await context.route("**/*", (route) => {
-      const url = new URL(route.request().url());
-      if (url.origin !== "http://localhost") return route.abort();
-      if (url.pathname === "/") return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
-      const file = join(DIST, url.pathname);
-      if (!file.startsWith(`${DIST}/`) || !file.endsWith(".js") || !existsSync(file)) return route.fulfill({ status: 404, body: "" });
-      loaded.push(url.pathname);
-      return route.fulfill({ contentType: "text/javascript", body: readFileSync(file) });
-    });
-    const page = await context.newPage();
-    await page.goto("http://localhost/");
-    await page.waitForFunction(() => "seen" in window, null, { timeout: 10_000 }).catch(() => undefined);
-    const seen = await page.evaluate(() => (window as unknown as { seen?: Omit<LightFrameSeen, "loaded"> }).seen);
-    return { frames: 0, drawn: 0, buttons: [], refused: "", leftover: 0, ...seen, loaded: [...loaded] };
-  } finally {
-    await context.close();
-  }
-});
+    const context = await (
+      await fileChromium()
+    ).newContext({ viewport: { width: 900, height: 900 } });
+    context.setDefaultTimeout(10_000);
+    const loaded: string[] = [];
+    try {
+      await context.route("**/*", (route) => {
+        const url = new URL(route.request().url());
+        if (url.origin !== "http://localhost") return route.abort();
+        if (url.pathname === "/")
+          return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
+        const file = join(DIST, url.pathname);
+        if (!file.startsWith(`${DIST}/`) || !file.endsWith(".js") || !existsSync(file))
+          return route.fulfill({ status: 404, body: "" });
+        loaded.push(url.pathname);
+        return route.fulfill({ contentType: "text/javascript", body: readFileSync(file) });
+      });
+      const page = await context.newPage();
+      await page.goto("http://localhost/");
+      await page
+        .waitForFunction(() => "seen" in window, null, { timeout: 10_000 })
+        .catch(() => undefined);
+      const seen = await page.evaluate(
+        () => (window as unknown as { seen?: Omit<LightFrameSeen, "loaded"> }).seen,
+      );
+      return {
+        frames: 0,
+        drawn: 0,
+        buttons: [],
+        refused: "",
+        leftover: 0,
+        ...seen,
+        loaded: [...loaded],
+      };
+    } finally {
+      await context.close();
+    }
+  },
+);
 
 describe("軽い入口の頁の帯つきの図 (#3789)", () => {
   it("light-entry-mounts-framed-diagram", () => {
-    expect(existsSync(LIGHT_FRAME), `軽い入口の帯の入口の build した file が無い: ${LIGHT_FRAME}`).toBe(true);
+    expect(
+      existsSync(LIGHT_FRAME),
+      `軽い入口の帯の入口の build した file が無い: ${LIGHT_FRAME}`,
+    ).toBe(true);
     const seen = LIGHT_FRAME_PAGE.get();
     expect(seen.loadError, "軽い入口の帯の入口を頁で読めない").toBeUndefined();
-    expect({ frames: seen.frames, drawn: seen.drawn, buttons: seen.buttons }, "loadFor を待った後に置いた帯つきの図").toEqual({
+    expect(
+      { frames: seen.frames, drawn: seen.drawn, buttons: seen.buttons },
+      "loadFor を待った後に置いた帯つきの図",
+    ).toEqual({
       frames: 1,
       drawn: 1,
       buttons: ["code", "editor", "copy", "export", "expand"],
     });
-    expect(seen.loaded, "頁が読み込んだ file に軽い入口と帯の入口が在る").toEqual(expect.arrayContaining(["/light/index.js", "/light-frame.js"]));
+    expect(seen.loaded, "頁が読み込んだ file に軽い入口と帯の入口が在る").toEqual(
+      expect.arrayContaining(["/light/index.js", "/light-frame.js"]),
+    );
     expect(seen.loaded, "頁が読み込んだ既定の入口").not.toContain("/index.js");
   });
 
   it("light-frame-refuses-unloaded-kind", () => {
-    expect(existsSync(LIGHT_FRAME), `軽い入口の帯の入口の build した file が無い: ${LIGHT_FRAME}`).toBe(true);
+    expect(
+      existsSync(LIGHT_FRAME),
+      `軽い入口の帯の入口の build した file が無い: ${LIGHT_FRAME}`,
+    ).toBe(true);
     const seen = LIGHT_FRAME_PAGE.get();
     expect(seen.loadError, "軽い入口の帯の入口を頁で読めない").toBeUndefined();
     // 後から読む種類は、loadFor を待つまで種類の名前を含む誤りで断り、置き先に帯を残さない

@@ -1,3 +1,4 @@
+import { boxLook, currentDesign } from "../../look/design";
 /**
  * 試す図 (`try`、#3337) の置き場所と段ごとの状態。見た目の元は承認した板 (網を上に、待ち行列と、prev と hash を `=` でつないだ機械の列を下に置く形)。
  *
@@ -18,9 +19,10 @@
  * 出来事ごとの状態には、その時のチップとブロックの左上の位置と、網を運ばれたチップが通る点を添え、描く部品がこれを辿って動かす。
  * 種類の行に `[shape: scenes]` を書いた図 (#3873) は、部品を積まずに場面の図 (`scenes`) を並べる (`layoutScenes`)。
  */
-import { SCENES_LOOK, SCENES_TYPE } from "../../look/scenes";
+import { authoredBoxColor, partColor } from "../../look/color-role";
+import { sceneLaneName, scenePaper, SCENES_LOOK, SCENES_TYPE } from "../../look/scenes";
 import { TRY_LOOK } from "../../look/try";
-import { COLOR_ORDER, type ColorKey, LOOK, READABLE_PX, SMALLEST_TEXT_SIZE, TYPE } from "../../look/values";
+import { type ColorKey, LOOK, READABLE_PX, SMALLEST_TEXT_SIZE, TYPE } from "../../look/values";
 import type { DiagramModel, TryPart } from "../../schema";
 import { askFields, fromsOf, intoOf, takesOf, type TryRecord, type TryState, TryRun } from "../../try-state";
 import { TRY_TEXT } from "../../try-text";
@@ -1037,10 +1039,6 @@ export interface SceneOptions extends TryOptions {
   answer?: boolean;
 }
 
-/** 物ごとの色。道の順に分類の色を配る */
-const laneColors = (lanes: readonly string[]): Map<string, ColorKey> =>
-  new Map(lanes.map((lane, i) => [lane, COLOR_ORDER[i % COLOR_ORDER.length] as ColorKey]));
-
 /** `v` を `lo` から `hi` の間に収める。`hi` が `lo` より小さい時は `lo` */
 const clampTo = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(v, hi));
 
@@ -1069,32 +1067,66 @@ function placeAnswer(answer: SceneAnswer, left: number, width: number, top: numb
  * 向きに関わらず矢印の上の真ん中に置く。左へ戻る矢印だけ下に置くと、次の右へ向かう矢印の名前と矢印の間に並び、どちらの名前かを読み違えるため (#4092)。注記は物の生存線の上に、番号の丸を左に入れた札を置く。
  * 名前は矢印の両端の内に入る幅で折り、図の左右の余白から出さない。枠の幅 `frame` を渡すと、列を枠の幅まで広げる
  */
-function wideScenes(read: Scenes, rows: readonly SceneRow[], colors: Map<string, ColorKey>, frame = 0): { lanes: SceneLanePlaced[]; rows: SceneRowPlaced[]; life: { y1: number; y2: number }; width: number } {
+function wideScenes(
+  read: Scenes,
+  rows: readonly SceneRow[],
+  colors: Map<string, ColorKey>,
+  frame = 0,
+): {
+  lanes: SceneLanePlaced[];
+  rows: SceneRowPlaced[];
+  life: { y1: number; y2: number };
+  width: number;
+} {
   const W = SCENES_LOOK.wide;
+  const paper = scenePaper();
   const M = SCENES_LOOK.margin;
-  const B = LOOK.box;
-  const r = LOOK.badge.r;
+  const B = boxLook();
+  const r = paper?.number ?? LOOK.badge.r;
+  const badgeGap = paper?.numberGap ?? W.noteGap;
   const n = Math.max(1, read.lanes.length);
-  const boxW = read.lanes.map((lane) => Math.max(B.minW, textWidth(lane, TYPE.boxName) + B.padX * 2));
-  const width = Math.max(W.least, frame, M * 2 + n * Math.max(W.col, ...boxW.map((w) => w + W.boxGap)));
+  const boxW = read.lanes.map((lane) =>
+    Math.max(B.minW, textWidth(lane, sceneLaneName()) + B.padX * 2),
+  );
+  const width = Math.max(
+    paper?.width ?? W.least,
+    frame,
+    M * 2 + n * Math.max(W.col, ...boxW.map((w) => w + W.boxGap)),
+  );
   const colW = (width - M * 2) / n;
+  const actorHeight = paper?.actorHeight ?? B.h;
   const cxOf = (lane: string): number => M + colW * (Math.max(0, read.lanes.indexOf(lane)) + 0.5);
   const colorOf = (lane: string): ColorKey => colors.get(lane) ?? "slate";
   const lanes = read.lanes.map((lane, i): SceneLanePlaced => {
     const cx = cxOf(lane);
     const w = boxW[i] ?? B.minW;
-    return { name: lane, color: colorOf(lane), box: { x: cx - w / 2, y: M, w, h: B.h }, cx, label: { text: lane, x: cx, y: M + B.h / 2 + B.nameMid } };
+    return {
+      name: lane,
+      color: colorOf(lane),
+      box: { x: cx - w / 2, y: M, w, h: actorHeight },
+      cx,
+      label: { text: lane, x: cx, y: M + actorHeight / 2 + B.nameMid },
+    };
   });
-  const y1 = M + B.h;
+  const y1 = M + actorHeight;
   let y = y1 + W.first;
   /** 札の行の字を、札の上端 `top` から行の高さずつ下げて置く */
   const linesAt = (texts: string[], x: number, top: number): SceneText[] =>
     texts.map((text, i) => ({ text, x, y: top + W.padY + W.line * (i + 0.5) + LOOK.baseline.label }));
   const placed = rows.map((row, k): SceneRowPlaced => {
     const text = labelText(row.label);
-    const style = labelStyle(row.label);
-    const widest = (lines: string[]): number => Math.max(0, ...lines.map((line) => textWidth(line, style)));
-    const base = { id: row.id, from: row.from, to: row.to, color: colorOf(row.from), note: row.note, n: k + 1 };
+    const originalStyle = labelStyle(row.label);
+    const style = paper ? { ...originalStyle, size: paper.caption } : originalStyle;
+    const widest = (lines: string[]): number =>
+      Math.max(0, ...lines.map((line) => textWidth(line, style)));
+    const base = {
+      id: row.id,
+      from: row.from,
+      to: row.to,
+      color: colorOf(row.from),
+      note: row.note,
+      n: k + 1,
+    };
     if (row.note) {
       const lines = wrap(text, style, colW - (W.padX + r) * 2 - W.noteGap);
       const w = W.padX * 2 + r * 2 + W.noteGap + widest(lines);
@@ -1108,16 +1140,24 @@ function wideScenes(read: Scenes, rows: readonly SceneRow[], colors: Map<string,
     const x0 = cxOf(row.from);
     const x1 = cxOf(row.to);
     const dir = x1 >= x0 ? 1 : -1;
-    const lines = wrap(text, style, Math.abs(x1 - x0) - (W.span + W.padX) * 2);
+    const badgeRoom = paper ? 2 * r + badgeGap : 0;
+    const lines = wrap(text, style, Math.abs(x1 - x0) - (W.span + W.padX) * 2 - badgeRoom);
     const w = widest(lines) + W.padX * 2;
     const h = lines.length * W.line + W.padY * 2;
     // 矢印は向きに関わらず札の下に引き、札との間を `lineGap` 空ける
     const lineY = y + h + W.lineGap;
-    const box = { x: clampTo((x0 + x1) / 2 - w / 2, M, width - M - w), y, w, h };
+    const box = {
+      x: clampTo((x0 + x1) / 2 - (w - badgeRoom) / 2, M + badgeRoom, width - M - w),
+      y,
+      w,
+      h,
+    };
     y = lineY + r + W.rowGap;
     return {
       ...base,
-      badge: [x0 + dir * (r + LOOK.badge.inset), lineY],
+      badge: paper
+        ? [box.x + W.padX - badgeGap - r, box.y + h / 2]
+        : [x0 + dir * (r + LOOK.badge.inset), lineY],
       box,
       lines: linesAt(lines, box.x + w / 2, box.y),
       arrow: { x0, x1: x1 - dir * LOOK.edge.inset, y: lineY },
@@ -1125,7 +1165,12 @@ function wideScenes(read: Scenes, rows: readonly SceneRow[], colors: Map<string,
     };
   });
   const last = placed[placed.length - 1];
-  return { lanes, rows: placed, life: { y1, y2: last ? last.bottom + W.tail : y1 + W.bare }, width };
+  return {
+    lanes,
+    rows: placed,
+    life: { y1, y2: last ? last.bottom : y1 + W.bare },
+    width,
+  };
 }
 
 /**
@@ -1188,17 +1233,36 @@ export function layoutScenes(diagram: DiagramModel, options: SceneOptions = {}):
   const read = readScenes(diagram);
   const scene = options.scene !== undefined && read.scenes.includes(options.scene) ? options.scene : read.chosen;
   const picked = pickScene(read, scene);
-  const colors = laneColors(read.lanes);
+  const colors = new Map(
+    read.lanes.map((lane, i) => [
+      lane,
+      partColor(
+        diagram,
+        currentDesign().surface
+          ? authoredBoxColor(diagram.boxes.find((box) => box.id === lane) ?? {})
+          : undefined,
+        i,
+      ),
+    ]),
+  );
   const M = SCENES_LOOK.margin;
   const tall = options.width !== undefined && options.width < SCENES_LOOK.narrowBelow;
-  const width = tall ? Math.max(options.width ?? 0, LOOK.box.minW * 3) : 0;
-  const drawn = tall ? tallScenes(read, picked.rows, colors, width) : wideScenes(read, picked.rows, colors, options.width);
+  const width = tall ? Math.max(options.width ?? 0, boxLook().minW * 3) : 0;
+  const drawn = tall
+    ? tallScenes(read, picked.rows, colors, width)
+    : wideScenes(read, picked.rows, colors, options.width);
   const figureW = "width" in drawn ? drawn.width : width;
   const rows = options.rows === true ? drawn.rows : [];
   const life = "life" in drawn ? drawn.life : undefined;
   const lastRow = drawn.rows[drawn.rows.length - 1];
   /** やり取りの下端。広い幅は生存線の下端、狭い幅は最後の札の下端 */
-  const end = life ? life.y2 : rows.length > 0 && lastRow ? lastRow.bottom : ("bare" in drawn ? drawn.bare - M : 0);
+  const end = life
+    ? life.y2
+    : rows.length > 0 && lastRow
+      ? lastRow.bottom
+      : "bare" in drawn
+        ? drawn.bare - M
+        : 0;
   const gap = tall ? SCENES_LOOK.tall.answerGap : SCENES_LOOK.wide.answerGap;
   const answer = options.answer === true && picked.answer.head !== "" ? placeAnswer(picked.answer, M, figureW - M * 2, end + gap) : undefined;
   const bare = life ? life.y2 + M : "bare" in drawn ? drawn.bare : end + M;
@@ -1207,6 +1271,7 @@ export function layoutScenes(diagram: DiagramModel, options: SceneOptions = {}):
     arrangement: tall ? "stack" : "row",
     width: figureW,
     height: answer ? answer.bottom + M : end + M,
+    ...(scenePaper() ? { artworkTop: Math.min(...drawn.lanes.map((lane) => lane.box.y)) } : {}),
     regions: [],
     boxes: [],
     lifelines: [],
@@ -1229,7 +1294,7 @@ export function layoutScenes(diagram: DiagramModel, options: SceneOptions = {}):
       field: read.field,
       scene,
       lanes: drawn.lanes,
-      ...(life ? { life } : {}),
+      ...(life && rows.length ? { life } : {}),
       rows,
       ...(answer ? { answer: { head: answer.head, why: answer.why, text: picked.answer } } : {}),
       bare,

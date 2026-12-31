@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 配管の図の決まりの表と組み方 (#3418)。
+ * お金の流れ図の決まりの表と組み方 (#3418)。
  *
  * `pipe-diagram.test.ts` から分けた組 (#3738)。1 つの file では、混んだ機械で 1 回の実行の上限 (5 分) の中で終わらなかった。
  */
@@ -94,13 +94,25 @@ const BREAKAGES = ["crowded", "behind-tag", "tangled", "gauge-astray", "tie-cros
 
 /**
  * 決まりの表と違反を数える処理。既定の入口が出す元の file (`src/pipe-rules.ts`) から引く。
- * 既定の入口は全ての種類を読むので、引くと配管の図でない種類を変えた時もこの検査が選ばれる (#3763)。
+ * 既定の入口は全ての種類を読むので、引くとお金の流れ図でない種類を変えた時もこの検査が選ばれる (#3763)。
  * 既定の入口が出すことは、全ての種類を読む検査 (`light-entry.test.ts` の `default-entry-exports-pipe-rules`) が確かめる
  */
-function rulesApi(): { rules: readonly PipeRule[]; violations: (layout: unknown, rules?: readonly PipeRule[]) => Violation[] } {
-  const lib = pipeRules as unknown as { PIPE_RULES?: readonly PipeRule[]; pipeViolations?: (layout: unknown, rules?: readonly PipeRule[]) => Violation[] };
-  expect(lib.PIPE_RULES, "配管の図の決まりの表 (PIPE_RULES) が src/pipe-rules から出ていない").toBeDefined();
-  expect(lib.pipeViolations, "決まりの表への違反を数える処理 (pipeViolations) が src/pipe-rules から出ていない").toBeTypeOf("function");
+function rulesApi(): {
+  rules: readonly PipeRule[];
+  violations: (layout: unknown, rules?: readonly PipeRule[]) => Violation[];
+} {
+  const lib = pipeRules as unknown as {
+    PIPE_RULES?: readonly PipeRule[];
+    pipeViolations?: (layout: unknown, rules?: readonly PipeRule[]) => Violation[];
+  };
+  expect(
+    lib.PIPE_RULES,
+    "配管の図の決まりの表 (PIPE_RULES) が src/pipe-rules から出ていない",
+  ).toBeDefined();
+  expect(
+    lib.pipeViolations,
+    "決まりの表への違反を数える処理 (pipeViolations) が src/pipe-rules から出ていない",
+  ).toBeTypeOf("function");
   return { rules: lib.PIPE_RULES ?? [], violations: lib.pipeViolations ?? (() => []) };
 }
 
@@ -163,7 +175,7 @@ function seeded(seed: number): () => number {
 }
 
 /**
- * 関係者と槽と流れの数を変えて、機械で作った配管の図。`long` は関係者とトークンに英語の長い名前を付ける。
+ * 関係者と槽と流れの数を変えて、機械で作ったお金の流れ図。`long` は関係者とトークンに英語の長い名前を付ける。
  * 送り手が Router を呼び、Router がトークンの Contract を呼んで持ち主どうしの間でトークンを動かす
  */
 function generatedPipe(seed: number, long: boolean): Json {
@@ -171,7 +183,8 @@ function generatedPipe(seed: number, long: boolean): Json {
   const pick = (n: number): number => Math.floor(rand() * n);
   const holders = 2 + pick(4);
   const tokens = 1 + pick(3);
-  const name = (base: string, i: number): string => (long ? `${base}LiquidityProviderNumber${i + 1}` : `${base}${i + 1}`);
+  const name = (base: string, i: number): string =>
+    long ? `${base}LiquidityProviderNumber${i + 1}` : `${base}${i + 1}`;
   const tokenIds = Array.from({ length: tokens }, (_, i) => `tok${i + 1}`);
   const tokenNames = tokenIds.map((_, i) => (long ? `WRAPPEDSTAKEDTOKEN${i + 1}` : `TK${i + 1}`));
   const holderIds = Array.from({ length: holders }, (_, i) => `h${i + 1}`);
@@ -251,14 +264,29 @@ const CLOSED_AGGREGATOR = await atLoad("箱を開かない aggregator を言葉�
 // 色味ごとに描いて置き場所を比べると、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。
 // file を読み込む段で見本ごとに全ての色味で描き、件は既定の色味と置き場所の違った色味を読む。
 // 色味は置き場所を変えない。色味ごとに描いた置き場所が既定の色味と同じなら、違反の数も同じ
-const PALETTE_DIFFERS = await atLoad("見本を全ての色味で描き、置き場所を既定の色味と比べる", () =>
-  new Map(
-    SAMPLES.map((name): [string, string[]] => {
-      const source = exampleJson(`${name}.json`);
-      const base = JSON.stringify(render(source, "ja", 390).layout);
-      return [name, Object.keys(draw("PALETTES")).filter((palette) => JSON.stringify(draw("renderDiagram")(source, { lang: "ja", width: 390, palette }).layout) !== base)];
-    }),
-  ),
+const PALETTE_DIFFERS = await atLoad(
+  "見本を全ての色味で描き、置き場所を既定の色味と比べる",
+  () =>
+    new Map(
+      SAMPLES.map((name): [string, string[]] => {
+        const source = exampleJson(`${name}.json`);
+        const base = JSON.stringify(render(source, "ja", 390).layout);
+        return [
+          name,
+          Object.keys(draw("PALETTES")).filter(
+            (palette) =>
+              JSON.stringify(
+                draw("renderDiagram")(source, {
+                  design: "classic",
+                  lang: "ja",
+                  width: 390,
+                  palette,
+                }).layout,
+              ) !== base,
+          ),
+        ];
+      }),
+    ),
 );
 
 describe("配管の図の決まりの表と組み方 (#3418)", () => {
@@ -437,7 +465,9 @@ describe("配管の図の決まりの表と組み方 (#3418)", () => {
     ];
     for (const rule of rules.filter((r) => r.counted)) {
       // 下限は 40 倍に、上限は 0 より 1 つ小さくして壊す。壊した決まりだけが違反に出る
-      const broken = rules.map((r) => (r.name === rule.name ? { ...r, value: r.kind === "min" ? r.value * 40 + 400 : -1 } : r));
+      const broken = rules.map((r) =>
+        r.name === rule.name ? { ...r, value: r.kind === "min" ? r.value * 40 + 400 : -1 } : r,
+      );
       const hit = layouts.flatMap((layout) => violations(layout, broken)).map((v) => v.rule);
       expect(hit, `決まり ${rule.name} の値を壊しても違反に名前が出ない`).toContain(rule.name);
       expect([...new Set(hit)], `決まり ${rule.name} を壊した時にほかの決まりの違反が出る`).toEqual([rule.name]);
@@ -748,9 +778,14 @@ describe("配管の図の決まりの表と組み方 (#3418)", () => {
     expect(plates.length, "Proxy の値の札の数").toBeGreaterThan(0);
     for (const p of plates) expect(inside(p, housing as Rect), `段 ${p.step + 1} の Proxy の ${p.name} の札が囲いの外に在る`).toBe(true);
     // write の段で札の値が替わり、前の値を消し線で残し、確定するまで暫定の印で描く。
-    // 消し線は Tracelyth の配管の図の形を元にした時に戻した (#3761)
-    const written = layout.plates.find((p) => p.party === "proxy" && p.name === "deposits[alice]" && p.step === 5);
-    expect([written?.value, written?.was?.text, written?.state], "write の段の Proxy の deposits[alice] の札").toEqual(["1", "0", "provisional"]);
+    // 消し線は Tracelyth のお金の流れ図の形を元にした時に戻した (#3761)
+    const written = layout.plates.find(
+      (p) => p.party === "proxy" && p.name === "deposits[alice]" && p.step === 5,
+    );
+    expect(
+      [written?.value, written?.was?.text, written?.state],
+      "write の段の Proxy の deposits[alice] の札",
+    ).toEqual(["1", "0", "provisional"]);
     const was = written?.was ?? { x: Number.NaN, y: 0, w: 0, h: 0 };
     expect(written?.strike !== undefined && (written.strike?.x ?? Infinity) <= was.x + 1 && (written.strike?.x ?? 0) + (written.strike?.w ?? 0) >= was.x + was.w - 1, "write の段の前の値に消し線が無い").toBe(true);
   });

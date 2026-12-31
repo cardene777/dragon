@@ -1,0 +1,17 @@
+architecture From order to warehouse
+
+box buyer as Customer [icon: user]
+box app as Order page [main, icon: smartphone]
+box ware as Warehouse [icon: package]
+box db as Order record [icon: database]
+row buyer, app, ware
+row -, db, -
+
+about app: Pick the shoes and press the order button here.
+about ware: Packs the shoes and ships them the same day.
+
+step Order
+  buyer -> app: pick shoes
+  app -> db: save the order
+step Ship
+  app -> ware: new order

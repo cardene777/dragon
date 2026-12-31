@@ -72,18 +72,27 @@ step 仕入れを終える
 
 // 件の中で子の process を 6 つ起こすと、並べて起こしても混んだ機械で 1 件 10 秒の上限を超えうる (#3816)。
 // 6 つの命令を file を読み込む段で並べて起こし、件はその結果を読む
-const OVERLAPS_CHECKED = await atLoad("印と範囲の囲みと針が字に重なる図を 2 つの言葉で dragon check --layout で確かめる", () => {
-  const dir = mkdtempSync(join(tmpdir(), "dragon-overlaps-"));
-  const files = { stamp: join(dir, "stamp.dragon"), span: join(dir, "span.dragon"), needle: join(dir, "needle.dragon") };
-  writeFileSync(files.stamp, STAMP_ON_NOTE);
-  writeFileSync(files.span, SPAN_CROSSING);
-  writeFileSync(files.needle, NEEDLE_CROSSING);
-  return Promise.all(
-    (["ja", "en"] as const).flatMap((lang) =>
-      [files.stamp, files.span, files.needle].map((file) => runCli(["check", file, "--layout", "--lang", lang])),
-    ),
-  );
-});
+const OVERLAPS_CHECKED = await atLoad(
+  "印と範囲の囲みと針が字に重なる図を 2 つの言葉で dragon check --layout で確かめる",
+  () => {
+    const dir = mkdtempSync(join(tmpdir(), "dragon-overlaps-"));
+    const files = {
+      stamp: join(dir, "stamp.dragon"),
+      span: join(dir, "span.dragon"),
+      needle: join(dir, "needle.dragon"),
+    };
+    writeFileSync(files.stamp, STAMP_ON_NOTE);
+    writeFileSync(files.span, SPAN_CROSSING);
+    writeFileSync(files.needle, NEEDLE_CROSSING);
+    return Promise.all(
+      (["ja", "en"] as const).flatMap((lang) =>
+        [files.stamp, files.span, files.needle].map((file) =>
+          runCli(["check", file, "--layout", "--design", "classic", "--lang", lang]),
+        ),
+      ),
+    );
+  },
+);
 
 describe("字に重なる印と囲みと針 (#3631)", () => {
 

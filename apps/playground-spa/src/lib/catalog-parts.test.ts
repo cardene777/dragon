@@ -103,10 +103,15 @@ const headOf = (line: string): string => line.trim().split(/\s+/u)[0] ?? "";
  */
 const isEdge = (line: string): boolean => /^\s*\S+\s*->\s/u.test(line) && headOf(line) !== "now";
 /** 行の種類。最初の行は図 (`diagram`)、`->` を持つ行は線 (`edge`)、それ以外は行の頭の語 */
-const lineKind = (line: string, index: number): string => (index === 0 ? "diagram" : isEdge(line) ? "edge" : headOf(line));
+const lineKind = (line: string, index: number): string =>
+  index === 0 ? "diagram" : isEdge(line) ? "edge" : headOf(line);
 /** 行の終わりの `[ ]` の中に書いた属性の鍵。値を持たない印 (配管の図の `[fold]` と `[fail]`、#3389) も鍵として数える */
 const attrKeys = (line: string): string[] =>
-  [...(/\[([^\]]*)\]\s*$/u.exec(line)?.[1] ?? "").matchAll(/(?:^|,\s*)([a-z]+)\s*(?=:|,|$)/gu)].map((m) => m[1] ?? "");
+  [
+    ...(/\[([^\]]*)\]\s*$/u.exec(line)?.[1] ?? "").matchAll(
+      /(?:^|,\s*)([a-z][a-z-]*)\s*(?=:|,|$)/gu,
+    ),
+  ].map((m) => m[1] ?? "");
 
 /** 記法がその語を使っているか */
 const usesWord = (text: string, word: string): boolean => {
@@ -119,7 +124,11 @@ const usesWord = (text: string, word: string): boolean => {
     const firstStep = lines.findIndex((line) => headOf(line) === "step");
     if (rest === "before-step") return lines.some((line, i) => i > 0 && (firstStep < 0 || i < firstStep) && isEdge(line));
     // 始まりは線の送る側、終わりは受ける側にだけ書ける
-    return lines.some((line) => isEdge(line) && line.split(" -> ")[rest === "start" ? 0 : 1]?.trim().split(/[\s:[]/u)[0] === rest);
+    const side = rest === "start" ? 0 : 1;
+    return lines.some((line) => {
+      const endpoint = line.split(" -> ")[side];
+      return isEdge(line) && endpoint?.trim().split(/[\s:[]/u)[0] === rest;
+    });
   }
   if (type === "attr") {
     const [line, key] = rest.split(".");
@@ -144,10 +153,24 @@ const snippetErrors = (part: PartRow, kind: Kind, lang: Lang): string[] => {
   if (!parsed.ok) return [`${name} が記法として読めない: ${parsed.errors.map((e) => `${e.line} 行目 ${e.message}`).join(" / ")}`];
   const errors: string[] = [];
   const checked = validateDiagram(parsed.diagram);
-  if (!checked.ok) errors.push(`${name} が JSON Schema の検査で落ちる: ${checked.errors.map((e) => `${e.pointer} ${e.message}`).join(" / ")}`);
-  if (parsed.diagram.kind !== kind) errors.push(`${name} の図の種類が ${parsed.diagram.kind} で、file の名前の ${kind} と違う`);
-  const unused = part.words.filter((word) => !usesWord(text, word));
+  if (!checked.ok)
+    errors.push(
+      `${name} が JSON Schema の検査で落ちる: ${checked.errors.map((e) => `${e.pointer} ${e.message}`).join(" / ")}`,
+    );
+  if (parsed.diagram.kind !== kind)
+    errors.push(`${name} の図の種類が ${parsed.diagram.kind} で、file の名前の ${kind} と違う`);
+  const names = part.words.filter((word) => {
+    if (word.startsWith("kind:")) return word === `kind:${kind}`;
+    if (word.startsWith("attr:")) return false; // 設定は排他的な見た目も含め、書き方の違いの検査で1つずつ確かめる。
+    if (part.id === "numeric-tile") return word === (kind === "sum" ? "head:term" : "head:metric");
+    if (part.id === "scale" && kind === "plan") return word === "head:scale";
+    if (part.id === "pop") return false; // 詳細の記法を持つ実例は下で確かめる。
+    return true;
+  });
+  const unused = names.filter((word) => !usesWord(text, word));
   if (unused.length > 0) errors.push(`${name} が部品の受け持つ語 ${unused.join("、")} を使わない`);
+  if (part.id === "pop" && !usesWord(text, "attr:box.note") && !usesWord(text, "head:about"))
+    errors.push(`${name} に、押した箱で読める説明が無い`);
   return errors;
 };
 
@@ -155,10 +178,21 @@ const snippetErrors = (part: PartRow, kind: Kind, lang: Lang): string[] => {
 const SNIPPET_CASES = PART_CASES.flatMap((part) => part.kinds.flatMap((kind) => (["ja", "en"] as const).map((lang) => [snippetName(part.id, kind, lang), part, kind, lang] as const)));
 
 describe("部品の表と記法の file (#3166)", () => {
+  it("catalog-shows-both-detail-commands", () => {
+    for (const lang of ["ja", "en"] as const) {
+      const text = snippetOf("pop", "architecture", lang) ?? "";
+      expect(usesWord(text, "head:about")).toBe(true);
+      expect(usesWord(text, "head:info")).toBe(true);
+      expect(parseNotation(text, { lang }).ok).toBe(true);
+    }
+  });
   it("catalog-parts-cover-every-word", async () => {
     const parts = await partsTable();
     expect(NOTATION_WORDS.length, "記法の語の表から語を引けない").toBeGreaterThan(0);
-    const owned = new Set([...parts.flatMap((part) => part.words), ...INPUT_KINDS.flatMap(input => input.words)]);
+    const owned = new Set([
+      ...parts.flatMap((part) => part.words),
+      ...INPUT_KINDS.flatMap((input) => input.words),
+    ]);
     const missing = NOTATION_WORDS.filter((word) => !owned.has(word));
     expect(missing, `どの部品も受け持たない記法の語が ${missing.length} 個ある`).toEqual([]);
     // 表に無い語を書いた部品は、綴りを誤ったまま語を受け持ったつもりになる
@@ -166,7 +200,7 @@ describe("部品の表と記法の file (#3166)", () => {
     expect(unknown, "記法の語の表に無い語を受け持つ部品がある").toEqual([]);
     for (const input of INPUT_KINDS) {
       expect(input.words).toContain(`kind:${input.kind}`);
-      expect(input.blocks.length, '図種専用入力の定義が空').toBeGreaterThan(0);
+      expect(input.blocks.length, "図種専用入力の定義が空").toBeGreaterThan(0);
     }
   });
 
@@ -188,30 +222,127 @@ describe("部品の表と記法の file (#3166)", () => {
 // 全ての部品の図の記法を 1 件で読んで検査すると、混んだ機械で 1 件の上限 (10 秒) に近づいた (#3738)。記法の file ごとの件に分ける
 describe.for(SNIPPET_CASES)("部品の図の記法 (#3166) %s", ([, part, kind, lang]) => {
   it("catalog-part-snippets-use-their-words", () => {
-    expect(snippetErrors(part, kind, lang), "部品の図の記法に、読めないか部品の語を使わない物がある").toEqual([]);
+    expect(
+      snippetErrors(part, kind, lang),
+      "部品の図の記法に、読めないか部品の語を使わない物がある",
+    ).toEqual([]);
+  });
+});
+
+const REJECTED_SNIPPETS = Object.entries(
+  import.meta.glob<string>("./test-fixtures/rejected-parts/*.dragon.txt", {
+    eager: true,
+    query: "?raw",
+    import: "default",
+  }),
+);
+
+describe("描けない部品を見本に出さない", () => {
+  it("日本語と英語の旧見本24枚を検査する", () => {
+    expect(REJECTED_SNIPPETS).toHaveLength(24);
+  });
+
+  it.each(REJECTED_SNIPPETS)("%s", (path, source) => {
+    const [block, kind] = path.split("/").at(-1)!.split(".");
+    const part = PART_CASES.find(({ id }) => id === block);
+    expect(part).toBeDefined();
+    expect(part?.kinds).not.toContain(kind);
+    const parsed = parseNotation(source);
+    if (block === "gauge") {
+      const line =
+        source.split("\n").findIndex((text) => text.trimStart().startsWith("gauge ")) + 1;
+      expect(parsed).toMatchObject({
+        ok: false,
+        errors: expect.arrayContaining([expect.objectContaining({ line })]),
+      });
+    } else {
+      if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+      const box = [...source.matchAll(/^box (\S+) as (.+)$/gmu)].map(([, id, name]) => ({
+        id,
+        name,
+      }));
+      expect(box).toHaveLength(2);
+      expect(
+        validateDiagram({
+          ...parsed.diagram,
+          blocks: { ...parsed.diagram.blocks, box },
+        }),
+      ).toMatchObject({
+        ok: false,
+        errors: expect.arrayContaining([expect.objectContaining({ pointer: "/blocks/box" })]),
+      });
+    }
   });
 });
 
 describe("カタログの部品の頁 (#3166)", () => {
   it("strip-time-figure-uses-meter", () => {
     // 中身の帯の頁の時間軸の図は物差しを使う (#3165)
-    expect(snippetOf("strip", "time", "ja") ?? "", "中身の帯の部品の時間軸の図が物差しを使わない").toContain("[meter:");
-    expect(snippetOf("strip", "time", "en") ?? "", "中身の帯の部品の英語の時間軸の図が物差しを使わない").toContain("[meter:");
+    expect(
+      snippetOf("strip", "time", "ja") ?? "",
+      "中身の帯の部品の時間軸の図が物差しを使わない",
+    ).toContain("[meter:");
+    expect(
+      snippetOf("strip", "time", "en") ?? "",
+      "中身の帯の部品の英語の時間軸の図が物差しを使わない",
+    ).toContain("[meter:");
   });
 
   it("catalog-common-parts-listed", () => {
-    expect(PART_CASES.filter(isCommon).length, "部品の表にどの図でも使える部品が無い").toBeGreaterThan(0);
-    expect(PART_CASES.filter((part) => !isCommon(part)).length, "部品の表に図の種類だけの部品が無い").toBeGreaterThan(0);
+    expect(
+      PART_CASES.filter(isCommon).length,
+      "部品の表にどの図でも使える部品が無い",
+    ).toBeGreaterThan(0);
+    expect(
+      PART_CASES.filter((part) => !isCommon(part)).length,
+      "部品の表に図の種類だけの部品が無い",
+    ).toBeGreaterThan(0);
     // どの図でも使える部品は、状態遷移図と枝分かれの図と時間軸の図と木の図でも描く (#3163、#3164、#3165、#3233)。
-    // 量の目盛り (#3880) と場面 (#3878) は、flow と lineup の 2 種類だけに置くと決めた部品なので、この確かめから外し、2 種類のままかを別に確かめる
-    const narrow: Readonly<Record<string, readonly Kind[]>> = { gauge: ["flow", "lineup"], scene: ["flow", "lineup"] };
+    // 量の目盛りと場面は、描画と原本の両方で使える図に限る。
+    const sceneKinds: readonly Kind[] = [
+      "flow",
+      "lineup",
+      "layers",
+      "match",
+      "nest",
+      "net",
+      "steps",
+      "compare",
+      "table",
+      "plan",
+      "sum",
+      "scale",
+      "heat",
+      "stat",
+      "parts",
+    ];
+    const narrow: Readonly<Record<string, readonly Kind[]>> = {
+      gauge: ["compare", "flow", "heat", "lineup", "scale", "table"],
+      scene: sceneKinds,
+    };
     for (const [id, kinds] of Object.entries(narrow)) {
-      expect([...(PART_CASES.find((part) => part.id === id)?.kinds ?? [])].sort(), `${id} を描く図の種類`).toEqual([...kinds].sort());
+      expect(
+        [...(PART_CASES.find((part) => part.id === id)?.kinds ?? [])].sort(),
+        `${id} を描く図の種類`,
+      ).toEqual([...kinds].sort());
     }
     for (const kind of ["state", "git", "time", "tree"] as const) {
       expect(
         PART_CASES.filter(isCommon)
-          .filter((part) => narrow[part.id] === undefined)
+          .filter((part) =>
+            [
+              "box",
+              "strip",
+              "step",
+              "source",
+              "icon",
+              "note",
+              "link",
+              "edge",
+              "edge-label",
+              "carry",
+            ].includes(part.id),
+          )
           .filter((part) => !part.kinds.includes(kind))
           .map((part) => part.id),
         `${kind} の図を描かない、どの図でも使える部品がある`,

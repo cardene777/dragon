@@ -15,6 +15,6 @@ export const GROUP_HEADS = ["group", "end"] as const;
 export const block: Block = {
   name: "group",
   rank: 10,
-  attach: { how: "place", only: "architecture" },
+  attach: { how: "place", only: "architecture", also: ["match", "net", "sequence"] },
   words: { heads: GROUP_HEADS, attrs: { group: ["note"] } },
 };

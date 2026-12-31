@@ -19,6 +19,7 @@
  * 読む処理と描く処理は、読む間と描く間だけ定義を有効にする (`withUserBlocks`)。
  * 箱の描き方と線の描き方と印の描き方は、引数を増やさずにここから名前で引く。
  */
+import type { BoxAppearance } from "./blocks/box/appearance";
 import type { Color } from "./blocks/color/block";
 import type { BoxFit, Point, Rect, SlotRoom } from "./layout/scene";
 import type { DiagramModel } from "./schema";
@@ -44,7 +45,7 @@ export interface UserPaint {
 }
 
 /** 足すブロックの定義 1 つ */
-export interface UserBlock {
+export interface UserBlock extends BoxAppearance {
   /** `+` で始まる名前。記法では行の頭の語 (箱)、線の矢印の代わり (線)、`icon:` の値 (印) に書く */
   name: string;
   base: UserBase;
@@ -88,7 +89,7 @@ export interface UserBlockUseMessages {
 const USE_MESSAGES: Readonly<Record<NotationLang, UserBlockUseMessages>> = {
   ja: {
     versionMissing: "ブロックの定義の前に、定義の形の版の行 (blocks 1) を書く",
-    undefinedBlock: (name) => `${name} のブロックは定義されていない。図の頭の blocks 1 の後か、頁の link か、引数 blocks で定義する`,
+    undefinedBlock: (name) => `${name} のブロックは定義されていない。図の頭の blocks 1 の後か、ページの link か、引数 blocks で定義する`,
     wrongBase: (name, base, want) => `${name} は ${base} を元にしたブロックで、${want} の所には書けない`,
     badPath: `path に書けるのは path の文法の字 (命令の字と数と区切り) だけで、${PATH_MAX} 字まで`,
   },

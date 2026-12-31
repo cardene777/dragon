@@ -49,8 +49,14 @@ interface Layout {
   valuePipes: ValuePipe[];
 }
 interface Api {
-  parseNotation(text: string, options: { lang: string }): { ok: true; diagram: unknown } | { ok: false; errors: { line: number; message: string }[] };
-  renderDiagram(diagram: unknown, options: { lang: string }): { svg: string; layout: Layout };
+  parseNotation(
+    text: string,
+    options: { lang: string },
+  ): { ok: true; diagram: unknown } | { ok: false; errors: { line: number; message: string }[] };
+  renderDiagram(
+    diagram: unknown,
+    options: { lang: string; design: "classic" },
+  ): { svg: string; layout: Layout };
 }
 const api = dragon as unknown as Api;
 
@@ -75,9 +81,13 @@ const NAMES = [
 const RADIUS = LOOK.edge.bend;
 
 function drawn(name: string): { svg: string; layout: Layout } {
-  const parsed = api.parseNotation(readFileSync(join(FIXTURES, `side-port-${name}.dragon`), "utf8"), { lang: "ja" });
-  if (!parsed.ok) throw new Error(parsed.errors.map((e) => `${e.line}行目 ${e.message}`).join("\n"));
-  return api.renderDiagram(parsed.diagram, { lang: "ja" });
+  const parsed = api.parseNotation(
+    readFileSync(join(FIXTURES, `side-port-${name}.dragon`), "utf8"),
+    { lang: "ja" },
+  );
+  if (!parsed.ok)
+    throw new Error(parsed.errors.map((e) => `${e.line}行目 ${e.message}`).join("\n"));
+  return api.renderDiagram(parsed.diagram, { lang: "ja", design: "classic" });
 }
 
 /** パスの d を、命令の文字と数の組に分ける */
@@ -100,7 +110,9 @@ describe("トップページの図の良い所を取り込んだパイプ図", (
         const [sx, sy] = pipe.points[0] as Point;
         const d = cases.find((c) => {
           const first = commands(c)[0];
-          return first !== undefined && near(first.n[0] as number, sx) && near(first.n[1] as number, sy);
+          return (
+            first !== undefined && near(first.n[0] as number, sx) && near(first.n[1] as number, sy)
+          );
         });
         if (!d) {
           bad.push(`${name} ${pipe.from}から${pipe.to}: 壁の線が無い`);
@@ -139,8 +151,14 @@ describe("トップページの図の良い所を取り込んだパイプ図", (
         for (const part of d.split(/(?=M )/)) {
           const cmds = commands(part);
           for (let i = 1; i < cmds.length; i++) {
-            const [p, q] = [cmds[i - 1], cmds[i]] as [{ c: string; n: number[] }, { c: string; n: number[] }];
-            const end = (x: { c: string; n: number[] }): Point => (x.c === "Q" ? [x.n[2] as number, x.n[3] as number] : [x.n[0] as number, x.n[1] as number]);
+            const [p, q] = [cmds[i - 1], cmds[i]] as [
+              { c: string; n: number[] },
+              { c: string; n: number[] },
+            ];
+            const end = (x: { c: string; n: number[] }): Point =>
+              x.c === "Q"
+                ? [x.n[2] as number, x.n[3] as number]
+                : [x.n[0] as number, x.n[1] as number];
             if (q.c === "Q") {
               corners++;
               const [cx, cy] = [q.n[0] as number, q.n[1] as number];

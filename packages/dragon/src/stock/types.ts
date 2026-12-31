@@ -61,7 +61,7 @@ export interface StockEventDecl {
 export type StockLook = "zones";
 
 /** 物の集まりの図の形。`chain` は出来事の連なり */
-export type StockShape = "chain";
+export type StockShape = "chain" | "legacy";
 
 /** 物の集まりの図の宣言。原本の根の `stock` の欄 */
 export interface StockSpec {

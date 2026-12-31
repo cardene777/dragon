@@ -10,11 +10,22 @@
  * 足したブロックの定義を持つ記法は、定義を読む処理の塊 (#3399) が届いてから読む (#3407)。
  * 配管の図は、見本帳の build が収めた並べ方 (`vite-pipe-layouts.ts`、#3748) を読んでから描き、道を探さずに描く。
  */
-import { type Diagram, diagramKind, type LineStyle, lookOf, mountDiagram, parseNotation, type Player, readDiagram, type StoredPipeLayout, type Theme } from "@cardenelabs/dragon/light";
-import { type ReactElement, useEffect, useMemo, useRef } from "react";
+import {
+  type Diagram,
+  diagramKind,
+  type LineStyle,
+  lookOf,
+  mountDiagram,
+  parseNotation,
+  type Player,
+  readDiagram,
+  type StoredPipeLayout,
+  type Theme,
+} from "@cardenelabs/dragon/light";
+import { type MouseEvent, type ReactElement, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Lang } from "../text";
-import { useDefinitions, useKind, useLine, useLook, useValidator } from "./kinds";
+import { useDefinitions, useKind, useLine, useLook, useParts, useValidator } from "./kinds";
 import { KindState } from "./KindState";
 
 interface Props {
@@ -33,7 +44,13 @@ interface Props {
   onStep?: (step: number) => void;
   /** 流さずに段 `pausedAt` (0 から) の止め絵で置く。段の数を超えた時は最後の段で止める */
   pausedAt?: number;
+  /** 頁で見せる形。再生のボタンを出さず、全部を描いた図を置く。箱を押すと説明が開く */
+  still?: boolean;
+  /** 押して説明を開いた物の名札を受け取る。閉じた時は `undefined` */
+  onPick?: (id: string | undefined) => void;
+  onReady?: () => void;
   className?: string;
+  compact?: boolean;
 }
 
 /** 原本の JSON の字を読む。JSON として読めない時と検査を通らない時は `null` */
@@ -68,8 +85,33 @@ function readNotation(text: string): Diagram | null {
   return parsed.ok ? parsed.diagram : null;
 }
 
-export function LiveFigure({ notation, lang, theme, palette, line, whole = false, json = false, onStep, pausedAt, className }: Props): ReactElement {
+export function LiveFigure({
+  notation,
+  lang,
+  theme,
+  palette,
+  line,
+  whole = false,
+  json = false,
+  onStep,
+  pausedAt,
+  still = false,
+  onPick,
+  onReady,
+  className,
+  compact = false,
+}: Props): ReactElement {
   const host = useRef<HTMLDivElement>(null);
+  const [paper, setPaper] = useState<number>();
+  useEffect(() => {
+    const el = host.current;
+    if (!compact || !el) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width > 0) setPaper(Math.floor(entry.contentRect.width));
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [compact]);
   const source = useMemo(() => sourceOfText(notation, json), [notation, json]);
   const kind = source === undefined ? undefined : diagramKind(source);
   // 原本の JSON は原本の形の検査の塊も待つ。記法から読んだ図は検査を要らない (#3400)
@@ -80,7 +122,10 @@ export function LiveFigure({ notation, lang, theme, palette, line, whole = false
   const drawn = useLine(line).status === "ready";
   // 種類の行に `[shape: pipe]` を書いた時系列図は、パイプ図の部品で描く見た目の塊も待つ (#3720)
   const looked = useLook(lookOf(source)).status === "ready";
-  const ready = useKind(kind).status === "ready" && checked && defined && drawn && looked;
+  // 絵柄集の絵柄と技術のロゴを書いた図は、その図が使う分が届くのを待つ
+  const pictured = useParts(notation, source).status !== "loading";
+  const ready =
+    useKind(kind).status === "ready" && checked && defined && drawn && looked && pictured;
   const diagram = useMemo((): Diagram | null => {
     if (!ready) return null;
     const read = json ? readJson(notation) : readNotation(notation);
@@ -91,30 +136,59 @@ export function LiveFigure({ notation, lang, theme, palette, line, whole = false
   }, [notation, whole, json, ready]);
   // 段の知らせ先は描くたびに替わりうるので、置き直さずに最新の物を呼ぶ
   const stepTo = useRef(onStep);
+  const readyTo = useRef(onReady);
   useEffect(() => {
     stepTo.current = onStep;
-  });
+    readyTo.current = onReady;
+  }, [onStep, onReady]);
 
   useEffect(() => {
     const el = host.current;
-    if (!el || !diagram || !ready) return;
+    if (!el || !diagram || !ready || (compact && !paper)) return;
     let player: Player | undefined;
     let gone = false;
+    let painted = 0;
     const mount = (layouts?: StoredPipeLayout[]): void => {
       if (gone) return;
-      player = mountDiagram(el, diagram, { palette, theme, lang, ...(line ? { line } : {}), ...(layouts ? { layouts } : {}), pausedAt, onStep: (step) => stepTo.current?.(step) });
+      player = mountDiagram(el, diagram, {
+        palette,
+        theme,
+        lang,
+        ...(line ? { line } : {}),
+        ...(layouts ? { layouts } : {}),
+        ...(still ? { controls: "none" as const } : {}),
+        ...(compact ? { compactPaper: paper } : {}),
+        pausedAt,
+        onStep: (step) => stepTo.current?.(step),
+      });
+      if (readyTo.current)
+        painted = requestAnimationFrame(() => {
+          painted = requestAnimationFrame(() => readyTo.current?.());
+        });
     };
     // 配管の図は build が収めた並べ方を読んでから描き、道を探さずに描く (#3748)
     if (diagram.kind === "pipe") void import("./pipe-layouts").then((m) => m.pipeLayoutsFor(notation, lang)).then(mount, () => mount());
     else mount();
     return () => {
       gone = true;
+      cancelAnimationFrame(painted);
       player?.destroy();
     };
-  }, [diagram, ready, palette, theme, lang, line, pausedAt, notation]);
+  }, [diagram, ready, palette, theme, lang, line, pausedAt, still, notation, compact, paper]);
+
+  // 押せる物は、図の側が `box:<名札>` の印を付けている。図の中の何も無い所を押すと選び直しになる。
+  // 図は影の木の中に在り、`event.target` は影の木の外の枠に替わるので、通った要素の並びから探す
+  const pick = (event: MouseEvent<HTMLDivElement>): void => {
+    const path = event.nativeEvent.composedPath();
+    if (!path.some((el) => el instanceof SVGElement)) return;
+    const hit = path
+      .find((el): el is Element => el instanceof Element && el.hasAttribute("data-dt-hit"))
+      ?.getAttribute("data-dt-hit");
+    onPick?.(hit?.startsWith("box:") ? hit.slice("box:".length) : undefined);
+  };
 
   return (
-    <div ref={host} className={className}>
+    <div ref={host} className={className} onClickCapture={onPick && pick}>
       <KindState kind={kind} lang={lang} />
     </div>
   );

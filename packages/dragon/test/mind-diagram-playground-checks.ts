@@ -32,7 +32,8 @@ interface Source {
 }
 
 /** repo の file の中身。無ければ空 */
-const repoText = (path: string): string => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "");
+const repoText = (path: string): string =>
+  existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "";
 
 describe("考えを広げる地図の書き方の文書 (#3619)", () => {
   it("mind-docs-describe-the-notation", () => {
@@ -55,7 +56,7 @@ describe("考えを広げる地図の書き方の文書 (#3619)", () => {
       expect(mindFences(text), `${path} に考えを広げる地図として読める dragon の囲みが無い`).toBeGreaterThan(0);
     }
     // README の描ける図の欄に考えを広げる地図が載る
-    expect(/^\| Diagram kinds \|.*\bmind map\b/imu.test(repoText("README.md")), "README.md の描ける図の欄に mind map が無い").toBe(true);
+    expect(repoText("README.md"), "README.md にMind mapの行が無い").toContain("| [Mind map](");
     // 使い方の頁は節の本文 (content.ts)、節の記法の例 (docs/examples)、ブロックの段落 (gallery/docs.ts) から組む
     const content = repoText("apps/playground-spa/src/docs/content.ts");
     expect(/SECTIONS = \[[^\]]*"mind"/u.test(content), "使い方の頁の節に考えを広げる地図 (mind) が無い").toBe(true);

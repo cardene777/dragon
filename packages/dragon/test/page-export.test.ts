@@ -2,7 +2,7 @@
  * mdから1つのHTMLの頁を書き出す (#3755)。
  *
  * `dragon export notes.md` とNodeの入口の`exportPage`が、mdの説明と図を見出しごとのタブに分けた頁を書く。
- * Nodeの入口も命令と同じく、後から読む種類 (判定の表と、手順の図の分かれ道) の図を載せたmdを書き出す (#4026)。
+ * Nodeの入口も命令と同じく、後から読む種類 (判定表と、フロー図の分かれ道) の図を載せたmdを書き出す (#4026)。
  * `#`は頁の題、最初の`##`より前は入口、`##`は段、`###`は項目、`####`はタブ、`#####`はタブの中のタブになる。
  * `![名前](path)`だけの行は別のfileの中身を載せ、mdの在るフォルダの外のfileは拒む。
  * 入口の図の箱は`[link: #<場所の名前>]`で項目に結び、無い項目を指す飛び先は拒む。
@@ -432,7 +432,7 @@ describe("mdから頁を書き出す (#3755)", () => {
   it("readme-documents-page-export", () => {
     const cases: [string, string][] = [
       ["README.md", "## Write a page from Markdown"],
-      ["README.ja.md", "## mdから頁を書き出す"],
+      ["README.ja.md", "## mdからページを書き出す"],
     ];
     for (const [file, heading] of cases) {
       const text = readFileSync(join(ROOT, file), "utf8");

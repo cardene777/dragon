@@ -13,7 +13,7 @@ Pick `chart` instead when the items do not overlap and only their sizes are comp
 
 | Line | Meaning |
 |---|---|
-| `venn <title>` | The first line. A set overlap diagram |
+| `venn <title>` | The first line. A venn diagram |
 | `venn <title> [shape: dots]` | The first line, counting with dots instead of circles. `[shape: dots, unit: <count>]` sets how many each dot stands for; without `unit` the diagram picks 1, 2 or 5 times a power of 10 so that the dots come to about 100 |
 | `item <id> as <name> [color: ...]` | A set, written before the first `step`. Two sets sit left and right, three sit top left, top right and below. A diagram takes 2 or 3 sets, and the id cannot be `none` or hold a `&` |
 | `set <id>: <count>` | The total of a set. Its circle appears in the step that first writes it, with the name and the total outside the circle. A later step can rewrite it |
@@ -81,4 +81,36 @@ step All three
 step None
   say The 1,280 addresses in none stay grey in the box of the whole.
   set none: 1280
+```
+
+## The same diagram in JSON
+
+This short JSON draws the [venn example in the cheatsheet](../cheatsheet.md#venn).
+
+```json
+{
+  "kind": "venn",
+  "title": "Morning and night runners",
+  "steps": [
+    {
+      "title": "Count",
+      "say": "30 run in the morning, 20 at night, and 5 at both times.",
+      "set": {
+        "morning": 30,
+        "night": 20,
+        "morning & night": 5
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "morning",
+      "name": "Run in the morning"
+    },
+    {
+      "id": "night",
+      "name": "Run at night"
+    }
+  ]
+}
 ```

@@ -39,7 +39,8 @@ interface Source {
 }
 
 /** repo の file の中身。無ければ空 */
-const repoText = (path: string): string => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "");
+const repoText = (path: string): string =>
+  existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "";
 
 describe("手順の図の書き方の文書 (#3561)", () => {
   it("docs-describe-flow-diagram", () => {
@@ -86,7 +87,8 @@ describe("手順の図の書き方の文書 (#3561)", () => {
     expect(added("CHANGELOG.md").includes("`flow`") && added("CHANGELOG.md").includes("`choice"), "CHANGELOG.md の Added に手順の図 (flow と choice) が無い").toBe(true);
     expect(added("CHANGELOG.ja.md").includes("`flow`") && added("CHANGELOG.ja.md").includes("手順の図"), "CHANGELOG.ja.md の Added に手順の図が無い").toBe(true);
     // 前提が手順の図を描ける図の種類に数える
-    const kinds = repoText(".ikkan/premises/product.md").split("\n").find((line) => line.startsWith("- 描ける図の種類は")) ?? "";
-    expect(kinds.includes("手順の図 (`flow`"), "前提 (product.md) の描ける図の種類に手順の図 (flow) が無い").toBe(true);
+    expect(repoText(".ikkan/premises/product.md"), "前提の図の一覧にフロー図が無い").toMatch(
+      /^\| フロー図\s+\| `flow`\s+\|$/mu,
+    );
   });
 });

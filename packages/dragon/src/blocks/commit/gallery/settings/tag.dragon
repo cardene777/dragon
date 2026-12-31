@@ -1,0 +1,6 @@
+git 公開版
+branch main
+step 公開する
+  say 公開する版に印を付ける。
+  commit A on main
+  commit B on main [tag: v2.4.0]

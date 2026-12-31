@@ -2,6 +2,7 @@
 import type { BlockUses } from "../../gallery";
 
 export const uses = {
+  "attr:diagram.carry": (v) => v.diagram.carry !== undefined,
   "attr:edge.carry": (v) => v.edges.some((e) => e.carry.kind === "coin" || e.carry.kind === "none"),
   /** 枝分かれの図の線は書かなければ送る側の名前の札を運ぶので、その札は書いた札に数えない */
   "attr:edge.tag": (v) => v.edges.some((e) => e.carry.kind === "tag" && !(v.diagram.kind === "git" && e.carry.text === e.from)),

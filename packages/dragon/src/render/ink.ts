@@ -61,6 +61,7 @@ export interface Trace {
   to: string;
   points: Point[];
   shown: Shown[];
+  parallelGap?: number;
 }
 
 /** 箱を結ぶ線でないのに字を横切る時間軸の部品の呼び名 (#3631)。`needle`は段の終わりの針、`span`は範囲の囲みで`text`は囲みの札の字 */
@@ -106,7 +107,13 @@ export interface OverlapSpot {
  */
 export type Overlap =
   | { kind: "texts"; step: number; texts: [string, string]; spots: [OverlapSpot, OverlapSpot] }
-  | { kind: "line"; step: number; text: string; line: { from: string; to: string }; spots: [OverlapSpot] };
+  | {
+      kind: "line";
+      step: number;
+      text: string;
+      line: { from: string; to: string };
+      spots: [OverlapSpot];
+    };
 
 /** 重なりに数える食い込みの下限 (px)。縁が触れただけの字を数えない */
 const BITE = 0.5;
@@ -143,8 +150,11 @@ export function findOverlaps(inks: Ink[], stills: number[], traces: Trace[] = []
  */
 export function describeOverlap(overlap: Overlap, lang: NotationLang = DEFAULT_LANG): string {
   const t = FIGURE_TEXT[lang];
-  const partName = (part: InkPart): string => (part.kind === "icon" ? t.iconOf(part.box) : part.kind === "coin" ? t.coin : t.envelope);
-  const name = (spot: OverlapSpot): string => (spot.badge ? t.badgeName(spot.text) : spot.part ? partName(spot.part) : t.quoted(spot.text));
-  if (overlap.kind === "texts") return t.textsOverlap(name(overlap.spots[0]), name(overlap.spots[1]));
+  const partName = (part: InkPart): string =>
+    part.kind === "icon" ? t.iconOf(part.box) : part.kind === "coin" ? t.coin : t.envelope;
+  const name = (spot: OverlapSpot): string =>
+    spot.badge ? t.badgeName(spot.text) : spot.part ? partName(spot.part) : t.quoted(spot.text);
+  if (overlap.kind === "texts")
+    return t.textsOverlap(name(overlap.spots[0]), name(overlap.spots[1]));
   return t.lineCrosses(overlap.line.from, overlap.line.to, name(overlap.spots[0]));
 }

@@ -5,9 +5,9 @@ state States of a support request until it closes
 box new as New [note: Gets a number, color: blue, icon: doc]
 box working as In progress [note: Owner looks into it, color: violet, icon: user]
 box waiting as Awaiting reply [note: Waits for the user, color: amber, icon: clock]
-box resolved as Resolved [note: Confirmed fixed, color: green, icon: check]
+box resolved as Resolved [note: Confirmed fixed, color: blue, icon: check]
 box reopened as Reopened [note: Same issue came back, color: violet, icon: refresh]
-box closed as Closed [note: Kept on record, color: green, icon: lock]
+box closed as Closed [note: Kept on record, color: blue, icon: lock]
 box autoclosed as Auto-closed [note: No reply came, color: rose, icon: x]
 
 strip Request #318: Owner, Reply, Elapsed

@@ -1,0 +1,9 @@
+chart 会員数 [shape: line, curve: straight, tag: box, back: sheet, axis: on, pattern: none]
+item shop as 売り場
+item app as アプリ
+step 5月
+  set shop: 25
+  set app: 16
+step 6月
+  set shop: 40
+  set app: 22

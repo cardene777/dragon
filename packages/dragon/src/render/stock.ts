@@ -8,6 +8,7 @@
  * 色と字の大きさは値の表 (`look/stock.ts` と `look/values.ts`) から読み、見た目の規則はこの図の SVG にだけ書く。
  * この file は後から読む物の集まりの図の塊 (`kinds/stock.ts`) だけが読む
  */
+import { partReveal } from "./reveal";
 import { crossPath, MIDDLE, say } from "../blocks/card/draw";
 import { cs } from "../blocks/color/draw";
 import type {
@@ -163,7 +164,8 @@ function containerFrame(layout: StockLayout, ctx: Ctx): string {
   const c = layout.container;
   if (!c) return "";
   const head = heading(ctx, c.x + L.pool.pad, c.y + L.pool.nameY, c.name, undefined, ALWAYS);
-  const frame = `<g data-stock-container="" style="${cs("green")}"><rect class="dg-sk-pool" ${box(c, L.pool.radius, ctx)}/>${head}</g>`;
+  const face = ctx.paper ? ' style="fill:var(--surf);stroke:var(--ink)"' : "";
+  const frame = `<g data-stock-container="" style="${cs(ctx.paper ? "slate" : "green")}"><rect class="dg-sk-pool" ${box(c, L.pool.radius, ctx)}${face}/>${head}</g>`;
   const mouth = c.mouth;
   if (!mouth) return frame;
   const lanes =
@@ -175,7 +177,7 @@ function containerFrame(layout: StockLayout, ctx: Ctx): string {
       return `<rect class="dg-sk-mouth" x="${r1(e.x + e.w)}" y="${r1(cy - lane / 2)}" width="${r1(c.x - e.x - e.w + mouth.w / 2)}" height="${r1(lane)}"/><path class="dg-sk-lip" d="M${r1(e.x + e.w)} ${r1(cy - lane / 2)}H${r1(c.x)}M${r1(e.x + e.w)} ${r1(cy + lane / 2)}H${r1(c.x)}"/>`;
     })
     .join("");
-  return `${frame}<g style="${cs("amber")}">${paths}<rect data-stock-mouth="" class="dg-sk-mouth" ${box(mouth, mouth.w / 2, ctx)}/></g>`;
+  return `${frame}<g style="${cs(ctx.paper ? "slate" : "amber")}">${paths}<rect data-stock-mouth="" class="dg-sk-mouth" ${box(mouth, mouth.w / 2, ctx)}/></g>`;
 }
 
 /** 受け皿。点線の枠と題 */
@@ -218,6 +220,8 @@ function firstStep(layout: StockLayout, id: string): number {
  */
 function eventFrame(e: StockEventSeat, ctx: Ctx, from = 0): string {
   const attrs = ` data-stock-event="${esc(e.id)}" data-form="${e.form}"`;
+  const color = cs(ctx.paper ? "slate" : "amber");
+  const face = ctx.paper ? ' style="fill:var(--surf);stroke:var(--ink)"' : "";
   if (e.form === "dot") {
     const name = text(
       ctx,
@@ -233,8 +237,8 @@ function eventFrame(e: StockEventSeat, ctx: Ctx, from = 0): string {
       ? `<path data-stock-earlier="${esc(e.id)}" class="dg-sk-stub" d="${e.stub.w >= e.stub.h ? `M${r1(e.stub.x)} ${r1(e.y + e.h / 2)}H${r1(e.stub.x + e.stub.w)}` : `M${r1(e.x + e.w / 2)} ${r1(e.stub.y)}V${r1(e.stub.y + e.stub.h)}`}"/>`
       : "";
     const rise = from > 0 ? ` class="dg-a"` : "";
-    const style = from > 0 ? `${cs("amber")};${ctx.m.rise(windowOf(ctx, from)[0])}` : cs("amber");
-    return `${stub}<g${attrs}${rise} style="${style}"><rect class="dg-sk-gate" ${box(e, e.h / 2, ctx)}/>${name}</g>`;
+    const style = from > 0 ? `${color};${ctx.m.rise(windowOf(ctx, from)[0])}` : color;
+    return `${stub}<g${attrs}${rise} style="${style}"><rect class="dg-sk-gate" ${box(e, e.h / 2, ctx)}${face}/>${name}</g>`;
   }
   if (e.form === "frame") {
     const name = text(
@@ -258,7 +262,7 @@ function eventFrame(e: StockEventSeat, ctx: Ctx, from = 0): string {
             T.eventNote,
             ALWAYS,
           );
-    return `<g${attrs} style="${cs("amber")}"><rect class="dg-sk-frame" ${box(e, L.gate.radius, ctx)}/>${name}${note}</g>`;
+    return `<g${attrs} style="${color}"><rect class="dg-sk-frame" ${box(e, L.gate.radius, ctx)}${face}/>${name}${note}</g>`;
   }
   const lineH = L.gate.lineH;
   const noteH = lineH - 2;
@@ -296,7 +300,7 @@ function eventFrame(e: StockEventSeat, ctx: Ctx, from = 0): string {
     );
     y += noteH;
   }
-  return `<g${attrs} style="${cs("amber")}"><rect class="dg-sk-gate" ${box(e, L.gate.radius, ctx)} ${ctx.sh}/>${parts.join("")}</g>`;
+  return `<g${attrs} style="${color}"><rect class="dg-sk-gate" ${box(e, L.gate.radius, ctx)} ${ctx.sh}${face}/>${parts.join("")}</g>`;
 }
 
 /** 規則の行。番号の四角と名前 */
@@ -434,6 +438,7 @@ function cardBody(
   shown: Shown[],
   strikeAt: number | undefined,
   used: boolean,
+  strike: boolean,
 ): string {
   const { x, y, w, h } = seat;
   const r = partRadius(ctx.corner, L.card.radius);
@@ -453,7 +458,7 @@ function cardBody(
   parts.push(text(ctx, "dg-sk-cn", tx, nameY, seat.name, T.card, shown));
   if (seat.amount !== undefined)
     parts.push(text(ctx, "dg-sk-am", tx, amountY, seat.amount, T.amount, shown));
-  if (used) {
+  if (used && strike) {
     const lines = [
       [nameY, seat.name, T.card] as const,
       ...(seat.amount === undefined ? [] : [[amountY, seat.amount, T.amount] as const]),
@@ -475,23 +480,27 @@ function cardBody(
  * 段 `s` の物のカード。作った物は作った出来事の上から弾んで席へ入り、使った物は前の席から滑って薄くなる。
  * 印を付ける段は、印を付けた物の縁を光らせ、ほかの物を印を付けた時刻から薄くする
  */
-function itemCard(seat: StockSeat, ctx: Ctx, s: number, window: Shown): string {
+function itemCard(seat: StockSeat, ctx: Ctx, s: number, window: Shown, thinChain: boolean): string {
   const { m } = ctx;
   const made = seat.state === "made";
   const usedNow = seat.state === "used" && !seat.spent;
   const at = seat.event === undefined ? window[0] : eventAt(ctx, s, seat.event);
   const pickAt = seat.pickAt === undefined ? window[0] : eventAt(ctx, s, seat.pickAt);
   const shown: Shown[] = made ? [[at, window[1]]] : [window];
-  const parts = [cardBody(seat, ctx, shown, usedNow ? at : undefined, seat.state === "used")];
+  const used = seat.state === "used";
+  const parts = [cardBody(seat, ctx, shown, usedNow ? at : undefined, used, !thinChain)];
   const outline = (color: ColorKey, a: number): string =>
     `<rect class="dg-sk-on${a > window[0] ? " dg-a" : ""}" ${box(seat, L.card.radius, ctx)} style="${cs(color)}${a > window[0] ? `;${m.vis(a, m.last)}` : ""}"/>`;
-  if (made) parts.push(outline("green", at));
-  if (seat.pick === "on") parts.push(outline("blue", pickAt));
+  if (made && !thinChain) parts.push(outline("green", at));
+  if (seat.pick === "on" && !thinChain) parts.push(outline("blue", pickAt));
   // 濃さは物の要素に書き、検査と使う側が要素から読めるようにする
   let fade = "";
-  if (seat.spent && seat.pick !== "on") fade = ` opacity="${L.card.faint}"`;
+  if (seat.spent && seat.pick !== "on" && !thinChain) fade = ` opacity="${L.card.faint}"`;
   else {
-    const times = [...(usedNow ? [at] : []), ...(seat.pick === "off" ? [pickAt] : [])];
+    const times = [
+      ...(usedNow && !thinChain ? [at] : []),
+      ...(seat.pick === "off" ? [pickAt] : []),
+    ];
     if (times.length > 0)
       fade = ` class="dg-a" style="${fadeTo(ctx, Math.min(...times), L.card.faint)}"`;
   }
@@ -522,6 +531,8 @@ function itemCard(seat: StockSeat, ctx: Ctx, s: number, window: Shown): string {
         [at + slide, 0, 0],
         [m.total, 0, 0],
       ];
+      if (ctx.paper && usedNow && dx && dy)
+        frames.splice(2, 0, [at + slide / 2, dx, 0, 1, EASE.inOut]);
       body = `<g class="dg-a" style="${m.move(frames)}">${body}</g>`;
     }
   } else if (made) body = `<g class="dg-popc dg-a" style="${m.pop(at)}">${body}</g>`;
@@ -834,7 +845,13 @@ function litFrames(layout: StockLayout, ctx: Ctx, s: number, window: Shown): str
 }
 
 /** 連なりの形の段 `s` の物の線。使われていない線は太い実線で開いた端まで伸び、使われた線は点線にする */
-function chainLine(line: StockLineSeat, ctx: Ctx, s: number, window: Shown): string {
+function chainLine(
+  line: StockLineSeat,
+  ctx: Ctx,
+  s: number,
+  window: Shown,
+  thinChain: boolean,
+): string {
   const { m } = ctx;
   const used = line.to !== undefined;
   const at = line.event === undefined ? undefined : eventAt(ctx, s, line.event);
@@ -855,7 +872,7 @@ function chainLine(line: StockLineSeat, ctx: Ctx, s: number, window: Shown): str
   else if (line.pick === "off") styles.push(fadeTo(ctx, pickAt, L.card.faint));
   const animated = styles.length > 1 ? ' class="dg-a"' : "";
   const glow =
-    line.pick === "on"
+    line.pick === "on" && !thinChain
       ? `<path class="dg-sk-track dg-a" style="${cs("blue")};${m.vis(pickAt)}" d="${d}"/>`
       : "";
   return `<g data-stock-line="${esc(line.item)}" data-state="${used ? "used" : "open"}"${line.pick ? ` data-pick="${line.pick}"` : ""}${animated} style="${styles.join(";")}">${path}${glow}${label}</g>`;
@@ -878,17 +895,18 @@ export function drawStock(
   ctx: Ctx,
 ): { base: string; css: string; attrs: string } {
   const rowsByStep: string[] = [];
+  const thinChain = ctx.paper === true && layout.lines.length > 0;
   const steps: string[] = [];
   for (let s = 0; s < ctx.t.steps.length; s++) {
     const window = windowOf(ctx, s);
     rowsByStep.push(stepGroup(ctx, s, tableRows(layout, ctx, s, window)));
     const items = layout.items
       .filter((seat) => seat.step === s)
-      .map((seat) => itemCard(seat, ctx, s, window))
+      .map((seat) => itemCard(seat, ctx, s, window, thinChain))
       .join("");
     const lines = layout.lines
       .filter((line) => line.step === s)
-      .map((line) => chainLine(line, ctx, s, window))
+      .map((line) => chainLine(line, ctx, s, window, thinChain))
       .join("");
     const tags = layout.tags
       .filter((tag) => tag.step === s)
@@ -915,14 +933,33 @@ export function drawStock(
     );
   }
   const base = [
-    queueFrame(layout, ctx),
+    partReveal(ctx, "queue", queueFrame(layout, ctx), ctx.t.steps[0]?.start ?? 0),
     tableFrame(layout, ctx, rowsByStep.join("")),
     zoneFrames(layout, ctx),
-    trayFrame(layout, ctx),
-    containerFrame(layout, ctx),
-    ruleRows(layout, ctx),
-    ...layout.events.map((e) => eventFrame(e, ctx, e.form === "dot" ? firstStep(layout, e.id) : 0)),
+    partReveal(ctx, "tray", trayFrame(layout, ctx), ctx.t.steps[0]?.start ?? 0),
+    partReveal(ctx, "container", containerFrame(layout, ctx), ctx.t.steps[0]?.start ?? 0),
+    partReveal(ctx, "rules", ruleRows(layout, ctx), ctx.t.steps[0]?.start ?? 0),
+    ...layout.events.map((e) =>
+      partReveal(
+        ctx,
+        "event",
+        eventFrame(e, ctx, e.form === "dot" ? firstStep(layout, e.id) : 0),
+        ctx.t.steps[0]?.start ?? 0,
+      ),
+    ),
     ...steps,
   ].join("");
-  return { base: `<g class="dg-sk">${base}</g>`, css: STOCK_CSS, attrs: ' data-diagram="stock"' };
+  const chainCss = thinChain
+    ? [
+        `.dg-${ctx.id} :is(.dg-sk-track,.dg-sk-spent,.dg-sk-link){stroke:var(--ink);stroke-width:${S.edge}}`,
+        `.dg-${ctx.id} [data-stock-item] .dg-sk-card{stroke:var(--ink);stroke-width:${S.edge}}`,
+        `.dg-${ctx.id} [data-stock-item]:not([data-state="used"]) .dg-sk-card{fill:${L.unusedFace}}`,
+        `.dg-${ctx.id} :is(.dg-sk-lt,.dg-sk-cn){fill:var(--ink)}`,
+      ].join("")
+    : "";
+  return {
+    base: `<g class="dg-sk">${base}</g>`,
+    css: STOCK_CSS + chainCss,
+    attrs: ' data-diagram="stock"',
+  };
 }

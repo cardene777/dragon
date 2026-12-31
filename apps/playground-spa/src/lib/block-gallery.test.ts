@@ -7,8 +7,7 @@
  * 写した行が表の行と食い違った時と、棚に無い部品の id を名乗った時に落とす。
  * 見る関数はこの file が持ち、正しい分に当てて通ることと、崩した分に当てて名指すことの両方を確かめる。
  */
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { atLoad } from "../../../../packages/dragon/test/at-load";
@@ -29,12 +28,14 @@ const ROOT = join(__dirname, "../../../..");
 interface RankedBlock {
   name: string;
   rank: number;
-  attach: { only?: string };
+  attach: { only?: string; also?: readonly string[] };
 }
 
 /** ブロックの一覧をブロックの並び (`rank`) の順に */
 async function rankedBlocks(): Promise<RankedBlock[]> {
-  const { BLOCKS } = (await import("../../../../packages/dragon/src/blocks/index")) as unknown as { BLOCKS: Record<string, RankedBlock> };
+  const { BLOCKS } = (await import("../../../../packages/dragon/src/blocks/index")) as unknown as {
+    BLOCKS: Record<string, RankedBlock>;
+  };
   return Object.values(BLOCKS).sort((a, b) => a.rank - b.rank);
 }
 
@@ -68,8 +69,11 @@ export function shelfProblems(shelves: Record<string, Shelf>, ids: readonly stri
   return [...owners].flatMap(([id, names]) => [...(ids.includes(id) ? [] : [`${id}: 棚に無い`]), ...(names.length > 1 ? [`${id}: ${names.join(", ")}`] : [])]);
 }
 
-// 件の中で `git ls-files` を起こすと、混んだ機械で 1 件 10 秒の上限を超えうる (#3816)。file を読み込む段で 1 度だけ起こし、件はその結果を読む
-const SPA_FILES = await atLoad("見本帳の頁の file を git で挙げる", () => execFileSync("git", ["ls-files", "apps/playground-spa/src"], { cwd: ROOT, encoding: "utf8" }));
+const SPA_FILES = await atLoad("見本帳の頁に実在するファイルを挙げる", () =>
+  readdirSync(join(ROOT, "apps/playground-spa/src"), { recursive: true, withFileTypes: true })
+    .filter((file) => file.isFile())
+    .map((file) => join(file.parentPath, file.name)),
+);
 
 describe("ブロックの見本帳の分 (#3345)", () => {
   it("block-rule-rows-match-grammar", () => {
@@ -98,9 +102,22 @@ describe("見本帳と決まりをブロックの置き場から作る (#3350)",
     // 見本帳の部品の一覧は、見本帳の名前と説明を持つブロックをブロックの並びで並べた物
     expect(PARTS.map((part) => part.id), "見本帳の部品の一覧").toEqual(listed.map((block) => block.name));
     // 一覧の段は付け方で分け、段の名前をコアブロックと個別ブロックにする
-    expect(PARTS.filter(isCommon).map((part) => part.id), "コアブロックの段の部品").toEqual(listed.filter((block) => block.attach.only === undefined).map((block) => block.name));
-    expect([CATALOG_TEXT.ja.sections.parts.title, CATALOG_TEXT.ja.sections["kind-parts"].title], "一覧の段の名前").toEqual(["コアブロック", "個別ブロック"]);
-    expect([CATALOG_TEXT.en.sections.parts.title, CATALOG_TEXT.en.sections["kind-parts"].title], "英語の一覧の段の名前").toEqual(["Core blocks", "Kind blocks"]);
+    expect(
+      PARTS.filter(isCommon).map((part) => part.id),
+      "コアブロックの段の部品",
+    ).toEqual(
+      listed
+        .filter(({ attach }) => attach.only === undefined || (attach.also?.length ?? 0) > 0)
+        .map((block) => block.name),
+    );
+    expect(
+      [CATALOG_TEXT.ja.sections.parts.title, CATALOG_TEXT.ja.sections["kind-parts"].title],
+      "一覧の段の名前",
+    ).toEqual(["コアブロック", "個別ブロック"]);
+    expect(
+      [CATALOG_TEXT.en.sections.parts.title, CATALOG_TEXT.en.sections["kind-parts"].title],
+      "英語の一覧の段の名前",
+    ).toEqual(["Core blocks", "Kind blocks"]);
     // 棚の部品は、棚の部品を持つブロックをブロックの並びで並べた物
     const shelves = BLOCK_SHELF as Readonly<Record<string, unknown>>;
     expect([...PART_IDS], "棚の部品").toEqual(ranked.flatMap((block) => Object.keys(own<object>(shelves, block.name) ?? {})));
@@ -119,15 +136,20 @@ describe("見本帳と決まりをブロックの置き場から作る (#3350)",
           const found = own<{ section: string } & Record<string, readonly string[]>>(docs, block.name);
           return found?.section === section ? (found[lang] ?? []) : [];
         });
-        expect(DOCS[lang].sections[section].text.filter((text) => paragraphs.has(text)), `${lang} の使い方の頁の ${section} の節のブロックの段落`).toEqual(expected);
+        expect(
+          DOCS[lang].text[section].filter((text) => paragraphs.has(text)),
+          `${lang} の使い方の頁の ${section} の節のブロックの段落`,
+        ).toEqual(expected);
       }
     }
     // 見本帳の頁の code は、見本帳の分をブロックの名前で 1 つずつ手で引かない
-    const pages = SPA_FILES.get()
-      .split("\n")
-      .filter((file) => /\.(?:ts|tsx)$/u.test(file) && !file.endsWith(".test.ts") && !file.endsWith(".gen.ts"));
+    const pages = SPA_FILES.get().filter(
+      (file) => /\.(?:ts|tsx)$/u.test(file) && !/\.(?:test|gen)\.tsx?$/u.test(file),
+    );
     expect(pages.length, "見本帳の頁の code が無い (走査の空振り)").toBeGreaterThan(0);
-    const hand = pages.filter((file) => /\bBLOCK_(?:TEXT|DOCS|SHELF|RULE)(?:\.[a-z]|\[")/u.test(readFileSync(join(ROOT, file), "utf8")));
+    const hand = pages.filter((file) =>
+      /\bBLOCK_(?:TEXT|DOCS|SHELF|RULE)(?:\.[a-z]|\[")/u.test(readFileSync(file, "utf8")),
+    );
     expect(hand, "見本帳の分をブロックの名前で手で引く file").toEqual([]);
   });
 
@@ -147,7 +169,9 @@ describe("見本帳と決まりをブロックの置き場から作る (#3350)",
     // 説明の表は部品の頁だけが読む file に書き出し、最初の画面が読む一覧は説明を読まない
     const catalog = readFileSync(join(ROOT, "apps/playground-spa/src/catalog/blocks.gen.ts"), "utf8");
     expect(catalog, "最初の画面が読む一覧が説明を読む").not.toMatch(/gallery\/desc"|BLOCK_DESC/u);
-    const { BLOCK_DESC } = (await import("../catalog/blocks-desc.gen")) as { BLOCK_DESC: Readonly<Record<string, Readonly<Record<"ja" | "en", unknown>>>> };
+    const { BLOCK_DESC } = (await import("../catalog/blocks-desc.gen")) as {
+      BLOCK_DESC: Readonly<Record<string, Readonly<Record<"ja" | "en", unknown>>>>;
+    };
     const empty = ranked.flatMap(({ name }) =>
       (["ja", "en"] as const).filter((lang) => typeof BLOCK_DESC[name]?.[lang] !== "string" || String(BLOCK_DESC[name]?.[lang]).trim() === "").map((lang) => `${name}.${lang}`),
     );

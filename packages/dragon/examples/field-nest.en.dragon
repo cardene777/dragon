@@ -1,0 +1,5 @@
+// Show a scope and the scopes it contains.
+nest Delivery zones
+box country as National [amount: 800 yen]
+box region as Region [in: country, amount: 500 yen]
+box city as City [in: region, main, amount: 0 yen]

@@ -2,7 +2,7 @@
 /**
  * 止めて見せる図を、元の幅より大きく描かない (#3934)。
  *
- * 全ての図に入る `.dg{width:100%}` が、元の幅より広い枠で図を枠いっぱいまで拡げ、縦に長い手順の図の箱の名前の字が 30px 近くになっていた。
+ * 全ての図に入る `.dg{width:100%}` が、元の幅より広い枠で図を枠いっぱいまで拡げ、縦に長いフロー図の箱の名前の字が 30px 近くになっていた。
  * 再生の部品は止めて見せる図に元の幅 (`--dg-w`) を上限として渡し、枠より狭い図を枠の真ん中に置く。
  * 見せ方を選ぶ `chooseView` も倍率を 1 で止め、字の大きさを元の字の大きさより大きく求めない。
  * jsdom は配置を測れないので、図に渡した上限と、再生の部品の見た目の規則を読む。
@@ -19,6 +19,7 @@ import "../src/kind-use/pipe";
 import "../src/kind-use/sequence";
 import { pipeBaseWidth, pipeReadableZoom } from "../src/kinds/pipe";
 import type { PipeLayout } from "../src/kinds/pipe/layout";
+import { withDesign } from "../src/look/design";
 
 type Diagramish = { [key: string]: Json };
 
@@ -28,6 +29,7 @@ const NATURAL_PX = 13;
 const PAGE_WIDTH = 728;
 /** 幅390pxの頁の左右16pxずつを除いた図の枠 */
 const PHONE_FRAME = 358;
+const classic = { design: "classic" } as const;
 
 /** 描いたSVGの見た目の規則から、図の中で最も小さい字の元の大きさを読む */
 function smallestText(svg: string): number {
@@ -71,11 +73,11 @@ afterEach(() => {
 });
 
 /** 枠の幅を `width` にして図を置く */
-function mount(diagram: Diagramish, width: number): SVGSVGElement {
+function mount(diagram: Diagramish, width: number, options?: typeof classic): SVGSVGElement {
   const host = document.createElement("div");
   Object.defineProperty(host, "clientWidth", { value: width });
   document.body.appendChild(host);
-  players.push(draw("mountDiagram")(host, structuredClone(diagram)));
+  players.push(draw("mountDiagram")(host, structuredClone(diagram), options));
   const svg = host.querySelector<SVGSVGElement>('svg[data-dragon="figure"]');
   expect(svg, "図を置けない").not.toBeNull();
   return svg as SVGSVGElement;
@@ -90,11 +92,18 @@ function capOf(svg: SVGSVGElement, frame: number): number {
 describe("止めて見せる図を元の幅より大きく描かない (#3934)", () => {
   it("fixed-figure-not-wider-than-layout", () => {
     for (const [name, diagram, width] of samples()) {
-      const { layout } = draw("renderDiagram")(diagram);
-      const svg = mount(diagram, width);
-      expect(svg.getAttribute("data-view"), `${name} / 枠 ${width}px が止めて見せる図にならない`).toBe("fixed");
-      expect(Math.ceil(layout.width), `${name} の元の幅が枠 ${width}px より狭くない`).toBeLessThan(width);
-      expect(capOf(svg, width), `${name} / 枠 ${width}px の図が元の幅より広く描かれる`).toBe(Math.ceil(layout.width));
+      const { layout } = draw("renderDiagram")(diagram, classic);
+      const svg = mount(diagram, width, classic);
+      expect(
+        svg.getAttribute("data-view"),
+        `${name} / 枠 ${width}px が止めて見せる図にならない`,
+      ).toBe("fixed");
+      expect(Math.ceil(layout.width), `${name} の元の幅が枠 ${width}px より狭くない`).toBeLessThan(
+        width,
+      );
+      expect(capOf(svg, width), `${name} / 枠 ${width}px の図が元の幅より広く描かれる`).toBe(
+        Math.ceil(layout.width),
+      );
     }
     // 上限を読む規則は止めて見せる図にだけ当て、送れる枠とキャンバス式の窓の規則 (`max-width:none`) には勝たない
     const css = [...document.querySelectorAll("style#dragon-player-css")].map((s) => s.textContent ?? "").join("");
@@ -110,7 +119,20 @@ describe("止めて見せる図を元の幅より大きく描かない (#3934)",
     const svg = mount(diagram, PAGE_WIDTH);
     const viewWidth = Number(svg.getAttribute("viewBox")?.split(" ")[2]);
     const shown = (capOf(svg, PAGE_WIDTH) / viewWidth) * NATURAL_PX;
-    expect(shown, `枠 ${PAGE_WIDTH}px で描いた手順の図の箱の名前の字`).toBeLessThanOrEqual(NATURAL_PX);
+    expect(shown, `枠 ${PAGE_WIDTH}px で描いた手順の図の箱の名前の字`).toBeLessThanOrEqual(
+      NATURAL_PX,
+    );
+  });
+
+  it("handwritten-fixed-figure-does-not-grow-to-fill-a-wide-frame", () => {
+    for (const [name, diagram] of samples()) {
+      const svg = mount(diagram, 2400);
+      const drawnWidth = Number(svg.getAttribute("width"));
+      expect(svg.getAttribute("data-view"), name).toBe("fixed");
+      expect(drawnWidth, name).toBeGreaterThan(0);
+      expect(drawnWidth, name).toBeLessThan(2400);
+      expect(capOf(svg, 2400), name).toBe(drawnWidth);
+    }
   });
 
   it("choose-view-text-capped-at-natural", () => {
@@ -127,7 +149,10 @@ describe("止めて見せる図を元の幅より大きく描かない (#3934)",
 
 describe("狭い枠で図の字を10.5pxより小さくしない (#4141)", () => {
   it("choose-view-follows-when-smallest-text-under-10-5", () => {
-    const rendered = draw("renderDiagram")(exampleDiagram("api.dragon"), { lang: "ja" });
+    const rendered = draw("renderDiagram")(exampleDiagram("api.dragon"), {
+      lang: "ja",
+      ...classic,
+    });
     const smallest = smallestText(rendered.svg);
     const scale = PHONE_FRAME / rendered.layout.width;
     expect(scale * NATURAL_PX, "箱の名前は10.5px以上に残る倍率").toBeGreaterThanOrEqual(10.5);
@@ -136,20 +161,33 @@ describe("狭い枠で図の字を10.5pxより小さくしない (#4141)", () =>
   });
 
   it("pipe-starts-at-zoom-for-smallest-text", () => {
-    const rendered = draw("renderDiagram")(exampleDiagram("swap.dragon"), { lang: "ja" });
+    const rendered = draw("renderDiagram")(exampleDiagram("swap.dragon"), {
+      lang: "ja",
+      ...classic,
+    });
     const layout = rendered.layout as PipeLayout;
     const smallest = smallestText(rendered.svg);
     const options = { zoom: "readable" as const };
-    const shown = (smallest * pipeBaseWidth(layout, PHONE_FRAME, options) * pipeReadableZoom(layout, PHONE_FRAME, options)) / layout.width;
+    const shown = withDesign(
+      classic.design,
+      () =>
+        (smallest *
+          pipeBaseWidth(layout, PHONE_FRAME, options) *
+          pipeReadableZoom(layout, PHONE_FRAME, options)) /
+        layout.width,
+    );
     expect(shown, `枠${PHONE_FRAME}pxで始める配管の図の最も小さい字`).toBeGreaterThanOrEqual(10.5);
   });
 
   it("choose-view-keeps-author-and-fixed-kinds", () => {
     const apiDiagram = exampleDiagram("api.dragon");
-    const authored = draw("renderDiagram")({ ...apiDiagram, view: "fixed" });
-    const followed = draw("renderDiagram")({ ...apiDiagram, view: "follow" });
-    const pipe = draw("renderDiagram")(exampleDiagram("swap.dragon"), { lang: "ja" });
-    const judge = draw("renderDiagram")(exampleDiagram("airdrop-check.dragon"), { lang: "ja" });
+    const authored = draw("renderDiagram")({ ...apiDiagram, view: "fixed" }, classic);
+    const followed = draw("renderDiagram")({ ...apiDiagram, view: "follow" }, classic);
+    const pipe = draw("renderDiagram")(exampleDiagram("swap.dragon"), { lang: "ja", ...classic });
+    const judge = draw("renderDiagram")(exampleDiagram("airdrop-check.dragon"), {
+      lang: "ja",
+      ...classic,
+    });
     expect(draw("chooseView")(authored, 1).mode, "原本でfixedと決めた図").toBe("fixed");
     expect(draw("chooseView")(followed, 2400).mode, "原本でfollowと決めた図").toBe("follow");
     expect(draw("chooseView")(pipe, 1).mode, "配管の図").toBe("fixed");

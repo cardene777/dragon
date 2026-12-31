@@ -45,15 +45,25 @@ const BRIDGE = "M 0 70 Q 50 0 100 70 Z";
 const LOCAL_BRIDGE = "M 0 0 L 100 0 L 50 70 Z";
 
 function readBlocks(input: unknown, options?: { lang?: NotationLang }): ReadBlocks {
-  const fn = (dragon as unknown as { readBlocks?: (input: unknown, options?: { lang?: NotationLang }) => ReadBlocks }).readBlocks;
+  const fn = (
+    dragon as unknown as {
+      readBlocks?: (input: unknown, options?: { lang?: NotationLang }) => ReadBlocks;
+    }
+  ).readBlocks;
   expect(fn, "readBlocks が @cardenelabs/dragon から出ていない").toBeDefined();
   return fn ? fn(input, options) : { ok: false, errors: [] };
 }
 
 const parse = (text: string, lang: NotationLang = "en"): Parsed => api("parseNotation")(text, { lang });
 const read = (path: string): string => readFileSync(path, "utf8");
-const dragonFiles = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(".dragon")).map((name) => join(dir, name)) : []);
-const defineOf = (parsed: Parsed): Define | undefined => (parsed.ok ? ((parsed.diagram as { define?: Define }).define ?? undefined) : undefined);
+const dragonFiles = (dir: string): string[] =>
+  existsSync(dir)
+    ? readdirSync(dir)
+        .filter((name) => name.endsWith(".dragon"))
+        .map((name) => join(dir, name))
+    : [];
+const defineOf = (parsed: Parsed): Define | undefined =>
+  parsed.ok ? ((parsed.diagram as { define?: Define }).define ?? undefined) : undefined;
 
 /** 描いた SVG の中で、`d` が `d` に等しい path */
 function pathsWith(svg: string, d: string): Element[] {
@@ -86,8 +96,13 @@ function bridgeGlyph(): string {
 }
 
 /** 描いた図の箱の札 (`dg-st`) の要素の名前と角の丸み。札は置いた箱の並び (`layout.boxes`) の順に描かれるので、その順で箱の名札に結ぶ */
-function cards(rendered: { svg: string; layout: { boxes: { id: string }[] } }): Map<string, { tag: string; rx: string | null }> {
-  const found = [...new DOMParser().parseFromString(rendered.svg, "image/svg+xml").querySelectorAll(".dg-st")];
+function cards(rendered: {
+  svg: string;
+  layout: { boxes: { id: string }[] };
+}): Map<string, { tag: string; rx: string | null }> {
+  const found = [
+    ...new DOMParser().parseFromString(rendered.svg, "image/svg+xml").querySelectorAll(".dg-st"),
+  ];
   expect(found.length, "箱の札の数が箱の数と違う").toBe(rendered.layout.boxes.length);
   return new Map(rendered.layout.boxes.map((box, i) => [box.id, { tag: found[i]?.tagName ?? "", rx: found[i]?.getAttribute("rx") ?? null }]));
 }
@@ -136,13 +151,24 @@ describe("共有のブロック集 (#3455)", () => {
     expect(text, "共有の橋の定義が path の形を持つ").not.toMatch(/^\s*shape\s+path\b/mu);
     expect(text, "共有の橋の定義が石の橋の絵柄を持たない").toMatch(new RegExp(`^\\s*icon\\s+${BRIDGE_ICON}\\s*$`, "mu"));
     const parsed = parse(USES_SHARED);
-    expect(parsed.ok, `共有の橋を使う図を読めない ${parsed.ok ? "" : JSON.stringify(parsed.errors)}`).toBe(true);
-    const rendered = draw("renderDiagram")(parsed.ok ? parsed.diagram : {}, {});
+    expect(
+      parsed.ok,
+      `共有の橋を使う図を読めない ${parsed.ok ? "" : JSON.stringify(parsed.errors)}`,
+    ).toBe(true);
+    const rendered = draw("renderDiagram")(parsed.ok ? parsed.diagram : {}, {
+      design: "classic",
+      line: "ruler",
+    });
     const svg = rendered.svg;
     const found = cards(rendered);
     expect(found.get("cc"), "共有の橋の箱の縁が、ほかの箱と同じ角の丸みの四角で描かれない").toEqual(found.get("eth"));
     expect(found.get("eth"), "比べる相手の箱の縁が角の丸み 12 の四角でない").toEqual({ tag: "rect", rx: "12" });
     expect(glyphDs(svg), "共有の橋の箱の絵柄の枠に石の橋が描かれない").toContain(bridgeGlyph());
+    const modern = draw("renderDiagram")(parsed.ok ? parsed.diagram : {}, {});
+    const modernCards = cards(modern);
+    expect(modernCards.get("eth")).toEqual({ tag: "path", rx: null });
+    expect(modernCards.get("cc")).toEqual(modernCards.get("eth"));
+    expect(glyphDs(modern.svg)).toContain(bridgeGlyph());
   });
 
   it("bridge-examples-draw-bridge-icon", () => {
@@ -159,11 +185,32 @@ describe("共有のブロック集 (#3455)", () => {
     // 比べる相手の共有の `+bridge` が在ることを先に確かめる。無ければ図の頭の定義が効くのは当たり前になる
     expect(parse(USES_SHARED).ok, "共有のブロック集に +bridge が無い").toBe(true);
     const parsed = parse(OVERRIDES_SHARED);
-    expect(parsed.ok, `図の頭の定義を持つ図を読めない ${parsed.ok ? "" : JSON.stringify(parsed.errors)}`).toBe(true);
-    expect(defineOf(parsed)?.blocks, "図の頭の定義が効かない").toEqual([{ name: "+bridge", base: "box", path: LOCAL_BRIDGE }]);
-    const svg = draw("renderDiagram")(parsed.ok ? parsed.diagram : {}, {}).svg;
-    expect(pathsWith(svg, LOCAL_BRIDGE).length, "図の頭の定義の形で描かない").toBeGreaterThan(0);
-    expect(pathsWith(svg, BRIDGE).length, "共有の形で描いた").toBe(0);
+    expect(
+      parsed.ok,
+      `図の頭の定義を持つ図を読めない ${parsed.ok ? "" : JSON.stringify(parsed.errors)}`,
+    ).toBe(true);
+    expect(defineOf(parsed)?.blocks, "図の頭の定義が効かない").toEqual([
+      { name: "+bridge", base: "box", path: LOCAL_BRIDGE },
+    ]);
+    for (const design of ["classic", "handwritten"] as const) {
+      const svg = draw("renderDiagram")(parsed.ok ? parsed.diagram : {}, {
+        design,
+        line: "ruler",
+      }).svg;
+      expect(pathsWith(svg, LOCAL_BRIDGE).length, "図の頭の定義の形で描かない").toBeGreaterThan(0);
+      expect(pathsWith(svg, BRIDGE).length, "共有の形で描いた").toBe(0);
+    }
+    const pen = draw("renderDiagram")(parsed.ok ? parsed.diagram : {}, {}).svg;
+    const shared = parse(USES_SHARED);
+    const ordinary = draw("renderDiagram")(shared.ok ? shared.diagram : {}, {}).svg;
+    const outline = (svg: string) =>
+      new DOMParser()
+        .parseFromString(svg, "image/svg+xml")
+        .querySelector('[data-node="cc"] .dg-st')
+        ?.getAttribute("d");
+    expect(outline(pen), "手描き風の上書きされた箱の輪郭").toBeTruthy();
+    expect(outline(ordinary), "手描き風の共有の箱の輪郭").toBeTruthy();
+    expect(outline(pen)).not.toBe(outline(ordinary));
   });
 
   it("unknown-user-block-still-fails", () => {
@@ -279,12 +326,32 @@ describe("Web3 と一般のシステムの共有のブロック (#3522)", () => 
     expect(new Set([...icons, BRIDGE_ICON]).size, `共有の箱のブロックの絵柄が、互いにか +bridge と重なる (${icons.join(", ")})`).toBe(icons.length + 1);
     for (const { name, block } of definitions) {
       const parsed = parse(boxDiagram(`${name} b as Shared`));
-      expect(parsed.ok, `${name} の箱を使う図を読めない ${parsed.ok ? "" : JSON.stringify(parsed.errors)}`).toBe(true);
-      const rendered = draw("renderDiagram")(parsed.ok ? parsed.diagram : {}, {});
+      expect(
+        parsed.ok,
+        `${name} の箱を使う図を読めない ${parsed.ok ? "" : JSON.stringify(parsed.errors)}`,
+      ).toBe(true);
+      const rendered = draw("renderDiagram")(parsed.ok ? parsed.diagram : {}, {
+        design: "classic",
+        line: "ruler",
+      });
       const found = cards(rendered);
-      expect(found.get("b"), `${name} の箱の縁が、ほかの箱と同じ角の丸みの四角で描かれない`).toEqual(found.get("a"));
-      expect(found.get("a"), "比べる相手の箱の縁が角の丸み 12 の四角でない").toEqual({ tag: "rect", rx: "12" });
-      expect(glyphDs(rendered.svg), `${name} の箱の絵柄の枠に ${block?.icon ?? ""} が描かれない`).toContain(glyphOf(block?.icon ?? ""));
+      expect(
+        found.get("b"),
+        `${name} の箱の縁が、ほかの箱と同じ角の丸みの四角で描かれない`,
+      ).toEqual(found.get("a"));
+      expect(found.get("a"), "比べる相手の箱の縁が角の丸み 12 の四角でない").toEqual({
+        tag: "rect",
+        rx: "12",
+      });
+      expect(
+        glyphDs(rendered.svg),
+        `${name} の箱の絵柄の枠に ${block?.icon ?? ""} が描かれない`,
+      ).toContain(glyphOf(block?.icon ?? ""));
+      const modern = draw("renderDiagram")(parsed.ok ? parsed.diagram : {}, {});
+      const modernCards = cards(modern);
+      expect(modernCards.get("a"), name).toEqual({ tag: "path", rx: null });
+      expect(modernCards.get("b"), name).toEqual(modernCards.get("a"));
+      expect(glyphDs(modern.svg), name).toContain(glyphOf(block?.icon ?? ""));
     }
   });
 
@@ -314,7 +381,22 @@ describe("Web3 と一般のシステムの共有のブロック (#3522)", () => 
     const { plain, layout } = EXAMPLES_CHECKED.get();
     expect(plain.code, `dragon check が見本で終わり方 0 にならない\n${plain.stdout}${plain.stderr}`).toBe(0);
     expect(plain.stdout.trim(), "dragon check が見本に誤りか警告を出した").toBe("");
-    expect(layout.code, `dragon check --layout が見本で終わり方 0 にならない\n${layout.stdout}${layout.stderr}`).toBe(0);
-    expect(JSON.parse(layout.stdout.trim() === "" ? "null" : layout.stdout) as unknown, "dragon check --layout が見本に誤りか崩れを出した").toEqual([]);
+    expect(
+      layout.code,
+      `dragon check --layout が見本で終わり方 0 にならない\n${layout.stdout}${layout.stderr}`,
+    ).toBe(0);
+    const output: { severity?: string; coordinates?: object; file: string }[] = JSON.parse(
+      layout.stdout,
+    );
+    expect(
+      output.filter((entry) => entry.severity),
+      "dragon check --layout が見本に誤りか崩れを出した",
+    ).toEqual([]);
+    expect(
+      output
+        .filter((entry) => entry.coordinates)
+        .map((entry) => entry.file)
+        .sort(),
+    ).toEqual([...files].sort());
   });
 });

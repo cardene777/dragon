@@ -20,7 +20,7 @@ import { dotsOf } from "../dot-count";
 import { DOTS_LOOK, DOTS_TYPE } from "../look/dots";
 import { type ColorKey, LOOK } from "../look/values";
 import { DEFAULT_LANG, type NotationLang } from "../words";
-import type { OverviewShape } from "../kinds/parts";
+import type { OverviewShape } from "../kinds/kind-parts";
 import { textWidth } from "./measure";
 import type { Point, Rect, SceneBadge } from "./scene";
 
@@ -41,7 +41,8 @@ export interface DotSize {
 }
 
 /** 広い枠の点と、狭い枠の小さな点 */
-export const dotSize = (compact: boolean): DotSize => (compact ? DOTS_LOOK.dot.compact : { pitch: DOTS_LOOK.dot.pitch, r: DOTS_LOOK.dot.r });
+export const dotSize = (compact: boolean): DotSize =>
+  compact ? DOTS_LOOK.dot.compact : { pitch: DOTS_LOOK.dot.pitch, r: DOTS_LOOK.dot.r };
 
 /**
  * 1 つの点の行き先。`places` は段ごとの群れの番号で、-1 は箱の中でまだどこにも入らない段、`undefined` はまだ現れないか消えた段。
@@ -160,9 +161,26 @@ export interface DotPlan {
 }
 
 /** 図が足す字の言葉。全体の件数、1 点の件数、どれにも入らない件数 */
-const DOT_WORDS: Readonly<Record<NotationLang, { whole: (count: string) => string; unit: (unit: string) => string; none: (count: string) => string }>> = {
-  ja: { whole: (count) => `全体 ${count}`, unit: (unit) => `1点は${unit}`, none: (count) => `どれにも入らない ${count}` },
-  en: { whole: (count) => `Total ${count}`, unit: (unit) => `1 dot = ${unit}`, none: (count) => `In none ${count}` },
+const DOT_WORDS: Readonly<
+  Record<
+    NotationLang,
+    {
+      whole: (count: string) => string;
+      unit: (unit: string) => string;
+      none: (count: string) => string;
+    }
+  >
+> = {
+  ja: {
+    whole: (count) => `全体 ${count}`,
+    unit: (unit) => `1点は${unit}`,
+    none: (count) => `どれにも入らない ${count}`,
+  },
+  en: {
+    whole: (count) => `Total ${count}`,
+    unit: (unit) => `1 dot = ${unit}`,
+    none: (count) => `In none ${count}`,
+  },
 };
 
 /** 字の役の、基準線より上と下の高さ */
@@ -268,7 +286,11 @@ export function arrangeDots(input: DotInput, area: DotAreaOf): DotLayout {
   const whole = Math.max(0, ...totals);
   const holes = Math.max(slots, Math.round(whole / unit));
   const noneAt = groups.findIndex((g) => g.key === NONE_KEY);
-  const nones = values.map((row, s) => (noneAt >= 0 && counts.slice(0, s + 1).some((c) => (c[noneAt] ?? 0) > 0) ? row[noneAt] : undefined));
+  const nones = values.map((row, s) =>
+    noneAt >= 0 && counts.slice(0, s + 1).some((c) => (c[noneAt] ?? 0) > 0)
+      ? row[noneAt]
+      : undefined,
+  );
 
   const wideSize = dotSize(false);
   const wideBox = boxDraft(holes, whole, unit, nones, wideSize, lang);

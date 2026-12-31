@@ -9,5 +9,8 @@ import type { Kind } from "../kind";
 export const kind: Kind = {
   name: "try",
   accepts: ["place", "attach-to-figure"],
+  operationPresentation: true,
+  legacyStillExport: true,
+  detail: { headings: "trial", targets: ["box", "edge"] },
   later: true,
 };

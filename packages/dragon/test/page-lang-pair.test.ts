@@ -782,14 +782,30 @@ describe("日本語と英語のmdを1組で書き出した説明の頁 (#3899)",
     const readFile = (file: string): string => readFileSync(join(process.cwd(), file), "utf8");
     const section = (text: string, heading: string): string => text.split(heading)[1]?.split(/\n### /u)[0] ?? "";
     const pair = /dragon export \S+\.md \S+\.en\.md/u;
-    expect(section(readFile("packages/dragon/README.md"), "### Guide page"), "READMEの説明の頁の節が1組の渡し方を書く").toMatch(pair);
-    expect(section(readFile("packages/dragon/README.ja.md"), "### 説明の頁"), "日本語のREADMEの説明の頁の節が1組の渡し方を書く").toMatch(pair);
-    expect(readFile("plugins/dragon/skills/dragon/references/page.md"), "スキルの`page`の手引きが1組の渡し方を書く").toMatch(pair);
+    expect(
+      section(readFile("packages/dragon/README.md"), "### Guide page"),
+      "READMEの説明の頁の節が1組の渡し方を書く",
+    ).toMatch(pair);
+    expect(
+      section(readFile("packages/dragon/README.ja.md"), "### 説明のページ"),
+      "日本語のREADMEの説明のページの節が1組の渡し方を書く",
+    ).toMatch(pair);
+    expect(
+      readFile("plugins/dragon/skills/dragon/references/page.md"),
+      "スキルの`page`の手引きが1組の渡し方を書く",
+    ).toMatch(pair);
     const usage = /^(?:Usage|使い方): dragon export <md[^\n]*\(\.md\)[^\n]*\(\.md\)/mu;
     expect(USAGE.get().stderr, "日本語の使い方の文が2つ目のmdを書く").toMatch(usage);
     expect(USAGE_EN.get().stderr, "英語の使い方の文が2つ目のmdを書く").toMatch(usage);
-    const musubi = JSON.parse(readFile("plugins/dragon/skills/dragon/musubi.json")) as { provides: { page?: { version?: string } } };
-    const [major = 0, minor = 0] = (musubi.provides.page?.version ?? "0.0.0").split(".").map(Number);
-    expect(major > 1 || (major === 1 && minor >= 3), `スキルの\`page\`の版が1.3.0以上でない: ${musubi.provides.page?.version}`).toBe(true);
+    const musubi = JSON.parse(readFile("plugins/dragon/skills/dragon/musubi.json")) as {
+      provides: { page?: { version?: string } };
+    };
+    const [major = 0, minor = 0] = (musubi.provides.page?.version ?? "0.0.0")
+      .split(".")
+      .map(Number);
+    expect(
+      major > 1 || (major === 1 && minor >= 3),
+      `スキルの\`page\`の版が1.3.0以上でない: ${musubi.provides.page?.version}`,
+    ).toBe(true);
   });
 });

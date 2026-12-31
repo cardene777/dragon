@@ -98,7 +98,7 @@ function otherGrounds(): { where: string; value: string }[] {
 
 describe("arcade で描く (#3341)", () => {
   it("arcade-other-palette-grounds-counted", () => {
-    expect(otherGrounds().length, "arcade のほかの色味の地の数").toBe(8);
+    expect(otherGrounds().length, "arcade のほかの色味の地の数").toBe(10);
   });
 
   // 全ての見本を arcade で 1 件で描くと、混んだ機械で 1 件の上限 (10 秒) を超えた (#3733)。見本ごとの件に分ける

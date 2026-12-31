@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * jsDelivr の入口が、配管の図を描いた後の空いた時間に、畳んだ箱を 1 つだけ開いた形を先に組む (#3753)。
+ * jsDelivr の入口が、お金の流れ図を描いた後の空いた時間に、畳んだ箱を 1 つだけ開いた形を先に組む (#3753)。
  *
  * 並べ方の覚えは module の中に在るので、頁を描く前に module を読み直し (`vi.resetModules`)、覚えの無い状態から入口を読む。
  * 空いた時間に回す仕事 (`requestIdleCallback`) は検査が預かり、最初の図を描いた後に預かった順に回す。
@@ -17,8 +17,11 @@ const AGGREGATOR = readFileSync(join(REPO, "packages/dragon/examples/aggregator.
 /** 箱の名前を替えた小さな見本。同じ頁に置いた ONE_FOLD と記法だけが違う */
 const RENAMED = ONE_FOLD.replaceAll("Aggregator", "Vault");
 
-const escape = (text: string): string => text.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;");
-const block = (text: string): string => `<pre class="dragon">${escape(text)}</pre>`;
+const escape = (text: string): string =>
+  text.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;");
+const legacy = (text: string): string => text.replace(/^(pipe [^\n]+)$/mu, "$1 [shape: legacy]");
+const block = (text: string): string =>
+  `<pre class="dragon" data-controls="full">${escape(legacy(text))}</pre>`;
 const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
 interface Page {
@@ -94,6 +97,7 @@ beforeAll(async () => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  Reflect.deleteProperty(SVGElement.prototype, "getBBox");
   document.body.innerHTML = "";
   document.documentElement.lang = "";
 });
@@ -126,10 +130,15 @@ describe("jsDelivr の入口が配管の図の箱を開いた形を先に組む 
     const route = vi.spyOn(Router.prototype, "route");
     const { renderDiagram } = await import("../src/core");
     const { parseNotation } = await import("../src/parser");
-    const parsed = parseNotation(AGGREGATOR, { lang: "ja" });
+    const parsed = parseNotation(legacy(AGGREGATOR), { lang: "ja" });
     expect(parsed.ok, "aggregator の記法を読めない").toBe(true);
-    renderDiagram((parsed as unknown as { diagram: unknown }).diagram, { lang: "ja" });
-    expect(atFigure, "最初の図を描いた時に道を探した回数が、畳んだ形を組む回数と違う").toBe(route.mock.calls.length);
+    renderDiagram((parsed as unknown as { diagram: unknown }).diagram, {
+      design: "classic",
+      lang: "ja",
+    });
+    expect(atFigure, "最初の図を描いた時に道を探した回数が、畳んだ形を組む回数と違う").toBe(
+      route.mock.calls.length,
+    );
   });
 
   it("ahead-skips-multi-open-forms", async () => {
@@ -170,6 +179,36 @@ describe("jsDelivr の入口が配管の図の箱を開いた形を先に組む 
     const [call] = foldCalls(figure) as [string];
     const routes = page.routeCalls();
     press(figure, call);
-    expect(page.routeCalls() - routes, "埋めた頁で箱を押した時に、その場で組まずに先に組んだ並べ方で描いた").toBeGreaterThan(0);
+    expect(
+      page.routeCalls() - routes,
+      "埋めた頁で箱を押した時に、その場で組まずに先に組んだ並べ方で描いた",
+    ).toBeGreaterThan(0);
+  });
+
+  it("script-entry-shows-handwritten-pipe-without-preparing-folds", async () => {
+    Object.defineProperty(SVGElement.prototype, "getBBox", {
+      configurable: true,
+      value: () => ({ x: 0, y: 0, width: 20, height: 20 }),
+    });
+    const page = await openPage(`<pre class="dragon">${escape(AGGREGATOR)}</pre>`, "script");
+    const figure = document.querySelector(".dragon-figure")!;
+    expect(foldCalls(figure)).toEqual([]);
+    const routes = page.routeCalls();
+    await runIdle(page);
+    expect(page.routeCalls()).toBe(routes);
+
+    const target = await vi.waitFor(() => {
+      const hit = figure
+        .querySelector(".dg-detail-view")
+        ?.shadowRoot?.querySelector('[data-dt-hit="box:agg"]');
+      expect(hit).toBeTruthy();
+      return hit!;
+    });
+    target.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    const panel = figure.querySelector<HTMLElement>(".dg-detail-panel");
+    expect(panel?.hidden).toBe(false);
+    expect(panel?.textContent).toContain("Aggregator");
+    expect(foldCalls(figure)).toEqual([]);
+    expect(page.routeCalls()).toBe(routes);
   });
 });

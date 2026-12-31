@@ -31,7 +31,8 @@ interface Source {
 }
 
 /** repo の file の中身。無ければ空 */
-const repoText = (path: string): string => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "");
+const repoText = (path: string): string =>
+  existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "";
 
 describe("量の行き先の図の書き方の文書 (#3626)", () => {
   it("sankey-docs-describe-the-notation", () => {
@@ -54,7 +55,9 @@ describe("量の行き先の図の書き方の文書 (#3626)", () => {
       expect(sankeyFences(text), `${path} に量の行き先の図として読める dragon の囲みが無い`).toBeGreaterThan(0);
     }
     // README の描ける図の欄に量の行き先の図が載る
-    expect(/^\| Diagram kinds \|.*\bsankey diagram\b/imu.test(repoText("README.md")), "README.md の描ける図の欄に sankey diagram が無い").toBe(true);
+    expect(repoText("README.md"), "README.md にSankey diagramの行が無い").toContain(
+      "| [Sankey diagram](",
+    );
     // 使い方の頁は節の本文 (content.ts)、節の記法の例 (docs/examples)、ブロックの段落 (gallery/docs.ts) から組む
     const content = repoText("apps/playground-spa/src/docs/content.ts");
     expect(/SECTIONS = \[[^\]]*"sankey"/u.test(content), "使い方の頁の節に量の行き先の図 (sankey) が無い").toBe(true);

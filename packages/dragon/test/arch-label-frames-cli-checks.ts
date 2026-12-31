@@ -94,13 +94,15 @@ function laid(file: string): Laid {
 /** `dragon check --layout --json` が出す `warning` の行。記法を読めずに崩れを数えなかった回を、崩れの無い回と取り違えないよう、誤りの行も返す */
 async function warnings(file: string): Promise<string[]> {
   const ran = await runCli(["check", file, "--layout", "--json", "--lang", "ja"]);
-  let problems: Problem[];
+  let problems: (Problem | { coordinates: unknown })[];
   try {
-    problems = JSON.parse(ran.stdout) as Problem[];
+    problems = JSON.parse(ran.stdout) as typeof problems;
   } catch {
     return [`JSON を読めない (終わり方 ${ran.code}): ${ran.stdout}${ran.stderr}`];
   }
-  return problems.filter((p) => p.severity !== "info").map((p) => `${p.line} ${p.severity} ${p.message}`);
+  return problems
+    .filter((p): p is Problem => !("coordinates" in p) && p.severity !== "info")
+    .map((p) => `${p.line} ${p.severity} ${p.message}`);
 }
 
 /**

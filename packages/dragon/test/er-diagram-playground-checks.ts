@@ -41,7 +41,8 @@ interface Source {
 }
 
 /** repo の file の中身。無ければ空 */
-const repoText = (path: string): string => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "");
+const repoText = (path: string): string =>
+  existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "";
 
 describe("表どうしの関係の図の書き方の文書 (#3618)", () => {
   it("er-docs-describe-the-notation", () => {
@@ -66,7 +67,7 @@ describe("表どうしの関係の図の書き方の文書 (#3618)", () => {
       expect(erFences(text), `${path} に表どうしの関係の図として読める dragon の囲みが無い`).toBeGreaterThan(0);
     }
     // README の描ける図の欄に表どうしの関係の図が載る
-    expect(/^\| Diagram kinds \|.*\btable relation diagram\b/imu.test(repoText("README.md")), "README.md の描ける図の欄に table relation diagram が無い").toBe(true);
+    expect(repoText("README.md"), "README.md にER diagramの行が無い").toContain("| [ER diagram](");
     // 使い方の頁は節の本文 (content.ts)、節の記法の例 (docs/examples)、ブロックの段落 (gallery/docs.ts) から組む
     const content = repoText("apps/playground-spa/src/docs/content.ts");
     expect(/SECTIONS = \[[^\]]*"er"/u.test(content), "使い方の頁の節に表どうしの関係の図 (er) が無い").toBe(true);

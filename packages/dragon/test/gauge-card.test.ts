@@ -2,13 +2,13 @@
 /**
  * 目盛りを押すと、段ごとの増えた量とその時の値を並べた内訳の札を出す (#3896)。
  *
- * 1 行目に `[note: pop]` を書いた手順の図は、値を 1 度でも書いた目盛りの名前のすぐ右に丸い i の印を描き、目盛りを押すと目盛りのすぐ下に札を開く。
+ * 1 行目に `[note: pop]` を書いたフロー図は、値を 1 度でも書いた目盛りの名前のすぐ右に丸い i の印を描き、目盛りを押すと目盛りのすぐ下に札を開く。
  * 札は目盛りの名前と上限と単位を見出しにし、目盛りに `set` を書いた段のうち今見ている段までを段の順に並べる。
  * 各行は段の番号と名前、増えた量、その時の値を持ち、上限を書いた目盛りの行はその段の終わりの目盛りを図と同じ塗りの小さな棒で描く。
  * 予約を持つ段の行は確定と予約の内訳を添え、上限を超えた段の行は値の字を赤で描く。印刷の形では全ての札を開き、全ての段の行を並べる。
  *
  * 画面の大きさを測れない jsdom では、押した目盛りと図の枠の四角を検査が決め、札をその四角から置く位置を確かめる。
- * 検査は種類を登録しない入口と、手順の図の登録の file だけを読む (#3763)。
+ * 検査は種類を登録しない入口と、フロー図の登録の file だけを読む (#3763)。
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -40,7 +40,7 @@ const STEPS_EN = [
 ];
 
 /**
- * 1 日の予算の目盛りを持つ手順の図。`head` は 1 行目の後ろに書く属性、`gauges` は足す目盛りの宣言、`extra` は段ごとに足す行。
+ * 1 日の予算の目盛りを持つフロー図。`head` は 1 行目の後ろに書く属性、`gauges` は足す目盛りの宣言、`extra` は段ごとに足す行。
  * 4 段目は目盛りに値を書かない
  */
 function notation(
@@ -126,13 +126,14 @@ const hosts: HTMLElement[] = [];
 function mount(
   text: string,
   lang: "ja" | "en" = "ja",
+  design?: "classic",
 ): { host: HTMLElement; player: dragon.Player } | undefined {
   const diagram = diagramOf(text, lang);
   if (diagram === undefined) return undefined;
   const host = document.createElement("div");
   document.body.appendChild(host);
   hosts.push(host);
-  const player = dragon.mountDiagram(host, diagram, { lang });
+  const player = dragon.mountDiagram(host, diagram, { lang, controls: "full", design });
   mounted.push(player);
   return { host, player };
 }
@@ -214,7 +215,11 @@ describe("目盛りの内訳の札 (#3896)", () => {
   it("gauge-card-mark-after-name", () => {
     const diagram = diagramOf(notation());
     if (diagram === undefined) return;
-    const rendered = dragon.renderDiagram(diagram, { lang: "ja" });
+    const rendered = dragon.renderDiagram(diagram, {
+      lang: "ja",
+      design: "classic",
+      line: "ruler",
+    });
     const svg = svgOf(rendered.svg);
     const scene = placedOf(rendered, "budget");
     expect(scene, "目盛りの置き場所").toBeDefined();
@@ -425,11 +430,15 @@ describe("目盛りの内訳の札 (#3896)", () => {
 
   it("gauge-card-print-shows-all-rows", () => {
     const text = notation(" [note: pop]", ["gauge count as 件数 [on: signer]"], ["set count: 1"]);
-    const placed = mount(text);
+    const placed = mount(text, "ja", "classic");
     const diagram = diagramOf(text);
     if (!placed || diagram === undefined) return;
     const { host, player } = placed;
-    const rendered = dragon.renderDiagram(diagram, { lang: "ja" });
+    const rendered = dragon.renderDiagram(diagram, {
+      lang: "ja",
+      design: "classic",
+      line: "ruler",
+    });
     const { width, height } = rendered.layout as { width: number; height: number };
     // 札は押す前から全ての目盛りの分を持つ
     const keys = ["budget", "count"].map(

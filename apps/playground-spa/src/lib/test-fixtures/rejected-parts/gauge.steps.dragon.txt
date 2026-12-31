@@ -1,0 +1,8 @@
+steps 靴を返品して代金を受け取るまで
+box apply as 返品を申し込む [note: 注文の画面から, icon: clipboard-list]
+box pack as 箱に詰める [note: 届いた時の箱を使う, icon: package]
+gauge amount as 量の目盛り [on: apply, limit: 10, unit: 足, over: 上限]
+
+step 見る
+  say 結果を確かめる。
+  set amount: 4

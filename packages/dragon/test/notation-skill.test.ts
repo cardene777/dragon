@@ -12,21 +12,8 @@ import { describe, expect, it } from "vitest";
 import { api } from "./diagram-support";
 // HTMLの形の図を記法へ戻す関数 (#3908)。共有のブロック集を置く助けの file を読んだ後に読む
 import * as dragon from "../src/core";
-// 判定の表 (#3879) と購入の図は種類の読み方が記法を読むので、参照の囲みを読む前にその種類を登録する。購入の図の囲みは早見表が持つ (#3909)
-import "../src/kind-use/checkout";
-import "../src/kind-use/judge";
-// 試す図の舞台 (#3593) も種類の読み方が記法を読むので、参照の囲みを読む前に試す図の種類を登録する
-import "../src/kind-use/try";
-// 資料の例の図を描いて崩れを数える (#3909)。例が載せる図の種類だけを登録する
-import "../src/kind-use/architecture";
-import "../src/kind-use/chart";
-import "../src/kind-use/flow";
-import "../src/kind-use/matrix";
-import "../src/kind-use/pairs";
-import "../src/kind-use/sequence";
-import "../src/kind-use/state";
-import "../src/kind-use/stock";
-import "../src/kind-use/time";
+// 参照文書の例を、全種類の読み方で読む。
+import "./all-kinds";
 import { KIND_FOLDERS } from "../src/kinds/index";
 
 /*
@@ -50,7 +37,8 @@ const MAIN_LINES = 200;
 const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
 
 const read = (path: string): string => (existsSync(path) ? readFileSync(path, "utf8") : "");
-const json = (path: string): Record<string, unknown> => (existsSync(path) ? (JSON.parse(read(path)) as Record<string, unknown>) : {});
+const json = (path: string): Record<string, unknown> =>
+  existsSync(path) ? (JSON.parse(read(path)) as Record<string, unknown>) : {};
 
 /** Markdown の `heading` の行から、同じ深さか浅い次の見出しの前までの文。見出しが無い時は空 */
 function sectionOf(text: string, heading: string): string {
@@ -216,10 +204,10 @@ describe("dragon記法の skill を配るプラグイン (#3455)", () => {
     const text = read(MAIN);
     const steps = {
       "使う人の dragon の版を確かめる": "dragon --version",
-      "書いた後に確かめて直す": "dragon check",
+      書いた後に確かめて直す: "dragon check",
       "説明の図は段と say で書く": "`step` and `say`",
-      "短い記法は小さな図と下書きに使う": "short form",
-      "図の中の字は依頼の言葉に合わせる": "same language as the request",
+      短い記法は小さな図と下書きに使う: "short form",
+      図の中の字は依頼の言葉に合わせる: "same language as the request",
     };
     const missing = Object.entries(steps)
       .filter(([, words]) => !text.includes(words))
@@ -230,9 +218,9 @@ describe("dragon記法の skill を配るプラグイン (#3455)", () => {
   it("skill-blocks-reference-covers-define-share-and-pr", () => {
     const text = read(join(REFERENCES, "blocks.md"));
     const parts = {
-      "図の頭の定義の書き方": "blocks 1",
-      "共有のブロック集の置き場": "packages/dragon/blocks/",
-      "共有のブロック集の見本の置き場": "packages/dragon/blocks/examples/",
+      図の頭の定義の書き方: "blocks 1",
+      共有のブロック集の置き場: "packages/dragon/blocks/",
+      共有のブロック集の見本の置き場: "packages/dragon/blocks/examples/",
       "PR の作り方": "gh pr create",
     };
     const missing = Object.entries(parts)
@@ -270,11 +258,11 @@ describe("dragon記法の skill を配るプラグイン (#3455)", () => {
     const section = sectionOf(read(MAIN), "## 2. Pick the kind");
     expect(section, "図の種類を選ぶ節が無い").not.toBe("");
     const parts = {
-      "どの種類にも合わない時の書き出し": /When no kind fits/u,
-      "近い種類で書く": /closest kind/u,
-      "崩れまで確かめる": /dragon check --layout/u,
-      "書き出して見せる": /dragon export/u,
-      "利用者が決める": /the user decides/u,
+      どの種類にも合わない時の書き出し: /When no kind fits/u,
+      近い種類で書く: /closest kind/u,
+      崩れまで確かめる: /dragon check --layout/u,
+      書き出して見せる: /dragon export/u,
+      利用者が決める: /the user decides/u,
       "Issue へ進む道": /issue/iu,
     };
     const missing = Object.entries(parts)
@@ -288,10 +276,10 @@ describe("dragon記法の skill を配るプラグイン (#3455)", () => {
     const section = sectionOf(read(join(REFERENCES, "blocks.md")), "## Ask for a new kind of diagram");
     expect(section, "新しい図の種類を頼む節が無い").not.toBe("");
     const parts = {
-      "立てる前に利用者に聞く": /Ask the user first/u,
-      "描きたい動き": /what the diagram must show/u,
+      立てる前に利用者に聞く: /Ask the user first/u,
+      描きたい動き: /what the diagram must show/u,
       "試した記法を dragon の囲みで載せる": /```dragon/u,
-      "描けなかった所": /could not draw/u,
+      描けなかった所: /could not draw/u,
       "Issue の立て方": /gh issue create --repo cardene777\/dragon/u,
     };
     const missing = Object.entries(parts)
@@ -307,7 +295,7 @@ describe("dragon記法の skill を配るプラグイン (#3455)", () => {
       "文書のサイトに置く script の 1 行": '<script type="module"',
       "Markdown から作った HTML の囲み": "language-dragon",
       "README に画像で埋める書き出し": "dragon export",
-      "アプリで描く関数": "renderDiagram",
+      アプリで描く関数: "renderDiagram",
     };
     const missing = Object.entries(ways)
       .filter(([, words]) => !text.includes(words))
@@ -320,11 +308,11 @@ describe("dragon記法の skill を配るプラグイン (#3455)", () => {
   it("skill-names-layout-check-loop", () => {
     const text = read(MAIN);
     const steps = {
-      "描いた結果の崩れを確かめる": "dragon check --layout",
+      描いた結果の崩れを確かめる: "dragon check --layout",
       "崩れた段の PNG を書き出す": "--format png --step",
-      "崩れの直し方の参照": "references/layout.md",
-      "残った崩れを段の番号で伝える": "step number",
-      "書き出せない時は文だけで伝える": "Chromium",
+      崩れの直し方の参照: "references/layout.md",
+      残った崩れを段の番号で伝える: "step number",
+      書き出せない時は文だけで伝える: "Chromium",
     };
     const missing = Object.entries(steps)
       .filter(([, words]) => !text.includes(words))
@@ -364,7 +352,9 @@ describe("dragon記法の skill を配るプラグイン (#3455)", () => {
       const row = rows.find((line) => line.startsWith(`| \`${name}\` |`));
       if (row === undefined) return [`${name} の行が無い`];
       const base = field(text, "base");
-      const wants = [field(text, "color"), field(text, "icon")].flatMap((value) => (value === undefined ? [] : [`\`${value}\``]));
+      const wants = [field(text, "color"), field(text, "icon")].flatMap((value) =>
+        value === undefined ? [] : [`\`${value}\``],
+      );
       return [
         ...(row.split("|")[2]?.trim() === `\`${base ?? ""}\`` ? [] : [`${name} の行の元の欄が \`${base ?? ""}\` でない`]),
         ...wants.filter((want) => !row.includes(want)).map((want) => `${name} の行が ${want} を持たない`),
@@ -393,16 +383,16 @@ describe("dragon記法の skill を配るプラグイン (#3455)", () => {
       "崩れの種類 (別の線に乗る名前、#3552)": "label-on-line",
       "崩れの種類 (囲みの枠線をまたぐ名前、#3554)": "label-on-frame",
       "崩れの種類 (ドーナツの輪の内側に収まらない段の名前、#3560)": "title-outside-ring",
-      "名前の置く側の指示を外す直し方": "[side:",
+      名前の置く側の指示を外す直し方: "[side:",
       "崩れの種類 (字を横切る線)": "line-crosses-text",
       // 線が箱か囲みの枠に沿って近すぎる崩れと、字が自分の枠に接する崩れ (#3526)
       "崩れの種類 (枠に近い線)": "line-near-border",
       "崩れの種類 (枠に接する字)": "text-touches-border",
       "崩れの種類 (箱の裏を通る線、#3607)": "line-behind-box",
       "囲みの外を回る線の直し方 (#3607)": "around the outside of the leftmost or rightmost column",
-      "箱の並びを変える直し方": "Reorder the boxes",
-      "名前を短くする直し方": "Shorten",
-      "描き方の側の崩れを課題として送る案内": "blocks.md",
+      箱の並びを変える直し方: "Reorder the boxes",
+      名前を短くする直し方: "Shorten",
+      描き方の側の崩れを課題として送る案内: "blocks.md",
     };
     const missing = Object.entries(parts)
       .filter(([, words]) => !text.includes(words))
@@ -431,7 +421,9 @@ describe("dragon記法の skill を配るプラグイン (#3455)", () => {
       ["references/layout.md", layout, "reply drawn right next to its request"],
       ["SKILL.md", skill, "a request and its reply drawn on top of each other"],
     ];
-    const said = checks.flatMap(([file, text, words]) => (text.includes(words) ? [`${file}: ${words}`] : []));
+    const said = checks.flatMap(([file, text, words]) =>
+      text.includes(words) ? [`${file}: ${words}`] : [],
+    );
     expect(said, "行きと帰りの線の崩れを記法で避ける手か、描き方の側の崩れとして書く").toEqual([]);
   });
 });
@@ -439,9 +431,16 @@ describe("dragon記法の skill を配るプラグイン (#3455)", () => {
 /** ほかのスキルが musubi で従う中身の宣言 (#3807) */
 const MUSUBI = join(SKILL, "musubi.json");
 /** skill の dir から見た参照の file。`/` で区切る */
-const referenceFiles = (): string[] => markdownUnder(REFERENCES).map((path) => relative(SKILL, path).split("\\").join("/")).sort();
-/** 参照の file の中身の名前。図の種類の file は種類の名前、ほかは file の名前 */
-const contentName = (file: string): string => file.replace(/^references\/(?:kinds\/)?/u, "").replace(/\.md$/u, "");
+const referenceFiles = (): string[] =>
+  markdownUnder(REFERENCES)
+    .map((path) => relative(SKILL, path).split("\\").join("/"))
+    .sort();
+/** 同名の参照がある時は、その参照の名前を保ち、図の種類の中身に kind- を付ける */
+const contentName = (file: string): string => {
+  const name = file.replace(/^references\/(?:kinds\/)?/u, "").replace(/\.md$/u, "");
+  const isKind = file.startsWith("references/kinds/");
+  return isKind && existsSync(join(REFERENCES, `${name}.md`)) ? `kind-${name}` : name;
+};
 /** 宣言が出す中身 */
 /** musubi.json が出す中身。名前ごとのバージョンと file */
 const provided = (): Record<string, { version?: string; file?: string }> => (json(MUSUBI).provides ?? {}) as Record<string, { version?: string; file?: string }>;
@@ -504,7 +503,11 @@ function sectionWith(text: string, words: string): string {
 }
 
 /** 囲みの最初の行。注釈と空の行を除く */
-const headLine = (source: string): string => source.split("\n").find((line) => line.trim() !== "" && !line.trim().startsWith("//"))?.trim() ?? "";
+const headLine = (source: string): string =>
+  source
+    .split("\n")
+    .find((line) => line.trim() !== "" && !line.trim().startsWith("//"))
+    ?.trim() ?? "";
 
 /** 並べた語と形のうち、`text` に無い物の名前 */
 const absent = (text: string, parts: Record<string, RegExp>): string[] =>
@@ -519,10 +522,10 @@ describe("題材に合う図の種類と部品を選び、複数の図を組ん�
     const section = sectionOf(text, "## 2. Pick the kind");
     expect(section, "図の種類を選ぶ節が無い").not.toBe("");
     const missing = absent(section, {
-      "題材を問いに分ける": /Split the topic into the questions/u,
-      "問いの型の表を開く": /\]\(references\/plan\.md\)/u,
+      題材を問いに分ける: /Split the topic into the questions/u,
+      問いの型の表を開く: /\]\(references\/plan\.md\)/u,
       "問いごとに 2〜4 枚の図を決める": /2 to 4 figures for each question/u,
-      "構成案を図より先に書く": /Write the plan down before the first figure/u,
+      構成案を図より先に書く: /Write the plan down before the first figure/u,
       "構成案の後に 1 枚ずつ書く": /one at a time/u,
     });
     expect(missing, "図の種類を選ぶ節が書かない、構成案の段の事").toEqual([]);
@@ -539,7 +542,7 @@ describe("題材に合う図の種類と部品を選び、複数の図を組ん�
     expect(section, "references/plan.md に Question types の節が無い").not.toBe("");
     const rows = section.split("\n").filter((line) => line.startsWith("| ") && !line.startsWith("|---"));
     const kinds = new Set(kindNames());
-    // 問いの型ごとに、必ず挙げる図の種類と部品 (札、場面、判定の表、目盛り)
+    // 問いの型ごとに、必ず挙げる図の種類と部品 (札、場面、判定表、目盛り)
     const types: Record<string, string[]> = {
       "How it works": ["`architecture`", "`[note: pop]`"],
       "Pass or block": ["`judge`"],
@@ -586,15 +589,15 @@ describe("題材に合う図の種類と部品を選び、複数の図を組ん�
     expect(step, "SKILL.md に説明の頁の参照 (references/page.md) を指す節が無い").not.toBe("");
     const stepMissing = absent(step, {
       "1 枚の HTML にする": /one HTML page/u,
-      "説明の頁で書く": /`layout: guide`/u,
-      "書き出す命令": /dragon export \S+\.md/u,
+      説明の頁で書く: /`layout: guide`/u,
+      書き出す命令: /dragon export \S+\.md/u,
     });
     const page = read(PAGE);
     expect(page, "説明の頁の参照 (references/page.md) が無い").not.toBe("");
     const pageMissing = absent(page, {
       "頭書きの layout: guide": /^---\nlayout: guide\n(?:.*\n)*?---$/mu,
       "問いを ### で書く": /^### \S/mu,
-      "書き出す命令": /^dragon export \S+\.md$/mu,
+      書き出す命令: /^dragon export \S+\.md$/mu,
       "HTML の形で書く道 (#3908)": /\]\(https:\/\/github\.com\/cardene777\/dragon\/issues\/3908\)/u,
     });
     expect({ step: stepMissing, page: pageMissing }, "1 枚の HTML にする手順に足りない事").toEqual({ step: [], page: [] });
@@ -606,14 +609,14 @@ describe("題材に合う図の種類と部品を選び、複数の図を組ん�
     const section = sectionWith(read(MAIN), "--viewport-size 728,");
     expect(section, "SKILL.md に幅 728px の画像を撮る節が無い").not.toBe("");
     const missing = absent(section, {
-      "崩れを確かめる": /dragon check --layout/u,
+      崩れを確かめる: /dragon check --layout/u,
       "HTML に書き出す": /dragon export \S+ --format html/u,
       "幅 728px の画像": /npx playwright-core screenshot --viewport-size 728,\d+ /u,
       "幅 390px の画像": /npx playwright-core screenshot --viewport-size 390,\d+ /u,
-      "崩れを直す": /\bbreaks\b/u,
-      "字のはみ出しを直す": /text that sticks out/u,
-      "薄い説明を直す": /thin explanations/u,
-      "直してから渡す": /before you hand/u,
+      崩れを直す: /\bbreaks\b/u,
+      字のはみ出しを直す: /text that sticks out/u,
+      薄い説明を直す: /thin explanations/u,
+      直してから渡す: /before you hand/u,
     });
     expect(missing, "見て直す段が書かない事").toEqual([]);
   });
@@ -659,8 +662,9 @@ describe("説明の頁の手引きが話題ごとの頁と左の目次を書く 
     expect(row, "page.md に ## <topic> の行が無い").not.toBe("");
     const missing = absent(row, {
       "話題が 1 つの頁は全ての節を 1 つの頁に並べる": /page with one topic[^|]*one page/u,
-      "話題が 2 つ以上の頁は全体像の頁と話題ごとの頁に分ける": /two or more topics[^|]*an overview page and one page per topic/u,
-      "左の目次で頁を開く": /menu on the left/u,
+      "話題が 2 つ以上の頁は全体像の頁と話題ごとの頁に分ける":
+        /two or more topics[^|]*an overview page and one page per topic/u,
+      左の目次で頁を開く: /menu on the left/u,
     });
     expect(missing, "## <topic> の行が書かない頁の分け方").toEqual([]);
   });
@@ -670,7 +674,8 @@ describe("説明の頁の手引きが話題ごとの頁と左の目次を書く 
     expect(row, "page.md に ### <question> の行が無い").not.toBe("");
     const missing = absent(row, {
       "話題が 1 つの頁では目次がその節へ移る": /one topic[^|]*click scrolls to the section/u,
-      "話題ごとに分けた頁では目次がその問いだけを出す": /split into topic pages[^|]*shows only that question/u,
+      話題ごとに分けた頁では目次がその問いだけを出す:
+        /split into topic pages[^|]*shows only that question/u,
     });
     expect(missing, "### <question> の行が書かない目次の動き").toEqual([]);
   });
@@ -707,50 +712,57 @@ describe("説明の頁の手引きがヘッダーのタブと開いている話�
 
   it("skill-page-describes-header-tabs", () => {
     const missing = absent(read(PAGE), {
-      "ヘッダーが題と全体像と話題ごとのタブを持つ": /header[^\n]*the title and tabs for the overview and each topic/u,
-      "タブが題の横に入らない時は題の下の段へ移る": /tabs do not fit[^\n]*row under the title/u,
-      "携帯の幅ではタブの段を横に送る": /On a phone[^\n]*row of tabs scrolls sideways/u,
+      ヘッダーが題と全体像と話題ごとのタブを持つ:
+        /header[^\n]*the title and tabs for the overview and each topic/u,
+      タブが題の横に入らない時は題の下の段へ移る: /tabs do not fit[^\n]*row under the title/u,
+      携帯の幅ではタブの段を横に送る: /On a phone[^\n]*row of tabs scrolls sideways/u,
     });
     expect(missing, "page.md が書かないヘッダーの形").toEqual([]);
   });
 
   it("skill-page-describes-open-topic-menu", () => {
     const missing = absent(read(PAGE), {
-      "左の目次は開いている話題の問いだけを並べる": /menu on the left lists only the questions of the open topic/u,
+      左の目次は開いている話題の問いだけを並べる:
+        /menu on the left lists only the questions of the open topic/u,
       "開いている頁の #### の見出しを並べる": /`####` headings of the open page/u,
-      "開いている頁を灰色の地と太字で示す": /open page[^\n]*gray background and bold/u,
-      "番号を出さない": /shows no numbers/u,
-      "見出しか図の題を並べる頁の行は左に開閉の矢印を持つ": /row that lists headings or figure titles has an arrow on its left/u,
-      "開いている頁の矢印は下を向き、押すと頁を移らずに並びを開け閉めする": /points down for the open page[^\n]*folds or unfolds the list without leaving the page/u,
+      開いている頁を灰色の地と太字で示す: /open page[^\n]*gray background and bold/u,
+      番号を出さない: /shows no numbers/u,
+      見出しか図の題を並べる頁の行は左に開閉の矢印を持つ:
+        /row that lists headings or figure titles has an arrow on its left/u,
+      "開いている頁の矢印は下を向き、押すと頁を移らずに並びを開け閉めする":
+        /points down for the open page[^\n]*folds or unfolds the list without leaving the page/u,
     });
     expect(missing, "page.md が書かない左の目次の形").toEqual([]);
   });
 
   it("skill-page-describes-theme-switch", () => {
     const missing = absent(read(PAGE), {
-      "ヘッダーの右の端に明暗の切り替えを置く": /header ends with a light and dark switch/u,
-      "話題が1つの頁は左の目次の頭に置く": /page with one topic puts it at the top of the menu/u,
-      "パソコンの表示がダークでもライトで開く": /opens light even when the computer shows dark/u,
-      "切り替えは頁と図をそろってダークにする": /switch turns the page and its figures dark together/u,
-      "ブラウザが選んだ明暗を覚える": /browser keeps the choice/u,
-      "ダークの頁もライトで刷る": /dark page still prints light/u,
+      ヘッダーの右の端に明暗の切り替えを置く: /header ends with a light and dark switch/u,
+      話題が1つの頁は左の目次の頭に置く: /page with one topic puts it at the top of the menu/u,
+      パソコンの表示がダークでもライトで開く: /opens light even when the computer shows dark/u,
+      切り替えは頁と図をそろってダークにする:
+        /switch turns the page and its figures dark together/u,
+      ブラウザが選んだ明暗を覚える: /browser keeps the choice/u,
+      ダークの頁もライトで刷る: /dark page still prints light/u,
     });
     expect(missing, "page.md が書かない明暗の切り替えの形").toEqual([]);
   });
 
   it("skill-page-describes-overview-and-phone", () => {
     const missing = absent(read(PAGE), {
-      "全体像の頁は左の目次を出さない": /overview page has no menu on the left/u,
-      "全体像の頁は本文を中央に置く": /overview page[^\n]*centers the text/u,
-      "幅 860px 以下で目次の釦にまとまり、頁を選ぶと閉じる": /860px wide or less[^\n]*menu button[^\n]*picking a page closes it/u,
+      全体像の頁は左の目次を出さない: /overview page has no menu on the left/u,
+      全体像の頁は本文を中央に置く: /overview page[^\n]*centers the text/u,
+      "幅 860px 以下で目次の釦にまとまり、頁を選ぶと閉じる":
+        /860px wide or less[^\n]*menu button[^\n]*picking a page closes it/u,
     });
     expect(missing, "page.md が書かない全体像と携帯の幅の形").toEqual([]);
   });
 
   it("skill-page-overview-lists-no-route", () => {
     const missing = absent(read(PAGE), {
-      "話題が1つの頁は全体像の図の後に話題の並びを出す": /page with one topic.*overview figure.*followed by the topic/u,
-      "全体像の図を持たない頁は話題の並びを出す": /page with no overview figure.*topics in order/u,
+      話題が1つの頁は全体像の図の後に話題の並びを出す:
+        /page with one topic.*overview figure.*followed by the topic/u,
+      全体像の図を持たない頁は話題の並びを出す: /page with no overview figure.*topics in order/u,
     });
     expect(missing, "page.md が話題の並びを出す全体像の形を絞って書かない").toEqual([]);
   });

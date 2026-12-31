@@ -19,7 +19,7 @@ export const SCENE_SHOWS = Object.keys({ stack: true, pick: true } satisfies Rec
  * 場面を書ける図の種類。手順の図は全ての場面の段を合わせた 1 つの並べ方から、列の図は場面ごとに後ろへほかの場面の段を足した並べ方から、箱の位置を取る。
  * 付け方の `except` はこの 2 つの外の図の種類で、語の誤りの文と 1 行目の `scenes` を書ける図の種類はこの並びから引く
  */
-export const SCENE_KINDS = ["flow", "lineup"] as const;
+export const SCENE_KINDS = ["flow", "lineup", "layers", "match", "nest", "net", "steps", "compare", "table", "plan", "sum", "scale", "heat", "stat", "parts"] as const;
 
 /** 1 つの図に書ける場面の数。並べる見せ方で図が縦に長くなりすぎないよう抑える */
 export const SCENE_MOST = 3;

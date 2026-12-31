@@ -7,8 +7,10 @@
 import "./kinds/basics";
 // 押すと出る札の層を作る処理 (#3877)。全部を持つ入口と、この入口を読む検査は待たずに札を開けるよう、読み込みの時に置く
 import "./blocks/pop/cards-all";
+import "./blocks/pop/detail-all";
 
 export * from "./api";
+export { printJson } from "./version";
 // 足すブロックの定義を読む関数は全部を持つ入口だけが出す。軽い入口は定義の行を持つ図を読む前に `loadFor` が後から読む (#3399)
 export { readBlocks } from "./user-blocks-read";
 // 止め絵から流し直す時刻の決まり (Tracelyth #99)。置いた側が自分の再生の釦から流し直す時に、再生の部品と同じ時刻を使う

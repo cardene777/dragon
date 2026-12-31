@@ -1,4 +1,4 @@
-try 機械の列
+try チェーン
 
 queue 待ち
 chain 鎖 [edit: 量]
@@ -9,7 +9,7 @@ item 甲 [量: 3]
 item 乙 [量: 5]
 
 step ブロックをつなぐ
-  say chain の行で機械の列を置く。ブロックは 1 つ前のブロックの hash を prev に持つ。
+  say chain の行でチェーンを置く。ブロックは 1 つ前のブロックの hash を prev に持つ。
   line 鎖: 甲
   line 鎖: 乙
 

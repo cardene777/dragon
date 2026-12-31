@@ -18,6 +18,7 @@ import type { Lang } from "../text";
 import { root } from "./playground-support";
 import { atLoad } from "../../../../packages/dragon/test/at-load";
 import { whenReady } from "../site/later";
+import { whenText } from "../text";
 
 type Field = "general" | "web3";
 
@@ -28,6 +29,7 @@ const ADDED: Readonly<Record<string, { kind: Kind; field: Field }>> = {
   "support-ticket": { kind: "state", field: "general" },
   tournament: { kind: "tree", field: "general" },
   sitemap: { kind: "tree", field: "general" },
+  "org-chart": { kind: "tree", field: "general" },
   "hd-wallet": { kind: "tree", field: "web3" },
   clinic: { kind: "lineup", field: "general" },
   kanban: { kind: "lineup", field: "general" },
@@ -78,6 +80,22 @@ const EXISTING: Readonly<Record<string, { kind: Kind; field?: Field }>> = {
 };
 
 const LANGS: readonly Lang[] = ["ja", "en"];
+/** 新しく加わった種類は、検品済みの見本の数を下限にする。 */
+const NEW_KIND_MINIMUM: Partial<Record<Kind, number>> = {
+  compare: 2,
+  heat: 1,
+  layers: 2,
+  match: 2,
+  nest: 2,
+  net: 1,
+  parts: 2,
+  plan: 2,
+  scale: 2,
+  stat: 2,
+  steps: 2,
+  sum: 2,
+  table: 2,
+};
 const EXAMPLES_DIR = join(root, "packages/dragon/examples");
 const registered = (key: string): boolean => (EXAMPLE_KEYS as readonly string[]).includes(key);
 
@@ -106,7 +124,7 @@ function shapeOf(text: string): unknown {
 
 // 後から読む塊は file を読み込む段で待つ。前処理で 25 ミリ秒ずつ見て待つと、混んだ機械で 1 件 10 秒の上限を超えた (#3759)
 const EXAMPLES_READY = await atLoad("見本帳の後から読む見本の塊を待つ", () =>
-  whenReady(LATER_EXAMPLES),
+  Promise.all([whenReady(LATER_EXAMPLES), whenText("en")]),
 );
 
 beforeAll(() => {
@@ -114,13 +132,29 @@ beforeAll(() => {
 });
 
 describe("見本が少ない図の種類に見本を足す (#3615)", () => {
+  it("gallery headings match the diagrams in both languages", () => {
+    for (const key of EXAMPLE_KEYS) {
+      for (const lang of LANGS) {
+        const parsed = parseNotation(textOf(key, lang), { lang });
+        expect(parsed.ok, `${key} ${lang}`).toBe(true);
+        if (!parsed.ok) continue;
+        expect(exampleInfo(key, lang), `${key} ${lang}`).toMatchObject({
+          kind: parsed.diagram.kind,
+          title: parsed.diagram.title,
+        });
+      }
+    }
+  });
+
   it("every-kind-has-four-examples", () => {
-    // 判定の表 (#3879) と持ち主ごとのカードの図 (#3846) を足して 20 種類、物の集まり (stock) と部品の対応 (pairs) を足して 22 種類 (#4178)
-    expect(KINDS.length, "カタログの図の種類の数").toBe(22);
-    const short = KINDS.map((kind) => ({ kind, count: samplesOf(kind).length })).filter(
-      ({ count }) => count < 4,
-    );
-    expect(short, "見本が 4 枚に届かない種類").toEqual([]);
+    expect(KINDS.length, "カタログの図の種類の数").toBe(35);
+    expect(KINDS.filter((kind) => NEW_KIND_MINIMUM[kind] === undefined)).toHaveLength(22);
+    const short = KINDS.map((kind) => ({
+      kind,
+      count: samplesOf(kind).length,
+      minimum: NEW_KIND_MINIMUM[kind] ?? 4,
+    })).filter(({ count, minimum }) => count < minimum);
+    expect(short, "合格した見本の数に届かない種類").toEqual([]);
   });
 
   it("added-examples-have-both-langs", () => {
@@ -144,19 +178,18 @@ describe("見本が少ない図の種類に見本を足す (#3615)", () => {
     }
   });
 
-  it("added-examples-have-no-breaks", () => {
-    for (const key of Object.keys(ADDED)) {
-      for (const lang of LANGS) {
-        const text = textOf(key, lang);
-        expect(text, `${key} ${lang} の記法が届かない`).not.toBe("");
-        const breaks = checkLayoutText(text, { lang });
-        expect(
-          breaks.map((b) => JSON.stringify(b)),
-          `${key} ${lang} の崩れ`,
-        ).toEqual([]);
-      }
-    }
-  });
+  it.for(Object.keys(ADDED).flatMap((key) => LANGS.map((lang) => ({ key, lang }))))(
+    "added-examples-have-no-breaks $key $lang",
+    ({ key, lang }) => {
+      const text = textOf(key, lang);
+      expect(text, `${key} ${lang} の記法が届かない`).not.toBe("");
+      const breaks = checkLayoutText(text, { lang });
+      expect(
+        breaks.map((b) => JSON.stringify(b)),
+        `${key} ${lang} の崩れ`,
+      ).toEqual([]);
+    },
+  );
 
   it("added-examples-cover-general-and-web3", () => {
     const added = Object.entries(ADDED).filter(([key]) => registered(key));

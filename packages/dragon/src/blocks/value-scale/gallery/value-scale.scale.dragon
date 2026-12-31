@@ -1,0 +1,7 @@
+scale マグカップの在庫 [unit: 個]
+range 0 100
+band 足りない: 0 20 [color: rose]
+band ちょうどよい: 20 70 [color: green]
+band 多すぎる: 70 100 [color: amber]
+step 今の数
+  set now: 12

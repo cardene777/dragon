@@ -212,6 +212,12 @@ describe("編集画面の図を書き出す (#3644)", () => {
         const read = typeof given === "string" ? parseNotation(given) : undefined;
         expect(read?.ok, "HTML の書き出しに今の記法を渡さない").toBe(true);
         expect(read?.ok ? read.diagram.title : "", "HTML の書き出しに渡した記法の題").not.toBe("");
+      } else if (format === "GIF" || format === "MP4") {
+        expect((given as SVGSVGElement).querySelector("[data-film-number]")).not.toBeNull();
+        const options = (
+          fn.mock.calls as unknown as [SVGSVGElement, { overview: SVGSVGElement }][]
+        )[0]?.[1];
+        expect(options?.overview.querySelector("[data-serial-number]")).not.toBeNull();
       } else {
         expect(given, `${format} の書き出しに今の図の SVG を渡さない`).toBe(svg);
       }
@@ -290,8 +296,7 @@ describe("編集画面の判定の表を書き出す (#3937)", () => {
     }
   });
 
-  // 絵は頁の表でなく、例を帯に置いた幅 728px 以下の SVG を書き出す入口に渡す (#3891)
-  it("editor-export-judge-passes-band-picture", async () => {
+  it("editor-export-judge-uses-the-visible-table-for-stills", async () => {
     const table = await openJudge();
     const cases = [
       { format: "PNG", fn: capture.capturePng, made: new Blob(["png"], { type: "image/png" }), ext: "png" },
@@ -307,15 +312,16 @@ describe("編集画面の判定の表を書き出す (#3937)", () => {
       await wait(10);
       expect(fn, `${format} を選んでも書き出す入口の関数を呼ばない`).toHaveBeenCalledTimes(1);
       const given = fn.mock.calls[0]?.[0] as Element | undefined;
-      expect(given, `${format} の書き出しに頁の表の要素を渡した`).not.toBe(table);
-      expect([given?.namespaceURI, given?.localName, given?.getAttribute("data-dragon")], `${format} の書き出しに渡した要素`).toEqual([
-        "http://www.w3.org/2000/svg",
-        "svg",
-        "judge",
-      ]);
-      expect(given?.querySelectorAll('[data-dragon="judge-band"]').length ?? 0, `${format} の書き出しに渡した SVG の例の帯`).toBeGreaterThan(0);
-      expect(Number(given?.getAttribute("width") ?? "Infinity"), `${format} の書き出しに渡した SVG の幅`).toBeLessThanOrEqual(728);
-      expect(saved[before]?.name ?? "", `${format} を保存させた file の拡張子`).toMatch(new RegExp(`\\.${ext}$`, "u"));
+      if (format === "PNG" || format === "SVG")
+        expect(given, `${format} の書き出しに頁の表の要素`).toBe(table);
+      else expect(given, `${format} の書き出しに頁の表の要素を渡した`).not.toBe(table);
+      expect(
+        [given?.namespaceURI, given?.localName, given?.getAttribute("data-dragon")],
+        `${format} の書き出しに渡した要素`,
+      ).toEqual(["http://www.w3.org/2000/svg", "svg", "judge"]);
+      expect(saved[before]?.name ?? "", `${format} を保存させた file の拡張子`).toMatch(
+        new RegExp(`\\.${ext}$`, "u"),
+      );
       fn.mockReset();
     }
   });

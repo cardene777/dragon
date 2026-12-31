@@ -325,7 +325,7 @@ export function parseStage(lines: readonly SourceLine[], lang: NotationLang): Di
     } else if (word === "press") {
       const s = split(source, rest, m);
       allow(source, s, [], ["keep"], m);
-      if (s.main === "") throw fail(source, 0, m.shape("press <釦の字>"));
+      if (s.main === "") throw fail(source, 0, m.shape("press <ボタンの字>"));
       if (press) throw fail(source, 0, m.twice("press", press.text));
       press = { text: s.main, ...(s.flags.has("keep") ? { keep: true as const } : {}) };
     } else if (word === "wait") {

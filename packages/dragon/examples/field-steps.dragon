@@ -1,0 +1,10 @@
+// 箱と矢印で作業の順番を示す。
+steps 返品のしかた
+box start as 申し込む [note: 画面から]
+box pack as 箱に入れる [note: 届いた時の箱]
+box send as 送る [note: 送料はお店が払う]
+box refund as 返金を受け取る [note: 3日以内, color: blue]
+step 返金まで
+  start -> pack
+  pack -> send
+  send -> refund

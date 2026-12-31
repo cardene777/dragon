@@ -1,0 +1,6 @@
+mind 旅行案
+step 考える
+  say 旅行の予定を考える。
+  idea trip as 旅行 [icon: globe]
+  idea stay as 宿泊先 of trip
+  idea ride as 電車 of trip

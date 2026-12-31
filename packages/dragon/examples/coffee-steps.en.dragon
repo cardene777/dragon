@@ -1,0 +1,22 @@
+// The steps for brewing one good cup of coffee.
+steps Brew one good cup of coffee
+box water as Boil water [note: let it cool to 90°C, icon: tabler:flame]
+box grind as Grind the beans [note: 15 g per cup, icon: tabler:grain]
+box wet as Pour a little [note: wait 30 seconds, icon: tabler:droplet]
+box pour as Pour in 3 rounds [note: 240 ml in all, icon: tabler:filter]
+box drink as Serve it warm [note: within 2 minutes, icon: tabler:coffee, color: blue]
+about water: Water straight off the boil makes coffee bitter. Open the lid and wait a minute.
+about grind: Aim for coarse sugar. Too fine is bitter, too coarse is weak.
+about wet: The grounds swell and let the air out. Skip this and the taste is weak.
+about pour: Pour in circles from the center. Do not pour on the paper.
+about drink: A cup warmed with hot water keeps the smell longer.
+step Get ready
+  say Prepare the water and the beans.
+  water -> grind
+step Brew
+  say Pour a little, wait, then pour in 3 rounds.
+  grind -> wet
+  wet -> pour
+step Drink
+  say Drink it while it still smells good.
+  pour -> drink

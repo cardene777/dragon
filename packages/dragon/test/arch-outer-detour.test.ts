@@ -61,13 +61,14 @@ function laid(file: string): { boxes: Box[]; edges: Edge[]; regions: Region[] } 
   const parsed = parseNotation(readFileSync(file, "utf8"), { lang: "ja" });
   if (!parsed.ok)
     throw new Error(`記法を読めない: ${parsed.errors.map((e) => e.message).join(" / ")}`);
-  return renderDiagram(parsed.diagram, { lang: "ja" }).layout;
+  return renderDiagram(parsed.diagram, { lang: "ja", design: "classic" }).layout;
 }
 
 /** `dragon check --layout` と同じ形で、記法の誤りと崩れの知らせの行を返す。記法を読めずに崩れを数えなかった回を、崩れの無い回と取り違えない */
 function problems(file: string): string[] {
   return checkText(file, readFileSync(file, "utf8"), "notation", "ja", {
     layout: (step, said) => `段 ${step}: ${said}`,
+    layoutCoordinates: () => undefined,
   }).map(problemLine);
 }
 

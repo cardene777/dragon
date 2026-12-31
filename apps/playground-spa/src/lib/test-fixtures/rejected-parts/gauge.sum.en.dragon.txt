@@ -1,0 +1,11 @@
+sum How the price is worked out
+box orders as Order
+box stock as Stock
+gauge amount as Count [on: orders, limit: 10, unit: pairs, over: Limit]
+
+step Read
+  say Read the result.
+  term shoe as Shoes: $85 [icon: shopping-bag]
+  term ship as Shipping: $8 [op: +, icon: truck]
+  term total as You pay: $88 [op: =, main, icon: wallet]
+  set amount: 4

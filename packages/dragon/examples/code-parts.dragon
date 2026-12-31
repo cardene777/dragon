@@ -1,0 +1,12 @@
+// 靴の品番を、意味ごとに分けて読む。
+parts 靴の品番の読み方
+code RN-240-W-26
+about 種類: 靴の種類。RNは走る靴、WKは歩く靴、KDは子ども靴。
+about 大きさ: ミリの長さを10で割らずに書く。240は24cm。
+about 色: 色の頭の字。Wは白、Bは黒、Nは紺。
+about 作った年: 西暦の下の2けた。26は2026年。
+step 分ける
+  part 1-2 as 種類: 走る靴 [icon: tag]
+  part 4-6 as 大きさ: 24cm [icon: layers]
+  part 8-8 as 色: 白 [icon: image]
+  part 10-11 as 作った年: 2026年 [icon: calendar]

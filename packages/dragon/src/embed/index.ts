@@ -11,15 +11,30 @@
  * 出す名前は`src/embed/names.json`が持ち、検査`sdk-entry-matches-name-list`が突き合わせる。
  * 名前を変える時は一覧と版の真ん中の数と変更の一覧を同じPRで直す (`docs/adr/0001-sdk-entry-names.md`)。
  */
-import { parseNotation, mountDiagram, renderDiagram, type Diagram, type Player, type PlayerOptions } from '@cardenelabs/dragon';
-import { stylesFor } from '../adopt-css';
-import { loadCapture } from '../frame/capture-load.mjs';
-import { createDiagramActions, type DiagramActions } from '../frame/diagram-actions.mjs';
-import { frameLang } from '../frame/frame-text.mjs';
-import { mountFramedDiagram } from '../frame/index';
-import type { HeaderColors } from '../frame/header';
-import type { BuiltinButton, CopyKind, EmbedLook, ExportDetail, ExportFormat, ExportOptions, ShareDetail } from '../frame/types';
-import { registerElement, type DragonDiagramElement } from './element';
+import {
+  parseNotation,
+  mountDiagram,
+  renderDiagram,
+  type Diagram,
+  type Player,
+  type PlayerOptions,
+} from "@cardenelabs/dragon";
+import { stylesFor } from "../adopt-css";
+import { loadCapture } from "../frame/capture-load.mjs";
+import { createDiagramActions, type DiagramActions } from "../frame/diagram-actions.mjs";
+import { frameLang } from "../frame/frame-text.mjs";
+import { mountFramedDiagram } from "../frame/index";
+import type { HeaderColors } from "../frame/header";
+import type {
+  BuiltinButton,
+  CopyKind,
+  EmbedLook,
+  ExportDetail,
+  ExportFormat,
+  ExportOptions,
+  ShareDetail,
+} from "../frame/types";
+import { registerElement, type DragonDiagramElement } from "./element";
 
 export type { HeaderColors };
 export type { BuiltinButton, CopyKind, EmbedLook, ExportDetail, ExportFormat, ExportOptions, ShareDetail };
@@ -30,7 +45,7 @@ export type { DragonDiagramElement };
  * 要素は中の字を記法として帯つきの図を置き、属性`header="false"`で帯を外す。属性`nonce`は設定`nonce`として渡す。
  * 同じ名前が既に在る時は何もしない
  */
-export function defineDragonElement(name = 'dragon-diagram'): void {
+export function defineDragonElement(name = "dragon-diagram"): void {
   registerElement(name, mountDragon);
 }
 
@@ -55,7 +70,7 @@ export interface EmbedOptions extends PlayerOptions {
   /** 帯のボタンの並び。書いた順に並び、書かなかった初めからのボタンは外れる。帯を出さない時は効かない */
   buttons?: readonly EmbedButton[];
   /** 帯と再生の部品の言葉。書かない時は置いた所から上の`lang`属性に従い、それも無い時は英語 */
-  lang?: 'ja' | 'en';
+  lang?: "ja" | "en";
   /** `adoptedStyleSheets`を持たないブラウザで作るstyle要素と、図の SVG の`<style>`に付ける`nonce` */
   nonce?: string;
 }
@@ -73,10 +88,10 @@ export interface StepDetail {
 
 /** 置いた要素が送る4つの知らせ */
 export interface DragonEmbedEventMap {
-  'dragon-render': CustomEvent<RenderDetail>;
-  'dragon-step': CustomEvent<StepDetail>;
-  'dragon-export': CustomEvent<ExportDetail>;
-  'dragon-share': CustomEvent<ShareDetail>;
+  "dragon-render": CustomEvent<RenderDetail>;
+  "dragon-step": CustomEvent<StepDetail>;
+  "dragon-export": CustomEvent<ExportDetail>;
+  "dragon-share": CustomEvent<ShareDetail>;
 }
 
 /** 置いた図 */
@@ -105,16 +120,23 @@ export interface DragonEmbed {
  * 記法`source`の図を要素`host`に置く。描けない記法は`dragon-render`で知らせてから投げる。
  * 記法の誤りの文は帯と同じ言葉 (設定`lang`、置いた所から上の`lang`属性、英語の順) で出す (#3789)
  */
-export function mountDragon(host: HTMLElement, source: string, options: EmbedOptions = {}): DragonEmbed {
-  const emit = <K extends keyof DragonEmbedEventMap>(type: K, detail: DragonEmbedEventMap[K]['detail']): void => {
+export function mountDragon(
+  host: HTMLElement,
+  source: string,
+  options: EmbedOptions = {},
+): DragonEmbed {
+  const emit = <K extends keyof DragonEmbedEventMap>(
+    type: K,
+    detail: DragonEmbedEventMap[K]["detail"],
+  ): void => {
     const view = host.ownerDocument.defaultView as Window & typeof globalThis;
     host.dispatchEvent(new view.CustomEvent(type, { detail, bubbles: true, composed: true }));
   };
   const parsed = parseNotation(source, { lang: frameLang(options.lang, host) });
   if (!parsed.ok) {
     const errors = parsed.errors.map((e) => `${e.line}: ${e.message}`);
-    emit('dragon-render', { ok: false, errors });
-    throw new Error(errors.join('\n'));
+    emit("dragon-render", { ok: false, errors });
+    throw new Error(errors.join("\n"));
   }
   const { diagram } = parsed;
   const { header = true, look, buttons, ...playerOptions } = options;
@@ -123,18 +145,26 @@ export function mountDragon(host: HTMLElement, source: string, options: EmbedOpt
     options.onStep?.(step);
     if (step === last) return;
     last = step;
-    emit('dragon-step', { step });
+    emit("dragon-step", { step });
   };
-  const notify = (type: 'export' | 'share', detail: ExportDetail | ShareDetail): void => {
-    if (type === 'export') emit('dragon-export', detail as ExportDetail);
-    else emit('dragon-share', detail as ShareDetail);
+  const notify = (type: "export" | "share", detail: ExportDetail | ShareDetail): void => {
+    if (type === "export") emit("dragon-export", detail as ExportDetail);
+    else emit("dragon-share", detail as ShareDetail);
   };
 
-  let placed: { player: Player; frame: HTMLElement | undefined; actions: DiagramActions; destroy(): void };
+  let placed: {
+    player: Player;
+    frame: HTMLElement | undefined;
+    actions: DiagramActions;
+    destroy(): void;
+  };
   try {
     placed = header ? framed() : headless();
   } catch (error) {
-    emit('dragon-render', { ok: false, errors: [error instanceof Error ? error.message : String(error)] });
+    emit("dragon-render", {
+      ok: false,
+      errors: [error instanceof Error ? error.message : String(error)],
+    });
     throw error;
   }
   const { player, actions } = placed;
@@ -149,18 +179,31 @@ export function mountDragon(host: HTMLElement, source: string, options: EmbedOpt
     copy: (kind) => actions.copy(kind),
     destroy: () => placed.destroy(),
   };
-  emit('dragon-render', { ok: true });
+  emit("dragon-render", { ok: true });
   return embed;
 
   function framed(): typeof placed {
     // 置く側のボタンは、押した時に置いた図を渡す
-    const arranged = buttons?.map((entry) => (typeof entry === 'string' ? entry : { ...entry, onClick: () => entry.onClick(embed) }));
-    const mounted = mountFramedDiagram(host, source, { ...playerOptions, onStep, look, buttons: arranged, notify });
-    return { player: mounted.player, frame: mounted.frame.frame, actions: mounted.frame.actions, destroy: () => mounted.destroy() };
+    const arranged = buttons?.map((entry) =>
+      typeof entry === "string" ? entry : { ...entry, onClick: () => entry.onClick(embed) },
+    );
+    const mounted = mountFramedDiagram(host, source, {
+      ...playerOptions,
+      onStep,
+      look,
+      buttons: arranged,
+      notify,
+    });
+    return {
+      player: mounted.player,
+      frame: mounted.frame.frame,
+      actions: mounted.frame.actions,
+      destroy: () => mounted.destroy(),
+    };
   }
   function headless(): typeof placed {
-    const stage = host.ownerDocument.createElement('div');
-    stage.className = 'dragon-embed';
+    const stage = host.ownerDocument.createElement("div");
+    stage.className = "dragon-embed";
     host.append(stage);
     let mountedPlayer: Player;
     try {
@@ -170,11 +213,20 @@ export function mountDragon(host: HTMLElement, source: string, options: EmbedOpt
       stage.remove();
       throw error;
     }
-    // 判定の表の書き出す絵の形は、再生の部品と同じ色味と明るさと言葉で描く (#3945)
-    const { palette, theme, colors } = playerOptions;
+    // 判定の表は、頁で指定した見た目で書き出す (#3945)
+    const { design, line, palette, theme, colors } = playerOptions;
     const lang = frameLang(options.lang, host);
-    const drawPicture = () => renderDiagram(diagram, { palette, theme, colors, lang, picture: true });
-    const headlessActions = createDiagramActions(host.ownerDocument, stage, source, diagram, notify, loadCapture, drawPicture);
+    const drawPicture = () =>
+      renderDiagram(diagram, { design, line, palette, theme, colors, lang, picture: true });
+    const headlessActions = createDiagramActions(
+      host.ownerDocument,
+      stage,
+      source,
+      diagram,
+      notify,
+      loadCapture,
+      drawPicture,
+    );
     headlessActions.connect();
     let disposed = false;
     return {

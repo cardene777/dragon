@@ -1,0 +1,5 @@
+architecture 注文
+box a as 買い手 [color: blue, fill: all, pattern: stripes]
+box b as 売り場 [border: green dashed]
+step 送る
+  a -> b

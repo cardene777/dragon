@@ -1,0 +1,8 @@
+table Ways to ship the shoes
+column mail as Standard [icon: mail]
+column fast as Express [main, icon: bolt]
+
+step Read
+  say Read the result.
+  row Arrives in: 3 days, 1 day
+  source Guide [url: https://github.com/cardene777/dragon]

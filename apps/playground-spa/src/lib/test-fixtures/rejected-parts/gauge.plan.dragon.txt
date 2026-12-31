@@ -1,0 +1,13 @@
+plan 新しい運動靴を売り出すまで
+scale 2027-01-01 2027-06-30
+task design as 形を決める 2027-01-10 2027-02-10
+task sample as 試しに作る 2027-02-05 2027-03-10
+point ok as 作ると決める at 2027-04-05
+box orders as 注文
+box stock as 在庫
+gauge amount as 量の目盛り [on: orders, limit: 10, unit: 足, over: 上限]
+
+step 見る
+  say 結果を確かめる。
+  now -> 2027-04-28
+  set amount: 4

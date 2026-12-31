@@ -124,12 +124,12 @@ function quickSwaps(): Json {
   };
 }
 
-const render = (diagram: Json): Rendered => draw("renderDiagram")(diagram);
-const within = (span: Span, step: Span): boolean => span.start >= step.start - 1e-9 && span.end <= step.end + 1e-9;
+const render = (diagram: Json): Rendered => draw("renderDiagram")(diagram, { design: "classic" });
+const within = (span: Span, step: Span): boolean =>
+  span.start >= step.start - 1e-9 && span.end <= step.end + 1e-9;
 
 /** 段が数どおりに並び、各段の線と番号がその段の間に動くこと。 */
-function expectStepsInOrder(diagram: Json, count: number): void {
-  const { timeline } = render(diagram);
+function expectStepsInOrder(diagram: Json, count: number, { timeline } = render(diagram)): void {
   const source = diagram as unknown as Source;
   expect(timeline.steps).toHaveLength(count);
   timeline.steps.forEach((step, i) => {
@@ -157,6 +157,20 @@ describe("段の順に動く", () => {
 
   it("ccip-renders-13-steps", () => {
     expectStepsInOrder(ccip(), 13);
+  });
+
+  it("handwritten-lines-draw-within-their-steps", () => {
+    for (const [diagram, count] of [
+      [oauth(), 12],
+      [ccip(), 13],
+    ] as const) {
+      const rendered = draw("renderDiagram")(diagram);
+      expectStepsInOrder(diagram, count, rendered);
+      expect(rendered.timeline.stills).toHaveLength(count);
+      expect(
+        rendered.timeline.stills.every((time, i) => time >= rendered.timeline.steps[i]!.start),
+      ).toBe(true);
+    }
   });
 });
 
@@ -383,8 +397,9 @@ describe("線の形と模様 (#3171)", () => {
       const taken = layout.edges.filter((e) => e.points.length > 0).length;
       expect((svg.match(/class="dg-e-on dg-a"/gu) ?? []).length, `${name} の色の線の数`).toBe(taken);
       expect(svg, `${name} の済んだ線が薄く残らない`).toMatch(/opacity:0\.45/u);
-      // 過ぎた段の線の名前を薄く残す字 (`dg-cap-past`) は、時系列図と構成図も持つ (#3831)
-      for (const cls of ["dg-e-past", "dg-bdp-g", "dg-fv-now"]) expect(svg, `${name} に状態遷移図だけの部品 ${cls} が出る`).not.toContain(`class="${cls}`);
+      // 過ぎた段の線の名前を薄く残す字 (`dg-cap-past`) は、シーケンス図と構成図も持つ (#3831)
+      for (const cls of ["dg-e-past", "dg-bdp-g", "dg-fv-now"])
+        expect(svg, `${name} に状態遷移図だけの部品 ${cls} が出る`).not.toContain(`class="${cls}`);
     }
   });
 });

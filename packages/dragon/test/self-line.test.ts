@@ -7,7 +7,7 @@
  * 輪を持つ箱から出入りするほかの線は、輪と名前の置き場を通らず、箱の脇から列の間へ回る。
  * 列の間を回る線は、列で一番幅の広い箱の外を通る。
  *
- * 状態遷移図の同じ状態へ戻る輪と、時系列図の自分への矢印は今のまま。
+ * 状態遷移図の同じ状態へ戻る輪と、シーケンス図の自分への矢印は今のまま。
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,6 +25,7 @@ import "../src/kind-use/sequence";
 import "./built-globals";
 
 const FIXTURES = join(process.cwd(), "packages/dragon/test/fixtures");
+const classic = { design: "classic", line: "ruler" } as const;
 
 function parse(text: string): Diagram {
   const parsed = parseNotation(text);
@@ -116,13 +117,26 @@ describe("構成図で同じ箱へ戻る線を箱の下の輪で描く (#3186)",
   });
 
   it("architecture-self-line-carrier-on-loop", () => {
-    const rendered = renderDiagram(fixture("arch-self-loop.dragon"));
+    const rendered = renderDiagram(fixture("arch-self-loop.dragon"), classic);
     const { box } = selfLine(rendered.layout, "API");
     const path = carrierPath(rendered.svg, "確認中");
     expect(path.length, "札 確認中 の動きの点が無い").toBeGreaterThan(2);
     expect(Math.max(...path.map(([, y]) => y)) - bottomOf(box), "札が輪の上を通って箱の下へ出ない").toBeGreaterThanOrEqual(LOOK.state.loop.h / 2);
     const rest = path[path.length - 1] as Point;
-    expect(inside(box, { x: rest[0], y: rest[1], w: 0, h: 0 }), "札が箱の置き場に着かない").toBe(true);
+    expect(inside(box, { x: rest[0], y: rest[1], w: 0, h: 0 }), "札が箱の置き場に着かない").toBe(
+      true,
+    );
+    const hand = renderDiagram(fixture("arch-self-loop.dragon"));
+    const current = selfLine(hand.layout, "API");
+    const tag =
+      /data-reveal="carrier"[^>]*offset-path:path\('([^']+)'\)[^>]*><rect[^>]*\/><text[^>]*>確認中<\/text>/u.exec(
+        hand.svg,
+      );
+    if (!tag?.[1]) throw new Error("輪を通る札が描かれていない");
+    const values = [...tag[1].matchAll(/-?\d+(?:\.\d+)?/gu)].map(([value]) => Number(value));
+    const y = values.filter((_, i) => i % 2 === 1);
+    expect(Math.max(...y) - bottomOf(current.box)).toBeGreaterThanOrEqual(LOOK.state.loop.h / 2);
+    expect(y.at(-1)).toBeCloseTo(bottomOf(current.box) + 3, 1);
   });
 
   it("architecture-self-line-clear-of-box-below", () => {
@@ -166,7 +180,7 @@ describe("構成図で同じ箱へ戻る線を箱の下の輪で描く (#3186)",
   });
 
   it("architecture-detour-clear-of-wide-box", () => {
-    const { layout } = renderDiagram(fixture("arch-self-wide.dragon"));
+    const { layout } = renderDiagram(fixture("arch-self-wide.dragon"), classic);
     const wide = layout.boxes.find((b) => b.id === "とても長い名前の受け付け");
     const api = layout.boxes.find((b) => b.id === "API");
     const edge = layout.edges.find((e) => e.from === "API" && e.to === "とても長い名前の受け付け");
@@ -175,7 +189,17 @@ describe("構成図で同じ箱へ戻る線を箱の下の輪で描く (#3186)",
     expect(edge.points.length, "API から上の箱への線が脇を回らない").toBeGreaterThan(2);
     // 箱の縁から 1px 内側に食い込む区間を数える (縁に着く矢じりは数えない)
     const inner: Rect = { x: wide.x + 1, y: wide.y + 1, w: wide.w - 2, h: wide.h - 2 };
-    expect(segmentsOf(edge.points).some((segment) => bites(segment, inner)), "脇を回る線が幅の広い箱の中を通る").toBe(false);
+    expect(
+      segmentsOf(edge.points).some((segment) => bites(segment, inner)),
+      "脇を回る線が幅の広い箱の中を通る",
+    ).toBe(false);
+    const hand = renderDiagram(fixture("arch-self-wide.dragon")).layout;
+    const handEdge = hand.edges.find((item) => item.from === edge.from && item.to === edge.to);
+    expect(handEdge).toBeDefined();
+    for (const box of hand.boxes) {
+      const inside = { x: box.x + 1, y: box.y + 1, w: box.w - 2, h: box.h - 2 };
+      expect(segmentsOf(handEdge!.points).some((segment) => bites(segment, inside))).toBe(false);
+    }
   });
 
   it("sequence-self-message-unchanged", () => {

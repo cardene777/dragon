@@ -40,6 +40,7 @@ import { KIND_FOLDERS } from "./kinds/index";
 import type { Kind } from "./kinds/kind";
 import { messagesFor } from "./messages";
 import { attrs, name, num } from "./print-kit";
+import { carryValue } from "./blocks/carry/read";
 import { FORMAT_VERSION, isVersion1, toModel, upgrade } from "./model";
 import type { Diagram, DiagramEvent, DiagramModel, Step, TryPart } from "./schema";
 import { parseNotation } from "./parser";
@@ -49,7 +50,11 @@ import { DEFAULT_LANG } from "./words";
 
 /** 持っている読み方の書き戻す処理を、ブロックの並び (`rank`) の順に引く (#3349) */
 const printsOf = <K extends keyof BlockPrint>(key: K): NonNullable<BlockPrint[K]>[] =>
-  loadedReadings().flatMap(({ reading }) => ("none" in reading.print || reading.print[key] === undefined ? [] : [reading.print[key] as NonNullable<BlockPrint[K]>]));
+  loadedReadings().flatMap(({ reading }) =>
+    "none" in reading.print || reading.print[key] === undefined
+      ? []
+      : [reading.print[key] as NonNullable<BlockPrint[K]>],
+  );
 
 /** 段の中でブロックが受け持つ行を書き戻す処理。ブロックの並び (`rank`) の順 (#3345) */
 const stepPrinters = cachedByReadings((): readonly ((step: Step) => string[])[] => printsOf("step"));
@@ -92,7 +97,13 @@ const figurePrinters = cachedByReadings((): readonly ((diagram: DiagramModel) =>
 /** 試す図の部品の種類ごとの、部品の種類と同じ名前のブロックが持つ書き戻す処理 (#3337、#3348) */
 const partPrinters = cachedByReadings(
   (): ReadonlyMap<string, (part: TryPart) => string> =>
-    new Map(loadedReadings().flatMap(({ block, reading }) => ("none" in reading.print || reading.print.part === undefined ? [] : [[block.name, reading.print.part] as const]))),
+    new Map(
+      loadedReadings().flatMap(({ block, reading }) =>
+        "none" in reading.print || reading.print.part === undefined
+          ? []
+          : [[block.name, reading.print.part] as const],
+      ),
+    ),
 );
 
 /** 書き戻す処理を持つはずのブロック `owner` の読み方を読んでいない時の誤り。読んでいれば、書き戻す処理が無いことを示す */
@@ -140,11 +151,25 @@ export interface PrintOptions {
   short?: boolean;
 }
 
+function detailLines(diagram: Pick<Diagram, "about" | "info">): string[] {
+  return [
+    ...(diagram.about ?? []).map(({ id, text }) => `about ${id}: ${text}`),
+    ...(diagram.info ?? []).map(({ id, title, text }) => `info ${id} ${title}: ${text}`),
+  ];
+}
+
 import { readyParts } from "./kinds/registry";
 export function printNotation(source: Diagram, options: PrintOptions = {}): string {
   const current = isVersion1(source) ? (upgrade(source, FORMAT_VERSION) as unknown as Diagram) : source;
   const native = readyParts(current.kind)?.notation?.print?.(current);
-  if (native !== undefined) return native;
+  if (native !== undefined) {
+    const lines = detailLines(current);
+    if (!lines.length) return native;
+    const first = native.search(/^step\s/mu);
+    return first < 0
+      ? native.trimEnd() + "\n\n" + lines.join("\n") + "\n"
+      : native.slice(0, first) + lines.join("\n") + "\n\n" + native.slice(first);
+  }
   // 舞台 (#3593) は試す図の部品の組が書き戻す。試す図の種類を読んでいなければ、読む時と同じ誤りで止める
   if ((current.blocks as { stage?: unknown } | undefined)?.stage !== undefined) throw new Error(messagesFor(DEFAULT_LANG).blockNotLoaded("stage"));
   // 書き戻す処理は読んだブロックの物だけを回すので、読んでいないブロックの欄は黙って落ちる。書く前に、原本が使う全てのブロックを読んだかを見る
@@ -186,7 +211,14 @@ const KEEP_ALL: Omissions = { title: false, boxes: false, lineSteps: false, say:
 
 /** 区画を持たず、どの箱も名前が名札と同じで、ほかの欄を持たないか */
 function bareBoxes(diagram: DiagramModel): boolean {
-  return (diagram.regions ?? []).length === 0 && diagram.boxes.length > 0 && diagram.boxes.every((box) => box.name === box.id && Object.keys(box).every((key) => key === "id" || key === "name"));
+  return (
+    (diagram.regions ?? []).length === 0 &&
+    diagram.boxes.length > 0 &&
+    diagram.boxes.every(
+      (box) =>
+        box.name === box.id && Object.keys(box).every((key) => key === "id" || key === "name"),
+    )
+  );
 }
 
 /** 状態遷移図の道を持たず、どの段も線 1 本だけで、題と本文がその線から導く字と同じで、命令と出典と要点を持たないか */
@@ -196,7 +228,13 @@ function lineStepsOnly(diagram: DiagramModel, nameOf: NameOf): boolean {
     const [only, ...more] = step.events;
     if (only?.type !== "edge" || more.length > 0) return false;
     const text = lineText(only, nameOf);
-    return step.title === text && step.body === text && step.code === undefined && (step.sources ?? []).length === 0 && step.gist === undefined;
+    return (
+      step.title === text &&
+      step.body === text &&
+      step.code === undefined &&
+      (step.sources ?? []).length === 0 &&
+      step.gist === undefined
+    );
   });
 }
 
@@ -219,22 +257,77 @@ function printModel(diagram: DiagramModel, omit: Omissions): string {
     // 点で数える見た目の 1 点の件数と、点数で点を打つ見た目の表の欄と、時計の文字盤の見た目の回る向きは図の種類の行の属性なので、見た目のブロックでなくここで書く
     `${omit.title ? diagram.kind : `${diagram.kind} ${name(diagram.title)}`}${attrs([
       // 見た目の欄は図の種類ごとの欄のどれか 1 つだけが持つ
-      ["shape", (diagram.chart ?? diagram.lineup ?? diagram.venn ?? diagram.matrix ?? diagram.cycle ?? diagram.sankey ?? diagram.sequence ?? diagram.try)?.shape],
-      ["unit", num(diagram.chart?.unit ?? diagram.venn?.unit)],
+      [
+        "shape",
+        diagram.operationShape ??
+          diagram.flowLayout ??
+          (
+            diagram.chart ??
+            diagram.lineup ??
+            diagram.venn ??
+            diagram.matrix ??
+            diagram.cycle ??
+            diagram.architecture ??
+            diagram.compare ??
+            diagram.sankey ??
+            diagram.sequence ??
+            diagram.try
+          )?.shape,
+      ],
+      [
+        "unit",
+        diagram.valueScale?.unit ??
+          (diagram.chart?.shape !== "dots" ? diagram.chart?.unitLabel : undefined) ??
+          diagram.venn?.unitLabel ??
+          diagram.lineup?.unit ??
+          diagram.try?.unit ??
+          num(diagram.chart?.unit ?? diagram.venn?.unit),
+      ],
+      ["unit-label", diagram.chart?.shape === "dots" ? diagram.chart.unitLabel : undefined],
+      ["pattern", diagram.chart?.pattern],
+      ["curve", diagram.chart?.curve],
+      ["tag", diagram.chart?.tag],
+      ["back", diagram.chart?.back],
+      ["axis", diagram.chart?.axis],
+      ["align", diagram.chart?.align],
+      ["mark", diagram.chart?.mark],
+      ["form", diagram.chart?.form],
       ["table", diagram.matrix?.table],
       ["turn", diagram.cycle?.turn],
       ["view", diagram.view],
+      ["carry", carryValue(diagram.carry)],
       // 箱の説明を押すと出る札で見せる図 (#3877)
       ["note", diagram.note],
       // 場面の見せ方 (#3878)。既定の並べる見せ方は書かない
       ["scenes", diagram.scenes?.show === "pick" ? "pick" : undefined],
     ])}${diagram.layout !== undefined ? `\nlayout ${diagram.layout}` : ""}`,
     // 図の頭に書いた、使う人が足すブロックの定義は、図の種類の行の直ぐ後ろに書く (#3399)
+    ...(diagram.numbers
+      ? [
+          `numbers ${diagram.numbers.place}${attrs([
+            ["plus", diagram.numbers.plus],
+            ["minus", diagram.numbers.minus],
+          ])}`,
+        ]
+      : []),
     ...(diagram.define ? [defineLines(diagram.define)] : []),
     ...(diagram.try ? [tryParts(diagram.try.parts)] : []),
     ...leadPrinters().flatMap((print) => print(diagram)),
     ...declarePrinters().flatMap((print) => print(omit.boxes ? { ...diagram, boxes: [] } : diagram)),
     ...figurePrinters().flatMap((print) => print(diagram)),
+    ...(diagram.placement?.rows
+      ? [diagram.placement.rows.map(({ cells }) => "row " + cells.join(", ")).join("\n")]
+      : []),
+    ...(diagram.placement?.gap
+      ? [
+          "gap " +
+            Object.entries(diagram.placement.gap)
+              .map(([axis, distance]) => axis + " " + distance)
+              .join(", "),
+        ]
+      : []),
+    ...(diagram.menu ? [`menu: ${diagram.menu}`] : []),
+    ...(diagram.about?.length || diagram.info?.length ? [detailLines(diagram).join("\n")] : []),
   ];
   // 段を書かない図は、段の線を 1 つの塊に並べる
   if (omit.lineSteps) blocks.push(diagram.steps.flatMap((step) => step.events.map((e) => event(e, diagram.kind, diagram))).join("\n"));

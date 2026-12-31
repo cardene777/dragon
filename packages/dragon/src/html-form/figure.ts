@@ -7,6 +7,8 @@
  * 図の要素の`class`と`style`と`data-`で始まる属性は頁が見た目と描き方 (`data-header`など) に使う属性で、原本には読まない。
  */
 import { escapeAttr, escapeText, type HtmlElement, ownText } from "./html";
+import { borderWords, type BoxAppearance } from "../blocks/box/appearance";
+import { readBorder } from "../blocks/box/appearance-read";
 import { FORM_MESSAGES } from "./messages";
 import { type ElementShape, type Kid, type Kinds, KEY_ATTR, PREFIX, type Value } from "./shape";
 import { VOCABULARY } from "./vocabulary";
@@ -24,7 +26,10 @@ export interface FormError {
 type Obj = Record<string, unknown>;
 
 /** 誤りの文。要素の名前 (`<dg-box>`) で始まらない文は、頭に要素の名前を付ける */
-export const formMessage = (error: FormError): string => (error.element === "" || error.message.startsWith(`<${error.element}`) ? error.message : `<${error.element}> ${error.message}`);
+export const formMessage = (error: FormError): string =>
+  error.element === "" || error.message.startsWith(`<${error.element}`)
+    ? error.message
+    : `<${error.element}> ${error.message}`;
 
 /** 図の要素の名前か (`dg-<種類>`) */
 export const isFigureTag = (name: string): boolean => name.startsWith(PREFIX) && VOCABULARY.kinds.includes(name.slice(PREFIX.length));
@@ -80,6 +85,19 @@ export function readFigure(root: HtmlElement, lang: NotationLang): { ok: true; f
     for (const [name, value] of element.attrs) {
       if (options.entry && name === KEY_ATTR) continue;
       if (options.root && isPageAttr(name)) continue;
+      if (element.name === "dg-box" && name === "border") {
+        try {
+          obj.border = readBorder(
+            { text: value.trim(), line: element.line, column: element.column, indent: 0 },
+            0,
+            value.trim(),
+            lang,
+          );
+        } catch (cause) {
+          fail(element, cause instanceof Error ? cause.message : String(cause));
+        }
+        continue;
+      }
       const kinds = shape.a[name];
       if (kinds === undefined) {
         fail(element, m.unknownAttribute(name, element.name, Object.keys(shape.a).filter((key) => !(options.root && key === "kind")).join(", ")));
@@ -213,6 +231,11 @@ function writeElement(lines: string[], tag: string, value: Obj, index: number, d
     if (field === undefined) continue;
     if (options.root && (key === "version" || key === "kind")) continue;
     if (options.type && key === "type") continue;
+    if (tag === "dg-box" && key === "border") {
+      const value = borderWords(field as BoxAppearance["border"]);
+      if (value) attrs.push(["border", value]);
+      continue;
+    }
     if (options.root && key === "blocks" && typeof field === "object" && field !== null) {
       for (const [block, declared] of Object.entries(field as Obj)) kids.push(...writeKids(fields.get(`blocks/${block}`), declared, depth + 1, `blocks.${block}`));
       continue;

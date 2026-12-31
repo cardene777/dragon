@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * 列の図のボード (#3624)。
+ * 担当表のボード (#3624)。
  *
- * 列の図の既定の見た目を、箱を淡い色の縦の帯にしたボードに作り直す。帯の見出しに箱の名前と今の段の札の数をまとめ、
+ * 担当表の既定の見た目を、箱を淡い色の縦の帯にしたボードに作り直す。帯の見出しに箱の名前と今の段の札の数をまとめ、
  * 札は色の縁と番号を持つカードにして上から積み、空の席の枠を描かない。箱に `[limit: N]` を書いた帯は見出しに「札の数/N」と N の目盛りを出す。
  * 札が箱を書いた順で前の帯へ戻る段 (差し戻し) は、その段だけ帯の上を通る戻りの線と「差し戻し」の札を描き、札がその線を走り、
  * 戻った札に戻る印を付け、元の帯に点線の抜けた跡を残す。狭い枠では帯を図の幅にして上から積み、帯の中に札を 2 つずつ並べ、差し戻しは帯の左を上へ戻る。
@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import { api, type Json, type LineError, pointers } from "./diagram-support";
 import { BOARD_CARDS, type BoardLayout, type BoardRendered, boardLineup, centersDuring, codeLines, DONE, DOING, fileText, inside, KANA, type Lang, LANGS, laneOf, lineEvent, overlaps, parsed, partsOf, type Point, REVIEW, render, type Seat, seatsAt, seenOf, shapeOf, shownAt, type Source, stillOf, TODO } from "./lineup-board-support";
 import { motionFrom } from "./motion-support";
+import { drawReaderPlayback } from "../src/render/draw";
 import { draw, type Rect, type Rendered } from "./render-support";
 import "../src/kinds/basics";
 import "../src/kind-use/lineup";
@@ -48,6 +49,59 @@ function traceLineup(): Json {
 const boardOf = (rendered: BoardRendered, where: string): BoardLayout => shapeOf(rendered, "board", where);
 
 describe("ボードの帯 (#3624)", () => {
+  it("lineup-board-default-moves-cards-between-their-lanes", () => {
+    const rendered = draw("renderDiagram")(boardLineup(), {
+      lang: "ja",
+      design: "classic",
+      line: "ruler",
+    });
+    const motion = motionFrom(rendered);
+    const cards = [
+      ...motion.doc.querySelectorAll("[data-lineup-chip][data-lineup-on]:not([data-lineup-trace])"),
+    ];
+    expect(cards.length).toBeGreaterThan(0);
+    for (const [step, expected] of BOARD_CARDS.entries()) {
+      for (const [lane, ids] of Object.entries(expected)) {
+        const at = rendered.timeline.stills[step]!;
+        const active = cards
+          .filter(
+            (card) =>
+              card.getAttribute("data-lineup-on") === lane && seenOf(motion, card, at) > 0.9,
+          )
+          .map((card) => card.getAttribute("data-lineup-chip"));
+        expect(active.sort(), `${step + 1}段目の${lane}`).toEqual([...ids].sort());
+      }
+    }
+  });
+
+  it("lineup-reader-moves-cards-between-their-lanes", () => {
+    const result = drawReaderPlayback(boardLineup(), { lang: "ja", line: "ruler" });
+    expect(result).toBeDefined();
+    const motion = motionFrom(result!.playback);
+    const x = (rect: Element | null | undefined) => Number(rect?.getAttribute("x") ?? Number.NaN);
+    const cards = [...motion.doc.querySelectorAll('[data-picture-part*="-live-"][data-detail-id]')];
+    expect(cards.length).toBeGreaterThan(0);
+    for (const [step, expected] of BOARD_CARDS.entries()) {
+      const at = result!.playback.timeline.stills[step]!;
+      for (const [lane, ids] of Object.entries(expected)) {
+        const box = [...motion.doc.querySelectorAll("[data-picture-box]")].find(
+          (rect) => rect.getAttribute("data-picture-box") === lane,
+        );
+        expect(box, lane).toBeDefined();
+        const left = x(box);
+        const right = left + Number(box?.getAttribute("width"));
+        const selected = cards
+          .filter((card) => {
+            const face = card.querySelector("[data-picture-box]");
+            const cardX = x(face);
+            return face && cardX >= left && cardX < right && seenOf(motion, face, at) > 0.9;
+          })
+          .map((card) => card.getAttribute("data-detail-id"));
+        expect(selected.sort(), `${step + 1}段目の${lane}`).toEqual([...ids].sort());
+      }
+    }
+  });
+
   it("lineup-board-lanes-are-bands", () => {
     for (const width of [undefined, 1200]) {
       const rendered = render(boardLineup(), "ja", width);
@@ -545,7 +599,10 @@ describe("列の図の上限の記法 (#3624)", () => {
       }
     }
     // 原本の JSON でも、上限の値と置き場所の誤りを JSON Pointer で示す
-    const base = parsed(lineupLines("limit: 2").join("\n"), "ja", "上限の図") as unknown as { blocks: { box: { limit?: unknown }[] }; lineup?: unknown };
+    const base = parsed(lineupLines("limit: 2").join("\n"), "ja", "上限の図") as unknown as {
+      blocks: { box: { limit?: unknown }[] };
+      lineup?: unknown;
+    };
     for (const bad of [0, 13, 2.5, "2"]) {
       const diagram = JSON.parse(JSON.stringify(base)) as typeof base;
       (diagram.blocks.box[0] as { limit?: unknown }).limit = bad;

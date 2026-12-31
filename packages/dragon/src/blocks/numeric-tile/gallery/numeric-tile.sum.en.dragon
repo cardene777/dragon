@@ -1,0 +1,5 @@
+sum Total with shipping
+step Show the total
+  term items as Items: 24 USD [icon: shopping-bag]
+  term shipping as Shipping: 5 USD [op: +, icon: truck, note: Standard delivery]
+  term total as Total: 29 USD [op: =, color: blue]

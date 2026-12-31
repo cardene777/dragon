@@ -1,0 +1,7 @@
+sankey 100件の注文がどうなったか
+box all as 注文 [icon: box]
+box done as そのまま届いた [color: green]
+
+step 見る
+  say 結果を確かめる。
+  all -> done: 82

@@ -33,7 +33,7 @@ interface Playground {
   exampleText: (key: string, lang: Lang) => string | undefined;
   LATER_EXAMPLES: { start: () => void; state: () => { status: string } };
   sampleGroups: (lang: Lang, arrived: boolean) => { kind: string; samples: { key: string }[] }[];
-  syntaxLines: (lang: Lang) => { id: string; lines: string[] }[];
+  shelfSections: (kind: "chart" | "cycle" | "lineup" | "matrix" | "sankey" | "venn", lang: Lang) => { id: string; rows: { code: string }[] }[];
   samplesOf: (kind: string) => string[];
 }
 
@@ -43,9 +43,9 @@ interface Playground {
  */
 const playgroundFile = (path: string): Promise<object> => import(/* @vite-ignore */ join(ROOT, "apps/playground-spa/src", path));
 
-const { EXAMPLE_KEYS, exampleText, LATER_EXAMPLES, sampleGroups, syntaxLines, samplesOf } = Object.assign(
+const { EXAMPLE_KEYS, exampleText, LATER_EXAMPLES, sampleGroups, shelfSections, samplesOf } = Object.assign(
   {},
-  ...(await Promise.all(["examples.ts", "editor/shelf-first.ts", "editor/shelf-items.ts", "catalog/catalog.ts"].map(playgroundFile))),
+  ...(await Promise.all(["examples.ts", "editor/shelf-first.ts", "docs/guide-rows.ts", "catalog/catalog.ts"].map(playgroundFile))),
 ) as Playground;
 
 /** 点で数える見た目の見本。一般の量の図 (1,000 人に聞いた端末) と、Web3 の集合の重なりの図 (ウォレットの住所 10,000 件) */
@@ -160,10 +160,10 @@ describe("点で数える見た目の見本 (#3635)", () => {
   it("dots-shelf-template-reads", () => {
     for (const lang of LANGS) {
       // 記法の早見の図の種類の行に、点で数える見た目の頭の行が量の図と集合の重なりの図の両方で在る
-      const kinds = syntaxLines(lang).find((s) => s.id === "kind")?.lines ?? [];
-      for (const kind of ["chart", "venn"]) {
+      for (const kind of ["chart", "venn"] as const) {
+        const kinds = shelfSections(kind, lang)[0]?.rows.map((row) => row.code) ?? [];
         expect(
-          kinds.some((line) => new RegExp(`^${kind} <[^>]+> \\[shape: dots\\]$`, "u").test(line)),
+          kinds.includes("[shape: dots]"),
           `棚の記法の早見 (${lang}) に ${kind} の点で数える見た目の頭の行が無い: ${kinds.join(" / ")}`,
         ).toBe(true);
       }

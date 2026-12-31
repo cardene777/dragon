@@ -1,4 +1,4 @@
-// Retry example. Draw the same line twice, and show the wait and the attempt count inside and under the box
+// A payment request times out, and the same request is sent again after a wait.
 sequence Retry the payment
 
 box app as Shop app [note: attempt 1, color: blue, icon: app]

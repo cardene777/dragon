@@ -1,6 +1,6 @@
 /** 状態遷移図の描く部品の組 (#3248、#3656)。並べ方は図の種類の置き場 (`kinds/state/layout.ts`) が持ち (#3347)、描き方は描く所 (`render/draw.ts`) の共通の描き方が持つ */
 import { edgeEnds, followEnds } from "../render/follow-ends";
-import type { KindParts } from "./parts";
+import type { KindParts } from "./kind-parts";
 import { layoutState } from "./state/layout";
 
 export const parts: KindParts = {

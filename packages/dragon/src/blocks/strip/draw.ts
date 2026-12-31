@@ -65,6 +65,7 @@ export function strip(
   now = false,
   arrivals = new Map<string, number>(),
   meter?: (field: SceneField) => string | undefined,
+  settled = false,
 ): string {
   const { m, sh } = ctx;
   const S = LOOK.strip;
@@ -101,8 +102,8 @@ export function strip(
       return;
     }
     const list = changes.get(field.name) ?? [];
-    const values = list.filter((c) => c.value !== undefined);
-    const tags = list.filter((c) => c.tag !== undefined);
+    const values = list.filter((c) => c.value !== undefined).slice(settled ? -1 : 0);
+    const tags = list.filter((c) => c.tag !== undefined).slice(settled ? -1 : 0);
     values.forEach((c, k) => {
       const next = values[k + 1]?.at;
       const value = plainText(c.value as string);
@@ -112,11 +113,20 @@ export function strip(
       ctx.ink.push({
         text: value,
         rect: textBox(value, field.x, field.y + S.valueY, style),
-        shown: [[c.at, next === undefined ? Number.POSITIVE_INFINITY : next - MOTION.untilFade]],
+        shown: [
+          [
+            settled ? 0 : c.at,
+            next === undefined ? Number.POSITIVE_INFINITY : next - MOTION.untilFade,
+          ],
+        ],
       });
       const textOf = (c: string): string =>
         `<text class="${c}" x="${r1(field.x)}" y="${r1(field.y + S.valueY)}">${esc(value)}</text>`;
       const text = textOf(cls);
+      if (settled) {
+        parts.push(text);
+        return;
+      }
       if (!now) {
         const anim = next === undefined ? m.rise(c.at) : m.rise(c.at, next - MOTION.untilFade);
         parts.push(`<g class="dg-a" style="${anim}">${text}</g>`);
@@ -137,18 +147,23 @@ export function strip(
       const next = tags[k + 1]?.at;
       const tag = c.tag as string;
       // 札は、その時に出ている値の右に置く
-      const shown = [...values].reverse().find((v) => v.at <= c.at + 1e-9)?.value;
+      const shown = [...values].reverse().find((v) => settled || v.at <= c.at + 1e-9)?.value;
       const x = field.x + (shown ? valueWidth(shown) + S.tagGap : 0);
       const w = textWidth(tag, TYPE.tag) + S.tagPadX * 2;
       const y = field.y + S.valueY - S.tagH / 2 - LOOK.baseline.tag;
       ctx.ink.push({
         text: tag,
         rect: { x, y, w, h: S.tagH },
-        shown: [[c.at, next === undefined ? Number.POSITIVE_INFINITY : next - MOTION.untilFade]],
+        shown: [
+          [
+            settled ? 0 : c.at,
+            next === undefined ? Number.POSITIVE_INFINITY : next - MOTION.untilFade,
+          ],
+        ],
         boxed: true,
       });
       parts.push(
-        `<g class="dg-tg dg-popc dg-a" style="${cs(c.color)};${next === undefined ? m.pop(c.at) : m.pop(c.at, next - MOTION.untilFade)}"><rect x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${S.tagH}" rx="${partRadius(ctx.corner, S.tagH / 2)}"/><text x="${r1(x + w / 2)}" y="${r1(y + S.tagH / 2 + LOOK.baseline.tag)}" text-anchor="middle">${esc(tag)}</text></g>`,
+        `<g class="dg-tg dg-popc${settled ? "" : " dg-a"}" style="${cs(c.color)};${settled ? "" : next === undefined ? m.pop(c.at) : m.pop(c.at, next - MOTION.untilFade)}"><rect x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${S.tagH}" rx="${partRadius(ctx.corner, S.tagH / 2)}"/><text x="${r1(x + w / 2)}" y="${r1(y + S.tagH / 2 + LOOK.baseline.tag)}" text-anchor="middle">${esc(tag)}</text></g>`,
       );
     });
   });

@@ -20,7 +20,7 @@ Pick `architecture` instead when the point is where the parts live, and `state` 
 | `note <id>: <text>` | Rewrites the caption under a party from this step on |
 | `code <command>` | The request or call shown for the step |
 | `strip <title>: <field>, ...` and `set <field>: <value>` | Values that a party holds and that change over the steps |
-| `sequence <title> [shape: pipe]` | Draws the diagram with the parts of the pipe diagram: each lifeline is a pipe and each box sits on top of it. Without it the diagram keeps the current look |
+| `sequence <title> [shape: pipe]` | Draws the diagram with the parts of the money flow: each lifeline is a pipe and each box sits on top of it. Without it the diagram keeps the current look |
 | `hold <owner>: <amount> <token>, ...` | Before the first step, the balance shown under the owner's box. Only with `[shape: pipe]` |
 | `<from> -> <to>: <label> [op: <number>]` | The number of the operation that raised the line. The drawn line carries `data-op="<step>/<number>"` in either look |
 
@@ -65,4 +65,43 @@ step Ship the order
   pay -> shop: 200 charged [side: below, carry: coin]
   set Status: charged
   note shop: ready to ship
+```
+
+## The same diagram in JSON
+
+This short JSON draws the [sequence example in the cheatsheet](../cheatsheet.md#sequence).
+
+```json
+{
+  "kind": "sequence",
+  "title": "Sign in",
+  "boxes": [
+    {
+      "id": "browser",
+      "name": "Browser"
+    },
+    {
+      "id": "app",
+      "name": "App server"
+    }
+  ],
+  "steps": [
+    {
+      "title": "Ask",
+      "say": "The browser sends the ID and the password, and the server answers.",
+      "lines": [
+        {
+          "from": "browser",
+          "to": "app",
+          "text": "POST /login"
+        },
+        {
+          "from": "app",
+          "to": "browser",
+          "text": "200 OK"
+        }
+      ]
+    }
+  ]
+}
 ```

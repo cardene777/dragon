@@ -1,0 +1,6 @@
+// 上から下へ重なる層を表示する。
+layers お店のページの中身
+box look as 見た目 [note: 写真と文字]
+box checkout as 注文のしくみ [note: かごと支払い, color: blue]
+box data as 品物のデータ [note: 名前と値段と数]
+box server as サーバー [note: 動かす場所]

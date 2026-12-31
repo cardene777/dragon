@@ -7,7 +7,7 @@ import { type Attr, fail, isOneOf, list } from "../../read-kit";
 import type { SourceLine } from "../../tokenize";
 import { type BlockReading, none } from "../block";
 import { readIcon } from "../icon/read";
-import { COLORS, type Color } from "./block";
+import { COLORS, type Color } from "./roles";
 
 export interface ColorMessages {
   badColor: string;

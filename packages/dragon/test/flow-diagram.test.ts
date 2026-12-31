@@ -1,5 +1,5 @@
 /**
- * 手順の図 (#3561)。
+ * フロー図 (#3561)。
  *
  * 判断のひし形で道が分かれる手順を段で追う図。原本の JSON の `kind` は `flow` で、手順の箱 (`blocks.box`) と判断 (`blocks.choice`) を宣言し、
  * 最初の段より前に書いた線 (`blocks.path`) は今回は通らない道になる。始まりと終わりは線の端の名前 `start` と `finish` で書く。
@@ -7,15 +7,33 @@
  * 判断から本筋でない箱への線は判断の右の角から出る。見た目の元は step 2 で本人が選んだ動く試作の「上から下へ」。
  *
  * 置き場所 (`layout`) と時刻の表 (`timeline`) は描く部品が返す値で確かめ、点線の道と字は SVG で確かめる。
- * 見本の file と手順の図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
- * 図の種類の数は数えない。ほかの図の種類が後から足されても、手順の図が並ぶことだけを確かめる。
+ * 見本の file とフロー図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
+ * 図の種類の数は数えない。ほかの図の種類が後から足されても、フロー図が並ぶことだけを確かめる。
  * 書き出しの検査が字の file を node の Buffer で縮めるので、この file は node の場で回す (jsdom の場では字の file を縮める部品が字の中身を読めない)。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { api, type Json, type LineError, patched, pointers, smallArchitecture, smallSequence } from "./diagram-support";
-import { covers, draw, type Layout, type Rect, type Rendered, sampleTimes, type Span, type Timeline } from "./render-support";
+import type { StateTime } from "../src/timeline";
+import {
+  api,
+  type Json,
+  type LineError,
+  patched,
+  pointers,
+  smallArchitecture,
+  smallSequence,
+} from "./diagram-support";
+import {
+  covers,
+  draw,
+  type Layout,
+  type Rect,
+  type Rendered,
+  sampleTimes,
+  type Span,
+  type Timeline,
+} from "./render-support";
 import "../src/kinds/basics";
 import "../src/kind-use/architecture";
 import "../src/kind-use/chart";
@@ -88,6 +106,7 @@ interface FlowLayout extends Omit<Layout, "boxes"> {
 /** 手順の図の時刻の表。段の印の点が線を走る間 (`marks`) を持つ */
 interface FlowTimeline extends Timeline {
   marks?: { step: number; event: number; depart: number; arrive: number }[];
+  states?: StateTime[];
 }
 
 interface FlowRendered extends Omit<Rendered, "layout" | "timeline"> {
@@ -127,11 +146,16 @@ function exampleJson(name: string): Json {
 }
 
 /** 描いた図。`width` は描く枠の幅。描けなければ断りの文を名指して落とす */
-function render(diagram: Json, lang?: "ja" | "en", width?: number): FlowRendered {
+function render(
+  diagram: Json,
+  lang?: "ja" | "en",
+  width?: number,
+  design?: "classic",
+): FlowRendered {
   let rendered: Rendered | undefined;
   let refusal = "";
   try {
-    rendered = draw("renderDiagram")(diagram, { ...(lang ? { lang } : {}), ...(width === undefined ? {} : { width }) });
+    rendered = draw("renderDiagram")(diagram, { lang, width, design });
   } catch (error) {
     refusal = String(error);
   }
@@ -229,17 +253,30 @@ describe("手順の図の原本の JSON (#3561)", () => {
   it("schema-accepts-flow-diagram", () => {
     const validate = api("validateDiagram");
     const checked = validate(smallFlow());
-    expect(checked.ok, `最小の手順の図が検査で落ちる: ${JSON.stringify(checked.ok ? [] : checked.errors)}`).toBe(true);
-    // 判断と通らない道を持たない手順の図も通る
-    const plain = patched(patched(smallFlow(), ["blocks", "choice"], undefined), ["blocks", "path"], undefined) as { steps: { events: Json[] }[] };
-    plain.steps = [{ title: "通す", body: "受け付けて通す。", events: [edge("start", "a"), edge("a", "b"), edge("b", "finish")] }] as never;
+    expect(
+      checked.ok,
+      `最小の手順の図が検査で落ちる: ${JSON.stringify(checked.ok ? [] : checked.errors)}`,
+    ).toBe(true);
+    // 判断と通らない道を持たないフロー図も通る
+    const plain = patched(
+      patched(smallFlow(), ["blocks", "choice"], undefined),
+      ["blocks", "path"],
+      undefined,
+    ) as { steps: { events: Json[] }[] };
+    plain.steps = [
+      {
+        title: "通す",
+        body: "受け付けて通す。",
+        events: [edge("start", "a"), edge("a", "b"), edge("b", "finish")],
+      },
+    ] as never;
     const bare = validate(plain);
     expect(bare.ok, `判断の無い手順の図が検査で落ちる: ${JSON.stringify(bare.ok ? [] : bare.errors)}`).toBe(true);
   });
 
   it("schema-rejects-misplaced-flow-fields", () => {
     const validate = api("validateDiagram");
-    // 誤りの欄を書かない手順の図は通る。手順の図を読めない間は、下の手順の図の欄の誤りもここで落ちる
+    // 誤りの欄を書かないフロー図は通る。フロー図を読めない間は、下のフロー図の欄の誤りもここで落ちる
     expect(validate(smallFlow()), "最小の手順の図").toEqual({ ok: true });
     const choice: Json = [{ id: "q", name: "正しい？" }];
     const cases: [string, Json, string, boolean][] = [
@@ -261,8 +298,11 @@ describe("手順の図の原本の JSON (#3561)", () => {
       const en = validate(input, { lang: "en" });
       expect(pointers(en), `${name} の英語の誤りの場所`).toContain(pointer);
       const messages = en.ok ? [] : en.errors.map((e) => e.message);
-      expect(messages.filter((m) => KANA.test(m)), `${name} の英語の誤りの文に仮名か漢字がある`).toEqual([]);
-      // 判断の欄は手順の図だけが書けることを、手順の図の頭の語を名指して示す
+      expect(
+        messages.filter((m) => KANA.test(m)),
+        `${name} の英語の誤りの文に仮名か漢字がある`,
+      ).toEqual([]);
+      // 判断の欄はフロー図だけが書けることを、フロー図の頭の語を名指して示す
       if (namesFlow) {
         const at = en.ok ? [] : en.errors.filter((e) => e.pointer === pointer).map((e) => e.message);
         expect(at.some((m) => m.includes("flow")), `${name} の誤りの文が手順の図 (flow) を名指さない: ${at.join(" / ")}`).toBe(true);
@@ -329,7 +369,7 @@ describe("手順の図の記法 (#3561)", () => {
       ["同じ箱へ戻る線", [...head, ...before, ...step, "  done -> done: again"], n + 1 + step.length, at("  done -> done: again", "done", 4)],
       ["group の行", ["flow small", "group g", "  box input", "end", "step go", "  say go.", "  start -> input"], 1, 0],
       ["scale の行", [...head, "scale slot 12s 4", ...before, ...step], n, 0],
-      ["row の行", [...head, "row r", ...before, ...step], n, 0],
+      ["row の行の未定義の箱", [...head, "row r", ...before, ...step], n, at("row r", "r", 1)],
       ["箱も判断も無い図", ["flow small", "step go", "  say go.", "  start -> finish"], 0, 0],
     ];
     for (const [name, lines, row, column] of cases) {
@@ -382,10 +422,22 @@ describe("手順の図の記法 (#3561)", () => {
         "  flow -> choice: 戻す",
       ].join("\n");
       const parsed = parse(text);
-      expect(parsed.ok, `${kind} で flow と choice を名札にした箱が読めない: ${parsed.ok ? "" : JSON.stringify(parsed.errors)}`).toBe(true);
-      const diagram = (parsed.ok ? parsed.diagram : {}) as unknown as { blocks?: { box?: { id: string }[] }; steps?: { events: { type: string; from?: string; to?: string }[] }[] };
-      expect(diagram.blocks?.box?.map((b) => b.id), `${kind} の箱の名札`).toEqual(["flow", "choice", "db"]);
-      expect(diagram.steps?.[0]?.events.map((e) => ({ type: e.type, from: e.from, to: e.to })), `${kind} の choice と flow から出る線`).toEqual([
+      expect(
+        parsed.ok,
+        `${kind} で flow と choice を名札にした箱が読めない: ${parsed.ok ? "" : JSON.stringify(parsed.errors)}`,
+      ).toBe(true);
+      const diagram = (parsed.ok ? parsed.diagram : {}) as unknown as {
+        blocks?: { box?: { id: string }[] };
+        steps?: { events: { type: string; from?: string; to?: string }[] }[];
+      };
+      expect(
+        diagram.blocks?.box?.map((b) => b.id),
+        `${kind} の箱の名札`,
+      ).toEqual(["flow", "choice", "db"]);
+      expect(
+        diagram.steps?.[0]?.events.map((e) => ({ type: e.type, from: e.from, to: e.to })),
+        `${kind} の choice と flow から出る線`,
+      ).toEqual([
         { type: "edge", from: "choice", to: "db" },
         { type: "edge", from: "flow", to: "choice" },
       ]);
@@ -409,7 +461,7 @@ describe("手順の図の記法 (#3561)", () => {
       const fromJson = parse(print(exampleJson(name.replace(/\.dragon$/u, ".json"))));
       expect(fromJson.ok ? fromJson.diagram : fromJson.errors, `${name} の JSON を書き戻して読んだ JSON が最初と違う`).toEqual(first.diagram);
     }
-    // 小さな手順の図も往復する
+    // 小さなフロー図も往復する
     const source = smallFlow();
     const again = parse(print(source));
     expect(again.ok ? again.diagram : again.errors, "小さな手順の図を往復した JSON が最初と違う").toEqual(source);
@@ -417,7 +469,7 @@ describe("手順の図の記法 (#3561)", () => {
 });
 
 /**
- * AIエージェントから VeriIntent への同じ線を、段ごとに `names` の名前で通す手順の図 (#4038)。
+ * AIエージェントから VeriIntent への同じ線を、段ごとに `names` の名前で通すフロー図 (#4038)。
  * 2 段目は VeriIntent から署名へも線を引くので、本筋は AIエージェント、VeriIntent、署名の順になる
  */
 function sameLine(lang: "ja" | "en", names: readonly string[]): { layout: FlowLayout; diagram: Json } {
@@ -447,8 +499,9 @@ describe("手順の図の並べ方 (#3561)", () => {
   it("flow-places-main-path-top-to-bottom", () => {
     const source = exampleJson("login-check.json") as unknown as Source;
     for (const lang of ["ja", "en"] as const) {
-      const json = lang === "ja" ? source : (exampleJson("login-check.en.json") as unknown as Source);
-      const { layout, svg } = render(json as unknown as Json, lang);
+      const json =
+        lang === "ja" ? source : (exampleJson("login-check.en.json") as unknown as Source);
+      const { layout, svg } = render(json as unknown as Json, lang, undefined, "classic");
       const main = mainPath(json).map((id) => boxOf(layout, id));
       expect(main.map((b) => b.id), `本筋の箱と判断 (${lang})`).toEqual(["input", "pw", "otp", "done"]);
       // 通る順に上から並び、重ならない
@@ -552,7 +605,12 @@ describe("手順の図の並べ方 (#3561)", () => {
 
   it("flow-dotted-lines-and-marker", () => {
     const source = exampleJson("login-check.json") as unknown as Source;
-    const { layout, timeline, svg } = render(source as unknown as Json);
+    const { layout, timeline, svg } = render(
+      source as unknown as Json,
+      undefined,
+      undefined,
+      "classic",
+    );
     // 最初の段より前に書いた線は点線の道になり、最初の段から図に在る
     const before = (source.blocks.path ?? []).map((p) => `${p.from}->${p.to}`).sort();
     expect(before.length, "ログインの判断の図に最初の段より前の線が無い").toBeGreaterThan(0);
@@ -578,13 +636,56 @@ describe("手順の図の並べ方 (#3561)", () => {
     expect(timeline.carriers, "運ぶ物を書かない手順の図の線に封筒が走る").toEqual([]);
     // 段で動く線は青で引き、段が終わった線は濃い墨の色で残す。着いた判断は琥珀の薄い色で塗る
     const lines = edgesOf(source).length;
-    expect([...svg.matchAll(/<g style="--c:var\(--c-blue\);--ct:var\(--t-blue\)"><path class="dg-e-on /gu)].length, "青で引く段の線の数").toBe(lines);
-    expect([...svg.matchAll(/<path class="dg-e-past dg-a"/gu)].length, "段が終わった後に残す線の数").toBe(lines);
-    expect(svg, "段が終わった線を、この図の中でだけ濃い墨の色で残す規則").toMatch(/\.dg-\w+ \.dg-e-past,\.dg-\w+ \.dg-eh-past\{stroke:var\(--ink2\)\}/u);
-    expect(svg, "この図の中でだけ白い点を流さない規則").toMatch(/\.dg-\w+ \.dg-flow\{display:none\}/u);
-    const reached = (source.blocks.choice ?? []).filter((c) => edgesOf(source).some((e) => e.to === c.id));
-    expect([...svg.matchAll(/<polygon class="dg-fl-reach" data-shape="diamond"/gu)].length, "琥珀の薄い色で塗る着いた判断の数").toBe(reached.length);
-    expect(svg, "着いた判断を琥珀の薄い色で塗る規則").toContain(".dg-fl-reach{fill:color-mix(in srgb,var(--c) var(--tint),var(--surf));stroke:none}");
+    expect(
+      [
+        ...svg.matchAll(
+          /<g style="--c:var\(--c-blue\);--ct:var\(--t-blue\)"><path class="dg-e-on /gu,
+        ),
+      ].length,
+      "青で引く段の線の数",
+    ).toBe(lines);
+    expect(
+      [...svg.matchAll(/<path class="dg-e-past dg-a"/gu)].length,
+      "段が終わった後に残す線の数",
+    ).toBe(lines);
+    expect(svg, "段が終わった線を、この図の中でだけ濃い墨の色で残す規則").toMatch(
+      /\.dg-\w+ \.dg-e-past,\.dg-\w+ \.dg-eh-past\{stroke:var\(--ink2\)\}/u,
+    );
+    expect(svg, "この図の中でだけ白い点を流さない規則").toMatch(
+      /\.dg-\w+ \.dg-flow\{display:none\}/u,
+    );
+    const reached = (source.blocks.choice ?? []).filter((c) =>
+      edgesOf(source).some((e) => e.to === c.id),
+    );
+    expect(
+      [...svg.matchAll(/<polygon class="dg-fl-reach" data-shape="diamond"/gu)].length,
+      "琥珀の薄い色で塗る着いた判断の数",
+    ).toBe(reached.length);
+    expect(svg, "着いた判断を琥珀の薄い色で塗る規則").toContain(
+      ".dg-fl-reach{fill:color-mix(in srgb,var(--c) var(--tint),var(--surf));stroke:none}",
+    );
+  });
+
+  it("handwritten-flow-draws-the-chosen-path-and-marks-the-reached-decisions", () => {
+    const source = exampleJson("login-check.json") as unknown as Source;
+    const { svg, timeline } = render(source as unknown as Json);
+    const edges = edgesOf(source);
+    expect([...svg.matchAll(/<path class="dg-h-wire dg-a" data-pen-shaft=""/gu)]).toHaveLength(
+      edges.length,
+    );
+    expect(timeline.edges.map(({ step, event }) => [step, event])).toEqual(
+      edges.map(({ step, event }) => [step, event]),
+    );
+    const reached = (source.blocks.choice ?? []).filter((choice) =>
+      edges.some((edge) => edge.to === choice.id),
+    );
+    expect(reached.length).toBeGreaterThan(0);
+    expect(
+      timeline.states
+        ?.filter((state) => state.lit.length > 0 && reached.some(({ id }) => id === state.box))
+        .map(({ box }) => box)
+        .sort(),
+    ).toEqual(reached.map(({ id }) => id).sort());
   });
 
   it("flow-stacks-names-of-one-line", () => {

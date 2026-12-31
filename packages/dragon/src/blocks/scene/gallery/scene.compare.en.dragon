@@ -1,0 +1,11 @@
+compare The order page before and after [scenes: pick]
+column before as Before
+column after as After [color: blue]
+
+step Read
+  say Read the result.
+  row Fields to fill: 12, 4
+scene Hold
+  step Stop
+    stop Check before continuing.
+end

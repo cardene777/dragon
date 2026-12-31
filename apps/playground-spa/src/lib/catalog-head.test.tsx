@@ -8,10 +8,11 @@
  */
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { KINDS } from "../catalog/catalog";
 import { CatalogIndex } from "../catalog/CatalogIndex";
+import { PARTS, wordLabel } from "../catalog/parts";
 import { LATER_EXAMPLES } from "../examples";
 import { PATHS } from "../site/routes";
 import { atLoad } from "../../../../packages/dragon/test/at-load";
@@ -30,23 +31,36 @@ globalThis.ResizeObserver ??= QuietObserver as unknown as typeof ResizeObserver;
 let host: HTMLDivElement;
 let unmount: (() => void) | undefined;
 
-// 後から読む塊は file を読み込む段で待つ。前処理で 25 ミリ秒ずつ見て待つと、混んだ機械で 1 件 10 秒の上限を超えた (#3759)
-const EXAMPLES_READY = await atLoad("見本帳の後から読む見本の塊を待つ", () => whenReady(LATER_EXAMPLES));
-
-beforeAll(() => {
-  EXAMPLES_READY.get();
+const CATALOG_READY = await atLoad("見本帳の全種類の札を置く", async () => {
+  await whenReady(LATER_EXAMPLES);
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(private readonly report: IntersectionObserverCallback) {}
+      observe(target: Element): void {
+        this.report(
+          [{ isIntersecting: true, target } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver,
+        );
+      }
+      disconnect(): void {}
+    },
+  );
   host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  act(() => {
-    root.render(<CatalogIndex lang="ja" theme="light" palette="paper" />);
-  });
   unmount = () => root.unmount();
+  act(() => root.render(<CatalogIndex lang="ja" theme="light" palette="paper" />));
+});
+
+beforeAll(() => {
+  CATALOG_READY.get();
 });
 
 afterAll(() => {
   act(() => unmount?.());
   host?.remove();
+  vi.unstubAllGlobals();
 });
 
 const sections = (): string[] => [...host.querySelectorAll<HTMLElement>('[data-catalog="section"]')].map((el) => el.dataset.section ?? "");
@@ -65,13 +79,31 @@ describe("カタログの頭の図の種類 (#3614)", () => {
     expect(order.indexOf("kind-parts")).toBeGreaterThan(order.indexOf("kinds"));
   });
 
+  it("catalog-part-labels-keep-only-the-first-occurrence", () => {
+    let repeated = 0;
+    for (const part of PARTS) {
+      const labels = part.words.map(wordLabel);
+      const unique = [...new Set(labels)];
+      repeated += labels.length - unique.length;
+      const codes = host.querySelectorAll(`[data-part="${part.id}"] .catalog-part-card-words code`);
+      expect(
+        [...codes].map((code) => code.textContent),
+        part.id,
+      ).toEqual(unique);
+    }
+    expect(repeated).toBeGreaterThan(0);
+  });
+
   // 図の種類の札の全てが、見本を描く絵の枠を持つ
   it("catalog-kind-cards-draw-an-example", () => {
     expect(cards()).toHaveLength(KINDS.length);
     for (const card of cards()) {
-      const face = card.querySelector('[data-catalog="card-face"]');
+      const face = card.querySelector(".figure-face");
       expect(face, `${card.href} に絵の枠が無い`).not.toBeNull();
-      expect(face?.querySelector(".catalog-index-card-figure"), `${card.href} の絵の枠に図が無い`).not.toBeNull();
+      expect(
+        face?.querySelector(".figure-face-stage > .figure-face-figure"),
+        `${card.href} の絵の枠に図が無い`,
+      ).not.toBeNull();
     }
   });
 

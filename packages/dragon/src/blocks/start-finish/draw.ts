@@ -14,7 +14,7 @@ import { cs } from "../color/draw";
 export function endMark(e: SceneEnd, color: ColorKey, ink: Ink[]): string {
   const { end } = LOOK.state;
   const at = markText(e);
-  const text = e.text === "" ? "" : write(ink, "dg-mark", at[0], at[1], e.text, TYPE.regionNote);
+  const text = e.text === "" ? "" : write(ink, "dg-mark", at[0], at[1], e.text, TYPE.regionNote, undefined, e.captionBelow ? "middle" : undefined);
   const x = r1(e.x);
   const y = r1(e.y);
   if (e.kind === "start") return `<g data-end="start"><circle class="dg-start" cx="${x}" cy="${y}" r="${e.r}"/>${text}</g>`;

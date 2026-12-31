@@ -33,7 +33,7 @@ import type { Lang } from "../text";
 import { BLOCK_ORDER, BLOCK_TEXT } from "./blocks.gen";
 import { BLOCK_USES } from "./blocks-uses.gen";
 import { LATER_SNIPPETS } from "./later-snippets";
-import { KINDS, type Kind } from "./catalog";
+import { isKind, KINDS, type Kind } from "./catalog";
 
 /** 部品の名札。ブロックの置き場の dir の名前で、名前は `TEXT.<言葉>.site.catalog.parts` が、説明は部品の頁だけが読む `BLOCK_DESC` が持つ (#3531) */
 export type PartId = keyof typeof BLOCK_TEXT;
@@ -129,7 +129,18 @@ function settingUses(notation: string, line: string, key: string): { lines: stri
  * 部品の図の塊がまだ届いていないか読めなかった時は `undefined`
  */
 export function settingsOf(part: Part, lang: Lang): SettingRow[] | undefined {
-  if (LATER_SNIPPETS.state().status !== "ready") return undefined;
+  const snippets = LATER_SNIPPETS.state();
+  if (snippets.status !== "ready") return undefined;
+  const variations = Object.entries(snippets.value).flatMap(([name, notation]) => {
+    if (
+      !name.startsWith(`./settings/${part.id}/`) ||
+      name.endsWith(".en.dragon") !== (lang === "en")
+    )
+      return [];
+    const kind = notation.match(/^\s*([a-z]+)\b/u)?.[1];
+    return isKind(kind) && part.kinds.includes(kind) ? [{ kind, notation }] : [];
+  });
+  const examples = allSamples()?.filter(({ view }) => part.kinds.includes(view.diagram.kind)) ?? [];
   return part.words
     .filter((word) => word.startsWith("attr:"))
     .flatMap((word) => {
@@ -138,6 +149,16 @@ export function settingsOf(part: Part, lang: Lang): SettingRow[] | undefined {
         const notation = snippetOf(part.id, kind, lang) ?? "";
         const uses = settingUses(notation, line, key);
         if (uses.lines.length > 0) return [{ word, kind, notation, ...uses }];
+      }
+      for (const { kind, notation } of variations) {
+        const uses = settingUses(notation, line, key);
+        if (uses.lines.length > 0) return [{ word, kind, notation, ...uses }];
+      }
+      // Some settings belong to mutually exclusive shapes of the same kind.
+      for (const { key: sample, view } of examples) {
+        const notation = exampleText(sample, lang) ?? "";
+        const uses = settingUses(notation, line, key);
+        if (uses.lines.length > 0) return [{ word, kind: view.diagram.kind, notation, ...uses }];
       }
       return [];
     });

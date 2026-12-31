@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 書き出した HTML と `dragon embed` が埋めた頁で、収めた配管の図の並べ方を使って道を探さずに描く (#3748)。
+ * 書き出した HTML と `dragon embed` が埋めた頁で、収めたお金の流れ図の並べ方を使って道を探さずに描く (#3748)。
  *
  * 並べ方の覚えは module の中に在るので、頁で描く前に module を読み直し (`vi.resetModules`)、覚えの無い状態から描く。
  * 道を探した回数は、読み直した module の `Router` の `route` を数える。
@@ -27,10 +27,18 @@ function read(text: string): unknown {
 }
 
 /** module を読み直し、覚えの無い描く部品と、道を探した回数を数える関数を返す */
-async function fresh(): Promise<{ routeCalls: () => number; player: typeof import("../src/player"); blocks: typeof import("../src/page-blocks") }> {
+async function fresh(): Promise<{
+  routeCalls: () => number;
+  player: typeof import("../src/player");
+  blocks: typeof import("../src/page-blocks");
+}> {
   vi.resetModules();
-  // 読み直した登録簿は空なので、種類を登録しない入口と、使う種類 (配管の図と時系列図) の登録の file を先に読む (#3763)
-  await Promise.all([import("../src/core"), import("../src/kind-use/pipe"), import("../src/kind-use/sequence")]);
+  // 読み直した登録簿は空なので、種類を登録しない入口と、使う種類 (お金の流れ図とシーケンス図) の登録の file を先に読む (#3763)
+  await Promise.all([
+    import("../src/core"),
+    import("../src/kind-use/pipe"),
+    import("../src/kind-use/sequence"),
+  ]);
   const { Router } = await import("../src/pipe-route");
   // 読み直すたびに別の Router を読むので、前の回に数えた回数を引き継がない
   const route = vi.spyOn(Router.prototype, "route");
@@ -49,7 +57,11 @@ afterEach(() => {
 
 describe("書き出した頁 (#3748)", () => {
   it("exported-page-draws-pipe-without-route", async () => {
-    const plan = planPage(read(ONE_FOLD), { lang: "ja" });
+    const plan = planPage(read(ONE_FOLD), { lang: "ja", design: "classic" });
+    const second = planPage(read(TWO_FOLDS), { lang: "ja", design: "classic" });
+    expect(plan.layouts).toHaveLength(2);
+    expect(second.layouts).toHaveLength(3);
+    expect(new Set([...plan.layouts, ...second.layouts].map(({ key }) => key)).size).toBe(5);
     const html = pageHtml(plan, "", "");
     const page = new DOMParser().parseFromString(html, "text/html");
     const layouts = page.getElementById("dragon-layouts");
@@ -59,7 +71,11 @@ describe("書き出した頁 (#3748)", () => {
     const { routeCalls, player } = await fresh();
     const host = document.createElement("div");
     document.body.appendChild(host);
-    const drawn = player.mountDiagram(host, source, { lang: "ja", layouts: stored } as Parameters<typeof player.mountDiagram>[2]);
+    const drawn = player.mountDiagram(host, source, {
+      lang: "ja",
+      design: "classic",
+      layouts: stored,
+    } as Parameters<typeof player.mountDiagram>[2]);
     try {
       expect(host.querySelector("svg"), "頁に図を描かない").not.toBeNull();
       expect(routeCalls(), "書き出した頁で最初に描く時に道を探した回数").toBe(0);
@@ -74,10 +90,32 @@ describe("書き出した頁 (#3748)", () => {
       drawn.destroy();
     }
   });
+
+  it("default-exported-page-stores-only-the-visible-pipe-layout", async () => {
+    const plan = planPage(read(ONE_FOLD), { lang: "ja" });
+    expect(plan.layouts).toHaveLength(1);
+    const { routeCalls, player } = await fresh();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const drawn = player.mountDiagram(host, plan.source, {
+      lang: "ja",
+      layouts: plan.layouts,
+    });
+    try {
+      expect(host.querySelector("svg")).not.toBeNull();
+      expect(host.querySelector("[data-pipe-fold]")).toBeNull();
+      expect(routeCalls()).toBe(0);
+    } finally {
+      drawn.destroy();
+    }
+  });
 });
 
 describe("dragon embed が埋めた頁 (#3748)", () => {
-  type Embed = { pageBlockLayouts?: (html: string) => Stored[]; embedPageWith?: (html: string, script: string) => string | undefined };
+  type Embed = {
+    pageBlockLayouts?: (html: string) => Stored[];
+    embedPageWith?: (html: string, script: string) => string | undefined;
+  };
   const embedPart = async (): Promise<Embed> => {
     const entry = join(process.cwd(), "packages/dragon/src/export/embed.ts");
     return ((await import(/* @vite-ignore */ entry).catch(() => undefined)) ?? {}) as Embed;
@@ -91,8 +129,8 @@ describe("dragon embed が埋めた頁 (#3748)", () => {
     expect(embedPageWith, "埋める script を受けて頁を組む embedPageWith が export/embed.ts に無い").toBeTypeOf("function");
     const html = page(pipeBlocks);
     const stored = pageBlockLayouts?.(html) ?? [];
-    expect(stored.length, "箱が 1 つの図と 2 つの図の塊で収めた並べ方の数 (2 と 3)").toBe(5);
-    expect(new Set(stored.map((s) => s.key)).size, "収めた並べ方の鍵が重なる").toBe(5);
+    expect(stored.length, "既定の図2枚につき1つずつ収めた並べ方の数").toBe(2);
+    expect(new Set(stored.map((s) => s.key)).size, "収めた並べ方の鍵が重なる").toBe(2);
     const embedded = embedPageWith?.(html, "/* offline */") ?? "";
     const element = /<script type="application\/json" id="dragon-layouts">([^<]*)<\/script>/u.exec(embedded);
     expect(element, "埋めた頁に収めた並べ方の要素 (`#dragon-layouts`) が無い").not.toBeNull();

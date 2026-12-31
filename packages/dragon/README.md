@@ -12,8 +12,12 @@ Animated diagrams that people and AI write in a plain notation.
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/hero-dark.png">
-<img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/hero.png" alt="An architecture diagram of a photo upload, paused at its last step with the player bar below it">
+<img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/hero.png" alt="Six example diagrams in two rows: architecture, flow, sequence, donut chart, tree, and Gantt chart">
 </picture>
+
+On a page the diagram opens still, and selecting an item highlights its connections in order.
+Videos and GIFs play one step at a time.
+A tree diagram shows how an organization, a site map, or a Merkle tree branches from parent to child.
 
 dragon turns a short text file into a diagram that plays one step at a time.
 The catalog at <https://cardene777.github.io/dragon/> shows every kind of diagram, with an editor that plays what you type.
@@ -37,7 +41,7 @@ Every kind of diagram is assembled from blocks of fixed shapes, so all of them s
 |---|---|---|
 | Core blocks | Blocks that two or more diagram kinds share | box (`box`), step (`step`), color, icon |
 | Kind blocks | Blocks that only one diagram kind uses | the lifeline of a sequence diagram, the group of an architecture diagram (`group`) |
-| Connector blocks | Blocks that join two blocks | the edge (`->`), the merge of a git graph |
+| Connector blocks | Blocks that join two blocks | the edge (`->`), the merge of a Git branch diagram |
 
 A diagram is blocks put together.
 A diagram kind only decides how its blocks are laid out and which connections it accepts.
@@ -69,7 +73,7 @@ The package has four parts.
 |---|---|
 | Source | JSON that holds the kind, title, and steps, plus a field for each block name (`blocks`) (see below). It records a format version, and older versions are converted when read |
 | Notation | The dragon notation, where the first English word of each line sets the line's kind (see below). It converts to and from JSON, and names and text can be in any language ([notation guide](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md)) |
-| Renderer | Draws the source on a page and plays it one step at a time. It draws sequence, architecture, state, git, time, tree, lineup, and try diagrams |
+| Renderer | Draws the source on a page and plays it one step at a time. It draws sequence, architecture, state, git, time, tree, lineup, and simulations |
 | Export | The `dragon export` command writes MP4, GIF, HTML, PNG, and SVG from the same source |
 
 ## Write diagrams with AI
@@ -114,51 +118,70 @@ Paste it into the editor on the catalog to watch it play, or put it on your own 
 
 ## Diagram kinds
 
-Each picture is the last step of an example in [`packages/dragon/examples`](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples).
-Select a kind to read how to write it.
+### Structure
 
-<table>
-<tr>
-<td align="center" width="33%"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#sequence-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/sequence-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/sequence.png" alt="A sequence diagram" width="260"></picture><br>Sequence diagram</a></td>
-<td align="center" width="33%"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#architecture-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/architecture-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/architecture.png" alt="An architecture diagram" width="260"></picture><br>Architecture diagram</a></td>
-<td align="center" width="33%"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#state-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/state-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/state.png" alt="A state diagram" width="260"></picture><br>State diagram</a></td>
-</tr>
-<tr>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#git-graph"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/git-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/git.png" alt="A git graph" width="260"></picture><br>Git graph</a></td>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#time-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/time-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/time.png" alt="A time diagram" width="260"></picture><br>Time diagram</a></td>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#tree-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/tree-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/tree.png" alt="A tree diagram" width="260"></picture><br>Tree diagram</a></td>
-</tr>
-<tr>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#lineup-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/lineup-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/lineup.png" alt="A lineup diagram" width="260"></picture><br>Lineup diagram</a></td>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#try-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/try-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/try.png" alt="A try diagram" width="260"></picture><br>Try diagram</a></td>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#pipe-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/pipe-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/pipe.png" alt="A pipe diagram" width="260"></picture><br>Pipe diagram</a></td>
-</tr>
-<tr>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#chart"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/chart-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/chart.png" alt="A chart" width="260"></picture><br>Chart</a></td>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#flow-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/flow-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/flow.png" alt="A flow diagram" width="260"></picture><br>Flow diagram</a></td>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#cycle-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/cycle-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/cycle.png" alt="A cycle diagram" width="260"></picture><br>Cycle diagram</a></td>
-</tr>
-<tr>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#mind-map"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/mind-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/mind.png" alt="A mind map" width="260"></picture><br>Mind map</a></td>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#table-relation-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/er-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/er.png" alt="A table relation diagram" width="260"></picture><br>Table relation diagram</a></td>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#two-axis-matrix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/matrix-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/matrix.png" alt="A two-axis matrix" width="260"></picture><br>Two-axis matrix</a></td>
-</tr>
-<tr>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#set-overlap-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/venn-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/venn.png" alt="A set overlap diagram" width="260"></picture><br>Set overlap diagram</a></td>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#sankey-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/sankey-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/sankey.png" alt="A Sankey diagram" width="260"></picture><br>Sankey diagram</a></td>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#owner-card-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/cards-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/cards.png" alt="An owner card diagram" width="260"></picture><br>Owner card diagram</a></td>
-</tr>
-<tr>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#stock-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/stock-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/stock.png" alt="A stock diagram" width="260"></picture><br>Stock diagram</a></td>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#pairs-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/pairs-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/pairs.png" alt="A pairs diagram" width="260"></picture><br>Pairs diagram</a></td>
-</tr>
-<tr>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#checkout-diagram">Checkout diagram</a><br>A purchase model the reader can change</td>
-</tr>
-<tr>
-<td align="center"><a href="https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#judge-table">Judge table</a><br>A table that checks each case against the rules</td>
-</tr>
-</table>
+| Kind | What it shows |
+|---|---|
+| [Architecture diagram](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#architecture-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/architecture-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/architecture.png" alt="Architecture diagram" width="260"></picture> | Shows the parts of a system and what flows between them. |
+| [Money flow](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#money-flow)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/pipe-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/pipe.png" alt="Money flow" width="260"></picture> | Shows how much money or how many tokens move, from where to where. |
+| [Layer diagram](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#layer-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/layers-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/layers.png" alt="Layer diagram" width="260"></picture> | Stacks the layers of a system, each held up by the one below. |
+
+### Process
+
+| Kind | What it shows |
+|---|---|
+| [Flowchart](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#flowchart)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/flow-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/flow.png" alt="Flowchart" width="260"></picture> | Shows a procedure that branches on questions and answers. |
+| [Sequence diagram](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#sequence-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/sequence-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/sequence.png" alt="Sequence diagram" width="260"></picture> | Shows who asks whom for what, and what comes back, from top to bottom. |
+| [State diagram](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#state-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/state-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/state.png" alt="State diagram" width="260"></picture> | Shows which states one thing moves through. |
+| [Step diagram](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#step-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/steps-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/steps.png" alt="Step diagram" width="260"></picture> | Shows a procedure as one path from start to finish. |
+| [Cycle diagram](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#cycle-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/cycle-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/cycle.png" alt="Cycle diagram" width="260"></picture> | Shows work or seasons that repeat, as a loop. |
+| [Git branch diagram](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#git-branch-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/git-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/git.png" alt="Git branch diagram" width="260"></picture> | Shows the commits on each branch and the order they are merged. |
+
+### Relations
+
+| Kind | What it shows |
+|---|---|
+| [ER diagram](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#er-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/er-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/er.png" alt="ER diagram" width="260"></picture> | Shows which columns join one table to another. |
+| [Mind map](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#mind-map)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/mind-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/mind.png" alt="Mind map" width="260"></picture> | Spreads ideas out as branches from one word. |
+| [Tree diagram](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#tree-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/tree-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/tree.png" alt="Tree diagram" width="260"></picture> | Shows things that branch from parent to child, from top to bottom. |
+| [Mapping diagram](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#mapping-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/match-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/match.png" alt="Mapping diagram" width="260"></picture> | Joins each thing on the left to its match on the right. |
+| [Network diagram](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#network-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/net-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/net.png" alt="Network diagram" width="260"></picture> | Shows how things are connected and how strongly. |
+
+### Time and numbers
+
+| Kind | What it shows |
+|---|---|
+| [Chart](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#chart)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/chart-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/chart.png" alt="Chart" width="260"></picture> | Compares numbers with bars, lines, donuts, funnels, waterfalls, or dots. |
+| [Timeline](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#timeline)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/time-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/time.png" alt="Timeline" width="260"></picture> | Places what happened when along a line of time. |
+| [Gantt chart](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#gantt-chart)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/plan-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/plan.png" alt="Gantt chart" width="260"></picture> | Lays out when each task starts and ends over the dates. |
+| [Sankey diagram](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#sankey-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/sankey-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/sankey.png" alt="Sankey diagram" width="260"></picture> | Shows how a whole splits and where each share goes. |
+| [Formula](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#formula)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/sum-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/sum.png" alt="Formula" width="260"></picture> | Lines up what is added and taken away, up to the answer. |
+| [Gauge](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#gauge)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/scale-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/scale.png" alt="Gauge" width="260"></picture> | Shows on a scale whether the current value is too low or just right. |
+| [Heat map](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#heat-map)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/heat-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/heat.png" alt="Heat map" width="260"></picture> | Shows busy times and places, with deeper color where there is more. |
+| [Key figures](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#key-figures)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/stat-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/stat.png" alt="Key figures" width="260"></picture> | Puts the numbers that matter on large cards. |
+
+### Comparison
+
+| Kind | What it shows |
+|---|---|
+| [Decision table](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#decision-table)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/judge-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/judge.png" alt="Decision table" width="260"></picture> | Checks the conditions one by one and decides pass or fail. |
+| [Quadrant matrix](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#quadrant-matrix)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/matrix-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/matrix.png" alt="Quadrant matrix" width="260"></picture> | Sorts things by two axes and shows where each one falls. |
+| [Before and after](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#before-and-after)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/compare-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/compare.png" alt="Before and after" width="260"></picture> | Compares before and after, or two options, row by row. |
+| [Comparison table](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#comparison-table)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/table-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/table.png" alt="Comparison table" width="260"></picture> | Puts the candidates in columns and compares them row by row. |
+| [Venn diagram](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#venn-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/venn-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/venn.png" alt="Venn diagram" width="260"></picture> | Shows how groups overlap and how many are in each part. |
+| [Contrast diagram](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#contrast-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/pairs-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/pairs.png" alt="Contrast diagram" width="260"></picture> | Lines up the parts of two systems one to one. |
+
+### Parts and roles
+
+| Kind | What it shows |
+|---|---|
+| [Assignment board](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#assignment-board)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/lineup-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/lineup.png" alt="Assignment board" width="260"></picture> | Shows in lanes who handles what and how far it has moved. |
+| [Handover diagram](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#handover-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/cards-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/cards.png" alt="Handover diagram" width="260"></picture> | Shows cards or tickets passing from hand to hand. |
+| [Nested diagram](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#nested-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/nest-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/nest.png" alt="Nested diagram" width="260"></picture> | Shows smaller scopes inside larger ones. |
+| [Breakdown](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#breakdown)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/parts-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/parts.png" alt="Breakdown" width="260"></picture> | Splits a code or a sentence and shows what each part means. |
+| [Allocation diagram](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#allocation-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/stock-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/stock.png" alt="Allocation diagram" width="260"></picture> | Shows how much of what you have goes to whom. |
+| [Simulation](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#simulation)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/try-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/try.png" alt="Simulation" width="260"></picture> | Type a value, press a button, and see how the result changes. |
+| [Checkout trial](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#checkout-trial)<br><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/checkout-dark.png"><img src="https://raw.githubusercontent.com/cardene777/dragon/main/docs/readme/kinds/checkout.png" alt="Checkout trial" width="260"></picture> | Change the quantity and the delivery, and try the payment to the end. |
 
 ## Show it with one script line
 
@@ -167,7 +190,10 @@ The block turns into a diagram that plays.
 There is nothing to install or build.
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js"></script>
+<script
+  type="module"
+  src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js"
+></script>
 
 <pre class="dragon">
 sequence Ask to sign in
@@ -215,13 +241,12 @@ Copy `dist/standalone/` from the npm package, or download `dragon-standalone-<ve
 Then add these lines to the page.
 
 ```html
-<link rel="stylesheet" href="standalone/dragon.css">
 <script src="standalone/dragon.js"></script>
 <script src="standalone/dragon-icons.js"></script>
 ```
 
 `dragon.js` contains every diagram kind and reads nothing from outside the folder.
-`dragon.css` loads the bundled fonts from `standalone/fonts/`, and without it the page uses the device's fonts.
+`dragon.js` loads its adjacent `dragon.css` once. The stylesheet uses the bundled fonts from `standalone/fonts/`.
 `dragon-icons.js` holds the Tabler icon table, so load it only when the page names icons like `tabler:building-bridge-2`.
 The Export menu of the bar saves HTML only when the page is served over HTTP, and the other six formats also work from `file://`.
 
@@ -245,7 +270,7 @@ step This week
 A `data-still` block gets no player: no buttons, step number, step title, or text.
 It is replaced by an SVG of the last step (`<div class="dragon-figure dragon-still">`).
 A chart draws its values and shows the diagram title where the step title would be.
-A flow diagram draws every line its steps passed through as a solid line.
+A flowchart draws every line its steps passed through as a solid line.
 Its font list puts the device's sans-serif fonts after the bundled fonts, so a page that does not load the bundled fonts never shows a serif font.
 It uses the `clear` palette by default, which suits a white page.
 To draw it in another palette, name the palette with `data-palette`, for example `<pre class="dragon" data-still data-palette="paper">`.
@@ -286,7 +311,7 @@ step Close
 ```
 
 The block does not play when it is placed and waits on the still of step 2.
-In sequence, architecture, state, and flow diagrams, lines of earlier steps keep their labels in faint gray.
+In sequence, architecture, state, and flowcharts, lines of earlier steps keep their labels in faint gray.
 The reader sees the flow up to that step in one picture.
 The reader can still play the diagram or move between steps with the bar.
 A number larger than the step count pauses on the last step.
@@ -326,7 +351,7 @@ The export writes these lines into the page's bar settings block (`<script type=
 That block applies to the bar of every diagram on the page.
 An unknown button name, a duplicate button, a color value with `;` or `<`, or an unknown `header-` line stops the export, and the error names the line.
 
-A `note: pop` line shows the box notes of every diagram on the page on cards that open on a click ([Note cards](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#note-cards)).
+A `note: pop` line shows the box notes of every diagram on the page on cards that open on a click ([Note cards](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#note-cards-drawn-on-the-diagram)).
 A diagram with `[note: under]` on its first line keeps its notes under the names.
 On such a page, a box of a diagram with nothing about `note` on its first line can also take `example`.
 `note: under` is the same as leaving the line out, and another value stops the export with the line named.
@@ -448,7 +473,7 @@ At 860px wide or less, the menu folds into a menu button above the text, and pic
 A `###` title can end with `[menu: <short name>]`.
 The menu then shows the short name, and the section keeps the whole question as its title.
 `[menu: ]` with no name stops the export with the line named.
-A ```` ```dragon ```` figure before the first `##` becomes the overview at the top of the page.
+A ` ```dragon ` figure before the first `##` becomes the overview at the top of the page.
 Text written before the figure stays above it, and text written after the figure is shown under it inside the overview.
 On a page with one topic, a link to the topic follows the overview figure.
 A quote (`>`) right after a `###` title is shown under the title as the one-sentence answer.
@@ -495,7 +520,7 @@ When a number differs, the export stops and names the file and line of each diff
 The search box and the printed page show only the language on screen.
 The worked example is in [`examples/guide/`](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/guide/guide.en.md).
 
-````md
+```md
 ---
 layout: guide
 note: pop
@@ -517,7 +542,7 @@ note: pop
 The shop turns it down.
 
 </details>
-````
+```
 
 ```md
 ### Order
@@ -550,7 +575,10 @@ A new notation word gets its element with the next release, so `dragon convert d
 HTML does not close `<dg-box/>`, so close every element with its end tag.
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js"></script>
+<script
+  type="module"
+  src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js"
+></script>
 
 <dg-sequence title="Take an order">
   <dg-box id="shop">Shop</dg-box>
@@ -581,7 +609,9 @@ A guide page with one question converts to this.
     <section>
       <h3>Which orders does the shop take?</h3>
       <blockquote>
-        <p>The shop takes an <a href="glossary.md#order">order</a> only when every item is in stock.</p>
+        <p>
+          The shop takes an <a href="glossary.md#order">order</a> only when every item is in stock.
+        </p>
       </blockquote>
       <details>
         <summary>What happens to an order with one item out of stock?</summary>
@@ -606,6 +636,8 @@ From code, `notationToHtml`, `htmlToNotation`, `htmlToDiagram`, `diagramToHtml`,
 ## Put it on a page
 
 Import the font entry `@cardenelabs/dragon/fonts` once on the page, then parse the notation and pass the result to `mountDiagram`.
+
+`mountDiagram` fills in technology logos as they load. For synchronous rendering, await `loadInfoLogos(diagram)` before calling `renderDiagram`; until then, logos appear as text labels.
 
 ```ts
 import "@cardenelabs/dragon/fonts";
@@ -647,12 +679,12 @@ The motion, the step label, and `onStep` all follow this speed.
 Changing it during playback continues from the current point.
 `speed` and `setSpeed` take a finite number greater than 0 and throw a `RangeError` for anything else.
 
-In a frame narrower than 600px, a pipe diagram keeps its smallest text at 10.5px or larger and pans sideways when the whole diagram does not fit.
+In a frame narrower than 600px, a money flow keeps its smallest text at 10.5px or larger and pans sideways when the whole diagram does not fit.
 Pass `zoom: "readable"` to start zoomed in until the smallest text is 10.5px or larger on screen.
 The frame grows to the zoomed diagram's height, and the diagram pans sideways.
 As the steps advance, the view pans to the parties in each step.
 The zoom-out button returns to the fitted view.
-The setting affects only pipe diagrams in frames narrower than 600px.
+The setting affects only money flows in frames narrower than 600px.
 Wider frames and other kinds draw as usual.
 
 Pick a color set by name with `palette`.
@@ -672,12 +704,12 @@ mountDiagram(host, parsed.diagram, {
 A name the palette does not have is rejected, and so is a value that is not a valid color (one containing `;`, `"`, `<`, and so on).
 The error names it, and nothing is drawn.
 
-Pass `line: "pen"` to draw box edges, lines, arrows, and rings as gently wobbling, hand-drawn pen lines.
+By default, `line: "pen"` draws gently wobbling, hand-drawn lines.
 Icons, text, and the diagram frame do not change.
 Line ends, bends, and sharp corners stay in place, and a given diagram wobbles the same way every time it is drawn.
-The default `line: "ruler"` draws straight lines, and `renderDiagram` and `captureHtml` take the same `line`.
+Pass `line: "ruler"` to `mountDiagram`, `renderDiagram`, or `captureHtml` for straight lines. Pass `design: "classic"` to select the classic look.
 
-To use your own wording in a pipe diagram, pass `words.pipe`.
+To use your own wording in a money flow, pass `words.pipe`.
 `tags` replaces the words under the tank amounts (`provisional`, `final`, `rolled`).
 `io` replaces the labels on the sender's and receiver's tanks (`in`, `out`).
 `fold`, `open`, and `foldTitle` replace the text of a folded box, its "click to open" line, and the title of the folded step.
@@ -716,7 +748,10 @@ Custom buttons need a click handler, so they cannot go here.
 If the settings block is not valid JSON or names an unknown button, every `data-header` block shows that error instead.
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js"></script>
+<script
+  type="module"
+  src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js"
+></script>
 
 <pre class="dragon" data-header>
 sequence Take an order
@@ -737,10 +772,10 @@ Lines and labels carry no id.
 
 ```html
 <script>
-document.addEventListener("click", (event) => {
-  const node = event.target.closest('[data-node]');
-  if (node) showNote(node.getAttribute("data-node"));
-});
+  document.addEventListener("click", (event) => {
+    const node = event.target.closest("[data-node]");
+    if (node) showNote(node.getAttribute("data-node"));
+  });
 </script>
 ```
 
@@ -757,7 +792,12 @@ if (host === null) throw new Error("#figure not found");
 const embed = mountDragon(host, source, {
   lang: "en",
   look: { colors: { accent: "#2563eb" }, radius: "6px", frame: { border: "1px solid #e5e7eb" } },
-  buttons: ["code", "copy", "export", { id: "log", label: "Log", onClick: (placed) => console.log(placed.source) }],
+  buttons: [
+    "code",
+    "copy",
+    "export",
+    { id: "log", label: "Log", onClick: (placed) => console.log(placed.source) },
+  ],
 });
 host.addEventListener("dragon-export", (event) => console.log(event.detail.format));
 ```
@@ -784,6 +824,7 @@ It redraws when its attributes or text change, and removes the diagram when it i
 The four events reach the page outside the element.
 React and other frameworks can use the element as is.
 
+<!-- prettier-ignore -->
 ```html
 <script type="module">
   import { defineDragonElement } from "@cardenelabs/dragon/embed";
@@ -808,7 +849,12 @@ The embed page sends the same four events to your page with `postMessage` as `{ 
 Allow `clipboard-write` so the Copy button works inside the iframe.
 
 ```html
-<iframe id="figure" title="Take an order" allow="clipboard-write" style="width: 100%; height: 560px; border: 0"></iframe>
+<iframe
+  id="figure"
+  title="Take an order"
+  allow="clipboard-write"
+  style="width: 100%; height: 560px; border: 0"
+></iframe>
 
 <script type="module">
   import { embedUrl } from "@cardenelabs/dragon";
@@ -995,14 +1041,14 @@ A `link` attribute on a box line makes that box a link in the drawn diagram.
 A `source <name> [url: <URL>]` line inside a step cites a source for that step, and a step can have any number of them.
 They appear as links in the step list that screen readers read.
 A link or source URL can be a path starting with `/`, a URL starting with `http://` or `https://`, or a place on the page starting with `#`.
-A try diagram with `[shape: scenes]` on its first line (`try <title> [shape: scenes]`) lets the reader pick a scene and send it.
+A simulation with `[shape: scenes]` on its first line (`try <title> [shape: scenes]`) lets the reader pick a scene and send it.
 It then draws only that scene's exchanges in order and shows its answer.
 Its `route` is one path whose 2 to 4 nodes are the parties.
 Its `ask` has the five fields tag, scene, sender, receiver and content, and each exchange and each scene's answer is an `item`.
-The [notation guide](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#scenes-look-of-a-try-diagram) shows a full example.
-A try diagram that writes `choose`, `press`, `group`, `box` and `answer` lines instead of part lines is a stage.
+The [notation guide](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#scenes-look-of-a-simulation) shows a full example.
+A simulation that writes `choose`, `press`, `group`, `box` and `answer` lines instead of part lines is a stage.
 The reader picks values and presses the button, only the lines whose `[when: ]` holds for those values play as steps, and a one-line answer comes last.
-The [notation guide](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#stage-of-a-try-diagram) shows every line and a full example.
+The [notation guide](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md#stage-of-a-simulation) shows every line and a full example.
 
 ```dragon
 architecture Send orders to the warehouse
@@ -1025,22 +1071,57 @@ step Pass to shipping
 `parseNotation` turns the notation into the source JSON, and `printNotation` turns the source JSON back into the notation.
 `printNotation` omits declarations and steps when the diagram allows it, and writes everything when you pass `{ short: false }`.
 Error messages use the language you pass, as in `parseNotation(text, { lang: "ja" })`, and default to English.
-The old form of the notation (starting with `時系列図` or `構成図`) is no longer read.
+The old form of the notation (starting with `シーケンス図` or `構成図`) is no longer read.
 It fails with an error that shows the new form of that line.
 [`CHANGELOG.md`](https://github.com/cardene777/dragon/blob/main/CHANGELOG.md) has a table that maps the old form to the new one.
+
+### Layout and details on press
+
+Layout is automatic. Use `row` and `gap` to set the order and spacing of boxes.
+Use `about` and `info` to add information that opens when a reader presses a part.
+
+```dragon
+architecture Deliver an order
+box app as Order page
+box ware as Warehouse
+row app, ware
+gap across 110
+about ware: Prepares the goods for each order.
+info ware Built with: PostgreSQL
+step Send the order
+  app -> ware: order
+```
+
+### Short JSON
+
+Leave out `version` and write the boxes and the lines in each step.
+
+```json
+{
+  "kind": "architecture",
+  "title": "Deliver an order",
+  "boxes": [
+    { "id": "app", "name": "Order page" },
+    { "id": "ware", "name": "Warehouse" }
+  ],
+  "steps": [
+    { "title": "Send the order", "lines": [{ "from": "app", "to": "ware", "text": "order" }] }
+  ]
+}
+```
 
 ## Source JSON
 
 The source JSON is built around the format version (`version`), the diagram kind (`kind`), the title (`title`), and the steps (`steps`).
 It lists the blocks placed on the diagram under one field per block name (`blocks`).
 Boxes go in `blocks.box`, groups in `blocks.group`, and the strip in `blocks.strip`.
-Git graph branches go in `blocks.branch`, the paths a state diagram does not take in `blocks.path`, lineup chips in `blocks.item`, and lineup roles in `blocks.role`.
-A time diagram's scale, period, rows, tasks, points and zoom range go in `blocks.scale`, `blocks.period`, `blocks.row`, `blocks.task`, `blocks.point` and `blocks.zoom`.
-A flow diagram's choices go in `blocks.choice`, and the paths it does not take in `blocks.path`.
-A table relation diagram's tables and their fields go in `blocks.table`.
-A set overlap diagram's sets go in `blocks.circle`.
+Git branch diagram branches go in `blocks.branch`, the paths a state diagram does not take in `blocks.path`, lineup chips in `blocks.item`, and lineup roles in `blocks.role`.
+A timeline's scale, period, rows, tasks, points and zoom range go in `blocks.scale`, `blocks.period`, `blocks.row`, `blocks.task`, `blocks.point` and `blocks.zoom`.
+A flowchart's choices go in `blocks.choice`, and the paths it does not take in `blocks.path`.
+A ER diagram's tables and their fields go in `blocks.table`.
+A venn diagram's sets go in `blocks.circle`.
 A Sankey diagram keeps its sources and targets in `blocks.box`, and each band is a line in a step's `events` with the amount as its label.
-An owner card diagram keeps its owner columns in `blocks.box` and the cards there from the start in `blocks.card`.
+An handover diagram keeps its owner columns in `blocks.box` and the cards there from the start in `blocks.card`.
 What happens in a step (lines and actions inside a box) goes in each step's `events`.
 
 ```json
@@ -1071,6 +1152,11 @@ The mapping between version 1 and version 2 fields is in [`CHANGELOG.md`](https:
 
 ## Export
 
+Run `dragon redraw out/login.html --out refreshed` to redraw an exported HTML diagram with the installed version.
+It reads the diagram from the HTML and keeps the original when you pass `--out`.
+For a page that loads dragon from the CDN, only the version in the script URL changes.
+Edited standalone pages are refused so their content is preserved.
+
 Export runs a headless Chromium and captures the same drawing as the page, one frame at a time, with the clock stopped.
 It encodes the frames into MP4 and GIF inside the same Chromium, so you do not need ffmpeg.
 You only need `playwright-core`, which runs Chromium, if you use export.
@@ -1089,9 +1175,10 @@ dragon export ccip.json --out out
 | Option | Meaning |
 |---|---|
 | `--out <dir>` | Where to write. Created if missing (default: the current dir) |
-| `--width <px>` | Frame width. Picks the view (`fixed` / `follow`) and sets the window width for `follow`. A pipe diagram is always `fixed` |
-| `--palette <name>` | Colors (`clear` / `paper` / `night` / `arcade` / `sea`, default `paper`, and `sea` for the pipe diagram). `arcade` also cuts the top-right and bottom-left corners of boxes |
-| `--line <name>` | How lines are drawn (`ruler` / `pen`, default `ruler`). `pen` draws box edges, lines, arrows and rings as gently wobbling hand-drawn pen lines and keeps icons, text and the diagram frame as they are |
+| `--width <px>` | Frame width. Picks the view (`fixed` / `follow`) and sets the window width for `follow`. A money flow is always `fixed` |
+| `--palette <name>` | Colors (`handwritten` / `clear` / `paper` / `night` / `arcade` / `sea`). `arcade` cuts the top-right and bottom-left corners of boxes. The classic design defaults to `paper`, or `sea` for a money flow. |
+| `--design <name>` | Choose `handwritten` (default) or `classic`. |
+| `--line <name>` | How lines are drawn. The default `pen` draws hand-drawn lines. Use `ruler` for straight lines |
 | `--theme <mode>` | `light` or `dark` |
 | `--lang <lang>` | Language of the text in the diagram (the text dragon adds, overview labels, and the names read in HTML) and of the command's messages (usage, errors, and the message when it cannot draw) (`ja` or `en`). Without it, the text in the diagram is `ja` when the title or a `say` line has kana or kanji and `en` otherwise, and the messages are `en`. The same goes for notation files and source JSON |
 | `--fps <n>` | Frames per second of the MP4 (default 30) |
@@ -1122,7 +1209,13 @@ If a font file cannot be read, the call fails and names the font and its range.
 MP4 uses H.264 through WebCodecs, so `canCaptureMp4` returns `false` in browsers that cannot encode it.
 
 ```ts
-import { canCaptureMp4, captureGif, captureMp4, capturePng, captureSvg } from "@cardenelabs/dragon/capture";
+import {
+  canCaptureMp4,
+  captureGif,
+  captureMp4,
+  capturePng,
+  captureSvg,
+} from "@cardenelabs/dragon/capture";
 
 const svg = document.querySelector('svg[data-dragon="figure"]') as SVGSVGElement;
 const png = await capturePng(svg);

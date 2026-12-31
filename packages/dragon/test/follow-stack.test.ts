@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * 縦に組んだ列の図を寄って追う窓 (#3365)。
+ * 縦に組んだ担当表を寄って追う窓 (#3365)。
  *
- * 列の図は、箱を横に並べると箱の名前が読めない枠で、置き場を帯にして札の列の上下に積む (#3351)。
+ * 担当表は、箱を横に並べると箱の名前が読めない枠で、置き場を帯にして札の列の上下に積む (#3351)。
  * 縦に組んだ形が枠より広い時は、縮めずに寄って追う。
  * 段の番号の丸は図の上の見出しの右に在り、どの段でも同じ所に在るため、丸へ寄せ直すと窓が図の上端から動かず、今の段の列が窓の外に出ていた。
  * 寄って追う窓は、段で変わる列へ寄せ、見出しの文 (図の題、段の題、説明) を描かない。段の題と説明は、図の下の段の一覧と部品の帯が出す。
@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { api } from "./diagram-support";
-import { type Diagramish, overflow, place, releasePlaced } from "./follow-support";
+import { CLASSIC_FOLLOW, type Diagramish, overflow, place, releasePlaced } from "./follow-support";
 import { draw, type Rect } from "./render-support";
 import "../src/kind-use/lineup";
 
@@ -50,7 +50,8 @@ function auction(): Diagramish {
 
 /** 枠の幅 `width` で組んだ列の図の置き場所 */
 function arranged(diagram: Diagramish, width: number): StackedLayout {
-  return draw("renderDiagram")(diagram, { lang: "ja", width }).layout as unknown as StackedLayout;
+  return draw("renderDiagram")(diagram, { ...CLASSIC_FOLLOW, lang: "ja", width })
+    .layout as unknown as StackedLayout;
 }
 
 /** 段 `step` (0 から) の出来事が書き換える列の名前 */

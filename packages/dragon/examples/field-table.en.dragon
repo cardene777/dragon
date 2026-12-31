@@ -1,0 +1,9 @@
+// Compare options in columns, one row at a time.
+table Choosing delivery
+column standard as Standard
+column express as Express [main]
+column parcel as Parcel
+step Compare
+  row Time: 3 days, 1 day, 2 days
+  row Price: 500 yen, 900 yen, 800 yen
+  row Tracking: no, yes, yes

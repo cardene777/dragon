@@ -1,0 +1,22 @@
+architecture Take an order for shoes
+
+box app as Order page [icon: smartphone]
+box desk as Order desk [main, icon: server, size: 200x110]
+box ware as Warehouse [icon: package]
+box card as Card company [icon: credit-card]
+box home as Customer [icon: map]
+
+row app, desk, ware
+row card, -, home
+gap across 130, down 90
+
+step Order
+  say The order reaches the desk from the page.
+  app -> desk: place an order
+step Pay
+  say The desk charges the card.
+  desk -> card: charge [out: bottom, in: right]
+step Ship
+  say The warehouse boxes the shoes and ships them.
+  desk -> ware: ask for shoes
+  ware -> home: ship the shoes

@@ -8,7 +8,7 @@
  * 前の段の番号と名前が後の段と同じ時刻に見えていないことは、同じ所に置いたうえで重なり (`overlaps`) が 0 件であることで確かめる。
  *
  * 同じ線を 1 度しか通らない段の番号は、今までどおり済んだ後も縁取りで残す。
- * 時系列図は同じ 2 つの箱の間を何度行き来しても行が分かれるので、番号はそれぞれの行の線に置く。
+ * シーケンス図は同じ 2 つの箱の間を何度行き来しても行が分かれるので、番号はそれぞれの行の線に置く。
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,7 +16,7 @@ import { describe, expect, it } from "vitest";
 import { LOOK } from "../src/look/values";
 import { parseNotation } from "../src/parser";
 import { describeOverlap, type Overlap } from "../src/render/ink";
-import { renderDiagram, renderLayout } from "../src/render/draw";
+import { drawOverview, renderDiagram, renderLayout } from "../src/render/draw";
 import type { Diagram } from "../src/schema";
 import "../src/kinds/basics";
 import "../src/kind-use/architecture";
@@ -30,6 +30,7 @@ type Spot = { x: number; y: number };
 
 const FIXTURES = join(process.cwd(), "packages/dragon/test/fixtures");
 const EXAMPLES = join(process.cwd(), "packages/dragon/examples");
+const classic = { design: "classic" } as const;
 
 function parse(text: string): Diagram {
   const parsed = parseNotation(text);
@@ -100,8 +101,9 @@ describe("同じ所の段の番号を入れ替える (#3184)", () => {
 
   it("repeat-line-badges-share-one-spot", () => {
     for (const file of ["repeat-line.dragon", "repeat-loop.dragon"]) {
-      const { layout } = renderDiagram(fixture(file));
-      const lineOf = (step: number) => layout.edges.find((e) => e.step === step && e.points.length > 0);
+      const { layout } = renderDiagram(fixture(file), classic);
+      const lineOf = (step: number) =>
+        layout.edges.find((e) => e.step === step && e.points.length > 0);
       let compared = 0;
       for (const a of layout.badges) {
         for (const b of layout.badges) {
@@ -118,7 +120,7 @@ describe("同じ所の段の番号を入れ替える (#3184)", () => {
   });
 
   it("corner-badges-sit-side-by-side", () => {
-    const rendered = renderDiagram(fixture("repeat-corner.dragon"));
+    const rendered = renderDiagram(fixture("repeat-corner.dragon"), classic);
     const at = (step: number): Spot & { until?: number } => {
       const badge = rendered.layout.badges.find((b) => b.step === step);
       if (!badge) throw new Error(`段の番号 ${step + 1} が無い`);
@@ -155,7 +157,10 @@ describe("同じ所の段の番号を入れ替える (#3184)", () => {
   it("single-pass-badges-stay", () => {
     // 注文の見本の段は、どれも別の線を通る。最後の段の番号を前の段の番号の所へ動かすと、最後の段で 2 つの番号の重なりを数える
     // = 前の段の番号は最後の段まで消えずに見えている
-    const rendered = renderDiagram(parse(readFileSync(join(EXAMPLES, "order.dragon"), "utf8")));
+    const rendered = renderDiagram(
+      parse(readFileSync(join(EXAMPLES, "order.dragon"), "utf8")),
+      classic,
+    );
     const last = rendered.layout.badges.length - 1;
     expect(last, "注文の見本の段が足りない").toBeGreaterThan(5);
     for (let i = 0; i < last; i++) {
@@ -164,9 +169,30 @@ describe("同じ所の段の番号を入れ替える (#3184)", () => {
       const moved = layout.badges[last];
       if (!kept || !moved) throw new Error("段の番号が無い");
       Object.assign(moved, { x: kept.x, y: kept.y });
-      const pairs = renderLayout(rendered.diagram, layout, rendered.timeline).overlaps.flatMap((o) => (o.step === last && o.kind === "texts" ? [[...o.texts].sort()] : []));
-      expect(pairs, `段の番号 ${i + 1} が最後の段で消えている`).toContainEqual([String(i + 1), String(last + 1)].sort());
+      const pairs = renderLayout(
+        rendered.diagram,
+        layout,
+        rendered.timeline,
+        classic,
+      ).overlaps.flatMap((o) =>
+        o.step === last && o.kind === "texts" ? [[...o.texts].sort()] : [],
+      );
+      expect(pairs, `段の番号 ${i + 1} が最後の段で消えている`).toContainEqual(
+        [String(i + 1), String(last + 1)].sort(),
+      );
     }
+  });
+
+  it("handwritten-overview-keeps-the-numbers-on-their-own-repeated-routes", () => {
+    const { layout, svg, overlaps } = drawOverview(fixture("repeat-line.dragon"));
+    const numbers = layout.imageNumbers ?? [];
+    expect(numbers.map((number) => number.value)).toEqual([1, 2, 3, 4, 5]);
+    expect(new Set(numbers.map((number) => number.at.join(","))).size).toBe(numbers.length);
+    for (const number of numbers) {
+      expect(number.edge?.step).toBe(number.value - 1);
+      expect(svg).toContain(`data-dragon="image-number" data-number="${number.value}"`);
+    }
+    expect(report(overlaps)).toEqual([]);
   });
 
   it("sequence-repeat-badges-on-own-rows", () => {

@@ -4,12 +4,12 @@
  * scriptの1行の入口が最初に読むscriptは、描き分けの本体 (`render/draw.ts`) を持つ。
  * 本体が後から読む種類の並べ方と札の時刻の直しと描き方を種類ごとの分かれ道で呼ぶと、種類を足すたびに最初に読む量が増える。
  * 種類ごとの部品は同じ形の組にして登録簿 (`kinds/registry.ts`) に置き、本体は種類の名前で引いた組を呼ぶ。
- * 回り続ける図と表どうしの関係の図は、札が線を引き始める時に出てその段の終わりに消える時刻の直しを、1つの処理から使う。
+ * 循環図とER図は、札が線を引き始める時に出てその段の終わりに消える時刻の直しを、1つの処理から使う。
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { KindParts } from "../src/kinds/parts";
+import type { KindParts } from "../src/kinds/kind-parts";
 import type { Layout } from "../src/layout/scene";
 import type { DiagramModel } from "../src/schema";
 import type { Timeline } from "../src/timeline";

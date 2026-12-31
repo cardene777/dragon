@@ -17,6 +17,8 @@ import { linesOf, type TimeBox, type TimeLayout } from "../kinds/time/layout";
 import { EASE, LOOK, MOTION, TYPE } from "../look/values";
 import type { DiagramModel } from "../schema";
 import type { Span, Timeline } from "../timeline";
+import { orderedRanges } from "./quantity";
+import { currentDesign } from "../look/design";
 import { partRadius } from "./corner";
 import { ALWAYS } from "./ink";
 import { type Ctx, r1, write } from "./parts";
@@ -69,6 +71,9 @@ export function drawTime(
     filled,
     rowsTop: Math.min(...lines.map((r) => r.y)),
     rowsBottom: Math.max(...lines.map((r) => r.y + r.h)),
+    ...(layout.compact && ctx.paper
+      ? { stages: orderedRanges(ctx, 1 + (layout.tasks?.length ?? 0) + layout.points.length) }
+      : {}),
   };
   // 呼ぶ順が動きの名前の番号を決めるので、移す前の順のまま呼ぶ
   periodShades(kit);
@@ -80,9 +85,30 @@ export function drawTime(
   spans(kit);
   points(kit);
   pointLines(kit);
-  needle(kit);
+  if (!layout.compact) needle(kit);
   const { base, lit, node, top } = kit;
-  return { base: base.join(""), lit: lit.join(""), node: node.join(""), top: top.join(""), css: (layout.tasks ?? []).length > 0 ? TASK_CSS : "" };
+  const design = currentDesign();
+  const stroke = (design.composition?.quantity.axis ?? 0) / (design.type?.unit ?? 1);
+  const border = (design.composition?.quantity.outline ?? 0) / (design.type?.unit ?? 1);
+  const scope = `.dg-${ctx.id}`;
+  const zoomCss =
+    design.surface && layout.zoom && layout.periods.length
+      ? [
+          `${scope} :is(.dg-band.dg-band,.dg-tm-fr){stroke:var(--ink);stroke-width:${border}}`,
+          `${scope} :is(.dg-tm-ax,.dg-tm-ln,.dg-tm-ln+.dg-eh-on){stroke:var(--ink);stroke-width:${design.surface.wire / (design.type?.unit ?? 1)}}`,
+          `${scope} .dg-tm-bx.dg-tm-bx{fill:none}`,
+        ].join("")
+      : "";
+  const compactCss = layout.compact
+    ? `.dg-tm-ax.dg-tm-ax.dg-tm-ax,.dg-tm-tick.dg-tm-tick{stroke:var(--ink);stroke-width:${stroke};stroke-linecap:round}.dg-tm-tk.dg-tm-tk{fill:var(--ink)}.dg-tm-outline.dg-tm-outline{stroke-width:${border}}.dg-tm-pn.dg-tm-pn{fill:var(--ct);font-size:${design.type!.name / design.type!.unit}px}`
+    : "";
+  return {
+    base: base.join(""),
+    lit: lit.join(""),
+    node: node.join(""),
+    top: top.join(""),
+    css: ((layout.tasks ?? []).length > 0 ? TASK_CSS : "") + compactCss + zoomCss,
+  };
 }
 
 /** 中身の帯の物差しの欄 (#3165)。棒を満ち具合の動きで伸ばし、`line` の割合の所に線の印と字を置く */

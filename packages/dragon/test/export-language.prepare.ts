@@ -65,17 +65,30 @@ function tall(): Json {
   };
 }
 
-/** 英字だけで書き、大文字の O と小文字の r と w を持たない図。全体図の札 `Overview` の字が図の字から入らない */
+/** 英字だけで書き、大文字の O を持たない図。`Overview` の O は全体図の札から入る */
 function english(): Json {
   return {
     version: 1,
     kind: "sequence",
     title: "Small API",
+    about: [
+      { id: "a", text: "The app sends a request." },
+      { id: "a->b", text: "The app asks for items." },
+    ],
     boxes: [
       { id: "a", name: "Web app" },
       { id: "b", name: "API v2" },
     ],
-    steps: [{ title: "Call", body: "The app calls the API.", events: [{ type: "edge", from: "a", to: "b", label: "GET /items", carry: { kind: "envelope" } }] }],
+    steps: [
+      {
+        title: "Call",
+        body: "The app calls the API.",
+        code: "GET /items",
+        events: [
+          { type: "edge", from: "a", to: "b", label: "GET /items", carry: { kind: "envelope" } },
+        ],
+      },
+    ],
     sequence: { lifelines: ["a", "b"] },
   };
 }
@@ -112,9 +125,34 @@ async function statePng(file: string, lang: "ja" | "en"): Promise<{ parsed: bool
 
 export default async function prepare() {
   const unknownDir = outDir();
-  const [overviewJa, overviewEn, englishNotation, japanese, langFlags, japaneseDiagram, refusalEn, refusalDefault, unknownLang, englishFont, englishPng, states] = await Promise.all([
-    exportIn(tall(), { outDir: outDir(), formats: ["html"], lang: "ja" }),
-    exportIn(tall(), { outDir: outDir(), formats: ["html"], lang: "en" }),
+  const [
+    overviewJa,
+    overviewEn,
+    englishNotation,
+    japanese,
+    langFlags,
+    japaneseDiagram,
+    refusalEn,
+    refusalDefault,
+    unknownLang,
+    englishFont,
+    englishPng,
+    states,
+  ] = await Promise.all([
+    exportIn(tall(), {
+      outDir: outDir(),
+      formats: ["html"],
+      lang: "ja",
+      design: "classic",
+      controls: "full",
+    }),
+    exportIn(tall(), {
+      outDir: outDir(),
+      formats: ["html"],
+      lang: "en",
+      design: "classic",
+      controls: "full",
+    }),
     // 題と `say` が英語の図は、`--lang` が無ければ英語で書き出す (#3338、#3516)
     cliHtml("oauth.en.dragon"),
     Promise.all(JAPANESE_SOURCES.map(({ file }) => cliHtml(file))),
@@ -124,8 +162,23 @@ export default async function prepare() {
     refusal(["--lang", "en"]),
     // 題と `say` が日本語の図でも、`--lang` が無ければ描けない時の断りは英語で出す (#3338、#3516)
     refusal([]),
-    runCli(["export", join(EXAMPLES, "oauth.json"), "--out", join(unknownDir, "out"), "--format", "html", "--lang", "fr"]).then((ran): CliLeft => ({ ran, left: readdirSync(unknownDir) })),
-    exportIn(english(), { outDir: outDir(), formats: ["html"], lang: "en" }),
+    runCli([
+      "export",
+      join(EXAMPLES, "oauth.json"),
+      "--out",
+      join(unknownDir, "out"),
+      "--format",
+      "html",
+      "--lang",
+      "fr",
+    ]).then((ran): CliLeft => ({ ran, left: readdirSync(unknownDir) })),
+    exportIn(english(), {
+      outDir: outDir(),
+      formats: ["html"],
+      lang: "en",
+      design: "classic",
+      controls: "one",
+    }),
     (async (): Promise<CliExport> => {
       const out = outDir();
       return { ran: await runCli(["export", join(EXAMPLES, "order.en.json"), "--out", out, "--format", "png", "--lang", "en"]), out };

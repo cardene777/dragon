@@ -2,6 +2,8 @@
 import type { BlockUses } from "../../gallery";
 
 export const uses = {
+  "attr:point.color": (v) =>
+    v.diagram.blocks.point?.some((point) => point.color !== undefined) ?? false,
   "head:point": (v) => (v.diagram.blocks.point ?? []).length > 0,
   "attr:note.color": (v) => v.events.some((e) => e.type === "swap" && e.color !== undefined),
 } satisfies BlockUses;

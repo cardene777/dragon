@@ -128,6 +128,58 @@
     "pairs": {
       "version": "1.0.0",
       "file": "references/kinds/pairs.md"
+    },
+    "compare": {
+      "version": "1.0.0",
+      "file": "references/kinds/compare.md"
+    },
+    "heat": {
+      "version": "1.0.0",
+      "file": "references/kinds/heat.md"
+    },
+    "layers": {
+      "version": "1.0.0",
+      "file": "references/kinds/layers.md"
+    },
+    "match": {
+      "version": "1.0.0",
+      "file": "references/kinds/match.md"
+    },
+    "nest": {
+      "version": "1.0.0",
+      "file": "references/kinds/nest.md"
+    },
+    "net": {
+      "version": "1.0.0",
+      "file": "references/kinds/net.md"
+    },
+    "parts": {
+      "version": "1.0.0",
+      "file": "references/kinds/parts.md"
+    },
+    "kind-plan": {
+      "version": "1.0.0",
+      "file": "references/kinds/plan.md"
+    },
+    "scale": {
+      "version": "1.0.0",
+      "file": "references/kinds/scale.md"
+    },
+    "stat": {
+      "version": "1.0.0",
+      "file": "references/kinds/stat.md"
+    },
+    "steps": {
+      "version": "1.0.0",
+      "file": "references/kinds/steps.md"
+    },
+    "sum": {
+      "version": "1.0.0",
+      "file": "references/kinds/sum.md"
+    },
+    "table": {
+      "version": "1.0.0",
+      "file": "references/kinds/table.md"
     }
   }
 }

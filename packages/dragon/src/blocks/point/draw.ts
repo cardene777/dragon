@@ -6,8 +6,10 @@
  * 名札と状態の字は、時間軸の囲みの枠の内に収める部品として記録する。右端の節目の字が枠を越えると、崩れの確かめが段と字を名指す (#3527)。
  * この file は時間軸の図を描く部品 (`render/time.ts`) だけが読み、見本帳を開いた時に読む塊に入れない (#3248)。
  */
+import { partReveal } from "../../render/reveal";
 import { textBox } from "../../layout/measure";
 import { EASE, LOOK, MOTION, TYPE } from "../../look/values";
+import { currentDesign } from "../../look/design";
 import { arrowHead, esc, pathOf, r1, write } from "../../render/parts";
 import { cs } from "../color/draw";
 import { glyph } from "../icon/draw";
@@ -22,17 +24,46 @@ export function points(k: TimeKit): void {
     const { cx, cy, r } = point;
     const times = point.changes.map((c) => k.at(c.step, c.event) ?? Number.POSITIVE_INFINITY);
     const first = times[0];
-    k.base.push(`<path class="dg-tm-con" d="M ${r1(cx)} ${r1(k.rowsBottom + 3)} L ${r1(cx)} ${r1(cy - r - 2)}"/>`);
+    const at = first === undefined || !Number.isFinite(first) ? m.restoring : first;
+    if (layout.compact && ctx.paper && point.changes.every((change) => change.text === point.id)) {
+      const design = currentDesign();
+      const radius = design.composition!.time.pointRadius / (design.type?.unit ?? 1);
+      const color = point.changes[0]?.color ?? point.color ?? "slate";
+      const type = design.type!;
+      const label = { ...TYPE.pointName, size: type.name / type.unit };
+      const nameY = cy + radius + (type.name * 0.8 + design.composition!.time.labelGap) / type.unit;
+      const name = write(
+        ink,
+        ja("dg-tm-pn", point.id),
+        cx,
+        nameY,
+        point.id,
+        label,
+        undefined,
+        "middle",
+      );
+      const mark = `<circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(radius)}" fill="var(--c)"/>${name}`;
+      const range = k.stages?.[(layout.tasks?.length ?? 0) + 1 + layout.points.indexOf(point)];
+      k.node.push(
+        `<g data-point="${esc(point.id)}" style="${cs(color)}">${partReveal(ctx, "point", mark, range?.[0] ?? at, range?.[1])}</g>`,
+      );
+      continue;
+    }
+    const connector = `<path class="dg-tm-con" d="M ${r1(cx)} ${r1(k.rowsBottom + 3)} L ${r1(cx)} ${r1(cy - r - 2)}"/>`;
+    k.base.push(partReveal(ctx, "point-connector", connector, at));
     const tx = point.text.x;
     const name = write(ink, ja("dg-tm-pn", point.id), tx, cy + P.nameY, point.id, TYPE.pointName);
     frame(k, { kind: "text", text: point.id }, textBox(point.id, tx, cy + P.nameY, TYPE.pointName));
     const grey = name.replace(/class="([^"]*)"/u, 'class="$1 dg-tm-pn-g"');
-    const label =
-      first === undefined || !Number.isFinite(first) ? grey : `<g class="dg-a" style="${m.until(first)}">${grey}</g><g class="dg-a" style="${m.vis(first)}">${name}</g>`;
+    const label = ctx.paper
+      ? partReveal(ctx, "point-name", name, at)
+      : first === undefined || !Number.isFinite(first)
+        ? grey
+        : `<g class="dg-a" style="${m.until(first)}">${grey}</g><g class="dg-a" style="${m.vis(first)}">${name}</g>`;
     const states = point.changes
       .map((c, n) => {
         const t = times[n] as number;
-        if (!Number.isFinite(t)) return "";
+        if (!Number.isFinite(t) || (layout.compact && c.text === point.id)) return "";
         const next = times[n + 1];
         const end = next !== undefined && Number.isFinite(next) ? next - MOTION.untilFade : undefined;
         const shown: [number, number][] = [[t, end ?? Number.POSITIVE_INFINITY]];
@@ -48,7 +79,12 @@ export function points(k: TimeKit): void {
         return `<g class="dg-popc dg-a" style="${cs(c.color)};${m.pop(t)}"><circle class="dg-tm-pc" cx="${r1(cx)}" cy="${r1(cy)}" r="${r + 0.5}"/>${glyph("flag", cx, cy, P.glyph, "dg-tm-pcg")}</g>`;
       })
       .join("");
-    k.node.push(`<g data-point="${esc(point.id)}"><circle class="dg-tm-pg" cx="${r1(cx)}" cy="${r1(cy)}" r="${r}"/>${glyph("flag", cx, cy, P.glyph, "dg-tm-pgl")}${rings}${label}${states}</g>`);
+    const mark = point.color
+      ? `<g style="${cs(point.color)}"><circle class="dg-tm-pc" cx="${r1(cx)}" cy="${r1(cy)}" r="${r}"/>${glyph("flag", cx, cy, P.glyph, "dg-tm-pcg")}</g>`
+      : `<circle class="dg-tm-pg" cx="${r1(cx)}" cy="${r1(cy)}" r="${r}"/>${glyph("flag", cx, cy, P.glyph, "dg-tm-pgl")}`;
+    k.node.push(
+      `<g data-point="${esc(point.id)}">${partReveal(ctx, "point", mark, at)}${rings}${label}${states}</g>`,
+    );
   }
 }
 

@@ -1,0 +1,17 @@
+architecture 注文が倉庫へ届くまで
+
+box app as 注文の画面 [main, icon: smartphone]
+box ware as 倉庫 [icon: package]
+box home as お客さんの家 [icon: tabler:home]
+
+about app: 靴を選んで、注文のボタンを押す画面。
+info app 技術: Next.js, React
+info app 停止時: 新しい注文を止めて、案内のページを出す。
+about ware: 靴を箱に詰めて、その日のうちに送る。
+about app->ware: 注文の番号と、靴の大きさを渡す。
+menu: below
+
+step 知らせる
+  app -> ware: 注文が入った
+step 届ける
+  ware -> home: 靴を送る

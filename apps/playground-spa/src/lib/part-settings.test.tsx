@@ -20,6 +20,8 @@ import { type Part, PARTS } from "../catalog/parts";
 import { PartPage } from "../catalog/PartPage";
 import type { Lang } from "../text";
 import { atLoad } from "../../../../packages/dragon/test/at-load";
+import { EXAMPLE_KEYS, exampleText, LATER_EXAMPLES } from "../examples";
+import { whenText } from "../text";
 import { whenReady } from "../site/later";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -60,7 +62,9 @@ function settingsOf(part: Part, lang: Lang): SettingRow[] {
 const keyOf = (word: string): string => word.split(".")[1] ?? "";
 
 // 後から読む塊は file を読み込む段で待つ。前処理で 25 ミリ秒ずつ見て待つと、混んだ機械で 1 件 10 秒の上限を超えた (#3759)
-const SNIPPETS_READY = await atLoad("部品の図の記法の塊を待つ", () => whenReady(parts.LATER_SNIPPETS));
+const SNIPPETS_READY = await atLoad("部品の図と設定の記法を待つ", () =>
+  Promise.all([whenReady(parts.LATER_SNIPPETS), whenReady(LATER_EXAMPLES), whenText("en")]),
+);
 
 beforeAll(() => {
   SNIPPETS_READY.get();
@@ -113,17 +117,46 @@ describe("部品の頁の書き方の違い (#3616)", () => {
   });
 
   it("part-settings-lines-from-snippets", () => {
+    const snippets = parts.LATER_SNIPPETS.state();
+    expect(snippets.status).toBe("ready");
+    if (snippets.status !== "ready") throw new Error("部品の図の記法が届いていない");
     for (const part of SETTING_PARTS) {
       for (const lang of LANGS) {
         const rows = settingsOf(part, lang);
+        const variants = Object.entries(snippets.value)
+          .filter(
+            ([path]) =>
+              path.startsWith(`./settings/${part.id}/`) &&
+              path.endsWith(".en.dragon") === (lang === "en"),
+          )
+          .map(([, notation]) => notation);
+        const examples = EXAMPLE_KEYS.map((sample) => exampleText(sample, lang));
         expect(
           rows.map((row) => row.word),
           `${part.id} ${lang} の行が設定と 1 対 1 でない`,
         ).toEqual(attrWords(part));
         for (const row of rows) {
-          expect(row.lines.length, `${part.id} ${lang} の ${row.word} を書いた行が部品の図の記法に無い`).toBeGreaterThan(0);
-          for (const line of row.lines) expect(line, `${part.id} ${lang} の ${row.word} の行がその設定を書いていない`).toMatch(new RegExp(`\\b${keyOf(row.word)}\\s*[:,\\]]`, "u"));
-          expect(row.notation, `${part.id} ${lang} の ${row.word} の記法が部品の図の記法でない`).toBe(parts.snippetOf(part.id, row.kind, lang));
+          expect(
+            row.lines.length,
+            `${part.id} ${lang} の ${row.word} を書いた行が部品の図の記法に無い`,
+          ).toBeGreaterThan(0);
+          for (const line of row.lines)
+            expect(line, `${part.id} ${lang} の ${row.word} の行がその設定を書いていない`).toMatch(
+              new RegExp(`\\b${keyOf(row.word)}\\s*[:,\\]]`, "u"),
+            );
+          const candidates = [parts.snippetOf(part.id, row.kind, lang), ...variants, ...examples];
+          expect(part.kinds, `${part.id} が図の種類 ${row.kind} を扱わない`).toContain(row.kind);
+          const heading = row.notation
+            .split("\n")
+            .map((line) => line.trim())
+            .find((line) => line && !line.startsWith("//"));
+          expect(heading?.split(/\s/u)[0]).toBe(row.kind);
+          expect(
+            candidates,
+            `${part.id} ${lang} の ${row.word} の記法が、部品の図にも見本にも無い`,
+          ).toContain(row.notation);
+          for (const line of row.lines)
+            expect(row.notation.split("\n").map((source) => source.trim())).toContain(line);
         }
       }
     }

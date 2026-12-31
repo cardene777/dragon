@@ -13,7 +13,7 @@ Pick `lineup` instead when items wait in lanes and move one by one without owner
 
 | Line | Meaning |
 |---|---|
-| `cards <title>` | The first line. An owner card diagram |
+| `cards <title>` | The first line. An handover diagram |
 | `box <id> as <name> [note: ..., mark: <word>]` | An owner column, written before the first `step`. Columns sit from left to right in the order written. `note` is the caption next to the name and `mark` is the mark word that column shows. A box takes no `color`, `icon` or `link` |
 | `item <id> as <name> in <column>, <column> [amount: ..., total: none, mark: <column>]` | A card. Every column in `in` gets its own copy, stacked from the top in the order made. Before the first `step` the card is there from the start; inside a step it is made in that step |
 | `item <id> in <column>, <column>` | Inside a step, moves an existing card to those columns. The copies in the other columns go away. A move takes no name and no attributes |
@@ -54,4 +54,54 @@ step Bob tries to send 500
   say His note is too small, so nothing changes.
   bob -> n2: Send 500
   refuse n2: Not enough balance
+```
+
+## The same diagram in JSON
+
+This short JSON draws the [cards example in the cheatsheet](../cheatsheet.md#cards).
+
+```json
+{
+  "kind": "cards",
+  "title": "Hand over a ticket",
+  "boxes": [
+    {
+      "id": "ann",
+      "name": "Ann"
+    },
+    {
+      "id": "ben",
+      "name": "Ben"
+    }
+  ],
+  "steps": [
+    {
+      "title": "Hand it over",
+      "say": "Ann gives her ticket to Ben.",
+      "lines": [
+        {
+          "from": "ann",
+          "to": "t1",
+          "text": "Give"
+        },
+        {
+          "item": "t1",
+          "in": [
+            "ben"
+          ]
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "t1",
+      "name": "Ticket #1",
+      "in": [
+        "ann"
+      ],
+      "amount": "1 seat"
+    }
+  ]
+}
 ```

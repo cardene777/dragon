@@ -36,3 +36,8 @@ export function writeAmount(value: number, like: Amount): string {
   const grouped = like.comma ? whole.replace(/\B(?=(\d{3})+(?!\d))/gu, ",") : whole;
   return `${grouped}${part === undefined ? "" : `.${part}`}${like.unit === "" ? "" : `${like.gap}${like.unit}`}`;
 }
+
+export function formatCardAmount(text: string): string {
+  const amount = amountOf(text);
+  return amount ? writeAmount(amount.value, { ...amount, comma: true, gap: /^[A-Za-z]/u.test(amount.unit) ? " " : "" }) : text;
+}

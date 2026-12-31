@@ -20,6 +20,8 @@ import { JSDOM } from "jsdom";
 import type { Page } from "playwright-core";
 import { describe, expect, it } from "vitest";
 
+import { designOf } from "../src/look/design";
+import { paletteFor } from "../src/look/hand-palette";
 import { atLoad } from "./at-load";
 import { withSite } from "./cdn-page-support";
 import { runCli } from "./export-support";
@@ -562,13 +564,29 @@ const smallText = (page: Page, readable: number): Promise<{ min: number; small: 
   }, readable);
 
 /** `write`が書いた見本のmd (既定は`writeGuide`) を書き出し、頁を`viewport`の大きさで開いて`run`を回す。書き出せない時は判定の文で落とす */
-async function openGuide<T>(run: (page: Page) => Promise<T>, viewport: { width: number; height: number }, write: () => string = writeGuide): Promise<T | undefined> {
+async function openGuide<T>(
+  run: (page: Page) => Promise<T>,
+  viewport: { width: number; height: number },
+  write: () => string = writeGuide,
+  playback?: "full",
+): Promise<T | undefined> {
   const exportPage = await exportPageTool();
   if (!exportPage) return undefined;
   const md = write();
   const path = expectWritten(await exportPage(md));
   if (path === "") return undefined;
-  return within(withSite({ "notes.html": readFileSync(path, "utf8") }, "notes.html", run, viewport), PAGE_LIMIT_MS, "説明の頁の仕事");
+  const html = readFileSync(path, "utf8");
+  const fixture = playback
+    ? html.replace(
+        /<pre class="dragon"(?![^>]*\bdata-still\b)/gu,
+        `<pre class="dragon" data-controls="${playback}"`,
+      )
+    : html;
+  return within(
+    withSite({ "notes.html": fixture }, "notes.html", run, viewport),
+    PAGE_LIMIT_MS,
+    "説明の頁の仕事",
+  );
 }
 
 /** 節の上の縁の、画面の上の縁からの位置 */
@@ -1242,42 +1260,80 @@ const focusBoxes = (page: Page, names: readonly string[]) =>
   }, names);
 
 /** 全体像の図の箱に話題へのlinkを書いた頁で、全体像の箱を押して話題のタブへ移り、話題の頭の止め絵を読む (#3991) */
-const TABBED = await atLoad("全体像の図の箱に話題へのlinkを書いた頁を開き、全体像の箱を押して話題のタブへ移り、話題の頭の止め絵を読む", () =>
-  openGuide(
-    async (page) => {
-      const step = inOrder();
-      const start = await step("頁を開いた時の、見えているタブと節と全体像を読む", async () => {
-        await figuresDrawn(page);
-        return pageState(page);
-      });
-      const boxed = await step("全体像の図で1つ目の話題へのlinkを持つ箱を押し、1つ目の話題のタブに切り替わるのを待つ", async () => {
-        const box = page.locator('section.pg-overview svg a[href="#止める仕組み"]');
-        const count = await box.count();
-        if (count === 0) return { count, state: await pageState(page) };
-        await box.last().click({ timeout: WAIT, force: true });
-        return { count, state: await readUntil(() => pageState(page), (shown) => shown.topics.length === 1, WAIT) };
-      });
-      const focus = await step("1つ目の話題のタブの頭の止め絵が描かれるのを待ち、箱の名前と薄くした箱を読む", () =>
-        readUntil(() => focusBoxes(page, ["エージェント", "確かめる所", "署名する所"]), (boxes) => boxes.length >= 3, WAIT),
-      );
-      // 話題の頭の止め絵が読む色味を、図の色の変数の青の役で読む (#4057)
-      const mapBlue = await step("1つ目の話題のタブの頭の止め絵の、図の色の変数の青の役を読む", () =>
-        page.evaluate(() => {
-          const svg = [...document.querySelectorAll<SVGSVGElement>(".pg-map .dragon-still svg")].find((el) => el.checkVisibility());
-          return svg ? getComputedStyle(svg).getPropertyValue("--c-blue").trim() : "";
-        }),
-      );
-      const plain = await step("2つ目の話題の頁をURLで開き、話題の頭に止め絵が在るかを読む", async () => {
-        await openPlace(page, "記録");
-        const state = await readUntil(() => pageState(page), (shown) => shown.topics[0] === "記録", WAIT);
-        const stills = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".pg-map .dragon-still, .pg-map pre.dragon")].filter((el) => el.checkVisibility()).length);
-        return { state, stills };
-      });
-      return { start, boxed, focus, mapBlue, plain };
-    },
-    { width: 1200, height: 900 },
-    writeTabsGuide,
-  ),
+const TABBED = await atLoad(
+  "全体像の図の箱に話題へのlinkを書いた頁を開き、全体像の箱を押して話題のタブへ移り、話題の頭の止め絵を読む",
+  () =>
+    openGuide(
+      async (page) => {
+        const step = inOrder();
+        const start = await step("頁を開いた時の、見えているタブと節と全体像を読む", async () => {
+          await figuresDrawn(page);
+          return pageState(page);
+        });
+        const boxed = await step(
+          "全体像の図で1つ目の話題へのlinkを持つ箱を押し、1つ目の話題のタブに切り替わるのを待つ",
+          async () => {
+            const box = page.locator(
+              'section.pg-overview svg:visible a[href="#止める仕組み"]:visible',
+            );
+            const count = await box.count();
+            if (count === 0) return { count, state: await pageState(page) };
+            await box.last().click({ timeout: WAIT });
+            return {
+              count,
+              state: await readUntil(
+                () => pageState(page),
+                (shown) => shown.topics.length === 1,
+                WAIT,
+              ),
+            };
+          },
+        );
+        const focus = await step(
+          "1つ目の話題のタブの頭の止め絵が描かれるのを待ち、箱の名前と薄くした箱を読む",
+          () =>
+            readUntil(
+              () => focusBoxes(page, ["エージェント", "確かめる所", "署名する所"]),
+              (boxes) => boxes.length >= 3,
+              WAIT,
+            ),
+        );
+        // 話題の頭の止め絵が読む色味を、図の色の変数の青の役で読む (#4057)
+        const mapBlue = await step(
+          "1つ目の話題のタブの頭の止め絵の、図の色の変数の青の役を読む",
+          () =>
+            page.evaluate(() => {
+              const svg = [
+                ...document.querySelectorAll<SVGSVGElement>(".pg-map .dragon-still svg"),
+              ].find((el) => el.checkVisibility());
+              return svg ? getComputedStyle(svg).getPropertyValue("--c-blue").trim() : "";
+            }),
+        );
+        const plain = await step(
+          "2つ目の話題の頁をURLで開き、話題の頭に止め絵が在るかを読む",
+          async () => {
+            await openPlace(page, "記録");
+            const state = await readUntil(
+              () => pageState(page),
+              (shown) => shown.topics[0] === "記録",
+              WAIT,
+            );
+            const stills = await page.evaluate(
+              () =>
+                [
+                  ...document.querySelectorAll<HTMLElement>(
+                    ".pg-map .dragon-still, .pg-map pre.dragon",
+                  ),
+                ].filter((el) => el.checkVisibility()).length,
+            );
+            return { state, stills };
+          },
+        );
+        return { start, boxed, focus, mapBlue, plain };
+      },
+      { width: 1200, height: 900 },
+      writeTabsGuide,
+    ),
 );
 
 describe("説明の頁 (#3876)", () => {
@@ -1817,7 +1873,13 @@ describe("話題のタブ (#3991)", () => {
     expect(
       [...(overview?.querySelectorAll(".pg-figure, p, .pg-pager a") ?? [])]
         .filter((el) => !el.parentElement?.closest(".pg-figure, .pg-tc"))
-        .map((el) => (el.matches(".pg-figure") ? "図" : el.matches("a") ? decodeURIComponent(el.getAttribute("href") ?? "") : squash(el.textContent))),
+        .map((el) =>
+          el.matches(".pg-figure")
+            ? "図"
+            : el.matches("a")
+              ? decodeURIComponent(el.getAttribute("href") ?? "")
+              : squash(el.textContent),
+        ),
       "全体像の図、図の後の段落、最初の話題へ進むlinkの順",
     ).toEqual(["図", ...AFTER_FIGURE, `#${firstTopic?.id ?? ""}`]);
   });
@@ -1826,9 +1888,14 @@ describe("話題のタブ (#3991)", () => {
     const doc = await exportedGuide(writeStackGuide());
     if (!doc) return;
     const overview = doc.querySelector("section.pg-overview");
-    expect(overview, "話題が1つで全体像の図を持つ頁の全体像 (section.pg-overview) が無い").not.toBeNull();
     expect(
-      [...(overview?.querySelectorAll(".pg-figure, ol.pg-route") ?? [])].map((el) => (el.matches(".pg-figure") ? "図" : "道筋")),
+      overview,
+      "話題が1つで全体像の図を持つ頁の全体像 (section.pg-overview) が無い",
+    ).not.toBeNull();
+    expect(
+      [...(overview?.querySelectorAll(".pg-figure, ol.pg-route") ?? [])].map((el) =>
+        el.matches(".pg-figure") ? "図" : "道筋",
+      ),
       "話題が1つで全体像の図を持つ頁の図の後の話題の道筋 (ol.pg-route)",
     ).toEqual(["図", "道筋"]);
     expect([...(overview?.querySelectorAll("ol.pg-route a") ?? [])].map((a) => decodeURIComponent(a.getAttribute("href") ?? "")), "話題が1つの道筋が話題を指さない").toEqual(["#止める仕組み"]);
@@ -1947,15 +2014,22 @@ describe("話題のタブ (#3991)", () => {
   it("guide-map-still-uses-paper", () => {
     const tabbed = TABBED.get();
     if (!tabbed) return;
-    expect(tabbed.mapBlue.get(), "1つ目の話題のタブの頭の止め絵の青の役").toBe("#26706e");
+    const paper = paletteFor("paper", designOf(undefined));
+    expect(tabbed.mapBlue.get(), "1つ目の話題のタブの頭の止め絵の青の役").toBe(
+      paper.light["c-blue"],
+    );
   });
 
   // 色味を名指した止めて置く塊を`dragon embed`で埋めると、頁の script と同じ色味で描く (#4057)
-  // 埋める処理は全ての種類を読むので、どの種類を変えても選ばれるこの file に置き、時系列図だけを読む`page-step.test.ts`には置かない
+  // 埋める処理は全ての種類を読むので、どの種類を変えても選ばれるこの file に置き、シーケンス図だけを読む`page-step.test.ts`には置かない
   it("embed-still-block-reads-palette", () => {
     const embedded = EMBEDDED.get();
     expect(embedded.code, `dragon embed の終わり方 (${embedded.stderr})`).toBe(0);
-    expect(embedded.blues, "紙と墨を名指した塊と、色味を名指さない塊を埋めた止め絵の青の役").toEqual(["#26706e", "#467deb"]);
+    const design = designOf(undefined);
+    expect(
+      embedded.blues,
+      "紙と墨を名指した塊と、色味を名指さない塊を埋めた止め絵の青の役",
+    ).toEqual(["paper", undefined].map((palette) => paletteFor(palette, design).light["c-blue"]));
   });
 
   it("guide-tabs-term-link-opens-glossary-tab", () => {
@@ -2343,7 +2417,7 @@ const foldState = (page: Page) =>
 
 /**
  * 見えている図の数と、図の再生の帯の段の数 (`01/02`、`[data-dragon="step-no"]`) のうち画面に見えている物の字 (#4024)。帯つきの図は帯の内側の影の根に描く。
- * `captions` は題と説明文を縦に積む狭い帯 (`.dg-say` が `grid`) ごとの、題と説明文の左端 (px、#4035)
+ * `captions` は縦に積む狭い帯 (`.dg-say` が `grid`) ごとの、題と文章の列の左端 (px、#4035)
  */
 const stepCounts = (page: Page) =>
   page.evaluate(() => {
@@ -2357,8 +2431,10 @@ const stepCounts = (page: Page) =>
         if (el.dataset.dragon === "step-no" && el.checkVisibility() && (el.textContent ?? "").trim() !== "") counts.push((el.textContent ?? "").trim());
         if (el.classList.contains("dg-say") && el.checkVisibility() && getComputedStyle(el).display === "grid") {
           const title = el.querySelector('[data-dragon="step-title"]')?.getBoundingClientRect();
-          const body = el.querySelector('[data-dragon="step-body"]')?.getBoundingClientRect();
-          if (title && body) captions.push({ title: Math.round(title.left), body: Math.round(body.left) });
+          const explanation = el.querySelector<HTMLElement>('[data-dragon="step-body"]');
+          const body = (explanation?.hidden ? el : explanation)?.getBoundingClientRect();
+          if (title?.width && body?.width)
+            captions.push({ title: Math.round(title.left), body: Math.round(body.left) });
         }
       }
     };
@@ -2520,30 +2596,59 @@ const MENU_OVERVIEW = await atLoad("左の目次の概要の行を押し、検�
 );
 
 /** 章の名前の長い頁で、幅900pxと幅1440pxのタブの段、幅390pxで最後の章の問いを開いた時のタブの段の送り、図の段の数を読む (#4024) */
-const LONG_TABS = await atLoad("章の名前の長い説明の頁を幅900pxと幅1440pxと幅390pxで開き、ヘッダーのタブの段と図の段の数を読む", () =>
-  openGuide(
-    async (page) => {
-      const step = inOrder();
-      const narrow = await step("幅900pxで1つ目の問いの頁を開き、題とタブの段の位置と図の段の数を読む", async () => {
-        await openPlace(page, "何を止めるのか");
-        await readUntil(() => headState(page), (shown) => shown.sections.join() === "何を止めるのか", WAIT);
-        await figuresDrawn(page);
-        return { state: await headState(page), figure: await stepCounts(page) };
-      });
-      const wide = await step("幅1440pxにし、題とタブの段の位置を読む", async () => {
-        await page.setViewportSize({ width: 1440, height: 900 });
-        return readUntil(() => headState(page), (shown) => shown.head !== null && shown.tabsTop !== undefined && Math.abs(shown.tabsTop - (shown.head.titleTop ?? 0)) <= 20, WAIT);
-      });
-      const phone = await step("幅390pxで最後の章の問いの頁を開き直し、タブの段の送りと印の付いたタブを読む", async () => {
-        await page.setViewportSize({ width: 390, height: 844 });
-        await reopen(page, "誰が読むのか");
-        return readUntil(() => headState(page), (shown) => shown.sections.join() === "誰が読むのか" && shown.currentInRow, WAIT);
-      });
-      return { narrow, wide, phone };
-    },
-    { width: 900, height: 700 },
-    writeHeadGuide,
-  ),
+const LONG_TABS = await atLoad(
+  "章の名前の長い説明の頁を幅900pxと幅1440pxと幅390pxで開き、ヘッダーのタブの段と図の段の数を読む",
+  () =>
+    openGuide(
+      async (page) => {
+        const step = inOrder();
+        const narrow = await step(
+          "幅900pxで1つ目の問いの頁を開き、題とタブの段の位置と図の段の数を読む",
+          async () => {
+            await openPlace(page, "何を止めるのか");
+            await readUntil(
+              () => headState(page),
+              (shown) => shown.sections.join() === "何を止めるのか",
+              WAIT,
+            );
+            await figuresDrawn(page);
+            await page.locator('[data-dragon="restart"]:visible').first().click();
+            await page
+              .locator('[data-dragon="step-title"]:visible')
+              .filter({ hasText: "送る" })
+              .waitFor({ timeout: WAIT });
+            return { state: await headState(page), figure: await stepCounts(page) };
+          },
+        );
+        const wide = await step("幅1440pxにし、題とタブの段の位置を読む", async () => {
+          await page.setViewportSize({ width: 1440, height: 900 });
+          return readUntil(
+            () => headState(page),
+            (shown) =>
+              shown.head !== null &&
+              shown.tabsTop !== undefined &&
+              Math.abs(shown.tabsTop - (shown.head.titleTop ?? 0)) <= 20,
+            WAIT,
+          );
+        });
+        const phone = await step(
+          "幅390pxで最後の章の問いの頁を開き直し、タブの段の送りと印の付いたタブを読む",
+          async () => {
+            await page.setViewportSize({ width: 390, height: 844 });
+            await reopen(page, "誰が読むのか");
+            return readUntil(
+              () => headState(page),
+              (shown) => shown.sections.join() === "誰が読むのか" && shown.currentInRow,
+              WAIT,
+            );
+          },
+        );
+        return { narrow, wide, phone };
+      },
+      { width: 900, height: 700 },
+      writeHeadGuide,
+      "full",
+    ),
 );
 
 /**
@@ -2726,9 +2831,12 @@ describe("ヘッダーの章のタブ (#4024)", () => {
     const seen = LONG_TABS.get();
     if (!seen) return;
     const { captions } = seen.narrow.get().figure;
-    expect(captions.length, "幅900pxで1つ目の問いの頁に描かれた、題と説明文を縦に積む狭い帯の数").toBeGreaterThan(0);
+    expect(
+      captions.length,
+      "幅900pxで1つ目の問いの頁に描かれた、縦に積む狭い帯の数",
+    ).toBeGreaterThan(0);
     const off = captions.filter(({ title, body }) => Math.abs(title - body) > 1);
-    expect(off, "段の数を隠した狭い帯で、題の左端が説明文の左端と揃わない帯").toEqual([]);
+    expect(off, "段の数を隠した狭い帯で、題の左端が文章の列と揃わない帯").toEqual([]);
   });
 
   it("guide-print-hides-head-tabs", () => {
@@ -3119,7 +3227,7 @@ const PICK_TITLE = "どの送金が止まるのか";
 const STACK_TITLE = "並べた場面のどれが止まるのか";
 
 /**
- * 判定の表と場面の図を同じ問いの節に置いた説明の頁のmd (#3892)。話題は1つで、問いは2つ。
+ * 判定表と場面の図を同じ問いの節に置いた説明の頁のmd (#3892)。話題は1つで、問いは2つ。
  * 1つ目の問いは選ぶ見せ方、2つ目の問いは並べる見せ方の場面の図を置き、どちらの問いも同じ名前の場面を持つ。場面は問いの節の中で探すので、断らない
  */
 const JUDGE_GUIDE = `---
@@ -3174,7 +3282,9 @@ const HOLD_WAIT = 3_000;
 const rowCell = (page: Page, title: string, row: number) =>
   page
     .locator(".pg-sec", { has: page.locator(".pg-sec-title", { hasText: title }) })
-    .locator(`tr[data-case="${row}"] td[data-rule]`)
+    .locator(
+      `:is(tr[data-case="${row}"] td[data-rule],g[data-dragon="judge-cell"][data-case="${row}"][data-follow]):visible`,
+    )
     .first();
 
 /** 問い`title`の節の、判定の表の行の印と、場面の図の場面ごとの段と止まりと濃さと理由、選ぶ釦、場面の図の上と下の縁を読む (#3892) */
@@ -3184,12 +3294,29 @@ const judgeSceneState = (page: Page, title: string) =>
     const sec = [...document.querySelectorAll(".pg-sec")].find((s) => sq(s.querySelector(".pg-sec-title")?.textContent).endsWith(t));
     const figures = sec ? [...sec.querySelectorAll(".dragon-figure")] : [];
     const rootOf = (f: Element): ParentNode => f.querySelector(".dragon-frame")?.shadowRoot ?? f;
-    const table = figures.map((f) => rootOf(f).querySelector('[data-dragon="judge"]')).find((el) => el !== null) ?? null;
-    const sceneFigure = figures.find((f) => rootOf(f).querySelector('[data-dragon="scene"]') !== null);
+    const table = figures
+      .flatMap((figure) => {
+        const root = rootOf(figure);
+        const detail = root.querySelector(".dg-detail-view")?.shadowRoot;
+        return [
+          detail?.querySelector('svg[data-dragon="judge"]'),
+          root.querySelector('[data-dragon="judge"]'),
+        ];
+      })
+      .find((el) => el?.checkVisibility());
+    const cases = new Map<number, boolean>();
+    for (const cell of table?.querySelectorAll("tbody tr[data-case],g[data-case][data-follow]") ??
+      []) {
+      const row = Number(cell.getAttribute("data-case"));
+      cases.set(row, cases.get(row) === true || cell.getAttribute("aria-current") === "true");
+    }
+    const sceneFigure = figures.find(
+      (f) => rootOf(f).querySelector('[data-dragon="scene"]') !== null,
+    );
     const scenes = sceneFigure ? rootOf(sceneFigure) : null;
     const box = sceneFigure?.getBoundingClientRect();
     return {
-      rows: table ? [...table.querySelectorAll("tbody tr[data-case]")].map((tr) => tr.getAttribute("aria-current") === "true") : [],
+      rows: [...cases.entries()].sort(([a], [b]) => a - b).map(([, current]) => current),
       scenes: scenes
         ? [...scenes.querySelectorAll<HTMLElement>('[data-dragon="scene"]')].map((el) => {
             const reason = el.querySelector('[data-dragon="scene-stop"]');
@@ -3232,8 +3359,8 @@ async function followScene(page: Page, title: string, name: string): Promise<{ s
 }
 
 /**
- * 判定の表と場面の図の頁 (`writeJudgeGuide`) を`dragon export`で書き出し、頁を`viewport`の大きさで開いて`run`を回す。
- * Nodeの入口の`exportPage`は後から読む種類 (判定の表と、手順の図が読む分かれ道) を登録しないので、全ての種類を読むコマンドで書き出す
+ * 判定表と場面の図の頁 (`writeJudgeGuide`) を`dragon export`で書き出し、頁を`viewport`の大きさで開いて`run`を回す。
+ * Nodeの入口の`exportPage`は後から読む種類 (判定表と、フロー図が読む分かれ道) を登録しないので、全ての種類を読むコマンドで書き出す
  */
 async function openJudgeGuide<T>(run: (page: Page) => Promise<T>, viewport: { width: number; height: number }): Promise<T | undefined> {
   const md = writeJudgeGuide();
@@ -3291,9 +3418,9 @@ const REFUSED = await atLoad("例の行が無い場面を指した頁と、2つ�
 });
 
 /**
- * 判定の表の例の行から場面の図を追う (#3892)。
+ * 判定表の例の行から場面の図を追う (#3892)。
  *
- * 説明の頁の同じ問いの節に判定の表と場面の図を置き、例の行に`[scene: <場面の名前>]`を書くと、例の行 (名前のセルより右) を押した時に、
+ * 説明の頁の同じ問いの節に判定表と場面の図を置き、例の行に`[scene: <場面の名前>]`を書くと、例の行 (名前のセルより右) を押した時に、
  * 場面の図がその場面を選んで1段目に戻し、止まる段まで1段ずつ進めて止め、止まる理由を出す。押した行には印 (`aria-current`) が残り、場面の図が画面の外なら図まで移る。
  * 並べる見せ方の場面の図では、ほかの場面を薄くし、全ての場面を選んだ場面の止まる段まで進める。場面が無いか2つ以上当たる例の行は、`dragon export`と`dragon check`が断る
  */

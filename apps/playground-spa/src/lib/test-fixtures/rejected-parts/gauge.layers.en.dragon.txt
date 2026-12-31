@@ -1,0 +1,8 @@
+layers What holds up the shoe shop's page
+box look as Look [note: photos and buttons, icon: image]
+box cart as Orders [note: cart and payment, color: green, icon: shopping-cart]
+gauge amount as Count [on: look, limit: 10, unit: pairs, over: Limit]
+
+step Read
+  say Read the result.
+  set amount: 4

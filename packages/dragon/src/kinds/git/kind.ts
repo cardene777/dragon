@@ -7,6 +7,7 @@ import type { Kind } from "../kind";
 
 export const kind: Kind = {
   name: "git",
+  detail: { resultsOnArrival: true, headings: "history", targets: ["box", "edge", "group"], follow: "incoming-first" },
   accepts: ["place", "connect", "ride-on-line", "attach-to-box", "attach-to-figure"],
   later: true,
 };

@@ -1,0 +1,8 @@
+steps 靴を返品して代金を受け取るまで
+box apply as 返品を申し込む [note: 注文の画面から, icon: clipboard-list]
+box pack as 箱に詰める [note: 届いた時の箱を使う, icon: package]
+strip 注文票: 状態
+
+step 見る
+  say 結果を確かめる。
+  set 状態: 確認済み [tag: 済]

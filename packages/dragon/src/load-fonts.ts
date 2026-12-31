@@ -6,3 +6,4 @@
  */
 import "@fontsource-variable/noto-sans-jp";
 import "@fontsource-variable/jetbrains-mono";
+import "./look/assets/yusei.css";

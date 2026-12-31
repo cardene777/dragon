@@ -66,7 +66,9 @@ function paintAttrs(attrs: string): Span<NotationRole>[] {
   const item = (text: string): void => {
     const colon = text.indexOf(":");
     if (colon < 0) {
-      out.push(...role(text, "value"));
+      const flag = /^(\s*)(main|async)(\s*)$/u.exec(text);
+      if (flag) out.push(...plain(flag[1]!), ...role(flag[2]!, "key"), ...plain(flag[3]!));
+      else out.push(...role(text, "value"));
       return;
     }
     const key = /^(\s*)([\s\S]*?)(\s*)$/u.exec(text.slice(0, colon)) ?? [];
@@ -117,7 +119,7 @@ export function paintNotation(text: string, words: NotationWords): Span<Notation
     if (body.startsWith(COMMENT)) return [...plain(indent), { text: body, role: "comment" }];
     if (proseIndent >= 0 && indent.length > proseIndent) return plain(line);
     proseIndent = -1;
-    const word = /^\S+/u.exec(body)?.[0] ?? "";
+    const word = /^(?:menu(?=:)|\S+)/u.exec(body)?.[0] ?? "";
     const after = body.slice(word.length);
     if (first) {
       first = false;
@@ -127,6 +129,18 @@ export function paintNotation(text: string, words: NotationWords): Span<Notation
     if (heads.has(word) && !after.trimStart().startsWith(ARROW)) {
       if (word === COMMAND_HEAD) return [...plain(indent), { text: word, role: "head" }, ...role(after, "code")];
       if (word === PROSE_HEAD) proseIndent = indent.length;
+      if (word === "info") {
+        const field = /^(\s+\S+\s+)(.+?)(:\s+)(.*)$/u.exec(after);
+        if (field)
+          return [
+            ...plain(indent),
+            { text: word, role: "head" },
+            ...paintArrow(field[1]!),
+            ...role(field[2]!, "key"),
+            ...role(field[3]!, "punct"),
+            ...role(field[4]!, "value"),
+          ];
+      }
       const at = attrStart(after);
       const main = at < 0 ? after : after.slice(0, at);
       return [...plain(indent), { text: word, role: "head" }, ...paintAfterHead(main), ...(at < 0 ? [] : paintAttrs(after.slice(at)))];
@@ -154,7 +168,16 @@ export function paintJson(text: string): Span<JsonRole>[][] {
       const at = m.index;
       out.push(...plain(line.slice(from, at)));
       const [token, str, colon, num, lit] = m;
-      const r: JsonRole = str !== undefined ? (colon !== undefined ? "json-key" : "json-string") : num !== undefined ? "json-number" : lit !== undefined ? "json-literal" : "json-punct";
+      const r: JsonRole =
+        str !== undefined
+          ? colon !== undefined
+            ? "json-key"
+            : "json-string"
+          : num !== undefined
+            ? "json-number"
+            : lit !== undefined
+              ? "json-literal"
+              : "json-punct";
       out.push({ text: token, role: r });
       from = at + token.length;
     }

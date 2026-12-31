@@ -1,0 +1,8 @@
+compare The order page before and after
+column before as Before
+column after as After [color: blue]
+
+step Read
+  say Read the result.
+  row Fields to fill: 12, 4
+  source Guide [url: https://github.com/cardene777/dragon]

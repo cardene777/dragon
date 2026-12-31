@@ -2,6 +2,7 @@
 import type { BlockUses } from "../../gallery";
 
 export const uses = {
+  "kind:plan": (v) => v.diagram.kind === "plan",
   "head:task": (v) => (v.diagram.blocks.task ?? []).length > 0,
   "attr:task.color": (v) => (v.diagram.blocks.task ?? []).some((t) => t.color !== undefined),
 } satisfies BlockUses;

@@ -15,7 +15,7 @@ import { type ReactElement, useEffect, useState } from "react";
 
 import { LaterFailed } from "../catalog/LaterFailed";
 import { type Lang, TEXT } from "../text";
-import { FigureWaiting } from "./KindState";
+import { FigureWaiting } from "./FigureWaiting";
 import { type LaterChunk, laterChunk, useLater } from "./later";
 
 export const LATER_DOCS = laterChunk(() => import("../docs/Docs"));
@@ -58,7 +58,11 @@ function PageFailed({ lang }: { lang: Lang }): ReactElement {
   useEffect(() => {
     if (reloading) location.reload();
   }, [reloading]);
-  return reloading ? <FigureWaiting lang={lang} /> : <LaterFailed lang={lang} message={TEXT[lang].site.catalog.pageLoadFailed} />;
+  return reloading ? (
+    <FigureWaiting lang={lang} />
+  ) : (
+    <LaterFailed lang={lang} message={TEXT[lang].site.catalog.pageLoadFailed} />
+  );
 }
 
 /** 塊が届いたら頁を描く。届くまでは待ちの一言を出す */

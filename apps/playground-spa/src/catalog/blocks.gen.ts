@@ -1,6 +1,8 @@
 // packages/dragon/scripts/build-blocks.mjs が置き場の dir から書き出した。手で直さない
 import { text as actText } from "../../../../packages/dragon/src/blocks/act/gallery/text";
 import { rule as actRule } from "../../../../packages/dragon/src/blocks/act/gallery/rule";
+import { text as annotationText } from "../../../../packages/dragon/src/blocks/annotation/gallery/text";
+import { rule as annotationRule } from "../../../../packages/dragon/src/blocks/annotation/gallery/rule";
 import { text as askText } from "../../../../packages/dragon/src/blocks/ask/gallery/text";
 import { rule as askRule } from "../../../../packages/dragon/src/blocks/ask/gallery/rule";
 import { text as axisText } from "../../../../packages/dragon/src/blocks/axis/gallery/text";
@@ -37,10 +39,14 @@ import { text as colorText } from "../../../../packages/dragon/src/blocks/color/
 import { rule as colorRule } from "../../../../packages/dragon/src/blocks/color/gallery/rule";
 import { text as commitText } from "../../../../packages/dragon/src/blocks/commit/gallery/text";
 import { rule as commitRule } from "../../../../packages/dragon/src/blocks/commit/gallery/rule";
+import { text as comparisonText } from "../../../../packages/dragon/src/blocks/comparison/gallery/text";
+import { rule as comparisonRule } from "../../../../packages/dragon/src/blocks/comparison/gallery/rule";
 import { text as copyText } from "../../../../packages/dragon/src/blocks/copy/gallery/text";
 import { rule as copyRule } from "../../../../packages/dragon/src/blocks/copy/gallery/rule";
 import { text as deleteText } from "../../../../packages/dragon/src/blocks/delete/gallery/text";
 import { rule as deleteRule } from "../../../../packages/dragon/src/blocks/delete/gallery/rule";
+import { text as densityText } from "../../../../packages/dragon/src/blocks/density/gallery/text";
+import { rule as densityRule } from "../../../../packages/dragon/src/blocks/density/gallery/rule";
 import { text as edgeText } from "../../../../packages/dragon/src/blocks/edge/gallery/text";
 import { rule as edgeRule } from "../../../../packages/dragon/src/blocks/edge/gallery/rule";
 import { text as edgeLabelText } from "../../../../packages/dragon/src/blocks/edge-label/gallery/text";
@@ -85,6 +91,8 @@ import { text as nodeText } from "../../../../packages/dragon/src/blocks/node/ga
 import { rule as nodeRule } from "../../../../packages/dragon/src/blocks/node/gallery/rule";
 import { text as noteText } from "../../../../packages/dragon/src/blocks/note/gallery/text";
 import { rule as noteRule } from "../../../../packages/dragon/src/blocks/note/gallery/rule";
+import { text as numericTileText } from "../../../../packages/dragon/src/blocks/numeric-tile/gallery/text";
+import { rule as numericTileRule } from "../../../../packages/dragon/src/blocks/numeric-tile/gallery/rule";
 import { text as opText } from "../../../../packages/dragon/src/blocks/op/gallery/text";
 import { rule as opRule } from "../../../../packages/dragon/src/blocks/op/gallery/rule";
 import { text as orderText } from "../../../../packages/dragon/src/blocks/order/gallery/text";
@@ -137,6 +145,8 @@ import { text as taskText } from "../../../../packages/dragon/src/blocks/task/ga
 import { rule as taskRule } from "../../../../packages/dragon/src/blocks/task/gallery/rule";
 import { text as valueText } from "../../../../packages/dragon/src/blocks/value/gallery/text";
 import { rule as valueRule } from "../../../../packages/dragon/src/blocks/value/gallery/rule";
+import { text as valueScaleText } from "../../../../packages/dragon/src/blocks/value-scale/gallery/text";
+import { rule as valueScaleRule } from "../../../../packages/dragon/src/blocks/value-scale/gallery/rule";
 import { text as writeText } from "../../../../packages/dragon/src/blocks/write/gallery/text";
 import { rule as writeRule } from "../../../../packages/dragon/src/blocks/write/gallery/rule";
 import { text as zoomText } from "../../../../packages/dragon/src/blocks/zoom/gallery/text";
@@ -145,6 +155,7 @@ import { rule as zoomRule } from "../../../../packages/dragon/src/blocks/zoom/ga
 /** 見本帳の一覧の名前。鍵はブロックの置き場の dir の名前 */
 export const BLOCK_TEXT = {
   "act": actText,
+  "annotation": annotationText,
   "ask": askText,
   "axis": axisText,
   "band": bandText,
@@ -163,8 +174,10 @@ export const BLOCK_TEXT = {
   "circle": circleText,
   "color": colorText,
   "commit": commitText,
+  "comparison": comparisonText,
   "copy": copyText,
   "delete": deleteText,
+  "density": densityText,
   "edge": edgeText,
   "edge-label": edgeLabelText,
   "emit": emitText,
@@ -187,6 +200,7 @@ export const BLOCK_TEXT = {
   "merge": mergeText,
   "node": nodeText,
   "note": noteText,
+  "numeric-tile": numericTileText,
   "op": opText,
   "order": orderText,
   "pick": pickText,
@@ -213,6 +227,7 @@ export const BLOCK_TEXT = {
   "table": tableText,
   "task": taskText,
   "value": valueText,
+  "value-scale": valueScaleText,
   "write": writeText,
   "zoom": zoomText,
 } as const;
@@ -220,6 +235,7 @@ export const BLOCK_TEXT = {
 /** `GRAMMAR.md` の部品と使い方の表の行。鍵はブロックの置き場の dir の名前 */
 export const BLOCK_RULE = {
   "act": actRule,
+  "annotation": annotationRule,
   "ask": askRule,
   "axis": axisRule,
   "band": bandRule,
@@ -238,8 +254,10 @@ export const BLOCK_RULE = {
   "circle": circleRule,
   "color": colorRule,
   "commit": commitRule,
+  "comparison": comparisonRule,
   "copy": copyRule,
   "delete": deleteRule,
+  "density": densityRule,
   "edge": edgeRule,
   "edge-label": edgeLabelRule,
   "emit": emitRule,
@@ -262,6 +280,7 @@ export const BLOCK_RULE = {
   "merge": mergeRule,
   "node": nodeRule,
   "note": noteRule,
+  "numeric-tile": numericTileRule,
   "op": opRule,
   "order": orderRule,
   "pick": pickRule,
@@ -288,9 +307,10 @@ export const BLOCK_RULE = {
   "table": tableRule,
   "task": taskRule,
   "value": valueRule,
+  "value-scale": valueScaleRule,
   "write": writeRule,
   "zoom": zoomRule,
 } as const;
 
 /** ブロックの名前をブロックの並び (`block.ts` の `rank`) の順に。見本帳の一覧と棚と使い方の頁は、この順にブロックの見本帳の分を並べる */
-export const BLOCK_ORDER = ["start-finish", "branch", "commit", "copy", "merge", "delete", "group", "box", "lifeline", "strip", "gauge", "side-path", "step", "source", "act", "note", "edge", "carry", "op", "edge-label", "color", "icon", "link", "scale", "row", "task", "point", "zoom", "leaf", "node", "item", "line", "seal", "pick", "stamp", "role", "order", "legend", "limit", "route", "queue", "chain", "log", "ask", "press", "side", "hold", "write", "return", "call", "value", "check", "emit", "calc", "revert", "fold", "gist", "choice", "chart-shape", "chart-item", "chart-set", "ring", "idea", "table", "circle", "band", "axis", "matrix-item", "card", "pop", "scene"] as const;
+export const BLOCK_ORDER = ["start-finish", "branch", "commit", "copy", "merge", "delete", "group", "box", "lifeline", "strip", "gauge", "side-path", "step", "source", "act", "note", "edge", "carry", "op", "edge-label", "color", "icon", "link", "scale", "row", "task", "point", "zoom", "leaf", "node", "item", "line", "seal", "pick", "stamp", "role", "order", "legend", "limit", "route", "queue", "chain", "log", "ask", "press", "side", "hold", "write", "return", "call", "value", "check", "emit", "calc", "revert", "fold", "gist", "choice", "chart-shape", "chart-item", "chart-set", "ring", "idea", "table", "circle", "comparison", "band", "axis", "numeric-tile", "matrix-item", "value-scale", "card", "density", "annotation", "pop", "scene"] as const;

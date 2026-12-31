@@ -29,6 +29,7 @@ import standaloneCode from "ajv/dist/standalone/index.js";
 import { BLOCKS } from "../src/blocks/index.ts";
 import { SHAPES } from "../src/blocks/shapes.ts";
 import { vocabularySource } from "../src/html-form/vocabulary-build.ts";
+import { vocabularySource as notationVocabularySource } from "./notation-json.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const schemas = join(here, "../src/schemas");
@@ -142,6 +143,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     [OUT, written.validator],
     [EVENT_OWNERS_FILE, eventOwners()],
     [VOCABULARY_FILE, written.vocabulary],
+    [
+      join(here, "../src/notation-json-vocabulary.ts"),
+      notationVocabularySource(JSON.parse(written.schema)),
+    ],
   ]) {
     let before = "";
     try {

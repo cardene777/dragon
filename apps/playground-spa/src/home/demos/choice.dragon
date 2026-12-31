@@ -1,0 +1,17 @@
+flow 返品を受けるか決める
+
+box ask as 返品の申し込み [icon: clipboard-list]
+choice day as 届いて14日以内？
+choice worn as 外で履いた？
+box no as 受けられない [color: rose, icon: ban]
+box back as 代金を返す [color: blue, icon: hand-coins]
+
+about day: 品物が届いた日から数える。
+about worn: 靴の底の写真で確かめる。
+
+step 確かめる
+  ask -> day
+  day -> worn: はい
+  day -> no: いいえ
+  worn -> back: いいえ
+  worn -> no: はい

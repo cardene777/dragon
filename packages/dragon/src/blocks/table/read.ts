@@ -7,17 +7,20 @@
  * 線の端は `<表>.<項目>` の項目だけを受け (`endAt`)、結んでいない項目どうしの線と線の名前は線を読んだ後 (`afterEdge`) に止める。
  * 表どうしの関係の図に書ける行は、表と項目と段の中の 3 つの行と、線と段の行だけで、ほかの行の頭の語 (`checkHead`) は止める
  */
-import { name as named } from "../../print-kit";
+import { PLACE_ATTRS, boxPlacement } from "../../layout/placement-read";
+import { moveText, sizeText } from "../../layout/placement";
+import { attrs, name as named } from "../../print-kit";
 import { type Attr, fail, isOneOf, readAttrs, readDeclared, readName, skipSpaces } from "../../read-kit";
 import type { DiagramModel } from "../../schema";
 import type { SourceLine } from "../../tokenize";
 import { type BlockReading, none, type ParseState } from "../block";
 import { type Color, COLORS, EDGE } from "../definition-values";
+import { readIcon } from "../icon/read";
 import type { ErField, ErTable } from "./block";
 import { ER_TABLES } from "./limits";
 
 /** 表どうしの関係の図の `table` の行に書ける属性の鍵 */
-const TABLE_ATTRS: readonly string[] = ["color"];
+const TABLE_ATTRS: readonly string[] = ["color", "icon"];
 /** 表どうしの関係の図に書ける行の頭の語。表と項目の行と、段の行 */
 const ER_LINES: readonly string[] = ["table", "field", "step", "say", "code", "source"];
 /** `field <名前>: <値>` の行。名前の位置を取る */
@@ -33,7 +36,7 @@ export interface TableMessages {
   /** 表どうしの関係の図に書けない行 (箱、区画、帯など) を書いた */
   erNoLine: (word: string) => string;
   /** 表の数が `least` から `most` までに収まらない */
-  erTables: (least: number, most: number) => string;
+  erTables: (least: number) => string;
   /** 最初の `table` の行より前に `field` の行を書いた */
   erFieldBeforeTable: string;
   /** `field` の行の形 */
@@ -87,13 +90,14 @@ function fieldAt(source: SourceLine, ref: string, at: number, state: ParseState)
 function readTable(source: SourceLine, state: ParseState): void {
   const { m } = state;
   state.beforeSteps(source);
-  const declared = readDeclared(source, "table", TABLE_ATTRS, m);
+  const declared = readDeclared(source, "table", [...TABLE_ATTRS, ...PLACE_ATTRS.table], m);
   if (declared.id.includes(".")) throw fail(source, declared.idAt, m.erTableId(declared.id));
   const color = declared.attrs.get("color");
   if (color && !isOneOf(COLORS, color.value)) throw fail(source, color.at, m.badColor);
+  const icon = readIcon(source, declared.attrs, m);
   state.claim(source, declared.id, declared.idAt);
   const er = erOf(state);
-  er.tables.push({ id: declared.id, name: declared.name ?? declared.id, ...(color ? { color: color.value as Color } : {}), fields: [] });
+  er.tables.push({ id: declared.id, name: declared.name ?? declared.id, ...(color ? { color: color.value as Color } : {}), ...(icon ? { icon: icon.value } : {}), fields: [], ...boxPlacement(source, declared.attrs, state) });
   er.lines.push(source);
 }
 
@@ -148,7 +152,7 @@ const fieldLine = (f: ErField): string => {
 
 /** 表の宣言の塊。名前が名札と同じ表は `as` を書かない */
 const tableChunk = (t: ErTable): string =>
-  [`table ${t.id}${t.name === t.id ? "" : ` as ${named(t.name)}`}${t.color ? ` [color: ${t.color}]` : ""}`, ...t.fields.map(fieldLine)].join("\n");
+  [`table ${t.id}${t.name === t.id ? "" : ` as ${named(t.name)}`}${attrs([["color", t.color], ["icon", t.icon], ["size", sizeText(t.size)], ["move", moveText(t.move)]])}`, ...t.fields.map(fieldLine)].join("\n");
 
 /** 原本の表 */
 const tablesOf = (diagram: DiagramModel): ErTable[] => diagram.er?.tables ?? [];
@@ -167,7 +171,7 @@ export const reading: BlockReading<TableMessages> = {
   settle: (state, head) => {
     const { m } = state;
     const er = erOf(state);
-    if (er.tables.length < ER_TABLES.least || er.tables.length > ER_TABLES.most) throw fail(head, 0, m.erTables(ER_TABLES.least, ER_TABLES.most));
+    if (er.tables.length < ER_TABLES.least) throw fail(head, 0, m.erTables(ER_TABLES.least));
     er.tables.forEach((table, i) => {
       const line = er.lines[i];
       if (line && table.fields.length === 0) throw fail(line, 0, m.erEmptyTable(table.id));
@@ -208,7 +212,7 @@ export const reading: BlockReading<TableMessages> = {
   messages: {
     ja: {
       erNoLine: (word) => `er (表どうしの関係の図) には ${word} の行を書けない。表は table の行、項目は field の行、段の中は pick と set と note と線の行で書く`,
-      erTables: (least, most) => `er (表どうしの関係の図) の表は table の行で ${least} つから ${most} つまで宣言する`,
+      erTables: (least) => `er (表どうしの関係の図) に table の行を ${least} つ以上書く`,
       erFieldBeforeTable: "field の行は table の行の下に書く。項目は直ぐ上の table の行の表に入る",
       erFieldShape: "項目は field <名前>: <値> [key, ref: <表>.<項目>] の形で書く",
       erFieldName: (name) => `${name} は項目の名前に使えない。項目は <表>.<項目> で名指すので、名前に . と空白と [ ] と : を入れない`,
@@ -225,7 +229,7 @@ export const reading: BlockReading<TableMessages> = {
     },
     en: {
       erNoLine: (word) => `A table relation diagram (er) takes no ${word} lines. Write tables with table lines, fields with field lines, and pick, set, note and edge lines inside steps`,
-      erTables: (least, most) => `A table relation diagram (er) declares ${least} to ${most} tables with table lines`,
+      erTables: (least) => `A table relation diagram (er) declares at least ${least} tables with table lines`,
       erFieldBeforeTable: "Write a field line under a table line. The field goes into the table of the nearest table line above",
       erFieldShape: "Write a field as field <name>: <value> [key, ref: <table>.<field>]",
       erFieldName: (name) => `${name} cannot be a field name. Fields are named as <table>.<field>, so a name takes no dot, space, brackets or colon`,

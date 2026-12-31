@@ -7,7 +7,11 @@
 import type { Kind } from "../kind";
 
 export const kind: Kind = {
+  detail: { headings: "records", targets: ["box", "edge"], follow: "outgoing-first" },
   name: "er",
+  notation: {
+    placement: { ownLayout: true, ports: ["left", "right"], captions: false, groups: false },
+  },
   accepts: ["place", "connect", "ride-on-line", "attach-to-figure"],
   later: true,
 };

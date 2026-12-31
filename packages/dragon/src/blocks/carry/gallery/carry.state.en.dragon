@@ -5,8 +5,8 @@ box paying as Awaiting payment
 box done as Done
 
 step Envelope
-  say With nothing written, an envelope runs along the edge.
-  ordered -> paying: check out
+  say carry: mail sends an envelope along the edge.
+  ordered -> paying: check out [carry: mail]
 
 step Tag
   say tag writes a value on a tag that runs along the edge.

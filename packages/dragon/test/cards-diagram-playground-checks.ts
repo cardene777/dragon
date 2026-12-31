@@ -19,12 +19,13 @@ const ROOT = process.cwd();
 const BLOCKS = join(ROOT, "packages/dragon/src/blocks");
 
 /** repoのfileの中身。無ければ空 */
-const repoText = (path: string): string => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "");
+const repoText = (path: string): string =>
+  existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "";
 
 /** 記法の手引きと、その中の持ち主ごとのカードの図の節の見出し */
 const GUIDES: readonly [string, string][] = [
-  ["packages/dragon/examples/quick-start.md", "持ち主ごとのカードの図"],
-  ["packages/dragon/examples/quick-start.en.md", "Owner card diagram"],
+  ["packages/dragon/examples/quick-start.md", "受け渡し図"],
+  ["packages/dragon/examples/quick-start.en.md", "Handover diagram"],
 ];
 
 /** `### <見出し>`の節の本文。次の見出しの前まで。無ければ空 */

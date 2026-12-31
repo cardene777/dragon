@@ -1,0 +1,7 @@
+stat 先月の靴の店
+
+step 見る
+  say 結果を確かめる。
+  metric sales as 売上: 728万円 [main, note: 前の月より20%増えた, past: 480 510 498 562 607 728, icon: banknote]
+  metric orders as 注文: 827件 [note: 前の月より96件増えた, past: 590 640 612 688 731 827, icon: clipboard-list]
+  source 使い方 [url: https://github.com/cardene777/dragon]

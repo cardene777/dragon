@@ -1,0 +1,4 @@
+stat March orders
+step Count
+  metric sales as Sales: 201 orders [main, note: Up ten from February]
+  metric returns as Returns: 9 orders

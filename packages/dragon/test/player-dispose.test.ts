@@ -132,7 +132,7 @@ describe("破棄した再生の部品の段操作 (#4137)", () => {
 
   it("player-steps-before-destroy", () => {
     const silent: string[] = [];
-    // `[shape: scenes]` の試す図は `next` と `goTo` が操作を持たないため、破棄前の段操作の検査から外す。
+    // `[shape: scenes]` のシミュレーション図は `next` と `goTo` が操作を持たないため、破棄前の段操作の検査から外す。
     for (const sample of SAMPLES.filter(({ steps, tryScenes }) => steps >= 2 && !tryScenes)) {
       let calls = 0;
       const player = mount(sample, () => calls++);

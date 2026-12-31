@@ -20,6 +20,8 @@ import { dirname, join } from "node:path";
 import { PNG } from "pngjs";
 import type { BrowserContext, Page } from "playwright-core";
 import { parseNotation, renderDiagram } from "../src/core";
+import { planPage } from "../src/export/page";
+import { drawExportPlayback } from "../src/render/draw";
 import { describe, expect, it } from "vitest";
 import { atLoad } from "./at-load";
 import { ACTION_LIMIT_MS, PAGE_LIMIT_MS, within } from "./page-wait";
@@ -29,7 +31,7 @@ import { fileChromium } from "./page-needs";
 import { mp4VideoFormat } from "./mp4-support";
 import "../src/kind-use/architecture";
 import "../src/kind-use/sequence";
-// 判定の表 (#3937) を描く部品を読む
+// 判定表 (#3937) を描く部品を読む
 import "../src/kind-use/judge";
 import { clusters, colorsOf, marks, type Picture, SCALE, spots, toGifBox, verdictBox, vivid } from "./judge-pixels";
 
@@ -176,7 +178,11 @@ const blobBytes = (base64: string): Buffer => Buffer.from(base64, "base64");
 const ODD_MP4 = await atLoad("奇数の幅と高さのコマをブラウザで mp4 に書き出す", () =>
   withCapturePage({ head: "", body: "" }, async (page) => {
     const base64 = await page.evaluate(async () => {
-      const capture = (window as unknown as { capture: Record<string, ((...args: unknown[]) => Promise<unknown>) | undefined> }).capture;
+      const capture = (
+        window as unknown as {
+          capture: Record<string, ((...args: unknown[]) => Promise<unknown>) | undefined>;
+        }
+      ).capture;
       const width = 321;
       const height = 199;
       const canvas = document.createElement("canvas");
@@ -210,33 +216,74 @@ describe("ブラウザで撮る mp4 (#4143)", () => {
 
 // 頁ごとの仕事は流れごとに分け、落ちた仕事はそれを読む件だけを落とす。
 // 頁が読んだ file の回数 (`served`) を件が確かめるので、頁は 1 つずつ順に開く
-const FILM = await atLoad("構成図を exportDiagram と書き出す入口の両方で GIF と mp4 に書き出す", async () => {
-  const diagram = oneStep();
-  const exportDiagram = await exporter();
-  const exported = await exportDiagram(diagram, { outDir: mkdtempSync(join(tmpdir(), "dragon-capture-")), formats: ["mp4", "gif"], ...RATES });
-  const nodeGif = readGif(readFileSync(exported.files.gif as string));
-  const svg = renderDiagram(diagram).svg;
-  const shot = await withCapturePage({ head: FONT_LINKS, body: svg, extra: { "/node.mp4": readFileSync(exported.files.mp4 as string) } }, async (page) => {
-    const film = await page.evaluate(async (rates) => {
-      const capture = (window as unknown as { capture: Record<string, (...args: unknown[]) => Promise<unknown>> }).capture;
-      const svg = document.querySelector("svg");
-      const made = (await capture.captureFilm?.(svg, { formats: ["mp4", "gif"], ...rates })) as { frames: number; width: number; height: number; mp4?: Blob; gif?: Blob } | undefined;
-      const base64 = async (blob: Blob | undefined): Promise<string> => {
-        if (!blob) return "";
-        const bytes = new Uint8Array(await blob.arrayBuffer());
-        let text = "";
-        for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-        return btoa(text);
-      };
-      if (made?.mp4) (window as unknown as { browserMp4: string }).browserMp4 = URL.createObjectURL(made.mp4);
-      return made ? { frames: made.frames, width: made.width, height: made.height, gif: await base64(made.gif), mp4Type: made.mp4?.type ?? "", gifType: made.gif?.type ?? "" } : undefined;
-    }, RATES);
-    const browserMp4 = await page.evaluate(() => (window as unknown as { browserMp4?: string }).browserMp4 ?? "");
-    const infos = await mp4Info(page, browserMp4 ? ["/node.mp4", browserMp4] : ["/node.mp4"]);
-    return { film, infos };
-  });
-  return { exported, nodeGif, shot };
-});
+const FILM = await atLoad(
+  "構成図を exportDiagram と書き出す入口の両方で GIF と mp4 に書き出す",
+  async () => {
+    const diagram = oneStep();
+    const exportDiagram = await exporter();
+    const exported = await exportDiagram(diagram, {
+      outDir: mkdtempSync(join(tmpdir(), "dragon-capture-")),
+      formats: ["mp4", "gif"],
+      ...RATES,
+    });
+    const nodeGif = readGif(readFileSync(exported.files.gif as string));
+    const plan = planPage(diagram, {}, true);
+    const replay = drawExportPlayback(diagram, { design: plan.design })?.playback ?? plan.rendered;
+    const body = `<div id="replay">${replay.svg}</div><div id="ending">${plan.overview?.svg ?? ""}</div>`;
+    const shot = await withCapturePage(
+      {
+        head: FONT_LINKS,
+        body,
+        extra: { "/node.mp4": readFileSync(exported.files.mp4 as string) },
+      },
+      async (page) => {
+        const film = await page.evaluate(async (rates) => {
+          const capture = (
+            window as unknown as {
+              capture: Record<string, (...args: unknown[]) => Promise<unknown>>;
+            }
+          ).capture;
+          const svg = document.querySelector("#replay svg");
+          const overview = document.querySelector("#ending svg") ?? undefined;
+          const made = (await capture.captureFilm?.(svg, {
+            formats: ["mp4", "gif"],
+            ...rates,
+            overview,
+          })) as
+            { frames: number; width: number; height: number; mp4?: Blob; gif?: Blob } | undefined;
+          const base64 = async (blob: Blob | undefined): Promise<string> => {
+            if (!blob) return "";
+            const bytes = new Uint8Array(await blob.arrayBuffer());
+            let text = "";
+            for (let i = 0; i < bytes.length; i += 0x8000)
+              text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+            return btoa(text);
+          };
+          if (made?.mp4)
+            (window as unknown as { browserMp4: string }).browserMp4 = URL.createObjectURL(
+              made.mp4,
+            );
+          return made
+            ? {
+                frames: made.frames,
+                width: made.width,
+                height: made.height,
+                gif: await base64(made.gif),
+                mp4Type: made.mp4?.type ?? "",
+                gifType: made.gif?.type ?? "",
+              }
+            : undefined;
+        }, RATES);
+        const browserMp4 = await page.evaluate(
+          () => (window as unknown as { browserMp4?: string }).browserMp4 ?? "",
+        );
+        const infos = await mp4Info(page, browserMp4 ? ["/node.mp4", browserMp4] : ["/node.mp4"]);
+        return { film, infos };
+      },
+    );
+    return { exported, nodeGif, shot };
+  },
+);
 
 describe("ブラウザで書き出す GIF と mp4 (#3644)", () => {
   it("capture-film-matches-export", () => {
@@ -292,9 +339,19 @@ function fontFilesBySha(pkg: string): Map<string, string> {
 /** 頁に描いた最初の SVG を書き出す入口の関数に渡し、PNG の中身と SVG の文字列と、断られた時の文を返す */
 async function still(page: Page): Promise<{ png?: string; pngType?: string; svg?: string; pngError?: string; svgError?: string }> {
   return page.evaluate(async () => {
-    const capture = (window as unknown as { capture: Record<string, ((...args: unknown[]) => Promise<unknown>) | undefined> }).capture;
+    const capture = (
+      window as unknown as {
+        capture: Record<string, ((...args: unknown[]) => Promise<unknown>) | undefined>;
+      }
+    ).capture;
     const svg = document.querySelector("svg");
-    const out: { png?: string; pngType?: string; svg?: string; pngError?: string; svgError?: string } = {};
+    const out: {
+      png?: string;
+      pngType?: string;
+      svg?: string;
+      pngError?: string;
+      svgError?: string;
+    } = {};
     try {
       const blob = (await capture.capturePng?.(svg)) as Blob | undefined;
       if (blob) {
@@ -384,7 +441,11 @@ const HTML_NOTATION = ["sequence 送る流れ", "box 利用者", "box ノード"
 /** 頁で `captureHtml` を呼ぶ。返した文字列か、断った文を返す。入口が関数を出していない時はどちらも返さない */
 async function htmlOf(page: Page, source = HTML_NOTATION): Promise<{ html?: string; error?: string }> {
   return page.evaluate(async (source) => {
-    const capture = (window as unknown as { capture: Record<string, ((...args: unknown[]) => Promise<unknown>) | undefined> }).capture;
+    const capture = (
+      window as unknown as {
+        capture: Record<string, ((...args: unknown[]) => Promise<unknown>) | undefined>;
+      }
+    ).capture;
     try {
       const html = await capture.captureHtml?.(source, { lang: "ja" });
       return typeof html === "string" ? { html } : {};
@@ -435,43 +496,51 @@ function openOffline(html: string): Promise<{ drawn: { player: boolean; texts: s
       return route.abort();
     });
     await page.setContent(html, { waitUntil: "load" });
-    await page.waitForSelector("#dragon svg", { timeout: 10_000 });
-    const drawn = await page.evaluate(() => ({
-      player: document.querySelector("#dragon .dg-player") !== null,
-      texts: [...document.querySelectorAll("#dragon svg text")].map((text) => text.textContent ?? "").join(" "),
-    }));
+    const figure = page.locator('#dragon svg[data-dragon="figure"][data-settled-overview]');
+    await figure.waitFor({ timeout: 10_000 });
+    const drawn = {
+      player: (await page.locator("#dragon .dg-player").count()) === 1,
+      texts: (await figure.locator("text").allTextContents()).join(" "),
+    };
     // 読んだ時の URL を残す。後から届く通信は元の件も数えなかった
     return { drawn, asked: [...asked] };
   });
 }
 
-const OFFLINE = await atLoad("書き出す入口で HTML に書き出し、頁の外へ読みに行かせずに開く", async () => {
-  const made = await withCapturePage({ head: FONT_LINKS, body: "" }, (page) => htmlOf(page));
-  const html = made.result?.html;
-  // 書き出せなかった時は件が先に判定で落ちるので開かない
-  const opened = await atLoad("書き出した HTML を頁の外へ読みに行かせずに開く", () => {
-    if (typeof html !== "string") throw new Error("書き出す入口が HTML を返さないので開かない");
-    return openOffline(html);
-  });
-  return { made, opened };
-});
+const OFFLINE = await atLoad(
+  "書き出す入口で HTML に書き出し、頁の外へ読みに行かせずに開く",
+  async () => {
+    const made = await withCapturePage({ head: FONT_LINKS, body: "" }, (page) => htmlOf(page));
+    const html = made.result?.html;
+    // 書き出せなかった時は件が先に判定で落ちるので開かない
+    const opened = await atLoad("書き出した HTML を頁の外へ読みに行かせずに開く", () => {
+      if (typeof html !== "string") throw new Error("書き出す入口が HTML を返さないので開かない");
+      return openOffline(html);
+    });
+    return { made, opened };
+  },
+);
 
 // 図の仮名と漢字の範囲の字の file が在らない。断る文は字の名前と描く字の範囲を名指す
 const HTML_GONE = await atLoad("読めない字の file を名指す頁で HTML に書き出す", () => {
-  const head = '<style>@font-face{font-family:"Noto Sans JP Variable";src:url(/missing/jp.woff2) format("woff2");unicode-range:U+3000-30FF,U+4E00-9FFF}</style>';
+  const head =
+    '<style>@font-face{font-family:"Noto Sans JP Variable";src:url(/missing/jp.woff2) format("woff2");unicode-range:U+3000-30FF,U+4E00-9FFF}</style>';
   return withCapturePage({ head, body: "" }, (page) => htmlOf(page));
 });
 
-const PLAYER_READS = await atLoad("書き出す入口で HTML に 2 度書き出し、再生の部品を読んだ回数を数える", () => {
-  served.clear();
-  return withCapturePage({ head: FONT_LINKS, body: "" }, async (page) => {
-    const before = served.get("/player.global.js") ?? 0;
-    await htmlOf(page);
-    const once = served.get("/player.global.js") ?? 0;
-    await htmlOf(page);
-    return { before, once, twice: served.get("/player.global.js") ?? 0 };
-  });
-});
+const PLAYER_READS = await atLoad(
+  "書き出す入口で HTML に 2 度書き出し、再生の部品を読んだ回数を数える",
+  () => {
+    served.clear();
+    return withCapturePage({ head: FONT_LINKS, body: "" }, async (page) => {
+      const before = served.get("/player.global.js") ?? 0;
+      await htmlOf(page);
+      const once = served.get("/player.global.js") ?? 0;
+      await htmlOf(page);
+      return { before, once, twice: served.get("/player.global.js") ?? 0 };
+    });
+  },
+);
 
 describe("ブラウザで書き出す HTML (#3667)", () => {
   it("capture-html-matches-export", () => {
@@ -481,8 +550,13 @@ describe("ブラウザで書き出す HTML (#3667)", () => {
     const node = pair.node ?? "";
     const made = captured(pair.made);
     expect(made.error, "captureHtml が断った").toBeUndefined();
-    expect(typeof made.html, "書き出す入口が captureHtml を出していないか、文字列を返さない").toBe("string");
-    expect(firstDiff(withoutFaces(made.html ?? ""), withoutFaces(node)), "dragon export の HTML と字の @font-face のほかが食い違う").toBeUndefined();
+    expect(typeof made.html, "書き出す入口が captureHtml を出していないか、文字列を返さない").toBe(
+      "string",
+    );
+    expect(
+      firstDiff(withoutFaces(made.html ?? ""), withoutFaces(node)),
+      "dragon export の HTML と字の @font-face のほかが食い違う",
+    ).toBeUndefined();
     expect(
       embeddedFaces(made.html ?? "").map((face) => face.family),
       "HTML に埋めた字に、図の日本語の字と再生の帯の等幅の字が在る",
@@ -492,7 +566,9 @@ describe("ブラウザで書き出す HTML (#3667)", () => {
   it("capture-html-opens-offline", () => {
     const { made: shot, opened } = OFFLINE.get();
     const made = captured(shot);
-    expect(typeof made.html, "書き出す入口が captureHtml を出していないか、文字列を返さない").toBe("string");
+    expect(typeof made.html, "書き出す入口が captureHtml を出していないか、文字列を返さない").toBe(
+      "string",
+    );
     const { drawn, asked } = opened.get();
     expect(drawn.player, "開いた HTML に再生の帯が無い").toBe(true);
     expect(drawn.texts, "開いた HTML の図に箱の名前が無い").toContain("利用者");
@@ -509,7 +585,11 @@ describe("ブラウザで書き出す HTML (#3667)", () => {
 
   it("capture-html-loads-player-on-call", () => {
     const reads = captured(PLAYER_READS.get());
-    expect(reads, "再生の部品を読んだ回数 (入口を読んだ時、1 度呼んだ後、2 度呼んだ後)").toEqual({ before: 0, once: 1, twice: 1 });
+    expect(reads, "再生の部品を読んだ回数 (入口を読んだ時、1 度呼んだ後、2 度呼んだ後)").toEqual({
+      before: 0,
+      once: 1,
+      twice: 1,
+    });
   });
 });
 
@@ -529,84 +609,131 @@ interface JudgeShot {
   live: boolean;
 }
 
-const JUDGE = await atLoad("判定の表を書き出す入口で PNG と SVG と GIF と mp4 に書き出す", async () => {
-  const parsed = parseNotation(readFileSync(join(ROOT, "examples", JUDGE_FILE), "utf8"));
-  if (!parsed.ok) throw new Error(`${JUDGE_FILE} を読めない`);
-  const rendered = renderDiagram(parsed.diagram);
-  const spec = (parsed.diagram as { judge: { rules: unknown[]; cases: { fails?: unknown[] }[] } }).judge;
-  const facts = {
-    rules: spec.rules.length,
-    verdicts: spec.cases.map((one) => ((one.fails?.length ?? 0) > 0 ? "block" : "pass")),
-    colors: colorsOf(rendered.svg),
-  };
-  const { total, stills, steps } = rendered.timeline;
-  const timeline = { total, stills, steps: steps.map((step) => ({ start: step.start, end: step.end })) };
-  // GIF の k 番目のコマは k / gifFps 秒の絵。最後の段 (判定の列) の止め絵の時刻に最も近いコマを読む
-  const lastIndex = Math.round((stills.at(-1) ?? 0) * RATES.gifFps);
-  const shot = await withCapturePage({ head: FONT_LINKS, body: rendered.svg }, (page) =>
-    page.evaluate(
-      async ({ timeline, rates, lastIndex }): Promise<JudgeShot> => {
-        const capture = (window as unknown as { capture: Record<string, ((...args: unknown[]) => Promise<unknown>) | undefined> }).capture;
-        const figure = document.querySelector<HTMLElement>('[data-dragon="judge"]') as HTMLElement;
-        // 再生の部品が 2 番目の段を見せている形にする。印は再生の部品が段を送る時に書く物と同じ (`render/judge.ts` の `showJudge`)
-        figure.dataset.play = "";
-        for (const cell of figure.querySelectorAll<HTMLElement>("[data-col]")) {
-          const col = Number(cell.dataset.col);
-          cell.toggleAttribute("data-on", col <= 1);
-          cell.toggleAttribute("data-now", col === 1);
-        }
-        const base64 = async (blob: unknown): Promise<string> => {
-          if (!(blob instanceof Blob)) return "";
-          const bytes = new Uint8Array(await blob.arrayBuffer());
-          let text = "";
-          for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-          return btoa(text);
-        };
-        const tried = async <T>(run: () => Promise<T>): Promise<Tried<T>> => {
-          try {
-            return { value: await run() };
-          } catch (error) {
-            return { error: error instanceof Error ? error.message : String(error) };
+function lastJudgeFrame(total: number, lastStill: number, lastStart: number): number {
+  const { gifFps } = RATES;
+  const lastFrame = Math.round(total * gifFps) - 1;
+  const index = Math.min(lastFrame, Math.round(lastStill * gifFps));
+  if (index / gifFps < lastStart) throw new Error("最後の段を描くコマがない");
+  return index;
+}
+
+const JUDGE = await atLoad(
+  "判定の表を書き出す入口で PNG と SVG と GIF と mp4 に書き出す",
+  async () => {
+    const parsed = parseNotation(readFileSync(join(ROOT, "examples", JUDGE_FILE), "utf8"));
+    if (!parsed.ok) throw new Error(`${JUDGE_FILE} を読めない`);
+    const rendered = renderDiagram(parsed.diagram, { design: "classic" });
+    const spec = (parsed.diagram as { judge: { rules: unknown[]; cases: { fails?: unknown[] }[] } })
+      .judge;
+    const facts = {
+      rules: spec.rules.length,
+      verdicts: spec.cases.map((one) => ((one.fails?.length ?? 0) > 0 ? "block" : "pass")),
+      colors: colorsOf(rendered.svg),
+    };
+    const { total, stills, steps } = rendered.timeline;
+    const timeline = {
+      total,
+      stills,
+      steps: steps.map((step) => ({ start: step.start, end: step.end })),
+    };
+    // GIF の k 番目のコマは k / gifFps 秒の絵。最後の段 (判定の列) の止め絵の時刻に最も近いコマを読む
+    const lastIndex = lastJudgeFrame(total, stills.at(-1)!, steps.at(-1)!.start);
+    const body = `<div style="width:max-content">${rendered.svg}</div>`;
+    const shot = await withCapturePage({ head: FONT_LINKS, body }, (page) =>
+      page.evaluate(
+        async ({ timeline, rates, lastIndex }): Promise<JudgeShot> => {
+          const capture = (
+            window as unknown as {
+              capture: Record<string, ((...args: unknown[]) => Promise<unknown>) | undefined>;
+            }
+          ).capture;
+          const figure = document.querySelector<HTMLElement>(
+            '[data-dragon="judge"]',
+          ) as HTMLElement;
+          // 再生の部品が 2 番目の段を見せている形にする。印は再生の部品が段を送る時に書く物と同じ (`render/judge.ts` の `showJudge`)
+          figure.dataset.play = "";
+          for (const cell of figure.querySelectorAll<HTMLElement>("[data-col]")) {
+            const col = Number(cell.dataset.col);
+            cell.toggleAttribute("data-on", col <= 1);
+            cell.toggleAttribute("data-now", col === 1);
           }
-        };
-        const png = await tried(async () => base64(await capture.capturePng?.(figure)));
-        const svg = await tried(async () => String(await capture.captureSvg?.(figure)));
-        let gifBlob: Blob | undefined;
-        const film = await tried(async () => {
-          const made = (await capture.captureFilm?.(figure, { formats: ["mp4", "gif"], ...rates, timeline })) as { gif?: Blob; mp4?: Blob } | undefined;
-          gifBlob = made?.gif;
-          return { gif: await base64(made?.gif), mp4Type: made?.mp4?.type ?? "" };
-        });
-        let frames: { width: number; height: number; rgba: string }[] | undefined;
-        if (gifBlob) {
-          const decoder = new ImageDecoder({ data: await gifBlob.arrayBuffer(), type: "image/gif" });
-          await decoder.tracks.ready;
-          frames = [];
-          for (const frameIndex of [0, lastIndex]) {
-            const { image } = await decoder.decode({ frameIndex });
-            const canvas = new OffscreenCanvas(image.displayWidth, image.displayHeight);
-            const context = canvas.getContext("2d") as OffscreenCanvasRenderingContext2D;
-            context.drawImage(image, 0, 0);
-            image.close();
-            const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+          const base64 = async (blob: unknown): Promise<string> => {
+            if (!(blob instanceof Blob)) return "";
+            const bytes = new Uint8Array(await blob.arrayBuffer());
             let text = "";
-            for (let i = 0; i < pixels.length; i += 0x8000) text += String.fromCharCode(...pixels.subarray(i, i + 0x8000));
-            frames.push({ width: canvas.width, height: canvas.height, rgba: btoa(text) });
+            for (let i = 0; i < bytes.length; i += 0x8000)
+              text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+            return btoa(text);
+          };
+          const tried = async <T>(run: () => Promise<T>): Promise<Tried<T>> => {
+            try {
+              return { value: await run() };
+            } catch (error) {
+              return { error: error instanceof Error ? error.message : String(error) };
+            }
+          };
+          const png = await tried(async () => base64(await capture.capturePng?.(figure)));
+          const svg = await tried(async () => String(await capture.captureSvg?.(figure)));
+          let gifBlob: Blob | undefined;
+          const film = await tried(async () => {
+            const made = (await capture.captureFilm?.(figure, {
+              formats: ["mp4", "gif"],
+              ...rates,
+              timeline,
+            })) as { gif?: Blob; mp4?: Blob } | undefined;
+            gifBlob = made?.gif;
+            return { gif: await base64(made?.gif), mp4Type: made?.mp4?.type ?? "" };
+          });
+          let frames: { width: number; height: number; rgba: string }[] | undefined;
+          if (gifBlob) {
+            const decoder = new ImageDecoder({
+              data: await gifBlob.arrayBuffer(),
+              type: "image/gif",
+            });
+            await decoder.tracks.ready;
+            frames = [];
+            for (const frameIndex of [0, lastIndex]) {
+              const { image } = await decoder.decode({ frameIndex });
+              const canvas = new OffscreenCanvas(image.displayWidth, image.displayHeight);
+              const context = canvas.getContext("2d") as OffscreenCanvasRenderingContext2D;
+              context.drawImage(image, 0, 0);
+              image.close();
+              const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+              let text = "";
+              for (let i = 0; i < pixels.length; i += 0x8000)
+                text += String.fromCharCode(...pixels.subarray(i, i + 0x8000));
+              frames.push({ width: canvas.width, height: canvas.height, rgba: btoa(text) });
+            }
           }
-        }
-        return { png, svg, film, ...(frames ? { frames } : {}), live: figure.hasAttribute("data-play") };
-      },
-      { timeline, rates: RATES, lastIndex },
-    ),
-  );
-  return { facts, shot, lastIndex };
-});
+          return {
+            png,
+            svg,
+            film,
+            ...(frames ? { frames } : {}),
+            live: figure.hasAttribute("data-play"),
+          };
+        },
+        { timeline, rates: RATES, lastIndex },
+      ),
+    );
+    return { facts, shot, lastIndex };
+  },
+);
 
 /** 書き出す入口が返した PNG の絵。断った時は理由を挙げて落とす */
 function judgePng(shot: JudgeShot): Picture {
   expect(shot.png.error, "判定の表の PNG を断った").toBeUndefined();
   const png = PNG.sync.read(blobBytes(shot.png.value ?? ""));
   return { width: png.width, height: png.height, data: png.data };
+}
+
+function wrappedJudgeSize(svg: string): number[] {
+  const start = /^<svg\b([^>]*)>/u.exec(svg)?.[1] ?? "";
+  return ["width", "height"].map((name) => {
+    const value = new RegExp(`\\b${name}="([\\d.]+)"`, "u").exec(start)?.[1];
+    if (!value) throw new Error(`判定の表のSVGに${name}が無い`);
+    return Number(value);
+  });
 }
 
 describe("ブラウザで書き出す判定の表 (#3937)", () => {
@@ -638,8 +765,11 @@ describe("ブラウザで書き出す判定の表 (#3937)", () => {
     expect(embeddedFaces(svg).map((face) => face.family), "書き出した SVG に埋めた字").toContain("Noto Sans JP Variable");
     expect(svg.match(/\sdata-(?:play|on|now)(?:=|\s|>)/g) ?? [], "書き出した SVG に残る段の印").toEqual([]);
     const picture = judgePng(shot);
-    const size = /^<svg\b[^>]*?\swidth="(\d+)"[^>]*?\sheight="(\d+)"/.exec(svg);
-    expect([Number(size?.[1]) * SCALE, Number(size?.[2]) * SCALE], "SVG の縦横の 2 倍").toEqual([picture.width, picture.height]);
+    const size = wrappedJudgeSize(svg);
+    expect(
+      size.map((value) => Math.round(value * SCALE)),
+      "SVG の縦横の 2 倍",
+    ).toEqual([picture.width, picture.height]);
   });
 
   it("capture-judge-film-lights-columns-by-step", () => {
@@ -650,8 +780,10 @@ describe("ブラウザで書き出す判定の表 (#3937)", () => {
     expect(shot.frames, "GIF のコマを読み戻せない").toBeDefined();
     const [first, last] = (shot.frames ?? []).map((frame) => ({ width: frame.width, height: frame.height, data: blobBytes(frame.rgba) }));
     const picture = judgePng(shot);
-    // GIF は CSS の 1px を 1 画素で撮り、PNG は 2 画素で撮る
-    expect([(first?.width ?? 0) * SCALE, (first?.height ?? 0) * SCALE], "GIF のコマの大きさの 2 倍").toEqual([picture.width, picture.height]);
+    // GIF は表の縦横を CSS ピクセルの整数に切り上げる。PNG は表示寸法に倍率を掛けてから丸める。
+    expect([first?.width, first?.height], "GIF のコマに表の幅と高さが入る").toEqual(
+      wrappedJudgeSize(shot.svg.value ?? "").map(Math.ceil),
+    );
     // 判定の札の囲みは、照らさない PNG の札の画素で決める。GIF は色を減らすので、コマでは色の濃い画素 (判定の語の色) を数える
     const box = toGifBox(verdictBox(picture, facts));
     expect(vivid(first as Picture, box), "最初のコマの判定の札の所の色の濃い画素").toBe(0);
@@ -668,91 +800,163 @@ interface BandShot {
   frames?: { width: number; height: number; rgba: string }[];
 }
 
-const BAND = await atLoad("帯の形の判定の表を書き出す入口で PNG と SVG と GIF と mp4 に書き出す", async () => {
-  const parsed = parseNotation(readFileSync(join(ROOT, "examples", JUDGE_FILE), "utf8"));
-  if (!parsed.ok) throw new Error(`${JUDGE_FILE} を読めない`);
-  // 書き出す窓は、頁の表でなく、書き出す絵の形 (例を帯に置いた SVG) を書き出す入口に渡す
-  const picture = renderDiagram(parsed.diagram, { picture: true });
-  const rendered = renderDiagram(parsed.diagram);
-  const spec = (parsed.diagram as { judge: { rules: unknown[]; cases: { fails?: unknown[] }[] } }).judge;
-  const facts = {
-    rules: spec.rules.length,
-    verdicts: spec.cases.map((one) => ((one.fails?.length ?? 0) > 0 ? "block" : "pass")),
-    colors: colorsOf(rendered.svg),
-  };
-  const { total, stills, steps } = picture.timeline;
-  const timeline = { total, stills, steps: steps.map((step) => ({ start: step.start, end: step.end })) };
-  const lastIndex = Math.round((stills.at(-1) ?? 0) * RATES.gifFps);
-  const shot = await withCapturePage({ head: FONT_LINKS, body: picture.svg }, (page) =>
-    page.evaluate(
-      async ({ timeline, rates, lastIndex }): Promise<BandShot> => {
-        const capture = (window as unknown as { capture: Record<string, ((...args: unknown[]) => Promise<unknown>) | undefined> }).capture;
-        const figure = document.querySelector<SVGSVGElement>('svg[data-dragon="judge"]');
-        const none = { error: "帯の形の SVG が無い" };
-        if (!figure) return { missing: true, png: none, svg: none, film: none };
-        // 再生の部品が 2 番目の段を見せている形にする。書き出す入口は印を外して撮る
-        figure.setAttribute("data-play", "");
-        for (const cell of figure.querySelectorAll("[data-col]")) {
-          const col = Number(cell.getAttribute("data-col"));
-          cell.toggleAttribute("data-on", col <= 1);
-          cell.toggleAttribute("data-now", col === 1);
-        }
-        const base64 = async (blob: unknown): Promise<string> => {
-          if (!(blob instanceof Blob)) return "";
-          const bytes = new Uint8Array(await blob.arrayBuffer());
-          let text = "";
-          for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-          return btoa(text);
-        };
-        const tried = async <T>(run: () => Promise<T>): Promise<Tried<T>> => {
-          try {
-            return { value: await run() };
-          } catch (error) {
-            return { error: error instanceof Error ? error.message : String(error) };
+const BAND = await atLoad(
+  "帯の形の判定の表を書き出す入口で PNG と SVG と GIF と mp4 に書き出す",
+  async () => {
+    const parsed = parseNotation(readFileSync(join(ROOT, "examples", JUDGE_FILE), "utf8"));
+    if (!parsed.ok) throw new Error(`${JUDGE_FILE} を読めない`);
+    // 書き出す窓は、頁の表でなく、書き出す絵の形 (例を帯に置いた SVG) を書き出す入口に渡す
+    const picture = renderDiagram(parsed.diagram, { design: "classic", picture: true });
+    const rendered = renderDiagram(parsed.diagram, { design: "classic" });
+    const spec = (parsed.diagram as { judge: { rules: unknown[]; cases: { fails?: unknown[] }[] } })
+      .judge;
+    const facts = {
+      rules: spec.rules.length,
+      verdicts: spec.cases.map((one) => ((one.fails?.length ?? 0) > 0 ? "block" : "pass")),
+      colors: colorsOf(rendered.svg),
+    };
+    const { total, stills, steps } = picture.timeline;
+    const timeline = {
+      total,
+      stills,
+      steps: steps.map((step) => ({ start: step.start, end: step.end })),
+    };
+    const lastIndex = lastJudgeFrame(total, stills.at(-1)!, steps.at(-1)!.start);
+    const shot = await withCapturePage({ head: FONT_LINKS, body: picture.svg }, (page) =>
+      page.evaluate(
+        async ({ timeline, rates, lastIndex }): Promise<BandShot> => {
+          const capture = (
+            window as unknown as {
+              capture: Record<string, ((...args: unknown[]) => Promise<unknown>) | undefined>;
+            }
+          ).capture;
+          const figure = document.querySelector<SVGSVGElement>('svg[data-dragon="judge"]');
+          const none = { error: "帯の形の SVG が無い" };
+          if (!figure) return { missing: true, png: none, svg: none, film: none };
+          // 再生の部品が 2 番目の段を見せている形にする。書き出す入口は印を外して撮る
+          figure.setAttribute("data-play", "");
+          for (const cell of figure.querySelectorAll("[data-col]")) {
+            const col = Number(cell.getAttribute("data-col"));
+            cell.toggleAttribute("data-on", col <= 1);
+            cell.toggleAttribute("data-now", col === 1);
           }
-        };
-        const png = await tried(async () => base64(await capture.capturePng?.(figure)));
-        const svg = await tried(async () => String(await capture.captureSvg?.(figure)));
-        let gifBlob: Blob | undefined;
-        const film = await tried(async () => {
-          const made = (await capture.captureFilm?.(figure, { formats: ["mp4", "gif"], ...rates, timeline })) as { gif?: Blob; mp4?: Blob } | undefined;
-          gifBlob = made?.gif;
-          return { gif: await base64(made?.gif), mp4Type: made?.mp4?.type ?? "" };
-        });
-        let frames: { width: number; height: number; rgba: string }[] | undefined;
-        if (gifBlob) {
-          const decoder = new ImageDecoder({ data: await gifBlob.arrayBuffer(), type: "image/gif" });
-          await decoder.tracks.ready;
-          frames = [];
-          for (const frameIndex of [0, lastIndex]) {
-            const { image } = await decoder.decode({ frameIndex });
-            const canvas = new OffscreenCanvas(image.displayWidth, image.displayHeight);
-            const context = canvas.getContext("2d") as OffscreenCanvasRenderingContext2D;
-            context.drawImage(image, 0, 0);
-            image.close();
-            const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+          const base64 = async (blob: unknown): Promise<string> => {
+            if (!(blob instanceof Blob)) return "";
+            const bytes = new Uint8Array(await blob.arrayBuffer());
             let text = "";
-            for (let i = 0; i < pixels.length; i += 0x8000) text += String.fromCharCode(...pixels.subarray(i, i + 0x8000));
-            frames.push({ width: canvas.width, height: canvas.height, rgba: btoa(text) });
+            for (let i = 0; i < bytes.length; i += 0x8000)
+              text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+            return btoa(text);
+          };
+          const tried = async <T>(run: () => Promise<T>): Promise<Tried<T>> => {
+            try {
+              return { value: await run() };
+            } catch (error) {
+              return { error: error instanceof Error ? error.message : String(error) };
+            }
+          };
+          const png = await tried(async () => base64(await capture.capturePng?.(figure)));
+          const svg = await tried(async () => String(await capture.captureSvg?.(figure)));
+          let gifBlob: Blob | undefined;
+          const film = await tried(async () => {
+            const made = (await capture.captureFilm?.(figure, {
+              formats: ["mp4", "gif"],
+              ...rates,
+              timeline,
+            })) as { gif?: Blob; mp4?: Blob } | undefined;
+            gifBlob = made?.gif;
+            return { gif: await base64(made?.gif), mp4Type: made?.mp4?.type ?? "" };
+          });
+          let frames: { width: number; height: number; rgba: string }[] | undefined;
+          if (gifBlob) {
+            const decoder = new ImageDecoder({
+              data: await gifBlob.arrayBuffer(),
+              type: "image/gif",
+            });
+            await decoder.tracks.ready;
+            frames = [];
+            for (const frameIndex of [0, lastIndex]) {
+              const { image } = await decoder.decode({ frameIndex });
+              const canvas = new OffscreenCanvas(image.displayWidth, image.displayHeight);
+              const context = canvas.getContext("2d") as OffscreenCanvasRenderingContext2D;
+              context.drawImage(image, 0, 0);
+              image.close();
+              const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+              let text = "";
+              for (let i = 0; i < pixels.length; i += 0x8000)
+                text += String.fromCharCode(...pixels.subarray(i, i + 0x8000));
+              frames.push({ width: canvas.width, height: canvas.height, rgba: btoa(text) });
+            }
           }
-        }
-        return { png, svg, film, ...(frames ? { frames } : {}) };
-      },
-      { timeline, rates: RATES, lastIndex },
-    ),
-  );
-  return { facts, shot, lastIndex };
-});
+          return { png, svg, film, ...(frames ? { frames } : {}) };
+        },
+        { timeline, rates: RATES, lastIndex },
+      ),
+    );
+    return { facts, shot, lastIndex };
+  },
+);
 
 /** 帯の形の判定の表の書き出しの結果。頁に帯の形の SVG が無い時は落とす */
-function band(): { facts: ReturnType<typeof BAND.get>["facts"]; shot: BandShot; lastIndex: number } {
+function band(): {
+  facts: ReturnType<typeof BAND.get>["facts"];
+  shot: BandShot;
+  lastIndex: number;
+} {
   const { facts, shot: opened, lastIndex } = BAND.get();
   const shot = captured(opened);
   expect(shot.missing ?? false, "書き出す絵の形 (renderDiagram の picture) が帯の形の判定の表の SVG を描かない").toBe(false);
   return { facts, shot, lastIndex };
 }
 
+const DEFAULT_JUDGE = await atLoad("既定の見た目の判定表をブラウザでSVGとPNGに書き出す", () => {
+  const parsed = parseNotation(readFileSync(join(ROOT, "examples", JUDGE_FILE), "utf8"));
+  if (!parsed.ok) throw new Error(`${JUDGE_FILE} を読めない`);
+  const spec = (parsed.diagram as { judge: { rules: unknown[]; cases: unknown[] } }).judge;
+  const rendered = renderDiagram(parsed.diagram, { picture: true });
+  return withCapturePage({ head: FONT_LINKS, body: rendered.svg }, (page) =>
+    page.evaluate(
+      async ({ rules, cases }) => {
+        const { capture } = window as unknown as {
+          capture: {
+            captureSvg(figure: SVGSVGElement): Promise<string>;
+            capturePng(figure: SVGSVGElement): Promise<Blob>;
+          };
+        };
+        const figure = document.querySelector<SVGSVGElement>('svg[data-dragon="judge"]');
+        if (!figure) throw new Error("判定の表が無い");
+        const svg = new DOMParser().parseFromString(
+          await capture.captureSvg(figure),
+          "image/svg+xml",
+        );
+        const png = await createImageBitmap(await capture.capturePng(figure));
+        const size = [png.width, png.height];
+        png.close();
+        const image = svg.documentElement;
+        return {
+          rules,
+          cases,
+          marks: image.querySelectorAll('[data-dragon="judge-head"][data-rule]').length,
+          bands: image.querySelectorAll('[data-dragon="judge-band"][data-case]').length,
+          size,
+          svgSize: [Number(image.getAttribute("width")), Number(image.getAttribute("height"))],
+          playback: image.querySelector("[data-play], [data-on], [data-now]") !== null,
+        };
+      },
+      { rules: spec.rules.length, cases: spec.cases.length },
+    ),
+  );
+});
+
 describe("ブラウザで書き出す帯の形の判定の表 (#3891)", () => {
+  it("capture-default-judge-keeps-every-rule-and-case", () => {
+    const result = captured(DEFAULT_JUDGE.get());
+    expect(result.marks).toBe(result.rules);
+    expect(result.bands).toBe(result.cases);
+    expect(result.size).toEqual(result.svgSize.map((size) => Math.round(size * SCALE)));
+    expect(result.playback).toBe(false);
+  });
+
   it("capture-judge-svg-draws-band-table", () => {
     const { shot } = band();
     expect(shot.svg.error, "帯の形の判定の表の SVG を断った").toBeUndefined();

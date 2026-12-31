@@ -1,0 +1,15 @@
+chart 旅行の費用の内訳 [shape: donut]
+
+item move as 交通費 [color: blue]
+item stay as 宿泊費 [color: violet]
+item food as 食費 [color: amber]
+item play as 観光 [color: green]
+item other as その他 [color: slate]
+
+step 費用の内訳
+  say 合計10万円のうち、交通費と宿泊費で6割以上を占めます。
+  set move: 32000
+  set stay: 30000
+  set food: 20000
+  set play: 12000
+  set other: 6000

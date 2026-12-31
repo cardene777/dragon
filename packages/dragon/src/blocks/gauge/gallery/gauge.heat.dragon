@@ -1,0 +1,12 @@
+heat 注文が多い曜日と時間
+column mon as 月
+column tue as 火
+row morning as 朝
+row noon as 昼
+box orders as 注文
+box stock as 在庫
+gauge amount as 量の目盛り [limit: 10, unit: 足, over: 上限]
+
+step 見る
+  say 結果を確かめる。
+  set amount: 4

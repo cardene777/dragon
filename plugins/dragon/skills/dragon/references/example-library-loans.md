@@ -102,7 +102,7 @@ box ask as Ask for a book
 choice card as Card valid?
 choice count as Under 5 books?
 choice late as Nothing overdue?
-box lend as Lend the book [color: green]
+box lend as Lend the book [color: blue]
 box refuse as Refuse [color: rose]
 
 card -> refuse: No

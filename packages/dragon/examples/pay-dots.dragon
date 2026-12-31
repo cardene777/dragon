@@ -1,0 +1,16 @@
+// 100人が何で払ったかを、人の形を並べて見せる。
+chart 100人が何で払ったか [shape: dots, unit-label: 人, mark: person]
+item card as カード [color: blue]
+item phone as スマホの支払い
+item store as コンビニ
+item bank as 銀行の振り込み
+about card: 100人のうち58人。分けて払う人もここに入る。
+about phone: 20代と30代に多い。
+about store: 夜に頼んで、次の日に払う人が使う。
+about bank: 会社で買う人が使う。
+step 数える
+  say カードで払う人が半分より多い。
+  set card: 58
+  set phone: 24
+  set store: 13
+  set bank: 5

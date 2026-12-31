@@ -1,0 +1,8 @@
+compare 注文の画面を直す前と後
+column before as 直す前
+column after as 直した後 [color: blue]
+
+step 見る
+  say 結果を確かめる。
+  row 書く欄の数: 12個, 4個
+  source 使い方 [url: https://github.com/cardene777/dragon]

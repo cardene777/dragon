@@ -1,3 +1,21 @@
+import { captionObstructions } from "../../layout/caption-room";
+import { paintBoxColor } from "../../look/color-role";
+import { boxLook, currentDesign, withReaderParts } from "../../look/design";
+import { GRID_PLACEMENT } from "../../look/grid-placement";
+import { withoutPlacementSides } from "../../layout/placement-options";
+import {
+  architectureGrid,
+  captionColumns,
+  fitArchitectureReceipts,
+  openHeadingRoom,
+  openCrowdedRowRails,
+  openImageRails,
+  unnumberedLayout,
+} from "../../layout/architecture/grid";
+import type { NotationLang } from "../../words";
+import { placeRegionHeadings, roomForRegionCaptions } from "../../layout/architecture/headings";
+import { alignArchitecture } from "../../layout/architecture/align";
+import { placeEdgeNumbers } from "../../blocks/step/image-number";
 /**
  * 構成図の置き場所。
  *
@@ -26,6 +44,8 @@ import {
   edgesOf,
   frameLines,
   labelWidth,
+  labelStyle,
+  labelText,
   type Layout,
   lineBadges,
   lineKey,
@@ -80,7 +100,136 @@ type Lanes = Map<string, number>;
 /** 区画の名前と一番左の列の間に、左の外側を回る道を並べる間の鍵 (#3607) */
 const OUTER_LEFT = "outer:left";
 
-export function layoutArchitecture(diagram: DiagramModel): Layout {
+export function layoutArchitecture(
+  diagram: DiagramModel,
+  lang?: NotationLang,
+  image = false,
+  detailOverview = false,
+  compactPaper?: number,
+): Layout {
+  const placement = diagram.placement;
+  const numberedExport = image && !detailOverview;
+  const rows = placement?.rows;
+  if (placement && rows?.length) {
+    const base = { ...diagram, placement: placement.gap ? { gap: placement.gap } : undefined };
+    const automatic = autoLayoutArchitecture(base, lang, image, detailOverview, compactPaper);
+    if (sameGrid(automatic.boxes, rows))
+      return { ...finishRegionCaptions(automatic, base, numberedExport), placedRows: true };
+    return autoLayoutArchitecture(
+      withoutPlacementSides(diagram),
+      lang,
+      image,
+      detailOverview,
+      compactPaper,
+    );
+  }
+  const layout = autoLayoutArchitecture(diagram, lang, image, detailOverview, compactPaper);
+  return finishRegionCaptions(
+    currentDesign().composition ? openCrowdedRowRails(layout) : layout,
+    diagram,
+    numberedExport,
+  );
+}
+
+function finishRegionCaptions(layout: Layout, diagram: DiagramModel, numberedExport: boolean) {
+  const roomy = roomForRegionCaptions(layout, diagram);
+  if (!numberedExport || roomy === layout || !layout.imageNumbers?.length) return roomy;
+
+  // Try the other side of a wire before widening a panel just for an export caption.
+  const preserve = new Set(
+    layout.regions.filter((region, i) => region !== roomy.regions[i]).map(({ id }) => id),
+  );
+  const captions = placeEdgeNumbers(diagram, layout, true, true, false, preserve);
+  if (!captions) return roomy;
+  const fitted = { ...layout, ...captions };
+  return roomForRegionCaptions(fitted, diagram) === fitted ? fitted : roomy;
+}
+
+function sameGrid(
+  boxes: readonly SceneBox[],
+  rows: NonNullable<DiagramModel["placement"]>["rows"],
+): boolean {
+  if (rows?.flatMap(({ cells }) => cells.filter((id) => id !== "-")).length !== boxes.length)
+    return false;
+  const tracks = (values: number[]) =>
+    values
+      .sort((a, b) => a - b)
+      .filter((value, i) => i === 0 || Math.abs(value - values[i - 1]!) > 0.01);
+  const xs = tracks(boxes.map(({ cx }) => cx));
+  const ys = tracks(boxes.map(({ cy }) => cy));
+  return boxes.every(({ id, cx, cy }) => {
+    const col = xs.findIndex((x) => Math.abs(x - cx) <= 0.01);
+    const row = ys.findIndex((y) => Math.abs(y - cy) <= 0.01);
+    return rows?.[row]?.cells[col] === id;
+  });
+}
+
+function autoLayoutArchitecture(
+  diagram: DiagramModel,
+  _lang?: NotationLang,
+  image = false,
+  detailOverview = false,
+  compactPaper?: number,
+): Layout {
+  if (detailOverview) {
+    const shelf = GRID_PLACEMENT.stage;
+    const seenTagFields = new Set<string>();
+    diagram = {
+      ...diagram,
+      steps: diagram.steps.map((step) => ({
+        ...step,
+        events: step.events.map((event) => {
+          if (event.type !== "strip" || !event.tag) return event;
+          // The overview's result badge appears on demand. Its text must not size the paper.
+          const reserve =
+            event.value === undefined
+              ? seenTagFields.has(event.field)
+                ? shelf.overviewRepeatedTagOnly
+                : shelf.overviewTagOnly
+              : event.value === event.tag &&
+                  /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+$/u.test(event.tag)
+                ? shelf.overviewRepeatedTag
+                : undefined;
+          seenTagFields.add(event.field);
+          return reserve === undefined
+            ? event
+            : { ...event, tag: [...event.tag].slice(0, reserve).join("") };
+        }),
+      })),
+    };
+  }
+  // Reserve the existing animation grid before reattaching the receipts whose recipient changed.
+  const placed = architectureGrid(diagram, false, true, compactPaper);
+  const compact =
+    (placed && fitArchitectureReceipts(diagram, placed, false)) ??
+    architectureGrid(diagram, false, false, compactPaper) ??
+    columnLayout(diagram);
+  if (compact?.readerTypography && image && detailOverview) {
+    const headed = placeRegionHeadings(diagram, compact);
+    const original = withReaderParts(() => placeEdgeNumbers(diagram, headed, true));
+    const aligned = openHeadingRoom(
+      alignArchitecture(diagram, original ? { ...headed, ...original } : headed),
+    );
+    const numbered = withReaderParts(() => placeEdgeNumbers(diagram, aligned, true, true, true));
+    return withReaderParts(() => fitPaperCaptions(diagram, aligned, numbered));
+  }
+  if (compact && currentDesign().composition) {
+    const numbered = paperLayout(diagram, compact);
+    if (numbered) {
+      const geometry = alignArchitecture(diagram, numbered);
+      const aligned = openHeadingRoom(
+        detailOverview ? placeRegionHeadings(diagram, geometry) : geometry,
+      );
+      const labels = placeEdgeNumbers(diagram, aligned, true, true, detailOverview);
+      const ready = labels ? { ...aligned, ...labels } : aligned;
+      return detailOverview
+        ? fitPaperCaptions(diagram, aligned, labels)
+        : image
+          ? ready
+          : unnumberedLayout(diagram, ready);
+    }
+  }
+  if (compact) return detailOverview ? placeRegionHeadings(diagram, compact) : compact;
   const groups = groupsOf(diagram);
   const slots = placeBoxes(diagram, groups);
   const rooms = groups.map(() => ({ top: 0, bottom: 0 }));
@@ -93,6 +242,371 @@ export function layoutArchitecture(diagram: DiagramModel): Layout {
     if (!grow(layout, groups, slots, rooms) && !widened) break;
     ({ layout, need } = arrange(diagram, groups, slots, rooms, lanes));
   }
+  return detailOverview ? placeRegionHeadings(diagram, layout) : layout;
+}
+
+function fitPaperCaptions(
+  diagram: DiagramModel,
+  aligned: Layout,
+  labels: ReturnType<typeof placeEdgeNumbers>,
+): Layout {
+  const original = labels ? { ...aligned, ...labels } : aligned;
+  if (diagram.placement?.rows?.length) return original;
+  const hits = captionObstructions(original);
+  const tooClose = captionColumns(aligned, true);
+  if (
+    !hits.length &&
+    !aligned.regions.length &&
+    tooClose.length &&
+    aligned.labels.some((label) => /^\p{Script=Latin}/u.test(label.text))
+  ) {
+    const wider = openImageRails(aligned, 0, 0, tooClose);
+    const captions = placeEdgeNumbers(
+      diagram,
+      { ...wider, imageNumbers: undefined },
+      true,
+      true,
+      true,
+    );
+    if (captions && !captionObstructions({ ...wider, ...captions }).length)
+      return { ...wider, ...captions };
+  }
+  if (!hits.length) return original;
+  const cuts = tooClose;
+  const scale = Math.min(
+    currentDesign().type?.unit ?? 1,
+    GRID_PLACEMENT.stage.width / aligned.width,
+  );
+  const bands = [...aligned.regions].sort((a, b) => a.y - b.y);
+  const rows = bands.slice(1).flatMap((band, i) => {
+    const above = bands[i]!;
+    const top = above.y + above.h;
+    if (top >= band.y || above.x + above.w <= band.x || band.x + band.w <= above.x) return [];
+    const crossing = hits
+      .filter(
+        ({ obstacle }) => obstacle === above.lines.join(" ") || obstacle === band.lines.join(" "),
+      )
+      .filter(({ label }) =>
+        aligned.edges.some(
+          (edge) =>
+            edge.step === label.step &&
+            edge.event === label.event &&
+            edge.points.some(
+              ([x, y], i) =>
+                i > 0 &&
+                x === edge.points[i - 1]![0] &&
+                Math.min(y, edge.points[i - 1]![1]) < top &&
+                Math.max(y, edge.points[i - 1]![1]) > band.y,
+            ),
+        ),
+      );
+    if (!crossing.length) return [];
+    const height = Math.max(...crossing.map(({ label }) => label.h));
+    const extra = height + GRID_PLACEMENT.caption.rowCorridor / scale - (band.y - top);
+    return extra > 0 ? [{ at: (top + band.y) / 2, extra }] : [];
+  });
+  if (!cuts.length && !rows.length) return original;
+  const wider = openImageRails(aligned, 0, 0, cuts, rows);
+  const captions = placeEdgeNumbers(
+    diagram,
+    { ...wider, imageNumbers: undefined },
+    true,
+    true,
+    true,
+  );
+  if (!captions) return original;
+  const fitted = { ...wider, ...captions };
+  return captionObstructions(fitted).length < hits.length ? fitted : original;
+}
+
+function paperLayout(diagram: DiagramModel, compact: Layout): Layout | undefined {
+  const space = currentDesign().composition!.architecture.grid.receipts.outset;
+  const same = fitArchitectureReceipts(diagram, compact, true, true, false);
+  if (same) return same;
+  const local = captionColumns(compact);
+  if (local.length) {
+    const fitted = fitArchitectureReceipts(
+      diagram,
+      openImageRails(compact, 0, 0, local),
+      true,
+      true,
+      false,
+    );
+    if (fitted) return fitted;
+  }
+  const gaps = [
+    [0, 1],
+    [1, 0],
+    [1, 1],
+    [0, 2],
+    [2, 1],
+    [2, 2],
+    [3, 3],
+  ] as const;
+  for (const [x, y] of gaps) {
+    const widened = fitArchitectureReceipts(
+      diagram,
+      openImageRails(compact, x * space, y * space),
+      true,
+      true,
+      false,
+    );
+    if (widened) return widened;
+  }
+  const rerouted = architectureGrid(diagram, true);
+  if (rerouted) {
+    const fitted = fitArchitectureReceipts(diagram, rerouted, true, true, false);
+    if (fitted) return fitted;
+  }
+  return fitArchitectureReceipts(diagram, compact, true, true);
+}
+
+/** Columns are available when the regions and one-way graph agree on the order. */
+function columnLayout(diagram: DiagramModel): Layout | undefined {
+  const hand = currentDesign();
+  const look = hand.composition?.architecture;
+  if (
+    !look ||
+    diagram.boxes.length === 0 ||
+    diagram.view === "follow" ||
+    diagram.boxes.some((box) => box.block !== undefined) ||
+    (diagram.regions ?? []).some((region) => region.icon || region.note)
+  )
+    return;
+  const unit = hand.type?.unit ?? 1;
+  const margin = hand.composition!.margin / unit;
+  const routes = edgesOf(diagram);
+  const ids = new Set(diagram.boxes.map((box) => box.id));
+  if (
+    routes.length === 0 ||
+    routes.some(
+      ({ edge }) =>
+        !ids.has(edge.from) ||
+        !ids.has(edge.to) ||
+        edge.from === edge.to ||
+        edge.labelSide ||
+        edge.block ||
+        edge.carry.kind === "tag" ||
+        edge.carry.kind === "coin",
+    )
+  )
+    return;
+  const unique = new Set(routes.map(({ edge }) => JSON.stringify([edge.from, edge.to])));
+  if (unique.size !== routes.length) return;
+  const ranks = new Map<string, number>();
+  const pending = new Set(ids);
+  while (pending.size) {
+    const ready = [...pending].filter((id) =>
+      routes.every(({ edge }) => edge.to !== id || ranks.has(edge.from)),
+    );
+    if (ready.length === 0) return;
+    for (const id of ready) {
+      ranks.set(
+        id,
+        Math.max(
+          0,
+          ...routes.flatMap(({ edge }) =>
+            edge.to === id ? [(ranks.get(edge.from) ?? 0) + 1] : [],
+          ),
+        ),
+      );
+      pending.delete(id);
+    }
+  }
+  const rank = (id: string) => ranks.get(id) ?? 0;
+  if (routes.some(({ edge }) => rank(edge.to) !== rank(edge.from) + 1)) return;
+  for (const region of diagram.regions ?? []) {
+    const members = diagram.boxes.filter((box) => box.region === region.id);
+    if (!members.length || new Set(members.map((box) => rank(box.id))).size !== 1) return;
+  }
+  const columns = Array.from({ length: Math.max(...ranks.values()) + 1 }, (_, i) =>
+    diagram.boxes.filter((box) => rank(box.id) === i),
+  );
+  const corridor = (i: number) => routes.filter(({ edge }) => rank(edge.from) === i);
+  if (
+    columns.some((_, i) => {
+      const links = corridor(i);
+      return (
+        new Set(links.map(({ edge }) => edge.from)).size > 1 &&
+        new Set(links.map(({ edge }) => edge.to)).size > 1
+      );
+    })
+  )
+    return;
+  const groupColors = regionColors(diagram);
+  const gap = look.gap / unit;
+  const pad = look.group / unit;
+  const heading = look.heading / unit;
+  const gutter = look.gutter / unit;
+  const width = Math.max(hand.composition!.width / unit, stripNeed(diagram) + margin * 2);
+  const sizes = columns.map((column) => {
+    const regions = [...new Set(column.map((box) => box.region))];
+    const w = Math.max(
+      look.box / unit,
+      ...column.map(
+        (box) => boxWidth(diagram, box.id, true) - 2 * boxLook().padX + (2 * look.padding) / unit,
+      ),
+    );
+    const groups = regions.map((id) => {
+      const region = diagram.regions?.find((source) => source.id === id);
+      const members = column
+        .filter((box) => box.region === id)
+        .map((box) => ({
+          box,
+          h:
+            (look.height + (box.icon ? look.iconHeight : 0) + (box.sub ? look.noteHeight : 0)) /
+            unit,
+        }));
+      const stack = members.reduce((sum, member) => sum + member.h, 0) + (members.length - 1) * gap;
+      return { region, members, h: stack + (region ? heading + pad : 0) };
+    });
+    const marginX = groups.some((group) => group.region) ? pad : 0;
+    const room = Math.max(
+      w,
+      ...groups.flatMap((group) =>
+        group.region ? [textWidth(group.region.name, TYPE.regionName)] : [],
+      ),
+    );
+    const h = groups.reduce((sum, group) => sum + group.h, 0) + (groups.length - 1) * gap;
+    const first = groups[0]?.region ? heading : 0;
+    const last = groups.at(-1)?.region ? pad : 0;
+    return { groups, w: room, marginX, h, axis: (h + first - last) / 2 };
+  });
+  const occupied =
+    sizes.reduce((sum, col) => sum + col.w + col.marginX * 2, 0) + gutter * (columns.length - 1);
+  const sheetWidth = Math.max(width, occupied + margin * 2);
+  const axis = Math.max(...sizes.map((col) => col.axis));
+  const boxes: SceneBox[] = [];
+  const regions: SceneRegion[] = [];
+  let left = (sheetWidth - occupied) / 2;
+  let bottom = margin;
+  for (const col of sizes) {
+    const x = left + col.marginX;
+    let y = margin + axis - col.axis;
+    for (const { region, members, h } of col.groups) {
+      if (region)
+        regions.push({
+          id: region.id,
+          lines: [region.name],
+          x: x - pad,
+          y,
+          w: col.w + pad * 2,
+          h,
+          header: { x, y: y + look.headingInset / unit, w: col.w, h: heading },
+          color: groupColors.get(region.id) ?? "slate",
+          panel: true,
+        });
+      let top = y + (region ? heading : 0);
+      for (const { box, h: height } of members) {
+        boxes.push({
+          ...box,
+          x,
+          y: top,
+          w: col.w,
+          h: height,
+          cx: x + col.w / 2,
+          cy: top + height / 2,
+          color: paintBoxColor(box) ?? "slate",
+        });
+        top += height + gap;
+      }
+      bottom = Math.max(bottom, y + h);
+      y += h + gap;
+    }
+    left += col.w + col.marginX * 2 + gutter;
+  }
+  const byId = new Map(boxes.map((box) => [box.id, box]));
+  const edges: SceneEdge[] = [];
+  const labels: SceneLabel[] = [];
+  for (let i = 0; i + 1 < columns.length; i++) {
+    const links = corridor(i);
+    if (!links.length) continue;
+    const from = byId.get(links[0]!.edge.from)!;
+    const to = byId.get(links[0]!.edge.to)!;
+    const mid = (from.x + from.w + to.x) / 2;
+    const rows = [
+      ...new Set(links.flatMap(({ edge }) => [byId.get(edge.from)!.cy, byId.get(edge.to)!.cy])),
+    ].sort((a, b) => a - b);
+    const fanOut = links.every(({ edge }) => edge.from === from.id);
+    const named = new Set<string>();
+    for (const { edge, step, event } of links) {
+      const a = byId.get(edge.from)!;
+      const b = byId.get(edge.to)!;
+      const start: Point = [a.x + a.w, a.cy];
+      const end: Point = [b.x, b.cy];
+      const points: Point[] =
+        start[1] === end[1] ? [start, end] : [start, [mid, a.cy], [mid, b.cy], end];
+      const rail = rows.filter((y) => y > Math.min(a.cy, b.cy) && y < Math.max(a.cy, b.cy));
+      if (a.cy > b.cy) rail.reverse();
+      const parts: Point[] = [
+        start,
+        [mid, a.cy],
+        ...rail.map((y): Point => [mid, y]),
+        [mid, b.cy],
+        end,
+      ];
+      const sections = parts.flatMap((p, k) =>
+        k > 0 && (p[0] !== parts[k - 1]![0] || p[1] !== parts[k - 1]![1])
+          ? [[parts[k - 1]!, p]]
+          : [],
+      );
+      edges.push({ ...edge, step, event, points, sections, color: "slate" });
+      if (edge.label === undefined || named.has(edge.label)) continue;
+      const equal = links.every(({ edge: other }) => other.label === edge.label);
+      if (equal) named.add(edge.label);
+      const leftArm = equal ? fanOut : true;
+      const arm: Point[] = leftArm ? [start, [mid, a.cy]] : [[mid, b.cy], end];
+      const [p, q] = arm as [Point, Point];
+      const w = labelWidth(edge.label) + LOOK.label.padX * 2;
+      const h = LOOK.label.h;
+      const x = (p[0] + q[0] - w) / 2;
+      labels.push({
+        step,
+        event,
+        x,
+        y: p[1] - h - gap / 3,
+        w,
+        h,
+        text: labelText(edge.label),
+        family: labelStyle(edge.label).family,
+        color: "slate",
+      });
+    }
+  }
+  const strip = layoutStrip(diagram, margin, bottom + gap, sheetWidth - margin * 2);
+  const layout: Layout = {
+    kind: diagram.kind,
+    reveal: "parallel",
+    width: sheetWidth,
+    height: (strip ? strip.y + strip.h : bottom) + margin,
+    regions,
+    boxes,
+    edges,
+    labels,
+    lifelines: [],
+    actions: [],
+    badges: [],
+    paths: [],
+    ends: [],
+    ...(strip ? { strip } : {}),
+  };
+  const numbered = lineBadges(edges, diagram.steps.length);
+  layout.badges = besideSameSpot(
+    diagram.steps.map((step, index) => {
+      const mark = numbered.get(index);
+      return mark
+        ? { step: index, x: mark.point[0], y: mark.point[1], color: mark.edge.color }
+        : cornerBadge(step.events, index, layout);
+    }),
+    badgeBlocked(layout),
+    (a, b) => {
+      const first = numbered.get(a.step);
+      const next = numbered.get(b.step);
+      return (
+        first !== undefined && next !== undefined && lineKey(first.edge) === lineKey(next.edge)
+      );
+    },
+  );
   return layout;
 }
 
@@ -211,7 +725,9 @@ function placeBoxes(diagram: DiagramModel, groups: Group[]): Map<string, Slot> {
 function nameLines(name: string): string[] {
   const spaces = [...name.matchAll(/ /g)].map((m) => m.index);
   if (spaces.length === 0) return [name];
-  const at = spaces.reduce((best, i) => (Math.abs(i - name.length / 2) < Math.abs(best - name.length / 2) ? i : best));
+  const at = spaces.reduce((best, i) =>
+    Math.abs(i - name.length / 2) < Math.abs(best - name.length / 2) ? i : best,
+  );
   return [name.slice(0, at), name.slice(at + 1)];
 }
 
@@ -262,12 +778,17 @@ function arrange(diagram: DiagramModel, groups: Group[], slots: Map<string, Slot
   const center = (c: number): number => (colLeft[c] as number) + (colW[c] as number) / 2;
 
   // 同じ箱へ戻る線は箱の下の輪で描くので、輪を持つ箱の行の下は、輪とその下の名前が収まるだけ空ける (#3186)
-  const looped = new Set(edges.filter(({ edge }) => edge.from === edge.to).map(({ edge }) => edge.from));
-  const loopRows = new Set([...looped].flatMap((id) => {
-    const slot = slots.get(id);
-    return slot ? [`${slot.group}:${slot.row}`] : [];
-  }));
-  const loopRoom = (g: number, row: number): number => (loopRows.has(`${g}:${row}`) ? LOOP_ROOM : 0);
+  const looped = new Set(
+    edges.filter(({ edge }) => edge.from === edge.to).map(({ edge }) => edge.from),
+  );
+  const loopRows = new Set(
+    [...looped].flatMap((id) => {
+      const slot = slots.get(id);
+      return slot ? [`${slot.group}:${slot.row}`] : [];
+    }),
+  );
+  const loopRoom = (g: number, row: number): number =>
+    loopRows.has(`${g}:${row}`) ? LOOP_ROOM : 0;
 
   // 帯を上から積む
   const boxes: SceneBox[] = [];
@@ -355,11 +876,17 @@ function arrange(diagram: DiagramModel, groups: Group[], slots: Map<string, Slot
   const laneBelow = (id: string): number => {
     const { slot, span } = spanOf(id);
     const under = span.bottom + loopRoom(slot.group, slot.row);
-    return (slot.row < bandOf(id).rows - 1 ? under + A.rowGap / 2 : under + margin) + extra(`label-lane:${slot.group}:${slot.row}:below`);
+    return (
+      (slot.row < bandOf(id).rows - 1 ? under + A.rowGap / 2 : under + margin) +
+      extra(`label-lane:${slot.group}:${slot.row}:below`)
+    );
   };
   const laneAbove = (id: string): number => {
     const { slot, span } = spanOf(id);
-    return (slot.row > 0 ? span.top - A.rowGap / 2 : span.top - margin) - extra(`label-lane:${slot.group}:${slot.row}:above`);
+    return (
+      (slot.row > 0 ? span.top - A.rowGap / 2 : span.top - margin) -
+      extra(`label-lane:${slot.group}:${slot.row}:above`)
+    );
   };
   const inset = LOOK.edge.inset;
   /** 区画の名前の置き場。図の外側を回る線を通さない (#3607) */
@@ -550,7 +1077,8 @@ function arrange(diagram: DiagramModel, groups: Group[], slots: Map<string, Slot
   // 線の名前は、同じ時刻に見えている段の番号 (その段とそれより前の段の番号) も避ける (#3175)
   // 輪の番号は弧に重ねず弧の右に置く (#3186)。線の番号は区画の枠線を避ける (#3525)
   const frames = frameLines(regions);
-  const badgeAt = (edge: SceneEdge, taken: Point[], lines: Point[][]): Point => (edge.from === edge.to ? loopBadge(edge.points) : badgeOnPath(edge.points, taken, lines, frames));
+  const badgeAt = (edge: SceneEdge, taken: Point[], lines: Point[][]): Point =>
+    edge.from === edge.to ? loopBadge(edge.points) : badgeOnPath(edge.points, taken, lines, frames);
   const early = lineBadges(sceneEdges, diagram.steps.length, badgeAt);
   /**
    * 縦の線 `edge` の脇に名前を置く間を空ける (#3552)。`x` は線の縦の区間が通る所、`span` はその区間の両端の高さ、`w` は名前の札の幅。
@@ -636,7 +1164,12 @@ function arrange(diagram: DiagramModel, groups: Group[], slots: Map<string, Slot
   /** 線が1つの囲みの中で2つの箱を結ぶか。その線の名前は、`grow` が囲みの中に収める */
   const inRegion = (edge: SceneEdge): boolean => {
     const [m, n] = [slots.get(edge.from), slots.get(edge.to)];
-    return m !== undefined && n !== undefined && m.group === n.group && groups[m.group]?.region !== undefined;
+    return (
+      m !== undefined &&
+      n !== undefined &&
+      m.group === n.group &&
+      groups[m.group]?.region !== undefined
+    );
   };
   /**
    * 帯 `k` と帯 `k + 1` の間を通る線の名前 `label` が、囲みの枠線をまたがずに収まるだけ、2つの帯の間を広げる (#3554)。
@@ -833,7 +1366,7 @@ function spreadFans(edges: SceneEdge[], byId: Map<string, SceneBox>, laneOf: (ed
     const total = order.reduce((sum, m) => sum + m.width, 0);
     // 辺の角の丸みを除いた長さに収まらない時は、線の縁どうしの間が検査の下限を下回らない所まで詰め、角の丸みにも掛けて出す。
     // それでも辺に収まらない時だけ、辺の長さに収まるまで詰める
-    const { radius } = LOOK.box;
+    const { radius } = boxLook();
     const length = u === 0 ? box.w : box.h;
     const gaps = Math.max(1, total - 1);
     const pitch = Math.min(FAN, Math.max(length - radius * 2, Math.min(gaps * (APART.line + LOOK.stroke.edge), length)) / gaps);

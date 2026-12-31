@@ -40,6 +40,8 @@ export interface JudgeCase {
 export interface JudgeSpec {
   pass?: string;
   block?: string;
+  caseLabel?: string;
+  resultLabel?: string;
   rules: JudgeRule[];
   cases: JudgeCase[];
 }

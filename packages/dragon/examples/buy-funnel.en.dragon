@@ -1,0 +1,22 @@
+// How many visitors stay until they buy, as a narrowing shape.
+chart From visit to purchase [shape: funnel, unit: people]
+item visit as Saw the shop [color: blue]
+item shoe as Opened a shoe page
+item cart as Added to cart
+item buy as Bought [color: green]
+about visit: People who came to the shop in a day.
+about shoe: People who pressed a photo or a name.
+about cart: People who picked a size and a color. The biggest drop is here.
+about buy: People who paid. One in three of those with a cart.
+step Visits
+  say 8,400 people came in a day.
+  set visit: 8400
+step Opened
+  say 3,600 of them opened a shoe page.
+  set shoe: 3600
+step Added
+  say 840 people added a pair to the cart.
+  set cart: 840
+step Bought
+  say 280 people bought.
+  set buy: 280

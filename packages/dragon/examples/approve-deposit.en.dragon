@@ -6,7 +6,7 @@ box input as Enter the amount [note: 100 USDC, icon: user]
 choice bal as Enough balance?
 choice allow as Enough approved?
 box approve as Send the approval [note: Allow the amount, color: amber, icon: sign]
-box deposit as Send the deposit [note: Move to the vault, color: green, icon: pool]
+box deposit as Send the deposit [note: Move to the vault, color: blue, icon: pool]
 box short as Say it falls short [note: Stop before deposit, color: rose, icon: x]
 
 strip Deposit: Balance, Approved, Deposited

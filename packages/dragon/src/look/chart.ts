@@ -6,9 +6,7 @@
  * 列の図と配管の図と同じく `values.ts` の `LOOK` と `TYPE` に入れず、量の図を描かない頁が最初に読む script にこの値を持たせない。
  * 見た目の元は step 2 で本人が選んだ動く試作 (ドーナツと横棒)。
  */
-import type { TextStyle } from "./values";
-
-const text = (size: number, weight: number, family: TextStyle["family"] = "sans"): TextStyle => ({ size, weight, family });
+import { text } from "./values";
 
 /**
  * 量の図の字。段の名前 (ドーナツの輪の真ん中と横棒の上)、項目の名前 (凡例と棒の左)、ドーナツの凡例の割合、横棒の端の値。
@@ -18,10 +16,10 @@ const text = (size: number, weight: number, family: TextStyle["family"] = "sans"
  * 折れ線の見た目 (#3802) は、縦の軸の値を横棒の端の値と同じ等幅の字 (`value`) で、横の軸の段の題を項目の名前と同じ字 (`name`) で書く
  */
 export const CHART_TYPE = {
-  title: text(15, 700),
+  title: text(15, 700, "sans", "title"),
   name: text(13, 500),
   share: text(13, 600, "mono"),
-  value: text(12, 600, "mono"),
+  value: text(12, 600, "mono", "value"),
   stage: text(14, 500),
   count: text(15, 700, "mono"),
   left: text(13, 500),
@@ -51,6 +49,21 @@ export const CHART_TYPE = {
  */
 export const CHART_LOOK = {
   pad: 24,
+  dotGrid: { columns: 10, pitch: 24, radius: 6, labelGap: 64, row: 44 },
+  hand: {
+    width: 720,
+    pad: 32,
+    barH: 24,
+    barGap: 24,
+    valueGap: 8,
+    donutRadius: 113.5,
+    donutWidth: 45,
+    donutGap: 56,
+    labelGap: 16,
+    focusNumber: 34,
+    legendDot: 6,
+    lineHeight: 224,
+  },
   donut: {
     r: 70,
     width: 28,
@@ -103,6 +116,7 @@ export const CHART_LOOK = {
     tickInset: 4,
     textDrop: 0.35,
   },
+  waterfall: { width: 720, height: 240, pitch: 100, gap: 20, pad: 32, floor: 30, numberGap: 10 },
   line: {
     plotH: 200,
     ticks: 4,

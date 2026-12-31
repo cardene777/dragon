@@ -5,8 +5,10 @@
  * 段の中に対 (`pair <左> = <右>: <文>`) と例 (`example <部品>: <前> -> <後>`) と違う所 (`differ <名前> [left: ..., right: ..., of: <左の部品>]`) を書く。
  * 列がちょうど 2 つでない記法と、宣言していない部品を指す行は、行と列と理由を名指して読む時に断る
  */
+import { readIcon } from "../blocks/icon/read";
 import { messagesFor } from "../messages";
 import { markParsed } from "../parsed";
+import { PAIR_ACTIONS as ACTS, PAIR_DECLARATIONS as DECLS } from "../kinds/pairs/kind";
 import type { Parsed } from "../parser";
 import { attrs, name, shown } from "../print-kit";
 import { type Attr, fail, ID, NotationError, readAttrs, readName, skipSpaces } from "../read-kit";
@@ -18,12 +20,6 @@ import type { PairsSpec, PairsStepEvent } from "./types";
 
 /** 1 行目の頭の語 */
 export const PAIRS = "pairs";
-
-/** 段より前に書く宣言の行の頭の語 */
-const DECLS = ["side", "part"] as const;
-
-/** 段の中に書く行の頭の語 */
-const ACTS = ["pair", "example", "differ"] as const;
 
 interface PairsMessages {
   head: string;
@@ -258,7 +254,7 @@ export function readPairs(text: string, lang: NotationLang = DEFAULT_LANG): Pars
       }
       if (!(DECLS as readonly string[]).includes(word)) throw fail(source, 0, p.badLine(word));
       if (step) throw fail(source, 0, p.declAfterStep(word));
-      const declared = readNamedIn(source, word, word === "part" ? ["note"] : [], m);
+      const declared = readNamedIn(source, word, word === "part" ? ["note", "icon"] : [], m);
       claim(source, declared.id, declared.idAt);
       if (word === "side") {
         if (declared.in !== undefined)
@@ -272,11 +268,13 @@ export function readPairs(text: string, lang: NotationLang = DEFAULT_LANG): Pars
         throw fail(source, declared.idAt, p.partNeedsSide(declared.id));
       placed.push({ source, at: declared.inAt, side: declared.in });
       const note = declared.attrs.get("note")?.value;
+      const icon = readIcon(source, declared.attrs, m)?.value;
       spec.parts.push({
         id: declared.id,
         name: declared.name,
         side: declared.in,
         ...(note !== undefined ? { note } : {}),
+        ...(icon !== undefined ? { icon } : {}),
       });
     }
     // 列が 2 つに足りない記法は、図の頭の行で断る
@@ -337,7 +335,10 @@ export function printPairs(diagram: Pick<Diagram, "title" | "pairs" | "steps">):
   lines.push(
     ...spec.parts.map(
       (part) =>
-        `part ${part.id} as ${name(part.name)} in ${part.side}${attrs([["note", part.note]])}`,
+        `part ${part.id} as ${name(part.name)} in ${part.side}${attrs([
+          ["note", part.note],
+          ["icon", part.icon],
+        ])}`,
     ),
     "",
   );

@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import "../src/kind-use/architecture";
 // 組み立てが本体に埋める共有のブロック集と絵柄集を、src を読む検査にも置く (#3763)
 import "./built-globals";
+import { crossesRect } from "../src/layout/scene";
 
 /* 見た目の値の元の code を、検査の外 (この file を読む段) で先に読む。検査の中で初めて読むと、混んだ機械で上限の10秒に近づく (#3410) */
 const { LOOK } = await import("../src/look/values");
@@ -40,17 +41,26 @@ interface Drawn {
 }
 
 /** 記法を読んで描いた置き場所と、`dragon check --layout`と同じ崩れ */
-function draw(file: string): { layout: Drawn; breaks: unknown[] } {
+function draw(file: string, classic = false): { layout: Drawn; breaks: unknown[] } {
   const text = readFileSync(file, "utf8");
   const parsed = dragon.parseNotation(text, { lang: "ja" });
   if (!parsed.ok) throw new Error(`${file} を読めない: ${JSON.stringify(parsed.errors)}`);
-  const layout = dragon.renderDiagram(parsed.diagram, { lang: "ja" }).layout as unknown as Drawn;
-  return { layout, breaks: dragon.checkLayoutText(text, { lang: "ja" }) };
+  const layout = dragon.renderDiagram(parsed.diagram, {
+    lang: "ja",
+    ...(classic ? ({ design: "classic", line: "ruler" } as const) : {}),
+  }).layout as unknown as Drawn;
+  return {
+    layout,
+    breaks: dragon.checkLayoutText(text, {
+      lang: "ja",
+      ...(classic ? ({ design: "classic", line: "ruler" } as const) : {}),
+    }),
+  };
 }
 
 describe("構成図の区画の外の箱と、行の下を回る線 (#3546)", () => {
   it("layout-loose-box-between-groups", () => {
-    const { layout, breaks } = draw(BETWEEN);
+    const { layout, breaks } = draw(BETWEEN, true);
     const region = (id: string): Rect => {
       const found = layout.regions.find((r) => r.id === id);
       if (!found) throw new Error(`区画 ${id} が無い`);
@@ -63,10 +73,22 @@ describe("構成図の区画の外の箱と、行の下を回る線 (#3546)", ()
     expect(bridge.y, "ブリッジの箱の上端が上の区画 Ethereum の下の枠より上に在る").toBeGreaterThanOrEqual(l1.y + l1.h);
     expect(bridge.y + bridge.h, "ブリッジの箱の下端が下の区画 Base の上の枠より下に在る").toBeLessThanOrEqual(l2.y);
     expect(breaks, "区画の間のブリッジの図の崩れ").toEqual([]);
+    const modern = draw(BETWEEN).layout;
+    const loose = modern.boxes.find((b) => b.id === "bridge");
+    if (!loose) throw new Error("区画の外のブリッジの箱が無い");
+    expect(modern.regions.map(({ id }) => id).sort()).toEqual(["l1", "l2"]);
+    for (const frame of modern.regions) {
+      expect(
+        loose.x >= frame.x + frame.w ||
+          loose.x + loose.w <= frame.x ||
+          loose.y >= frame.y + frame.h ||
+          loose.y + loose.h <= frame.y,
+      ).toBe(true);
+    }
   });
 
   it("layout-detour-clears-shaped-box", () => {
-    const { layout, breaks } = draw(DETOUR);
+    const { layout, breaks } = draw(DETOUR, true);
     const byId = new Map(layout.boxes.map((b) => [b.id, b]));
     const [bridge, base] = [byId.get("br"), byId.get("base")];
     // アーチの箱が線の出る箱より高くなければ、この図は低い箱の底から測る誤りを確かめない
@@ -92,5 +114,10 @@ describe("構成図の区画の外の箱と、行の下を回る線 (#3546)", ()
     // 比べる箱が無ければ、間の検査は当たり前に通る。線の上にはアーチの箱が在る
     expect(measured, "段4の線の上にアーチの箱を数えない").toContain("br");
     expect(breaks, "アーチの箱の下を回る図の崩れ").toEqual([]);
+    const modern = draw(DETOUR).layout;
+    const edge = modern.edges.find((edge) => edge.from === "base" && edge.to === "user");
+    expect(edge).toBeDefined();
+    for (const box of modern.boxes.filter(({ id }) => id !== edge!.from && id !== edge!.to))
+      expect(crossesRect(edge!.points, box)).toBe(false);
   });
 });

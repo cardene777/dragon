@@ -30,6 +30,11 @@ import { STATE_ENDS, type StateEnd } from "./blocks/start-finish/block";
 import { VIEWS } from "./blocks/step/block";
 import { TIME_EDGE_ATTRS } from "./blocks/zoom/block";
 import type { Diagram } from "./schema";
+import { CHECKOUT_BLOCKS } from "./checkout/blocks/index";
+import { JUDGE_HEADS } from "./kinds/judge/kind";
+import { PAIR_ACTIONS, PAIR_DECLARATIONS } from "./kinds/pairs/kind";
+import { STOCK_ACTIONS, STOCK_DECLARATIONS } from "./kinds/stock/kind";
+import { STAGE_HEADS } from "./stage-heads";
 
 export type NotationLang = "ja" | "en";
 
@@ -57,7 +62,43 @@ export const hasKanaKanji = (text: string): boolean => KANA_KANJI.test(text);
 const keys = <K extends string>(table: Record<K, true>): K[] => Object.keys(table) as K[];
 
 /** 図の種類。最初の行の頭の語 */
-export const KINDS = keys<Diagram["kind"]>({ checkout: true, sequence: true, architecture: true, state: true, git: true, time: true, tree: true, lineup: true, try: true, pipe: true, chart: true, flow: true, cycle: true, mind: true, er: true, matrix: true, venn: true, sankey: true, cards: true, judge: true, stock: true, pairs: true });
+export const KINDS = keys<Diagram["kind"]>({
+  checkout: true,
+  sequence: true,
+  architecture: true,
+  state: true,
+  git: true,
+  time: true,
+  tree: true,
+  lineup: true,
+  try: true,
+  pipe: true,
+  chart: true,
+  flow: true,
+  cycle: true,
+  mind: true,
+  er: true,
+  matrix: true,
+  venn: true,
+  sankey: true,
+  cards: true,
+  judge: true,
+  stock: true,
+  pairs: true,
+  layers: true,
+  match: true,
+  nest: true,
+  net: true,
+  steps: true,
+  compare: true,
+  table: true,
+  plan: true,
+  sum: true,
+  scale: true,
+  heat: true,
+  stat: true,
+  parts: true,
+});
 
 /**
  * 状態遷移図の始まりと終わりの印の名前 (#3163)。線の送る側に `start`、受ける側に `finish` を書き、
@@ -91,7 +132,26 @@ export const HEADS: readonly string[] = RANKED.flatMap((block) => (block.words.h
  * 編集画面が書く欄の字を語の役ごとに色付けする時に、ここから引く。
  * 色付けの側で語を並べると、ブロックを足した時に片方だけ増えて、足した語に色が付かなくなるため
  */
-export const NOTATION_WORDS: { readonly kinds: readonly string[]; readonly heads: readonly string[] } = { kinds: KINDS, heads: HEADS };
+export const NOTATION_WORDS: {
+  readonly kinds: readonly string[];
+  readonly heads: readonly string[];
+} = {
+  kinds: KINDS,
+  heads: [
+    ...new Set([
+      ...HEADS,
+      "gap",
+      "menu",
+      ...STAGE_HEADS,
+      ...STOCK_DECLARATIONS,
+      ...STOCK_ACTIONS,
+      ...JUDGE_HEADS,
+      ...PAIR_DECLARATIONS,
+      ...PAIR_ACTIONS,
+      ...CHECKOUT_BLOCKS.map(({ name }) => name),
+    ]),
+  ],
+};
 
 /**
  * 枝分かれの図 (#3164) の `commit` の行で、積む枝、当て直しの元、取り込む枝を続ける語 (`commit <名札> on <枝> copy <commit>`)、

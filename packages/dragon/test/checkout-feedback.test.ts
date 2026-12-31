@@ -174,3 +174,35 @@ test("従来の直接照会を保ち、照会中は購入条件やケースを�
     expect(model.transition(pending, event)).toBe(pending);
   }
 });
+
+const japanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+
+for (const example of ["shoes", "standard", "quantity", "retry"]) {
+  test(`purchase-${example} exposes English copy throughout checkout`, () => {
+    const notation = readFileSync(`${process.cwd()}/packages/dragon/examples/purchase-${example}.en.dragon`, "utf8");
+    const parsed = parseCheckout(notation);
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+    const host = document.createElement("div");
+    document.body.append(host);
+    const controller = mountCheckoutRuntime(host, parsed.definition, {
+      lang: "en",
+      drawFlow: () => ({ svg: "<svg></svg>", timeline: { total: 1, last: 1 } } as never),
+    });
+    mounted.push(controller);
+    const scope = host.shadowRoot!;
+    const assertEnglish = () => {
+      expect(scope.querySelector("main")?.textContent).not.toMatch(japanese);
+      for (const item of scope.querySelectorAll("[aria-label]")) {
+        expect(item.getAttribute("aria-label")).not.toMatch(japanese);
+      }
+    };
+    assertEnglish();
+    scope.querySelector<HTMLButtonElement>("#qty-up")?.click();
+    vi.runAllTimers();
+    assertEnglish();
+    scope.querySelector<HTMLButtonElement>("#approve")?.click();
+    scope.querySelector<HTMLButtonElement>("#buy")?.click();
+    vi.runAllTimers();
+    assertEnglish();
+  });
+}

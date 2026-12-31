@@ -1,0 +1,17 @@
+architecture 注文が倉庫へ届くまで
+
+box buyer as お客さん [icon: user]
+box app as 注文の画面 [main, icon: smartphone]
+box ware as 倉庫 [icon: package]
+box db as 注文の記録 [icon: database]
+row buyer, app, ware
+row -, db, -
+
+about app: 靴を選んで、注文のボタンを押す画面。
+about ware: 靴を箱に詰めて、その日のうちに送る。
+
+step 注文する
+  buyer -> app: 靴を選ぶ
+  app -> db: 注文を残す
+step 送る
+  app -> ware: 注文が入った

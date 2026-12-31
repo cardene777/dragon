@@ -73,6 +73,12 @@ export function useLater<T>(chunk: LaterChunk<T>): Later<T> {
   return useSyncExternalStore(chunk.subscribe, chunk.state);
 }
 
+const unstarted = () => () => undefined;
+
+export function useLaterWhen<T>(want: boolean, chunk: LaterChunk<T>): Later<T> {
+  return useSyncExternalStore(want ? chunk.subscribe : unstarted, chunk.state);
+}
+
 /** 最初の画面を描いた後、手が空いた時に塊を読み始める。手が空いたかを知らせない browser では少し待ってから始める */
 export function startWhenIdle(chunks: readonly Pick<LaterChunk<unknown>, "start">[]): void {
   const run = (): void => {

@@ -1,3 +1,4 @@
+import { retainsPageTypography } from "../kinds/kind";
 /**
  * 原本の JSON から図を描く本体。置き場所と時刻の表を作り、部品を重なりの順に並べて SVG にする。
  * 後から読む種類の並べ方と札の時刻の直しと描き方と段で動く物は、種類の名前で登録簿から引いた部品の組 (`kinds/parts.ts`) から呼ぶので、読んでいない種類は描けない (`kinds/registry.ts`、#3248)。
@@ -17,9 +18,11 @@ import { boxTextY, card, headCard } from "../blocks/box/draw";
 import { carrier } from "../blocks/carry/draw";
 import { type CarrierTime, seatsOf } from "../blocks/carry/timing";
 import { cs } from "../blocks/color/draw";
-import { edge } from "../blocks/edge/draw";
+import { drawsArrow, edge, fixedWires, revealEdges } from "../blocks/edge/draw";
+import { resolveCarry } from "../blocks/carry/block";
 import { fadeBefore, fadeUnder, label } from "../blocks/edge-label/draw";
 import { TABLER_MESSAGES, tablerError } from "../blocks/icon/sets";
+import { detailStyle } from "../blocks/pop/block";
 import { band } from "../blocks/group/draw";
 import { lifeline } from "../blocks/lifeline/draw";
 import { linkTo } from "../blocks/link/draw";
@@ -28,6 +31,16 @@ import { NOTE_CSS, noteMark, placeNotes, takeNotes } from "../blocks/pop/draw";
 import { ghostCard, path, side } from "../blocks/side-path/draw";
 import { endMark } from "../blocks/start-finish/draw";
 import { fieldChanges, strip } from "../blocks/strip/draw";
+import { drawImageNumber, numberLook, serialNumbers } from "../blocks/step/number-artwork";
+import {
+  drawReceipt,
+  fitExportReceipts,
+  imageNumbers,
+  playbackReceipts,
+  placeEdgeNumbers,
+  receiptLook,
+  withImageReceipts,
+} from "./figure-extras";
 import { FIGURE_TEXT } from "../figure-text";
 import type { PipeWordsInput, StoredPipeLayout } from "../kinds/pipe/layout";
 import { textWidth } from "../layout/measure";
@@ -40,8 +53,25 @@ import {
   type SceneStrip,
   unionRect,
 } from "../layout/scene";
+import { KIND_FOLDERS } from "../kinds";
+import type { Kind } from "../kinds/kind";
+import { withoutPlacementSides } from "../layout/placement-options";
+import { placeScene } from "../layout/placement-store";
 import { eagerLayout, partsOf } from "../kinds/registry";
-import { FONTS } from "../look/fonts";
+import { paletteFor } from "../look/hand-palette";
+import { faceDeclarations } from "../look/face-css";
+import { sceneTypography } from "../look/typography";
+import { PICTURE } from "../look/picture";
+import { FONTS, HANDWRITTEN_FONT } from "../look/fonts";
+import {
+  artworkCss,
+  currentDesign,
+  designOf,
+  withDesign,
+  withReaderParts,
+  type DesignName,
+} from "../look/design";
+import { ASYNC_WIRE, READER_LOOK, withTypography } from "../look/typography";
 import {
   type ColorKey,
   type Colors,
@@ -56,13 +86,12 @@ import {
   paletteVars,
   PLAIN_TEXT,
   READABLE_PX,
-  resolvePalette,
   SMALLEST_TEXT_SIZE,
   stillThemeCss,
   type Theme,
   TYPE,
 } from "../look/values";
-import { readDiagram } from "../version";
+import { readDiagram } from "../diagram-read";
 import { toModel } from "../model";
 import type { Diagram, DiagramModel, SceneShow, ViewMode } from "../schema";
 import { buildTimeline, type Span, type Timeline } from "../timeline";
@@ -73,11 +102,33 @@ import { architectureEnds } from "./follow-ends-store";
 import { type SequenceLook, sequenceLookFor } from "./look-store";
 import { drawLines, type LineStyle } from "./pen-store";
 import type { BreakFinder, LayoutBreak, PipePiece } from "./breaks";
+import { pigmentArtwork } from "./quantity";
 import { findOverlaps, type Framed, type Ink, type Overlap, type Stroke, type Trace } from "./ink";
 import { Motion } from "./motion";
+import {
+  atEvent,
+  nativeObjectReveal,
+  nativePlayback,
+  partReveal,
+  playbackTimeline,
+  revealObject,
+  revealRegion,
+  revealTimeline,
+  sceneInk,
+} from "./reveal";
 import { r1 } from "./round";
 
 export interface RenderOptions {
+  /** 図を通して使う見た目の組。原本には書き込まない。 */
+  design?: DesignName;
+  /** Fixed paper for the reader page. */
+  reader?: boolean;
+  /** 見た目の組にかかわらず、段の番号を図に出すか。 */
+  stepNumbers?: boolean;
+  /** 見た目の組にかかわらず、段の説明欄を出すか。 */
+  description?: boolean;
+  /** 図の題を呼び出し元が表示する。 */
+  titleOutside?: boolean;
   /** Native input diagrams align their SVG ports to the controls' measured rectangles. */
   anchors?: Readonly<Record<string, Rect>>;
   overlay?: boolean;
@@ -98,6 +149,8 @@ export interface RenderOptions {
    * 量の図 (#3560) は、凡例を輪の右に置けない幅で輪の下に置き、横棒を枠に入る長さまで縮める
    */
   width?: number;
+  /** A smaller paper width for embedded overviews whose notation is arranged for a narrow column. */
+  compactPaper?: number;
   /** 配管の図 (#3389) で開いて描く `[fold]` の呼び出しの番号 (出てきた順、0 から)。書かない呼び出しは内側の段を 1 つの箱に畳む */
   open?: readonly number[];
   /**
@@ -107,7 +160,7 @@ export interface RenderOptions {
   still?: boolean;
   /**
    * 頁に止めて置く図 (#3801)。最後の段の止め絵の時刻を図の中に書き込み、再生の部品が無くても最後の段の形を描く。
-   * 段の番号の丸を出さず、量の図は段の名前の所に図の題を出す。字の並びは一般の sans-serif と monospace に落ちる。
+   * 画像の番号を名乗る図は手書き風で番号と全段の札を出す。量の図は段の名前の所に図の題を出す。
    * 色味を渡さない時は、頁の白い地に馴染む `clear` で描く (配管の図は今どおり `sea`)。
    * 色は頁の `data-theme="dark"` の時と、`data-theme="light"` でない頁で暗い `prefers-color-scheme` の時に暗い色に変わる。
    * 頁が `--dragon-figure-background` を渡すと、図の地をその色で塗る。手順の帯 (`cycle` の `[shape: band]`) は番号の丸の空きを取らず、手順の名前を山形の中に書く (#3809)
@@ -151,11 +204,31 @@ export interface DiagramWords {
  * package の中だけで使う描き方の指定。公開する `RenderOptions` に、崩れを数える関数を足す (#3494)
  */
 export interface DrawOptions extends RenderOptions {
+  /** Inline the final frame of a figure inserted into a still-only page. */
+  freezeFigure?: true;
+  /** Use the reader's title size on an export that keeps the legacy artwork. */
+  readerTitle?: boolean;
+  /** 画面の全体図では中身の帯と札を小さな印で置き換える。 */
+  detailOverview?: boolean;
+  keepReceiptRoom?: true;
+  /** Placement of the page artwork, shared by the overview and its replay. */
+  paperFrame?: PaperFrame;
+  readerPlayback?: true;
+  exportPlayback?: { numbers?: Layout["imageNumbers"]; serial?: ReturnType<typeof serialNumbers> };
+  recordPaperFrame?: (frame: PaperFrame) => void;
   /**
    * 描いた図の崩れ (`breaks`) を数える関数 (#3484、#3494)。`dragon check --layout` が渡す。書かなければ数えない。
    * 描く処理は崩れを探す処理を読まず、渡された関数に描いた物を渡すだけにする。描くだけの頁が崩れの検査を持たないため
    */
   findBreaks?: BreakFinder;
+}
+
+export interface PaperFrame {
+  width: number;
+  height: number;
+  x: number;
+  top: number;
+  lettering: Rect[];
 }
 
 export interface Rendered {
@@ -164,6 +237,7 @@ export interface Rendered {
   theme: Theme;
   /** 書き手が原本で決めた見せ方 */
   view?: ViewMode;
+  fitContents?: true;
   fonts: { sans: string; mono: string };
   layout: Layout;
   timeline: Timeline;
@@ -436,6 +510,39 @@ function monoDots(body: string, css: string): string {
 }
 const MONO_DOTS = '<tspan style="font-family:var(--sans)">...</tspan>';
 
+/** 飛び先が指定された時は、その箱の中から最後に動きが着く箱を選ぶ。 */
+function highlightedBox(
+  diagram: DiagramModel,
+  layout: Layout,
+  timeline: Timeline,
+  target?: string,
+  authoredOnly = false,
+): string | undefined {
+  const authored = diagram.boxes.find(
+    (box) => box.main && layout.boxes.some((placed) => placed.id === box.id && !placed.ghost),
+  );
+  if (authored) return authored.id;
+  if (authoredOnly) return undefined;
+  const linked =
+    target === undefined ? undefined : diagram.boxes.filter((box) => box.link === target);
+  if (linked?.length === 1) return linked[0]?.id;
+  if (linked?.length === 0) return undefined;
+  const candidates = linked && new Set(linked.map((box) => box.id));
+  const boxes = new Set(layout.boxes.filter((box) => !box.ghost).map((box) => box.id));
+  const arrivals = timeline.marks?.length
+    ? timeline.marks
+    : timeline.edges.map((edge) => ({ ...edge, arrive: edge.drawn }));
+  for (const { step, event: index } of [...arrivals].sort(
+    (a, b) => b.step - a.step || b.arrive - a.arrive || b.event - a.event,
+  )) {
+    const event = diagram.steps[step]?.events[index];
+    if (event?.type !== "edge") continue;
+    const id = event.to === "finish" && !boxes.has(event.to) ? event.from : event.to;
+    if (boxes.has(id) && (!candidates || candidates.has(id))) return id;
+  }
+  return linked?.[0]?.id ?? (layout.boxes.length === 1 ? layout.boxes[0]?.id : undefined);
+}
+
 /**
  * 図を描く。`follow` を渡すと、寄って追う窓と隅の全体図で描く。`ink` を渡すと、描いた字の四角と見えている間をそこへ記録する (#3175)。
  * `framed`には、時間軸の囲みの枠の内に収める部品を記録する (#3527)。
@@ -454,23 +561,91 @@ export function drawSvg(
   pieces?: PipePiece[],
   strokes: Stroke[] = [],
   figure?: StillFigure,
+  stepNumbers = currentDesign().badges,
+  display: Pick<
+    DrawOptions,
+    | "titleOutside"
+    | "lang"
+    | "description"
+    | "detailOverview"
+    | "keepReceiptRoom"
+    | "reader"
+    | "readerTitle"
+    | "paperFrame"
+    | "compactPaper"
+    | "recordPaperFrame"
+    | "readerPlayback"
+    | "exportPlayback"
+    | "freezeFigure"
+  > = {},
 ): string {
   // 札の言葉で全体図の地の幅が変わりうるので、同じ頁に置いた別の言葉の図と名前を分ける。
   // 色は色味の名前でなく色の値から名前を作り、色の値を重ねた図 (#3198) と同じ色味の名前の図の変数の規則を分ける
   const vars = paletteVars(palette, theme);
   const id = nameOf(
-    `${JSON.stringify(diagram)}|${vars}|${follow ? `${follow.width}|${follow.lang}` : ""}`,
+    `${JSON.stringify(diagram.about || diagram.info ? { ...diagram, about: undefined, info: undefined } : diagram)}|${vars}|${follow ? `${follow.width}|${follow.lang}` : ""}${currentDesign().surface ? "|ink-paper" : ""}`,
   );
   // 止めて置く図 (#3801) は keyframes を組まず、最後の段の止め絵の時刻の値を書き込む (#3812)
-  const m = new Motion(`dg${id}`, timeline.total, timeline.last, figure?.at);
+  const native = nativePlayback(timeline);
+  const marker = currentDesign().surface;
+  const anchored = "overlay" in layout && layout.overlay === true;
+  const sharedStill = marker !== undefined && !anchored && !follow;
+  const m = new Motion(
+    `dg${id}`,
+    timeline.total,
+    timeline.last,
+    sharedStill
+      ? figure && display.freezeFigure
+        ? (native?.still ?? timeline.total)
+        : undefined
+      : figure?.at,
+    native,
+  );
   // 後から読む種類の部品の組。最初から読む種類 (時系列図と構成図) は持たない (#3656)
   const parts = partsOf(layout.kind);
+  const preciseArrivals = marker !== undefined;
+  const objectReveal = anchored
+    ? undefined
+    : nativeObjectReveal(layout, timeline, native, preciseArrivals);
+  const designKind: Kind | undefined = KIND_FOLDERS[layout.kind];
+  const boxFocus =
+    typeof designKind?.boxFocus === "function"
+      ? designKind.boxFocus(diagram)
+      : designKind?.boxFocus;
+  const primaryBox =
+    marker && boxFocus !== "none"
+      ? highlightedBox(
+          diagram,
+          layout,
+          timeline,
+          figure?.focus,
+          boxFocus === "authored" ||
+            (display.reader === true && !retainsPageTypography(designKind, diagram)),
+        )
+      : undefined;
   // 種類の行に `[shape: pipe]` を書いた時系列図は、後から読んだ見た目の部品の組が列の頭と線と札と段の番号と処理の札を描く (#3720)
   const look = sequenceLookFor(diagram, follow?.lang ?? DEFAULT_LANG);
   // 運ぶ物の見えている間は、種類の部品が描く間だけ直せる (木の図の運ぶ物は着いた所で消える)
   const carried: CarrierTime[] = parts?.carried?.(timeline) ?? timeline.carriers;
   const ctx: Ctx = {
     m,
+    ...(objectReveal ? { objectReveal } : {}),
+    ...(timeline.reveal || preciseArrivals
+      ? {
+          arrivalRoutes: ((preciseArrivals || layout.ownLinks) && layout.revealContacts
+            ? layout.revealContacts
+            : layout.edges
+          ).filter((edge) => {
+            const box = layout.boxes.find((b) => b.id === edge.to);
+            const point = edge.points.at(-1);
+            if (!box || !point) return false;
+            const [x, y] = point;
+            const dx = Math.abs(x - box.cx) - box.w / 2;
+            const dy = Math.abs(y - box.cy) - box.h / 2;
+            return Math.abs(Math.max(dx, dy)) <= 1;
+          }),
+        }
+      : {}),
     t: timeline,
     id,
     sh: `filter="url(#dg-sh-${id})"`,
@@ -481,14 +656,44 @@ export function drawSvg(
     strokes,
     ...(pieces ? { pieces } : {}),
     boxText: boxTextY(layout.boxes),
+    ...(currentDesign().surface
+      ? {
+          boxAppearance: new Map(
+            diagram.boxes.filter((b) => b.fill || b.pattern || b.border).map((b) => [b.id, b]),
+          ),
+        }
+      : {}),
     corner: palette.corner,
+    ...(marker ? { paints: palette[theme] } : {}),
     ...(theme === "dark" ? { dark: true } : {}),
-    ...(figure ? { figure: true } : {}),
+    ...(figure && !sharedStill ? { figure: true } : {}),
+    ...(display.readerPlayback ? { pagePlayback: true, cargoArtwork: layout } : {}),
+    ...(display.exportPlayback ? { exportPlayback: true, cargoArtwork: layout } : {}),
+    ...(parts?.carrierObstacles
+      ? { cargoArtwork: layout, cargoObstacles: parts.carrierObstacles(layout) }
+      : {}),
+    stepNumbers,
+    ...(primaryBox ? { primaryBox } : {}),
+    ...(marker
+      ? {
+          paper: true,
+          settled: figure !== undefined,
+          titleOutside: display.titleOutside ?? false,
+          showDescription: display.description ?? false,
+        }
+      : {}),
     seats: seatsOf(layout.edges, carried),
     ...parts?.hooks?.(m, timeline),
   };
   // 時系列図の処理は生存線の上の札に出し、他の図の種類は箱の下の字に出す
-  const subs = subChanges(diagram, timeline, layout.kind !== "sequence");
+  const noteTimeline =
+    layout.receipts && timeline.reveal && timeline.whole
+      ? { ...timeline, whole: undefined }
+      : timeline;
+  const subs: ReturnType<typeof subChanges> =
+    display.detailOverview && detailStyle(designKind?.detail, ctx.paper === true)?.resultsOnArrival
+      ? new Map()
+      : subChanges(diagram, noteTimeline, layout.kind !== "sequence");
 
   const L = {
     band: [] as string[],
@@ -498,7 +703,15 @@ export function drawSvg(
     badge: [] as string[],
     top: [] as string[],
   };
-  for (const region of layout.regions) L.band.push(band(region, ink, ctx.corner));
+  for (const region of layout.regions) {
+    const mark = band(region, ink, ctx.corner);
+    const members = diagram.boxes.filter((box) => box.region === region.id).map((box) => box.id);
+    L.band.push(
+      timeline.reveal || objectReveal
+        ? revealRegion(ctx, mark, members, region.stayLit)
+        : partReveal(ctx, "region", mark, timeline.steps[0]?.start ?? 0),
+    );
+  }
   // 並べる見せ方の場面の図 (#3878) は、分かれる箱か帯の上の縁に場面の色の札を掛ける (#4019)。札は箱の縁に重ねるので箱より上の層に描く
   const fork = layout.scene?.badge;
   if (fork && layout.scene)
@@ -506,13 +719,54 @@ export function drawSvg(
       `<g class="dg-scene-fork" data-dragon="scene-fork" style="--c:var(--c-${layout.scene.color})"><rect x="${r1(fork.x)}" y="${r1(fork.y)}" width="${r1(fork.w)}" height="${r1(fork.h)}" rx="${r1(fork.h / 2)}"/><text x="${r1(fork.x + fork.w / 2)}" y="${r1(fork.y + fork.h / 2 + TYPE.sceneFork.size * 0.35)}" text-anchor="middle">${esc(fork.text)}</text></g>`,
     );
   const ghostColor = layout.boxes.find((b) => b.ghost)?.color ?? "slate";
-  if (layout.side) L.band.push(side(layout.side, ghostColor, ink, ctx.corner));
+  if (layout.side)
+    L.band.push(
+      partReveal(ctx, "region", side(layout.side, ghostColor, ink, ctx.corner), m.restoring),
+    );
   // 脇道へ入る道は脇道の状態の色、それ以外の道は送る側の色で描く
   const boxColor = (id: string, ghost?: boolean): ColorKey | undefined =>
     layout.boxes.find((b) => b.id === id && (ghost === undefined || b.ghost === ghost))?.color;
-  for (const p of layout.paths)
-    L.base.push(path(p, boxColor(p.to, true) ?? boxColor(p.from) ?? ghostColor, ink, traces, ctx.corner));
-  for (const e of layout.ends) L.node.push(endMark(e, ghostColor, ink));
+  const obstructed = (label: Rect): boolean =>
+    layout.boxes.some(
+      (box) =>
+        label.x < box.x + box.w &&
+        box.x < label.x + label.w &&
+        label.y < box.y + box.h &&
+        box.y < label.y + label.h,
+    );
+  for (const p of layout.paths) {
+    const route =
+      ctx.pagePlayback && p.label && obstructed(p.label) ? { ...p, label: undefined } : p;
+    L.base.push(
+      partReveal(
+        ctx,
+        "path",
+        path(
+          route,
+          boxColor(p.to, true) ?? boxColor(p.from) ?? ghostColor,
+          ink,
+          traces,
+          ctx.corner,
+        ),
+        m.restoring,
+      ),
+    );
+  }
+  for (const e of layout.ends) {
+    const time =
+      e.kind === "start"
+        ? timeline.edges[0]?.start
+        : timeline.edges.find((time) =>
+            layout.edges.some(
+              (edge) =>
+                edge.step === time.step &&
+                edge.event === time.event &&
+                edge.to === "finish" &&
+                (!e.box || edge.from === e.box),
+            ),
+          )?.drawn;
+    L.node.push(partReveal(ctx, "end", endMark(e, ghostColor, ink), time ?? m.restoring));
+  }
   // 状態遷移図は、段で変わった値を今の状態の色で描き、帯の通った状態の点を着いた時刻に塗る (#3171)。
   // 手順の図も同じく、済んだ線と番号を灰にし、印が着いた箱を光らせる (#3561)
   const isState = parts?.states === true;
@@ -527,10 +781,76 @@ export function drawSvg(
     field.meter ? parts?.meter?.({ ...field, meter: field.meter }, meters.get(field.name) ?? [[0, 0]], ctx) : undefined;
   // 値の移り変わりは本体が 1 度だけ出し、中身の帯と種類の描き方に渡す。種類の部品に中身の帯を描く処理を読ませない (#3657)
   const fields = fieldChanges(diagram, timeline, layout);
-  const drawStrip = (s: SceneStrip): string => strip(s, fields, ctx, isState, arrivals, gauge);
+  const drawStrip = (s: SceneStrip): string =>
+    strip(
+      s,
+      fields,
+      ctx,
+      isState,
+      arrivals,
+      gauge,
+      layout.settledStrip === true && figure !== undefined,
+    );
   // 寄って追う図の表は窓の下に置くので、窓の中身には描かない (#3270)
-  if (layout.strip && !follow) L.band.push(drawStrip(layout.strip));
-  for (const line of look ? [] : layout.lifelines) L.base.push(lifeline(line.x, line.y1, line.y2));
+  if (layout.strip && !follow && !display.detailOverview) {
+    const first = timeline.steps[0]?.start ?? 0;
+    L.band.push(partReveal(ctx, "details", drawStrip(layout.strip), first));
+  }
+  for (const receipt of display.detailOverview ? [] : (layout.receipts ?? [])) {
+    if (figure && layout.imageNumbers) {
+      const inset = receiptLook().pad + numberLook().radius;
+      L.top.push(
+        drawReceipt(
+          receipt,
+          ctx,
+          designKind?.imageNumbering === "edge-step"
+            ? drawImageNumber({
+                value: receipt.step + 1,
+                at: [receipt.x + inset, receipt.y + receiptLook().pad + receiptLook().line / 2],
+              })
+            : "",
+        ),
+      );
+    } else L.top.push(drawReceipt(receipt, ctx));
+  }
+  if (figure && layout.imageNumbers)
+    L.top.push(...layout.imageNumbers.map((number) => drawImageNumber(number)));
+  if (display.exportPlayback) {
+    const holdNumber = (at: number, markup: string) =>
+      `<g class="dg-a" data-film-number="" style="${m.kf([
+        [0, { opacity: 0 }, "step-end"],
+        [at, { opacity: 1 }],
+      ])}">${markup}</g>`;
+    for (const mark of display.exportPlayback.numbers ?? []) {
+      const timing = mark.edge
+        ? timeline.edges.find(
+            ({ step, event }) => step === mark.edge!.step && event === mark.edge!.event,
+          )
+        : mark.box
+          ? timeline.edges.find(({ step, event }) =>
+              layout.edges.some(
+                (edge) => edge.step === step && edge.event === event && edge.to === mark.box,
+              ),
+            )
+          : undefined;
+      L.top.push(
+        holdNumber(
+          timing?.start ?? timeline.steps[mark.value - 1]?.start ?? 0,
+          drawImageNumber(mark),
+        ),
+      );
+    }
+    for (const { step, event, svg } of display.exportPlayback.serial ?? []) {
+      const timing = timeline.edges.find((item) => item.step === step && item.event === event);
+      const action = timeline.events.find((item) => item.step === step && item.event === event);
+      L.top.push(holdNumber(timing?.start ?? action?.at ?? timeline.steps[step]?.start ?? 0, svg));
+    }
+  }
+  for (const line of look ? [] : layout.lifelines) {
+    L.base.push(
+      revealObject(ctx, lifeline(line.x, line.y1, line.y2, line.pen, line.gaps), [line.id]),
+    );
+  }
   if (look) look.draw(layout, timeline, ctx, L);
   // 後から読む種類の物は、種類の部品の組が描いて図の層ごとに返す。見た目の規則もその種類の図の SVG にだけ書く (#3656)
   const drawn = parts?.draw?.(layout, diagram, ctx, subs, follow !== undefined, fields);
@@ -550,7 +870,17 @@ export function drawSvg(
   const faint = (markup: string): string => `<g data-dim="1" opacity="0.28">${markup}</g>`;
   const keptBox = (id: string): boolean => focus === undefined || links.get(id) === focus;
   const keptEdge = (e: { from: string; to: string }): boolean => keptBox(e.from) || keptBox(e.to);
-  for (const e of look ? [] : layout.edges) {
+  if (timeline.reveal && layout.edges.length > 0 && !layout.ownLinks) {
+    if (layout.fixedWires && figure && focus === undefined) {
+      L.lit.push(fixedWires(layout.edges, ctx));
+    } else {
+      const drawnEdges = revealEdges(layout.edges, ctx, layout.boxes);
+      L.base.push(drawnEdges.base);
+      L.lit.push(drawnEdges.lit);
+      L.top.push(drawnEdges.top);
+    }
+  }
+  for (const e of look || timeline.reveal ? [] : layout.edges) {
     const time = timeline.edges.find((t) => t.step === e.step && t.event === e.event);
     // 種類の部品は、共通の線を描かない線と、線を出し始める時刻を決められる
     const since = drawn?.edge ? drawn.edge(e) : 0;
@@ -568,12 +898,20 @@ export function drawSvg(
   const notes = new Map((layout.noteCards ?? []).map((note) => [note.box, note]));
   // 色を残す飛び先を渡した止めて置く図 (#3991) は押しても札を開かないので、i の印を描かない
   const noted = (id: string, markup: string, y?: number): string => {
-    const note = figure?.focus === undefined ? notes.get(id) : undefined;
+    const note = !ctx.pagePlayback && figure?.focus === undefined ? notes.get(id) : undefined;
     return note ? noteMark(note, markup, y) : markup;
   };
-  for (const box of parts?.ownBoxes || look ? [] : layout.boxes) {
+  for (const box of parts?.ownBoxes || drawn?.ownBoxes || look ? [] : layout.boxes) {
     if (box.ghost) {
-      L.node.push(dimmed(box.id, linked(box.id, ghostCard(box, ink, ctx.corner))));
+      L.node.push(
+        dimmed(
+          box.id,
+          linked(
+            box.id,
+            partReveal(ctx, "alternate", ghostCard(box, ink, ctx.corner), m.restoring),
+          ),
+        ),
+      );
       continue;
     }
     const state = states.get(box.id);
@@ -590,12 +928,19 @@ export function drawSvg(
               on.get(box.id) ?? [],
               subs.get(box.id) ?? [],
               isState ? (state?.lit ?? []) : undefined,
+              primaryBox === box.id,
             ),
           ),
         ),
       ),
     );
-    if (state?.done !== undefined) L.node.push(dimmed(box.id, doneMark(box, state.done, ctx)));
+    if (!ctx.paper && state?.done !== undefined)
+      L.node.push(
+        dimmed(
+          box.id,
+          revealObject(ctx, doneMark(box, state.done, ctx), [box.id], [box.cx, box.cy]),
+        ),
+      );
   }
   for (const b of look ? [] : layout.badges)
     if (!(follow && onStrip(layout, b))) L.badge.push(badge(b, ctx, isState));
@@ -607,8 +952,41 @@ export function drawSvg(
   for (const l of look ? [] : layout.labels) {
     const time = timeline.labels.find((t) => t.step === l.step && t.event === l.event);
     if (!time) continue;
-    const drawnLabel = label(l, fadeUnder(fadeBefore(l, time, timeline.steps), coveredAt(l)), ctx);
-    const owner = focus === undefined ? undefined : layout.edges.find((e) => e.step === l.step && e.event === l.event);
+    const repeated = layout.labels.some(
+      (before) =>
+        before.step < l.step &&
+        before.text === l.text &&
+        before.x === l.x &&
+        before.y === l.y &&
+        before.w === l.w &&
+        before.h === l.h,
+    );
+    let drawnLabel = label(
+      l,
+      fadeUnder(fadeBefore(l, time, timeline.steps), coveredAt(l)),
+      ctx,
+      repeated,
+    );
+    if (ctx.pagePlayback) {
+      const carried = layout.edges.find(
+        (edge) => edge.step === l.step && edge.event === l.event,
+      )?.carry;
+      const leg = timeline.carriers.find((item) => item.step === l.step && item.event === l.event);
+      const wave = atEvent(timeline.reveal, l.step, l.event);
+      if (carried?.kind === "tag" && carried.text === l.text && (leg || wave)) {
+        const a = leg?.depart ?? wave!.start;
+        const b = leg?.arrive ?? wave!.end;
+        const ink = sceneInk(ctx, [
+          [0, a],
+          [b, m.finish],
+        ]);
+        drawnLabel = `<g class="dg-a" style="${ink}">${drawnLabel}</g>`;
+      }
+    }
+    const owner =
+      focus === undefined
+        ? undefined
+        : layout.edges.find((e) => e.step === l.step && e.event === l.event);
     L.top.push(owner && !keptEdge(owner) ? faint(drawnLabel) : drawnLabel);
   }
   // 止め絵を選んだ図は、全ての段の名前を出す間にも処理の札を出す。その間に見えている札は繰り返す前まで延ばす (#3200)
@@ -617,15 +995,17 @@ export function drawSvg(
     const time = timeline.events.find((t) => t.step === a.step && t.event === a.event);
     if (!time) continue;
     const until = (timeline.steps[a.step] as Span).end;
+    const reprise = ctx.pagePlayback ? { start: m.restoring, end: m.total } : whole;
     L.top.push(
-      whole && until > whole.start
-        ? action(a, time.at, whole.end, ctx)
-        : action(a, time.at, until, ctx, whole),
+      reprise && until > reprise.start
+        ? action(a, time.at, reprise.end, ctx)
+        : action(a, time.at, until, ctx, reprise),
     );
   }
   for (const time of carried) {
+    if (ctx.drawnCargo?.has(`${time.step}/${time.event}`)) continue;
     const e = layout.edges.find((x) => x.step === time.step && x.event === time.event);
-    if (e) L.top.push(carrier(e, time, ctx));
+    if (e && (!ctx.paper || !drawsArrow(e))) L.top.push(carrier(e, time, ctx));
   }
   const layers = Object.values(L).map((parts) => parts.join(""));
   const content = layers.join("");
@@ -664,16 +1044,276 @@ export function drawSvg(
     { x: 0, y: 0, w: layout.width, h: layout.height },
     `<rect class="dg-bg" width="${layout.width}" height="${layout.height}" rx="${LOOK.region.radius}"/>`,
   );
+  const pattern = `dg-paper-${id}`;
+  const design = currentDesign();
+  const reader = display.reader === true || layout.readerTypography === true;
+  const usesSheet =
+    design.type && (reader || figure || timeline.reveal || native) && !follow && !anchored;
+  const grid = design.surface
+    ? frameShape(
+        ctx.corner,
+        ` class="dg-paper-grid" fill="url(#${pattern})"`,
+        { x: 0, y: 0, w: layout.width, h: layout.height },
+        `<rect class="dg-paper-grid" width="${layout.width}" height="${layout.height}" rx="${LOOK.region.radius}" fill="url(#${pattern})"/>`,
+      )
+    : "";
   const view = follow
-    ? followView(layout, timeline, diagram, m, id, content, under, follow, heads, drawTable, ctx.corner, look)
-    : { body: `${bg}${content}`, w: layout.width, h: layout.height, css: "" };
-  const still = figure ? figureCss(id, figure, look ? look.vars(figure.dark, "dark") : "", palette[theme].bg ?? "") : "";
+    ? followView(
+        layout,
+        timeline,
+        diagram,
+        m,
+        id,
+        content,
+        under,
+        follow,
+        heads,
+        drawTable,
+        ctx.corner,
+        look,
+      )
+    : {
+        body: usesSheet ? content : `${bg}${grid}${content}`,
+        w: layout.width,
+        h: layout.height,
+        css: "",
+      };
+  const still = figure
+    ? figureCss(
+        id,
+        sharedStill ? { ...figure, at: native?.duration ?? timeline.total } : figure,
+        look ? look.vars(figure.dark, "dark") : "",
+        palette[theme].bg ?? "",
+      )
+    : "";
   // 印の見た目の規則は札で見せる図にだけ書き、ほかの図の SVG を変えない (#3877)。分かれ目の札の規則も、札を掛ける場面の図にだけ書く (#3878、#4019)
-  const forkCss = fork ? `.dg-scene-fork rect{fill:var(--bg);stroke:var(--c);stroke-width:${LOOK.scene.fork.line}}.dg-scene-fork text{${font(TYPE.sceneFork)};fill:var(--c)}` : "";
-  const css = `.dg-${id}{${FONT_VARS};--T:${timeline.total}s;${vars}${look ? `;${look.vars(palette, theme)}` : ""}}${still}${PART_CSS}${notes.size > 0 ? NOTE_CSS : ""}${forkCss}${view.css}${look?.css ?? ""}${drawn?.css ?? ""}${sharpJoins(ctx.corner, id)}${m.frames.join("")}`;
+  const forkCss = fork
+    ? `.dg-scene-fork rect{fill:var(--bg);stroke:var(--c);stroke-width:${LOOK.scene.fork.line}}.dg-scene-fork text{${font(TYPE.sceneFork)};fill:var(--c)}`
+    : "";
+  const paper = `dg-paper-${id}`;
+  const s = design.surface;
+  const unit = follow || anchored ? 1 : (design.type?.unit ?? 1);
+  const boxColors =
+    typeof designKind?.boxColors === "function"
+      ? designKind.boxColors(diagram)
+      : designKind?.boxColors;
+  const status = marker && boxColors === "status" ? ' data-color-role="status"' : "";
+  const playback = timeline.reveal
+    ? ' data-hand-reveal=""'
+    : native
+      ? ' data-hand-playback=""'
+      : "";
+  const faces = layout.choiceColumns ? ' data-choice-columns=""' : "";
+  const stepTitle = drawn?.stepTitleInside ? ' data-step-title-inside=""' : "";
+  const cell = (s?.grid ?? 0) / unit;
+  const decorations = s
+    ? `<pattern id="${paper}" patternUnits="userSpaceOnUse" width="${cell}" height="${cell}"><rect width="${cell}" height="${cell}" fill="var(--bg)"/><path d="M0 ${cell}V0H${cell}" fill="none" stroke="var(--grid-line,var(--hair))" stroke-width="${s.gridStroke / unit}"/></pattern>` +
+      `<pattern id="${paper}-quantity" patternUnits="userSpaceOnUse" width="${cell / 2}" height="${cell / 2}" patternTransform="rotate(36)"><path d="M0 -1C.22 2 -.22 5 0 9" fill="none" stroke="var(--ink)" stroke-opacity=".42" stroke-width="${s.hatch / unit}" stroke-linecap="round"/></pattern>`
+    : "";
+  const pigment = pigmentArtwork(
+    view.body,
+    id,
+    unit,
+    ctx.paints,
+    layout.wireLegend?.map(({ pattern }) => pattern),
+  );
+  const stylesheet = sceneTypography(
+    `.dg-${id}{${design.fonts ?? FONT_VARS};--T:${native?.duration ?? timeline.total}s;${vars}${look ? `;${look.vars(palette, theme)}` : ""}}${still}${PART_CSS}${notes.size > 0 ? NOTE_CSS : ""}${forkCss}${view.css}${look?.css ?? ""}${drawn?.css ?? ""}${sharpJoins(ctx.corner, id)}${m.frames.join("")}${artworkCss(
+      id,
+      paper,
+      stepNumbers,
+      layout.boxes.some((box) => box.strong),
+    )}${pigment.css}`,
+  );
+  const css = marker ? faceDeclarations(stylesheet) : stylesheet;
+  const original = monoDots(view.body, css);
+  if (design.type && usesSheet) {
+    const title = reader || display.readerTitle ? READER_LOOK.type.title : design.type.title;
+    const header = !ctx.titleOutside && (reader || !drawn?.stepTitleInside);
+    const sheetMargin = reader ? READER_LOOK.padding : (design.composition?.margin ?? LOOK.margin);
+    const w =
+      display.paperFrame?.width ??
+      Math.ceil(
+        Math.max(
+          reader ? (display.compactPaper ?? READER_LOOK.width) : 0,
+          view.w * unit,
+          header
+            ? (textWidth(diagram.title, TYPE.boxName) * unit * title) / design.type.name +
+                sheetMargin * 2
+            : 0,
+        ),
+      );
+    const imageGrid =
+      designKind?.imageNumbering === "edge-step" && layout.edges.length
+        ? design.composition?.architecture.grid
+        : undefined;
+    const highest = Math.min(
+      ...(layout.regions.length ? layout.regions : layout.boxes).map((r) => r.y),
+    );
+    const baseline = design.composition ? sheetMargin + title - 2 : title + LOOK.margin * 0.75;
+    const contentTop = Math.min(
+      (layout.artworkTop ?? Number.POSITIVE_INFINITY) * unit,
+      ...[...layout.boxes, ...layout.regions].map((r) => r.y * unit),
+      ...layout.ends.map((end) => (end.y - end.r) * unit),
+      ...ink
+        .filter((item) => item.shown.some(([start, end]) => start <= m.finish && end >= m.finish))
+        .map((item) => item.rect.y * unit),
+    );
+    const top =
+      display.paperFrame?.top ??
+      (header
+        ? reader
+          ? READER_LOOK.artworkTop -
+            (Number.isFinite(contentTop) ? contentTop : 0) -
+            (layout.headingRise ?? 0) * unit
+          : imageGrid
+            ? Math.max(
+                0,
+                baseline +
+                  2 +
+                  (imageGrid.imageHeadingGap * w) / numberLook().referenceWidth -
+                  highest * unit,
+              )
+            : Math.ceil(design.composition ? sheetMargin * 2 : title + LOOK.margin * 2)
+        : 0);
+    const hiddenReceiptRoom =
+      designKind?.trimHiddenReceiptRoom &&
+      !display.keepReceiptRoom &&
+      (layout.strip || layout.receipts?.length);
+    const artworkBottom =
+      display.detailOverview && (layout.readerTypography || hiddenReceiptRoom)
+        ? Math.max(
+            ...[...layout.regions, ...layout.boxes, ...layout.labels].map((r) => r.y + r.h),
+            ...layout.edges.flatMap((edge) => edge.points.map(([, y]) => y)),
+            ...layout.ends.map((end) => end.y + end.r),
+            ...(hiddenReceiptRoom && !layout.readerTypography
+              ? (layout.imageNumbers ?? []).map(({ at }) => at[1] + numberLook().radius)
+              : []),
+          )
+        : -Infinity;
+    const bodyHeight =
+      display.paperFrame?.height ??
+      Math.ceil(
+        (Number.isFinite(artworkBottom)
+          ? artworkBottom * unit + READER_LOOK.padding
+          : view.h * unit) + top,
+      );
+    const x = display.paperFrame?.x ?? (w - view.w * unit) / 2;
+    const legendLook = ASYNC_WIRE;
+    const legendEntries: NonNullable<Layout["wireLegend"]> =
+      layout.wireLegend ??
+      (layout.edges.some((edge) => edge.async)
+        ? legendLook.words[display.lang ?? DEFAULT_LANG].map((label, i) => ({
+            label,
+            ...(i ? { dashed: true as const } : {}),
+          }))
+        : []);
+    const legendWidths = legendEntries.map(
+      ({ label }) =>
+        legendLook.sample +
+        legendLook.textGap +
+        textWidth(label, { ...TYPE.boxName, size: legendLook.type }),
+    );
+    const legendWidth =
+      legendWidths.reduce((total, width) => total + width, 0) +
+      Math.max(0, legendEntries.length - 1) * legendLook.groupGap;
+    const legendScale = Math.max(1, w / READER_LOOK.width);
+    const rightmost = Math.max(
+      0,
+      ...[...layout.boxes, ...layout.regions].map((item) => item.x + item.w),
+    );
+    const legendRight = layout.wireLegend ? w - sheetMargin : Math.min(w, rightmost * unit + x);
+    const titleWidth = textWidth(diagram.title, { ...TYPE.boxName, size: title });
+    const hasLegend = legendEntries.length > 0;
+    const legendBelow =
+      hasLegend &&
+      legendRight - legendWidth * legendScale <
+        sheetMargin + (header ? titleWidth : 0) + legendLook.groupGap;
+    const footer = legendLook.footer * legendScale;
+    const h = display.paperFrame?.height ?? bodyHeight + (legendBelow ? footer : 0);
+    const legend = hasLegend
+      ? `<g ${layout.wireLegend ? 'data-wire-legend=""' : 'data-async-legend=""'} transform="translate(${legendBelow ? sheetMargin : legendRight - legendWidth * legendScale} ${legendBelow ? h - footer : baseline}) scale(${legendScale})" fill="var(--ink)" font-family="var(--sans)">${legendEntries
+          .map(({ label, dashed, color, width, end, swatch, hatched, depth, pattern }, i) => {
+            const start = legendWidths
+              .slice(0, i)
+              .reduce((sum, width) => sum + width + legendLook.groupGap, 0);
+            const y = -legendLook.type / 3;
+            const line = dashed
+              ? Array.from(
+                  { length: 3 },
+                  (_, stroke) =>
+                    `M${start + stroke * (legendLook.dash + legendLook.gap)} ${y}h${legendLook.dash}`,
+                ).join(" ")
+              : `M${start} ${y}h${legendLook.sample}`;
+            const ink = color ? `var(--c-${color})` : "var(--ink)";
+            const { fork, spread, bar, barHalf } = READER_LOOK.tables;
+            const stop = start + legendLook.sample;
+            const mark =
+              end === "many"
+                ? `M${stop} ${y - spread}l${-fork} ${spread}l${fork} ${spread}`
+                : end === "one"
+                  ? `M${stop - bar} ${y - barHalf}v${barHalf * 2}`
+                  : "";
+            const words = `<text x="${start + legendLook.sample + legendLook.textGap}" y="0" style="font-size:${legendLook.type}px;font-weight:700">${esc(label)}</text>`;
+            if (depth !== undefined) {
+              const { w: wide, h: tall, r } = legendLook.swatch;
+              return `<rect x="${start + legendLook.sample - wide}" y="${y - tall / 2}" width="${wide}" height="${tall}" rx="${r}" fill="color-mix(in srgb,var(--picture-heat,${READER_LOOK.heat.hue}) ${depth}%,var(--surf))" stroke="var(--ink)" stroke-width="${READER_LOOK.parts.box.stroke}"/>${words}`;
+            }
+            if (swatch) {
+              const { w: wide, h: tall, r } = legendLook.swatch;
+              const plain = {
+                sand: `var(--picture-neutral,${PICTURE.sand})`,
+                paper: "var(--surf)",
+              };
+              const face =
+                swatch === "sand" || swatch === "paper" ? plain[swatch] : `var(--face-${swatch})`;
+              const rim =
+                hatched || swatch === "sand" || swatch === "paper"
+                  ? "var(--ink)"
+                  : `var(--c-${swatch})`;
+              const at = `x="${start + legendLook.sample - wide}" y="${y - tall / 2}" width="${wide}" height="${tall}" rx="${r}"`;
+              const weave = pattern && pattern !== "stripes" ? pattern : "";
+              const hatch =
+                hatched && weave !== "none"
+                  ? `<rect class="dg-quantity-hatch" ${weave ? `data-pigment-hatch="${weave}" data-quantity="fill" ` : ""}${swatch in plain ? "" : `style="${cs(swatch as ColorKey)}" `}aria-hidden="true" ${at}/>`
+                  : "";
+              return `<rect ${at} fill="${face}" stroke="${dashed ? "var(--mute)" : rim}" stroke-width="${READER_LOOK.parts.box.stroke}"${dashed ? ` stroke-dasharray="${legendLook.swatch.dash}"` : ""}/>${hatch}${words}`;
+            }
+            return `<path d="${line}" fill="none" stroke="${ink}" stroke-linecap="butt" stroke-width="${width ?? READER_LOOK.parts.wire.stroke}"/>${mark ? `<path d="${mark}" fill="none" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round" stroke-width="${READER_LOOK.parts.wire.stroke}"/>` : ""}${words}`;
+          })
+          .join("")}</g>`
+      : "";
+    display.recordPaperFrame?.({
+      width: w,
+      height: h,
+      x,
+      top,
+      lettering: ink.map((part) => part.rect),
+    });
+    const heading = header
+      ? `<text x="${sheetMargin}" y="${design.composition ? sheetMargin + title - 2 : title + LOOK.margin * 0.75}" fill="var(--ink)" font-family="var(--sans)" font-size="${title}" font-weight="700">${esc(diagram.title)}</text>`
+      : "";
+    const outerPaper = s
+      ? `<pattern id="${paper}-outside" patternUnits="userSpaceOnUse" x="${x}" y="${top}" width="${s.grid}" height="${s.grid}"><rect width="${s.grid}" height="${s.grid}" fill="var(--bg)"/><path d="M0 ${s.grid}V0H${s.grid}" fill="none" stroke="var(--grid-line,var(--hair))" stroke-width="${s.gridStroke}"/></pattern>`
+      : "";
+    const background = `<rect${s ? ' class="dg-paper-grid"' : ""} width="${w}" height="${h}" fill="${s ? `url(#${paper}-outside)` : "var(--bg)"}"/>`;
+    const phase = s ? ` data-paper-x="${x}" data-paper-y="${top}" data-paper-unit="${unit}"` : "";
+    const serial =
+      display.detailOverview && designKind?.detail?.serial ? serialNumbers(diagram, layout) : [];
+    const layer = `<g transform="translate(${x} ${top}) scale(${unit})"${reader ? ' data-reader-artwork=""' : ""}>${original}${serial.length ? "<!--dragon-serial-numbers-->" : ""}</g>`;
+    const settled = figure ? ' data-settled-overview=""' : "";
+    const readerMarker =
+      reader && (layout.readerTypography || !retainsPageTypography(designKind, diagram))
+        ? ' data-reader-parts=""'
+        : "";
+    const body = imageGrid
+      ? `${background}${layer}${heading}${legend}`
+      : `${background}${heading}${layer}${legend}`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" class="dg dg-${id}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(diagram.title)}" data-dragon="figure" data-view="fixed"${status}${phase}${playback}${faces}${stepTitle}${settled}${readerMarker}${drawn?.attrs ?? ""}><style>${css}</style><defs>${shadow}${decorations}${pigment.defs}${outerPaper}</defs>${body}</svg>`;
+  }
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" class="dg dg-${id}" viewBox="0 0 ${Math.ceil(view.w)} ${Math.ceil(view.h)}" width="${Math.ceil(view.w)}" height="${Math.ceil(view.h)}" role="img" aria-label="${esc(diagram.title)}" data-dragon="figure" data-view="${follow ? "follow" : "fixed"}"${drawn?.attrs ?? ""}>` +
-    `<style>${css}</style><defs>${shadow}</defs>${monoDots(view.body, css)}</svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" class="dg dg-${id}" viewBox="0 0 ${Math.ceil(view.w)} ${Math.ceil(view.h)}" width="${Math.ceil(view.w * unit)}" height="${Math.ceil(view.h * unit)}" role="img" aria-label="${esc(diagram.title)}" data-dragon="figure" data-view="${follow ? "follow" : "fixed"}"${status}${playback}${faces}${stepTitle}${drawn?.attrs ?? ""}>` +
+    `<style>${css}</style><defs>${shadow}${decorations}${pigment.defs}</defs>${original}</svg>`
   );
 }
 
@@ -939,7 +1579,13 @@ function followView(
       Math.min(1, vw / (u.w + room * 2), below / (u.h + room * 2)),
     );
     const [W, H] = [vw / k, below / k];
-    const away = (p: Rect): number => (b ? Math.hypot(Math.max(0, p.x - b.x, b.x - p.x - p.w), Math.max(0, p.y - b.y, b.y - p.y - p.h)) : 0);
+    const away = (p: Rect): number =>
+      b
+        ? Math.hypot(
+            Math.max(0, p.x - b.x, b.x - p.x - p.w),
+            Math.max(0, p.y - b.y, b.y - p.y - p.h),
+          )
+        : 0;
     const near1 = (list: Rect[]): Rect[] => [...list].sort((p, q) => away(p) - away(q));
     const first = layout.edges.filter((e) => e.step === s).sort((p, q) => p.event - q.event)[0];
     const lead = first ? [...layout.boxes.filter((x) => x.id === first.to), ...layout.labels.filter((l) => l.step === s && l.event === first.event)] : [];
@@ -958,14 +1604,20 @@ function followView(
     };
     // 引いた窓が図より広い向きは図の真ん中に置く。値の表を持つ図の縦は、窓が表の在った所を映さないよう窓の下の端を表の上に揃える (#3270)
     const keep = (v: number, lo: number, hi: number, span: number, bottom = false): number =>
-      hi - lo <= span ? (bottom ? hi - span / 2 : (lo + hi) / 2) : Math.min(hi - span / 2, Math.max(lo + span / 2, v));
+      hi - lo <= span
+        ? bottom
+          ? hi - span / 2
+          : (lo + hi) / 2
+        : Math.min(hi - span / 2, Math.max(lo + span / 2, v));
     return {
       k,
       at: [keep(axis(u.x + u.w / 2, f.x, f.w, W, u.x, u.w), 0, layout.width, W), keep(axis(u.y + u.h / 2, f.y, f.h, H, u.y, u.h), top, worldH, H, layout.strip !== undefined)],
     };
   };
   // 時系列図 (頭の列を窓の上端に留める) と、寄せる所を種類か見た目が決める図は窓を引かない (#3871)
-  const zooms = timeline.steps.map((_, s) => (look || parts?.aim || layout.kind === "sequence" ? undefined : zoomAt(s)));
+  const zooms = timeline.steps.map((_, s) =>
+    look || parts?.aim || layout.kind === "sequence" ? undefined : zoomAt(s),
+  );
   const ks = zooms.map((z) => z?.k ?? 1);
   // 頭の列の下の残りの窓の真ん中。窓の真ん中は、これより頭の列の高さの半分だけ上に在る
   const middles = timeline.steps.map((_, s): [number, number] => {
@@ -975,7 +1627,22 @@ function followView(
       prev = z.at;
       return z.at;
     }
-    if (!ends) return aimAt(s);
+    if (!ends) {
+      const at = aimAt(s);
+      if (pinned === "" || look) return at;
+      const changed = new Set(
+        (diagram.steps[s]?.events ?? []).flatMap((event) =>
+          event.type === "swap" ? [event.box] : [],
+        ),
+      );
+      const cards = layout.boxes.filter((box) => changed.has(box.id));
+      if (cards.length === 0) return at;
+      const left = Math.min(...cards.map((box) => r1(box.x)));
+      const right = Math.max(...cards.map((box) => r1(box.x) + r1(box.w)));
+      // 箱と線を一緒に追うと、頭の列で書き換えた箱の縁が窓から切れることがある。
+      if (right - left <= vw) at[0] = Math.min(left + vw / 2, Math.max(right - vw / 2, at[0]));
+      return at;
+    }
     // 寄せ直した所を次の段が留まる所にする
     prev = ends.aim(aimAt(s), s);
     return prev;
@@ -1076,7 +1743,7 @@ function followView(
  * 色味に無い色の名前と、色の値として読めない値は、名前を全て挙げて描かずに断る
  */
 export function paletteOf(options: RenderOptions, theme: Theme): Palette {
-  const palette = resolvePalette(options.palette);
+  const palette = paletteFor(options.palette, designOf(options.design));
   if (!options.colors) return palette;
   const words = FIGURE_TEXT[options.lang ?? DEFAULT_LANG];
   const errors = Object.entries(options.colors).flatMap(([name, value]) =>
@@ -1094,8 +1761,22 @@ export function paletteOf(options: RenderOptions, theme: Theme): Palette {
  * 寄って追う形の SVG を描く (Tracelyth #91)。`renderDiagram` が返した図の原本と並びと時刻の表を渡す。`palette` はパレットの名前かパレット。
  * 再生の部品が狭い枠に置いた図をこの形で描くので、全体図の小窓と列の頭の留め方を画面を開かずに確かめるのに使う
  */
-export function followSvg(diagram: DiagramModel, layout: Layout, timeline: Timeline, palette: string | Palette, theme: Theme, follow: FollowFrame): string {
-  return drawSvg(diagram, layout, timeline, typeof palette === "string" ? resolvePalette(palette) : palette, theme, follow);
+export function followSvg(
+  diagram: DiagramModel,
+  layout: Layout,
+  timeline: Timeline,
+  palette: string | Palette,
+  theme: Theme,
+  follow: FollowFrame,
+): string {
+  return drawSvg(
+    diagram,
+    layout,
+    timeline,
+    typeof palette === "string" ? paletteFor(palette, currentDesign()) : palette,
+    theme,
+    follow,
+  );
 }
 
 /** 原本の JSON から図を描く。原本が形に合わない時は、誤りの場所を添えて断る。 */
@@ -1106,7 +1787,141 @@ export function renderDiagram(input: unknown, options: RenderOptions = {}): Rend
 /** `renderDiagram` の中身。package の中の崩れの検査は、崩れを数える関数を足してここを呼ぶ (#3494) */
 export function drawDiagram(input: unknown, options: DrawOptions = {}): Rendered {
   const lang = options.lang ?? DEFAULT_LANG;
-  return withDrawnBlocks(readOrFail(input, lang), options.blocks, lang, (diagram) => renderRead(diagram, options, lang));
+  return withDesign(options.design, () =>
+    withDrawnBlocks(readOrFail(input, lang), options.blocks, lang, (diagram) =>
+      renderRead(diagram, options, lang),
+    ),
+  );
+}
+
+export function drawOverview(input: unknown, options: DrawOptions = {}): Rendered {
+  const lang = options.lang ?? DEFAULT_LANG;
+  const source = readOrFail(input, lang);
+  const kind = KIND_FOLDERS[source.kind];
+  return withDesign(options.design, () =>
+    withDrawnBlocks(source, options.blocks, lang, (diagram) =>
+      renderRead(
+        diagram,
+        {
+          ...options,
+          still: true,
+          figure: true,
+          picture: true,
+          detailOverview: true,
+          reader: !!designOf(options.design).surface && !retainsPageTypography(kind, source),
+        },
+        lang,
+      ),
+    ),
+  );
+}
+
+/** Draw the page overview once, then run the ordinary timeline on that placement. */
+export function drawReaderPlayback(
+  input: unknown,
+  options: RenderOptions,
+  exporting = false,
+):
+  | {
+      overview: Rendered;
+      playback: Rendered;
+      exportDetails?: true;
+    }
+  | undefined {
+  const design = designOf(options.design);
+  if (!design.surface) return;
+  const lang = options.lang ?? DEFAULT_LANG;
+  const source = readOrFail(input, lang);
+  const spec = KIND_FOLDERS[source.kind];
+  if (!spec.detail || partsOf(source.kind)?.mountInput) return;
+  const exportDetails = exporting && !spec.legacyStillExport;
+  const reader = !retainsPageTypography(spec, source);
+  if (!reader && spec.imageNumbering !== "edge-step") return;
+  return withDesign(options.design, () =>
+    withDrawnBlocks(source, options.blocks, lang, (diagram) => {
+      let paperFrame: PaperFrame | undefined;
+      const overview = renderRead(
+        diagram,
+        {
+          ...options,
+          still: true,
+          figure: true,
+          picture: true,
+          detailOverview: true,
+          keepReceiptRoom: true,
+          reader,
+          recordPaperFrame: (frame) => {
+            paperFrame = frame;
+          },
+        },
+        lang,
+      );
+      if (overview.scenes) return;
+      const approved = !reader && !overview.layout.readerTypography;
+      const { imageNumbers, strip: _strip, ...frame } = overview.layout;
+      const playback = withDrawingTypography(
+        overview.diagram,
+        () => {
+          const layout = frame;
+          if (layout.replayReveal) layout.reveal = layout.replayReveal;
+          if (approved && !layout.fitReceiptsOnPaper) {
+            const original = renderRead(diagram, { ...options, still: false, figure: false }, lang);
+            layout.receipts = original.layout.receipts;
+          } else if (paperFrame) {
+            const { x, top, width, height, lettering } = paperFrame;
+            const unit = currentDesign().type?.unit ?? 1;
+            const margin = READER_LOOK.padding;
+            layout.receipts =
+              frame.inlineValues || !overview.diagram.strip
+                ? []
+                : playbackReceipts(
+                    overview.diagram,
+                    { ...layout, imageNumbers },
+                    {
+                      x: (margin - x) / unit,
+                      y: (READER_LOOK.artworkTop - top) / unit,
+                      w: (width - margin * 2) / unit,
+                      h: (height - READER_LOOK.artworkTop - margin) / unit,
+                    },
+                    lettering,
+                  );
+          }
+          return drawLaid(
+            overview.diagram,
+            layout,
+            {
+              ...options,
+              still: false,
+              figure: false,
+              picture: true,
+              stepNumbers: false,
+              ...(approved ? {} : { readerPlayback: true as const }),
+              ...(exportDetails
+                ? {
+                    exportPlayback: {
+                      numbers: imageNumbers,
+                      serial: spec.detail?.serial
+                        ? serialNumbers(overview.diagram, overview.layout)
+                        : undefined,
+                    },
+                  }
+                : {}),
+              reader,
+              paperFrame,
+            },
+            lang,
+          );
+        },
+        reader,
+      );
+      return { overview, playback, ...(exportDetails ? { exportDetails: true as const } : {}) };
+    }),
+  );
+}
+
+/** Export-only changes leave the page's playhead and overlays alone. */
+export function drawExportPlayback(input: unknown, options: RenderOptions = {}) {
+  return drawReaderPlayback(input, options, true);
 }
 
 /**
@@ -1159,13 +1974,23 @@ function useUserBlocks(diagram: Diagram, lang: NotationLang): Diagram {
     if (error) fail(error);
     return found;
   };
+  const paper = currentDesign().surface !== undefined;
   const box = diagram.blocks.box?.map((b) => {
     const found = b.block === undefined ? undefined : find(b.block, "box");
     if (b.icon?.startsWith("+")) find(b.icon, "icon");
-    if (!found) return b;
-    boxes.set(b.id, found);
-    // 箱の行に書いた絵柄は後ろに広げて、定義の絵柄に勝たせる
-    return found.icon === undefined ? b : { icon: found.icon, ...b };
+    if (found) boxes.set(b.id, found);
+    if (!paper) return found?.icon === undefined ? b : { icon: found.icon, ...b };
+    const fill = b.fill ?? found?.fill;
+    const pattern = b.pattern ?? found?.pattern;
+    const border = b.border ?? found?.border;
+    const icon = b.icon ?? found?.icon;
+    return {
+      ...b,
+      ...(fill ? { fill } : {}),
+      ...(pattern ? { pattern } : {}),
+      ...(border ? { border } : {}),
+      ...(icon ? { icon } : {}),
+    };
   });
   for (const region of diagram.blocks.group ?? []) if (region.icon?.startsWith("+")) find(region.icon, "icon");
   for (const [s, step] of diagram.steps.entries())
@@ -1176,45 +2001,192 @@ function useUserBlocks(diagram: Diagram, lang: NotationLang): Diagram {
 
 /** 検査を通った原本を並べて描く */
 function renderRead(source: Diagram, options: DrawOptions, lang: NotationLang): Rendered {
+  const kind = KIND_FOLDERS[source.kind];
+  const reader = options.reader ?? (kind.readerOnRender?.(source) ? true : undefined);
+  return withDrawingTypography(
+    source,
+    () =>
+      renderComposition(source, reader === options.reader ? options : { ...options, reader }, lang),
+    reader,
+  );
+}
+
+function withDrawingTypography<T>(
+  source: Diagram | DiagramModel,
+  draw: () => T,
+  reader?: boolean,
+): T {
+  const { kind } = source;
+  const design = currentDesign();
+  const spec: Kind | undefined = KIND_FOLDERS[kind];
+  const grid = design.composition?.architecture.grid;
+  if (
+    (reader || (design.operation && spec?.operationPresentation)) &&
+    design.type &&
+    !retainsPageTypography(spec, source)
+  )
+    return withReaderParts(draw);
+  return spec?.drawingTypography && design.type && grid
+    ? withTypography(
+        { ...design.type, unit: grid.displayUnit, name: grid.displayName, note: grid.displayNote },
+        draw,
+      )
+    : draw();
+}
+
+/** Compose an unfolded layout under the same design and typography as the player. */
+export function layoutFold(
+  source: Diagram,
+  options: DrawOptions & { lang: NotationLang },
+  onlyFolded: boolean,
+): (Layout & { folds?: readonly { call: number }[] }) | undefined {
+  const { lang } = options;
+  return withDesign(options.design, () =>
+    withDrawnBlocks(source, options.blocks, lang, (prepared) =>
+      withDrawingTypography(
+        prepared,
+        () => {
+          const model = resolveCarry(toModel(prepared));
+          const parts = partsOf(model.kind, lang);
+          if (!parts?.fold) return;
+          const folded = parts.fold(model, options, lang);
+          if (onlyFolded && folded === model) return;
+          return parts.layout(takeNotes(folded).diagram, lang, options);
+        },
+        options.reader,
+      ),
+    ),
+  );
+}
+
+function renderComposition(source: Diagram, options: DrawOptions, lang: NotationLang): Rendered {
   const read = { diagram: source };
   // 並べ方と描き方は版1と同じ欄の形を読み、図の id もこの形の字から作る (#3346)。
   // 後から読む種類は、種類の名前で引いた部品の組が並べる前の直しと並べ方を持つ (#3656)。
   // 配管の図は `[fold]` の呼び出しの内側の段を、開くと頼まれていなければ 1 つの段にまとめてから並べる (#3389)
   // 止めて置く図 (#3801) は、種類の部品の組が持つ止めて置く時の直し (量の図は段の名前の所に図の題を出す) を、並べる前に当てる
-  const given = toModel(read.diagram);
+  const given = resolveCarry(toModel(read.diagram));
   const parts = partsOf(given.kind, lang);
   // 場面を書いた図 (#3878) は、場面を書ける種類の部品の組の場面の描き方が、場面ごとの図と縦に並べた図を描く
   if (given.scenes && parts?.scenes) return parts.scenes.render(given, options, lang);
-  const model = options.figure === true ? (parts?.figure?.(given) ?? given) : given;
+  const paper = currentDesign().surface !== undefined;
+  const model = options.figure === true && !paper ? (parts?.figure?.(given) ?? given) : given;
   // 札で見せる図 (#3877) は、箱の説明を名前の下の字から札へ移してから並べる。箱は説明の字の幅まで広がらない
   const { diagram, notes } = takeNotes(parts?.fold?.(model, options, lang) ?? model);
+  const reader =
+    paper && options.reader === true && !retainsPageTypography(KIND_FOLDERS[source.kind], source);
+  const placement = KIND_FOLDERS[source.kind].notation?.placement;
+  const baseModel = reader && !parts?.readerKeepsStrip ? { ...diagram, strip: undefined } : diagram;
+  const newPlacement =
+    diagram.placement ||
+    [...diagram.boxes, ...(diagram.flow?.choices ?? [])].some((b) => b.move || b.size) ||
+    diagram.regions?.some((r) => r.move || r.pad !== undefined || r.parent) ||
+    diagram.steps.some((s) =>
+      s.events.some((e) => e.type === "edge" && (e.out || e.in || e.via || e.along !== undefined)),
+    );
+  const usePlacement = placement && !placement.ownLayout && newPlacement;
+  const gridHandlesRows = placement?.fitGrid && baseModel.placement?.rows?.length;
+  const placedModel =
+    usePlacement && !gridHandlesRows ? withoutPlacementSides(baseModel) : baseModel;
   // 後から読む図の種類 (#3347) は部品の組の並べ方で並べ、時系列図は登録簿に登録した並べ方で並べ (#3345、#3763)、
   // 構成図と知らない種類は構成図の並べ方で並べる。種類の行に `[shape: pipe]` を書いた時系列図は、見た目の部品の組の並べ方で並べる (#3720)
   const look = sequenceLookFor(diagram, lang);
   const laid = look
     ? look.layout(diagram, lang)
     : parts
-      ? parts.layout(diagram, lang, options)
-      : eagerLayout(diagram.kind === "sequence" ? "sequence" : "architecture", lang)(diagram, lang);
+      ? parts.layout(
+          placedModel,
+          lang,
+          paper && options.figure && !(reader && parts.readerStillLayout)
+            ? { ...options, figure: false }
+            : options,
+        )
+      : eagerLayout(diagram.kind === "sequence" ? "sequence" : "architecture", lang)(
+          placedModel,
+          lang,
+          options.figure === true && imageNumberingOf(diagram.kind, options.design) !== undefined,
+          options.detailOverview,
+          options.compactPaper,
+        );
   // 札を持つ箱の印は、並べた箱の右上に置く (#3877)。並べ方が持つ目盛りの札 (#3896) の後ろに足す
-  const placed = [...(laid.noteCards ?? []), ...placeNotes(notes, laid.boxes)];
-  const layout = placed.length > 0 ? { ...laid, noteCards: placed } : laid;
-  const rendered = drawLaid(diagram, layout, options, lang);
-  return diagram === model || diagram.steps.length === model.steps.length ? rendered : { ...rendered, source: model };
+  const authoredNumbers =
+    usePlacement &&
+    options.detailOverview &&
+    !laid.imageNumbers &&
+    imageNumberingOf(diagram.kind, options.design) === "edge-step"
+      ? placeEdgeNumbers(diagram, laid, true)
+      : undefined;
+  const positioned =
+    usePlacement || laid.positionAuthoredCaptions
+      ? placeScene(
+          authoredNumbers ? { ...laid, ...authoredNumbers } : laid,
+          diagram,
+          placement?.fitGrid,
+          options.compactPaper,
+        )
+      : laid;
+  const placed = [...(positioned.noteCards ?? []), ...placeNotes(notes, positioned.boxes)];
+  const layout = placed.length > 0 ? { ...positioned, noteCards: placed } : positioned;
+  const rendered = drawLaid(diagram, layout, { ...options, reader }, lang);
+  return diagram === model || diagram.steps.length === model.steps.length
+    ? rendered
+    : { ...rendered, source: model };
 }
 
 /**
  * 並べた図を、図の種類の既定の色味と札の時刻の直しで描く。場面を書いた図 (#3878) の場面の描き方も、場面ごとの図をここで描く。
  * 色味を指定しない図は、図の種類の既定の色味で描く (#3398)。頁に止めて置く図 (#3801) は、頁の白い地に馴染む澄んだ色味 (`clear`) を既定にする
  */
-export function drawLaid(diagram: DiagramModel, layout: Layout, options: DrawOptions, lang: NotationLang): Rendered {
+export function drawLaid(
+  diagram: DiagramModel,
+  layout: Layout,
+  options: DrawOptions,
+  lang: NotationLang,
+): Rendered {
+  const hasAsync = diagram.steps.some(({ events }) =>
+    events.some((event) => event.type === "edge" && event.async),
+  );
+  if (hasAsync)
+    layout = {
+      ...layout,
+      edges: layout.edges.map((edge) => {
+        const event = diagram.steps[edge.step]?.events[edge.event];
+        return event?.type === "edge" && event.async ? { ...edge, async: true } : edge;
+      }),
+    };
   const parts = partsOf(diagram.kind, lang);
-  const kindPalette = options.palette === undefined ? (KIND_PALETTE[diagram.kind] ?? (options.figure === true ? "clear" : undefined)) : undefined;
+  const kindPalette =
+    options.palette === undefined && designOf(options.design).palette === undefined
+      ? (KIND_PALETTE[diagram.kind] ?? (options.figure === true ? "clear" : undefined))
+      : undefined;
   const drawn = kindPalette === undefined ? options : { ...options, palette: kindPalette };
-  const timeline = buildTimeline(diagram, options.still === true);
+  let timeline = buildTimeline(diagram, options.still === true);
+  if (options.readerPlayback && layout.replayShortSteps?.length) {
+    const short = new Set(layout.replayShortSteps);
+    let elapsed = timeline.steps[0]?.start ?? 0;
+    const steps = timeline.steps.map((span, i) => {
+      const start = elapsed;
+      elapsed += (span.end - span.start) * (short.has(i) ? READER_LOOK.operation.stage.silent : 1);
+      return { start, end: elapsed };
+    });
+    const tail = timeline.total - (timeline.steps.at(-1)?.end ?? 0);
+    const total = elapsed + tail;
+    timeline = {
+      ...timeline,
+      steps,
+      total,
+      last: timeline.last + total - timeline.total,
+      stills: steps.map((span, i) =>
+        i === steps.length - 1
+          ? timeline.stills.at(-1)! + total - timeline.total
+          : span.end - 0.005,
+      ),
+    };
+  }
   // 札の時刻は部品の組が直す。手順の図は段の印の点と運ぶ物と光る間を直し (#3561)、
   // 回り続ける図と表どうしの関係の図の札は、走り出しを待たずに出て段の終わりに消える (#3623、#3618)
-  const timed = parts?.times?.(diagram, timeline) ?? timeline;
+  const revealed = revealTimeline(diagram, layout, timeline);
+  const timed = revealed.reveal ? revealed : (parts?.times?.(diagram, timeline) ?? timeline);
   return renderLayout(diagram, layout, timed, drawn);
 }
 
@@ -1228,6 +2200,43 @@ export function renderLayout(
   timeline: Timeline,
   options: DrawOptions = {},
 ): Rendered {
+  return withDesign(options.design, () =>
+    withDrawingTypography(
+      diagram,
+      () =>
+        layout.readerTypography
+          ? withReaderParts(() => paintLayout(diagram, layout, timeline, options))
+          : paintLayout(diagram, layout, timeline, options),
+      options.reader,
+    ),
+  );
+}
+
+function paintLayout(
+  diagram: DiagramModel,
+  placed: Layout,
+  timeline: Timeline,
+  options: DrawOptions,
+): Rendered {
+  const numbering = options.figure && imageNumberingOf(diagram.kind, options.design);
+  const numbered =
+    numbering === "edge-step" && !placed.imageNumbers
+      ? placeEdgeNumbers(diagram, placed, true)
+      : undefined;
+  if (numbered) placed = { ...placed, ...numbered };
+  const markers = numbering ? imageNumbers(diagram, placed, numbering) : undefined;
+  const paper =
+    numbering === "ordered-box" &&
+    diagram.strip &&
+    markers &&
+    !(options.detailOverview && options.reader)
+      ? withImageReceipts(diagram, placed, markers)
+      : placed;
+  const staged = markers ? { ...paper, imageNumbers: markers } : paper;
+  const layout =
+    numbering === "edge-step" && !options.detailOverview && !options.freezeFigure
+      ? fitExportReceipts(staged)
+      : staged;
   const theme: Theme = options.theme === "dark" ? "dark" : "light";
   const palette = paletteOf(options, theme);
   const ink: Ink[] = [];
@@ -1243,12 +2252,52 @@ export function renderLayout(
   // HTML で描く種類 (判定の表、#3879) は SVG を描かず、種類の部品が HTML の字を返す。字を記録しないので、重なりと崩れも数えない
   const html = partsOf(layout.kind)?.html;
   // 手描きの線は描き終えた SVG の形を描き替える。崩れは描いた時に記録した字と線から数えるので、描き替えても変わらない
-  const htmlFigure = figure ? { className: `dg-still-${nameOf(`${paletteVars(palette, theme)}|${paletteVars(figure.dark, "dark")}`)}`, dark: figure.dark } : undefined;
-  const svg = html
+  const htmlFigure = figure
+    ? {
+        className: `dg-still-${nameOf(`${paletteVars(palette, theme)}|${paletteVars(figure.dark, "dark")}`)}`,
+        dark: figure.dark,
+      }
+    : undefined;
+  const playback = nativePlayback(timeline);
+  const markup = html
     ? options.picture === true && html.picture
-      ? html.picture(layout, palette, theme)
+      ? html.picture(
+          layout,
+          palette,
+          theme,
+          options.titleOutside,
+          playback?.duration,
+          figure !== undefined,
+          options.readerPlayback && playback
+            ? playbackTimeline(timeline, playback).steps.map((span) => span.start)
+            : undefined,
+        )
       : html.markup(layout, palette, theme, htmlFigure)
-    : drawLines(drawSvg(diagram, layout, timeline, palette, theme, undefined, ink, traces, framed, pieces, strokes, figure), options.line, options.lang ?? DEFAULT_LANG);
+    : drawSvg(
+        diagram,
+        layout,
+        timeline,
+        palette,
+        theme,
+        undefined,
+        ink,
+        traces,
+        framed,
+        pieces,
+        strokes,
+        figure,
+        options.stepNumbers,
+        options,
+      );
+  const svg = markup.startsWith("<svg")
+    ? drawLines(markup, options.line, options.lang ?? DEFAULT_LANG).replace(
+        "<!--dragon-serial-numbers-->",
+        () =>
+          serialNumbers(diagram, layout)
+            .map(({ svg }) => svg)
+            .join(""),
+      )
+    : markup;
   // 箱の札を種類の部品の組が描く図の種類 (時間軸の図と列の図) は、崩れの確かめも共通の描き方が箱の札を描いた図の種類の箱だけを見る
   const carded = partsOf(layout.kind)?.ownBoxes ? [] : layout.boxes.filter((box) => !box.ghost);
   const breaks = options.findBreaks?.({
@@ -1268,11 +2317,19 @@ export function renderLayout(
     palette: palette.id,
     theme,
     ...(diagram.view ? { view: diagram.view } : {}),
-    fonts: { ...FONTS },
+    ...(currentDesign().surface ? { fitContents: true as const } : {}),
+    fonts: currentDesign().fonts
+      ? { sans: HANDWRITTEN_FONT, mono: HANDWRITTEN_FONT }
+      : { ...FONTS },
     layout,
-    timeline,
+    timeline: playback ? playbackTimeline(timeline, playback) : timeline,
     diagram,
     overlaps: findOverlaps(ink, timeline.stills, traces),
     ...(breaks ? { breaks } : {}),
   };
+}
+
+export function imageNumberingOf(kind: DiagramModel["kind"], design?: DesignName) {
+  const spec: Kind | undefined = KIND_FOLDERS[kind];
+  return designOf(design).composition?.imageNumber ? spec?.imageNumbering : undefined;
 }

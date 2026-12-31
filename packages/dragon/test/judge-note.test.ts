@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 判定の表 (#3879) の規則の見出しと例の名前を押すと、すぐ下に説明の札を開く (#3890)。
+ * 判定表 (#3879) の規則の見出しと例の名前を押すと、すぐ下に説明の札を開く (#3890)。
  *
  * 1 行目に `[note: pop]` を書いた表 (札で見せる表) では、`note` を持つ規則の見出しのセルと例の名前のセルが押せる所になり、
  * 名前のすぐ右に箱の札 (#3877) と同じ i の丸を持つ。押すとそのセルのすぐ下に札が開き、
@@ -10,7 +10,7 @@
  * 印刷の形では全ての札を開き、表の下に並べる。
  *
  * 画面の大きさを測れない jsdom では、押したセルと図の枠の四角を検査が決め、札をその四角から置く位置を確かめる。
- * 検査は種類を登録しない入口 (`src/core.ts`) と、判定の表の種類の登録の file だけを読む (#3763)。
+ * 検査は種類を登録しない入口 (`src/core.ts`) と、判定表の種類の登録の file だけを読む (#3763)。
  */
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -136,13 +136,19 @@ const mounted: { destroy(): void }[] = [];
 const hosts: HTMLElement[] = [];
 
 /** 記法 `text` の図を頁に置く。置けない時は判定の文で落とし、`undefined` を返す */
-function mount(text: string): { host: HTMLElement; player: dragon.Player } | undefined {
+function mount(
+  text: string,
+  controls?: "full",
+): { host: HTMLElement; player: dragon.Player } | undefined {
   const diagram = diagramOf(text);
   if (diagram === undefined) return undefined;
   const host = document.createElement("div");
   document.body.append(host);
   hosts.push(host);
-  const player = dragon.mountDiagram(host, diagram, { lang: "ja" });
+  const player = dragon.mountDiagram(host, diagram, {
+    lang: "ja",
+    ...(controls === "full" ? { controls, design: "classic" as const } : {}),
+  });
   mounted.push(player);
   return { host, player };
 }
@@ -151,7 +157,10 @@ const isMedia = (rule: CSSRule): rule is CSSMediaRule => "media" in rule && "css
 const isStyle = (rule: CSSRule): rule is CSSStyleRule => "selectorText" in rule && "style" in rule;
 
 /** 見た目の規則 `sheet` の、画面の規則と印刷の形の規則 */
-function rulesIn(sheet: CSSStyleSheet | null | undefined): { screen: CSSStyleRule[]; print: CSSStyleRule[] } {
+function rulesIn(sheet: CSSStyleSheet | null | undefined): {
+  screen: CSSStyleRule[];
+  print: CSSStyleRule[];
+} {
   const all = [...(sheet?.cssRules ?? [])];
   return {
     screen: all.filter(isStyle),
@@ -313,7 +322,7 @@ describe("判定の表の説明の札 (#3890)", () => {
   });
 
   it("judge-pop-card-closes", () => {
-    const placed = mount(table());
+    const placed = mount(table(), "full");
     if (!placed) return;
     const { host, player } = placed;
     player.goTo(0);
@@ -471,12 +480,12 @@ describe("判定の表の説明の札 (#3890)", () => {
 
   it("judge-pop-documented", () => {
     const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
-    // 使い方の頁の札の段落は、札で見せる図の種類に判定の表を挙げる
+    // 使い方の頁の札の段落は、札で見せる図の種類に判定表を挙げる
     const docs = read("packages/dragon/src/blocks/pop/gallery/docs.ts");
     const [ja = "", en = ""] = docs.split(/\n\s*en: \[/u);
     expect(ja, "使い方の頁の札の段落 (日本語) が判定の表を挙げない").toContain("判定の表");
     expect(en, "使い方の頁の札の段落 (英語) が判定の表を挙げない").toMatch(/judge tables?/iu);
-    // 手引きの判定の表の節は、[note: pop] の書き方を持ち、判定の下に外れた規則が並ぶとは書かない
+    // 手引きの判定表の節は、[note: pop] の書き方を持ち、判定の下に外れた規則が並ぶとは書かない
     const section = (file: string, heading: string): string => {
       const text = read(file);
       const start = text.indexOf(heading);
@@ -484,8 +493,8 @@ describe("判定の表の説明の札 (#3890)", () => {
       const end = text.indexOf("\n### ", start + heading.length);
       return text.slice(start, end < 0 ? undefined : end);
     };
-    const guideJa = section("packages/dragon/examples/quick-start.md", "### 判定の表");
-    const guideEn = section("packages/dragon/examples/quick-start.en.md", "### Judge table");
+    const guideJa = section("packages/dragon/examples/quick-start.md", "### 判定表");
+    const guideEn = section("packages/dragon/examples/quick-start.en.md", "### Decision table");
     expect(guideJa, "手引き (日本語) の判定の表の節").toContain("[note: pop]");
     expect(guideEn, "手引き (英語) の判定の表の節").toContain("[note: pop]");
     expect(guideJa, "手引き (日本語) が判定の下に外れた規則が並ぶと書く").not.toContain("その下に外れた規則の番号と名前が並ぶ");
@@ -493,7 +502,7 @@ describe("判定の表の説明の札 (#3890)", () => {
   });
 
   it("judge-rule-notes-documented", () => {
-    // 手引きの判定の表の節の規則の行は、札で見せない表の規則の note を表の下に並べると書き、値の下に出すとは書かない (#4008)
+    // 手引きの判定表の節の規則の行は、札で見せない表の規則の note を表の下に並べると書き、値の下に出すとは書かない (#4008)
     const ruleLine = (file: string, start: string): string => {
       const text = readFileSync(join(ROOT, file), "utf8");
       const line = text.split("\n").find((one) => one.startsWith(start)) ?? "";

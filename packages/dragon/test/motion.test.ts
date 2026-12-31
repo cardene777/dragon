@@ -8,8 +8,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { exampleJson, type Json } from "./diagram-support";
-import { type Motion, motionOf } from "./motion-support";
-import type { Rendered } from "./render-support";
+import { type Motion, motionFrom, motionOf } from "./motion-support";
+import { draw, type Rendered } from "./render-support";
 import "../src/kind-use/architecture";
 import "../src/kind-use/sequence";
 
@@ -27,6 +27,9 @@ const SAMPLES = [
   ["OAuth", "oauth.json"],
   ["CCIP", "ccip.json"],
 ] as const;
+
+const classicMotion = (diagram: Json): Motion =>
+  motionFrom(draw("renderDiagram")(diagram, { design: "classic" }));
 
 /** 段 `s` で動く箱。線の両端と、処理か書き換えをする箱 */
 function moving(diagram: Json, s: number): Set<string> {
@@ -75,7 +78,7 @@ describe("止め絵", () => {
   it("still-lights-only-moving-boxes", () => {
     for (const [name, file] of SAMPLES) {
       const diagram = exampleJson(file);
-      const m = motionOf(diagram);
+      const m = classicMotion(diagram);
       const { layout, timeline } = m.rendered;
       const cards = [...m.doc.querySelectorAll(".dg-st")];
       expect(cards.length, `${name} の箱の数`).toBe(layout.boxes.length);
@@ -93,7 +96,7 @@ describe("止め絵", () => {
 
   it("still-dims-past-lines", () => {
     for (const [name, file] of SAMPLES) {
-      const m = motionOf(exampleJson(file));
+      const m = classicMotion(exampleJson(file));
       const drawn = lines(m);
       m.rendered.timeline.stills.forEach((t, s) => {
         const now = drawn.filter((d) => d.time.step === s).map((d) => m.opacity(d.line, t));
@@ -108,7 +111,7 @@ describe("止め絵", () => {
 
   it("still-marks-past-badges", () => {
     for (const [name, file] of SAMPLES) {
-      const m = motionOf(exampleJson(file));
+      const m = classicMotion(exampleJson(file));
       const badges = [...m.doc.querySelectorAll(".dg-bd")];
       expect(badges.length, `${name} の段の番号の数`).toBe(m.rendered.timeline.steps.length);
       m.rendered.timeline.stills.forEach((t, s) => {
@@ -127,7 +130,7 @@ describe("止め絵", () => {
   });
 
   it("still-carrier-at-rest", () => {
-    const m = motionOf(exampleJson("ccip.json"));
+    const m = classicMotion(exampleJson("ccip.json"));
     const { layout, timeline } = m.rendered;
     const shapes = [...new Set([...m.doc.querySelectorAll(".dg-coin, .dg-car, .dg-env")].map((el) => el.parentElement as Element))];
     const carriers = timeline.carriers.filter((c) => layout.edges.some((e) => e.step === c.step && e.event === c.event));
@@ -148,8 +151,12 @@ describe("止め絵", () => {
 describe("線", () => {
   it("line-draws-before-its-head", () => {
     for (const [name, file] of SAMPLES) {
-      const m = motionOf(exampleJson(file));
-      const dash = /\.dg-e-on\{[^}]*stroke-dasharray:([\d. ]+)/.exec(m.rendered.svg)?.[1]?.trim().split(/\s+/).map(Number);
+      const m = classicMotion(exampleJson(file));
+      const dash = /\.dg-e-on\{[^}]*stroke-dasharray:([\d. ]+)/
+        .exec(m.rendered.svg)?.[1]
+        ?.trim()
+        .split(/\s+/)
+        .map(Number);
       expect(dash, `${name} の色の線に点線の模様が無い`).toBeDefined();
       for (const { time, line, head } of lines(m)) {
         const where = `${name} の段 ${time.step + 1} の線`;
@@ -167,7 +174,7 @@ describe("線", () => {
 
   it("flow-runs-forward-in-its-step", () => {
     for (const [name, file] of SAMPLES) {
-      const m = motionOf(exampleJson(file));
+      const m = classicMotion(exampleJson(file));
       const { stills } = m.rendered.timeline;
       for (const { time, flow } of lines(m)) {
         const where = `${name} の段 ${time.step + 1} の線の流れる点`;
@@ -184,7 +191,7 @@ describe("線", () => {
 
   it("lines-relit-after-last-step", () => {
     for (const [name, file] of SAMPLES) {
-      const m = motionOf(exampleJson(file));
+      const m = classicMotion(exampleJson(file));
       const { stills, last } = m.rendered.timeline;
       const final = stills.length - 1;
       const drawn = lines(m);
@@ -197,9 +204,23 @@ describe("線", () => {
 });
 
 describe("運ぶ物", () => {
+  it("handwritten-carriers-are-visible-only-after-playback-starts", () => {
+    const motion = motionOf(exampleJson("oauth.json"));
+    const { timeline } = motion.rendered;
+    const carriers = [...motion.doc.querySelectorAll('[data-reveal="carrier"]')];
+    expect(carriers.length).toBeGreaterThan(0);
+    for (const carrier of carriers) {
+      expect(motion.opacity(carrier, 0)).toBeLessThan(0.01);
+    }
+    const midpoints = timeline.carriers.map(({ start, end }) => (start + end) / 2);
+    expect(
+      carriers.some((carrier) => midpoints.some((t) => motion.opacity(carrier, t) > 0.99)),
+    ).toBe(true);
+  });
+
   it("carrier-shown-as-timeline", () => {
     for (const [name, file] of SAMPLES) {
-      const m = motionOf(exampleJson(file));
+      const m = classicMotion(exampleJson(file));
       const { layout, timeline } = m.rendered;
       const shapes = [...new Set([...m.doc.querySelectorAll(".dg-coin, .dg-car, .dg-env")].map((el) => el.parentElement as Element))];
       const carriers = timeline.carriers.filter((c) => layout.edges.some((e) => e.step === c.step && e.event === c.event));

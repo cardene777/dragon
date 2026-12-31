@@ -185,3 +185,57 @@ step The seller picks the top bid
   pick won
   stamp won: Sold
 ```
+
+## The same diagram in JSON
+
+This short JSON draws the [lineup example in the cheatsheet](../cheatsheet.md#lineup).
+
+```json
+{
+  "kind": "lineup",
+  "title": "A queue",
+  "boxes": [
+    {
+      "id": "wait",
+      "name": "Waiting"
+    },
+    {
+      "id": "done",
+      "name": "Done",
+      "color": "blue"
+    }
+  ],
+  "items": [
+    {
+      "id": "a"
+    },
+    {
+      "id": "b"
+    }
+  ],
+  "steps": [
+    {
+      "title": "Line up",
+      "say": "Two jobs wait.",
+      "line": {
+        "wait": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "title": "Serve",
+      "say": "The first job is done.",
+      "line": {
+        "wait": [
+          "b"
+        ],
+        "done": [
+          "a"
+        ]
+      }
+    }
+  ]
+}
+```

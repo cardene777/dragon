@@ -1,5 +1,5 @@
 /**
- * 枝分かれの図 (#3164)。
+ * Gitのブランチ図 (#3164)。
  *
  * git の枝に commit が積まれ、rebase や merge commit で取り込まれる様子を段で追う図。原本の JSON の `kind` は `git` で、
  * 枝の並びは種類の欄 `git.branches` に、commit を積む出来事 (`commit`) と枝を切る出来事 (`branch`) は段の中に置く。
@@ -9,7 +9,7 @@
  * 見た目の元は試作の `docs/design/base/scenes/git.js`。hash と一言は丸の外側に 2 行で置く (step 2 で本人が選んだ)。
  *
  * 置き場所 (`layout`) と時刻の表 (`timeline`) は描く部品が返す値で確かめ、点線の丸と札は SVG の印で確かめる。
- * 見本の file と、枝分かれの図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
+ * 見本の file と、Gitのブランチ図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,16 +27,16 @@ const EXAMPLES = join(process.cwd(), "packages/dragon/examples");
 
 /** 試作 (`git.js`) の 11 段の題 */
 const REBASE_STEPS = [
-  "main にある",
-  "枝を切る",
+  "mainにある",
+  "ブランチを切る",
   "作業を積む",
-  "main が進む",
-  "rebase を始める",
+  "mainが進む",
+  "rebaseを始める",
   "衝突で止まる",
   "直して続ける",
-  "D を当て直す",
+  "Dを当て直す",
   "検査が通る",
-  "main を早送り",
+  "mainを早送り",
   "一直線の履歴",
 ] as const;
 
@@ -207,9 +207,16 @@ function smallGit(): Json {
 describe("枝分かれの図の原本の JSON (#3164)", () => {
   it("schema-accepts-git-diagram", () => {
     const checked = api("validateDiagram")(smallGit());
-    expect(checked.ok, `最小の枝分かれの図が検査で落ちる: ${JSON.stringify(checked.ok ? [] : checked.errors)}`).toBe(true);
-    // 作業ツリーのような箱を持つ枝分かれの図も通る
-    const withBox = patched(smallGit(), ["boxes"], [{ id: "tree", name: "作業ツリー", sub: "手元のファイル", icon: "doc" }]);
+    expect(
+      checked.ok,
+      `最小の枝分かれの図が検査で落ちる: ${JSON.stringify(checked.ok ? [] : checked.errors)}`,
+    ).toBe(true);
+    // 作業ツリーのような箱を持つGitのブランチ図も通る
+    const withBox = patched(
+      smallGit(),
+      ["boxes"],
+      [{ id: "tree", name: "作業ツリー", sub: "手元のファイル", icon: "doc" }],
+    );
     const boxed = api("validateDiagram")(withBox);
     expect(boxed.ok, `箱を持つ枝分かれの図が検査で落ちる: ${JSON.stringify(boxed.ok ? [] : boxed.errors)}`).toBe(true);
   });
@@ -288,9 +295,16 @@ describe("枝分かれの図の記法 (#3164)", () => {
         const parsed = parse(lines.join("\n"), { lang });
         const first: LineError | undefined = parsed.ok ? undefined : parsed.errors[0];
         expect(first?.line, `${name} が ${line} 行目の誤りにならない (${lang})`).toBe(line);
-        // 枝分かれの図の頭の語を名指して、その図でしか書けないことを示す
-        expect(first?.message ?? "", `${name} の誤りの文が枝分かれの図 (git) を名指さない (${lang})`).toContain("git");
-        if (lang === "en") expect(KANA.test(first?.message ?? ""), `${name} の英語の誤りの文に仮名か漢字がある: ${first?.message}`).toBe(false);
+        // Gitのブランチ図の頭の語を名指して、その図でしか書けないことを示す
+        expect(
+          first?.message ?? "",
+          `${name} の誤りの文が枝分かれの図 (git) を名指さない (${lang})`,
+        ).toContain("git");
+        if (lang === "en")
+          expect(
+            KANA.test(first?.message ?? ""),
+            `${name} の英語の誤りの文に仮名か漢字がある: ${first?.message}`,
+          ).toBe(false);
       }
     }
   });
@@ -300,9 +314,17 @@ describe("枝分かれの図の記法 (#3164)", () => {
     for (const kind of ["sequence", "architecture"] as const) {
       const text = [`${kind} 参照の名札`, "box main as 本線", "box HEAD as 今の場所", "step 送る", "  say 送る。", "  main -> HEAD: 送る"].join("\n");
       const parsed = parse(text);
-      expect(parsed.ok, `${kind} で main と HEAD を名札にした箱が読めない: ${parsed.ok ? "" : JSON.stringify(parsed.errors)}`).toBe(true);
-      const diagram = (parsed.ok ? parsed.diagram : {}) as unknown as Source & { steps: { events: (SourceEvent & { carry?: { kind: string } })[] }[] };
-      expect(diagram.blocks?.box?.map((b) => b.id), `${kind} の箱の名札`).toEqual(["main", "HEAD"]);
+      expect(
+        parsed.ok,
+        `${kind} で main と HEAD を名札にした箱が読めない: ${parsed.ok ? "" : JSON.stringify(parsed.errors)}`,
+      ).toBe(true);
+      const diagram = (parsed.ok ? parsed.diagram : {}) as unknown as Source & {
+        steps: { events: (SourceEvent & { carry?: { kind: string } })[] }[];
+      };
+      expect(
+        diagram.blocks?.box?.map((b) => b.id),
+        `${kind} の箱の名札`,
+      ).toEqual(["main", "HEAD"]);
       const line = diagram.steps?.[0]?.events?.[0];
       expect(line && { type: line.type, from: line.from, to: line.to, carry: line.carry?.kind }, `${kind} の main から HEAD への線`).toEqual({ type: "edge", from: "main", to: "HEAD", carry: "envelope" });
     }

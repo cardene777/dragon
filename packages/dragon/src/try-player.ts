@@ -17,16 +17,29 @@
  */
 import { pressSpot } from "./blocks/press/draw";
 import type { TryLayout } from "./kinds/try/layout";
+import type { KindParts } from "./kinds/kind-parts";
+import type { mountTryScenes } from "./try-scenes-player";
 import { textWidth } from "./layout/measure";
-import { TRY_LOOK } from "./look/try";
+import { TRY_LOOK, TRY_PRIMARY } from "./look/try";
 import { LOOK, TYPE } from "./look/values";
 import { cssFont as font } from "./render/parts";
 import type { DiagramModel, Step, TryPart } from "./schema";
 import { accepts, askFields, fromsOf, intoOf, stopOf, takesOf, type TryState } from "./try-state";
+
+declare module "./kinds/registry" {
+  interface LaterKinds {
+    try: {
+      parts: KindParts<TryLayout>;
+      mountTryControls: typeof mountTryControls;
+      mountTryScenes: typeof mountTryScenes;
+    };
+  }
+}
 import { mountStageControls, stageTexts } from "./stage-player";
 import type { Styles } from "./adopt-css";
 import { TRY_TEXT } from "./try-text";
 import type { NotationLang } from "./words";
+import { READER_LOOK } from "./look/typography";
 
 type Part<T extends TryPart["type"]> = Extract<TryPart, { type: T }>;
 /** 入力の帯と書き換えの欄。選択肢を持つ欄は選ぶ欄、持たない欄は文字の欄 (#3422) */
@@ -49,6 +62,8 @@ function tryCss(): string {
   // 送る釦と決める釦と入力の縁は、図のチップとブロックと同じ色で塗る
   const tint = `var(--c-${TRY_LOOK.color.part})`;
   return [
+    `.dg-player[data-try]{--try-primary:${TRY_PRIMARY.light.fill};--try-primary-ink:${TRY_PRIMARY.light.ink}}`,
+    `.dg-player[data-try][data-theme=dark]{--try-primary:${TRY_PRIMARY.dark.fill};--try-primary-ink:${TRY_PRIMARY.dark.ink}}`,
     `.dg-try{display:flex;flex-direction:column;gap:${px(P.gap / 2)}}`,
     `.dg-ask{container:dg-ask/inline-size;margin:0;padding:${px(A.pad)};border:${hair} solid var(--hair);border-radius:${px(P.radius)};background:var(--sunk)}`,
     ".dg-ask[hidden]{display:none}",
@@ -70,8 +85,8 @@ function tryCss(): string {
     `.dg-caret::before{content:"";position:absolute;left:50%;top:${px(A.caret.h - A.caret.w / 2)};width:${px(A.caret.w / Math.SQRT2)};height:${px(A.caret.w / Math.SQRT2)};box-sizing:border-box;border-right:${px(A.caret.line)} solid currentColor;border-bottom:${px(A.caret.line)} solid currentColor;transform:translate(-50%,-50%) rotate(45deg)}`,
     `.dg-act{all:unset;display:inline-block;text-align:center;box-sizing:border-box;flex:none;min-width:${px(P.touch)};min-height:${px(P.touch)};margin:0;padding:0 ${px(A.side)};border:${hair} solid var(--line);border-radius:${px(A.radius)};background:var(--surf);color:var(--ink);${font(TYPE.button)};cursor:pointer}`,
     `.dg-act:focus-visible{outline:${px(P.focus)} solid var(--c-blue);outline-offset:${px(P.focus)}}`,
-    `.dg-act:is([data-dragon="send"],[data-dragon="apply"]){border-color:${tint};background:${tint};color:var(--on-c)}`,
-    `.dg-act:disabled{opacity:${A.dim};cursor:not-allowed}`,
+    '.dg-act:is([data-dragon="send"],[data-dragon="apply"]){border-color:var(--try-primary);background:var(--try-primary);color:var(--try-primary-ink)}',
+    `.dg-act:disabled{opacity:var(--try-disabled-opacity,${A.dim});cursor:not-allowed}`,
     `.dg-why{margin:0;${font(TYPE.askReason)};color:var(--t-amber);white-space:pre-line}`,
     ".dg-why:empty{display:none}",
     // 図の上の釦の層は図 (SVG) と同じ所と大きさに置き、釦の位置を図の寸法の割合で決める。層は図のチップへの押下を遮らない
@@ -84,6 +99,8 @@ function tryCss(): string {
     `@container dg-ask (width < ${px(P.narrow)}){.dg-ask-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}.dg-field{min-width:0;max-width:none}.dg-act{width:100%;min-width:0}}`,
     // 角を落とす色味は、帯と入力と釦の角を丸めない (#3344)
     '.dg-player[data-corner="cut"] :is(.dg-ask,.dg-in,.dg-act){border-radius:0}',
+    `[data-operation-reader] .dg-try{box-sizing:border-box;width:100%;max-width:${READER_LOOK.width}px;margin:14px auto 0;background:var(--bg);border:1px solid var(--receipt-key,var(--line));padding:${READER_LOOK.parts.box.padding}px;border-radius:12px}[data-operation-reader] .dg-ask{padding:0;border:0;background:transparent}[data-operation-reader] .dg-ask-row{align-items:center}[data-operation-reader] .dg-field{flex:0 1 ${READER_LOOK.operation.tryForm.width}px;flex-direction:row;align-items:center}[data-operation-reader] .dg-field:not(:first-of-type){flex-basis:auto}[data-operation-reader] .dg-field:not(:first-of-type) input.dg-in{width:${READER_LOOK.operation.tryForm.narrow}px}[data-operation-reader] .dg-field:has(select){flex-shrink:0}[data-operation-reader] select.dg-in{white-space:nowrap;min-width:fit-content}[data-operation-reader] .dg-caret{bottom:${px((READER_LOOK.operation.tryForm.fieldHeight - A.caret.h) / 2)}}[data-operation-reader] .dg-fl{font-weight:400;font-size:${READER_LOOK.type.note}px;color:var(--ink);white-space:nowrap;overflow:visible}[data-operation-reader] :is(.dg-act,.dg-in){min-height:${READER_LOOK.operation.tryForm.fieldHeight}px;height:${READER_LOOK.operation.tryForm.fieldHeight}px}[data-operation-reader] [data-dragon=send]+[data-dragon=press]{margin-inline-start:auto}[data-operation-reader] .dg-try-title{font-size:${READER_LOOK.type.name}px;font-weight:700}[data-operation-reader] .dg-bar:not(:has([data-dragon=play])){display:none}`,
+    `@container dg-ask (width < ${px(P.narrow)}){[data-operation-reader] .dg-field:has(select){grid-column:1/-1;min-width:0!important;flex-wrap:wrap;max-width:100%}[data-operation-reader] .dg-field:has(select) select.dg-in{min-width:0;max-width:100%;width:100%}[data-operation-reader] .dg-field:has(select) .dg-fl{white-space:normal;overflow-wrap:anywhere}}`,
   ].join("");
 }
 
@@ -182,7 +199,8 @@ export function mountTryControls(
   add: (step: Step) => boolean,
   set?: (steps: Step[], from?: number) => boolean,
 ): TryControls {
-  if (model.try?.stage !== undefined && set !== undefined) return mountStageControls(doc, styles, model, lang, set);
+  if (model.try?.stage !== undefined && set !== undefined)
+    return mountStageControls(doc, styles, model, lang, set, layout.presentation !== undefined);
   ensureTryCss(doc, styles);
   const words = TRY_TEXT[lang];
   const parts = model.try?.parts ?? [];
@@ -255,6 +273,10 @@ export function mountTryControls(
       const longest = Math.max(0, ...options.map((option) => textWidth(option, TYPE.askInput)));
       const least = Math.ceil(Math.max(longest + 2 * A.inset + A.arrow + 2 * LOOK.stroke.hair, textWidth(label, TYPE.askLabel)));
       box.style.setProperty("--dg-field-min", px(least));
+      if (layout.presentation)
+        box.style.minWidth = px(
+          longest + READER_LOOK.operation.tryForm.selectGutter + textWidth(label, TYPE.askLabel),
+        );
       input = select;
     } else {
       const text = doc.createElement("input");
@@ -283,7 +305,12 @@ export function mountTryControls(
   const row = doc.createElement("div");
   row.className = "dg-ask-row";
   form.append(row);
-  const inputs = ask ? fields.map((name) => field(name, name)) : [];
+  const authored = layout.presentation
+    ? (model.steps.flatMap((step) => step.events.filter((event) => event.type === "ask"))[1]
+        ?.values ??
+      model.steps.flatMap((step) => step.events.filter((event) => event.type === "ask"))[0]?.values)
+    : undefined;
+  const inputs = ask ? fields.map((name, i) => field(name, name, authored?.[i] ?? "")) : [];
   const send = ask ? button("send", words.trySend, "submit") : undefined;
   const pressed = new Map(
     presses.map((p) => {
@@ -293,6 +320,12 @@ export function mountTryControls(
       return [p.id, b] as const;
     }),
   );
+  if (layout.presentation) {
+    const title = doc.createElement("span");
+    title.className = "dg-try-title";
+    title.textContent = lang === "ja" ? "自分で試す" : "Try it";
+    row.append(title);
+  }
   row.append(...inputs.map((i) => i.label), ...(send ? [send] : []));
   const reason = doc.createElement("p");
   reason.className = "dg-why";
@@ -376,8 +409,14 @@ export function mountTryControls(
       const at = froms.findIndex((id, i) => (last?.queues[id]?.length ?? 0) < need(i));
       const short = froms[at];
       b.disabled = short !== undefined;
-      if (short !== undefined)
-        reasons.push((last?.queues[short]?.length ?? 0) === 0 ? words.tryEmpty(short, p.id) : words.tryShort(short, p.id, takes[at] ?? 0));
+      const message =
+        short === undefined
+          ? ""
+          : (last?.queues[short]?.length ?? 0) === 0
+            ? words.tryEmpty(short, p.id)
+            : words.tryShort(short, p.id, takes[at] ?? 0);
+      if (layout.presentation) b.title = message;
+      else if (message) reasons.push(message);
     }
     blocked = reasons;
     notice = "";

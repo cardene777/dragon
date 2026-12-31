@@ -2,7 +2,7 @@ flow Taking an application
 
 box form as Receive the form
 choice ok as Filled in?
-box send as Accept [color: green]
+box send as Accept [color: blue]
 box back as Ask for a fix [color: rose]
 
 ok -> back: No

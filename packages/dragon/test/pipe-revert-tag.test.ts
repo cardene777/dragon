@@ -14,6 +14,7 @@ import { join } from "node:path";
 import * as dragon from "../src/core";
 import { describe, expect, it } from "vitest";
 import "../src/kind-use/pipe";
+import "../src/render/pen-all";
 import "./built-globals";
 import { OUT, VARIANTS } from "../scripts/snapshot-variants.mjs";
 import { JSDOM } from "jsdom";
@@ -155,7 +156,7 @@ const drawn = (
   lang: Lang,
   where: string,
   options: Record<string, unknown> = {},
-): Drawn => api.renderDiagram(parsed(text, lang, where), { lang, ...options });
+): Drawn => api.renderDiagram(parsed(text, lang, where), { design: "classic", lang, ...options });
 const drawnFile = (path: string): Drawn => drawn(fileText(path), langOf(path), path);
 
 const layoutOf = (r: Drawn): PipeLayout => r.layout as unknown as PipeLayout;
@@ -355,7 +356,7 @@ describe("落ちた check の後の revert は今の絵のまま (#3974)", () =>
     },
   ])("$name", ({ name, diagram }) => {
     it("pipe-revert-tag-skipped-after-failed-check", () => {
-      const r = api.renderDiagram(diagram(), {});
+      const r = api.renderDiagram(diagram(), { design: "classic" });
       expect(
         tagsOf(r).map((t) => `${t.party} 段${t.step + 1}`),
         `${name} の取り消しの札`,

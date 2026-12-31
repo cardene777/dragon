@@ -14,7 +14,7 @@ Pick `chart` instead when the point is how big the items are next to each other,
 
 | Line | Meaning |
 |---|---|
-| `matrix <title>` | The first line. A two-axis matrix |
+| `matrix <title>` | The first line. A quadrant matrix |
 | `matrix <title> [shape: scatter]` | The first line. Rules both axes from 0 to 10, plots each scored item as a dot at its scores and lists the items with their scores in a table on the left |
 | `matrix <title> [shape: scatter, table: none]` | The first line. The same look without the table |
 | `axis <name> [from: <low end>, to: <high end>]` | An axis, before the first step. Write the horizontal axis first and then the vertical one; a matrix takes exactly two |
@@ -105,4 +105,69 @@ step Payments
 step Old screens
   say A feature with large effort and small impact is not built for now.
   line: legacy
+```
+
+## The same diagram in JSON
+
+This short JSON draws the [matrix example in the cheatsheet](../cheatsheet.md#matrix).
+
+```json
+{
+  "kind": "matrix",
+  "title": "Sort tasks",
+  "boxes": [
+    {
+      "id": "plan",
+      "name": "Schedule it"
+    },
+    {
+      "id": "now",
+      "name": "Do it now"
+    },
+    {
+      "id": "drop",
+      "name": "Drop it"
+    },
+    {
+      "id": "ask",
+      "name": "Hand it off"
+    }
+  ],
+  "steps": [
+    {
+      "title": "Sort",
+      "say": "The report is urgent and important. The feed is neither.",
+      "line": {
+        "now": [
+          "report"
+        ],
+        "drop": [
+          "feed"
+        ]
+      }
+    }
+  ],
+  "axes": [
+    {
+      "name": "Urgency",
+      "from": "low",
+      "to": "high"
+    },
+    {
+      "name": "Importance",
+      "from": "low",
+      "to": "high"
+    }
+  ],
+  "items": [
+    {
+      "id": "report",
+      "name": "Report due tomorrow"
+    },
+    {
+      "id": "feed",
+      "name": "Social feed"
+    }
+  ]
+}
 ```

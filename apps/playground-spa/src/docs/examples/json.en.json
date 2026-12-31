@@ -1,36 +1,17 @@
 {
-  "version": 2,
-  "kind": "sequence",
-  "title": "Ask to sign in",
-  "blocks": {
-    "box": [
-      {
-        "id": "browser",
-        "name": "User's browser",
-        "sub": "operated by the user"
-      },
-      {
-        "id": "app",
-        "name": "App",
-        "sub": "asks for sign-in"
-      }
-    ]
-  },
+  "kind": "architecture",
+  "title": "How the shoes arrive",
+  "boxes": [
+    { "id": "app", "name": "Order page", "icon": "smartphone", "main": true },
+    { "id": "ware", "name": "Warehouse", "icon": "package" },
+    { "id": "home", "name": "Customer", "icon": "tabler:home" }
+  ],
   "steps": [
-    {
-      "title": "Press sign in",
-      "body": "The user presses the app's sign-in button.",
-      "events": [
-        {
-          "type": "edge",
-          "from": "browser",
-          "to": "app",
-          "label": "GET /login",
-          "carry": {
-            "kind": "envelope"
-          }
-        }
-      ]
-    }
+    { "title": "Tell", "lines": [
+      { "from": "app", "to": "ware", "text": "new order" }
+    ] },
+    { "title": "Deliver", "lines": [
+      { "from": "ware", "to": "home", "text": "ship the shoes" }
+    ] }
   ]
 }

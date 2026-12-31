@@ -29,7 +29,10 @@ interface StateTimeline extends Timeline {
 
 type StateRendered = Omit<Rendered, "timeline"> & { timeline: StateTimeline };
 
-const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]));
+const walk = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)],
+  );
 
 /** 頭の説明の行を除いた最初の行が `state ` で始まる記法の file */
 const isStateDiagram = (path: string): boolean =>
@@ -48,14 +51,18 @@ const before = JSON.parse(readFileSync(join(ROOT, "packages/dragon/test/fixtures
 const drawn = new Map<string, StateRendered>();
 
 /** file を読んで描いた結果。読めなければ誤りを名指して落とす */
-function render(file: string): StateRendered {
-  const found = drawn.get(file);
+function render(file: string, design?: "classic"): StateRendered {
+  const key = `${file}:${design ?? "default"}`;
+  const found = drawn.get(key);
   if (found) return found;
   const lang = file.endsWith(".en.dragon") ? "en" : "ja";
   const read = api("parseNotation")(readFileSync(join(PACKAGE, file), "utf8"), { lang });
   expect(read.ok, `${file} を読めない: ${read.ok ? "" : JSON.stringify(read.errors)}`).toBe(true);
-  const rendered = draw("renderDiagram")(read.ok ? read.diagram : {}, { lang }) as unknown as StateRendered;
-  drawn.set(file, rendered);
+  const rendered = draw("renderDiagram")(read.ok ? read.diagram : {}, {
+    lang,
+    ...(design ? { design } : {}),
+  }) as unknown as StateRendered;
+  drawn.set(key, rendered);
   return rendered;
 }
 
@@ -100,7 +107,7 @@ describe.for(FILES)("状態図の光る区間 (#3575) %s", (file) => {
   });
 
   it("state-lit-keeps-other-intervals", () => {
-    const states = statesOf(file);
+    const states = render(file, "classic").timeline.states ?? [];
     for (const [box, recorded] of Object.entries(before[file] ?? {})) {
       const state = states.find((s) => s.box === box);
       expect(
@@ -114,10 +121,25 @@ describe.for(FILES)("状態図の光る区間 (#3575) %s", (file) => {
 
 describe.for(ARRIVE_AND_LEAVE)("着いた段のうちに出る箱 (#3575) $file", ({ file, box, at }) => {
   it("state-lit-ends-with-step", () => {
-    const { timeline } = render(file);
-    const lit = timeline.states?.find((s) => s.box === box)?.lit.find((l) => Math.abs(l.start - at) < 0.001);
+    const { timeline } = render(file, "classic");
+    const lit = timeline.states
+      ?.find((s) => s.box === box)
+      ?.lit.find((l) => Math.abs(l.start - at) < 0.001);
     expect(lit, `${file} の ${box} に ${at} 秒から光る区間が無い`).toBeDefined();
     expect(lit?.end, `${file} の ${box} の光が段の終わりまで続かない`).toBe(stepEnd(timeline, at));
+  });
+
+  it("state-lit-at-visible-arrival", () => {
+    const { layout, timeline } = render(file);
+    const edge = layout.edges.find(({ from, to }) => from !== box && to === box);
+    const arrival = timeline.edges.find(
+      ({ step, event }) => step === edge?.step && event === edge.event,
+    );
+    expect(arrival, `${file} の ${box} に着く線の時刻が無い`).toBeDefined();
+    const spans = timeline.states?.find((state) => state.box === box)?.lit;
+    expect(spans, `${file} の ${box} が着く前に光るか段の終わりまで光らない`).toEqual([
+      { start: arrival?.drawn, end: arrival && timeline.steps[arrival.step]?.end },
+    ]);
   });
 });
 
@@ -125,7 +147,7 @@ describe("着く前の箱の光 (#3575)", () => {
   it("state-glow-waits-for-arrival", () => {
     const file = "src/blocks/link/gallery/link.state.dragon";
     const box = "支払い";
-    const rendered = render(file);
+    const rendered = render(file, "classic");
     const motion = motionFrom(rendered);
     const place = rendered.layout.boxes.find((b) => b.id === box);
     const glow = [...motion.doc.querySelectorAll("rect.dg-on")].find((rect) => Math.abs(Number(rect.getAttribute("x")) - (place?.x ?? Number.NaN)) < 1 && Math.abs(Number(rect.getAttribute("y")) - (place?.y ?? Number.NaN)) < 1);

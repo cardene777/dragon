@@ -1,3 +1,5 @@
+import { paintColorOf, partColor } from "../../look/color-role";
+import { currentDesign, boxLook } from "../../look/design";
 /**
  * 時間軸の図の置き場所 (#3165)。見た目の元は見本帳の試作 `docs/design/base/scenes/finality.js`。
  *
@@ -11,7 +13,7 @@
  * 中身の帯は図の下に置く。
  */
 import { FIGURE_TEXT, joinWords } from "../../figure-text";
-import { COLOR_ORDER, type ColorKey, LOOK, TYPE } from "../../look/values";
+import { type ColorKey, LOOK, TYPE } from "../../look/values";
 import type { DiagramModel, DiagramEvent } from "../../schema";
 import { timeLines } from "../../blocks/task/block";
 import { DEFAULT_LANG, type NotationLang } from "../../words";
@@ -29,6 +31,7 @@ import {
   type Layout,
   layoutStrip,
   placeLabel,
+  carrierHalf,
   placeSlot,
   type Point,
   type Rect,
@@ -109,6 +112,7 @@ export interface TimePeriodPlaced extends Rect {
 /** 節目。置いた目盛り `unit` の印の下の旗の丸。`text` は名札と状態の字が占める所、`changes` は状態の字と色を変えた段と出来事 */
 export interface TimePointPlaced {
   id: string;
+  color?: ColorKey;
   unit: number;
   cx: number;
   cy: number;
@@ -127,6 +131,7 @@ export interface TimeBox extends SceneBox {
 export interface TimeColumn extends Rect {
   unit: number;
   head: string;
+  elapsed?: string;
   boxes: TimeBox[];
 }
 
@@ -291,16 +296,53 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
   const { scale } = spec;
   const count = Math.max(1, scale.count);
   const length = durationOf(scale.length);
-  const width = Math.max(T.width, stripNeed(diagram) + margin * 2);
-
+  const design = currentDesign();
   const specTasks = spec.tasks ?? [];
+  const compact =
+    design.composition &&
+    !spec.zoom &&
+    !spec.period &&
+    !diagram.strip &&
+    !spec.rows.length &&
+    specTasks.length > 0 &&
+    diagram.steps.every((step) => step.events.every((event) => event.type !== "span"));
+  const baseWidth = compact
+    ? design.composition!.compact.width / (design.type?.unit ?? 1)
+    : T.width;
+  const handPad = (design.composition?.margin ?? 0) / (design.type?.unit ?? 1);
+  const barHeight = compact
+    ? design.composition!.time.taskHeight / (design.type?.unit ?? 1)
+    : T.task.h;
+  const minAxis = compact
+    ? Math.max(
+        ...specTasks.map(
+          (task) =>
+            ((textWidth(task.name, TYPE.timeTask) + (T.task.padX + T.task.inset) * 2) * count) /
+            (task.to - task.from + 1),
+        ),
+      )
+    : 0;
+  const pointRoom = compact
+    ? Math.max(
+        0,
+        ...(spec.points ?? []).map((point) => textWidth(point.id, TYPE.pointName) + T.point.text),
+      )
+    : 0;
+  const width = Math.max(
+    baseWidth,
+    stripNeed(diagram) + margin * 2,
+    minAxis + 2 * (margin + R.inset) + pointRoom,
+  );
   // 印の列と作業の名前を軸の左に置き、長い名前は軸を右へ寄せる
-  const nameRight = Math.max(0, ...[...spec.rows, ...specTasks].map((r) => textWidth(r.name, TYPE.timeRow)));
-  const axisX = Math.max(T.axisX, margin + R.inset + nameRight + T.gutterGap);
+  const nameRight = Math.max(
+    0,
+    ...[...spec.rows, ...specTasks].map((r) => textWidth(r.name, TYPE.timeRow)),
+  );
+  const axisX = compact ? handPad : Math.max(T.axisX, margin + R.inset + nameRight + T.gutterGap);
   // 軸の右端は、時間軸の囲みの枠から、左の印の列の名前と同じ内側の余白 (`LOOK.region.inset`) だけ離す。
   // 右端に来る針の頭と終わりの点、右端の目盛りの線と右に寄せた目盛りの字が、字の言葉と幅に関わらず枠に掛からないため (#3527)。
   // 既定の`axisX`はその分だけ左に寄せてあり、軸の長さと目盛りの間隔は前と変わらない
-  const axisW = width - margin - R.inset - axisX;
+  const axisW = compact ? width - handPad - axisX : width - margin - R.inset - axisX - pointRoom;
   const unit = axisW / count;
 
   const colors = boxColors(diagram);
@@ -310,6 +352,7 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
   const edges: SceneEdge[] = [];
   const wires: TimeWire[] = [];
   const rowIds = new Map(spec.rows.map((r) => [r.id, r]));
+  const detailedZoom = !!(design.surface && spec.zoom && spec.period);
 
   // 拡大の帯
   let zoom: TimeZoom | undefined;
@@ -321,13 +364,26 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
     const top = margin;
     const headUnit = unitFor(to * length.seconds, length.unit);
     const columns: TimeColumn[] = [];
+    const rowHeight = diagram.boxes.map(
+      (box) => boxLook().h + (detailedZoom && box.sub ? T.zoomNoteExtra : 0),
+    );
+    let nextRow = top + T.boxTop + (detailedZoom ? T.zoomHeadLine : 0);
+    const rowTop = rowHeight.map((height) => {
+      const y = nextRow;
+      nextRow += height + T.boxGap;
+      return y;
+    });
     for (let k = 0; k < n; k++) {
       const u = from + k;
       const x = axisX + k * colW;
       const placed = diagram.boxes.map((b, j): TimeBox => {
         const room = rooms.get(b.id);
-        const w = Math.max(boxWidth(diagram, b.id, false), slotBoxWidth(room, b.icon !== undefined, LOOK.box.padX));
-        const y = top + T.boxTop + j * (LOOK.box.h + T.boxGap);
+        const w = Math.max(
+          boxWidth(diagram, b.id, false),
+          slotBoxWidth(room, b.icon !== undefined, boxLook().padX),
+        );
+        const y = detailedZoom ? rowTop[j]! : top + T.boxTop + j * (boxLook().h + T.boxGap);
+        const h = rowHeight[j]!;
         const row = rowIds.get(b.id);
         const box: TimeBox = {
           id: b.id,
@@ -338,9 +394,9 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
           x: x + colW / 2 - w / 2,
           y,
           w,
-          h: LOOK.box.h,
+          h,
           cx: x + colW / 2,
-          cy: y + LOOK.box.h / 2,
+          cy: y + h / 2,
           ...(row ? { row: row.id } : {}),
           ...(row?.empty?.includes(u) ? { empty: true } : {}),
         };
@@ -348,8 +404,18 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
         return box;
       });
       boxes.push(...placed);
-      const head = `${joinWords(scale.unit, String((scale.from ?? 0) + u))}${text.headJoin}${timeText(u * length.seconds, headUnit, lang)}`;
-      columns.push({ unit: u, head, boxes: placed, x, y: top, w: colW, h: 0 });
+      const mark = joinWords(scale.unit, String((scale.from ?? 0) + u));
+      const elapsed = timeText(u * length.seconds, headUnit, lang);
+      columns.push({
+        unit: u,
+        head: detailedZoom ? mark : mark + text.headJoin + elapsed,
+        ...(detailedZoom ? { elapsed } : {}),
+        boxes: placed,
+        x,
+        y: top,
+        w: colW,
+        h: 0,
+      });
     }
     const last = Math.max(top + T.boxTop, ...boxes.map((b) => b.y + b.h));
     const bottom = last + T.zoomBottom;
@@ -357,7 +423,14 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
     regions.push({
       id: "zoom",
       lines: [text.zoom],
-      note: joinWords(String(n), scale.unit),
+      note: joinWords(
+        String(n),
+        lang === "en" &&
+          n !== 1 &&
+          /^(?:slot|block|epoch|round|step|day|week|month|year)$/iu.test(scale.unit)
+          ? `${scale.unit}s`
+          : scale.unit,
+      ),
       icon: "clock",
       color: "blue",
       x: margin,
@@ -371,8 +444,11 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
   }
 
   // 時間軸の帯の印の列と印。範囲の囲みを持つ図は、囲みの上の枠に乗る札の分 (札の高さの半分) だけ印の列を下げる (#3526)
-  const boxed = diagram.steps.some((step) => step.events.some((e) => e.type === "span" && e.shape === "box"));
-  const rowsTop = axisTop + T.rowsTop + (boxed ? T.box.tagH / 2 : 0);
+  const boxed = diagram.steps.some((step) =>
+    step.events.some((e) => e.type === "span" && e.shape === "box"),
+  );
+  const rowsTop =
+    axisTop + (compact ? R.inset + T.tickY * 2 : T.rowsTop) + (boxed ? T.box.tagH / 2 : 0);
   // 印の列と作業の行を宣言した順に上から重ねる。印の列どうしの間は印の列の間、作業の行と接する間は作業の行の間だけ空ける (#3562)
   // 行の上端は、印の列だけの図で前と同じ値になるよう、上の端からのずれを足してから上の端に足す
   const lineTops = new Map<object, number>();
@@ -380,16 +456,24 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
   let above: "row" | "task" | undefined;
   for (const line of timeLines(spec.rows, specTasks)) {
     const kind = "task" in line ? "task" : "row";
-    if (above !== undefined) offset += above === "row" && kind === "row" ? T.rowGap : T.task.gap;
+    if (above !== undefined)
+      offset += compact
+        ? design.composition!.time.gap / design.type!.unit
+        : above === "row" && kind === "row"
+          ? T.rowGap
+          : T.task.gap;
     lineTops.set("task" in line ? line.task : line.row, rowsTop + offset);
-    offset += kind === "task" ? T.task.h : T.row;
+    offset += kind === "task" ? barHeight : T.row;
     above = kind;
   }
   const rows: TimeRowPlaced[] = spec.rows.map((r, k) => ({
     id: r.id,
     name: r.name,
     // 色を書かない列は、同じ名札の箱の色にそろえる。印と拡大の帯の箱が同じ物だと見て分かるため
-    color: r.color ?? colors.get(r.id) ?? (COLOR_ORDER[k % COLOR_ORDER.length] as ColorKey),
+    color:
+      r.color === undefined
+        ? (colors.get(r.id) ?? partColor(diagram, undefined, k))
+        : paintColorOf(r.color),
     x: axisX,
     y: lineTops.get(r) ?? rowsTop,
     w: axisW,
@@ -397,29 +481,40 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
   }));
   const tasks: TimeTaskPlaced[] = specTasks.map((t, k) => {
     const y = lineTops.get(t) ?? rowsTop;
-    const bar = { x: axisX + t.from * unit + T.task.inset, y, w: (t.to - t.from + 1) * unit - T.task.inset * 2, h: T.task.h };
+    const bar = {
+      x: axisX + t.from * unit + T.task.inset,
+      y,
+      w: (t.to - t.from + 1) * unit - T.task.inset * 2,
+      h: barHeight,
+    };
     // 期間の字は始まりと終わりの目盛りの名前の数と目盛りの名前で書く (本人が試作で選んだ形)。棒の中に収まらない時は棒の右に置く。
     // 最後の目盛りの近くの狭い棒で、右に置くと軸の右端を越える時だけ棒の左に置く。字が時間軸の囲みの枠と図の枠をまたがないため
-    const label = text.taskRange(scale.unit, String((scale.from ?? 0) + t.from), String((scale.from ?? 0) + t.to));
+    const label = compact
+      ? t.name
+      : text.taskRange(
+          scale.unit,
+          String((scale.from ?? 0) + t.from),
+          String((scale.from ?? 0) + t.to),
+        );
     const labelW = textWidth(label, TYPE.timeTask);
     const inside = labelW + T.task.padX * 2 <= bar.w;
-    let x = bar.x + T.task.padX;
+    let x = compact && inside ? bar.x + (bar.w - labelW) / 2 : bar.x + T.task.padX;
     if (!inside) {
       const right = bar.x + bar.w + T.task.out;
       const left = bar.x - T.task.out - labelW;
       x = right + labelW > axisX + axisW && left >= axisX ? left : right;
     }
-    const textY = y + T.task.h / 2 + LOOK.baseline.mark;
+    const textY = y + barHeight / 2 + LOOK.baseline.mark;
     return {
       id: t.id,
       name: t.name,
       from: t.from,
       to: t.to,
-      color: t.color ?? (COLOR_ORDER[(spec.rows.length + k) % COLOR_ORDER.length] as ColorKey),
+      color: partColor(diagram, t.color, spec.rows.length + k),
       x: axisX,
       y,
       w: axisW,
-      h: T.task.h,
+      h: barHeight,
       bar,
       text: label,
       textRect: textBox(label, x, textY, TYPE.timeTask),
@@ -446,7 +541,9 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
   diagram.steps.forEach((step, s) =>
     step.events.forEach((event, e) => {
       if (event.type !== "mark") return;
-      for (const m of marks) if (m.row === event.row && m.unit >= event.from && m.unit <= event.to && !m.empty) m.colors.push({ step: s, event: e, color: event.color });
+      for (const m of marks)
+        if (m.row === event.row && m.unit >= event.from && m.unit <= event.to && !m.empty)
+          m.colors.push({ step: s, event: e, color: paintColorOf(event.color) });
     }),
   );
 
@@ -468,12 +565,19 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
   }
 
   // 節目
-  const pointCy = rowsBottom + T.point.drop;
+  const pointCy =
+    rowsBottom + (compact ? design.composition!.time.pointGap / design.type!.unit : T.point.drop);
   const points: TimePointPlaced[] = (spec.points ?? []).map((p) => {
     const changes: TimePointPlaced["changes"] = [];
     diagram.steps.forEach((step, s) =>
       step.events.forEach((event, e) => {
-        if (event.type === "swap" && event.box === p.id) changes.push({ step: s, event: e, text: event.text, ...(event.color ? { color: event.color } : {}) });
+        if (event.type === "swap" && event.box === p.id)
+          changes.push({
+            step: s,
+            event: e,
+            text: event.text,
+            ...(event.color ? { color: paintColorOf(event.color) } : {}),
+          });
       }),
     );
     const cx = axisX + (p.at + 0.5) * unit;
@@ -481,14 +585,23 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
     const w = Math.max(textWidth(p.id, TYPE.pointName), ...changes.map((c) => textWidth(c.text, TYPE.pointState)));
     const top = pointCy + T.point.nameY - TYPE.pointName.size * 0.8;
     const bottom = pointCy + T.point.stateY + TYPE.pointState.size * 0.2;
-    return { id: p.id, unit: p.at, cx, cy: pointCy, r: T.point.r, text: { x: tx, y: top, w, h: bottom - top }, changes };
+    return {
+      id: p.id,
+      ...(p.color ? { color: paintColorOf(p.color) } : {}),
+      unit: p.at,
+      cx,
+      cy: pointCy,
+      r: T.point.r,
+      text: { x: tx, y: top, w, h: bottom - top },
+      changes,
+    };
   });
   const pointOf = new Map(points.map((p) => [p.id, p]));
 
   // 拡大の帯の線と節目どうしの線
   const colorAt = (id: string, step: number): ColorKey | undefined => {
     const point = pointOf.get(id);
-    return point?.changes.filter((c) => c.step <= step && c.color).at(-1)?.color;
+    return point?.changes.filter((c) => c.step <= step && c.color).at(-1)?.color ?? point?.color;
   };
   diagram.steps.forEach((step, s) =>
     step.events.forEach((event, e) => {
@@ -507,8 +620,25 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
       }
       const wired = wire(event, zoom);
       if (!wired) return;
-      const edge: SceneEdge = { step: s, event: e, from: event.from, to: event.to, points: wired.points, color: edgeColor(event, colors), carry: event.carry };
-      seat(edge, wired.from, wired.to, rooms);
+      const edge: SceneEdge = {
+        step: s,
+        event: e,
+        from: event.from,
+        to: event.to,
+        points: wired.points,
+        color: edgeColor(event, colors),
+        carry: event.carry,
+      };
+      if (detailedZoom && edge.carry.kind === "tag") {
+        const [halfW, halfH] = carrierHalf(edge.carry);
+        const points = edge.points;
+        const place = (a: Point, b: Point): Point =>
+          a[0] === b[0]
+            ? [a[0] + halfW + T.zoomTagGap, (a[1] + b[1]) / 2]
+            : [(a[0] + b[0]) / 2, a[1] - halfH - T.zoomTagGap];
+        edge.wait = place(points[0]!, points[1]!);
+        edge.settle = place(points.at(-2)!, points.at(-1)!);
+      } else seat(edge, wired.from, wired.to, rooms);
       edges.push(edge);
       wires.push({ step: s, event: e, from: wired.from, to: wired.to, column: event.at, into: event.into ?? event.at });
     }),
@@ -516,9 +646,10 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
 
   const layout: TimeLayout = {
     kind: "time",
+    ...(compact ? { compact: true } : {}),
     width,
     height: 0,
-    regions,
+    regions: compact ? [] : regions,
     boxes,
     lifelines: [],
     edges,
@@ -553,8 +684,14 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
   const events = diagram.steps.flatMap((step, s) => step.events.flatMap((event, e) => (event.type === "span" ? [{ s, e, event }] : [])));
   for (const { s, e, event } of events) {
     const kind = event.shape === "box" ? "box" : "bracket";
-    const later = events.find((o) => o.s > s && (o.event.shape === "box" ? "box" : "bracket") === kind && o.event.from <= event.to && event.from <= o.event.to);
-    const color: ColorKey = event.color ?? "slate";
+    const later = events.find(
+      (o) =>
+        o.s > s &&
+        (o.event.shape === "box" ? "box" : "bracket") === kind &&
+        o.event.from <= event.to &&
+        event.from <= o.event.to,
+    );
+    const color: ColorKey = paintColorOf(event.color) ?? "slate";
     const x0 = axisX + event.from * unit;
     const x1 = axisX + (event.to + 1) * unit;
     const base = { step: s, event: e, kind, from: event.from, to: event.to, text: event.text, color, ...(later ? { until: later.s } : {}) } as const;
@@ -598,15 +735,21 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
   if (lanes.length > 0) y = Math.max(...spans.filter((x) => x.kind === "bracket").map((x) => x.textRect.y + x.textRect.h));
 
   // 時刻の目盛りの線と字と区切り
-  const axisLine = y + T.axisGap;
+  const axisLine = compact ? axisTop + R.inset + T.tickY : y + T.axisGap;
   layout.axis.line = axisLine;
   const majors = majorTicks(count, spec.period?.length, unit);
-  const tickY = axisLine + T.tickY;
+  const tickY =
+    axisLine +
+    (compact
+      ? -(design.composition!.time.tick + design.composition!.time.tickGap) / design.type!.unit
+      : T.tickY);
   const tickUnit = unitFor(count * length.seconds, length.unit);
   if (tasks.length > 0) {
-    layout.ticks = taskTicks(layout.axis, majors.step, scale.from ?? 0, tickY, (n) => text.taskRange(scale.unit, String(n), String(n)));
-    layout.longTicks = [0, count];
-    layout.minor = taskMinorTicks(count, majors.step, unit);
+    layout.ticks = taskTicks(layout.axis, compact ? 1 : majors.step, scale.from ?? 0, tickY, (n) =>
+      text.taskRange(scale.unit, String(n), String(n)),
+    );
+    layout.longTicks = compact ? layout.ticks.map((tick) => tick.at) : [0, count];
+    layout.minor = compact ? [] : taskMinorTicks(count, majors.step, unit);
   } else {
     layout.ticks = majors.at.map((at) => {
       const label = timeText(at * length.seconds, tickUnit, lang);
@@ -617,7 +760,7 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
     });
     layout.minor = minorTicks(count, majors.step, unit, majors.at);
   }
-  let bottom = tickY + TYPE.timeTick.size * 0.2;
+  let bottom = (compact ? y : tickY) + TYPE.timeTick.size * 0.2;
   if (spec.period) {
     const P = spec.period;
     const list: TimePeriodPlaced[] = [];
@@ -644,8 +787,17 @@ export function layoutTime(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
     layout.periods = list;
     bottom = Math.max(bottom, ...list.map((p) => p.rangeY + TYPE.timeRange.size * 0.2));
   }
-  const axisBottom = bottom + T.bottom;
-  regions.push({ id: "axis", lines: [], color: "slate", x: margin, y: axisTop, w: width - margin * 2, h: axisBottom - axisTop, header: { x: margin + R.inset, y: axisTop + R.inset, w: 0, h: 0 } });
+  const axisBottom = bottom + (detailedZoom ? T.zoomBottom : T.bottom);
+  regions.push({
+    id: "axis",
+    lines: [],
+    color: "slate",
+    x: margin,
+    y: axisTop,
+    w: width - margin * 2,
+    h: axisBottom - axisTop,
+    header: { x: margin + R.inset, y: axisTop + R.inset, w: 0, h: 0 },
+  });
 
   const strip = layoutStrip(diagram, margin, axisBottom + gap, width - margin * 2);
   if (strip) layout.strip = strip;
@@ -688,7 +840,34 @@ function wire(event: EdgeEvent, zoom: TimeZoom | undefined): { points: Point[]; 
     };
   }
   const right = toColumn.x > fromColumn.x;
-  if (jf === jt) return { from, to, points: [[right ? from.x + from.w + 1 : from.x - 1, from.cy], [right ? to.x - 1 : to.x + to.w + 1, to.cy]] };
+  if (jf === jt)
+    return {
+      from,
+      to,
+      points: [
+        [right ? from.x + from.w + 1 : from.x - 1, from.cy],
+        [right ? to.x - 1 : to.x + to.w + 1, to.cy],
+      ],
+    };
+  if (fromColumn.elapsed !== undefined) {
+    const startY = down ? from.y + from.h + 1 : from.y - 1;
+    const adjacent = fromColumn.boxes[jf + (down ? 1 : -1)];
+    const adjacentY = adjacent === undefined ? startY : down ? adjacent.y : adjacent.y + adjacent.h;
+    const approach = (startY + adjacentY) / 2;
+    const endX = right ? to.x - 1 : to.x + to.w + 1;
+    const lane = right ? (from.x + from.w + to.x) / 2 : (from.x + to.x + to.w) / 2;
+    return {
+      from,
+      to,
+      points: [
+        [from.cx, startY],
+        [from.cx, approach],
+        [lane, approach],
+        [lane, to.cy],
+        [endX, to.cy],
+      ],
+    };
+  }
   const fx = from.cx + ((right ? 1 : -1) * from.w) / 4;
   const tx = to.cx - ((right ? 1 : -1) * to.w) / 4;
   return { from, to, points: [[fx, down ? from.y + from.h + 1 : from.y - 1], [tx, down ? to.y - 1 : to.y + to.h + 1]] };
@@ -774,12 +953,20 @@ function spotOf(event: DiagramEvent, step: number, layout: TimeLayout): { at: Po
   }
   if (event.type === "swap") {
     const point = layout.points.find((p) => p.id === event.box);
-    if (point) return { at: [point.cx - point.r - inset - r, point.cy], color: event.color ?? "slate" };
+    if (point)
+      return {
+        at: [point.cx - point.r - inset - r, point.cy],
+        color: paintColorOf(event.color) ?? "slate",
+      };
   }
   if (event.type === "mark") {
     const row = layout.rows.find((x) => x.id === event.row);
     const top = Math.min(...linesOf(layout).map((x) => x.y));
-    if (row) return { at: [layout.axis.x + ((event.from + event.to + 1) / 2) * layout.axis.unit, top - r - inset], color: event.color };
+    if (row)
+      return {
+        at: [layout.axis.x + ((event.from + event.to + 1) / 2) * layout.axis.unit, top - r - inset],
+        color: paintColorOf(event.color),
+      };
   }
   return undefined;
 }
@@ -792,7 +979,16 @@ function labelsOf(diagram: DiagramModel, layout: TimeLayout): SceneLabel[] {
   const labels: SceneLabel[] = [];
   const circles: Rect[] = layout.points.map((p) => ({ x: p.cx - p.r, y: p.cy - p.r, w: p.r * 2, h: p.r * 2 }));
   const texts: Rect[] = layout.points.map((p) => p.text);
-  const heads: Rect[] = (layout.zoom?.columns ?? []).map((c) => textBox(c.head, c.x + c.w / 2, layout.zoom?.headY ?? 0, TYPE.timeHead, "middle"));
+  const heads: Rect[] = (layout.zoom?.columns ?? []).flatMap((c) => {
+    const x = c.x + c.w / 2;
+    const y = layout.zoom?.headY ?? 0;
+    return [
+      textBox(c.head, x, y, TYPE.timeHead, "middle"),
+      ...(c.elapsed
+        ? [textBox(c.elapsed, x, y + LOOK.time.zoomHeadLine, TYPE.timeHead, "middle")]
+        : []),
+    ];
+  });
   for (const edge of layout.edges) {
     const source = diagram.steps[edge.step]?.events[edge.event];
     if (source?.type !== "edge" || source.label === undefined) continue;

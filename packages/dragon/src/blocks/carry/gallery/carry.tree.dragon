@@ -7,8 +7,8 @@ step 組む
   node 根 of 取引1, 取引2 [hash: 7a21]
 
 step 封筒
-  say 何も書かなければ、封筒が線の上を走る。
-  取引1 -> 根
+  say carry: mail で封筒が線の上を走る。
+  取引1 -> 根 [carry: mail]
 
 step 札
   say tag で、線の上を走る札に値を書く。

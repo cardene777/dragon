@@ -4,7 +4,7 @@ Shared syntax: [notation](../notation.md). Workflow: [SKILL.md](../../SKILL.md).
 
 ## When to use
 
-Values that fold up into their parents until one root remains: a Merkle tree, a Merkle proof, a hash tree of files, a tournament bracket.
+Things that branch from parent to child, such as an organization chart, a site map, or a Merkle tree.
 Each box appears in the step that writes it. Leaves line up from the left, and each parent sits above the middle of its children.
 
 ## Lines
@@ -19,8 +19,35 @@ Each box appears in the step that writes it. Leaves line up from the left, and e
 | `note <id>: <text>`, `act <id>: <action>` | In a step | Updates a box |
 
 - A `hash` is 4 to 40 characters of `0-9` and `a-f`. Short 4-character values read best.
-- Write every child before its parent.
+- `leaf` and `node` accept `[icon: <name>]` and `[main]`. The handwritten design draws the icon above the text and highlights the marked box.
+- Use `leaf <id> as <name>` and `node <id> as <name>` to show names with spaces. Without `as`, the id is shown.
+- With `of`, write the children first. With `in`, write the parent first. Choose one direction per diagram.
 - From the step where a value first climbs a tree line, only the boxes that send or receive values are drawn strongly. Use that to show which values a proof needs.
+
+## Organization chart
+
+```dragon
+tree Company organization
+node ceo as CEO
+node sales as Sales department in ceo
+node operations as Operations department in ceo
+node support as Customer support in operations
+```
+
+The same organization chart in short JSON uses `in` for the parent.
+
+```json
+{
+  "kind": "tree",
+  "title": "Company organization",
+  "nodes": [
+    { "id": "ceo", "name": "CEO" },
+    { "id": "sales", "name": "Sales department", "in": "ceo" },
+    { "id": "operations", "name": "Operations department", "in": "ceo" },
+    { "id": "support", "name": "Customer support", "in": "operations" }
+  ]
+}
+```
 
 ## How to write it well
 
@@ -63,4 +90,42 @@ step Compare with the manifest
   say The computed root equals the one in the manifest, so docs is part of this release.
   manifest -> root: compare [tag: 9c1e]
   set Result: match
+```
+
+## The same diagram in JSON
+
+This short JSON draws the [tree example in the cheatsheet](../cheatsheet.md#tree).
+
+```json
+{
+  "kind": "tree",
+  "title": "Hash two files",
+  "steps": [
+    {
+      "title": "Hash",
+      "say": "Each file is hashed into a leaf.",
+      "leaves": [
+        {
+          "id": "a",
+          "hash": "3fa0"
+        },
+        {
+          "id": "b",
+          "hash": "8b04"
+        }
+      ]
+    },
+    {
+      "title": "Join",
+      "say": "The two leaves join into the root.",
+      "nodes": [
+        {
+          "id": "root",
+          "hash": "7a21",
+          "of": ["a", "b"]
+        }
+      ]
+    }
+  ]
+}
 ```

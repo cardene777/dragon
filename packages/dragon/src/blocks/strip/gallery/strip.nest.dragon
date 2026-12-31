@@ -1,0 +1,8 @@
+nest 送料が変わる範囲
+box world as 外国 [amount: 2,800円, icon: globe]
+box jp as 日本 [in: world, amount: 800円, icon: map]
+strip 注文票: 状態
+
+step 見る
+  say 結果を確かめる。
+  set 状態: 確認済み [tag: 済]

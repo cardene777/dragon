@@ -37,6 +37,25 @@ const DESIGN_ATTRS = ["data-site-theme", "data-cdl-palette"];
 // 意匠の名前を値として書いた形。`terminal` と `catalog` は一般の語と重なるため見ない
 const DESIGN_ID = /["'`](letterpress|blueprint|neon|relief|sketch)["'`]/;
 const CODE = /\.(ts|tsx|js|mjs|cjs|css|html|json)$/;
+const LOGO_BUCKET = /^packages\/dragon\/src\/export\/logos\/\d{2,3}\.js$/u;
+
+/** ロゴの名前とSVGの組だけからなる生成物は、意匠の宣言を持たない。 */
+function isLogoInventory(path: string, text: string): boolean {
+  if (!LOGO_BUCKET.test(path) || !text.startsWith("export default ")) return false;
+  try {
+    const map: unknown = JSON.parse(text.slice("export default ".length));
+    return (
+      map !== null &&
+      typeof map === "object" &&
+      !Array.isArray(map) &&
+      Object.values(map).every(
+        (value) => typeof value === "string" && value.startsWith("data:image/svg+xml,"),
+      )
+    );
+  } catch {
+    return false;
+  }
+}
 
 // 消した見本帳と cdl を前提に組んだ skill と、前の記法と描き方の文書 (#2993)
 // `.claude-plugin/` は古い skill (`dragon-diagram`) を配る置き場だったので消した。今の記法の skill を配る置き場として作り直したので、ここでは見ない (#3455)
@@ -77,7 +96,10 @@ describe("作り直しの片付け", () => {
       const text = readFileSync(join(ROOT, path), "utf8");
       return DESIGN_ATTRS.some((attr) => text.includes(attr));
     });
-    const ids = code.filter((path) => DESIGN_ID.test(readFileSync(join(ROOT, path), "utf8")));
+    const ids = code.filter((path) => {
+      const text = readFileSync(join(ROOT, path), "utf8");
+      return DESIGN_ID.test(text) && !isLogoInventory(path, text);
+    });
     expect({ docs, attrs, ids }).toEqual({ docs: [], attrs: [], ids: [] });
   });
 

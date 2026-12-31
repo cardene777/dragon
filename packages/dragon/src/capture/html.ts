@@ -9,6 +9,7 @@
  * 頁に埋める再生の script (`player.global.js`) は 1MB を超えるので、この入口に束ねない。
  * build は入口と同じ dir に置くので、初めて呼んだ時にそこから 1 度だけ読み、2 度目からは読んだ物を使う。
  */
+import { loadInfoLogos } from "../export/load-info-logos";
 import type { NotationLang } from "../words";
 import { type HtmlOptions, notationPage } from "./page-html";
 
@@ -16,8 +17,11 @@ export type { HtmlOptions };
 
 /** 断りの文 */
 const TEXT: Record<NotationLang, { player: (why: string) => string }> = {
-  ja: { player: (why) => `頁に埋める再生の script (player.global.js) を読めない (${why})` },
-  en: { player: (why) => `Cannot read the player script to embed in the page (player.global.js: ${why})` },
+  ja: { player: (why) => `ページに埋める再生の script (player.global.js) を読めない (${why})` },
+  en: {
+    player: (why) =>
+      `Cannot read the player script to embed in the page (player.global.js: ${why})`,
+  },
 };
 
 /** 再生の script の、この file から見た場所。build が入口ごとに入れる (`tsup.config.ts`、#3699) */
@@ -43,9 +47,13 @@ function loadPlayer(): Promise<string> {
 
 /** 記法 `source` の図を、外を読まずに開ける HTML の頁の文字列にする */
 export function captureHtml(source: string, options: HtmlOptions = {}): Promise<string> {
-  return notationPage(source, options, (said) =>
-    loadPlayer().catch((error: unknown) => {
-      throw new Error(TEXT[said].player(error instanceof Error ? error.message : String(error)));
-    }),
+  return notationPage(
+    source,
+    options,
+    (said) =>
+      loadPlayer().catch((error: unknown) => {
+        throw new Error(TEXT[said].player(error instanceof Error ? error.message : String(error)));
+      }),
+    loadInfoLogos,
   );
 }

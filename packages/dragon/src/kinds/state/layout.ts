@@ -1,3 +1,8 @@
+import { paintBoxColor } from "../../look/color-role";
+import { readerState } from "../../layout/state/reader-layout";
+import { READER_LOOK, typography } from "../../look/typography";
+import { ghostContent } from "../../blocks/side-path/fit";
+import { currentDesign } from "../../look/design";
 /**
  * 状態遷移図の置き場所 (#3163)。
  *
@@ -77,9 +82,186 @@ export function visitOrder(diagram: DiagramModel): string[] {
 }
 
 /** 線の両端が同じ 2 つの線か */
-const same = (a: { from: string; to: string }, b: { from: string; to: string }): boolean => a.from === b.from && a.to === b.to;
+const same = (a: { from: string; to: string }, b: { from: string; to: string }): boolean =>
+  a.from === b.from && a.to === b.to;
+
+/** Use one horizontal path when the recorded main path and its terminal branches fit. */
+function stateRows(diagram: DiagramModel): Layout | undefined {
+  const design = currentDesign();
+  const style = design.composition?.state;
+  if (
+    !style ||
+    diagram.view === "follow" ||
+    diagram.state?.paths.length ||
+    diagram.strip ||
+    diagram.define
+  )
+    return undefined;
+  const unit = design.type?.unit ?? 1;
+  const margin = design.composition!.margin / unit;
+  const steps = edgesOf(diagram);
+  if (
+    !steps.length ||
+    steps.some(
+      ({ edge }) =>
+        (edge.carry.kind !== "none" && edge.carry.kind !== "envelope") ||
+        isEnd(edge.from) ||
+        isEnd(edge.to),
+    )
+  )
+    return undefined;
+  if (diagram.steps.some((step) => step.events.some((event) => event.type !== "edge")))
+    return undefined;
+  const forward = new Map<string, string[]>();
+  const inward = new Set(steps.map(({ edge }) => edge.to));
+  for (const { edge } of steps)
+    forward.set(edge.from, [...(forward.get(edge.from) ?? []), edge.to]);
+  const roots = diagram.boxes.filter((box) => !inward.has(box.id)).map((box) => box.id);
+  const walk = (id: string, visited: ReadonlySet<string>): string[] => {
+    if (visited.has(id)) return [];
+    const next = new Set([...visited, id]);
+    return [
+      id,
+      ...((forward.get(id) ?? [])
+        .map((to) => walk(to, next))
+        .sort((a, b) => b.length - a.length)[0] ?? []),
+    ];
+  };
+  if (roots.length !== 1) return undefined;
+  const main = walk(roots[0]!, new Set());
+  const other = diagram.boxes.filter((box) => !main.includes(box.id));
+  if (other.length > 1 || other.some((box) => forward.has(box.id) || !inward.has(box.id)))
+    return undefined;
+  if (
+    steps.some(
+      ({ edge }) => main.includes(edge.to) && main.indexOf(edge.to) !== main.indexOf(edge.from) + 1,
+    )
+  )
+    return undefined;
+  const nameWidths = diagram.boxes.map((box) => textWidth(box.name, TYPE.boxName));
+  const w = Math.max(
+    style.box / unit,
+    ...nameWidths.map((width) => width + (style.padding * 2) / unit),
+  );
+  const h = Math.max(
+    ...diagram.boxes.map(
+      (box) => (style.height + (box.icon ? style.iconHeight : 0) + (box.sub ? 18 : 0)) / unit,
+    ),
+  );
+  const gap = Math.max(
+    style.gap / unit,
+    ...steps
+      .filter(({ edge }) => main.includes(edge.to))
+      .map(({ edge }) => labelWidth(edge.label ?? "") + (style.labelGap * 2) / unit),
+    ...steps
+      .filter(({ edge }) => !main.includes(edge.to) && edge.label)
+      .map(
+        ({ edge }) =>
+          2 * (labelWidth(edge.label!) + LOOK.label.padX * 2 + style.labelGap / unit) - w,
+      ),
+  );
+  const width = Math.max(
+    style.width / unit,
+    gap * (main.length - 1) + w * main.length + margin * 2,
+  );
+  if (width > style.maxWidth / unit) return undefined;
+  const x = (width - gap * (main.length - 1) - w * main.length) / 2;
+  const y = margin;
+  const make = (id: string, cx: number, cy: number): SceneBox => {
+    const box = diagram.boxes.find((box) => box.id === id)!;
+    return {
+      ...box,
+      color: paintBoxColor(box) ?? "slate",
+      x: cx - w / 2,
+      y: cy - h / 2,
+      w,
+      h,
+      cx,
+      cy,
+    };
+  };
+  const boxes = main.map((id, i) => make(id, x + w / 2 + i * (w + gap), y + h / 2));
+  const side = other[0];
+  const inputs = side
+    ? steps
+        .filter(({ edge }) => edge.to === side.id)
+        .map(({ edge }) => boxes.find((box) => box.id === edge.from)!)
+    : [];
+  const mid = inputs.length
+    ? (Math.min(...inputs.map((box) => box.cx)) + Math.max(...inputs.map((box) => box.cx))) / 2
+    : 0;
+  const branch = side ? make(side.id, mid, y + h * 1.5 + style.branch / unit) : undefined;
+  if (branch) boxes.push(branch);
+  const edges: SceneEdge[] = [];
+  const labels: SceneLabel[] = [];
+  for (const { edge, step, event } of steps) {
+    const a = boxes.find((box) => box.id === edge.from)!;
+    const b = boxes.find((box) => box.id === edge.to)!;
+    const side = b === branch;
+    const turn = a.y + h + style.arm / unit;
+    const start: Point = side ? [a.cx, a.y + h] : [a.x + w, a.cy];
+    const finish: Point = side ? [b.cx, b.y] : [b.x, b.cy];
+    const points: Point[] = side ? [start, [a.cx, turn], [b.cx, turn], finish] : [start, finish];
+    const sections = side
+      ? points
+          .slice(1)
+          .flatMap((point, i) =>
+            point[0] === points[i]![0] && point[1] === points[i]![1] ? [] : [[points[i]!, point]],
+          )
+      : undefined;
+    edges.push({ ...edge, step, event, points, sections, color: "slate" });
+    if (edge.label) {
+      const label = labelText(edge.label);
+      const lw = labelWidth(edge.label) + LOOK.label.padX * 2;
+      const lh = LOOK.label.h;
+      labels.push({
+        step,
+        event,
+        text: label,
+        family: labelStyle(edge.label).family,
+        w: lw,
+        h: lh,
+        color: "slate",
+        x: side && a.cx === b.cx ? a.cx + style.labelGap / unit : (start[0] + finish[0] - lw) / 2,
+        y:
+          side && a.cx === b.cx
+            ? (start[1] + turn - lh) / 2
+            : (side ? turn : a.cy) - lh - style.labelGap / unit,
+      });
+    }
+  }
+  const bottom = Math.max(...boxes.map((box) => box.y + box.h));
+  const layout: Layout = {
+    kind: diagram.kind,
+    reveal: "serial",
+    choiceColumns: true,
+    width,
+    height: bottom + margin,
+    boxes,
+    edges,
+    labels,
+    lifelines: [],
+    actions: [],
+    badges: [],
+    paths: [],
+    ends: [],
+    regions: [],
+  };
+  const numbered = lineBadges(edges, diagram.steps.length);
+  layout.badges = diagram.steps.map((step, index) => {
+    const mark = numbered.get(index);
+    return mark
+      ? { step: index, x: mark.point[0], y: mark.point[1], color: mark.edge.color }
+      : cornerBadge(step.events, index, layout);
+  });
+  return layout;
+}
 
 export function layoutState(diagram: DiagramModel, lang: NotationLang): Layout {
+  if (typography() === READER_LOOK.type && !diagram.define && diagram.boxes.length)
+    return readerState(diagram, lang);
+  const compact = stateRows(diagram);
+  if (compact) return compact;
   const { box: B, state: T, margin, gap } = LOOK;
   const inset = LOOK.edge.inset;
   const words = FIGURE_TEXT[lang];
@@ -91,9 +273,25 @@ export function layoutState(diagram: DiagramModel, lang: NotationLang): Layout {
   const lines: { from: string; to: string; label?: string }[] = [...steps.map(({ edge }) => edge), ...notTaken];
   const G = T.ghost;
   // 点線の札は絵柄の右に名前と下の字を並べるので、その幅を測る
+  const ghostHeight = (id: string): number => {
+    const source = diagram.boxes.find((b) => b.id === id);
+    return currentDesign().surface
+      ? ghostContent(source?.name ?? id, source?.sub, source?.icon).height
+      : G.h;
+  };
   const ghostWidth = (id: string): number => {
     const source = diagram.boxes.find((b) => b.id === id);
-    return G.pad * 2 + B.icon + G.gap + Math.max(textWidth(source?.name ?? id, TYPE.boxName), textWidth(source?.sub ?? "", TYPE.boxSub));
+    if (currentDesign().surface)
+      return ghostContent(source?.name ?? id, source?.sub, source?.icon).width;
+    return (
+      G.pad * 2 +
+      B.icon +
+      G.gap +
+      Math.max(
+        textWidth(source?.name ?? id, TYPE.boxName),
+        textWidth(source?.sub ?? "", TYPE.boxSub),
+      )
+    );
   };
   // 運ぶ物を出し入れする状態は、絵柄の横に置き場を並べ、置き場の枠を右上の済んだ印から離せる幅にする (#3176)
   const carriedIn = slotRooms(diagram);
@@ -102,7 +300,18 @@ export function layoutState(diagram: DiagramModel, lang: NotationLang): Layout {
   const fits = new Map(
     diagram.boxes.map((b) => [
       b.id,
-      ghosts.includes(b.id) ? { w: ghostWidth(b.id), h: G.h } : shapedSize(diagram, b.id, Math.max(boxWidth(diagram, b.id, true), slotBoxWidth(carriedIn.get(b.id), b.icon !== undefined, doneSide)), true, carriedIn),
+      ghosts.includes(b.id)
+        ? { w: ghostWidth(b.id), h: ghostHeight(b.id) }
+        : shapedSize(
+            diagram,
+            b.id,
+            Math.max(
+              boxWidth(diagram, b.id, true),
+              slotBoxWidth(carriedIn.get(b.id), b.icon !== undefined, doneSide),
+            ),
+            true,
+            carriedIn,
+          ),
     ]),
   );
   const widths = new Map([...fits].map(([id, fit]) => [id, fit.w]));
@@ -142,10 +351,24 @@ export function layoutState(diagram: DiagramModel, lang: NotationLang): Layout {
 
   // 脇道の囲みの高さ。囲みの名前と 2 行の添え書きと、点線の札が並ぶ
   const isGhost = (id: string): boolean => ghosts.includes(id);
-  const enteringFrom = new Set(notTaken.filter((p) => isGhost(p.to) && !isGhost(p.from) && !isEnd(p.from)).map((p) => p.from));
-  const notes = [words.sideNote, ...(enteringFrom.size > 0 ? [words.sideFrom(enteringFrom.size)] : [])];
-  const titleW = Math.max(textWidth(words.side, TYPE.regionName), ...notes.map((note) => textWidth(note, TYPE.regionNote)));
-  const sideH = T.side.pad * 2 + Math.max(G.h, TYPE.regionName.size + LOOK.region.line * notes.length + T.side.pad / 4);
+  const enteringFrom = new Set(
+    notTaken.filter((p) => isGhost(p.to) && !isGhost(p.from) && !isEnd(p.from)).map((p) => p.from),
+  );
+  const notes = [
+    words.sideNote,
+    ...(enteringFrom.size > 0 ? [words.sideFrom(enteringFrom.size)] : []),
+  ];
+  const titleW = Math.max(
+    textWidth(words.side, TYPE.regionName),
+    ...notes.map((note) => textWidth(note, TYPE.regionNote)),
+  );
+  const sideH =
+    T.side.pad * 2 +
+    Math.max(
+      G.h,
+      ...ghosts.map(ghostHeight),
+      TYPE.regionName.size + LOOK.region.line * notes.length + T.side.pad / 4,
+    );
   // 1 段目の上には、脇道の囲みか、始まりの印から最初の状態へ下りる間を空ける。どちらも無ければ空けない
   const starts = lines.some((line) => line.from === "start");
   const top0 = margin + (ghosts.length > 0 ? sideH + T.side.gap : starts ? T.start + T.drop : 0);
@@ -201,7 +424,7 @@ export function layoutState(diagram: DiagramModel, lang: NotationLang): Layout {
     for (const { id, cx } of wanted) {
       const w = widths.get(id) ?? B.minW;
       const left = Math.max(cx - w / 2, cursor);
-      const ghost = boxOf(id, left + w / 2, margin + (sideH - G.h) / 2, true);
+      const ghost = boxOf(id, left + w / 2, margin + (sideH - ghostHeight(id)) / 2, true);
       boxes.push(ghost);
       byId.set(id, ghost);
       const finishes = notTaken.some((p) => p.from === id && p.to === "finish");
@@ -241,7 +464,30 @@ export function layoutState(diagram: DiagramModel, lang: NotationLang): Layout {
     }
     if (sa.row === sb.row) {
       const y = a.y + a.h + T.rowGap / 4;
-      return [[a.cx, a.y + a.h], [a.cx, y], [b.cx, y], [b.cx, b.y + b.h + inset]];
+      return [
+        [a.cx, a.y + a.h],
+        [a.cx, y],
+        [b.cx, y],
+        [b.cx, b.y + b.h + inset],
+      ];
+    }
+    if (currentDesign().composition && Math.abs(sa.row - sb.row) > 1) {
+      const left = Math.min(...boxes.map((box) => box.x)) - T.rowGap / 4;
+      const right = Math.max(...boxes.map((box) => box.x + box.w)) + T.rowGap / 4;
+      const side = a.cx + b.cx < left + right ? left : right;
+      const down = sb.row > sa.row;
+      const start = down ? a.y + a.h : a.y;
+      const end = down ? b.y - inset : b.y + b.h + inset;
+      const out = down ? rowY(sa.row + 1) - T.rowGap / 2 : rowY(sa.row) - T.rowGap / 2;
+      const into = down ? rowY(sb.row) - T.rowGap / 2 : rowY(sb.row + 1) - T.rowGap / 2;
+      return [
+        [a.cx, start],
+        [a.cx, out],
+        [side, out],
+        [side, into],
+        [b.cx, into],
+        [b.cx, end],
+      ];
     }
     if (sb.row > sa.row) {
       if (Math.abs(a.cx - b.cx) < 0.5) return [[a.cx, a.y + a.h], [b.cx, b.y - inset]];
@@ -257,11 +503,18 @@ export function layoutState(diagram: DiagramModel, lang: NotationLang): Layout {
   const entryOf = (from: string, to: SceneBox): number => {
     const sources = notTaken.filter((p) => p.to === to.id).flatMap((p) => byId.get(p.from) ?? []).sort((a, b) => a.cx - b.cx);
     const k = sources.findIndex((b) => b.id === from);
-    if (sources.length <= 1) return Math.min(Math.max(sources[0]?.cx ?? to.cx, to.x + T.side.entry), to.x + to.w - T.side.entry);
-    return to.x + T.side.entry + ((to.w - T.side.entry * 2) * Math.max(0, k)) / (sources.length - 1);
+    if (sources.length <= 1)
+      return Math.min(
+        Math.max(sources[0]?.cx ?? to.cx, to.x + T.side.entry),
+        to.x + to.w - T.side.entry,
+      );
+    return (
+      to.x + T.side.entry + ((to.w - T.side.entry * 2) * Math.max(0, k)) / (sources.length - 1)
+    );
   };
   /** 状態が線を出す所の横の位置。最初の状態は上端の真ん中に始まりからの線が入るので、脇道へは少し右から出る */
-  const exitX = (box: SceneBox): number => (starts && box === first ? box.cx + T.side.entry : box.cx);
+  const exitX = (box: SceneBox): number =>
+    starts && box === first ? box.cx + T.side.entry : box.cx;
 
   const finishOf = (id: string): SceneEnd | undefined => ends.find((e) => e.kind === "finish" && e.box === id);
   const route = (from: string, to: string): Point[] => {
@@ -332,11 +585,19 @@ export function layoutState(diagram: DiagramModel, lang: NotationLang): Layout {
   // 線の名前。同じ状態へ戻る輪は輪の下に置き、終わりへ移る線は印の字と反対の左に置く。
   // 段が終わった名前も薄く残るので、段を問わず先に置いた全ての名前と、印に添えた字を避ける (#3175)
   // 段の番号も済んだ後まで残るので、全ての番号を避ける。同じ状態へ戻る弧の番号は、弧に重ねず弧の右に置く
-  const badgeAt = (edge: SceneEdge, taken: Point[], lines: Point[][]): Point => (edge.from === edge.to ? loopBadge(edge.points) : badgeOnPath(edge.points, taken, lines));
+  const badgeAt = (edge: SceneEdge, taken: Point[], lines: Point[][]): Point =>
+    edge.from === edge.to ? loopBadge(edge.points) : badgeOnPath(edge.points, taken, lines);
   const labels: SceneLabel[] = [];
-  const marks: Rect[] = ends.flatMap((e) => (e.text === "" ? [] : [textBox(e.text, ...markText(e), TYPE.regionNote)]));
-  const badgeRects = [...lineBadges(sceneEdges, diagram.steps.length, badgeAt).values()].map((b) => badgeRect(b.point));
-  const soft: Rect[] = [...(side ? [{ x: side.x, y: side.y, w: T.side.pad + titleW, h: side.h }] : []), ...marks];
+  const marks: Rect[] = ends.flatMap((e) =>
+    e.text === "" ? [] : [textBox(e.text, ...markText(e), TYPE.regionNote)],
+  );
+  const badgeRects = [...lineBadges(sceneEdges, diagram.steps.length, badgeAt).values()].map((b) =>
+    badgeRect(b.point),
+  );
+  const soft: Rect[] = [
+    ...(side ? [{ x: side.x, y: side.y, w: T.side.pad + titleW, h: side.h }] : []),
+    ...marks,
+  ];
   // 名前は段が終わると札を外した薄い字で残り、通らない道の名前は初めから札を持たないので、自分の線より他の線と道に横切らせない
   const others = (own: Point[]): Point[][] => [...sceneEdges.map((o) => o.points), ...paths.map((o) => o.points)].filter((line) => line !== own);
   // 同じ線に段ごとに違う名前が付き、名前の側が決まっている (ずらした線か、側の指示がある) 時は、名前を段の順に線に沿って並べた所から探す (#3607)。
@@ -389,8 +650,20 @@ export function layoutState(diagram: DiagramModel, lang: NotationLang): Layout {
   const layout: Layout = { kind: "state", width: 0, height: 0, regions: [], boxes, lifelines: [], edges: sceneEdges, labels, actions: [], badges: [], paths, ends, ...(side ? { side } : {}) };
   // 名前が左か上へ出たら、全体を右か下へ寄せる。始まりの印の左で待つ札と終わりの印の脇に留まる札も、図の中に収める (#3515)
   const seatsBefore = carrierSeats(sceneEdges);
-  const lefts = [...boxes.map((b) => b.x), ...labels.map((l) => l.x), ...paths.flatMap((p) => (p.label ? [p.label.x] : [])), ...seatsBefore.map((r) => r.x)];
-  const tops = [...labels.map((l) => l.y), ...paths.flatMap((p) => (p.label ? [p.label.y] : [])), ...seatsBefore.map((r) => r.y)];
+  const lefts = [
+    ...boxes.map((b) => b.x),
+    ...labels.map((l) => l.x),
+    ...paths.flatMap((p) => (p.label ? [p.label.x] : [])),
+    ...seatsBefore.map((r) => r.x),
+    ...(currentDesign().composition
+      ? [...sceneEdges, ...paths].flatMap((edge) => edge.points.map((point) => point[0]))
+      : []),
+  ];
+  const tops = [
+    ...labels.map((l) => l.y),
+    ...paths.flatMap((p) => (p.label ? [p.label.y] : [])),
+    ...seatsBefore.map((r) => r.y),
+  ];
   const shift = Math.max(0, margin - Math.min(...lefts));
   const drop = tops.length > 0 ? Math.max(0, margin - Math.min(...tops)) : 0;
   if (shift > 0 || drop > 0) shiftContent(layout, shift, drop);
@@ -410,6 +683,7 @@ export function layoutState(diagram: DiagramModel, lang: NotationLang): Layout {
     ...boxes.map((b) => b.y + b.h),
     ...labels.map((l) => l.y + l.h),
     ...ends.map((e) => e.y + e.r),
+    ...labels.map((label) => label.y + label.h),
     ...sceneEdges.flatMap((e) => e.points.map((p) => p[1])),
     ...seats.map((r) => r.y + r.h),
   ];

@@ -54,7 +54,7 @@ const CARRYING = ["architecture 運ぶ物と絵柄", "", "box 店 [icon: app]", 
 function partMessages(lang: "ja" | "en"): string[] {
   const parsed = parseNotation(CARRYING, { lang });
   if (!parsed.ok) throw new Error(parsed.errors.map((e) => e.message).join(" / "));
-  const rendered = renderDiagram(parsed.diagram, { lang });
+  const rendered = renderDiagram(parsed.diagram, { lang, design: "classic" });
   const out: string[] = [];
   const pay = rendered.layout.boxes.find((b) => b.id === "決済");
   if (!pay) throw new Error("決済の箱が無い");
@@ -64,14 +64,21 @@ function partMessages(lang: "ja" | "en"): string[] {
     const edge = layout.edges.find((e) => e.step === step);
     if (!edge) throw new Error(`${step + 1} 段目の線が無い`);
     edge.settle = icon;
-    const moved = renderLayout(rendered.diagram, layout, rendered.timeline, { lang }).overlaps.filter((o) => o.step === step);
+    const moved = renderLayout(rendered.diagram, layout, rendered.timeline, {
+      lang,
+      design: "classic",
+    }).overlaps.filter((o) => o.step === step);
     out.push(...moved.map((o) => dragon.describeOverlap(o, lang)));
   }
   const layout = structuredClone(rendered.layout);
   const badge = layout.badges.find((b) => b.step === 0);
   if (!badge) throw new Error("1 段目の番号が無い");
   Object.assign(badge, { x: icon[0], y: icon[1] });
-  out.push(...renderLayout(rendered.diagram, layout, rendered.timeline, { lang }).overlaps.filter((o) => o.step === 0).map((o) => dragon.describeOverlap(o, lang)));
+  out.push(
+    ...renderLayout(rendered.diagram, layout, rendered.timeline, { lang, design: "classic" })
+      .overlaps.filter((o) => o.step === 0)
+      .map((o) => dragon.describeOverlap(o, lang)),
+  );
   return out;
 }
 
@@ -80,13 +87,13 @@ function partMessages(lang: "ja" | "en"): string[] {
  * 置き場所の計算は番号を絵柄から離すので、置き場所を書き換えて描く所 (`renderLayout`) へ直に渡す
  */
 function cornerOverlaps(): Overlap[] {
-  const rendered = renderDiagram(read(CORNER_NOTE));
+  const rendered = renderDiagram(read(CORNER_NOTE), { design: "classic" });
   const layout = structuredClone(rendered.layout);
   const badge = layout.badges.find((b) => b.step === 1);
   const box = layout.boxes.find((b) => b.id === "支払い待ち");
   if (!badge || !box) throw new Error("2 段目の番号か支払い待ちの箱が無い");
   Object.assign(badge, { x: box.x + LOOK.badge.inset, y: box.y + LOOK.badge.inset });
-  return renderLayout(rendered.diagram, layout, rendered.timeline).overlaps;
+  return renderLayout(rendered.diagram, layout, rendered.timeline, { design: "classic" }).overlaps;
 }
 
 /** 枠の幅を決めて図を置く。幅を渡さない時は図の幅になり、止めて見せる図になる */
@@ -94,7 +101,14 @@ function mount(diagram: unknown, width?: number): { host: HTMLElement; player: P
   const host = document.createElement("div");
   if (width !== undefined) Object.defineProperty(host, "clientWidth", { value: width });
   document.body.append(host);
-  return { host, player: dragon.mountDiagram(host, diagram) };
+  return {
+    host,
+    player: dragon.mountDiagram(
+      host,
+      diagram,
+      width === undefined ? undefined : { design: "classic" },
+    ),
+  };
 }
 
 const marks = (host: HTMLElement): SVGRectElement[] => [...host.querySelectorAll<SVGRectElement>("rect.dg-spot")];

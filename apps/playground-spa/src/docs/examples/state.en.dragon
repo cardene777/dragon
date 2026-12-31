@@ -2,7 +2,7 @@ state States of an order until it arrives
 
 box awaiting as Awaiting payment [note: Waits for funds, color: amber, icon: clock]
 box shipped as Shipped [note: With the carrier, color: violet, icon: truck]
-box delivered as Delivered [note: Handed over, color: green, icon: check]
+box delivered as Delivered [note: Handed over, color: blue, icon: check]
 box cancelled as Cancelled [note: Payment returned, color: rose, icon: x]
 
 awaiting -> cancelled: Cancel

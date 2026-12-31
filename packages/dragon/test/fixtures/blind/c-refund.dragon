@@ -1,0 +1,31 @@
+flow 宿の予約取り消しの返金判断
+
+box req as 取り消しの申し出
+choice found as 予約はある？
+choice date as 3日前まで？
+choice plan as 返金できるプラン？
+box pay as 返金する [color: green]
+box deny as 返金を断る [color: rose]
+
+found -> deny: いいえ
+date -> deny: いいえ
+plan -> deny: いいえ
+deny -> finish
+
+step 申し出を受ける
+  say 客が予約の取り消しを申し出ます。
+  start -> req
+  req -> found
+
+step 予約を確かめる
+  say 予約の記録が見つかりました。
+  found -> date: はい
+
+step 日にちを確かめる
+  say 宿泊日の3日前より早い申し出です。
+  date -> plan: はい
+
+step 返金する
+  say 返金できるプランなので、代金を返します。
+  plan -> pay: はい
+  pay -> finish

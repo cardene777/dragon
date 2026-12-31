@@ -1,0 +1,6 @@
+table Choose a delivery service
+column mail as Standard [icon: mail]
+column fast as Express [note: Arrives the next day, icon: truck, color: blue]
+step Compare services
+  row Delivery time: 3 days, 1 day
+  row Price: $5, $9

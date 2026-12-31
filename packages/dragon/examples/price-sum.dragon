@@ -1,0 +1,12 @@
+// 払う代金を、足し算と引き算で見せる。
+sum 払う代金の出し方
+about shoe: 白い運動靴1足の値段。消費税が入っている。
+about ship: 東京から大阪までの送料。1万円を超えると0円になる。
+about off: 初めて買う人だけの割引。2回目からは付かない。
+about total: カードに請求する金額。
+step 足して引く
+  say 靴の値段に送料を足し、割引を引く。
+  term shoe as 靴: 8,500円 [icon: shopping-bag]
+  term ship as 送料: 800円 [op: +, icon: truck]
+  term off as 初めての割引: 500円 [op: −, icon: tag]
+  term total as 払う代金: 8,800円 [op: =, main, icon: wallet]

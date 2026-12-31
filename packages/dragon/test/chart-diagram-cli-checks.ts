@@ -95,9 +95,18 @@ const EXPORTED = await atLoad("量の図を 4 つの形式で書き出す", asyn
       done.set(`${shot} ${name}`, { shot, shots });
       continue;
     }
-    const html = writtenBytes((await exportInThread(diagram, { outDir: scratch(), formats: ["html"] })).html ?? "");
-    const sent = formatOf(html) === "html" ? (await captionSteps(html.toString("utf8"), 1280)).length : 0;
-    done.set(`${shot} ${name}`, { shot, html, steps: (diagram as { steps: Json[] }).steps.length, sent });
+    const html = writtenBytes(
+      (await exportInThread(diagram, { outDir: scratch(), formats: ["html"], controls: "full" }))
+        .html ?? "",
+    );
+    const sent =
+      formatOf(html) === "html" ? (await captionSteps(html.toString("utf8"), 1280)).length : 0;
+    done.set(`${shot} ${name}`, {
+      shot,
+      html,
+      steps: (diagram as { steps: Json[] }).steps.length,
+      sent,
+    });
   }
   return done;
 });

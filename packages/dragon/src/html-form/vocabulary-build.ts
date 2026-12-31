@@ -184,7 +184,8 @@ function buildVocabulary(schema: Json): Vocabulary {
     const field = (name: string, ir: Ir, path: string[], declared: boolean): void => {
       for (const part of ir.t === "union" ? ir.parts : [ir]) {
         if (part.t === "scalar") {
-          if (LINE_FIELDS.includes(name) && kindsText(part.kinds) === "s") pending.push({ name, kid: { f: path, h: "one", s: "s" }, rank: 2 });
+          if (declared) pending.push({ name, kid: { f: path, h: "one", ...valueOf(part, path.join(".")) }, rank: 0 });
+          else if (LINE_FIELDS.includes(name) && kindsText(part.kinds) === "s") pending.push({ name, kid: { f: path, h: "one", s: "s" }, rank: 2 });
           else attr([name], part.kinds);
         } else if (part.t === "object") {
           const flat = !declared && part.shape.props.size > 0 && [...part.shape.props.values()].every((sub) => sub.t === "scalar");

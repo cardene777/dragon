@@ -5,7 +5,7 @@ state 送った取引が確定するまでの状態
 box 署名済み [note: nonce 7を付けた, color: blue, icon: sign]
 box 待機中 [note: mempoolで待つ, color: amber, icon: clock]
 box ブロック入り [note: 確認を待つ, color: violet, icon: block]
-box 確定 [note: もう戻らない, color: green, icon: check]
+box 確定 [note: もう戻らない, color: blue, icon: check]
 box 落ちた [note: 送り直しが要る, color: rose, icon: x]
 
 strip nonce 7の取引: ハッシュ, 手数料, 確認数, 経過

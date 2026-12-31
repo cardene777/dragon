@@ -1,0 +1,22 @@
+architecture 靴の注文を受ける
+
+box app as 注文の画面 [icon: smartphone]
+box desk as 注文の受付 [main, icon: server, size: 200x110]
+box ware as 倉庫 [icon: package]
+box card as カード会社 [icon: credit-card]
+box home as お客さんの家 [icon: map]
+
+row app, desk, ware
+row card, -, home
+gap across 130, down 90
+
+step 頼む
+  say 注文の画面から、受付へ注文が届く。
+  app -> desk: 注文する
+step 払う
+  say 受付がカード会社に代金を頼む。
+  desk -> card: 代金を頼む [out: bottom, in: right]
+step 送る
+  say 倉庫が靴を箱に詰めて送る。
+  desk -> ware: 靴を頼む
+  ware -> home: 靴を送る

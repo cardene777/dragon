@@ -1,0 +1,10 @@
+layers What holds up the shoe shop's page [scenes: pick]
+box look as Look [note: photos and buttons, icon: image]
+box cart as Orders [note: cart and payment, color: green, icon: shopping-cart]
+
+step Read
+  say Read the result.
+scene Hold
+  step Stop
+    stop Check before continuing.
+end

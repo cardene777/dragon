@@ -19,7 +19,8 @@ import { drawStepItem } from "./blocks/step/draw";
 import { FIGURE_TEXT } from "./figure-text";
 import { drawStills, whenPrinting } from "./print-stills";
 import { FONT_VARS, LOOK, paletteVars, type TextStyle, TYPE } from "./look/values";
-import { type Player, type PlayerOptions, stepNo } from "./player";
+import { designOf } from "./look/design";
+import { fillPlayback, paintPlayback, playbackKeys, type Player, type PlayerOptions, stepNo } from "./player";
 import { paletteOf, type Rendered, type RenderedScene } from "./render/draw";
 import type { Step } from "./schema";
 import { DEFAULT_LANG } from "./words";
@@ -43,6 +44,7 @@ function sceneCss(): string {
     '.dg-scene-pick[aria-pressed="true"]{background:var(--c-blue);border-color:var(--c-blue);color:var(--on-c)}',
     `.dg-scene-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:${px(SC.captionGap)};margin:0 0 ${px(SC.stopGap)}}`,
     `.dg-scene-n{${font(TYPE.boxName)};color:var(--ink);margin:0}`,
+    ".dg-scene-s[hidden]{display:none}",
     `.dg-scene-s{${font(TYPE.boxSub)};color:var(--mute);margin:0}`,
     '.dg-player[data-scenes="pick"] .dg-scene-h{display:none}',
     `.dg-scene-stop{${font(TYPE.noteBody)};color:var(--ink2);margin:${px(SC.stopGap)} 0 0}`,
@@ -87,13 +89,24 @@ interface Panel {
 }
 
 /** 場面を書いた図 `rendered` を `host` に置く。`diagram` は渡された原本で、`player.diagram` が返す */
-export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unknown, options: PlayerOptions = {}): Player {
+export function mountScenes(
+  host: HTMLElement,
+  rendered: Rendered,
+  diagram: unknown,
+  options: PlayerOptions = {},
+): Player {
+  const design = designOf(options.design);
   const scenes = rendered.scenes ?? [];
   const show = rendered.sceneShow ?? "stack";
   const doc = host.ownerDocument;
   const win = doc.defaultView;
   const lang = options.lang ?? DEFAULT_LANG;
   const words = FIGURE_TEXT[lang];
+  const externalControls = options.controlsHost ??
+    (typeof options.controls === "object" ? options.controls : undefined);
+  const showPlayback = options.controls !== undefined && options.controls !== "none";
+  const singleControl = options.controls !== "full";
+  const once = options.playOnce === true || singleControl;
   const reduce = Boolean(win?.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   let speed = options.speed ?? 1;
   ensureSceneCss(doc, options.styles);
@@ -103,6 +116,10 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
   root.className = "dg-player";
   root.dataset.dragon = "player";
   root.dataset.scenes = show;
+  if (showPlayback && singleControl) {
+    root.dataset.singleControl = "";
+    root.tabIndex = 0;
+  }
   root.setAttribute("style", `${FONT_VARS};${paletteVars(palette, rendered.theme)}`);
   if (palette.corner === "cut") root.dataset.corner = "cut";
 
@@ -153,18 +170,13 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
   const prevButton = button("prev", words.prev, "prev");
   const toggleButton = button("toggle", words.pause, "pause");
   const nextButton = button("next", words.next, "next");
-  const showToggle = (play: boolean): void => {
-    const label = play ? words.pause : words.play;
-    toggleButton.setAttribute("aria-label", label);
-    toggleButton.replaceChildren(iconOf(play ? "pause" : "play"), doc.createTextNode(label));
-  };
   const playback = doc.createElement("div");
   playback.className = "dg-play";
   playback.dataset.dragon = "playback";
   playback.setAttribute("style", `${FONT_VARS};${paletteVars(palette, rendered.theme)}`);
   if (palette.corner === "cut") playback.dataset.corner = "cut";
   playback.setAttribute("lang", lang);
-  playback.append(restartButton, prevButton, toggleButton, nextButton);
+  if (showPlayback) fillPlayback(playback, singleControl, restartButton, prevButton, toggleButton, nextButton);
   const no = text("div", "dg-no", "step-no");
   const title = text("p", "dg-tt", "step-title");
   const body = text("p", "dg-tb", "step-body");
@@ -176,16 +188,16 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
   const say = doc.createElement("div");
   say.className = "dg-say";
   say.setAttribute("aria-hidden", "true");
-  if (options.controls) playback.append(no);
+  if (externalControls) playback.append(no);
   else say.append(no);
   say.append(txt);
   const row = doc.createElement("div");
   row.className = "dg-ctl";
-  if (!options.controls) row.append(playback);
+  if (showPlayback && !externalControls) row.append(playback);
   const lay = doc.createElement("div");
   lay.className = "dg-lay";
   lay.append(say, ...(row.childElementCount > 0 ? [row] : []));
-  if (options.controls) lay.dataset.controlsOutside = "";
+  if (externalControls) lay.dataset.controlsOutside = "";
   const bar = doc.createElement("div");
   bar.className = "dg-bar";
   bar.append(lay);
@@ -235,7 +247,7 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
     return { scene, el, frame, svg, caption, reason, step: 0 };
   });
   column.append(...panels.map((p) => p.el));
-  options.controls?.append(playback);
+  if (showPlayback) externalControls?.append(playback);
   root.append(...(picks ? [picks] : []), column, bar, list);
   host.append(root);
 
@@ -266,15 +278,21 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
   let picked = 0;
   const lengthOf = (panel: Panel): number => panel.scene.diagram.steps.length;
   /** 段の数。並べる見せ方は最も長い場面、選ぶ見せ方は選んだ場面の段の数 */
-  const countOf = (): number => (show === "pick" ? lengthOf(panels[picked] as Panel) : Math.max(1, ...panels.map(lengthOf)));
+  const countOf = (): number =>
+    show === "pick" ? lengthOf(panels[picked] as Panel) : Math.max(1, ...panels.map(lengthOf));
   /** 段を送る場面 */
   const moving = (): Panel[] => (show === "pick" ? [panels[picked] as Panel] : panels);
   let count = countOf();
   // 止め絵だけを選んだ図は、再生の部品と同じく流さずに最後の段で止めて置く (#3831)
-  const pausedAt = options.pausedAt ?? (options.still === true && options.playOnce !== true ? count - 1 : undefined);
+  const pausedAt =
+    options.pausedAt ??
+    ((options.still || singleControl) && !options.playOnce && !options.pausedAtStart
+      ? count - 1 : undefined);
   let step = Math.min(count - 1, Math.max(0, pausedAt ?? 0));
   let playing = !reduce && pausedAt === undefined && options.pausedAtStart !== true;
   let clock: ReturnType<typeof setTimeout> | undefined;
+  let born = 0;
+  let pausedWithin: number | undefined;
   /** 外から名指した場面を追う時に、流して止める段 (#3892)。追っていない時は `undefined` */
   let until: number | undefined;
   /** 並べる見せ方で外から名指して追う場面の番号 (#3892)。帯はこの場面の段の題と本文を出す。追っていない時は `undefined` */
@@ -319,16 +337,40 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
     const lead = (focused && step < lengthOf(focused) ? focused : undefined) ?? moving().find((p) => step < lengthOf(p)) ?? moving()[0];
     const current = lead?.scene.diagram.steps[step];
     no.textContent = stepNo(step, count);
+    if (design.surface) {
+      title.hidden = Boolean(lead && current);
+      body.hidden =
+        !(options.description ?? design.description) ||
+        Boolean(lead?.svg?.hasAttribute("data-step-title-inside"));
+      say.hidden = title.hidden && body.hidden;
+    }
     title.textContent = current?.title ?? "";
     body.textContent = current?.body ?? "";
-    showToggle(playing);
+    const overview = !playing && step === count - 1 && pausedWithin === undefined;
+    if (singleControl) {
+      say.toggleAttribute("data-overview", overview);
+      if (externalControls) no.style.visibility = overview ? "hidden" : "";
+      if (current?.title) {
+        say.hidden = false;
+        title.hidden = options.titleOutside === true && current.title === rendered.diagram.title;
+      }
+    }
+    if (showPlayback) paintPlayback(toggleButton, words, playing, !overview, singleControl, iconOf);
+    if (!showPlayback && overview) say.hidden = true;
     panels.forEach((panel, k) => {
       panel.el.hidden = show === "pick" && k !== picked;
       panel.el.dataset.step = String(panel.step);
       const stopped = panel.reason !== undefined && panel.step === lengthOf(panel) - 1 && (show === "stack" || k === picked);
       panel.el.toggleAttribute("data-stopped", stopped);
       if (panel.reason) panel.reason.hidden = !stopped;
-      panel.caption.textContent = panel.scene.diagram.steps[panel.step]?.title ?? "";
+      const caption = panel.scene.diagram.steps[panel.step]?.title ?? "";
+      if (design.surface)
+        panel.caption.hidden =
+          caption === panel.scene.name ||
+          Boolean(panel.svg?.hasAttribute("data-step-title-inside"));
+      if (singleControl && overview) panel.caption.hidden = true;
+      else if (singleControl && !design.surface) panel.caption.hidden = false;
+      panel.caption.textContent = caption;
       panel.notes?.stepped(panel.step);
     });
     for (const [k, b] of pickButtons.entries()) b.setAttribute("aria-pressed", String(k === picked));
@@ -349,6 +391,7 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
     stopClock();
     until = undefined;
     playing = false;
+    pausedWithin = undefined;
     step = Math.min(count - 1, Math.max(0, target));
     follow();
     for (const panel of panels) still(panel);
@@ -361,6 +404,9 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
   const run = (): void => {
     if (gone) return;
     stopClock();
+    const offset = pausedWithin ?? 0;
+    pausedWithin = undefined;
+    born = Date.now() - (offset / speed) * 1000;
     let longest = 0;
     for (const panel of moving()) {
       const t = panel.scene.timeline;
@@ -371,48 +417,64 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
         still(panel);
         continue;
       }
-      place(panel, span.start, true);
-      const seconds = Math.max(0, end - span.start) / speed;
-      longest = Math.max(longest, seconds);
+      const at = Math.min(end, span.start + offset);
+      longest = Math.max(longest, (end - span.start) / speed);
       if (panel.timer !== undefined) clearTimeout(panel.timer);
-      panel.timer = setTimeout(() => {
+      place(panel, at, at < end);
+      panel.timer = at < end ? setTimeout(() => {
         panel.timer = undefined;
         place(panel, end, false);
-      }, seconds * 1000);
+      }, ((end - at) / speed) * 1000) : undefined;
     }
-    clock = setTimeout(() => {
-      // 外から名指した場面を追う時は、止める段の動きを描き終えたらそこで止める (#3892)
-      if (until !== undefined && step >= until) {
-        until = undefined;
-        playing = false;
+    clock = setTimeout(
+      () => {
+        // 外から名指した場面を追う時は、止める段の動きを描き終えたらそこで止める (#3892)
+        if (until !== undefined && step >= until) {
+          until = undefined;
+          playing = false;
+          showStep();
+          return;
+        }
+        if (step + 1 < count) step += 1;
+        else if (once) {
+          playing = false;
+          showStep();
+          return;
+        } else step = 0;
+        follow();
         showStep();
-        return;
-      }
-      if (step + 1 < count) step += 1;
-      else if (options.playOnce) {
-        playing = false;
-        showStep();
-        return;
-      } else step = 0;
-      follow();
-      showStep();
-      run();
-    }, (longest + HOLD / speed) * 1000);
+        run();
+      },
+      Math.max(0, longest + (HOLD - offset) / speed) * 1000,
+    );
   };
   const play = (): void => {
     if (gone || playing) return;
     playing = true;
     // 1 度だけ流す図が最後の段まで来ていれば、最初の段から流し直す
-    if (options.playOnce && step === count - 1) {
+    if (once && step === count - 1 && pausedWithin === undefined) {
       step = 0;
       follow();
     }
-    showStep();
     run();
+    showStep();
   };
   const pause = (): void => {
     if (!playing) return;
-    go(step);
+    if (!singleControl) return go(step);
+    stopClock();
+    until = undefined;
+    playing = false;
+    pausedWithin = ((Date.now() - born) / 1000) * speed;
+    for (const panel of moving()) {
+      const t = panel.scene.timeline;
+      const span = t.steps[panel.step];
+      if (step >= lengthOf(panel) || !span) continue;
+      if (panel.timer !== undefined) clearTimeout(panel.timer);
+      panel.timer = undefined;
+      place(panel, Math.min(t.stills[panel.step] ?? span.end, span.start + pausedWithin), false);
+    }
+    showStep();
   };
 
   /** 並べる見せ方で、追う場面 `k` のほかの場面を薄くする。`k` が無い時は全ての場面を元の濃さに戻す (#3892) */
@@ -517,6 +579,9 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
     const k = Number((event.target as HTMLElement | null)?.closest?.<HTMLElement>('[data-dragon="scene-pick"]')?.dataset.index);
     if (Number.isInteger(k)) pick(k);
   };
+  const onPlaybackKey = playbackKeys(onPrev, onNext, onRestart);
+  if (showPlayback) root.addEventListener("keydown", onPlaybackKey);
+  if (showPlayback && externalControls) playback.addEventListener("keydown", onPlaybackKey);
   prevButton.addEventListener("click", onPrev);
   nextButton.addEventListener("click", onNext);
   toggleButton.addEventListener("click", onToggle);
@@ -571,6 +636,8 @@ export function mountScenes(host: HTMLElement, rendered: Rendered, diagram: unkn
         panel.frame.removeEventListener("click", click);
         panel.frame.removeEventListener("keydown", key);
       }
+      root.removeEventListener("keydown", onPlaybackKey);
+      if (externalControls) playback.removeEventListener("keydown", onPlaybackKey);
       prevButton.removeEventListener("click", onPrev);
       nextButton.removeEventListener("click", onNext);
       toggleButton.removeEventListener("click", onToggle);

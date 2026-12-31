@@ -1,0 +1,27 @@
+// 靴の店のページを支える物を、上から順に積む。
+layers 靴の店のページを支える物
+box look as 見た目 [note: 写真と文字とボタン, icon: image]
+box cart as 注文の仕組み [note: かごと支払い, color: green, icon: shopping-cart]
+box data as 品物のデータ [note: 名前と値段と残り, icon: database]
+box machine as 動かす機械 [note: 借りているサーバー, icon: server]
+box power as 電気と回線 [note: 借りている会社が持つ, icon: globe]
+
+about look: お客さんが見て、触る所。写真を替えても、下の仕組みは変わらない。
+about cart: かごに入れた靴を覚え、代金を計算する。見た目から呼ばれ、データを読む。
+about data: 1つの場所に置き、売り場にも倉庫にも同じ数を見せる。
+about machine: 上の3つを動かすサーバー。人が増える夜は、自動で台数が増える。
+about power: サーバーの建物が使う電気と回線。片方の建物が止まっても、もう片方で続ける。
+
+info look 技術: Next.js, React
+info look 渡し方: 押されたボタンを、注文の仕組みへ伝える。
+info look 停止時: ページが開かなくなる。前に開いたページは、写しから見せる。
+info cart 技術: Node.js, Stripe
+info cart データ: かごの中身, 代金, 支払いの控え
+info cart 停止時: 注文だけを止め、ページは見られるままにする。
+info data 技術: PostgreSQL
+info data データ: 靴の名前, 値段, 残りの数
+info data 停止時: 写しの置き場に切り替える。30秒ほど注文を待ってもらう。
+info machine 技術: Docker, Kubernetes
+info machine 停止時: 止まった1台を外し、残りの台で続ける。
+info power 技術: Amazon Web Services
+info power 停止時: 別の建物のサーバーへ切り替える。

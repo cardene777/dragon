@@ -1,0 +1,33 @@
+sequence 合言葉をメールで作り直す
+
+box user as 利用者 [icon: user, color: slate]
+box site as サイト [icon: globe, color: blue]
+box server as サーバー [icon: server, color: blue]
+box mail as メール [icon: tabler:mail, color: violet]
+
+step 作り直しを頼む
+  say 合言葉を忘れた利用者がメールアドレスを入力します。
+  user -> site: アドレスを入力
+  site -> server: 作り直しの依頼
+
+step メールを送る
+  say サーバーは期限付きのリンクを作り、メールで送ります。
+  act server: リンクを作る
+  server -> mail: リンクを送信
+  mail -> user: 案内が届く
+
+step リンクを開く
+  say 利用者がリンクを開くと、サーバーが期限を確かめます。
+  user -> site: リンクを開く
+  site -> server: リンクを確認
+  act server: 期限を確かめる
+  server -> site: 有効 [side: below]
+  site -> user: 入力画面 [side: below]
+
+step 新しい合言葉を決める
+  say 新しい合言葉を保存し、使ったリンクは無効にします。
+  user -> site: 新しい合言葉
+  site -> server: 保存の依頼
+  act server: リンクを無効にする
+  server -> site: 保存完了 [side: below]
+  site -> user: ログイン画面へ [side: below]

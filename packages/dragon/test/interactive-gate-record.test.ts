@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 /**
- * 試す図の関門の記録で、止まった節の行とエラーの名前の行を分ける (#3478)。
+ * シミュレーション図の関門の記録で、止まった節の行とエラーの名前の行を分ける (#3478)。
  *
  * 0.65.0 (#3476) の関門の記録は、止まった節 (`<節> で止まった`) とエラーの名前を 1 行に並べ、記録の幅をその行の字の幅で決めていた。
  * エラーの名前が長いと記録が広がり、記録を 3 つ横に並べる広い組みは幅 740 を、記録を縦に積む細い組みは幅 324 を超える。
  * 頁では 1 回目に送った所で図の幅が 740 から広がって組みが変わり、携帯の幅の頁では部品が置かれなかった。
  * 関門の記録は止まった節の行とエラーの名前の行を別の行に持ち、記録の幅は 2 つの行の長い方の字の幅で決める。
- * 記録が増えても試す図は広い組みで幅 740、細い組みで幅 324 に収まり、頁で送って記録が増えても図の幅は変わらない。
+ * 記録が増えてもシミュレーション図は広い組みで幅 740、細い組みで幅 324 に収まり、頁で送って記録が増えても図の幅は変わらない。
  *
- * 図は bitsumi の Canton の図解の試す図 (トランザクションが拒否される段) で、網の 4 つの節に 6 つの関門を置き、
+ * 図は bitsumi の Canton の図解のシミュレーション図 (トランザクションが拒否される段) で、網の 4 つの節に 6 つの関門を置き、
  * エラーの名前は書き手の頁の解説のまま使う。英語の言葉 (`Stopped at <node>`) でも確かめるので、英字だけの図も足す。
  * 置き場所は描く部品が返す値 (`layout`) で、行の位置は描いた SVG の字の位置で確かめる。
  *
@@ -24,7 +24,15 @@ import { textWidth } from "../src/layout/measure";
 import { TRY_LOOK } from "../src/look/try";
 import { TYPE } from "../src/look/values";
 import { draw, type Rendered } from "./render-support";
-import { askStrip, figureOf, mountTry, parsedTry, releaseTry, sendButton, tryLayout } from "./try-support";
+import {
+  askStrip,
+  figureOf,
+  mountClassicTry as mountTry,
+  parsedTry,
+  releaseTry,
+  sendButton,
+  tryLayout,
+} from "./try-support";
 import "../src/kind-use/try";
 
 afterEach(releaseTry);
@@ -145,7 +153,12 @@ function gateRecords(diagram: unknown, log: string): GateRecord[] {
 
 /** 枠の幅 `width` で描いた図 */
 const rendered = (diagram: unknown, lang: "ja" | "en", width: number | undefined): Rendered =>
-  draw("renderDiagram")(diagram, { lang, ...(width === undefined ? {} : { width }) });
+  draw("renderDiagram")(diagram, {
+    design: "classic",
+    line: "ruler",
+    lang,
+    ...(width === undefined ? {} : { width }),
+  });
 
 /** 描いた図の SVG を置いた要素 */
 function holderOf(r: Rendered): HTMLElement {

@@ -14,7 +14,7 @@ option express as 速達 [for: shipping, fee: 2500, note: 早さを優先, icon:
 option standard as 通常配送 [for: shipping, fee: 1000, note: 送料を抑える, icon: truck]
 option pickup as 店頭受取 [for: shipping, fee: 0, note: 配送しない, icon: bag]
 
-// 合計と承認。値を変えると total を再計算し、古い承認を無効にする。
+// 合計と承認。値を変えるとtotalを再計算し、古い承認を無効にする。
 budget spending as 送料込みの予算 [min: 15000, max: 60000, step: 500, initial: 40000]
 total quote as 販売事業者が返した合計 [product: shoes, delivery: shipping, rule: price * quantity + fee]
 approval consent as 最新条件の承認 [total: quote, invalidates: "quantity, delivery"]

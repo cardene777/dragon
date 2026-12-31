@@ -1,3 +1,4 @@
+import { currentDesign } from "../../look/design";
 /**
  * 配管の図の置き場所の形と、段ごとの値を当てる手順 (#3389、#3418)。見た目の元は Tracelyth の第6回の試作の「4 配管」(#3398)。
  *
@@ -1370,7 +1371,7 @@ const CACHE = new Map<string, PipeLayout>();
 const CACHE_SIZE = 48;
 
 /** 言葉と渡した語の、覚えの鍵の頭。渡した語で札の幅が変わるので、語も鍵に入れる (#3584) */
-const saidOf = (options: PipeLayoutOptions): string => `${options.lang ?? DEFAULT_LANG}|${JSON.stringify(options.words ?? {})}`;
+const saidOf = (options: PipeLayoutOptions): string => `${options.lang ?? DEFAULT_LANG}|${JSON.stringify(options.words ?? {})}${currentDesign().type ? `|${currentDesign().name}` : ""}`;
 const hashed = (code: string, said: string, model: string): string => sha256(`${code}|${said}|wide|${model}`);
 
 /**
@@ -4047,7 +4048,8 @@ function brokenParts(out: PipeLayout): number {
 }
 function placeLayout(composed: PipeLayout, diagram: DiagramModel): PipeLayout {
   if (diagram.layout === "ledger" || diagram.layout === "mesh" || diagram.layout === "bus") return placeRows(composed, diagram, diagram.layout);
-  if (diagram.layout !== "auto") return placeTop(composed, diagram, diagram.layout);
+  if (diagram.layout !== "auto")
+    return placeTop(composed, diagram, diagram.layout === "bottom" ? "bottom" : "top");
   const ids = new Set(composed.parties.filter((p) => p.shape === "token").map((p) => p.id));
   const tokens = diagram.boxes.map((b) => b.id).filter((id) => ids.has(id));
   const permute = (xs: string[]): string[][] => (xs.length <= 1 ? [xs] : xs.flatMap((x, i) => permute([...xs.slice(0, i), ...xs.slice(i + 1)]).map((rest) => [x, ...rest])));
@@ -4068,6 +4070,7 @@ function placeLayout(composed: PipeLayout, diagram: DiagramModel): PipeLayout {
 }
 
 export function layoutPipe(diagram: DiagramModel, options: PipeLayoutOptions = {}): PipeLayout {
+  if (diagram.layout === "down" || diagram.layout === "across") diagram = { ...diagram, layout: undefined };
   const lang = options.lang ?? DEFAULT_LANG;
   const words = pipeWords(lang, options.words);
   const frame = options.width;

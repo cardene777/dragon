@@ -13,7 +13,7 @@ import type { Point } from "../../layout/scene";
 import { PIPE_PAINT, PIPE_TYPE } from "../../look/pipe";
 import type { Corner } from "../../look/values";
 import type { Motion } from "../../render/motion";
-import { cssFont, pathOf, r1 } from "../../render/parts";
+import { cssFont, esc, pathOf, r1 } from "../../render/parts";
 import { kindCore } from "../call/draw";
 import { cs } from "../color/draw";
 
@@ -96,7 +96,14 @@ export const FLOW_CSS = [
 ];
 
 /** 本管と枝の外の管 */
-export function callCase(main: PipeMain, corner: Corner): string {
+export function callCase(main: PipeMain, corner: Corner, state?: (part: string, to?: string) => string): string {
+  if (state) {
+    const segments = [{points:main.points, to:undefined}, ...main.branches];
+    return segments.filter(segment => segment.points.length > 1).map(({points, to}) => state(
+      `<path class="dg-pp-ccase"${to ? ` data-pipe-case-branch="${esc(main.from)}&gt;${esc(to)}"` : ""} d="${pipeLine(points, corner)}"/>`,
+      to,
+    )).join("");
+  }
   const d = [main.points, ...main.branches.map((b) => b.points)]
     .filter((p) => p.length > 1)
     .map((p) => pipeLine(p, corner))

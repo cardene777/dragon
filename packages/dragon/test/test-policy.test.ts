@@ -19,7 +19,21 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
  * 種類の検査から移した確かめ (`packages/dragon/test/*-checks.ts`) は、それを読む検査の file (`kind-playground.test.ts`、`kind-cli.test.ts`) が回すので、検査の file に数える (#3763)
  */
 function testSources(): string {
-  return execFileSync("git", ["-C", ROOT, "ls-files", "--cached", "--others", "--exclude-standard", "*.test.ts", "*.test.tsx", "packages/dragon/test/*-checks.ts"], { encoding: "utf8" })
+  return execFileSync(
+    "git",
+    [
+      "-C",
+      ROOT,
+      "ls-files",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "*.test.ts",
+      "*.test.tsx",
+      "packages/dragon/test/*-checks.ts",
+    ],
+    { encoding: "utf8" },
+  )
     .split("\n")
     .filter((path) => path !== "" && existsSync(join(ROOT, path)))
     .map((path) => readFileSync(join(ROOT, path), "utf8"))
@@ -159,13 +173,19 @@ describe("検査の回し方と外した検査の記録 (#3381)", () => {
     if (specTestFiles === undefined) return;
     const sources = SOURCES.get();
     const quoted = quotedTexts(sources);
-    const isNamed = (name: string): boolean => (/["'`]/u.test(name) ? named(sources, name) : quoted.has(name));
+    const isNamed = (name: string): boolean =>
+      /["'`]/u.test(name) ? named(sources, name) : quoted.has(name);
     const dir = join(ROOT, ".ikkan/specs");
     const specs = readdirSync(dir)
       .filter((name) => name.endsWith(".md"))
       .map((file) => ({ file, text: readFileSync(join(dir, file), "utf8") }));
-    const read = (path: string): string | undefined => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : undefined);
-    const { counted, problems } = specTestFiles.specRowProblems({ specs, read, namedAnywhere: isNamed });
+    const read = (path: string): string | undefined =>
+      existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : undefined;
+    const { counted, problems } = specTestFiles.specRowProblems({
+      specs,
+      read,
+      namedAnywhere: isNamed,
+    });
     // 1 件も数えられない時は、読み方が壊れていて確かめていない
     expect(counted, "`.ikkan/specs/` の行から検査の名前を 1 件も読めない").toBeGreaterThan(100);
     expect(problems, "`.ikkan/specs/` の行が名指すのに、名指した検査の file に無い検査").toEqual([]);
@@ -174,8 +194,12 @@ describe("検査の回し方と外した検査の記録 (#3381)", () => {
   it("typecheck-covers-test-code", () => {
     // 検査の code の型は `pnpm typecheck` が `tsconfig.test.json` で見る (#1413)。`tsc -b` はこの設定を読まない。
     // 型検査の命令に入れる前は、検査の 1 件 (16 秒) が同じ型検査を回していた (#3381)
-    const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { scripts: Record<string, string> };
-    expect(pkg.scripts.typecheck, "型検査の命令が検査の code の設定を見ていない").toContain("tsc -p packages/dragon/tsconfig.test.json --noEmit");
+    const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    expect(pkg.scripts.typecheck, "型検査の命令が検査の code の設定を見ていない").toContain(
+      "tsc -p packages/dragon/tsconfig.test.json --noEmit",
+    );
   });
 
   it("fixture-configs-typechecked-at-root", () => {
@@ -235,23 +259,29 @@ describe("検査の回し方と外した検査の記録 (#3381)", () => {
   });
 
   it("suite-commands-pass-near-limit-reporter", () => {
-    // 一式と配る前のテストは、1 件の上限に近い件を名前と秒数で出す報告の部品を、package の 3 回と見本帳の 1 回の 4 つの実行の全てで渡す (#3740、#3946、#4079)
-    expect(existsSync(join(ROOT, "scripts/near-limit-reporter.mjs")), "報告の部品 scripts/near-limit-reporter.mjs が無い").toBe(true);
+    // 一式と配る前のテストは、上限に近い件の報告を package の9回と見本帳の1回すべてで渡す。
+    expect(
+      existsSync(join(ROOT, "scripts/near-limit-reporter.mjs")),
+      "報告の部品 scripts/near-limit-reporter.mjs が無い",
+    ).toBe(true);
     const missing = ["一式", "配る前のテスト"].flatMap((field) => {
       const runs = commandSteps(checksCell(field)).filter((step) => /\bvitest run\b/u.test(step));
-      if (runs.length !== 4) return [`${field} の vitest の実行が 4 つでない (${runs.length} 個)`];
-      return runs.filter((run) => !run.split(/\s+/u).includes("--reporter=./scripts/near-limit-reporter.mjs")).map((run) => `${field}: ${run}`);
+      if (runs.length !== 10) return [`${field} の vitest の実行が10回でない (${runs.length} 回)`];
+      return runs
+        .filter(
+          (run) => !run.split(/\s+/u).includes("--reporter=./scripts/near-limit-reporter.mjs"),
+        )
+        .map((run) => `${field}: ${run}`);
     });
     expect(missing, "報告の部品を渡さない vitest の実行").toEqual([]);
   });
 
-  it("checks-run-packages-in-three-shards", () => {
-    // package の検査は 1 回で回すと、混んだ時に 1 回の実行の上限 (5 分) を超えて残りを回さずに止まる (#3946)。`--shard` で分け、見本帳の検査をその後に回す
-    // 2 回に分けても、ほかの会話が同じ機械で検査を回す時は 2 回目が上限を超えて 0.91.0 を出す時に 4 度止まったので、3 回に分ける (#4079)
+  it("checks-run-all-nine-package-shards-before-apps", () => {
     const want = [
-      "pnpm exec vitest run packages/ --shard=1/3",
-      "pnpm exec vitest run packages/ --shard=2/3",
-      "pnpm exec vitest run packages/ --shard=3/3",
+      ...Array.from(
+        { length: 9 },
+        (_, index) => `pnpm exec vitest run packages/ --shard=${index + 1}/9 --maxWorkers=3`,
+      ),
       "pnpm exec vitest run apps/",
     ];
     const runs = Object.fromEntries(["一式", "配る前のテスト"].map((field) => [
@@ -424,7 +454,21 @@ describe("受入条件の記録が名指す検査の file (#3768)", () => {
       namedAnywhere: () => true,
     });
     expect(result.counted).toBe(2);
-    expect(result.problems).toEqual([`example.md:3 in-neither は ${T}a.test.ts、${T}b.test.ts に無い`]);
+    expect(result.problems).toEqual([
+      `example.md:3 in-neither は ${T}a.test.ts、${T}b.test.ts に無い`,
+    ]);
+  });
+
+  it("spec-test-files-recognizes-parameterized-vitest-title", () => {
+    const result = run({
+      specs: [
+        spec(`\`pnpm exec vitest run ${T}a.test.ts\`の検査\`checks-shapes\`と\`checks\`が通る`),
+      ],
+      read: files({ [`${T}a.test.ts`]: 'it.for(cases)("checks-shapes $key $lang", () => {});' }),
+      namedAnywhere: () => false,
+    });
+    expect(result.counted).toBe(2);
+    expect(result.problems).toEqual([`example.md:3 checks は ${T}a.test.ts に無い`]);
   });
 
   it("spec-test-files-search-unnamed-rows-everywhere", () => {

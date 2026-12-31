@@ -1,0 +1,14 @@
+// Splitting a dinner bill three ways.
+sum Split a dinner bill three ways
+about food: Food and drinks together.
+about tax: 10 percent when you eat in.
+about coupon: The coupon belonged to the person who booked.
+about people: If someone did not drink, take the drinks out first.
+about each: The person who booked pays any remainder.
+step Add, subtract, divide
+  say Add the tax, take off the coupon, and split by three.
+  term food as Food: $120 [icon: tabler:soup]
+  term tax as Tax: $12 [op: +, icon: receipt]
+  term coupon as Coupon: $12 [op: −, icon: tag]
+  term people as People: 3 [op: ÷, icon: user]
+  term each as Each pays: $40 [op: =, main, icon: wallet]

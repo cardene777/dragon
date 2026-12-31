@@ -1,0 +1,10 @@
+heat 注文が多い時間
+column sat as 土曜
+column sun as 日曜
+row morning as 朝
+row evening as 夜
+step 注文を数える
+  set morning.sat: 12
+  set morning.sun: 18
+  set evening.sat: 42
+  set evening.sun: 28

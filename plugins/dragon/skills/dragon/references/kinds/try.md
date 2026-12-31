@@ -141,3 +141,61 @@ step Change an old payment
   say Raising the amount in block 1 changes its hash, so block 2's prev no longer matches.
   item p1 [Amount: 300]
 ```
+
+## The same diagram in JSON
+
+This short JSON draws the [try example in the cheatsheet](../cheatsheet.md#try).
+
+```json
+{
+  "kind": "try",
+  "title": "Add to a queue",
+  "items": [
+    {
+      "id": "p1",
+      "values": {
+        "Fee": "4"
+      }
+    }
+  ],
+  "parts": [
+    {
+      "type": "queue",
+      "id": "Pending",
+      "order": "Fee"
+    },
+    {
+      "type": "ask",
+      "id": "ask",
+      "fields": [
+        "Payer",
+        "Fee"
+      ],
+      "into": "Pending"
+    }
+  ],
+  "steps": [
+    {
+      "title": "Wait",
+      "say": "One payment waits.",
+      "line": {
+        "Pending": [
+          "p1"
+        ]
+      }
+    },
+    {
+      "title": "You add one",
+      "say": "Your payment joins the line by its fee.",
+      "lines": [
+        {
+          "ask": [
+            "you",
+            "9"
+          ]
+        }
+      ]
+    }
+  ]
+}
+```

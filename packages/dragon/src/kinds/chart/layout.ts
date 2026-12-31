@@ -16,23 +16,34 @@
  * 項目ごとに値を書いた段から点を置いて結ぶ (`linePlan`)。凡例は図の上の行に置き、止めて置く図はその上に図の題の行を足す。
  * 見本帳を開いた時に読まない図の種類なので、後から読む塊に入れる (#3248)
  */
-import { CHART_NONE, takesNone } from "../../blocks/chart-item/read";
+import { partColor } from "../../look/color-role";
+import { CHART_NONE, CHART_NONE_NAME, takesNone } from "../../blocks/chart-item/read";
 import { unitOf } from "../../dot-count";
 import { above, arrangeDots, type DotArea, type DotGroup, type DotPlan, type DotText, dotsOverview, dotTextRect, NONE_KEY, rowSpot, widest } from "../../layout/dots";
 import { textBox, textWidth } from "../../layout/measure";
-import { besideSameSpot, type Layout, type Point, type Rect, type SceneBadge } from "../../layout/scene";
+import {
+  besideSameSpot,
+  type Layout,
+  type Point,
+  type Rect,
+  type SceneBadge,
+} from "../../layout/scene";
+import { currentDesign } from "../../look/design";
 import { CHART_LOOK, CHART_TYPE } from "../../look/chart";
 import { DOTS_LOOK, DOTS_TYPE } from "../../look/dots";
-import { COLOR_ORDER, type ColorKey, LOOK } from "../../look/values";
+import { type ColorKey, LOOK } from "../../look/values";
 import type { ChartShape, DiagramModel } from "../../schema";
 import { DEFAULT_LANG, type NotationLang } from "../../words";
-import type { OverviewShape } from "../parts";
+import { narrowLineRange, scaleTicks } from "../../layout/chart/reader-values";
+import type { OverviewShape } from "../kind-parts";
 
 /** 並べた項目。色を書かない項目には宣言した順に色の役を配った */
 export interface ChartRow {
   id: string;
   name: string;
   color: ColorKey;
+  declaredColor?: ColorKey;
+  main?: boolean;
 }
 
 /** ドーナツの弧。始まりの角度と広がりは度で、12 時の向きから時計回りに測る */
@@ -113,6 +124,7 @@ export interface FunnelPlan {
   rows: FunnelRow[];
   bar: Rect;
   gaps: FunnelGap[];
+  compact?: true;
   total?: FunnelTotal;
 }
 
@@ -139,7 +151,7 @@ export interface LineSeries {
   item: string;
   first: number;
   points: (ChartSpot | undefined)[];
-  values: ((ChartSpot & { text: string }) | undefined)[];
+  values: ((ChartSpot & { text: string; name?: string }) | undefined)[];
 }
 
 /**
@@ -171,14 +183,158 @@ export interface ChartPlan {
   legend?: ChartLegendRow[];
   /** 横棒の行。宣言した順 */
   bars?: ChartBarRow[];
+  history?: { title: string; y: number; bars: Rect[] }[];
   /** 段ごと項目ごとの横棒の長さ。漏斗の見た目では、最初の段の棒に対する長さ */
   lengths?: number[][];
   /** 漏斗の見た目 (#3621) の段の行と薄い棒と残った割合の行 */
   funnel?: FunnelPlan;
   /** 点で数える見た目 (#3635) の点と箱と字 */
   dots?: DotPlan;
+  waterfall?: WaterfallPlan;
+  dotGrid?: ChartDotGrid;
   /** 折れ線の見た目 (#3802) の軸と凡例と線 */
   line?: LinePlan;
+}
+
+export interface ChartDotGrid {
+  dot: { item: ChartRow; x: number; y: number; count: number }[];
+  legend: { item: ChartRow; x: number; y: number; value: number; right: number }[];
+  radius: number;
+  one?: { x: number; y: number; value: number };
+}
+
+function gridPlan(
+  items: ChartRow[],
+  values: number[],
+  explicitUnit?: number,
+): { plan: ChartPlan; width: number; height: number } {
+  const K = CHART_LOOK.dotGrid;
+  const unit = currentDesign().type?.unit ?? 1;
+  const pad = CHART_LOOK.hand.pad / unit;
+  const pitch = K.pitch / unit;
+  const reader = typography() === READER_LOOK.type;
+  const extra = (column: number) =>
+    reader ? (Math.floor(column / 10) * READER_LOOK.compact.dotGroup) / unit : 0;
+  const total = values.reduce((a, b) => a + b, 0);
+  const scale = unitOf([total], explicitUnit);
+  const dot: ChartDotGrid["dot"] = [];
+  for (const [i, item] of items.entries()) {
+    const value = values[i] ?? 0;
+    for (let n = 0; n < Math.round(value / scale); n++) {
+      const k = dot.length;
+      dot.push({
+        item,
+        x: pad + K.radius / unit + (k % K.columns) * pitch + extra(k % K.columns),
+        y: pad + Math.floor(k / K.columns) * pitch,
+        count: n,
+      });
+    }
+  }
+  const x = pad + K.columns * pitch + extra(K.columns - 1) + K.labelGap / unit;
+  const room = Math.max(
+    0,
+    ...items.map(
+      (item, i) =>
+        textWidth(item.name, CHART_TYPE.name) +
+        textWidth(grouped(values[i] ?? 0), CHART_TYPE.value),
+    ),
+  );
+  const width = Math.max(reader ? 0 : CHART_LOOK.hand.width / unit, x + room + pad * 3);
+  const spacing = K.row / unit;
+  const gridH = Math.ceil(dot.length / K.columns) * pitch;
+  const middle = pad + gridH / 2;
+  const first = Math.max(pad, middle - ((items.length - 1) * spacing) / 2);
+  const legend = items.map((item, i) => ({
+    item,
+    x,
+    y: first + i * spacing,
+    value: values[i] ?? 0,
+    right: width - pad,
+  }));
+  const one =
+    scale > 1 ? { x: pad, y: pad + gridH + CHART_TYPE.share.size, value: scale } : undefined;
+  const height = Math.max(one?.y ?? pad + gridH, first + legend.length * spacing) + pad;
+  return {
+    plan: {
+      shape: "dots",
+      items,
+      values: [values],
+      title: { x: pad, y: pad, anchor: "start" },
+      dotGrid: { dot, legend, radius: K.radius / unit, ...(one ? { one } : {}) },
+    },
+    width,
+    height,
+  };
+}
+
+export interface WaterfallPlan {
+  rows: { item: ChartRow; x: number; w: number; nameY: number }[];
+  stages: { from: number; to: number; value: number }[][];
+  floor: number;
+  baseline: number;
+  left: number;
+  right: number;
+}
+
+function waterfallPlan(
+  items: ChartRow[],
+  values: number[][],
+): { plan: ChartPlan; width: number; height: number } {
+  const W = CHART_LOOK.waterfall;
+  const scale = currentDesign().type?.unit ?? 1;
+  const pad = W.pad / scale;
+  const gap = W.gap / scale;
+  const pitch = Math.max(
+    W.pitch / scale,
+    ...items.map((item) => textWidth(item.name, CHART_TYPE.name) + gap),
+  );
+  const width = Math.max(W.width / scale, items.length * pitch + pad * 2);
+  const cell = (width - pad * 2) / Math.max(items.length, 1);
+  const heights = values.map((row) => {
+    let total = 0;
+    return row.map((value, i) => {
+      const from = i === row.length - 1 ? 0 : total;
+      total = from + value;
+      return { from, to: total, value };
+    });
+  });
+  const all = heights.flatMap((row) => row.flatMap(({ from, to }) => [from, to]));
+  const low = Math.min(0, ...all);
+  const high = Math.max(0, ...all);
+  const hand = currentDesign().composition?.chart.waterfall;
+  const reach = (hand?.reach ?? W.height) / scale;
+  const top = pad + CHART_TYPE.value.size;
+  const y = (value: number) => top + ((high - value) * reach) / (high - low || 1);
+  const baseline = y(0);
+  const floor = top + reach;
+  const barWidth = hand ? Math.min(hand.width / scale, cell * hand.fraction) : cell - gap;
+  const rows = items.map((item, i) => ({
+    item,
+    x: pad + cell * i + (cell - barWidth) / 2,
+    w: barWidth,
+    nameY: floor + W.floor / scale,
+  }));
+  const waterfall: WaterfallPlan = {
+    rows,
+    stages: heights.map((row) =>
+      row.map(({ from, to, value }) => ({ from: y(from), to: y(to), value })),
+    ),
+    floor,
+    baseline,
+    left: pad,
+    right: width - pad,
+  };
+  return {
+    plan: {
+      shape: "waterfall",
+      items,
+      values,
+      title: { x: pad, y: pad, anchor: "start" },
+      waterfall,
+    },
+    width,
+    height: floor + (W.floor + W.pad) / scale,
+  };
 }
 
 export interface ChartLayout extends Layout {
@@ -202,8 +358,6 @@ const FUNNEL_WORDS: Readonly<Record<NotationLang, { left: (count: string) => str
 };
 
 /** どれにも入らない数 (#3635) の項目の名前。ドーナツの凡例と横棒の左に出す */
-const NONE_NAME: Readonly<Record<NotationLang, string>> = { ja: "どれにも入らない", en: "In none" };
-
 /**
  * 段ごとのどれにも入らない数 (#3635)。`set none` を書かない段は前の段の値を保ち、書く前の段は 0。
  * どの段にも書かない図と、漏斗と折れ線の見た目は `undefined`
@@ -247,28 +401,189 @@ function badgesOf(diagram: DiagramModel): SceneBadge[] {
 
 /** 量の図を並べる */
 export function layoutChart(diagram: DiagramModel, options: ChartLayoutOptions = {}): ChartLayout {
-  const items: ChartRow[] = (diagram.chart?.items ?? []).map((item, i) => ({ id: item.id, name: item.name, color: item.color ?? (COLOR_ORDER[i % COLOR_ORDER.length] as ColorKey) }));
+  const items: ChartRow[] = (diagram.chart?.items ?? []).map((item, i) => ({
+    id: item.id,
+    name: item.name,
+    color: partColor(diagram, item.color, i, diagram.chart?.shape),
+    ...(item.color ? { declaredColor: item.color } : {}),
+    ...(item.main ? { main: true } : {}),
+  }));
   const values = chartValues(diagram);
   const shape = diagram.chart?.shape ?? "donut";
-  const base = { regions: [], boxes: [], lifelines: [], edges: [], labels: [], actions: [], paths: [], ends: [] };
+  const hand = currentDesign().composition;
+  const reader = typography() === READER_LOOK.type;
+  const unit = currentDesign().type?.unit ?? 1;
+  const ascent = (fontSize: number) => fontSize * HANDWRITTEN_FONT_BOX.ascent;
+  const base = {
+    regions: [],
+    boxes: [],
+    lifelines: [],
+    edges: [],
+    labels: [],
+    actions: [],
+    paths: [],
+    ends: [],
+    ...(hand && (shape === "bar" || shape === "donut" || shape === "line")
+      ? { compact: true as const }
+      : {}),
+  };
+  if (hand && options.width === undefined && (shape === "line" || shape === "funnel")) {
+    options = {
+      ...options,
+      width:
+        (reader ? READER_LOOK.width : CHART_LOOK.hand.width) / (currentDesign().type?.unit ?? 1),
+    };
+  }
+  if (shape === "waterfall") {
+    const placed = waterfallPlan(items, values);
+    const top = Math.min(
+      ...placed.plan.waterfall!.stages.flatMap((row) =>
+        row.map(({ from, to }) => Math.min(from, to)),
+      ),
+    );
+    return {
+      kind: "chart",
+      ...base,
+      ...(reader && Number.isFinite(top)
+        ? {
+            artworkTop:
+              top - (CHART_LOOK.waterfall.numberGap + ascent(hand!.quantity.number)) / unit,
+          }
+        : {}),
+      compact: true,
+      badges: badgesOf(diagram),
+      width: placed.width,
+      height: placed.height,
+      chart: placed.plan,
+    };
+  }
   if (shape === "funnel") {
     const placed = funnelPlan(items, values, diagram, options);
-    return { kind: "chart", ...base, badges: funnelBadges(diagram, placed.plan.funnel as FunnelPlan), width: placed.width, height: placed.height, chart: placed.plan };
+    const top = Math.min(
+      ...placed.plan.funnel!.rows.map(({ name, count }) =>
+        Math.min(name.y - ascent(CHART_TYPE.stage.size), count.y - ascent(CHART_TYPE.count.size)),
+      ),
+    );
+    return {
+      kind: "chart",
+      ...base,
+      ...(reader && Number.isFinite(top) ? { artworkTop: top } : {}),
+      badges: funnelBadges(diagram, placed.plan.funnel as FunnelPlan),
+      width: placed.width,
+      height: placed.height,
+      chart: placed.plan,
+    };
   }
   if (shape === "line") {
     const placed = linePlan(items, values, diagram, options);
-    return { kind: "chart", ...base, badges: badgesOf(diagram), width: placed.width, height: placed.height, chart: placed.plan };
+    const top = Math.min(
+      ...placed.plan.line!.ticks.map(
+        ({ label }) => label.y - ascent(sceneSize(CHART_TYPE.value.size)),
+      ),
+    );
+    return {
+      kind: "chart",
+      ...base,
+      ...(reader && Number.isFinite(top) ? { artworkTop: top } : {}),
+      badges: badgesOf(diagram),
+      width: placed.width,
+      height: placed.height,
+      chart: placed.plan,
+    };
   }
   const nones = noneValues(diagram);
   if (shape === "dots") {
+    if (hand && values.length === 1 && !nones) {
+      const placed = gridPlan(items, values[0] ?? [], diagram.chart?.unit);
+      const grid = placed.plan.dotGrid!;
+      const top = Math.min(
+        ...grid.dot.map((dot) => dot.y - grid.radius),
+        ...grid.legend.map((row) => row.y - CHART_TYPE.name.size),
+      );
+      return {
+        kind: "chart",
+        ...base,
+        ...(reader && Number.isFinite(top) ? { artworkTop: top } : {}),
+        compact: true,
+        badges: badgesOf(diagram),
+        width: placed.width,
+        height: placed.height,
+        chart: placed.plan,
+      };
+    }
     const placed = dotsPlan(items, values, nones, diagram, options);
     return { kind: "chart", ...base, badges: placed.badges, width: placed.width, height: placed.height, chart: placed.plan };
   }
   // どれにも入らない数は、最後の項目の後ろの灰色の項目にする
-  const rows = nones ? [...items, { id: CHART_NONE, name: NONE_NAME[options.lang ?? DEFAULT_LANG], color: "slate" as ColorKey }] : items;
+  const rows = nones
+    ? [
+        ...items,
+        {
+          id: CHART_NONE,
+          name: CHART_NONE_NAME[options.lang ?? DEFAULT_LANG],
+          color: "slate" as ColorKey,
+        },
+      ]
+    : items;
   const all = nones ? values.map((row, s) => [...row, nones[s] ?? 0]) : values;
-  const placed = shape === "bar" ? barPlan(rows, all, options) : donutPlan(rows, all, options);
-  return { kind: "chart", ...base, badges: badgesOf(diagram), width: placed.width, height: placed.height, chart: placed.plan };
+  const placed =
+    shape === "bar"
+      ? barPlan(rows, all, options, diagram.chart?.unitLabel)
+      : donutPlan(rows, all, options);
+  if (reader && options.figure && shape === "bar" && diagram.steps.length > 1) {
+    const pad = READER_LOOK.padding / unit;
+    const row = READER_LOOK.barHistory;
+    const height = row.barHeight / unit;
+    const legend = row.legendHeight / unit;
+    const titleW = Math.max(...diagram.steps.map((step) => textWidth(step.title, CHART_TYPE.name)));
+    const start = pad + titleW + row.labelGap / unit;
+    const width = READER_LOOK.width / unit;
+    const max = Math.max(1, ...all.flat());
+    const groupWidth = (width - start - pad) / rows.length;
+    const history = diagram.steps.map((step, s) => {
+      const y = pad + legend + (s * row.rowHeight) / unit;
+      return {
+        title: step.title,
+        y,
+        bars: rows.map((item, i) => ({
+          x: start + i * groupWidth,
+          y: y - height / 2,
+          w: ((all[s]?.[i] ?? 0) / max) * (groupWidth - row.valueRoom / unit),
+          h: height,
+        })),
+      };
+    });
+    return {
+      ...base,
+      kind: "chart",
+      artworkTop: pad,
+      width,
+      height: history.at(-1)!.y + height / 2 + pad,
+      badges: [],
+      chart: { ...placed.plan, history },
+    };
+  }
+  const ring = placed.plan.ring;
+  const firstBar = placed.plan.bars?.[0]?.track;
+  return {
+    kind: "chart",
+    ...base,
+    ...(reader && ring ? { artworkTop: ring.cy - ring.r - ring.width / 2 - 1 } : {}),
+    ...(reader && firstBar
+      ? {
+          artworkTop: Math.min(
+            firstBar.y,
+            firstBar.y +
+              firstBar.h / 2 +
+              (currentDesign().type!.value * 0.35 - ascent(currentDesign().type!.value)) / unit,
+          ),
+        }
+      : {}),
+    badges: badgesOf(diagram),
+    width: placed.width,
+    height: placed.height,
+    chart: placed.plan,
+  };
 }
 
 /**
@@ -288,9 +603,21 @@ function dotsPlan(items: ChartRow[], values: number[][], nones: number[] | undef
   const R = LOOK.badge.r;
   const W = DOTS_LOOK.rows;
   const nameX = R * 2 + DOTS_LOOK.badge.gap;
-  const counts = items.map((_, i) => values.map((row, s) => ((firsts[i] ?? -1) >= 0 && s >= (firsts[i] ?? 0) ? grouped(row[i] ?? 0) : undefined)));
-  const nameW = Math.max(0, ...items.map((item) => textWidth(item.name, DOTS_TYPE.name)), ...counts.map((texts) => widest(texts, "count")));
-  const area = (size: { pitch: number; r: number }, caps: number[], room: number | undefined): DotArea => {
+  const counts = items.map((_, i) =>
+    values.map((row, s) =>
+      (firsts[i] ?? -1) >= 0 && s >= (firsts[i] ?? 0) ? grouped(row[i] ?? 0) : undefined,
+    ),
+  );
+  const nameW = Math.max(
+    0,
+    ...items.map((item) => textWidth(item.name, DOTS_TYPE.name)),
+    ...counts.map((texts) => widest(texts, "count")),
+  );
+  const area = (
+    size: { pitch: number; r: number },
+    caps: number[],
+    room: number | undefined,
+  ): DotArea => {
     const x0 = nameX + nameW + W.nameGap;
     const most = Math.max(1, ...caps.slice(0, items.length));
     const fit = room === undefined ? W.cols : Math.floor((room - x0 - size.r * 2) / size.pitch) + 1;
@@ -303,10 +630,29 @@ function dotsPlan(items: ChartRow[], values: number[][], nones: number[] | undef
       const nameY = y + above("name");
       const countY = nameY + W.countRow;
       tops.push(y);
-      const shown = values.map((_, s) => ((firsts[i] ?? -1) >= 0 && s >= (firsts[i] ?? 0) ? item.name : undefined));
-      texts.push({ role: "name", key: item.id, x: nameX, y: nameY, anchor: "start", texts: shown, color: item.color });
-      texts.push({ role: "count", key: item.id, x: nameX, y: countY, anchor: "start", texts: counts[i] ?? [] });
-      y += Math.max(countY - y + DOTS_TYPE.count.size * 0.2, (rows - 1) * size.pitch + size.r * 2) + W.gap;
+      const shown = values.map((_, s) =>
+        (firsts[i] ?? -1) >= 0 && s >= (firsts[i] ?? 0) ? item.name : undefined,
+      );
+      texts.push({
+        role: "name",
+        key: item.id,
+        x: nameX,
+        y: nameY,
+        anchor: "start",
+        texts: shown,
+        color: item.color,
+      });
+      texts.push({
+        role: "count",
+        key: item.id,
+        x: nameX,
+        y: countY,
+        anchor: "start",
+        texts: counts[i] ?? [],
+      });
+      y +=
+        Math.max(countY - y + DOTS_TYPE.count.size * 0.2, (rows - 1) * size.pitch + size.r * 2) +
+        W.gap;
     });
     const spot = (g: number, k: number): [number, number] => {
       const [dx, dy] = rowSpot(k, cols, size);
@@ -358,6 +704,7 @@ function percent(part: number, whole: number): string {
 function funnelPlan(items: ChartRow[], values: number[][], diagram: DiagramModel, options: ChartLayoutOptions): { plan: ChartPlan; width: number; height: number } {
   const P = CHART_LOOK.pad;
   const F = CHART_LOOK.funnel;
+  const display = (value: number) => grouped(value) + (diagram.chart?.unitLabel ?? "");
   const r = LOOK.badge.r;
   const words = FUNNEL_WORDS[options.lang ?? DEFAULT_LANG];
   const firsts = items.map((item) => diagram.steps.findIndex((step) => step.events.some((e) => e.type === "set" && e.item === item.id)));
@@ -366,8 +713,64 @@ function funnelPlan(items: ChartRow[], values: number[][], diagram: DiagramModel
   const totalShown = items.length > 1 && (last[0] ?? 0) > 0;
   const totalRate = totalShown ? percent(last[items.length - 1] ?? 0, last[0] ?? 0) : "";
   // 段の名前と、段の数と割合の列の幅
-  const nameW = Math.max(0, ...items.map((item) => textWidth(item.name, CHART_TYPE.stage)), totalShown ? textWidth(words.total, CHART_TYPE.stage) : 0);
-  const countW = Math.max(0, ...values.flat().map((value) => textWidth(grouped(value), CHART_TYPE.count)), textWidth(totalRate, CHART_TYPE.count));
+  const nameW = Math.max(
+    0,
+    ...items.map((item) => textWidth(item.name, CHART_TYPE.stage)),
+    totalShown ? textWidth(words.total, CHART_TYPE.stage) : 0,
+  );
+  const countW = Math.max(
+    0,
+    ...values.flat().map((value) => textWidth(display(value), CHART_TYPE.count)),
+    textWidth(totalRate, CHART_TYPE.count),
+  );
+  const hand = currentDesign();
+  const compact = hand.composition?.chart;
+  if (compact && diagram.steps.length === 1 && !diagram.strip && !diagram.scenes) {
+    const unit = hand.type?.unit ?? 1;
+    const pad = hand.composition!.margin / unit;
+    const h = compact.funnelBar / unit;
+    const pitch = compact.funnelPitch / unit;
+    const gap = compact.funnelNameGap / unit;
+    const width = Math.max(options.width ?? 0, pad * 2 + nameW + countW + gap);
+    const track = width - pad * 2;
+    const max = Math.max(0, ...values.map((row) => row[0] ?? 0));
+    const lengths = values.map((row) => row.map((value) => (max ? (value / max) * track : 0)));
+    const rows: FunnelRow[] = items.map((item, i) => {
+      const y = pad + gap + CHART_TYPE.stage.size + h / 2 + i * pitch;
+      const first = firsts[i] ?? -1;
+      const counts = values.map((row, s) =>
+        first >= 0 && s >= first ? display(row[i] ?? 0) : undefined,
+      );
+      const rates = values.map((row, s) => {
+        const before = row[i - 1] ?? 0;
+        if (counts[s] === undefined || before <= 0 || i === 0) return undefined;
+        return String(Math.round(((row[i] ?? 0) / before) * 1000) / 10) + "%";
+      });
+      const baseline = y - h / 2 - gap;
+      return {
+        item: item.id,
+        y,
+        first,
+        counts,
+        rates,
+        name: { x: pad, y: baseline },
+        count: { x: width - pad - countW, y: baseline },
+        rateEnd: pad + textWidth("100.0%", CHART_TYPE.share),
+      };
+    });
+    return {
+      plan: {
+        shape: "funnel",
+        items,
+        values,
+        lengths,
+        title: { x: pad, y: pad, anchor: "start" },
+        funnel: { rows, bar: { x: pad, y: pad, w: track, h }, gaps: [], compact: true },
+      },
+      width,
+      height: (rows.at(-1)?.y ?? pad) + h / 2 + pad,
+    };
+  }
   const rateW = textWidth("100%", CHART_TYPE.share);
   const textX = P + r * 2 + F.badgeGap;
   const rateEnd = textX + Math.max(nameW, countW + F.rateGap + rateW);
@@ -380,9 +783,22 @@ function funnelPlan(items: ChartRow[], values: number[][], diagram: DiagramModel
     const y = P + F.h / 2 + pitch * i;
     const first = firsts[i] ?? -1;
     const shown = (s: number): boolean => first >= 0 && s >= first;
-    const counts = values.map((row, s) => (shown(s) ? grouped(row[i] ?? 0) : undefined));
-    const rates = values.map((row, s) => (shown(s) && i > 0 && (row[i - 1] ?? 0) > 0 ? percent(row[i] ?? 0, row[i - 1] ?? 0) : undefined));
-    return { item: item.id, y, first, name: { x: textX, y: y + F.nameAt }, count: { x: textX, y: y + F.countAt }, rateEnd, counts, rates };
+    const counts = values.map((row, s) => (shown(s) ? display(row[i] ?? 0) : undefined));
+    const rates = values.map((row, s) =>
+      shown(s) && i > 0 && (row[i - 1] ?? 0) > 0
+        ? percent(row[i] ?? 0, row[i - 1] ?? 0)
+        : undefined,
+    );
+    return {
+      item: item.id,
+      y,
+      first,
+      name: { x: textX, y: y + F.nameAt },
+      count: { x: textX, y: y + F.countAt },
+      rateEnd,
+      counts,
+      rates,
+    };
   });
   let right = x0 + track;
   /** 去った数の字を、`x` から `w` の長さの所の真ん中に置く。収まらない時は `outside` の右に置き、図の幅をその字まで広げる */
@@ -408,7 +824,7 @@ function funnelPlan(items: ChartRow[], values: number[][], diagram: DiagramModel
         continue;
       }
       if (b - a <= 0 || left <= 0) continue;
-      const text = words.left(grouped(left));
+      const text = words.left(display(left));
       const rect = { x: x0 + a, y: row.y - F.h / 2, w: b - a, h: F.h };
       gaps.push({ item: item.id, from: s, to: s, rect, link: { x: x0 + b, y1: above.y + F.h / 2 + F.linkInset, y2: row.y - F.h / 2 }, text, label: labelOf(text, rect.x, rect.w, row.y + drop) });
     }
@@ -437,8 +853,11 @@ function funnelPlan(items: ChartRow[], values: number[][], diagram: DiagramModel
       const cuts = [kept, ...ticks, full];
       const spans = cuts.slice(1).map((to, k) => ({ from: cuts[k] ?? kept, to }));
       const widest = spans.reduce((a, b) => (b.to - b.from > a.to - a.from ? b : a));
-      const text = words.left(grouped(leftCount));
-      total.left = { ...labelOf(text, x0 + widest.from, widest.to - widest.from, y + drop, x0 + full), text };
+      const text = words.left(display(leftCount));
+      total.left = {
+        ...labelOf(text, x0 + widest.from, widest.to - widest.from, y + drop, x0 + full),
+        text,
+      };
     }
     bottom = y + F.h / 2;
   }
@@ -480,7 +899,9 @@ function tickStep(most: number, ticks: number): number {
   if (most <= 0) return 1;
   const raw = most / ticks;
   const power = 10 ** Math.floor(Math.log10(raw));
-  return [1, 2, 2.5, 5, 10].map((k) => k * power).find((step) => step >= raw * (1 - 1e-9)) ?? 10 * power;
+  return (
+    [1, 2, 2.5, 5, 10].map((k) => k * power).find((step) => step >= raw * (1 - 1e-9)) ?? 10 * power
+  );
 }
 
 /**
@@ -492,7 +913,11 @@ function tickStep(most: number, ticks: number): number {
  */
 function linePlan(items: ChartRow[], values: number[][], diagram: DiagramModel, options: ChartLayoutOptions): { plan: ChartPlan; width: number; height: number } {
   const P = CHART_LOOK.pad;
+  const design = currentDesign();
+  const direct = design.composition !== undefined;
+  const reader = typography() === READER_LOOK.type;
   const L = CHART_LOOK.line;
+  const display = (value: number) => grouped(value) + (diagram.chart?.unitLabel ?? "");
   const R = LOOK.badge.r;
   const figure = options.figure === true;
   const { steps } = diagram;
@@ -502,12 +927,16 @@ function linePlan(items: ChartRow[], values: number[][], diagram: DiagramModel, 
   const most = Math.max(0, ...values.flat());
   const step = tickStep(most, L.ticks);
   const count = Math.max(1, Math.ceil(most / step - 1e-9));
-  const tickValues = Array.from({ length: count + 1 }, (_, k) => Number((k * step).toFixed(10)));
+  const close = diagram.chart?.axis !== "zero" && narrowLineRange(values.flat());
+  const tickValues = close
+    ? scaleTicks(values.flat(), L.ticks, true)
+    : Array.from({ length: count + 1 }, (_, k) => Number((k * step).toFixed(10)));
+  const low = tickValues[0] ?? 0;
   const top = tickValues.at(-1) ?? 1;
   // 止めて置く図の図の題の行と、凡例の行
-  let y = P;
+  let y: number = P;
   let title: (ChartSpot & { text: string }) | undefined;
-  if (figure && diagram.title) {
+  if (!direct && figure && diagram.title) {
     title = { x: P, y: y + CHART_TYPE.title.size * 0.8, text: diagram.title };
     y += CHART_TYPE.title.size + L.titleGap;
   }
@@ -519,7 +948,7 @@ function linePlan(items: ChartRow[], values: number[][], diagram: DiagramModel, 
   let x = legendX;
   let rows = 0;
   let legendRight = legendX;
-  for (const item of items) {
+  for (const item of direct ? [] : items) {
     const w = L.keyW + L.keyGap + textWidth(item.name, CHART_TYPE.name);
     if (x > legendX && x + w > limit) {
       rows++;
@@ -531,27 +960,61 @@ function linePlan(items: ChartRow[], values: number[][], diagram: DiagramModel, 
     x += w + L.itemGap;
   }
   const legendBottom = firstRow + rows * L.row + L.row / 2;
-  y = legendBottom + L.legendGap;
+  y = direct ? P : legendBottom + L.legendGap;
   // 縦の軸と横の軸。上端の刻みの値の字が凡例の行に掛からないよう、字の半分の高さを空ける
   const plotTop = y + CHART_TYPE.value.size / 2;
-  const plotBottom = plotTop + L.plotH;
-  const tickW = Math.max(0, ...tickValues.map((value) => textWidth(grouped(value), CHART_TYPE.value)));
+  const plotH = direct ? CHART_LOOK.hand.lineHeight / (design.type?.unit ?? 1) : L.plotH;
+  const plotBottom = plotTop + plotH;
+  const tickW = Math.max(
+    0,
+    ...tickValues.map((value) =>
+      textWidth(reader ? grouped(value) : display(value), CHART_TYPE.value),
+    ),
+  );
   const axisX = P + tickW + L.tickGap;
   const widest = Math.max(0, ...steps.map((s) => textWidth(s.title, CHART_TYPE.name)));
-  const valueW = Math.max(0, ...values.flat().map((value) => textWidth(grouped(value), CHART_TYPE.value)));
+  const valueW = Math.max(
+    0,
+    ...values.flat().map((value) => textWidth(display(value), CHART_TYPE.value)),
+  );
   // 最初の点と最後の点の値の字も、点の真上に置けるだけ空ける
-  const x0 = axisX + Math.max(L.inset, widest / 2, valueW / 2 + L.valueSpace);
-  const rightRoom = Math.max(L.pointR + L.valueGap + valueW, widest / 2, L.inset);
+  const x0 = direct ? axisX : axisX + Math.max(L.inset, widest / 2, valueW / 2 + L.valueSpace);
+  const endLabels = items.map((_, i) => display(values.at(-1)?.[i] ?? 0));
+  const endWidth = direct
+    ? Math.max(
+        0,
+        ...endLabels.map((text, i) =>
+          reader
+            ? textWidth(items[i]!.name + "  " + text, CHART_TYPE.name) +
+              READER_LOOK.lineChart.endpointGap / READER_LOOK.type.unit
+            : Math.max(
+                textWidth(text, CHART_TYPE.value),
+                textWidth(items[i]!.name, CHART_TYPE.name),
+              ),
+        ),
+      )
+    : 0;
+  const rightRoom = Math.max(
+    endWidth + L.valueGap,
+    L.pointR + L.valueGap + valueW,
+    widest / 2,
+    L.inset,
+  );
   let pitch = Math.max(L.pitch, widest + L.labelGap);
+  if (reader && steps.length > 1)
+    pitch = Math.max(
+      L.pitchMin,
+      (READER_LOOK.width / READER_LOOK.type.unit - P - rightRoom - x0) / (steps.length - 1),
+    );
   if (options.width !== undefined && steps.length > 1) {
     const fit = (options.width - P - rightRoom - x0) / (steps.length - 1);
     if (fit < pitch) pitch = Math.max(L.pitchMin, fit);
   }
   const xs = steps.map((_, s) => x0 + s * pitch);
   const lastX = xs.at(-1) ?? x0;
-  const yOf = (value: number): number => plotBottom - (value / top) * L.plotH;
+  const yOf = (value: number): number => plotBottom - ((value - low) / (top - low)) * plotH;
   const ticks: LineTick[] = tickValues.map((value) => {
-    const text = grouped(value);
+    const text = reader ? grouped(value) : display(value);
     const at = yOf(value);
     return { value, text, y: at, label: { x: axisX - L.tickGap - textWidth(text, CHART_TYPE.value), y: at + drop(CHART_TYPE.value.size) } };
   });
@@ -559,23 +1022,70 @@ function linePlan(items: ChartRow[], values: number[][], diagram: DiagramModel, 
   const labels = steps.map((s, k) => ({ x: xs[k] ?? x0, y: labelY, text: s.title }));
   const series: LineSeries[] = items.map((item, i) => {
     const first = firsts[i] ?? -1;
-    const points = values.map((row, s) => (first >= 0 && s >= first ? { x: xs[s] ?? x0, y: yOf(row[i] ?? 0) } : undefined));
+    const points = values.map((row, s) =>
+      first >= 0 && s >= first ? { x: xs[s] ?? x0, y: yOf(row[i] ?? 0) } : undefined,
+    );
     return { item: item.id, first, points, values: points.map(() => undefined) };
   });
   // 段ごとの値の字 (#3812)。点の上、下、右、左の順に字の四角を置いてみて、線の区間と点の丸と先に置いた字に掛からず、
   // 凡例の行の下から 0 の線の上まで、縦の軸から図の右の端までに収まる最初の所に置く。どこも掛かる時は、掛かる物が一番少ない所に置く
-  placeLineValues(series, values, { top: legendBottom, bottom: plotBottom, left: axisX, right: lastX + rightRoom });
-  const width = Math.max(lastX + L.inset, lastX + rightRoom, legendRight, title ? P + textWidth(title.text, CHART_TYPE.title) : 0) + P;
+  if (direct) {
+    const ordered = series
+      .flatMap((line, i) => {
+        const point = line.points.at(-1);
+        return point ? [{ line, text: endLabels[i]!, name: items[i]!.name, point }] : [];
+      })
+      .sort((a, b) => a.point.y - b.point.y);
+    let edge = plotTop;
+    const lead = design.composition!.chart.labelLead / (design.type?.unit ?? 1);
+    for (const { line, text, name, point } of ordered) {
+      const y = Math.max(edge, point.y + CHART_TYPE.value.size * 0.3);
+      line.values[steps.length - 1] = { x: point.x + L.valueGap, y, text, name };
+      edge = y + (reader ? 0 : lead) + CHART_TYPE.value.size * 1.2;
+    }
+  } else
+    placeLineValues(series, values, display, {
+      top: legendBottom,
+      bottom: plotBottom,
+      left: axisX,
+      right: lastX + rightRoom,
+    });
+  const width =
+    Math.max(
+      lastX + L.inset,
+      lastX + rightRoom,
+      legendRight,
+      title ? P + textWidth(title.text, CHART_TYPE.title) : 0,
+    ) + P;
   return {
     plan: {
       shape: "line",
       items,
       values,
       title: { x: P, y: P, anchor: "start" },
-      line: { ticks, grid: { x1: axisX, x2: lastX + L.inset }, labels, legend, series, ...(title ? { title } : {}) },
+      line: {
+        ticks,
+        grid: { x1: axisX, x2: direct ? lastX : lastX + L.inset },
+        labels,
+        legend,
+        series,
+        ...(title ? { title } : {}),
+      },
     },
     width,
-    height: labelY + CHART_TYPE.name.size * 0.2 + P,
+    height:
+      Math.max(
+        labelY,
+        ...series.flatMap((row) =>
+          row.values.flatMap((value) =>
+            value?.name
+              ? [value.y + design.composition!.chart.labelLead / (design.type?.unit ?? 1)]
+              : [],
+          ),
+        ),
+      ) +
+      CHART_TYPE.name.size * 0.2 +
+      P,
   };
 }
 
@@ -616,7 +1126,12 @@ function segmentCrosses(box: Rect, a: ChartSpot, b: ChartSpot): boolean {
  * 線の区間 (線の太さの半分を空ける) と点の丸 (縁を含む) と先に置いた字 (`valueSpace` を空ける) に掛からず、枠 `area` に収まる最初の所に置く。
  * どこも掛かる時は、掛かる物と枠から出る辺の数が一番少ない所に置く。字の `x` は左端、`y` は基準線
  */
-function placeLineValues(series: LineSeries[], values: number[][], area: ValueArea): void {
+function placeLineValues(
+  series: LineSeries[],
+  values: number[][],
+  display: (value: number) => string,
+  area: ValueArea,
+): void {
   const L = CHART_LOOK.line;
   const style = CHART_TYPE.value;
   const segments = series.flatMap((line) => {
@@ -634,7 +1149,7 @@ function placeLineValues(series: LineSeries[], values: number[][], area: ValueAr
     });
     here.sort((a, b) => a.point.y - b.point.y);
     for (const { line, i, point } of here) {
-      const text = grouped(values[s]?.[i] ?? 0);
+      const text = display(values[s]?.[i] ?? 0);
       const w = textWidth(text, style);
       const side = point.y + style.size * L.textDrop;
       const candidates: ChartSpot[] = [
@@ -679,7 +1194,17 @@ function placeLineValues(series: LineSeries[], values: number[][], area: ValueAr
 /** ドーナツ。輪を左に、凡例を右に置き、狭い枠では凡例を輪の下に置く */
 function donutPlan(items: ChartRow[], values: number[][], options: ChartLayoutOptions): { plan: ChartPlan; width: number; height: number } {
   const P = CHART_LOOK.pad;
-  const D = CHART_LOOK.donut;
+  const design = currentDesign();
+  const unit = design.type?.unit ?? 1;
+  const H = CHART_LOOK.hand;
+  const D = design.composition
+    ? {
+        ...CHART_LOOK.donut,
+        r: H.donutRadius / unit,
+        width: H.donutWidth / unit,
+        legendGap: H.donutGap / unit,
+      }
+    : CHART_LOOK.donut;
   const outer = D.r + D.width / 2;
   const nameW = Math.max(0, ...items.map((item) => textWidth(item.name, CHART_TYPE.name)));
   const shareW = textWidth("100%", CHART_TYPE.share);
@@ -687,7 +1212,12 @@ function donutPlan(items: ChartRow[], values: number[][], options: ChartLayoutOp
   const legendH = items.length * D.row;
   const besideW = P + outer * 2 + D.legendGap + legendW + P;
   const stacked = options.width !== undefined && besideW > options.width;
-  const width = stacked ? Math.max(P + outer * 2 + P, P + legendW + P) : besideW;
+  const read = typography() === READER_LOOK.type;
+  const width = stacked
+    ? Math.max(P + outer * 2 + P, P + legendW + P)
+    : design.composition && !read
+      ? Math.max(besideW, H.width / unit)
+      : besideW;
   const ringH = stacked ? outer * 2 : Math.max(outer * 2, legendH);
   const cx = stacked ? width / 2 : P + outer;
   const cy = P + ringH / 2;
@@ -702,7 +1232,13 @@ function donutPlan(items: ChartRow[], values: number[][], options: ChartLayoutOp
       y,
       swatch: { x: legendX, y: y - D.swatch / 2, w: D.swatch, h: D.swatch },
       name: { x: legendX + D.swatch + D.swatchGap, y: y + nameDrop },
-      share: { x: legendX + D.swatch + D.swatchGap + nameW + D.shareGap, y: y + nameDrop },
+      share: {
+        x:
+          design.composition && !stacked && !read
+            ? width - H.pad / unit - shareW
+            : legendX + D.swatch + D.swatchGap + nameW + D.shareGap,
+        y: y + nameDrop,
+      },
     };
   });
   const arcs = values.map((row) => {
@@ -732,20 +1268,50 @@ function donutPlan(items: ChartRow[], values: number[][], options: ChartLayoutOp
 }
 
 /** 横棒。段の番号と段の名前を上の行に、名前と棒と値を宣言した順に下へ並べる */
-function barPlan(items: ChartRow[], values: number[][], options: ChartLayoutOptions): { plan: ChartPlan; width: number; height: number } {
-  const P = CHART_LOOK.pad;
-  const B = CHART_LOOK.bar;
+function barPlan(
+  items: ChartRow[],
+  values: number[][],
+  options: ChartLayoutOptions,
+  unitLabel = "",
+): { plan: ChartPlan; width: number; height: number } {
+  const design = currentDesign();
+  const unit = design.type?.unit ?? 1;
+  const H = CHART_LOOK.hand;
+  const P = design.composition ? H.pad / unit : CHART_LOOK.pad;
+  const B = design.composition
+    ? { ...CHART_LOOK.bar, h: H.barH / unit, gap: H.barGap / unit, valueGap: H.valueGap / unit }
+    : CHART_LOOK.bar;
   const r = LOOK.badge.r;
   const nameW = Math.max(0, ...items.map((item) => textWidth(item.name, CHART_TYPE.name)));
-  const valueW = Math.max(0, ...values.flat().map((value) => textWidth(String(value), CHART_TYPE.value)));
+  const valueW = Math.max(
+    0,
+    ...values.flat().map((value) => textWidth(String(value) + unitLabel, CHART_TYPE.value)),
+  );
   const trackX = P + nameW + B.nameGap;
   const rest = trackX + B.valueGap + valueW + P;
-  const track = options.width !== undefined && rest + B.track > options.width ? Math.max(B.trackMin, options.width - rest) : B.track;
-  const top = P + r * 2 + B.top;
+  const track =
+    options.width !== undefined && rest + B.track > options.width
+      ? Math.max(B.trackMin, options.width - rest)
+      : design.composition
+        ? Math.max(
+            B.trackMin,
+            (typography() === READER_LOOK.type ? READER_LOOK.width : H.width) / unit - rest,
+          )
+        : B.track;
+  const top = design.composition ? P : P + r * 2 + B.top;
   const drop = CHART_TYPE.name.size * B.textDrop;
   const bars: ChartBarRow[] = items.map((item, i) => {
     const y = top + (B.h + B.gap) * i;
-    return { item: item.id, name: textBox(item.name, P, y + B.h / 2 + drop, CHART_TYPE.name), track: { x: trackX, y, w: track, h: B.h } };
+    return {
+      item: item.id,
+      name: textBox(
+        item.name,
+        design.composition ? P + nameW - textWidth(item.name, CHART_TYPE.name) : P,
+        y + B.h / 2 + drop,
+        CHART_TYPE.name,
+      ),
+      track: { x: trackX, y, w: track, h: B.h },
+    };
   });
   const most = Math.max(0, ...values.flat());
   const lengths = values.map((row) => row.map((value) => (most > 0 ? (value / most) * track : 0)));
@@ -845,3 +1411,4 @@ export function chartOverview(layout: ChartLayout): OverviewShape[] {
   }
   return [];
 }
+import { HANDWRITTEN_FONT_BOX, READER_LOOK, sceneSize, typography } from "../../look/typography";

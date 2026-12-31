@@ -1,3 +1,5 @@
+import { authoredBoxColor, partColor } from "../look/color-role";
+import { boxLook, currentDesign } from "../look/design";
 /**
  * 置き場所を決めた結果 (場面) の形と、図の種類に依らず使う置き方。
  *
@@ -5,7 +7,7 @@
  * 中身の帯は図の下に横いっぱいに置く。
  */
 import type { Family } from "../look/fonts";
-import { APART, COLOR_ORDER, type ColorKey, LOOK, TYPE } from "../look/values";
+import { APART, type ColorKey, LOOK, TYPE } from "../look/values";
 import type { Carry, DiagramModel, DiagramEvent, LabelSide } from "../schema";
 import { userBlockReader } from "../user-blocks-registry";
 import { isCodeText, plainText, valueWidth } from "./code-text";
@@ -21,6 +23,7 @@ export interface Rect {
 }
 
 export interface SceneBox extends Rect {
+  centerChoice?: true;
   id: string;
   name: string;
   sub?: string;
@@ -28,6 +31,9 @@ export interface SceneBox extends Rect {
   color: ColorKey;
   cx: number;
   cy: number;
+  strong?: true;
+  centeredStack?: true;
+  solidNote?: true;
   /** 状態遷移図で、どの段も辿り着かない状態。点線の箱で脇道の囲みに描く */
   ghost?: boolean;
   /** 運ぶ物の置き場の枠 (#3176)。運ぶ物を出し入れする箱だけが持つ */
@@ -51,6 +57,14 @@ export interface SceneBox extends Rect {
 }
 
 export interface SceneRegion extends Rect {
+  panel?: boolean;
+  inlineHeading?: boolean;
+  noteBelow?: boolean;
+  compactHeading?: true;
+  headingLineHeight?: number;
+  stayLit?: true;
+  walls?: Point[][];
+  floor?: boolean;
   id: string;
   /** 名前を折り返した行 */
   lines: string[];
@@ -68,6 +82,17 @@ export interface SceneEdge {
   from: string;
   to: string;
   points: Point[];
+  /** Shared orthogonal links can be split into drawable parts. */
+  sections?: Point[][];
+  /** Optional physical ports when a link represents a move between enclosing panels. */
+  docks?: readonly SceneBox[];
+  /** 線の端の印を図の種類の側が描く。止めた絵では線も種類の側が描く */
+  ownTip?: true;
+  revealWeight?: number;
+  dashed?: true;
+  async?: true;
+  stageFrom?: string;
+  stageTo?: string;
   color: ColorKey;
   carry: Carry;
   /** 着いた運ぶ物が留まる点。無ければ線の終わり */
@@ -86,6 +111,13 @@ export interface SceneLabel extends Rect {
   text: string;
   family: Family;
   color: ColorKey;
+  centered?: true;
+  numbered?: true;
+  /** 字の大きさ。無ければ札の決まりの大きさ */
+  size?: number;
+  side?: "above" | "below" | "left" | "right";
+  captionGap?: number;
+  wrappedText?: string[];
   /** 同じ線の同じ名前を次に置く段 (状態遷移図、#3184)。その段が始まると、薄く残した名前を消す */
   until?: number;
 }
@@ -95,7 +127,7 @@ export interface ScenePath {
   from: string;
   to: string;
   points: Point[];
-  label?: Rect & { text: string; family: Family };
+  label?: Rect & { text: string; family: Family; color?: ColorKey; size?: number };
 }
 
 /** 状態遷移図の始まりと終わりの印。`ghost` は脇道の中の終わりの印 */
@@ -105,6 +137,7 @@ export interface SceneEnd {
   y: number;
   r: number;
   ghost: boolean;
+  captionBelow?: true;
   /** 印の右に添える字 */
   text: string;
   /** 終わりの印へ線を引く状態 */
@@ -142,6 +175,9 @@ export interface SceneBadge {
 }
 
 export interface SceneLifeline {
+  /** 言葉が上に載る所。上端と下端の組で、線はここを空けて引く */
+  gaps?: [number, number][];
+  pen?: { ink: string; width: number };
   id: string;
   x: number;
   y1: number;
@@ -173,6 +209,54 @@ export interface SceneStrip extends Rect {
 }
 
 export interface Layout {
+  /** Complete authored rows with seats for boxes left to the layout. */
+  placementRows?: { cells: string[] }[];
+  /** The layout has already applied the authored grid. Keep applying the other directives. */
+  placedRows?: true;
+  positionAuthoredCaptions?: true;
+  placementCaptionConflicts?: (Pick<SceneLabel, "step" | "event" | "w" | "h"> & {
+    obstacle: string;
+  })[];
+  placementInspection?: {
+    boxes: (Rect & { id: string })[];
+    edges: Pick<SceneEdge, "from" | "to" | "step" | "event" | "points">[];
+    labels: Pick<SceneLabel, "x" | "y" | "w" | "h" | "text" | "step" | "event">[];
+  };
+  wireLegend?: {
+    label: string;
+    dashed?: true;
+    color?: ColorKey;
+    width?: number;
+    /** 線の端に付く、つながる数の印 */
+    end?: "one" | "many";
+    /** 線の代わりに、この色で塗った箱を見本に出す */
+    swatch?: ColorKey | "sand" | "paper";
+    /** 見本を棒と同じ斜線と墨の縁で描く */
+    hatched?: true;
+    /** Heat-map swatch intensity in percent. */
+    depth?: number;
+    pattern?: import("../blocks/chart-item/block").FillPattern;
+  }[];
+  presentation?: import("../blocks/box/operation").OperationLayout;
+  artworkTop?: number;
+  headingRise?: number;
+  readerTypography?: true;
+  fitReceiptsOnPaper?: true;
+  receipts?: import("../blocks/strip/receipts").Receipt[];
+  imageNumbers?: import("../blocks/step/image-number").ImageNumber[];
+  revealContacts?: readonly SceneEdge[];
+  reveal?: "parallel" | "serial" | "ordered";
+  revealLimit?: number;
+  revealHold?: number;
+  revealMaxMove?: number;
+  ownLinks?: true;
+  choiceColumns?: boolean;
+  compact?: true;
+  settledStrip?: true;
+  inlineValues?: true;
+  replayReveal?: Layout["reveal"];
+  replayShortSteps?: number[];
+  fixedWires?: true;
   kind: DiagramModel["kind"];
   width: number;
   height: number;
@@ -260,35 +344,51 @@ export type EdgeEvent = Extract<DiagramEvent, { type: "edge" }>;
 /** 段と線の位置を添えた線の並び。段の順、段の中は起きる順。 */
 export function edgesOf(diagram: DiagramModel): { step: number; event: number; edge: EdgeEvent }[] {
   return diagram.steps.flatMap((step, s) =>
-    step.events.flatMap((event, e) => (event.type === "edge" ? [{ step: s, event: e, edge: event }] : [])),
+    step.events.flatMap((event, e) =>
+      event.type === "edge" ? [{ step: s, event: e, edge: event }] : [],
+    ),
   );
 }
 
 /** 箱の色。書いていなければ区画の色、区画も無ければ並んだ順に分類の色を配る。 */
-export function boxColors(diagram: DiagramModel): Map<string, ColorKey> {
+export function boxColors(diagram: DiagramModel, part?: string): Map<string, ColorKey> {
   const regions = regionColors(diagram);
   const colors = new Map<string, ColorKey>();
   diagram.boxes.forEach((box, i) => {
     const fromRegion = box.region === undefined ? undefined : regions.get(box.region);
-    colors.set(box.id, box.color ?? fromRegion ?? (COLOR_ORDER[i % COLOR_ORDER.length] as ColorKey));
+    colors.set(
+      box.id,
+      partColor(
+        diagram,
+        authoredBoxColor(box) ?? (currentDesign().surface ? undefined : fromRegion),
+        i,
+        part,
+      ),
+    );
   });
   return colors;
 }
 
 export function regionColors(diagram: DiagramModel): Map<string, ColorKey> {
   const colors = new Map<string, ColorKey>();
-  (diagram.regions ?? []).forEach((region, i) => colors.set(region.id, region.color ?? (COLOR_ORDER[i % COLOR_ORDER.length] as ColorKey)));
+  (diagram.regions ?? []).forEach((region, i) =>
+    colors.set(region.id, partColor(diagram, region.color, i)),
+  );
   return colors;
 }
 
 /** 線の色。硬貨を運ぶ線は硬貨の色、それ以外は送る側の箱の色。 */
 export const edgeColor = (edge: EdgeEvent, colors: Map<string, ColorKey>): ColorKey =>
-  edge.carry.kind === "coin" ? "coin" : (colors.get(edge.from) ?? "slate");
+  currentDesign().surface
+    ? "slate"
+    : edge.carry.kind === "coin"
+      ? "coin"
+      : (colors.get(edge.from) ?? "slate");
 
 /** 箱の幅。名前、下の小さな字、書き換わる字、中で出す処理のどれもが収まる幅。 */
 export function boxWidth(diagram: DiagramModel, id: string, withActions: boolean): number {
   const box = diagram.boxes.find((b) => b.id === id);
-  if (!box) return LOOK.box.minW;
+  if (!box) return boxLook().minW;
   const lines = [textWidth(box.name, TYPE.boxName), textWidth(box.sub ?? "", TYPE.boxSub)];
   for (const step of diagram.steps) {
     for (const event of step.events) {
@@ -296,7 +396,7 @@ export function boxWidth(diagram: DiagramModel, id: string, withActions: boolean
       if (withActions && event.type === "action" && event.box === id) lines.push(textWidth(event.label, TYPE.boxSubStrong));
     }
   }
-  return Math.max(LOOK.box.minW, Math.max(...lines) + LOOK.box.padX * 2);
+  return Math.max(boxLook().minW, Math.max(...lines) + boxLook().padX * 2);
 }
 
 /** 箱の大きさと、名前と下の字と絵柄の行を並べる真ん中の、箱の左上からの位置。真ん中が箱の真ん中のままなら `at` を持たない。箱にそのまま広げて使う */
@@ -311,11 +411,18 @@ export interface BoxFit {
  * 形を持たない箱と、形を測る処理 (`BoxShapes`) をまだ読んでいない時は、幅 `w` と箱の高さを返す。
  * `rooms` は運ぶ物の置き場を絵柄の行に並べる図の種類だけが渡す
  */
-export const shapedSize = (diagram: DiagramModel, id: string, w: number, withActions: boolean, rooms?: Map<string, SlotRoom>): BoxFit =>
-  userBlockReader()?.shapes.fit(diagram, id, w, withActions, rooms) ?? { w, h: LOOK.box.h };
+export const shapedSize = (
+  diagram: DiagramModel,
+  id: string,
+  w: number,
+  withActions: boolean,
+  rooms?: Map<string, SlotRoom>,
+): BoxFit =>
+  userBlockReader()?.shapes.fit(diagram, id, w, withActions, rooms) ?? { w, h: boxLook().h };
 
 /** 箱の名前と下の字と絵柄の行を並べる真ん中。形の内側へ動かした箱 (`at`) はその位置で、ほかは箱の真ん中 */
-export const contentCenter = (box: SceneBox): Point => (box.at ? [box.x + box.at[0], box.y + box.at[1]] : [box.cx, box.cy]);
+export const contentCenter = (box: SceneBox): Point =>
+  box.at ? [box.x + box.at[0], box.y + box.at[1]] : [box.cx, box.cy];
 
 /** 運ぶ物の半分の幅と高さ */
 export function carrierHalf(carry: Carry): Point {
@@ -333,7 +440,9 @@ export function carrierSeats(edges: SceneEdge[]): Rect[] {
   return edges.flatMap((edge) => {
     if (edge.carry.kind === "none") return [];
     const [hx, hy] = carrierHalf(edge.carry);
-    return [edge.settle, edge.wait].flatMap((p) => (p ? [{ x: p[0] - hx, y: p[1] - hy, w: hx * 2, h: hy * 2 }] : []));
+    return [edge.settle, edge.wait].flatMap((p) =>
+      p ? [{ x: p[0] - hx, y: p[1] - hy, w: hx * 2, h: hy * 2 }] : [],
+    );
   });
 }
 
@@ -374,7 +483,9 @@ export function slotRooms(diagram: DiagramModel): Map<string, SlotRoom> {
  */
 export function slotBoxWidth(room: SlotRoom | undefined, icon: boolean, right: number): number {
   if (!room) return 0;
-  return (icon ? LOOK.box.icon + LOOK.slot.gap : 0) + roomWidth(room) + LOOK.slot.pad * 2 + LOOK.box.padX + right;
+  const roomW = roomWidth(room) + LOOK.slot.pad * 2;
+  const extra = currentDesign().surface && icon ? roomW + right - boxLook().padX : 0;
+  return (icon ? boxLook().icon + LOOK.slot.gap : 0) + roomW + boxLook().padX + right + extra;
 }
 
 /**
@@ -382,14 +493,23 @@ export function slotBoxWidth(room: SlotRoom | undefined, icon: boolean, right: n
  * 並びは真ん中に置き、右に `right` を空けられない時だけ、空けられる所まで左へ寄せる。
  * 中身を形の内側へ動かした箱 (`at`) は、形の内に収まるよう測った真ん中にそのまま置く (#3520)
  */
-export function placeSlot(box: SceneBox, room: SlotRoom | undefined, right: number = LOOK.box.padX): void {
+export function placeSlot(
+  box: SceneBox,
+  room: SlotRoom | undefined,
+  right: number = boxLook().padX,
+): void {
   if (!room) return;
-  const B = LOOK.box;
+  const B = boxLook();
   const S = LOOK.slot;
   const w = roomWidth(room) + S.pad * 2;
   const lead = box.icon ? B.icon + S.gap : 0;
   const [cx, cy] = contentCenter(box);
-  const left = box.at ? cx - (lead + w) / 2 : Math.max(box.x + B.padX, Math.min(cx - (lead + w) / 2, box.x + box.w - right - (lead + w)));
+  const shaped = box.at || userBlockReader()?.shapes.outline(box.id, box);
+  const left = shaped
+    ? cx - (lead + w) / 2
+    : currentDesign().surface && box.icon
+      ? cx - B.icon / 2
+      : Math.max(box.x + B.padX, Math.min(cx - (lead + w) / 2, box.x + box.w - right - (lead + w)));
   if (box.icon) box.iconX = left + B.icon / 2;
   box.slot = { x: left + lead, y: cy + B.iconY - S.h / 2, w, h: S.h };
 }
@@ -452,6 +572,14 @@ export function crossesRect(points: Point[], rect: Rect, inset = 0): boolean {
     const [bx, by] = points[i] as Point;
     const dx = bx - ax;
     const dy = by - ay;
+    if (dy === 0) {
+      if (ay > y0 && ay < y1 && Math.max(ax, bx) > x0 && Math.min(ax, bx) < x1) return true;
+      continue;
+    }
+    if (dx === 0) {
+      if (ax > x0 && ax < x1 && Math.max(ay, by) > y0 && Math.min(ay, by) < y1) return true;
+      continue;
+    }
     let lo = 0;
     let hi = 1;
     const cut = (p: number, q: number): boolean => {
@@ -783,10 +911,10 @@ export function besideSameSpot(badges: SceneBadge[], blocked: (p: Point) => bool
 
 /**
  * 段の番号が避ける、箱の中の絵柄と運ぶ物の枠と字の所 (#3525)。
- * 絵柄は箱の真ん中から `LOOK.box.iconY` 上、字は箱の真ん中より少し上から下の縁の手前まで、左右の余白の内に描く
+ * 絵柄は箱の真ん中から `boxLook().iconY` 上、字は箱の真ん中より少し上から下の縁の手前まで、左右の余白の内に描く
  */
 function boxParts(box: SceneBox): Rect[] {
-  const B = LOOK.box;
+  const B = boxLook();
   const ix = box.iconX ?? box.cx;
   return [
     ...(box.icon !== undefined ? [{ x: ix - B.icon / 2, y: box.cy + B.iconY - B.icon / 2, w: B.icon, h: B.icon }] : []),
@@ -823,15 +951,30 @@ export const stripBadge = (strip: SceneStrip): Point => [strip.x + LOOK.region.r
 export const badgeRect = ([x, y]: Point): Rect => ({ x: x - LOOK.badge.r, y: y - LOOK.badge.r, w: LOOK.badge.r * 2, h: LOOK.badge.r * 2 });
 
 /** 手順の図の判断のひし形の頂点 (#3561)。箱の四角の 4 つの辺の真ん中を、上、右、下、左の順に並べる。描く部品と崩れの確かめが同じ形を使う */
-export const diamondPoints = ({ x, y, w, h }: Rect): Point[] => [
-  [x + w / 2, y],
-  [x + w, y + h / 2],
-  [x + w / 2, y + h],
-  [x, y + h / 2],
-];
+export const diamondPoints = ({ x, y, w, h }: Rect): Point[] => {
+  const inset = currentDesign().surface?.choice.inset;
+  return inset === undefined
+    ? [
+        [x + w / 2, y],
+        [x + w, y + h / 2],
+        [x + w / 2, y + h],
+        [x, y + h / 2],
+      ]
+    : [
+        [x + w * inset, y],
+        [x + w * (1 - inset), y],
+        [x + w, y + h / 2],
+        [x + w * (1 - inset), y + h],
+        [x + w * inset, y + h],
+        [x, y + h / 2],
+      ];
+};
 
 /** 状態遷移図の始まりと終わりの印の右に添える字の左端と基準線。描く部品と、線の名前が字を避ける所の両方が読む (#3175) */
-export const markText = (e: SceneEnd): Point => [e.x + LOOK.state.text, e.y + LOOK.baseline.mark];
+export const markText = (e: SceneEnd): Point =>
+  e.captionBelow
+    ? [e.x, e.y + e.r + TYPE.regionNote.size + LOOK.baseline.mark]
+    : [e.x + LOOK.state.text, e.y + LOOK.baseline.mark];
 
 export interface LabelRequest {
   step: number;
@@ -896,7 +1039,8 @@ export const labelText = plainText;
  * 線の札の字 (#3850)。コードの札は等幅の字 (`label`) で、英語の地の文の札は日本語の札と同じ字 (`labelJa`) で描く。
  * 等幅の字は和文を持たないので、日本語を含む札は印があっても `labelJa` で描く
  */
-export const labelStyle = (text: string) => (hasWide(text) ? TYPE.labelJa : isCodeText(text) ? TYPE.label : TYPE.labelJa);
+export const labelStyle = (text: string) =>
+  hasWide(text) ? TYPE.labelJa : isCodeText(text) ? TYPE.label : TYPE.labelJa;
 
 /** 札の字の幅。囲みを外した字を、描く字で測る (#3850) */
 export const labelWidth = (text: string): number => textWidth(labelText(text), labelStyle(text));
@@ -1126,6 +1270,7 @@ export function shiftContent(layout: Layout, dx: number, dy: number): void {
     line.x += dx;
     line.y1 += dy;
     line.y2 += dy;
+    if (line.gaps) line.gaps = line.gaps.map(([top, foot]) => [top + dy, foot + dy]);
   }
   for (const edge of layout.edges) {
     edge.points = edge.points.map(([px, py]) => [px + dx, py + dy]);
@@ -1133,6 +1278,13 @@ export function shiftContent(layout: Layout, dx: number, dy: number): void {
     if (edge.wait) edge.wait = [edge.wait[0] + dx, edge.wait[1] + dy];
   }
   for (const label of layout.labels) move(label);
+  for (const receipt of layout.receipts ?? []) {
+    move(receipt);
+    for (const point of receipt.leader) {
+      point[0] += dx;
+      point[1] += dy;
+    }
+  }
   for (const path of layout.paths) {
     path.points = path.points.map(([px, py]) => [px + dx, py + dy]);
     if (path.label) move(path.label);

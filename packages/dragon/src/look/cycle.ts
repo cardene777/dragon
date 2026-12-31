@@ -22,6 +22,84 @@ export const CYCLE_TYPE = {
   rest: text(13.5, 500),
 } as const;
 
+export const CYCLE_ELLIPSE_LOOK = {
+  width: 1400,
+  height: 1000,
+  centreY: 537,
+  radius: { x: 478, y: 324 },
+  card: {
+    width: 206,
+    height: 108,
+    inset: 16,
+    name: text(32, 700),
+    note: text(22, 500),
+    baseline: 3,
+  },
+  title: { ...text(40, 700), x: 52, y: 66 },
+  grid: { stroke: 0.55, opacity: 0.32 },
+  gap: 14,
+  inkReserve: 3.25,
+  pad: 32,
+  shaft: 48,
+  clearance: 10,
+  reason: text(27, 700),
+  tag: text(23, 700),
+  head: { length: 15, half: 7 },
+  phase: { gap: 26, outX: 48, outY: 51, stroke: 1.35, type: text(26, 700) },
+  dash: [8, 6],
+} as const;
+
+export const cycleText = (style: TextStyle, unit: number): TextStyle => ({
+  ...style,
+  size: style.size / unit,
+});
+
+export const CYCLE_CENTER_LOOK = {
+  width: 1400,
+  height: 1000,
+  centerY: 536,
+  radius: 295,
+  dot: 45,
+  label: { gap: 20, halfHeight: 17, baseline: 10 },
+  panel: {
+    width: 366,
+    height: 304,
+    shortHeight: 210,
+    pad: 24,
+    gap: 24,
+    rows: { stage: -110, icon: -46, detail: 52, note: 112 },
+  },
+  name: text(32, 700),
+  stage: text(26, 700),
+  detail: text(44, 700),
+  note: text(28, 700),
+  icon: { small: 44, large: 72 },
+  change: { duration: 0.35, travel: 12, restLead: 0.5 },
+} as const;
+
+export const CYCLE_GROUP_LOOK = {
+  width: 1400,
+  height: 1000,
+  margin: 68,
+  panelWidth: 360,
+  gap: 92,
+  top: 130,
+  bottom: 823,
+  returnY: 908,
+  returnGap: 85,
+  boxWidth: 252,
+  boxHeight: 126,
+  pitch: 186,
+  panelInset: 54,
+  title: { ...text(40, 700), x: 52, y: 66 },
+  heading: { ...text(26, 700), offset: 42 },
+  name: { ...text(32, 700), offset: 4 },
+  radius: 12,
+  wire: 3.5,
+  bridge: 4.5,
+  longestBridge: 1.8,
+} as const;
+
 /**
  * 図の外周の余白 `pad`。
  * `ring` は輪で、半径の下限 `least` と、収まらない時に半径を広げる刻み `grow`、広げる上限 `most`。
@@ -170,6 +248,6 @@ export const BAND_LOOK = {
   row: 30,
   swatch: 10,
   apart: 6,
-  stroke: { segment: 1.2, tick: 1.4, ret: 1.8 },
+  stroke: { segment: 1.2, tick: 1.4 },
   tint: 30,
 } as const;

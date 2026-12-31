@@ -2,7 +2,7 @@
 // 12秒たつと次のスロットが始まり、同じ4つの手順をもう一度回る。
 cycle Ethereumの12秒のスロット
 
-box collect as 取引を集める [note: 待ちの場から, color: blue]
+box collect as 取引を集める [note: メモリプールから, color: blue]
 box propose as ブロックを出す [note: 提案者が1人, color: violet]
 box vote as 委員が投票する [note: 約3万人が署名, color: green]
 box gather as 投票をまとめる [note: 次の提案者へ, color: amber]
@@ -10,7 +10,7 @@ box gather as 投票をまとめる [note: 次の提案者へ, color: amber]
 strip スロット: 番号, 経過
 
 step 取引を集める
-  say 提案者が、送られて待っている取引を待ちの場 (mempool) から集める。
+  say 提案者が、送られて待っている取引をメモリプールから集める。
   set 番号: #18,402,113
   set 経過: 始まりから0秒
 

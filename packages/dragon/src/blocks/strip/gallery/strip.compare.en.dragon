@@ -1,0 +1,9 @@
+compare The order page before and after
+column before as Before
+column after as After [color: blue]
+strip Order: Status
+
+step Read
+  say Read the result.
+  row Fields to fill: 12, 4
+  set Status: Checked [tag: Done]

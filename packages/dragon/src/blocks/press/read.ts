@@ -135,7 +135,7 @@ export const reading: BlockReading<PressMessages> = {
     ja: {
       pressShape:
         'press は最初の step より前なら press <名札> [from: <待ち行列>, into: <機械の列か記録の列>, take: <数>]、step の中なら press <名札> の形で書く。from に 2 つ以上の待ち行列を書く時は from: "<待ち行列>, <待ち行列>" と囲む',
-      pressAt: (id) => `${id} は釦なので、釦の置き場所にできない`,
+      pressAt: (id) => `${id} はボタンなので、ボタンの置き場所にできない`,
       badTake: "take は 1 以上の整数にする",
       takeCount: (queues) => `take に待ち行列ごとの件数を並べる時は、from の待ち行列と同じ ${queues} つを書く`,
       fromTwice: (queue) => `${queue} は from にもう書いた`,

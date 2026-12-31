@@ -1,0 +1,5 @@
+architecture Order
+box a as Buyer [color: blue, fill: all, pattern: stripes]
+box b as Shop [border: green dashed]
+step Send
+  a -> b

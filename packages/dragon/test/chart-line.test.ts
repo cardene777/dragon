@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * 量の図の折れ線の見た目 (#3802)。
+ * グラフの折れ線の見た目 (#3802)。
  *
- * 量の図 (`chart`) の見た目に `[shape: line]` を足す。新しい図の種類と語は足さず、今の `item` と `step` と `set` で書く。
+ * グラフ (`chart`) の見た目に `[shape: line]` を足す。新しい図の種類と語は足さず、今の `item` と `step` と `set` で書く。
  * `item` の行は 1 本の線で、段 (`step`) の 1 つが時間の軸の点の 1 つになり、段の題が横の軸の名前になる。
  * `set <項目>: <値>` はその段の点の値で、値を書かない段は前の段の値を保ち、最初に値を書いた段より前は点も線も無い。
  * 縦の軸は 0 から、一番大きい値を 1 か 2 か 2.5 か 5 に 10 の累乗を掛けた刻みで切り上げた上端まで。
@@ -114,7 +114,11 @@ function render(diagram: Json, lang: Lang = "ja", width?: number): Rendered {
   let rendered: Rendered | undefined;
   let refusal = "";
   try {
-    rendered = draw("renderDiagram")(diagram, { lang, ...(width === undefined ? {} : { width }) });
+    rendered = draw("renderDiagram")(diagram, {
+      design: "classic",
+      lang,
+      ...(width === undefined ? {} : { width }),
+    });
   } catch (error) {
     refusal = String(error);
   }
@@ -264,7 +268,13 @@ function valueDocs(text: string, lang: Lang): { label: string; doc: Document }[]
   return [
     { label: "動く図", options: { lang } },
     { label: "止めて置く図", options: { lang, still: true, figure: true } },
-  ].map(({ label, options }) => ({ label, doc: new DOMParser().parseFromString(renderDiagram(read.diagram, options).svg, "image/svg+xml") }));
+  ].map(({ label, options }) => ({
+    label,
+    doc: new DOMParser().parseFromString(
+      renderDiagram(read.diagram, { ...options, design: "classic" }).svg,
+      "image/svg+xml",
+    ),
+  }));
 }
 
 describe("折れ線の見た目の原本の JSON (#3802)", () => {
@@ -287,6 +297,31 @@ describe("折れ線の見た目の原本の JSON (#3802)", () => {
       }
     }
   });
+});
+
+it.each(LANGS)("chart-line-default-keeps-the-last-value-at-each-line-end (%s)", (lang) => {
+  const file = lang === "en" ? "bakery-sales.en.dragon" : "bakery-sales.dragon";
+  const result = api("parseNotation")(fileText(file) ?? "", { lang });
+  if (!result.ok) throw new Error(JSON.stringify(result.errors));
+  const figure = renderDiagram(result.diagram, { lang, still: true, figure: true });
+  const motion = motionFrom(figure);
+  const first = figure.timeline.stills[0]!;
+  const last = figure.timeline.stills.at(-1)!;
+  for (const [id, value] of [
+    ["shop", "71,000"],
+    ["online", "26,000"],
+  ]) {
+    const points = partsOf(motion, `[data-chart-point="${id}"]`);
+    const endpoint = points.at(-1)!;
+    const label = motion.doc.querySelector(`[data-chart-value="${id}"]`)!;
+    expect(points).toHaveLength(figure.timeline.steps.length);
+    expect(motion.opacity(endpoint, first)).toBeLessThan(0.1);
+    expect(motion.opacity(label, first)).toBeLessThan(0.1);
+    expect(motion.opacity(endpoint, last)).toBeGreaterThan(0.9);
+    expect(motion.opacity(label, last)).toBeGreaterThan(0.9);
+    expect(label.textContent).toBe(value);
+    expect(num(label, "x")).toBeGreaterThan(num(endpoint, "cx") + num(endpoint, "r"));
+  }
 });
 
 describe("折れ線の見た目の記法 (#3802)", () => {
@@ -387,8 +422,13 @@ describe("折れ線の見た目の描き方 (#3802)", () => {
   });
 
   it("chart-line-draws-one-colored-line-per-item", () => {
-    const cases: { where: string; diagram: Json; names: string[] }[] = [{ where: "色を書いた 2 本", diagram: smallLine(), names: ["店頭", "通販"] }];
-    const three = smallLine() as unknown as { chart: { items: Json[] }; steps: { events: Json[] }[] };
+    const cases: { where: string; diagram: Json; names: string[] }[] = [
+      { where: "色を書いた 2 本", diagram: smallLine(), names: ["店頭", "通販"] },
+    ];
+    const three = smallLine() as unknown as {
+      chart: { items: Json[] };
+      steps: { events: Json[] }[];
+    };
     three.chart.items = [
       { id: "a", name: "店頭" },
       { id: "b", name: "通販" },
@@ -503,7 +543,12 @@ describe("折れ線の見た目の描き方 (#3802)", () => {
     let rendered: Rendered | undefined;
     let refusal = "";
     try {
-      rendered = renderDiagram(read.diagram, { lang: "ja", still: true, figure: true });
+      rendered = renderDiagram(read.diagram, {
+        design: "classic",
+        lang: "ja",
+        still: true,
+        figure: true,
+      });
     } catch (error) {
       refusal = String(error);
     }
@@ -571,7 +616,10 @@ describe("折れ線にならない書き方 (#3802)", () => {
 
   it("chart-line-schema-rejects-errors", () => {
     const validate = api("validateDiagram");
-    type Draft = { chart: { items: Json[] }; steps: { title: string; body: string; events: Json[] }[] };
+    type Draft = {
+      chart: { items: Json[] };
+      steps: { title: string; body: string; events: Json[] }[];
+    };
     const unset = smallLine() as unknown as Draft;
     unset.chart.items.push({ id: "c", name: "卸し" });
     const none = smallLine() as unknown as Draft;
@@ -644,7 +692,12 @@ describe("折れ線の値の字を線から離す (#3812)", () => {
       const read = api("parseNotation")(text, { lang });
       expect(read.ok, `${name} の記法が読めない`).toBe(true);
       if (!read.ok) continue;
-      const rendered = renderDiagram(read.diagram, { lang, still: true, figure: true });
+      const rendered = renderDiagram(read.diagram, {
+        design: "classic",
+        lang,
+        still: true,
+        figure: true,
+      });
       const motion = motionFrom(rendered);
       const last = rendered.timeline.stills[rendered.timeline.steps.length - 1] ?? 0;
       const points = partsOf(motion, "[data-chart-point]");

@@ -15,7 +15,19 @@ import { type UserBlockUseMessages, userBlockUseMessages } from "./user-blocks";
 import { HEADS, KINDS, type NotationLang } from "./words";
 
 /** 新しい形のどの行の書き方を示すか。前の形の行に当たった時に、誤りの文が書き方を示す */
-export type Shape = "sequence" | "architecture" | "group" | "box" | "strip" | "view" | "step" | "say" | "code" | "act" | "note" | "set";
+export type Shape =
+  | "sequence"
+  | "architecture"
+  | "group"
+  | "box"
+  | "strip"
+  | "view"
+  | "step"
+  | "say"
+  | "code"
+  | "act"
+  | "note"
+  | "set";
 
 type Readings = typeof READINGS;
 /** 日英の誤りの文の、日本語の表の型。持たない (`none`) ブロックは何も足さない */
@@ -69,6 +81,7 @@ export interface CoreMessages {
   itemOnly: string;
   /** 図の種類の行の属性 `key` (見た目の `shape` と 1 点の件数の `unit`) を、その属性を持てる図の種類 `kinds` の外の図の行に書いた (#3560、#3635、#3637) */
   headOnlyAttr: (key: string, kinds: readonly string[]) => string;
+  shapeValues: (kind: string, values: readonly string[]) => string;
   /** 試す図だけの行を、別の種類の図に書いた (#3349) */
   tryOnly: (word: string) => string;
   /** 配管の図だけの行を、別の種類の図に書いた (#3389) */
@@ -93,7 +106,12 @@ export interface CoreMessages {
 
 /** 持っている読み方が持つ `lang` の誤りの文を 1 つの表に束ねる */
 const fromBlocks = (lang: NotationLang): BlockMessages =>
-  Object.assign({}, ...loadedReadings().map(({ reading }) => ("none" in reading.messages ? {} : reading.messages[lang]))) as BlockMessages;
+  Object.assign(
+    {},
+    ...loadedReadings().map(({ reading }) =>
+      "none" in reading.messages ? {} : reading.messages[lang],
+    ),
+  ) as BlockMessages;
 
 const ja = (): Messages => {
   const shapes: Record<Shape, string> = {
@@ -138,9 +156,11 @@ const ja = (): Messages => {
     lineupOnly: (word) => `${word} の行は lineup (列の図) でだけ書ける`,
     lineupOrTryOnly: (word) => `${word} の行は lineup (列の図) と try (試す図) でだけ書ける`,
     flowOrLineupOnly: (word) => `${word} の行は flow (手順の図) と lineup (列の図) でだけ書ける`,
-    badScenes: `1 行目の scenes は ${list(SCENE_SHOWS)} のどれか。stack は場面を縦に並べ、pick は場面の名前の釦で選んだ場面を追う`,
-    itemOnly: "item の行は lineup (列の図) と try (試す図) と chart (量の図) と venn (集合の重なりの図) と cards (持ち主ごとのカードの図) でだけ書ける",
+    badScenes: `1 行目の scenes は ${list(SCENE_SHOWS)} のどれか。stack は場面を縦に並べ、pick は場面の名前のボタンで選んだ場面を追う`,
+    itemOnly:
+      "item の行は lineup (列の図) と try (試す図) と chart (量の図) と venn (集合の重なりの図) と cards (持ち主ごとのカードの図) でだけ書ける",
     headOnlyAttr: (key, kinds) => `最初の行の ${key} は ${list(kinds)} の図にだけ書ける`,
+    shapeValues: (kind, values) => `${kind} の shape には ${list(values)} を書ける`,
     tryOnly: (word) => `${word} の行は try (試す図) でだけ書ける`,
     pipeOnly: (word) => `${word} の行は pipe (配管の図) でだけ書ける`,
     flowOnly: (word) => `${word} の行は flow (手順の図) でだけ書ける`,
@@ -199,7 +219,9 @@ const en = (): Messages => {
     flowOrLineupOnly: (word) => `${word} lines can be written only in flow and lineup diagrams`,
     badScenes: `scenes on the first line is one of ${list(SCENE_SHOWS)}. stack lines the scenes up, and pick follows the scene chosen with its name button`,
     itemOnly: "item lines can be written only in lineup, try, chart, venn and cards diagrams",
-    headOnlyAttr: (key, kinds) => `${key} on the first line can be written only in ${list(kinds)} diagrams`,
+    headOnlyAttr: (key, kinds) =>
+      `${key} on the first line can be written only in ${list(kinds)} diagrams`,
+    shapeValues: (kind, values) => `For ${kind}, write one of ${list(values)} as shape`,
     tryOnly: (word) => `${word} lines can be written only in try diagrams`,
     pipeOnly: (word) => `${word} lines can be written only in pipe diagrams`,
     flowOnly: (word) => `${word} lines can be written only in flow diagrams`,

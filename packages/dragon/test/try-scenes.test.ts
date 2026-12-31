@@ -67,7 +67,7 @@ const EXAMPLE_CHECKED = await atLoad("見本の日本語と英語の原本を dr
 );
 
 /** 原本を SVG に書き出した中身 */
-async function svgOf(text: string, name: string): Promise<string> {
+async function svgOf(text: string, name: string, design?: "classic"): Promise<string> {
   const exportDiagram = await exporter();
   const outDir = mkdtempSync(join(tmpdir(), "dragon-try-scenes-svg-"));
   const exported = await exportDiagram(parsedTry(text), {
@@ -75,6 +75,7 @@ async function svgOf(text: string, name: string): Promise<string> {
     name,
     formats: ["svg"],
     lang: "ja",
+    design,
   });
   expect(exported.files.svg, `${name} を SVG に書き出していない`).toBeDefined();
   return readFileSync(exported.files.svg ?? "", "utf8");
@@ -87,7 +88,7 @@ const SCENES_SVG = await atLoad("見本の原本を場面の見た目で SVG に
 );
 /** 見本の原本を `[shape: scenes]` を書かない形で SVG に書き出す */
 const PLAIN_SVG = await atLoad("見本の原本を今の見た目で SVG に書き出す", () =>
-  svgOf(SAMPLE_PLAIN, "plain"),
+  svgOf(SAMPLE_PLAIN, "plain", "classic"),
 );
 
 const firstLine = (text: string): string => text.split("\n")[0] ?? "";
@@ -334,7 +335,7 @@ describe("描いた形 (#3873)", () => {
 
   it("try-without-shape-still-follows", () => {
     // [shape: scenes] を書かない選べる図は、字が読めない狭い枠で寄って追う形のまま (#4083)
-    const rendered = renderDiagram(parsedTry(SAMPLE_PLAIN), { lang: "ja" });
+    const rendered = renderDiagram(parsedTry(SAMPLE_PLAIN), { lang: "ja", design: "classic" });
     expect(
       chooseView(rendered, 1).mode,
       "[shape: scenes] を書かない選べる図で、枠の幅 1 の見せ方が寄って追う形 (follow) でない",
@@ -461,13 +462,17 @@ describe("見本と文書 (#3873)", () => {
     expect(checked.code, `見本を dragon check が通さない: ${checked.stdout}${checked.stderr}`).toBe(
       0,
     );
-    const keys = readFileSync(join(ROOT, "apps/playground-spa/src/examples.ts"), "utf8");
+    const keys = readFileSync(join(ROOT, "apps/playground-spa/src/example-text.ts"), "utf8");
     expect(keys, `見本帳の見本の一覧 (EXAMPLE_KEYS) に ${EXAMPLE} が無い`).toContain(
       `"${EXAMPLE}"`,
     );
-    const shelf = readFileSync(join(ROOT, "apps/playground-spa/src/editor/shelf-items.ts"), "utf8");
-    expect(shelf, "編集画面の棚に場面の見た目 (try の shape: scenes) の書き始めが無い").toMatch(
-      /try: \{[^}]*shape: "scenes"/u,
+    const shelf = readFileSync(join(ROOT, "apps/playground-spa/src/editor/shelf-first.ts"), "utf8");
+    const examples = readFileSync(join(ROOT, "apps/playground-spa/src/examples-later.ts"), "utf8");
+    expect(shelf, "編集画面の棚が見本の一覧から見本を選ばない").toMatch(
+      /for \(const key of EXAMPLE_KEYS\)/u,
+    );
+    expect(examples, "場面の見た目の書き始めに使う日英の見本が無い").toContain(
+      `"${EXAMPLE}": { ja: replyWaysJa, en: replyWaysEn }`,
     );
   });
 

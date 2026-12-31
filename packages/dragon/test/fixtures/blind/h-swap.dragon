@@ -1,0 +1,34 @@
+pipe USDCをETHに替えてBに送る
+
+box a as A
+box pool as Pool
+box b as B
+box usdc as USDC
+
+hold a: 3000 USDC, 0 ETH
+hold pool: 10000 USDC, 10 ETH
+hold b: 0 ETH
+
+step 交換を頼む
+  say AがPoolに、3000USDCをETHに替えてBに送るよう頼みます。
+  a -> pool: swap 3000 USDC to B
+
+step USDCを受け取る
+  say PoolがUSDCを呼び出し、AからPoolへ3000を移します。
+  pool -> usdc: transferFrom A 3000
+  move usdc: 3000 a -> pool
+  return usdc: true
+
+step 量を計算する
+  say Poolは受け取った量から、渡すETHの量を決めます。
+  calc pool: 3000 USDC -> 1 ETH
+
+step BにETHを送る
+  say Poolが1ETHをBに送ります。
+  pool -> b: send [value: 1 ETH]
+  return b: ok
+
+step 確定する
+  say 呼び出しがすべて戻り、残高の変化が確定します。
+  gist いちばん外の呼び出しが戻ると変化が確定
+  return pool: true

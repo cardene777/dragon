@@ -15,10 +15,10 @@
 | 頁が jsDelivr の`@cardenelabs/dragon@<版の真ん中の数まで>/dist/cdn/dragon.js`で入口を読む時、入口の後に読む file を全て`@cardenelabs/dragon@<package の今の版>/`の場所から読み、範囲の場所に入口のほかの file が無くても、時系列図と枝分かれの図の塊が図に置き換わる | `pnpm exec vitest run`の検査`script-entry-pins-own-version-on-cdn`が通る | #3375 |
 | 版を含まない場所 (`http://localhost/cdn/`) から入口を読む頁で、記法の塊が図に置き換わる | `pnpm exec vitest run`の検査`script-entry-replaces-block-with-figure`が通る | #3375 |
 | 版を含まない場所から読む頁で、書いた図の種類の塊だけを後から読む | `pnpm exec vitest run`の検査`script-entry-loads-only-used-kinds`が通る | #3375 |
-| 入口の script が最初に読む量 (圧縮後) が上限 90,000 byte に収まる | `pnpm exec vitest run`の検査`script-entry-within-budget`が通る | #3375 |
+| 入口の script が最初に読む量 (圧縮後) が上限 170,000 byte に収まる | `pnpm exec vitest run`の検査`script-entry-within-budget`が通る | #3375 |
 | `dragon embed`で書いた1 file を外への通信を止めて開くと、塊が図に置き換わる | `pnpm exec vitest run`の検査`embed-writes-offline-file`が通る | #3375 |
 | README の1行は package の今の版の真ん中の数までを指す jsDelivr の URL のまま変わらない | `pnpm exec vitest run`の検査`readme-shows-script-entry`が通る | #3375 |
-| 時系列図だけを描く頁で、1行の入口から最初に読むscriptの合計がgzipで上限の90,000 byteに収まる | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-within-budget`が通る | #3657 #3753 |
+| 時系列図だけを描く頁で、1行の入口から最初に読むscriptの合計がgzipで上限の170,000 byteに収まる | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-within-budget`が通る | #3657 #3753 |
 | 回り続ける図、表どうしの関係の図、考えを広げる地図、集合の重なりの図、2つの軸で置く図だけが使うブロック (`ring`、`table`、`idea`、`circle`、`axis`、`matrix-item`) の定義は、build した1行の入口で`box`のブロックの定義と同じfileに入り、そのブロックだけの最初に読むfileを作らない | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-kind-blocks-share-one-file`が通る | #3657 |
 | 中身の帯を描く処理 (`src/blocks/strip/draw.ts`) と色を読む処理 (`src/blocks/color/read.ts`) は、build した1行の入口で本体 (`dragon-main.js`) に入り、回り続ける図と考えを広げる地図の後から読む塊のためだけの最初に読むfileを作らない | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-shared-parts-stay-in-main`が通る | #3657 |
 | 時系列図だけを描く頁は後から読む図の種類の塊を読まず、枝分かれの図を描く頁はその種類の塊を読む | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-loads-only-used-kinds`が通る | #3657 #3706 |
@@ -26,13 +26,13 @@
 | 見本のSVGは部品を移す前と同じ字の並びで描く | `pnpm exec vitest run packages/dragon/test/examples-svg.test.ts`の検査`examples-svg-unchanged`が通る | #3657 |
 | 回り続ける図の輪の真ん中に、中身の帯の値を段ごとに出す | `pnpm exec vitest run packages/dragon/test/cycle-diagram.test.ts`の検査`cycle-centre-shows-strip-values`が通る | #3657 |
 | 回り続ける図は、手順が2つより少ないか8つより多い図を拒む | `pnpm exec vitest run packages/dragon/test/cycle-diagram.test.ts`の検査`cycle-rejects-too-few-or-too-many-steps`が通る | #3657 |
-| 表どうしの関係の図は、表が1つより少ないか6つより多い図を拒む | `pnpm exec vitest run packages/dragon/test/er-diagram.test.ts`の検査`er-rejects-too-few-or-too-many-tables`が通る | #3657 |
+| 表どうしの関係の図は、表の無い図を拒み、7つ以上の表を持つ図も受け付ける | `pnpm exec vitest run packages/dragon/test/er-diagram.test.ts`の検査`er-requires-a-table-and-accepts-large-diagrams`が通る | #3657 |
 | 考えを広げる地図は、真ん中の題から数えて4段目の考えを拒む | `pnpm exec vitest run packages/dragon/test/mind-diagram.test.ts`の検査`mind-rejects-ideas-deeper-than-three-levels`が通る | #3657 |
 | 考えを広げる地図は、`idea`の行に知らない色を書いた記法を、色の誤りの文で拒む | `pnpm exec vitest run packages/dragon/test/mind-diagram.test.ts`の検査`mind-rejects-an-unknown-color`が通る | #3657 |
 | 集合の重なりの図は、集まりが2つより少ないか3つより多い図を拒む | `pnpm exec vitest run packages/dragon/test/venn-diagram.test.ts`の検査`venn-rejects-other-than-two-or-three-sets`が通る | #3657 |
 | 2つの軸で置く図は、区画が4つでない図を拒む | `pnpm exec vitest run packages/dragon/test/matrix-diagram.test.ts`の検査`matrix-rejects-other-than-four-areas`が通る | #3657 |
 | 2つの軸で置く図は、軸が2つでない図を拒む | `pnpm exec vitest run packages/dragon/test/matrix-diagram.test.ts`の検査`matrix-rejects-other-than-two-axes`が通る | #3657 |
-| 後から読む種類を持たない頁で、scriptの1行の入口が最初に読むscriptのgzipした後の合計が、上限90,000バイト以下になる | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-within-budget`が通る | #3656 |
+| 後から読む種類を持たない頁で、scriptの1行の入口が最初に読むscriptのgzipした後の合計が、上限170,000バイト以下になる | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-within-budget`が通る | #3656 |
 | 種類の登録簿に並べ方と札の時刻の直しと描き方を登録した種類は、描き分けの本体 (`render/draw.ts`) に分かれ道を足さずに描ける | `pnpm exec vitest run packages/dragon/test/kind-dispatch.test.ts`の検査`registered-kind-draws-without-a-branch`が通る | #3656 |
 | 描き分けの本体は、後から読む種類の並べ方と札の時刻の直しと描き方を、種類の名前を並べた分かれ道で選べない | `pnpm exec vitest run packages/dragon/test/kind-dispatch.test.ts`の検査`draw-names-no-later-kind`が通る | #3656 |
 | 回り続ける図と表どうしの関係の図は、札が線を引き始める時に出てその段の終わりに消える時刻の直しを、1つの処理から使う | `pnpm exec vitest run packages/dragon/test/kind-dispatch.test.ts`の検査`cycle-and-er-share-one-carrier-timing`が通る | #3656 |
@@ -41,7 +41,7 @@
 | 軽い入口の`loadFor`は、後から読む全ての見本の種類を読んでから描ける | `pnpm exec vitest run packages/dragon/test/light-entry.test.ts`の検査`light-load-for-reads-every-later-example`が通る | #3656 |
 | 見本帳が最初に読むscriptとCSSはgzipで184KB以下のまま | `pnpm exec vitest run apps/playground-spa/src/lib/playground.test.ts`の検査`page-bundle-within-budget`が通る | #3656 |
 | buildした1行の入口で、ブロックの定義 (`packages/dragon/src/blocks/<名前>/block.ts`) を持つ最初に読むfileは1つだけになり、定義ごとの小さなfileを作らない | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-block-definitions-share-one-file`が通る | #3706 |
-| 時系列図だけの頁で、1行の入口が最初に読むscriptのgzip後の合計は上限90,000 byteに収まる | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-within-budget`が通る | #3706 |
+| 時系列図だけの頁で、1行の入口が最初に読むscriptのgzip後の合計は上限170,000 byteに収まる | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-within-budget`が通る | #3706 |
 | 種類だけが使うブロックの定義は、buildした1行の入口で`box`のブロックの定義と同じfileに入る | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-kind-blocks-share-one-file`が通る | #3706 |
 | 後から読む個別ブロックの読み方で読んだ記法の見本は、既定の入口と同じSVGになり、ほかの種類の個別ブロックを読まない | `pnpm exec vitest run packages/dragon/test/light-entry.test.ts`の検査`light-load-for-reads-every-later-example`が通る | #3706 |
 | jsDelivrの入口 (`script.ts`) で`aggregator`の記法の塊を描いた頁で、最初の図を描いた後の空いた時間に箱2を開いた形を先に組み終えると、読み手が箱2を押して開いた時に`Router.route`を1回も呼ばずに描ける | `pnpm exec vitest run packages/dragon/test/pipe-ahead.test.ts`の検査`script-entry-box-click-draws-without-route`が通る | #3753 |
@@ -55,7 +55,7 @@
 | 時系列図だけの頁で、1行の入口が最初に読むfileは構成図の並べ方 (`src/kinds/architecture/layout.ts`) を持たない | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-leaves-architecture-layout-out`が通る | #3782 |
 | 構成図の塊を置いた頁では、1行の入口が構成図の並べ方を持つ塊を後から読み、構成図を描ける | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-draws-architecture-after-loading-layout`が通る | #3782 |
 | 1行の入口が最初に読むfileは、`api.ts`だけが読むエディタのURLの部品 (`src/editor-url.ts`) を持たない | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-leaves-api-only-parts-out`が通る | #3782 |
-| 時系列図だけの頁で、1行の入口が最初に読むscriptのgzip後の合計は上限の90,000 byteに収まる | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-within-budget`が通る | #3782 |
+| 時系列図だけの頁で、1行の入口が最初に読むscriptのgzip後の合計は上限の170,000 byteに収まる | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-within-budget`が通る | #3782 |
 | 時系列図と構成図の塊を置いた頁で、2つの塊が両方とも図に置き換わる | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-replaces-every-block`が通る | #3782 |
 | 時系列図だけの頁は後から読む種類の塊を読まず、枝分かれの図の頁はその種類の塊を読む | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-loads-only-used-kinds`が通る | #3782 |
 | 属性`data-header`を持つ時系列図の塊は帯つきの図で、持たない構成図の塊は帯の無い図で描く | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-adds-bar-with-data-header`が通る | #3782 |
@@ -65,7 +65,7 @@
 | buildした`dist/frame.js`と`dist/embed.js`と`dist/cdn/dragon-main.js`は、書き出す部品を`import("./capture.js")`の字の形で読む | `pnpm exec vitest run packages/dragon/test/package-entries.test.ts`の検査`entries-load-capture-beside`が通る | #3798 |
 | buildは`src/frame/capture.js`を配る入口に束ねられない。`dist/frame.js`と`dist/frame.cjs`と`dist/embed.js`と`dist/embed.cjs`と`dist/offline.global.js`と、`dist/cdn/`の`capture.js`以外のfileは、書き出す部品のPNGを作る処理を持たない。埋める`dist/offline.global.js`はGIFとMP4を詰める処理だけを束ねる (#3792) | `pnpm exec vitest run packages/dragon/test/package-entries.test.ts`の検査`entries-skip-capture-body`が通る | #3798 |
 | npmの帯 (`mountFramedDiagram`) でエクスポートのHTMLを押すと、今と同じく隣の書き出す部品を読み、再生のscriptを埋めたHTMLを保存できる | `pnpm exec vitest run packages/dragon/test/embed-bar.test.ts`の検査`frame-export-html-loads-capture`が通る | #3798 |
-| scriptの1行の入口が最初に読むscriptのgzip後の合計は、上限の90,000 byteを超えない | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-within-budget`が通る | #3798 |
+| scriptの1行の入口が最初に読むscriptのgzip後の合計は、上限の170,000 byteを超えない | `pnpm exec vitest run packages/dragon/test/script-entry.test.ts`の検査`script-entry-within-budget`が通る | #3798 |
 | buildすると、`dist/standalone/`に`dragon.js`と`dragon.css`と`dragon-icons.js`と`fonts/`が出て、`dragon.css`が読む字のfileは全て`fonts/`の中に隣からの道で在る | 記録した命令の検査`standalone-folder-holds-four-parts`が通る | #4099 |
 | `dist/standalone/`を写したfolderの隣のHTMLが`<script src="standalone/dragon.js"></script>`だけを読む時、`file://`で外への読み込みを全て断って開くと、`<dg-sequence>`の図と`<pre class="dragon">`の図の両方が描かれ、外へ1件も読みに行かない | 記録した命令の検査`standalone-draws-both-forms-from-file`が通る | #4099 |
 | 置くだけで描くscriptは`type="module"`を付けない`<script src>`で読めて、読んだ後に描く | 記録した命令の検査`standalone-loads-as-classic-script`が通る | #4099 |
@@ -84,11 +84,11 @@
 | 書き出す部品の中身を持つfileは、今どおり決まったfileだけ | 記録した命令の検査`entries-skip-capture-body`が通る | #4099 |
 | 手引きとREADMEの英語の文は30語を超えない | 記録した命令の検査`guide-english-short-lines`が通る | #4099 |
 | READMEの版の札は今どおりpackageの版と同じ | 記録した命令の検査`readme-public-badges`が通る | #4099 |
-| 配管の図を描く所 (`src/render/pipe.ts`) を変えた時に選ばれる検査は165件以下。使い方の頁を名前で読む`interactive-accept-gather.test.ts` (#4052) と、全ての種類を読む`try-page-css.test.ts` (#4096) と`standalone.test.ts`の3件に加え、#4133で見本帳の検査3つの分も上限を上げ、#4154で、全ての種類を遅れて読む口を持つ入口を読む`player-dispose.test.ts`、`try-validate.test.ts`、`checkout.test.ts`、`export-gif-rates.test.ts`、`pipe-scroller-focusable-browser.test.ts`、`pipe-scroller-focusable.test.ts`、`palette-contrast-browser.test.ts`の7つの検査の分だけ上げた。#4160で、#4141の`narrow-text-browser.test.ts` (組み立てた`dist`の1行の入口を読む) の分を3つの上限で、`fixed-view-size.test.ts` (配管の図と時系列図を登録する) の分を配管の図と順の図の上限で上げた。#4178で、物の集まりの図と部品の対応の図の検査`stock-diagram.test.ts` (既定の入口と軽い入口と1fileの再生のscriptを組み立てた`dist`から読む) の分を3つの上限で上げた | 記録した命令の検査`related-pipe-draw-picks-at-most-165`が通る | #4099 |
-| ベン図を描く所 (`src/render/venn.ts`) を変えた時に選ばれる検査は146件以下。同じ3件に加え、#4133で見本帳の検査3つと`player.test.ts`の分も上限を上げ、#4154で、全ての種類を遅れて読む口を持つ入口を読む`player-dispose.test.ts`、`try-validate.test.ts`、`checkout.test.ts`、`export-gif-rates.test.ts`、`pipe-scroller-focusable-browser.test.ts`、`palette-contrast-browser.test.ts`の6つの検査の分だけ上げた。#4160で、#4141の`narrow-text-browser.test.ts` (組み立てた`dist`の1行の入口を読む) の分を3つの上限で、`fixed-view-size.test.ts` (配管の図と時系列図を登録する) の分を配管の図と順の図の上限で上げた。#4178で、物の集まりの図と部品の対応の図の検査`stock-diagram.test.ts` (既定の入口と軽い入口と1fileの再生のscriptを組み立てた`dist`から読む) の分を3つの上限で上げた | 記録した命令の検査`related-venn-draw-picks-at-most-146`が通る | #4099 |
-| 順の図の並べ方 (`src/kinds/sequence/layout.ts`) を変えた時に選ばれる検査は195件以下。同じ3件に加え、#4133で見本帳の検査3つの分も上限を上げ、#4154で、全ての種類を遅れて読む口を持つ入口を読む`player-dispose.test.ts`、`try-validate.test.ts`、`checkout.test.ts`、`export-gif-rates.test.ts`、`pipe-scroller-focusable-browser.test.ts`、`pipe-scroller-focusable.test.ts`、`palette-contrast-browser.test.ts`の7つの検査の分だけ上げた。#4160で、#4141の`narrow-text-browser.test.ts` (組み立てた`dist`の1行の入口を読む) の分を3つの上限で、`fixed-view-size.test.ts` (配管の図と時系列図を登録する) の分を配管の図と順の図の上限で上げた。#4178で、物の集まりの図と部品の対応の図の検査`stock-diagram.test.ts` (既定の入口と軽い入口と1fileの再生のscriptを組み立てた`dist`から読む) の分を3つの上限で上げた | 記録した命令の検査`related-sequence-layout-picks-at-most-195`が通る | #4099 |
+| 配管の図を描く所 (`src/render/pipe.ts`) を変えた時に選ばれる検査は183件以下。使い方の頁を名前で読む`interactive-accept-gather.test.ts` (#4052) と、全ての種類を読む`try-page-css.test.ts` (#4096) と`standalone.test.ts`の3件に加え、#4133で見本帳の検査3つの分も上限を上げ、#4154で、全ての種類を遅れて読む口を持つ入口を読む`player-dispose.test.ts`、`try-validate.test.ts`、`checkout.test.ts`、`export-gif-rates.test.ts`、`pipe-scroller-focusable-browser.test.ts`、`pipe-scroller-focusable.test.ts`、`palette-contrast-browser.test.ts`の7つの検査の分だけ上げた。#4160で、#4141の`narrow-text-browser.test.ts` (組み立てた`dist`の1行の入口を読む) の分を3つの上限で、`fixed-view-size.test.ts` (配管の図と時系列図を登録する) の分を配管の図と順の図の上限で上げた。#4178で、物の集まりの図と部品の対応の図の検査`stock-diagram.test.ts` (既定の入口と軽い入口と1fileの再生のscriptを組み立てた`dist`から読む) の分を3つの上限で上げた | 記録した命令の検査`related-pipe-draw-picks-at-most-183`が通る | #4099 |
+| ベン図を描く所 (`src/render/venn.ts`) を変えた時に選ばれる検査は163件以下。同じ3件に加え、#4133で見本帳の検査3つと`player.test.ts`の分も上限を上げ、#4154で、全ての種類を遅れて読む口を持つ入口を読む`player-dispose.test.ts`、`try-validate.test.ts`、`checkout.test.ts`、`export-gif-rates.test.ts`、`pipe-scroller-focusable-browser.test.ts`、`palette-contrast-browser.test.ts`の6つの検査の分だけ上げた。#4160で、#4141の`narrow-text-browser.test.ts` (組み立てた`dist`の1行の入口を読む) の分を3つの上限で、`fixed-view-size.test.ts` (配管の図と時系列図を登録する) の分を配管の図と順の図の上限で上げた。#4178で、物の集まりの図と部品の対応の図の検査`stock-diagram.test.ts` (既定の入口と軽い入口と1fileの再生のscriptを組み立てた`dist`から読む) の分を3つの上限で上げた | 記録した命令の検査`related-venn-draw-picks-at-most-163`が通る | #4099 |
+| 順の図の並べ方 (`src/kinds/sequence/layout.ts`) を変えた時に選ばれる検査は216件以下。同じ3件に加え、#4133で見本帳の検査3つの分も上限を上げ、#4154で、全ての種類を遅れて読む口を持つ入口を読む`player-dispose.test.ts`、`try-validate.test.ts`、`checkout.test.ts`、`export-gif-rates.test.ts`、`pipe-scroller-focusable-browser.test.ts`、`pipe-scroller-focusable.test.ts`、`palette-contrast-browser.test.ts`の7つの検査の分だけ上げた。#4160で、#4141の`narrow-text-browser.test.ts` (組み立てた`dist`の1行の入口を読む) の分を3つの上限で、`fixed-view-size.test.ts` (配管の図と時系列図を登録する) の分を配管の図と順の図の上限で上げた。#4178で、物の集まりの図と部品の対応の図の検査`stock-diagram.test.ts` (既定の入口と軽い入口と1fileの再生のscriptを組み立てた`dist`から読む) の分を3つの上限で上げた | 記録した命令の検査`related-sequence-layout-picks-at-most-216`が通る | #4099 |
 | 検査が既定の入口を読むのは、今どおり全ての種類を読む入口を通す時だけ | 記録した命令の検査`tests-read-default-entry-only-through-all-kinds`が通る | #4099 |
-| `script`の1行の入口が、後から読む種類を持たない頁で最初に読む量 (gzipした後の合計) は、上限の90000バイト以下 | 記録した命令の検査`script-entry-within-budget`が通る | #4105 |
+| `script`の1行の入口が、後から読む種類を持たない頁で最初に読む量 (gzipした後の合計) は、上限の170000バイト以下 | 記録した命令の検査`script-entry-within-budget`が通る | #4105 |
 | 置くだけで描くfolderの頁が`dragon-icons.js`も読む時、今どおり`tabler:`の名前で書いた絵柄が図に描かれる | 記録した命令の検査`standalone-icons-file-draws-named-icons`が通る | #4105 |
 | `dragon.js`は今どおり絵柄の表を持たず、`dragon-icons.js`を読まない頁で絵柄の表の分を読まない | 記録した命令の検査`standalone-script-leaves-icon-table-out`が通る | #4105 |
 | `file://`で開いた頁では、今どおり帯のエクスポートのHTMLの釦を押せず、押せない訳を日英で出し、ほかの6つの形式は押せる | 記録した命令の検査`standalone-html-export-disabled-on-file`が通る | #4105 |

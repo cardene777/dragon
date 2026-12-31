@@ -9,6 +9,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { parseNotation, type Rendered, renderDiagram } from "@cardenelabs/dragon";
 import { describe, expect, it } from "vitest";
+import { DESIGNS } from "../../../../packages/dragon/src/look/design";
+import { LOOK } from "../../../../packages/dragon/src/look/values";
 
 import { casesNamed } from "../../../../packages/dragon/test/export-support";
 import { app, partFigure, partFigureDirs, root } from "./playground-support";
@@ -19,13 +21,15 @@ type Point = [number, number];
 /** 見本の置き場。部品の図はブロックの置き場へ移した分も見る (#3345) */
 const DIRS = [...partFigureDirs(), join(app, "src/docs/examples"), join(root, "packages/dragon/examples")];
 
-function draw(dir: string, file: string): Rendered {
+function draw(dir: string, file: string, design?: keyof typeof DESIGNS): Rendered {
   const text = readFileSync(join(dir, file), "utf8");
   const lang = /\.en\.(dragon|json)$/.test(file) ? "en" : "ja";
-  if (file.endsWith(".json")) return renderDiagram(JSON.parse(text), { lang });
+  if (file.endsWith(".json"))
+    return renderDiagram(JSON.parse(text), { lang, ...(design ? { design } : {}) });
   const parsed = parseNotation(text, { lang });
-  if (!parsed.ok) throw new Error(`${file} を読めない: ${parsed.errors.map((e) => e.message).join(" / ")}`);
-  return renderDiagram(parsed.diagram, { lang });
+  if (!parsed.ok)
+    throw new Error(`${file} を読めない: ${parsed.errors.map((e) => e.message).join(" / ")}`);
+  return renderDiagram(parsed.diagram, { lang, ...(design ? { design } : {}) });
 }
 
 /** 見本の種類。描かずに、原本の JSON か記法を読んだ結果だけで決める (#3733) */
@@ -62,8 +66,36 @@ function crosses(rect: Rect, points: Point[]): boolean {
 
 describe("見本の時系列図を縦に詰める (#3177)", () => {
   it("icon-sequence-example-shorter", () => {
-    const { layout } = draw(dirname(partFigure("icon.sequence.en.dragon")), "icon.sequence.en.dragon");
+    const { layout } = draw(
+      dirname(partFigure("icon.sequence.en.dragon")),
+      "icon.sequence.en.dragon",
+      "classic",
+    );
     expect(layout.height, "部品「絵」の時系列図の見本 (英語) の高さ").toBeLessThanOrEqual(250);
+  });
+
+  it("icon-sequence-default-uses-only-the-caption-rows-and-paper-insets", () => {
+    const file = "icon.sequence.en.dragon";
+    const { layout } = draw(dirname(partFigure(file)), file);
+    const { sequence } = LOOK;
+    const { composition, type } = DESIGNS.handwritten;
+    const unit = type.unit;
+    const labelRoom = sequence.labelOffset + LOOK.label.h / 2;
+    const pitch = Math.max(
+      sequence.minPitch,
+      composition.sequence.messages / unit,
+      LOOK.gap + sequence.rowGap + labelRoom,
+    );
+    const rows = layout.edges.map((edge) => edge.points[0]![1]);
+    expect(rows).toHaveLength(3);
+    const first =
+      Math.max(...layout.boxes.map((box) => box.y + box.h)) + sequence.firstRow + labelRoom;
+    expect(rows[0]).toBeCloseTo(first);
+    for (let row = 1; row < rows.length; row++)
+      expect(rows[row]! - rows[row - 1]!).toBeCloseTo(pitch);
+    expect(layout.height).toBeCloseTo(
+      rows.at(-1)! + LOOK.gap + sequence.tail + composition.sequence.margin / unit,
+    );
   });
 
   // 全ての見本を描いてから時系列図でない物を捨てると、混んだ機械で 1 件の上限 (10 秒) を超えた (#3733)。

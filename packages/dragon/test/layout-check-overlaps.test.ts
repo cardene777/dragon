@@ -1,8 +1,8 @@
 /**
- * 列の図と時間軸の図で、字に重なる印と囲みと針を `dragon check --layout` が拾う (#3631)。
+ * 担当表とタイムラインで、字に重なる印と囲みと針を `dragon check --layout` が拾う (#3631)。
  *
  * #3615 で見本を足した時、検査が何も言わないのに、書き出した PNG で字の重なりが 3 つ見つかった。
- * 列の図では札に押した印 (`stamp`) が同じ段の札の下の一言に重なり、時間軸の図では範囲の囲み (`span ... [shape: box]`) の点線と
+ * 担当表では札に押した印 (`stamp`) が同じ段の札の下の一言に重なり、タイムラインでは範囲の囲み (`span ... [shape: box]`) の点線と
  * 段の終わりの針が作業の棒の期間の字を横切った。見本は重ならない書き方に直したので、重なる形の記法はこの file の中に書く。
  * 印が字に重なる形は今の種類 `chip-over-part` で、囲みと針が字を横切る形は今の種類 `line-crosses-text` で出す (step 2 で決めた)。
  */
@@ -27,7 +27,7 @@ interface LayoutBreak {
 }
 
 /**
- * 最後の段で、会計の札に印「支払い済み」を押し、同じ段に札の下の一言「付き添いの家族は3番目」が出る列の図。
+ * 最後の段で、会計の札に印「支払い済み」を押し、同じ段に札の下の一言「付き添いの家族は3番目」が出る担当表。
  * 印は札の右下から札の下へ 6px はみ出して押し、一言は札の下に書くので、印の下の縁が一言の字の上に掛かる
  */
 const STAMP_ON_NOTE = `lineup 会計の順番
@@ -71,7 +71,7 @@ step 払い終える
 `;
 
 /**
- * 段2で、目盛り 1 から 14 を囲む範囲の囲み「重なる日」を出す時間軸の図。
+ * 段2で、目盛り 1 から 14 を囲む範囲の囲み「重なる日」を出すタイムライン。
  * 囲みの左の縁は目盛り 1 の所に立ち、目盛り 0 から始まる内装の棒の期間の字「1〜12日」を縦に横切る。
  * 針は段1の終わりに目盛り 3、段2の終わりに目盛り 23 に止まり、どの期間の字にも掛からない
  */
@@ -108,7 +108,7 @@ step 仕入れを終える
 `;
 
 /**
- * 範囲の囲みが仕入れの棒を外から囲み、針が期間の字の無い所に止まる時間軸の図。
+ * 範囲の囲みが仕入れの棒を外から囲み、針が期間の字の無い所に止まるタイムライン。
  * 囲みの左の縁は内装の期間の字の右にも仕入れの期間の字の左にも掛からず、針は目盛り 3 と 23 に止まる
  */
 const TIME_APART = `time 店を開く準備
@@ -129,11 +129,18 @@ step 仕入れを始める
 
 /**
  * 記法 `text` を日本語の字で描いた崩れ。組み上がった package の `checkLayoutText` で数え、図の種類を読み込む処理を `dragon check` と揃える。
- * 元の code の入口は図の種類を読み込まないので、列の図と時間軸の図を読めない
+ * 元の code の入口は図の種類を読み込まないので、担当表とタイムラインを読めない
  */
 const breaksOf = (text: string): LayoutBreak[] => {
-  const checkLayoutText = (dragon as unknown as { checkLayoutText: (text: string, options: { lang: "ja" | "en" }) => LayoutBreak[] }).checkLayoutText;
-  return checkLayoutText(text, { lang: "ja" });
+  const checkLayoutText = (
+    dragon as unknown as {
+      checkLayoutText: (
+        text: string,
+        options: { lang: "ja" | "en"; design: "classic" },
+      ) => LayoutBreak[];
+    }
+  ).checkLayoutText;
+  return checkLayoutText(text, { lang: "ja", design: "classic" });
 };
 
 /** 印が字に重なる崩れ */

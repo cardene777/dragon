@@ -1,3 +1,4 @@
+import { formatCardAmount } from "./amount";
 /**
  * 持ち主ごとのカードの描き方 (#3846)。
  *
@@ -14,8 +15,10 @@ import { CARDS_LOOK, CARDS_TYPE } from "../../look/cards";
 import { type ColorKey, EASE, MOTION, type TextStyle } from "../../look/values";
 import { partRadius } from "../../render/corner";
 import type { Shown } from "../../render/ink";
-import { type Ctx, esc, r1 } from "../../render/parts";
+import { type Ctx, esc, r1, sansOf } from "../../render/parts";
 import { cs } from "../color/draw";
+import { glyph } from "../icon/draw";
+import { currentDesign } from "../../look/design";
 
 const L = CARDS_LOOK;
 const T = CARDS_TYPE;
@@ -34,7 +37,8 @@ export function say(ctx: Ctx, cls: string, x: number, y: number, text: string, s
   const w = textWidth(text, style);
   const left = anchor === "middle" ? x - w / 2 : anchor === "end" ? x - w : x;
   ctx.ink.push({ text, rect: textBox(text, left, y, style), shown, boxed: true });
-  return `<text class="${cls}" x="${r1(left)}" y="${r1(y)}"${attrs}>${esc(text)}</text>`;
+  const aligned = ctx.paper && anchor !== "start";
+  return `<text class="${cls}" x="${r1(aligned ? x : left)}" y="${r1(y)}"${aligned ? ` text-anchor="${anchor}"` : ""}${attrs}>${esc(text)}</text>`;
 }
 
 /** 写し 1 枚を描く時に渡す時刻。`at` は段の中で作ったか消したか動いた出来事の時刻、`window` は段の写しが見えている間、`call` は呼び出しの線を引き始める時刻と色 */
@@ -42,6 +46,7 @@ export interface CardTimes {
   at?: number;
   window: Shown;
   call?: { start: number; color: ColorKey };
+  plain?: boolean;
 }
 
 /** 消し線を `at` から引く動き */
@@ -81,36 +86,61 @@ export function drawCard(seat: CardsSeat, words: CardsWords, ctx: Ctx, times: Ca
   const created = seat.state === "created";
   const removedNow = seat.state === "removed" && seat.event !== undefined;
   const shown: Shown[] = created ? [[at, times.window[1]]] : [times.window];
-  const rx = partRadius(ctx.corner, L.card.radius);
+  const design = currentDesign();
+  const look = ctx.paper ? design.composition?.cards : undefined;
+  const rx = look ? design.box.radius : partRadius(ctx.corner, L.card.radius);
   const box = `x="${r1(seat.x)}" y="${r1(seat.y)}" width="${r1(seat.w)}" height="${r1(seat.h)}" rx="${rx}"`;
-  const nameY = seat.y + (seat.amount === undefined ? L.card.soloY : L.card.nameY);
-  const amountY = seat.y + L.card.amountY;
-  const tx = seat.x + L.card.padX;
+  const inline = ctx.paper && seat.mark === undefined && (times.plain || seat.icon);
+  const amount = look && seat.amount !== undefined ? formatCardAmount(seat.amount) : seat.amount;
+  const nameStyle=look ? {...T.card,size:look.name/design.type!.unit}:T.card;
+  const amountStyle = hasWide(seat.amount ?? "") ? sansOf(T.amount) : T.amount;
+  const nameY = inline ? seat.y + seat.h / 2 + nameStyle.size * MIDDLE : seat.y + (seat.amount === undefined ? L.card.soloY : L.card.nameY);
+  const amountY = inline ? seat.y + seat.h / 2 + amountStyle.size * MIDDLE : seat.y + L.card.amountY;
+  const ax = seat.x + seat.w - L.card.padX;
+  const tx = seat.x + L.card.padX + (inline && seat.icon ? design.box.icon + design.surface!.shortBox.gap : 0);
+  const icon = inline && seat.icon ? glyph(seat.icon, seat.x + L.card.padX + design.box.icon / 2, seat.y + seat.h / 2, design.box.iconScale) : "";
+  const spent = look && seat.state === "removed";
+  const faded = spent ? ` style="fill:var(--bg);stroke:var(--ink);stroke-opacity:1;stroke-width:${look.removed/design.type!.unit};stroke-dasharray:${look.dash/design.type!.unit}"` : "";
+  const opaque = spent ? ' style="opacity:1"' : "";
   const parts = [
-    `<rect class="dg-cd-card" ${box} ${ctx.sh}/>`,
-    say(ctx, "dg-cd-cn", tx, nameY, seat.name, T.card, shown, "start", ' data-dragon="card-name"'),
-    seat.amount === undefined ? "" : say(ctx, hasWide(seat.amount) ? "dg-cd-am dg-cd-amj" : "dg-cd-am", tx, amountY, seat.amount, T.amount, shown, "start", ' data-dragon="amount"'),
+    `<rect class="dg-cd-card" ${box} ${ctx.sh}${faded}/>`,
+    icon,
+    say(ctx, "dg-cd-cn", tx, nameY, seat.name, nameStyle, shown, "start", ' data-dragon="card-name"' + opaque),
+    amount === undefined ? "" : say(ctx, hasWide(amount) ? "dg-cd-am dg-cd-amj" : "dg-cd-am", inline ? ax : tx, amountY, amount, inline ? amountStyle : T.amount, shown, inline ? "end" : "start", ' data-dragon="amount"' + opaque),
     seat.mark === undefined ? "" : mark(seat, seat.mark, ctx, shown),
   ];
   if (seat.state === "removed") {
     // 消した写しは地を薄くし、名前と量の行に消し線を引く。消した段では出来事の時刻から薄くして線を引く
     const veil = removedNow ? ` class="dg-cd-veil dg-a" style="${m.vis(at, m.last)}"` : ' class="dg-cd-veil"';
-    const lines = [nameY, ...(seat.amount === undefined ? [] : [amountY])]
-      .map((y) => `<path class="dg-cd-strike${removedNow ? " dg-a" : ""}" pathLength="1" d="M${r1(seat.x + L.card.padX / 2)} ${r1(y - T.card.size * MIDDLE)}H${r1(seat.x + seat.w - L.card.padX / 2)}"${removedNow ? ` style="${strikeKf(ctx, at)}"` : ""}/>`)
-      .join("");
-    parts.push(`<rect${veil} ${box}/><g style="${cs("rose")}">${lines}</g>`);
+    const rules = inline
+      ? [{y:amountY,left:ax-textWidth(amount ?? "",amountStyle),right:ax,size:amountStyle.size}]
+      : [
+          {y:nameY,left:tx,right:tx+textWidth(seat.name,nameStyle),size:nameStyle.size},
+          ...(amount===undefined ? [] : [{y:amountY,left:tx,right:tx+textWidth(amount,T.amount),size:T.amount.size}]),
+        ];
+    const lines = rules
+      .map(({y,left,right,size}) => {
+        const base=look ? y-size*MIDDLE : y-T.card.size*MIDDLE;
+        const a=look ? left : seat.x+L.card.padX/2;
+        const b=look ? right : seat.x+seat.w-L.card.padX/2;
+        return `<path class="dg-cd-strike${removedNow ? " dg-a" : ""}" pathLength="1" d="M${r1(a)} ${r1(base)}H${r1(b)}"${removedNow ? ` style="${strikeKf(ctx, at)}"` : ""}/>`;
+      }).join("");
+    parts.push(`${ctx.paper ? "" : `<rect${veil} ${box}/>`}<g style="${cs("rose")}">${lines}</g>`);
   }
   // 段の中で作った写しは緑、動いた写しは青の縁を出来事の時刻から出し、呼び出しを受けた写しは線を引き始める時から線の色の縁を出す。
   // 縁は繰り返す前まで残し、段の写しの組が隠す
   const outline = (color: ColorKey, a: number): string => `<rect class="dg-cd-on dg-a" ${box} style="${cs(color)};${m.vis(a, m.last)}"/>`;
-  if (created) parts.push(outline("green", at));
-  else if (seat.moved) parts.push(outline("blue", at));
-  if (times.call) parts.push(outline(times.call.color, times.call.start));
-  if (created) parts.push(tag(seat, words.made, "green", at, ctx, shown));
-  if (removedNow) parts.push(tag(seat, words.gone, "rose", at, ctx, [[at, times.window[1]]]));
+  if (!ctx.paper || seat.state !== "removed") {
+    if (created && !ctx.paper) parts.push(outline("green", at));
+    else if (!created && seat.moved) parts.push(outline("blue", at));
+    if (times.call && (!ctx.paper || !created)) parts.push(outline(times.call.color, times.call.start));
+  }
+  if (created && !times.plain) parts.push(tag(seat, words.made, "green", at, ctx, shown));
+  if (removedNow && !times.plain) parts.push(tag(seat, words.gone, "rose", at, ctx, [[at, times.window[1]]]));
   const attrs = ` data-dragon="card" data-card="${esc(seat.id)}" data-state="${seat.state}"${seat.mark === undefined ? "" : ` data-mark="${esc(seat.mark)}"`}`;
   // 作った写しは弾んで現れ、前の席を持つ写しは前の席から今の席へ滑る
   const back = seat.from ? [seat.from[0] - seat.x, seat.from[1] - seat.y] : seat.was !== undefined && Math.abs(seat.was - seat.y) > 0.5 ? [0, seat.was - seat.y] : undefined;
+  if (times.plain) return `<g${attrs}>${parts.join("")}</g>`;
   if (created) return `<g${attrs} class="dg-popc dg-a" style="${m.pop(at)}">${parts.join("")}</g>`;
   if (back) {
     const [dx = 0, dy = 0] = back;

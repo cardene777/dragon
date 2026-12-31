@@ -1,3 +1,4 @@
+import { englishAxisValue } from "./blocks/scale/calendar";
 /**
  * 描く部品が出す字 (#3001)。
  *
@@ -25,6 +26,7 @@ export interface FigureText {
   prev: string;
   pause: string;
   play: string;
+  resume: string;
   next: string;
   /** 段の一覧の読み上げの名前 */
   steps: (title: string) => string;
@@ -110,6 +112,7 @@ export const FIGURE_TEXT: Record<NotationLang, FigureText> = {
     prev: "前の段",
     pause: "止める",
     play: "動かす",
+    resume: "続ける",
     next: "次の段",
     steps: (title) => `${title}の段`,
     scrollFrame: (title) => `${title}の図を送る`,
@@ -153,6 +156,7 @@ export const FIGURE_TEXT: Record<NotationLang, FigureText> = {
     prev: "Previous step",
     pause: "Pause",
     play: "Play",
+    resume: "Resume",
     next: "Next step",
     steps: (title) => `Steps of ${title}`,
     scrollFrame: (title) => `Scroll the ${title} diagram`,
@@ -176,7 +180,7 @@ export const FIGURE_TEXT: Record<NotationLang, FigureText> = {
     timeUnits: { ms: "ms", s: "s", min: "min", h: "h", d: "d" },
     zoom: "Zoom",
     range: (from, to) => `${from}–${to}`,
-    taskRange: (unit, from, to) => joinWords(capital(unit), from === to ? from : `${from}–${to}`),
+    taskRange: (unit, from, to) => englishAxisValue(unit, from === to ? from : `${from}-${to}`),
     headJoin: " · ",
     empty: "Empty",
     sceneFork: "splits here",

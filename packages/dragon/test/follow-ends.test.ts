@@ -8,7 +8,7 @@
  * 窓の端で切れる線の端の箱には、名前を全部書いた札を窓の枠の内に出す。
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { api } from "./diagram-support";
@@ -188,11 +188,20 @@ const contains = (outer: Rect, inner: Rect): boolean =>
 
 /** repo の mind と sankey と state の記法の file のうち、幅 390 で寄って追う形になる物 */
 function followFiles(): string[] {
-  const listed = execFileSync("git", ["ls-files", "*.dragon"], { cwd: process.cwd(), encoding: "utf8" }).split("\n");
-  return listed.filter((file) => {
-    if (!file || file.includes("test/fixtures")) return false;
-    if (!/^(mind|sankey|state) /mu.test(readFileSync(join(process.cwd(), file), "utf8"))) return false;
-    return draw("chooseView")(draw("renderDiagram")(notation(file)), WIDTH).mode === "follow";
+  const listed = execFileSync(
+    "git",
+    ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "*.dragon"],
+    { cwd: process.cwd(), encoding: "utf8" },
+  ).split("\0");
+  return [...new Set(listed)].filter((file) => {
+    if (!file || file.includes("test/fixtures") || !existsSync(join(process.cwd(), file)))
+      return false;
+    if (!/^(mind|sankey|state) /mu.test(readFileSync(join(process.cwd(), file), "utf8")))
+      return false;
+    return (
+      draw("chooseView")(draw("renderDiagram")(notation(file), { design: "classic" }), WIDTH)
+        .mode === "follow"
+    );
   });
 }
 
@@ -203,6 +212,14 @@ const spot = (win: Rect): Point => [round(win.x) + 0, round(win.y) + 0];
 const cutOf = (end: End, win: Rect): number => overflow(end.rect, win);
 
 describe("寄って追う窓の線の端の箱 (#3836)", () => {
+  it("the default overview keeps both ends visible at phone width", () => {
+    const diagram = notation(example("fee-split"));
+    const result = renderDiagram(diagram, { figure: true, lang: "ja" });
+    expect(draw("chooseView")(result, WIDTH).mode).toBe("fixed");
+    expect(result.svg).toContain(">1日の手数料</text>");
+    expect(result.svg).toContain(">交換所の取り分</text>");
+  });
+
   it("follow-ends-mind-added-in-window", () => {
     const p = place("wallet-ux", notation(example("wallet-ux")), WIDTH);
     for (let s = 1; s < p.steps; s++) {
@@ -347,10 +364,10 @@ describe("寄って追う窓の線の端の箱 (#3836)", () => {
       expect(overflow(nodeArea(n, n.y + n.h), win), `salary の段 3 で ${n.name} の棒と名前が窓から切れる`).toBeLessThanOrEqual(0.5);
     }
     const [source] = endsAt(p, s);
-    expect(source?.name).toBe("手取り30万円");
+    expect(source?.name).toBe("手取り");
     const r = (source as End).rect;
     expect(win.y - r.y, "salary の段 3 で出どころの名前が窓の上で切れない").toBeGreaterThan(1);
-    const tag = shownTags(p, s).find((t) => t.name === "手取り30万円");
+    const tag = shownTags(p, s).find((t) => t.name === "手取り");
     expect(tag, "salary の段 3 の止め絵に出どころの札が見えない").toBeDefined();
     expect((tag as Tag).pill.y + (tag as Tag).pill.h / 2, "salary の段 3 の札が窓の上の端に無い").toBeLessThan(win.h / 4);
   });
@@ -528,7 +545,11 @@ describe.each(followFiles())("%s", (file) => {
     } finally {
       if (saved !== undefined) parts.ends = saved;
     }
-    const worse = now.flatMap((v, s) => (v > (without[s] as number) + 0.5 ? [`段 ${s + 1} ${round(without[s] as number)} → ${round(v)}`] : []));
+    const worse = now.flatMap((v, s) =>
+      v > (without[s] as number) + 0.5
+        ? [`段 ${s + 1} ${round(without[s] as number)} → ${round(v)}`]
+        : [],
+    );
     expect(worse, `${file} で線の端の箱の切れる長さの合計が増えた段`).toEqual([]);
   });
 });
@@ -536,6 +557,22 @@ describe.each(followFiles())("%s", (file) => {
 /** 線の端の箱を挙げない種類の、幅 390 で一番小さい字を縮めない窓の位置 */
 // hd-wallet の段 5 は段で動く物が窓に収まらず、字を縮めずに対象を映す所に止まる (#3871、#4141)
 const OTHER_KINDS: [string, Point[]][] = [
-  ["packages/dragon/examples/hd-wallet.dragon", [[14, 350], [32.5, 281.5], [67.75, 24], [106.37, 0], [0, 137], [0, 350]]],
-  ["packages/dragon/examples/bridge.dragon", [[1.5, 0], [196.5, 0]]],
+  [
+    "packages/dragon/examples/hd-wallet.dragon",
+    [
+      [0, 350],
+      [66.07, 281.5],
+      [111.81, 24],
+      [161.98, 0],
+      [28.3, 137],
+      [0, 350],
+    ],
+  ],
+  [
+    "packages/dragon/examples/bridge.dragon",
+    [
+      [1.5, 0],
+      [196.5, 0],
+    ],
+  ],
 ];

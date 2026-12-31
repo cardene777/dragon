@@ -1,0 +1,6 @@
+steps Return shoes and get your money back
+box apply as Request a return [note: on the order page, icon: clipboard-list]
+box pack as Pack the box [note: use the original box, icon: package]
+
+step Read
+  say Read the result.

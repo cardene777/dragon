@@ -192,8 +192,8 @@ export const reading: BlockReading<CircleMessages> = {
   settle: (state, head) => {
     const { shape, unit } = state.figure.venn;
     if (shape && !isOneOf(VENN_SHAPES, shape.value)) throw fail(head, shape.at, state.m.vennBadShape(VENN_SHAPES));
-    if (unit && !shape) throw fail(head, unit.at, state.m.vennUnitNeedsDots);
-    if (unit && !isUnit(unit.value)) throw fail(head, unit.at, state.m.vennUnitAmount(unit.value));
+    if (unit && !shape && isUnit(unit.value)) throw fail(head, unit.at, state.m.vennUnitNeedsDots);
+    if (unit && shape && !isUnit(unit.value)) throw fail(head, unit.at, state.m.vennUnitAmount(unit.value));
   },
   beginStep: (state) => {
     state.figure.venn.step += 1;
@@ -205,7 +205,7 @@ export const reading: BlockReading<CircleMessages> = {
     // 見た目は `dots` と最初の段を始める時に確かめた
     state.figure.root = {
       ...state.figure.root,
-      venn: { sets, ...(shape ? { shape: shape.value as VennShape } : {}), ...(given ? { unit: Number(given.value) } : {}) },
+      venn: { sets, ...(shape ? { shape: shape.value as VennShape } : {}), ...(given ? (shape ? {unit:Number(given.value)} : {unitLabel:given.value}) : {}) },
     };
     if (!shape) return;
     const totals = dotTotals(state);

@@ -1,0 +1,29 @@
+// 問い合わせの種類ごとに受ける係を結ぶ。
+match 問い合わせをだれが受けるか
+group asks as お客さんの困り事
+  box late as 荷物が届かない [icon: truck, note: 月に12件]
+  box wrong as 違う色が届いた [icon: package-open, note: 月に5件]
+  box size as 大きさが合わない [icon: tabler:ruler-2, note: 月に31件]
+  box twice as 代金を2回払った [icon: credit-card, note: 月に3件]
+  box paper as 領収書が欲しい [icon: receipt, note: 月に9件]
+end
+group teams as 受ける係
+  box ship as 配送の係 [icon: tabler:phone, note: 配送会社に聞く]
+  box back as 返品の係 [icon: undo, note: 替えの靴を送る]
+  box pay as お金の係 [icon: coins, note: 記録を見て返す]
+end
+about late: 送ってから3日たっても届かない時の問い合わせ。
+about wrong: 箱に詰める時の間違い。写真を送ってもらう。
+about size: いちばん多い問い合わせ。履いて外に出ていなければ替えられる。
+about twice: 画面を2回押した時に起きる。片方をその日のうちに取り消す。
+about paper: 注文の画面からも出せるので、やり方を知らせる。
+about ship: 配送会社に電話で聞き、今どこに在るかを答える。
+about back: 送り返しの送り状を作り、替えの靴を送る。
+about pay: 決済のサービスの記録を見て、返金する。
+step 振り分ける
+  say 困り事ごとに、受ける係を決める。
+  late -> ship
+  wrong -> back
+  size -> back
+  twice -> pay
+  paper -> pay

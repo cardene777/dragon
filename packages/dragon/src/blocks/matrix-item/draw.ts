@@ -1,3 +1,5 @@
+import { currentDesign, readerParts } from "../../look/design";
+import { READER_LOOK } from "../../look/typography";
 /**
  * 2つの軸で置く図の課題の札と、置く前の一覧の描き方 (#3622)。
  *
@@ -16,8 +18,10 @@ import { EASE, MOTION } from "../../look/values";
 import { partRadius } from "../../render/corner";
 import { ALWAYS } from "../../render/ink";
 import { type Ctx, esc, r1, write } from "../../render/parts";
+import { partReveal } from "../../render/reveal";
 import type { Span } from "../../timeline";
 import { cs } from "../color/draw";
+import { glyph } from "../icon/draw";
 
 /** 札を区画へ置く出来事 (`step` 段の `event` 番目) の、滑り始める時刻と着く時刻と、その段 */
 export function placeTime(ctx: Ctx, step: number, event: number): { start: number; drawn: number; span: Span } {
@@ -40,18 +44,54 @@ export function drawList(list: NonNullable<MatrixLayout["list"]>, ctx: Ctx): str
 function cardOf(card: MatrixCard, ctx: Ctx): string {
   const { m } = ctx;
   const C = MATRIX_LOOK.card;
-  const rect = (r: Rect): string => `x="${r1(r.x)}" y="${r1(r.y)}" width="${r1(r.w)}" height="${C.h}" rx="${r1(partRadius(ctx.corner, C.radius))}"`;
+  const design = currentDesign();
+  const compact = card.seeded && ctx.paper;
+  const radius = compact ? design.box.radius : partRadius(ctx.corner, C.radius);
+  const rect = (r: Rect): string =>
+    `x="${r1(r.x)}" y="${r1(r.y)}" width="${r1(r.w)}" height="${card.h}" rx="${r1(radius)}"`;
   const home = rect(card);
-  const ty = card.y + C.h / 2 + MATRIX_TYPE.card.size * MATRIX_LOOK.baseline;
+  const icon =
+    card.icon && ctx.paper
+      ? glyph(
+          card.icon,
+          card.x + card.w / 2,
+          card.y + card.h / 2 - MATRIX_TYPE.card.size,
+          design.box.iconScale,
+        )
+      : "";
+  const tx = icon || compact ? card.x + card.w / 2 : card.x + C.padL;
+  const ty =
+    card.y +
+    card.h / 2 +
+    MATRIX_TYPE.card.size * MATRIX_LOOK.baseline +
+    (icon ? design.box.icon / 2 : 0);
   const times = card.moves.map((move) => ({ move, ...placeTime(ctx, move.step, move.event) }));
 
   // 札の字が留まっている所と間。滑っている途中は数えない
-  const stays: { at: Rect; shown: [number, number] }[] = [{ at: card, shown: [0, times[0]?.start ?? Number.POSITIVE_INFINITY] }];
-  times.forEach((t, k) => stays.push({ at: { x: t.move.x, y: t.move.y, w: card.w, h: C.h }, shown: [t.drawn, times[k + 1]?.start ?? Number.POSITIVE_INFINITY] }));
+  const stays: { at: Rect; shown: [number, number] }[] = [
+    { at: card, shown: [0, times[0]?.start ?? Number.POSITIVE_INFINITY] },
+  ];
+  times.forEach((t, k) =>
+    stays.push({
+      at: { x: t.move.x, y: t.move.y, w: card.w, h: card.h },
+      shown: [t.drawn, times[k + 1]?.start ?? Number.POSITIVE_INFINITY],
+    }),
+  );
   for (const stay of stays) {
     const dx = stay.at.x - card.x;
     const dy = stay.at.y - card.y;
-    ctx.ink.push({ text: card.name, rect: textBox(card.name, card.x + C.padL + dx, ty + dy, MATRIX_TYPE.card), shown: [stay.shown], frame: { name: card.name, rect: stay.at } });
+    ctx.ink.push({
+      text: card.name,
+      rect: textBox(
+        card.name,
+        tx + dx,
+        ty + dy,
+        MATRIX_TYPE.card,
+        icon || compact ? "middle" : "start",
+      ),
+      shown: [stay.shown],
+      frame: { name: card.name, rect: stay.at },
+    });
   }
 
   // 一覧の席から区画の席へ滑り、繰り返す前に一覧の席へ戻る
@@ -65,10 +105,51 @@ function cardOf(card: MatrixCard, ctx: Ctx): string {
     points.push([t.drawn, dx, dy]);
   }
   if (times.length > 0) points.push([m.last, dx, dy, 1, EASE.inOut], [m.total, 0, 0]);
-  const slide = times.length > 0 ? `;${m.move(points)}` : "";
+  if (compact) {
+    const name = write(undefined, "dg-mx-t", tx, ty, card.name, MATRIX_TYPE.card, ALWAYS, "middle");
+    const width =
+      (readerParts() ? READER_LOOK.parts.box.stroke : design.composition!.matrix.cardStroke) /
+      design.type!.unit;
+    return `<g data-matrix-item="${esc(card.id)}"><rect class="dg-mx-card" ${home} style="stroke:var(--ink);stroke-width:${width}"/>${icon}${name}</g>`;
+  }
+  const reveal = currentDesign().reveal;
+  const slide =
+    card.seeded && reveal && times[0]
+      ? `;${m.kf([
+          [0, { opacity: reveal.faint }],
+          [times[0].start, { opacity: reveal.faint }, EASE.out],
+          [times[0].drawn, { opacity: 1 }],
+          [m.last, { opacity: 1 }],
+        ])}`
+      : times.length > 0
+        ? `;${m.move(points)}`
+        : "";
 
   // 区画へ向かい始めた時から次の区画へ向かうまで、その区画の色の縁と点を重ね、置いた段の間だけ太い縁を重ねる
   const dot = `<circle class="dg-mx-dot" cx="${r1(card.x + C.dotX)}" cy="${r1(card.y + C.h / 2)}" r="${C.dot}"/>`;
+  if (ctx.paper) {
+    const pigment = m.kf([
+      [0, { "--c": "var(--ink)" }, "step-end"],
+      ...times.map(({ drawn, move }): [number, Record<string, string>, string] => [
+        drawn,
+        { "--c": `var(--c-${move.color},var(--ink))` },
+        "step-end",
+      ]),
+    ]);
+    const label = write(
+      undefined,
+      "dg-mx-t",
+      tx,
+      ty,
+      card.name,
+      MATRIX_TYPE.card,
+      ALWAYS,
+      icon ? "middle" : "start",
+    );
+    const body = `<g class="dg-a" style="${pigment}"><rect class="dg-mx-card" ${home} style="stroke:var(--c);stroke-width:${MATRIX_LOOK.stroke.card}"/>${icon || dot}${label}</g>`;
+    const placed = partReveal(ctx, "card", body, times[0]?.start ?? m.restoring);
+    return `<g class="dg-a" data-matrix-item="${esc(card.id)}" style="${cs(MATRIX_LOOK.idle)}${slide}">${placed}</g>`;
+  }
   const colored = times
     .map((t, k) => {
       const until = times[k + 1]?.start ?? m.last;

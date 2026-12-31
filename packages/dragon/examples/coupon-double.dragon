@@ -9,10 +9,10 @@ pool valid as 使えるクーポン
 rule r1 as クーポンが使える側に在る
 rule r2 as 期限が切れていない
 
-item c1 as SPRING10 in valid [amount: 1000 円, lock: 4月30日まで]
+item c1 as SPRING10 in valid [amount: 1,000円, lock: 4月30日まで]
 
-event o1 as 注文#18 [note: 3200円の注文]
-event o2 as 注文#19 [note: 5800円の注文]
+event o1 as 注文#18 [note: 3,200円の注文]
+event o2 as 注文#19 [note: 5,800円の注文]
 
 step 2つの注文が届く
   say 2つの注文が、同じクーポンを指して届く。

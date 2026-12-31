@@ -19,11 +19,13 @@ import { dirname, join, normalize } from "node:path";
 import { chromium } from "playwright";
 
 const require = createRequire(import.meta.url);
+const handwritten = process.argv.includes("--handwritten");
 const ROOTS = {
   sans: dirname(require.resolve("@fontsource-variable/noto-sans-jp/package.json")),
   mono: dirname(require.resolve("@fontsource-variable/jetbrains-mono/package.json")),
+  hand: new URL("../src/look/assets/", import.meta.url).pathname,
 };
-const WEIGHTS = [500, 600, 650, 700];
+const WEIGHTS = handwritten ? [400] : [500, 600, 650, 700];
 // ASCII の印字できる字と、図の名前に出てくる記号
 const CHARS = [...Array.from({ length: 0x7e - 0x20 + 1 }, (_, i) => String.fromCharCode(0x20 + i)), "…", "−", "×", "→", "←", "↑", "↓", "–", "—", "‘", "’", "“", "”", "°", "±", "·", "•"];
 
@@ -33,7 +35,9 @@ const server = createServer((req, res) => {
   const path = root && normalize(join(root, ...rest));
   if (req.url === "/") {
     res.setHeader("content-type", "text/html");
-    res.end(`<!doctype html><link rel="stylesheet" href="/sans/index.css"><link rel="stylesheet" href="/mono/index.css"><body></body>`);
+    res.end(
+      `<!doctype html><link rel="stylesheet" href="/sans/index.css"><link rel="stylesheet" href="/mono/index.css"><style>@font-face{font-family:"Yusei Magic";src:url("/hand/YuseiMagic-Regular.ttf")}</style><body></body>`,
+    );
     return;
   }
   if (!path || !path.startsWith(root) || !existsSync(path)) {
@@ -41,19 +45,22 @@ const server = createServer((req, res) => {
     res.end();
     return;
   }
-  res.setHeader("content-type", path.endsWith(".css") ? "text/css" : "font/woff2");
+  res.setHeader(
+    "content-type",
+    path.endsWith(".css") ? "text/css" : path.endsWith(".ttf") ? "font/ttf" : "font/woff2",
+  );
   createReadStream(path).pipe(res);
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const { port } = server.address();
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.DRAGON_CHROMIUM });
 try {
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${port}/`);
   const result = await page.evaluate(
-    async ({ chars, weights }) => {
-      const sans = '"Noto Sans JP Variable"';
+    async ({ chars, weights, handwritten }) => {
+      const sans = handwritten ? '"Yusei Magic"' : '"Noto Sans JP Variable"';
       const mono = '"JetBrains Mono Variable"';
       const text = chars.join("");
       for (const w of weights) await document.fonts.load(`${w} 100px ${sans}`, text);
@@ -68,7 +75,7 @@ try {
       for (const ch of chars) advance[ch] = Math.ceil(Math.max(...weights.map((w) => at(`${w} 1000px ${sans}`, ch))));
       return { loaded, advance, mono: at(`600 1000px ${mono}`, "A") };
     },
-    { chars: CHARS, weights: WEIGHTS },
+    { chars: CHARS, weights: WEIGHTS, handwritten },
   );
   if (!result.loaded) throw new Error("同梱の字を読み込めなかった");
   console.log(`// 等幅の字の幅 (1000 分率): ${result.mono}`);

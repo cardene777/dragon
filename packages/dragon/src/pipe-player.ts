@@ -21,6 +21,7 @@
  */
 import { FIGURE_TEXT, joinWords } from "./figure-text";
 import { OP_TEXT, type PipeLayout } from "./kinds/pipe/layout";
+import type { KindParts } from "./kinds/kind-parts";
 import { PIPE_PLAYER_WORDS } from "./pipe-words";
 import { PIPE_SMALLEST_TEXT_SIZE, PIPE_TYPE } from "./look/pipe";
 import { FILL_NAME_PX, LOOK, PIPE_FIRST, READABLE_PX, TYPE, ZOOM } from "./look/values";
@@ -29,6 +30,18 @@ import type { Styles } from "./adopt-css";
 import { cssFont as font } from "./render/parts";
 import type { DiagramModel } from "./schema";
 import type { NotationLang } from "./words";
+
+declare module "./kinds/registry" {
+  interface LaterKinds {
+    pipe: {
+      parts: KindParts<PipeLayout>;
+      bindPipeZoom: typeof bindPipeZoom;
+      mountPipeCalls: typeof mountPipeCalls;
+      pipeBaseWidth: typeof pipeBaseWidth;
+      pipeReadableZoom: typeof pipeReadableZoom;
+    };
+  }
+}
 
 const px = (v: number): string => `${v}px`;
 
@@ -369,7 +382,8 @@ export function mountPipeCalls(doc: Document, styles: Styles | undefined, lang: 
   const gistText = span("", "gist-text", "");
   gist.append(span("dg-gsl", "gist-label", FIGURE_TEXT[lang].gist), gistText);
   /** 戻った呼び出しの返した値の欄の字。取り消した呼び出しは取り消しと出す */
-  const valueOf = (row: CallRow): string => (row.close?.reverted ? w.reverted : (row.close?.value ?? w.callNone));
+  const valueOf = (row: CallRow): string =>
+    row.close?.reverted ? w.reverted : (row.close?.value ?? w.callNone);
   /** いちばん外の呼び出し (取引) の枠。呼んだ側、呼ばれた側、返した値か返り待ちと、その下に中身 */
   const dealOf = (row: CallRow, returned: boolean, now: boolean): HTMLElement => {
     const el = doc.createElement("div");
@@ -555,7 +569,17 @@ export function bindPipeZoom(frame: HTMLElement, zoomIn: HTMLElement, zoomOut: H
    * `canvas` はキャンバス式の窓の中の図を動かす指、`outer` と `outerTop` は縦に送る外の枠とその引き始めの送り位置
    */
   let drag:
-    | { id: number; x: number; y: number; left: number; top: number; canvas?: boolean; outer?: HTMLElement; outerTop?: number; moved: boolean }
+    | {
+        id: number;
+        x: number;
+        y: number;
+        left: number;
+        top: number;
+        canvas?: boolean;
+        outer?: HTMLElement;
+        outerTop?: number;
+        moved: boolean;
+      }
     | undefined;
   let dragged = false;
   // マウスとペンで引くと枠を送る。指は枠をそのまま送れるので受けない

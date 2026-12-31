@@ -1,13 +1,13 @@
 /**
  * 場面を選ぶとやり取りの順が替わる選べる図 (`try` の `[shape: scenes]`、#3873) を、実際の Chromium で開いて送る。
  *
- * 広い幅 (760px) は時系列図の部品で描き、物を箱にして、やり取りを番号の丸の付いた送り手の色の矢印で引く。
- * 狭い幅 (390px) は物の名前を札にし、やり取りを「送り手 → 受け手」の札にして縦に積む。
+ * 広い幅 (760px) はシーケンス図の部品で描き、物を箱にして、やり取りを番号の丸の付いた送り手の色の矢印で引く。
+ * 狭い幅 (390px) では、手書き風は横に送る図、従来の見た目は縦に積む札を使う。
  * どちらも最後に場面の答えの一文と理由を出し、再生の帯は出さない。
  * 動きを減らす設定で開き、動きを飛ばした結果を測る。
  * 頁を開いて触り測る仕事は file を読み込む段 (`at-load.ts`) で済ませ、件は測った値を確かめる (#3816)。
  */
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
@@ -55,6 +55,16 @@ interface Measured {
   fields: (string | null)[];
   page: { scroll: number; client: number };
   player: Box | null;
+  visibleFigures: number;
+  scrollsDiagram: boolean;
+  controls: {
+    strip: Box;
+    caption: Box;
+    select: Box;
+    caret: Box;
+    send: Box;
+    textRight: number;
+  } | null;
 }
 
 /** 頁の中で、物とやり取りと答えの位置と字を測る */
@@ -87,18 +97,44 @@ const measure = (page: Page): Promise<Measured> =>
       getComputedStyle(el).visibility !== "hidden" &&
       el.getBoundingClientRect().height > 0;
     const player = document.querySelector('[data-dragon="player"]');
+    const figures = [
+      player?.querySelector(".dg-frame svg.dg"),
+      player?.querySelector(".dg-detail-view")?.shadowRoot?.querySelector("svg.dg"),
+    ].filter(visible);
+    const figure = figures[0];
     const answer = player?.querySelector('[data-dragon="scene-answer"]');
+    const strip = player?.querySelector(".dg-try");
+    const caption = strip?.querySelector(".dg-fl");
+    const select = strip?.querySelector("select");
+    const caret = strip?.querySelector(".dg-caret");
+    const send = strip?.querySelector('button[data-dragon="send"]');
+    let controls: Measured["controls"] = null;
+    if (strip && caption && select && caret && send) {
+      const style = getComputedStyle(select);
+      const box = rect(select);
+      const canvas = document.createElement("canvas").getContext("2d");
+      if (!canvas) throw new Error("選択肢の文字幅を測れない");
+      canvas.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const width = canvas.measureText(select.selectedOptions[0]?.textContent ?? "").width;
+      controls = {
+        strip: rect(strip),
+        caption: rect(caption),
+        select: box,
+        caret: rect(caret),
+        send: rect(send),
+        textRight:
+          box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft) + width,
+      };
+    }
     return {
-      lanes: [...document.querySelectorAll('[data-dragon="player"] [data-scene-lane]')].map(
-        (el) => ({
-          name: el.getAttribute("data-scene-lane"),
-          color: el.getAttribute("data-color"),
-          box: rect(el),
-          shape: rect(el.querySelector("rect") ?? el),
-          texts: texts(el),
-        }),
-      ),
-      rows: [...document.querySelectorAll('[data-dragon="player"] [data-scene-row]')].map((el) => ({
+      lanes: [...(figure?.querySelectorAll("[data-scene-lane]") ?? [])].map((el) => ({
+        name: el.getAttribute("data-scene-lane"),
+        color: el.getAttribute("data-color"),
+        box: rect(el),
+        shape: rect(el.querySelector("rect") ?? el),
+        texts: texts(el),
+      })),
+      rows: [...(figure?.querySelectorAll("[data-scene-row]") ?? [])].map((el) => ({
         id: el.getAttribute("data-scene-row"),
         from: el.getAttribute("data-from"),
         to: el.getAttribute("data-to"),
@@ -125,6 +161,11 @@ const measure = (page: Page): Promise<Measured> =>
         client: document.documentElement.clientWidth,
       },
       player: player ? rect(player) : null,
+      visibleFigures: figures.length,
+      scrollsDiagram: [...(player?.querySelectorAll<HTMLElement>(".dg-detail-view") ?? [])].some(
+        (view) => view.scrollWidth > view.clientWidth,
+      ),
+      controls,
     };
   });
 
@@ -139,11 +180,13 @@ async function sendScene(page: Page, scene: string): Promise<void> {
   await pick(page, scene);
   await page.locator('button[data-dragon="send"]').click();
   await page.waitForFunction(
-    (count) =>
-      document.querySelectorAll('[data-dragon="player"] [data-scene-row]').length === count &&
-      document.querySelector(
-        '[data-dragon="player"] [data-dragon="scene-answer"] [data-scene-answer="head"]',
-      ) !== null,
+    (count) => {
+      const view = document.querySelector(".dg-detail-view")?.shadowRoot ?? document;
+      return (
+        view.querySelectorAll("[data-scene-row]").length === count &&
+        document.querySelector('[data-dragon="scene-answer"] [data-scene-answer="head"]') !== null
+      );
+    },
     SAMPLE_ROWS[scene]?.length ?? 0,
     { timeout: ACTION_LIMIT_MS },
   );
@@ -184,23 +227,31 @@ async function withPage<T>(
   }
 }
 
-const HTML = await atLoad("bitsumi の見本を場面の見た目で HTML に書き出す", async () => {
-  const exportDiagram = await exporter();
-  const outDir = mkdtempSync(join(tmpdir(), "dragon-try-scenes-browser-"));
-  const exported = await exportDiagram(parsedTry(SAMPLE), {
-    outDir,
-    name: "scenes",
-    formats: ["html"],
-    lang: "ja",
+const sceneHtml = (design?: "classic") =>
+  atLoad("bitsumi の見本を場面の見た目で HTML に書き出す", async () => {
+    const exportDiagram = await exporter();
+    const outDir = mkdtempSync(join(tmpdir(), "dragon-try-scenes-browser-"));
+    try {
+      const exported = await exportDiagram(parsedTry(SAMPLE), {
+        outDir,
+        name: "scenes",
+        formats: ["html"],
+        lang: "ja",
+        design,
+      });
+      expect(exported.files.html, "場面の図を HTML に書き出していない").toBeDefined();
+      return readFileSync(exported.files.html ?? "", "utf8");
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+    }
   });
-  expect(exported.files.html, "場面の図を HTML に書き出していない").toBeDefined();
-  return readFileSync(exported.files.html ?? "", "utf8");
-});
+const HTML = await sceneHtml();
+const CLASSIC_HTML = await sceneHtml("classic");
 
 /** 幅ごとに、送る前と、場面を 1 つずつ送った後を測る */
-const sendAll = (width: number) =>
+const sendAll = (width: number, html = HTML) =>
   atLoad(`幅 ${width}px の頁で場面を 1 つずつ送って測る`, () =>
-    withPage(HTML.get(), width, async (page) => {
+    withPage(html.get(), width, async (page) => {
       const before = await measure(page);
       const byScene: Record<string, Measured> = {};
       for (const scene of SAMPLE_SCENES) {
@@ -212,7 +263,8 @@ const sendAll = (width: number) =>
   );
 
 const SENT_WIDE = await sendAll(WIDE);
-const SENT_NARROW = await sendAll(NARROW);
+const SENT_NARROW = await sendAll(NARROW, CLASSIC_HTML);
+const SENT_NARROW_PAPER = await sendAll(NARROW);
 
 const REPICKED = await atLoad("幅 760px の頁で送った後に場面を選び直して測る", () =>
   withPage(HTML.get(), WIDE, async (page) => {
@@ -239,6 +291,23 @@ const inside = (inner: Box, outer: Box | null): boolean =>
   inner.bottom <= outer.bottom + 1;
 
 describe("場面の図を頁で送る (#3873)", () => {
+  it("leaves room for the longest scene name, caret, and send button at both widths", () => {
+    const longest = "画面が聞きに行く";
+    for (const sent of [SENT_WIDE, SENT_NARROW, SENT_NARROW_PAPER]) {
+      const controls = sent.get().byScene[longest]?.controls;
+      expect(controls).not.toBeNull();
+      if (!controls) throw new Error("操作の帯を測れていない");
+      expect(inside(controls.select, controls.strip)).toBe(true);
+      expect(inside(controls.send, controls.strip)).toBe(true);
+      expect(inside(controls.caret, controls.select)).toBe(true);
+      if (controls.caption.bottom > controls.select.top)
+        expect(controls.caption.right).toBeLessThanOrEqual(controls.select.left);
+      expect(controls.textRight).toBeLessThan(controls.caret.left);
+      if (controls.select.bottom > controls.send.top)
+        expect(controls.select.right).toBeLessThanOrEqual(controls.send.left);
+    }
+  });
+
   it("try-scenes-browser-send-760", () => {
     const { before, byScene } = SENT_WIDE.get();
     expect(before.fields, "入力の帯の欄が場面の欄だけでない").toEqual([SCENE_FIELD]);
@@ -317,10 +386,26 @@ describe("場面の図を頁で送る (#3873)", () => {
     }
   });
 
+  it("handwritten scenes keep the sent diagram horizontally scrollable at 390", () => {
+    const { before, byScene } = SENT_NARROW_PAPER.get();
+    expect(before.scrollsDiagram).toBe(true);
+    for (const scene of SAMPLE_SCENES) {
+      const got = byScene[scene]!;
+      expect(got.scrollsDiagram).toBe(true);
+      expect(got.lanes.map(({ name }) => name)).toEqual(SAMPLE_LANES);
+      expect(got.rows.map(({ id }) => id)).toEqual(SAMPLE_ROWS[scene]);
+      expect(got.rows.every(({ inSvg }) => inSvg)).toBe(true);
+      expect(got.answer).toMatchObject(SAMPLE_ANSWERS[scene]!);
+      expect(got.page.scroll).toBe(got.page.client);
+      expect(got.visibleFigures).toBe(1);
+      expect(got.bar).toBe(false);
+    }
+  });
+
   it("try-scenes-browser-repick-resets", () => {
     const { before } = SENT_WIDE.get();
-    expect(before.rows, "送る前にやり取りを描く").toEqual([]);
-    expect(before.answer, "送る前に答えを出す").toBeNull();
+    expect(before.rows.map(({ id }) => id)).toEqual(SAMPLE_ROWS["画面が聞きに行く"]);
+    expect(before.visibleFigures).toBe(1);
     expect(
       before.lanes.map((lane) => lane.name),
       "送る前に物の箱を描かない",
@@ -348,6 +433,7 @@ describe("場面の図を頁で送る (#3873)", () => {
         const got = byScene[scene];
         expect(got, `幅 ${width}px で場面 ${scene} を送った後を測れていない`).toBeDefined();
         if (!got) continue;
+        expect(got.visibleFigures, `幅 ${width}px で場面 ${scene} の図が1枚でない`).toBe(1);
         expect(
           got.page.scroll,
           `幅 ${width}px で場面 ${scene} の頁が横にはみ出す`,

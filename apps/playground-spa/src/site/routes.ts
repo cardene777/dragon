@@ -11,9 +11,19 @@
  */
 import { type MouseEvent, useSyncExternalStore } from "react";
 
-import { hashKind } from "../share";
+import { editorHashKind } from "@cardenelabs/dragon/site";
 
-export type Screen = "home" | "catalog" | "category" | "part" | "editor" | "docs" | "release-notes" | "embed" | "embedding" | "not-found";
+export type Screen =
+  | "home"
+  | "catalog"
+  | "category"
+  | "part"
+  | "editor"
+  | "docs"
+  | "release-notes"
+  | "embed"
+  | "embedding"
+  | "not-found";
 
 export interface Route {
   screen: Screen;
@@ -67,7 +77,7 @@ export function routeOf(pathname: string): Route {
  * 今は頁の置き場が概要なので、`#` の後ろに記法 (縮めた `#z=` も、#3697) がある時だけ編集画面の経路に書き換える。
  */
 export function redirectSharedLink(): void {
-  if (routeOf(location.pathname).screen === "home" && hashKind(location.hash) !== undefined) {
+  if (routeOf(location.pathname).screen === "home" && editorHashKind(location.hash) !== undefined) {
     history.replaceState(null, "", `${PATHS.editor}${location.search}${location.hash}`);
   }
 }
@@ -113,4 +123,9 @@ export function follow(event: MouseEvent<HTMLAnchorElement>, then?: () => void):
   event.preventDefault();
   navigate(event.currentTarget.href);
   then?.();
+}
+
+/** 今の `#` の後ろ。使い方の頁が、開く節を選ぶ時に読む */
+export function useHash(): string {
+  return useSyncExternalStore(subscribe, () => location.hash);
 }

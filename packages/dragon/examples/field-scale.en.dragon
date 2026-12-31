@@ -1,0 +1,6 @@
+scale Water in the tank [unit: L]
+range 0 100
+band Dry: 0 20 [color: rose]
+band Enough: 20 100 [color: green]
+step Read
+  set now: 72

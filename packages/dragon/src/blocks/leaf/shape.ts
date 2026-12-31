@@ -16,7 +16,12 @@ export const shape: BlockShape = {
       properties: {
         type: { const: "leaf" },
         id: { $ref: "#/definitions/id" },
+        name: { $ref: "#/definitions/text" },
         hash: { $ref: "#/definitions/hash" },
+        icon: { $ref: "#/definitions/iconField" },
+        main: { const: true },
+        note: { $ref: "#/definitions/text" },
+        color: { $ref: "#/definitions/color" },
       },
     },
   },

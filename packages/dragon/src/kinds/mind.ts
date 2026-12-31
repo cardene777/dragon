@@ -2,7 +2,7 @@
 import { followEnds } from "../render/follow-ends";
 import { drawMind } from "../render/mind";
 import { layoutMind, type MindLayout } from "./mind/layout";
-import type { KindParts } from "./parts";
+import type { KindParts } from "./kind-parts";
 
 export const parts: KindParts<MindLayout> = {
   layout: layoutMind,

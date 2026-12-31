@@ -7,7 +7,11 @@
 import type { Kind } from "../kind";
 
 export const kind: Kind = {
+  detail: { headings: "quantity", targets: ["box"] },
   name: "chart",
+  implicitStep: true,
+  boxColors: "category",
+  distinguishColors: ["donut", "dots", "line"],
   accepts: ["place", "attach-to-figure"],
   later: true,
 };

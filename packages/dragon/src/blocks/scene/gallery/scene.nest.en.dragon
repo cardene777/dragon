@@ -1,0 +1,10 @@
+nest Where the shipping fee changes [scenes: pick]
+box world as Overseas [amount: $28, icon: globe]
+box jp as Japan [in: world, amount: $8, icon: map]
+
+step Read
+  say Read the result.
+scene Hold
+  step Stop
+    stop Check before continuing.
+end

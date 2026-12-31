@@ -4,4 +4,4 @@
  */
 import type { BlockRule } from "../../gallery";
 
-export const rule: BlockRule = { none: "GRAMMAR.md の表は共通の部品を並べ、試す図だけの釦の行が無い" };
+export const rule: BlockRule = { none: "GRAMMAR.md の表は共通の部品を並べ、試す図だけのボタンの行が無い" };

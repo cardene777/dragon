@@ -33,7 +33,8 @@ interface Source {
 }
 
 /** repo の file の中身。無ければ空 */
-const repoText = (path: string): string => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "");
+const repoText = (path: string): string =>
+  existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "";
 
 describe("回り続ける図の書き方の文書 (#3623)", () => {
   it("cycle-docs-describe-the-notation", () => {
@@ -56,7 +57,9 @@ describe("回り続ける図の書き方の文書 (#3623)", () => {
       expect(cycleFences(text), `${path} に回り続ける図として読める dragon の囲みが無い`).toBeGreaterThan(0);
     }
     // README の描ける図の欄に回り続ける図が載る
-    expect(/^\| Diagram kinds \|.*\bcycle diagram\b/imu.test(repoText("README.md")), "README.md の描ける図の欄に cycle diagram が無い").toBe(true);
+    expect(repoText("README.md"), "README.md にCycle diagramの行が無い").toContain(
+      "| [Cycle diagram](",
+    );
     // 使い方の頁は節の本文 (content.ts)、節の記法の例 (docs/examples)、ブロックの段落 (gallery/docs.ts) から組む
     const content = repoText("apps/playground-spa/src/docs/content.ts");
     expect(/SECTIONS = \[[^\]]*"cycle"/u.test(content), "使い方の頁の節に回り続ける図 (cycle) が無い").toBe(true);

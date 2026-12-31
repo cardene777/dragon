@@ -81,26 +81,22 @@ describe("サイトの帯と経路と頁 (#3030)", () => {
 
 
   it("docs-time-example-parses", () => {
-    // 時間軸の図の節の例は 4 段で、区切りと印の列と 2 つの節目と拡大の範囲を宣言し、針を進め、印の色を変え、範囲を出し、物差しを満たす (#3221)
     for (const lang of ["ja", "en"] as const) {
       const text = docsExample("time", lang);
-      expect(text, `${lang} の時間軸の図の節の例の file (src/docs/examples/time${lang === "en" ? ".en" : ""}.dragon) が無い`).toBeDefined();
+      expect(text, `${lang} の時間軸の見本が無い`).toBeDefined();
       if (text === undefined) continue;
-      const parsed = parseNotation(text);
-      expect(parsed.ok ? [] : parsed.errors.map((e) => `${e.line}: ${e.message}`), `${lang} の時間軸の図の節の例が読めない`).toEqual([]);
+      const parsed = parseNotation(text, { lang });
+      expect(parsed.ok ? [] : parsed.errors).toEqual([]);
       const diagram = docsDiagram("time", text);
-      expect(diagram?.kind, `${lang} の時間軸の図の節の例が検査を通らないか、時間軸の図でない`).toBe("time");
-      expect(diagram?.steps.length, `${lang} の時間軸の図の節の例が 4 段でない`).toBe(4);
+      expect(diagram?.kind).toBe("time");
+      expect(diagram?.steps).toHaveLength(2);
       const time = diagram?.blocks;
-      expect(time?.period, `${lang} の時間軸の図の節の例が区切りを宣言しない`).toBeDefined();
-      expect(time?.row?.length ?? 0, `${lang} の時間軸の図の節の例が印の列を宣言しない`).toBeGreaterThanOrEqual(1);
-      expect(time?.point?.length ?? 0, `${lang} の時間軸の図の節の例が節目を 2 つ宣言しない`).toBeGreaterThanOrEqual(2);
-      expect(time?.zoom, `${lang} の時間軸の図の節の例が拡大の範囲を宣言しない`).toBeDefined();
-      const events = diagram === undefined ? [] : eventsOf(diagram);
-      expect(events.some((e) => e.type === "now"), `${lang} の時間軸の図の節の例に針を進める行が無い`).toBe(true);
-      expect(events.some((e) => e.type === "mark"), `${lang} の時間軸の図の節の例に印の色を変える行が無い`).toBe(true);
-      expect(events.some((e) => e.type === "span"), `${lang} の時間軸の図の節の例に範囲の行が無い`).toBe(true);
-      expect(diagram?.blocks.strip?.meters?.length ?? 0, `${lang} の時間軸の図の節の例に物差しの欄が無い`).toBeGreaterThan(0);
+      expect(time?.row).toHaveLength(1);
+      expect(time?.point).toHaveLength(1);
+      expect(time?.task).toHaveLength(3);
+      expect(eventsOf(diagram!).map((event) => event.type)).toEqual(
+        expect.arrayContaining(["now", "span"]),
+      );
     }
   });
 
@@ -121,9 +117,22 @@ describe("サイトの帯と経路と頁 (#3030)", () => {
       const nodes = events.filter((e) => e.type === "node");
       expect(leaves.length, `${lang} の木の図の節の例の葉が 4 つでない`).toBe(4);
       expect(nodes.length, `${lang} の木の図の節の例の親が 3 つでない`).toBe(3);
-      expect([...leaves, ...nodes].every((e) => e.hash !== undefined), `${lang} の木の図の節の例に値を持たない葉か親がある`).toBe(true);
-      const parentOf = new Map(nodes.flatMap((n) => n.children.map((child) => [child, n.id] as const)));
-      expect(events.some((e) => e.type === "edge" && e.carry.kind !== "none" && parentOf.get(e.from) === e.to), `${lang} の木の図の節の例に親子の箱どうしの運ぶ物の線が無い`).toBe(true);
+      expect(
+        [...leaves, ...nodes].every((e) => e.hash !== undefined),
+        `${lang} の木の図の節の例に値を持たない葉か親がある`,
+      ).toBe(true);
+      const parentOf = new Map(
+        nodes.flatMap((n) => {
+          expect(n.children, `${lang} の検証の見本に子を持たない親がある`).toBeDefined();
+          return (n.children ?? []).map((child) => [child, n.id] as const);
+        }),
+      );
+      expect(
+        events.some(
+          (e) => e.type === "edge" && e.carry.kind !== "none" && parentOf.get(e.from) === e.to,
+        ),
+        `${lang} の木の図の節の例に親子の箱どうしの運ぶ物の線が無い`,
+      ).toBe(true);
     }
   });
 

@@ -158,32 +158,24 @@ const BROKEN_PAGE = [
 ].join("\n");
 
 /**
- * 取消の箱の下の縁へ入る 3 本の通らない道が並んで近すぎる状態遷移図 (`test/fixtures/layout/crowded-lines.dragon`) をHTMLの形で書いた頁。
- * 崩れは段 1 に出るので、10 行目の最初の`dg-step`の行と名前で知らせる
+ * 同じ行の箱を明示的に寄せ、線が箱の字を横切る図。崩れは11行目の段を名指しする。
  */
 const CROWDED_PAGE = [
-  '<dg-state title="取消へ移れる状態">',
-  '  <dg-box id="受付" sub="受け取る">受付</dg-box>',
-  '  <dg-box id="確認" sub="見直す">確認</dg-box>',
-  '  <dg-box id="処理" sub="進める">処理</dg-box>',
-  '  <dg-box id="取消" sub="止める">取消</dg-box>',
-  '  <dg-path from="受付" to="取消"></dg-path>',
-  '  <dg-path from="確認" to="取消"></dg-path>',
-  '  <dg-path from="処理" to="取消"></dg-path>',
+  '<dg-architecture title="箱の重なり">',
+  "  <dg-placement>",
+  "    <dg-row>",
+  "      <dg-cell>a</dg-cell>",
+  "      <dg-cell>b</dg-cell>",
+  "    </dg-row>",
+  "  </dg-placement>",
+  '  <dg-box id="a">最初の長い名前</dg-box>',
+  '  <dg-box id="b" move-x="-220" move-y="0">次の十分長い名前</dg-box>',
   "",
-  '  <dg-step title="受け付ける">',
-  "    <dg-body>受け取る</dg-body>",
-  '    <dg-edge from="start" to="受付">受け取る</dg-edge>',
+  '  <dg-step title="渡す">',
+  "    <dg-body>渡す。</dg-body>",
+  '    <dg-edge from="a" to="b"></dg-edge>',
   "  </dg-step>",
-  '  <dg-step title="確かめる">',
-  "    <dg-body>確かめる</dg-body>",
-  '    <dg-edge from="受付" to="確認">確かめる</dg-edge>',
-  "  </dg-step>",
-  '  <dg-step title="進める">',
-  "    <dg-body>進める</dg-body>",
-  '    <dg-edge from="確認" to="処理">進める</dg-edge>',
-  "  </dg-step>",
-  "</dg-state>",
+  "</dg-architecture>",
   "",
 ].join("\n");
 
@@ -429,7 +421,7 @@ describe("記法とHTMLの形の変換 (#3908)", () => {
     const warnings = breaks.stdout.trimEnd().split("\n").filter((line) => line.includes(" warning "));
     expect(warnings.length, `崩れを知らせない: ${breaks.stdout}${breaks.stderr}`).toBeGreaterThan(0);
     for (const warning of warnings) {
-      expect(warning.startsWith(`${crowded}:10:`), `崩れを段 1 の<dg-step>の行で知らせない: ${warning}`).toBe(true);
+      expect(warning.startsWith(`${crowded}:11:`), `崩れを段 1 の<dg-step>の行で知らせない: ${warning}`).toBe(true);
       expect(warning, "崩れの知らせが要素の名前を挙げない").toContain("dg-step");
     }
   });

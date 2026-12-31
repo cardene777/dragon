@@ -1,3 +1,5 @@
+import { READER_LOOK, typography } from "../../look/typography";
+import { currentDesign } from "../../look/design";
 /**
  * 枝分かれの図の置き場所 (#3164)。見た目の元は見本帳の試作 `docs/design/base/scenes/git.js`。
  *
@@ -24,7 +26,8 @@
  */
 import { APART, type ColorKey, LOOK, type TextStyle, TYPE } from "../../look/values";
 import type { DiagramModel, DiagramEvent } from "../../schema";
-import { HEAD } from "../../words";
+import { HEAD, type NotationLang } from "../../words";
+import { readerGit } from "../../layout/git/reader-layout";
 import { hasWide, textBox, textWidth } from "../../layout/measure";
 import {
   along,
@@ -56,6 +59,9 @@ import {
 
 /** 枝の帯。`line` は commit の丸を並べる高さ */
 export interface GitLane extends Rect {
+  /** 手書き風の帯の、名前の区画の幅 */
+  head?: number;
+  note?: string;
   id: string;
   line: number;
   color: ColorKey;
@@ -63,7 +69,17 @@ export interface GitLane extends Rect {
   tagBase: number;
 }
 
+/** 丸の外の札。枝の先 (`ref`) か、版の名前 (`tag`) */
+export interface GitPill extends Rect {
+  text: string;
+  kind: "ref" | "tag";
+  color: ColorKey;
+}
+
 export interface GitPlaced {
+  /** 手書き風の、hash と一言と札を囲む四角 */
+  card?: Rect;
+  pills?: GitPill[];
   id: string;
   branch: string;
   color: ColorKey;
@@ -75,12 +91,14 @@ export interface GitPlaced {
   event: number;
   /** 親の commit。merge commit は取り込む先の先端と取り込む枝の先端の 2 つ */
   parents: string[];
+  last?: boolean;
   /** 当て直した元の commit */
   copy?: string;
   hash?: string;
   note?: string;
   /** hash と一言の字の四角と、上から並べた行と、行ごとの基準線の高さ */
-  text?: Rect & { lines: string[]; baselines: number[] };
+  /** `at` は字の真ん中。省いた字は丸の真ん中に置く */
+  text?: Rect & { lines: string[]; baselines: number[]; at?: number };
   /** どの札からも辿れなくなった段と、その段の中の出来事の番号 */
   orphan?: number;
   orphanEvent?: number;
@@ -88,6 +106,7 @@ export interface GitPlaced {
 
 /** 丸と丸を繋ぐ線。親から子 (`parent`)、当て直しの元から写し (`copy`)、枝を切る (`branch`、`to` は枝の名札) */
 export interface GitLink {
+  tip?: boolean;
   kind: "parent" | "copy" | "branch";
   from: string;
   to: string;
@@ -145,7 +164,7 @@ interface Slot {
   row: number;
 }
 
-interface Made {
+export interface Made {
   id: string;
   branch: string;
   parents: string[];
@@ -154,12 +173,13 @@ interface Made {
   copy?: string;
   hash?: string;
   note?: string;
+  tag?: string;
   step: number;
   event: number;
   orphan?: { step: number; event: number };
 }
 
-interface Walked {
+export interface Walked {
   branches: string[];
   made: Made[];
   links: Omit<GitLink, "points" | "color">[];
@@ -193,7 +213,8 @@ function walk(diagram: DiagramModel): Walked {
   const heads: (string | null)[] = [];
 
   /** 札が今出ている commit。HEAD は枝から離れた間だけ出る */
-  const visible = (ref: string): string | null => (ref === HEAD ? (attached === null ? headAt : null) : (tips.get(ref) ?? null));
+  const visible = (ref: string): string | null =>
+    ref === HEAD ? (attached === null ? headAt : null) : (tips.get(ref) ?? null);
   const freeRow = (commit: string): number => {
     const list = rows.get(commit) ?? [];
     const free = list.indexOf(null);
@@ -239,7 +260,9 @@ function walk(diagram: DiagramModel): Walked {
       reach.add(id);
       stack.push(...(byId.get(id)?.parents ?? []));
     }
-    for (const c of made) if (!reach.has(c.id) && c.orphan === undefined) c.orphan = { step, event };
+    for (const c of made)
+      if (reach.has(c.id)) delete c.orphan;
+      else c.orphan ??= { step, event };
   };
 
   diagram.steps.forEach((step, s) => {
@@ -306,6 +329,7 @@ function walk(diagram: DiagramModel): Walked {
       ...(copy !== undefined ? { copy } : {}),
       ...(e.hash !== undefined ? { hash: e.hash } : {}),
       ...(e.note !== undefined ? { note: e.note } : {}),
+      ...(e.tag !== undefined ? { tag: e.tag } : {}),
       step: s,
       event: k,
     };
@@ -418,9 +442,232 @@ function copyLine(p: Circle, c: Circle): Point[] {
   return [p0, ...cubic(p0, [p0[0], p0[1] + mid], [p3[0], p3[1] - mid], p3)];
 }
 
-export function layoutGit(diagram: DiagramModel): GitLayout {
+/** The reference history is a parent graph. Histories with moving refs retain their seats. */
+function historyRows(diagram: DiagramModel, walked: Walked): GitLayout | undefined {
+  const hand = currentDesign();
+  const look = hand.composition?.git;
+  if (
+    !look ||
+    diagram.view === "follow" ||
+    !walked.made.length ||
+    diagram.boxes.length ||
+    diagram.steps.some((step) =>
+      step.events.some(
+        (event) =>
+          event.type !== "branch" &&
+          event.type !== "set" &&
+          (event.type !== "commit" || event.copy !== undefined),
+      ),
+    )
+  )
+    return;
+  const forkOrigins = walked.links
+    .filter((link) => link.kind === "branch")
+    .map((link) => link.from);
+  if (new Set(forkOrigins).size !== forkOrigins.length) return undefined;
+  const unit = hand.type?.unit ?? 1;
+  const margin = hand.composition!.margin / unit;
+  const r = look.radius / unit;
+  const row = look.row / unit;
+  const near = look.near / unit;
+  const notes = new Map(diagram.git?.branches.map((branch) => [branch.id, branch.note]));
+  const headings = Math.max(
+    ...walked.branches.map((id) =>
+      Math.max(textWidth(id, TYPE.regionName), textWidth(notes.get(id) ?? "", TYPE.regionNote)),
+    ),
+  );
+  const textOf = (c: Made) => [
+    ...(c.hash === undefined ? [] : [[c.hash, TYPE.gitHash] as const]),
+    ...(c.note === undefined ? [] : [[c.note, TYPE.gitNote] as const]),
+  ];
+  const half = Math.max(
+    r,
+    ...walked.made.flatMap((c) => textOf(c).map(([text, style]) => textWidth(text, style) / 2)),
+  );
+  const first = Math.max(look.startX / unit, margin + headings + near + half);
+  const pitch = Math.max(look.pitch / unit, half * 2 + near);
+  const width = Math.max(
+    hand.composition!.width / unit,
+    first + (walked.made.length - 1) * pitch + half + margin,
+    stripNeed(diagram) + margin * 2,
+  );
+  const lanes: GitLane[] = walked.branches.map((id, i) => {
+    const note = notes.get(id);
+    return {
+      id,
+      x: margin,
+      y: margin + i * row,
+      line: look.startY / unit + i * row,
+      w: width - margin * 2,
+      h: row,
+      tagBase: 0,
+      color: "slate",
+      ...(note === undefined ? {} : { note }),
+    };
+  });
+  const laneById = new Map(lanes.map((lane) => [lane.id, lane]));
+  const commits: GitPlaced[] = walked.made.map((c, i) => {
+    const cx = first + i * pitch;
+    const cy = laneById.get(c.branch)?.line ?? margin;
+    const rows = textOf(c);
+    const baselines = rows.map(
+      ([, style], j) => cy + look.note / unit + style.size * 0.35 + j * hand.gitLineStep,
+    );
+    const text = rows.length
+      ? {
+          ...union(
+            rows.map(([line, style], j) => textBox(line, cx, baselines[j]!, style, "middle")),
+          ),
+          lines: rows.map(([line]) => line),
+          baselines,
+        }
+      : undefined;
+    return {
+      id: c.id,
+      branch: c.branch,
+      step: c.step,
+      event: c.event,
+      parents: c.parents,
+      cx,
+      cy,
+      r,
+      ...(text ? { text } : {}),
+      ...(c.hash === undefined ? {} : { hash: c.hash }),
+      color: laneById.get(c.branch)?.color ?? "slate",
+      last: i === walked.made.length - 1,
+    };
+  });
+  const positions = new Map(commits.map((c) => [c.id, c]));
+  const firstOn = new Map(
+    lanes.flatMap((lane) => {
+      const commit = commits.find((c) => c.branch === lane.id);
+      return commit ? [[lane.id, commit] as const] : [];
+    }),
+  );
+  const forks = new Map(
+    walked.links.flatMap((link) => {
+      const target = link.kind === "branch" ? firstOn.get(link.to) : undefined;
+      return target ? [[target.id, link] as const] : [];
+    }),
+  );
+  const earlyJunction = new Map(
+    [...forks].map(([id, fork]) => {
+      const a = positions.get(fork.from)!,
+        b = positions.get(id)!;
+      return [fork.from, a.cx + (b.cx - a.cx) * 0.52];
+    }),
+  );
+  const early = new Set(
+    walked.links.flatMap((link) => {
+      const a = positions.get(link.from),
+        b = positions.get(link.to);
+      return a && b && a.branch === b.branch && b.parents.length > 1 ? [a.id] : [];
+    }),
+  );
+  const links: GitLink[] = walked.links.flatMap((link) => {
+    const a = positions.get(link.from);
+    const b = positions.get(link.to) ?? firstOn.get(link.to);
+    if (!a || !b) return [];
+    const shared = earlyJunction.get(a.id);
+    const start: Point = [
+      link.kind !== "branch" && shared !== undefined && shared < b.cx - half - near
+        ? shared - look.bendTail / unit
+        : a.cx + r,
+      a.cy,
+    ];
+    const end: Point = [b.cx - r, b.cy];
+    if (a.cy === b.cy) {
+      if (!early.has(a.id) || b.parents.length < 2)
+        return [{ ...link, points: [start, end], color: "slate" as const }];
+      const join: Point = [b.cx - half - near, b.cy];
+      return [
+        { ...link, points: [[a.cx + r, a.cy], join], color: "slate" as const },
+        { ...link, points: [join, end], color: "slate" as const },
+      ];
+    }
+    const fork = forks.get(b.id);
+    const junction =
+      link.kind === "branch" || (fork && fork.from === a.id)
+        ? a.cx + (b.cx - a.cx) * 0.52
+        : b.cx - half - near;
+    if (link.kind === "branch") {
+      const main = walked.links.find((candidate) => {
+        const child = positions.get(candidate.to);
+        return candidate.from === a.id && candidate.kind === "parent" && child?.branch === a.branch;
+      });
+      const entry: Point = early.has(a.id) ? [junction - look.bendTail / unit, a.cy] : start;
+      const rise = Math.sign(b.cy - a.cy);
+      const leavesCommit = main !== undefined && entry[0] < (positions.get(main.to)?.cx ?? 0) - r;
+      return [
+        {
+          ...link,
+          points: leavesCommit
+            ? [
+                [a.cx, a.cy + rise * r],
+                [a.cx, b.cy],
+                [junction + look.bendTail / unit, b.cy],
+              ]
+            : [entry, [junction, a.cy], [junction, b.cy], [junction + look.bendTail / unit, b.cy]],
+          color: "slate" as const,
+        },
+      ];
+    }
+    if (fork && fork.from === a.id)
+      return [
+        {
+          ...link,
+          points: [[junction + look.bendTail / unit, b.cy], end],
+          tip: true,
+          color: "slate" as const,
+        },
+      ];
+    return [
+      {
+        ...link,
+        points: [start, [junction, a.cy], [junction, b.cy], end],
+        tip: true,
+        color: "slate" as const,
+      },
+    ];
+  });
+  const bottom = Math.max(
+    ...lanes.map((lane) => lane.line + r),
+    ...commits.map((c) => (c.text ? c.text.y + c.text.h : c.cy + c.r)),
+  );
+  const strip = layoutStrip(diagram, margin, bottom + near, width - margin * 2);
+  const layout: GitLayout = {
+    kind: "git",
+    reveal: "serial",
+    width,
+    height: (strip ? strip.y + strip.h : bottom) + margin,
+    lanes,
+    commits,
+    links,
+    refs: walked.refs,
+    moves: [],
+    tags: [],
+    boxes: [],
+    edges: [],
+    labels: [],
+    lifelines: [],
+    actions: [],
+    badges: [],
+    paths: [],
+    ends: [],
+    regions: [],
+    ...(strip ? { strip } : {}),
+  };
+  layout.badges = badgesOf(diagram, layout);
+  return layout;
+}
+
+export function layoutGit(diagram: DiagramModel, lang?: NotationLang): GitLayout {
   const { margin, gap, box: B, region: R, git: G, carrier: C } = LOOK;
   const walked = walk(diagram);
+  if (typography() === READER_LOOK.type && diagram.view !== "follow" && walked.made.length)
+    return readerGit(diagram, walked, lang);
+  const compact = historyRows(diagram, walked);
+  if (compact) return compact;
   const notes = new Map((diagram.git?.branches ?? []).map((b) => [b.id, b.note]));
   const laneIndex = new Map(walked.branches.map((id, i) => [id, i]));
   const colorOf = (branch: string): ColorKey => G.colors[(laneIndex.get(branch) ?? 0) % G.colors.length] as ColorKey;
@@ -467,7 +714,16 @@ export function layoutGit(diagram: DiagramModel): GitLayout {
     const top = i === 0;
     const tagBase = top && topText ? G.tagTop : G.tag;
     const line = y + (top ? G.topLine - (G.tagTop - tagBase) : G.line) + extraRows(id);
-    const h = line - y + (top ? G.topBelow : named.has(id) ? G.below : G.bare);
+    const h =
+      line -
+      y +
+      (typography() === READER_LOOK.type
+        ? READER_LOOK.git.followBelow / READER_LOOK.type.unit
+        : top
+          ? G.topBelow
+          : named.has(id)
+            ? G.below
+            : G.bare);
     lanes.push({ id, x: margin, y, w: 0, h, line, color: colorOf(id), tagBase });
     y += h + R.gap;
   });
@@ -481,9 +737,18 @@ export function layoutGit(diagram: DiagramModel): GitLayout {
     const cy = lane.line;
     const lines = linesOf(c);
     // 一番上の帯は丸の上へ、下の行を丸に近く積む。ほかの帯は丸の下へ、上の行を丸に近く積む
-    const baselines = lines.map((_, k) => (isTop ? cy - G.above - (lines.length - 1 - k) * G.lineStep : cy + G.under + k * G.lineStep));
-    const boxes = lines.map((line, k) => textBox(line.text, cx, baselines[k] as number, line.style, "middle"));
-    const text = boxes.length === 0 ? undefined : { ...union(boxes), lines: lines.map((line) => line.text), baselines };
+    const baselines = lines.map((_, k) =>
+      isTop
+        ? cy - G.above - (lines.length - 1 - k) * currentDesign().gitLineStep
+        : cy + G.under + k * currentDesign().gitLineStep,
+    );
+    const boxes = lines.map((line, k) =>
+      textBox(line.text, cx, baselines[k] as number, line.style, "middle"),
+    );
+    const text =
+      boxes.length === 0
+        ? undefined
+        : { ...union(boxes), lines: lines.map((line) => line.text), baselines };
     // 当て直した commit は元の commit の色で描く
     const color = c.copy !== undefined ? colorOf(walked.made.find((m) => m.id === c.copy)?.branch ?? c.branch) : colorOf(c.branch);
     return {
@@ -796,8 +1061,18 @@ function labelsOf(diagram: DiagramModel, layout: GitLayout): SceneLabel[] {
     if (!target) continue;
     const top = layout.lanes[0]?.id === target.branch;
     const w = labelWidth(source.label) + LOOK.label.padX * 2;
-    const [mx] = move.line.reduce((sum, p) => [sum[0] + p[0] / (move.line as Point[]).length, 0], [0, 0]);
-    const rows = Math.max(0, ...layout.tags.filter((t) => t.step === move.step && Math.abs(t.x + t.w / 2 - target.cx) < 0.5).map((t) => target.cy - t.y));
+    const [middle] = move.line.reduce(
+      (sum, p) => [sum[0] + p[0] / (move.line as Point[]).length, 0],
+      [0, 0],
+    );
+    const read = typography() === READER_LOOK.type;
+    const mx = read ? target.cx : middle;
+    const rows = Math.max(
+      0,
+      ...layout.tags
+        .filter((t) => t.step === move.step && Math.abs(t.x + t.w / 2 - target.cx) < 0.5)
+        .map((t) => target.cy - t.y),
+    );
     // 置く側を書いた名前は、その側の線の脇から探す
     const side = source.labelSide ?? (top ? "above" : "below");
     const base =
@@ -810,8 +1085,20 @@ function labelsOf(diagram: DiagramModel, layout: GitLayout): SceneLabel[] {
     const tags = layout.tags.filter((t) => t.step === move.step);
     labels.push(
       placeLabel(
-        { step: move.step, event: move.event, text: source.label, points: move.line, color: move.color, side, ...(base ? { base } : {}) },
-        { hard: [...circles, ...layout.boxes], soft: [...texts, ...tags, ...headers, ...labels.filter((l) => l.step === move.step)], touch: seen },
+        {
+          step: move.step,
+          event: move.event,
+          text: source.label,
+          points: move.line,
+          color: move.color,
+          side,
+          ...(base ? { base } : {}),
+        },
+        {
+          hard: [...circles, ...layout.boxes, ...(currentDesign().surface ? labels : [])],
+          soft: [...texts, ...tags, ...headers, ...labels.filter((l) => l.step === move.step)],
+          touch: seen,
+        },
       ),
     );
   }

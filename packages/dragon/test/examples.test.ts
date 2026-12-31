@@ -1,7 +1,7 @@
 /**
  * 公開する頁で選べる見本 3 つと、その英語版 (#2995)。
  *
- * 英語版は頁の言葉を EN にした時に出す。記法の語 (`時系列図` や `帯`) は日本語のまま、名前と本文だけを英語にする。
+ * 英語版は頁の言葉を EN にした時に出す。記法の語 (`シーケンス図` や `帯`) は日本語のまま、名前と本文だけを英語にする。
  * 訳す時に箱や線や段を落とすと、言葉を替えただけで図の形が変わるため、数を突き合わせる。
  *
  * 線の札の字を地の文とコードで分ける決まり (#3850) もここで確かめる。全ての種類を読むこの file は
@@ -11,8 +11,13 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
-import { textWidth } from "../src/layout/measure";
+import { exactWidth, textWidth } from "../src/layout/measure";
+import { readerUnit } from "../src/blocks/box/reader";
+import { simulate } from "../src/kinds/pipe/layout";
+import { toModel } from "../src/model";
 import type { Layout as SceneLayout } from "../src/layout/scene";
+import { withDesign, type DesignName } from "../src/look/design";
+import { READER_LOOK } from "../src/look/typography";
 import { LOOK, TYPE } from "../src/look/values";
 import type { Diagram } from "../src/schema";
 import { changelogEntry } from "./changelog-support";
@@ -84,10 +89,10 @@ describe("見本の説明 (#3240)", () => {
 describe("線の札の字を地の文とコードで分ける (#3850)", () => {
   const ROOT = process.cwd();
   /** 記法を読んで描く。読めない時は誤りを名指して落とす */
-  const render = (text: string, lang: "ja" | "en" = "en"): Rendered => {
+  const render = (text: string, lang: "ja" | "en" = "en", design?: DesignName): Rendered => {
     const parsed = api("parseNotation")(text, { lang });
     if (!parsed.ok) throw new Error(`記法を読めない: ${JSON.stringify(parsed.errors)}`);
-    return draw("renderDiagram")(parsed.diagram);
+    return draw("renderDiagram")(parsed.diagram, { design });
   };
   /** 流れ図と状態遷移図の、今回通らない道の札 */
   const sidePathFonts = (svg: string): { text: string; sans: boolean }[] =>
@@ -126,10 +131,20 @@ describe("線の札の字を地の文とコードで分ける (#3850)", () => {
   });
 
   it("label-width-measured-in-chosen-font", () => {
-    const { layout } = render(sequenceOf(["Re-run every transaction in the EVM", "`git rebase main`", "eth_sendRawTransaction"]));
-    const width = (text: string): number | undefined => layout.labels.find((l) => l.text === text)?.w;
+    const { layout } = render(
+      sequenceOf([
+        "Re-run every transaction in the EVM",
+        "`git rebase main`",
+        "eth_sendRawTransaction",
+      ]),
+      "en",
+      "classic",
+    );
+    const width = (text: string): number | undefined =>
+      layout.labels.find((l) => l.text === text)?.w;
     const pad = LOOK.label.padX * 2;
-    const near = (value: number | undefined): number | undefined => (value === undefined ? undefined : Math.round(value * 10) / 10);
+    const near = (value: number | undefined): number | undefined =>
+      value === undefined ? undefined : Math.round(value * 10) / 10;
     expect(
       {
         prose: near(width("Re-run every transaction in the EVM")),
@@ -142,6 +157,20 @@ describe("線の札の字を地の文とコードで分ける (#3850)", () => {
       backticked: near(textWidth("git rebase main", TYPE.label) + pad),
       code: near(textWidth("eth_sendRawTransaction", TYPE.label) + pad),
     });
+  });
+
+  it("reader-label-width-fits-drawn-text", () => {
+    const names = [
+      "Re-run every transaction in the EVM",
+      "git rebase main",
+      "eth_sendRawTransaction",
+    ];
+    const { layout } = render(sequenceOf([names[0]!, `\`${names[1]!}\``, names[2]!]));
+    const size = readerUnit(READER_LOOK.parts.wire.type);
+    for (const name of names) {
+      const label = layout.labels.find(({ text }) => text === name);
+      expect(label?.w, name).toBeCloseTo(exactWidth(name, size) + LOOK.label.padX * 2, 4);
+    }
   });
 
   it("label-font-rule-in-every-kind", () => {
@@ -218,10 +247,10 @@ describe("線の札の字を地の文とコードで分ける (#3850)", () => {
 describe("図の下の値の欄の字を地の文とコードで分ける (#3856)", () => {
   const ROOT = process.cwd();
   /** 記法を読んで描く。読めない時は誤りを名指して落とす */
-  const render = (text: string, lang: "ja" | "en" = "en"): Rendered => {
+  const render = (text: string, lang: "ja" | "en" = "en", design?: DesignName): Rendered => {
     const parsed = api("parseNotation")(text, { lang });
     if (!parsed.ok) throw new Error(`記法を読めない: ${JSON.stringify(parsed.errors)}`);
-    return draw("renderDiagram")(parsed.diagram);
+    return draw("renderDiagram")(parsed.diagram, { design });
   };
   /** 値を 1 つずつ別の欄 (`f0`、`f1` …) に書いた時系列図。欄の名前は値より短い */
   const stripOf = (values: string[]): string =>
@@ -278,32 +307,44 @@ describe("図の下の値の欄の字を地の文とコードで分ける (#3856
     expect(fontsOf(japanese, "ja"), "日本語を含む値を描いた字").toEqual(every(japanese, "sans"));
   });
 
-  it("strip-value-width-measured-in-chosen-font", () => {
-    // 欄の名前は値より短いので、欄の幅は値の幅になる。札 (`tag`) は値の右端から間を空けて置く
-    const prose = "Stopped on a conflict";
-    const { layout, svg } = render(stripOf([prose, "`main`", "e5f8312", `${prose} [tag: Now]`]));
-    // 検査の部品の `Layout` は帯を矩形だけで持つので、欄は描く処理の形 (`SceneLayout`) で読む
-    const fields = (layout as unknown as SceneLayout).strip?.fields ?? [];
-    const width = (name: string): number | undefined => fields.find((f) => f.name === name)?.w;
-    const near = (value: number | undefined): number | undefined => (value === undefined ? undefined : Math.round(value * 10) / 10);
-    const tagX = Number(/<g class="dg-tg[^"]*"[^>]*><rect x="([\d.]+)"/u.exec(svg)?.[1]);
-    const tagOffset = tagX - (fields.find((f) => f.name === "f3")?.x ?? Number.NaN);
-    const proseWidth = textWidth(prose, TYPE.fieldValueJa);
-    expect(
-      {
-        prose: near(width("f0")),
-        backticked: near(width("f1")),
-        code: near(width("f2")),
-        tagAtValueEnd: Math.abs(tagOffset - (proseWidth + LOOK.strip.tagGap)) < 0.1 ? "yes" : `offset ${tagOffset}`,
-      },
-      "値の欄の幅と札の位置は、描く字の幅で見積もる",
-    ).toEqual({
-      prose: near(proseWidth),
-      backticked: near(textWidth("main", TYPE.fieldValue)),
-      code: near(textWidth("e5f8312", TYPE.fieldValue)),
-      tagAtValueEnd: "yes",
-    });
-  });
+  it.each(["classic", "handwritten"] as const)(
+    "strip-value-width-measured-in-chosen-font (%s)",
+    (design) =>
+      withDesign(design, () => {
+        // 欄の名前は値より短いので、欄の幅は値の幅になる。札 (`tag`) は値の右端から間を空けて置く
+        const prose = "Stopped on a conflict";
+        const { layout, svg } = render(
+          stripOf([prose, "`main`", "e5f8312", `${prose} [tag: Now]`]),
+          "en",
+          design,
+        );
+        // 検査の部品の `Layout` は帯を矩形だけで持つので、欄は描く処理の形 (`SceneLayout`) で読む
+        const fields = (layout as unknown as SceneLayout).strip?.fields ?? [];
+        const width = (name: string): number | undefined => fields.find((f) => f.name === name)?.w;
+        const near = (value: number | undefined): number | undefined =>
+          value === undefined ? undefined : Math.round(value * 10) / 10;
+        const tagX = Number(/<g class="dg-tg[^"]*"[^>]*><rect x="([\d.]+)"/u.exec(svg)?.[1]);
+        const tagOffset = tagX - (fields.find((f) => f.name === "f3")?.x ?? Number.NaN);
+        const proseWidth = textWidth(prose, TYPE.fieldValueJa);
+        expect(
+          {
+            prose: near(width("f0")),
+            backticked: near(width("f1")),
+            code: near(width("f2")),
+            tagAtValueEnd:
+              Math.abs(tagOffset - (proseWidth + LOOK.strip.tagGap)) < 0.1
+                ? "yes"
+                : `offset ${tagOffset}`,
+          },
+          "値の欄の幅と札の位置は、描く字の幅で見積もる",
+        ).toEqual({
+          prose: near(proseWidth),
+          backticked: near(textWidth("main", TYPE.fieldValue)),
+          code: near(textWidth("e5f8312", TYPE.fieldValue)),
+          tagAtValueEnd: "yes",
+        });
+      }),
+  );
 
   it("added-signs-keep-label-fonts", () => {
     // 値の欄のために足した印 (`v` で始まる版、英字と数に挟まれた `/`) が、数を持つ地の文の札を等幅にしない
@@ -466,10 +507,10 @@ describe("描いた箱と囲みの id (#3795)", () => {
     it("box-carries-notation-id", () => {
       const doc = docOf(svgOf(FLOW));
       const api = nodes(doc).filter((el) => idOf(el) === "api");
-      expect(api.length, "箱 api を描いた要素が data-node=\"api\" を持たない").toBeGreaterThan(0);
+      expect(api.length, '箱 api を描いた要素が data-node="api" を持たない').toBeGreaterThan(0);
       expect(
         api.some((el) => textsOf(el, "API server").length > 0),
-        "data-node=\"api\" の要素が箱の名前 API server を持たない",
+        'data-node="api" の要素が箱の名前 API server を持たない',
       ).toBe(true);
     });
 
@@ -487,8 +528,11 @@ describe("描いた箱と囲みの id (#3795)", () => {
     it("group-carries-notation-id", () => {
       const doc = docOf(svgOf(GROUPED));
       const src = nodes(doc).find((el) => idOf(el) === "src");
-      expect(src, "囲み src を描いた要素が data-node=\"src\" を持たない").toBeDefined();
-      expect(textsOf(src as Element, "送る側").length, "data-node=\"src\" の要素が囲みの名前 送る側 を持たない").toBeGreaterThan(0);
+      expect(src, '囲み src を描いた要素が data-node="src" を持たない').toBeDefined();
+      expect(
+        textsOf(src as Element, "送る側").length,
+        'data-node="src" の要素が囲みの名前 送る側 を持たない',
+      ).toBeGreaterThan(0);
     });
 
     it("click-reads-innermost-node-id", () => {
@@ -530,8 +574,13 @@ describe("描いた箱と囲みの id (#3795)", () => {
   function galleryBoxes(): Map<string, { file: string; diagram: Json; ids: string[] }[]> {
     const dir = join(PACKAGE, "examples");
     const byKind = new Map<string, { file: string; diagram: Json; ids: string[] }[]>();
-    for (const file of readdirSync(dir).filter((f: string) => f.endsWith(".json") && !f.endsWith(".en.json")).sort()) {
-      const diagram = JSON.parse(readFileSync(join(dir, file), "utf8")) as Json & { kind: string; blocks?: { box?: { id: string }[] } };
+    for (const file of readdirSync(dir)
+      .filter((f: string) => f.endsWith(".json") && !f.endsWith(".en.json"))
+      .sort()) {
+      const diagram = JSON.parse(readFileSync(join(dir, file), "utf8")) as Json & {
+        kind: string;
+        blocks?: { box?: { id: string }[] };
+      };
       const ids = (diagram.blocks?.box ?? []).map((b) => b.id);
       if (ids.length === 0) continue;
       const list = byKind.get(diagram.kind) ?? [];
@@ -544,7 +593,7 @@ describe("描いた箱と囲みの id (#3795)", () => {
   const GALLERY = galleryBoxes();
 
   /**
-   * 配管の図は `[fold]` の呼び出しの内側にしか出ない関係者を、開くまで描かない (#3389)。
+   * お金の流れ図は `[fold]` の呼び出しの内側にしか出ない関係者を、開くまで描かない (#3389)。
    * 畳んだままでは押せる箱が無いので、畳んだ呼び出しを全て開いて描き、全ての箱を確かめる。
    * 開く番号は出てきた順の 0 からで、見本の畳む呼び出しの数より多く並べても描く物は変わらない
    */
@@ -554,11 +603,33 @@ describe("描いた箱と囲みの id (#3795)", () => {
     it("every-gallery-box-carries-its-id", () => {
       const missing: string[] = [];
       for (const { file, diagram, ids } of GALLERY.get(kind) ?? []) {
-        const found = new Set(nodes(docOf(draw("renderDiagram")(diagram, { open: OPEN_ALL }).svg)).map(idOf));
+        const found = new Set(
+          nodes(
+            docOf(
+              draw("renderDiagram")(diagram, {
+                open: OPEN_ALL,
+                ...(kind === "pipe" ? { design: "classic", line: "ruler" } : {}),
+              }).svg,
+            ),
+          ).map(idOf),
+        );
         for (const id of ids) if (!found.has(id)) missing.push(`${file} の ${id}`);
       }
       expect(missing, "箱の id を data-node に持つ要素が描いた図に無い").toEqual([]);
     });
+  });
+
+  it("reader-pipe-carries-the-id-of-each-visible-party", () => {
+    for (const { file, diagram, ids } of GALLERY.get("pipe") ?? []) {
+      const model = toModel(diagram as unknown as import("../src/schema").Diagram);
+      // 通貨は箱を取らず、残高と金額に名が出る。
+      const { tokens } = simulate(model, new Set());
+      const document = docOf(draw("renderDiagram")(diagram, { open: OPEN_ALL }).svg);
+      const found = new Set(nodes(document).map(idOf));
+      for (const id of ids.filter((id) => !tokens.has(id))) {
+        expect(found.has(id), `${file} の ${id}`).toBe(true);
+      }
+    }
   });
 
   describe("組み込みの文書", () => {

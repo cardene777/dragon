@@ -24,7 +24,7 @@ export const reading: BlockReading<LinkMessages> = {
   read: none("飛び先は箱の行の属性で、行の頭の語を持たない。箱の行を読む処理が urlOf を呼ぶ"),
   print: none("飛び先は箱の行の属性で、箱の宣言を書き戻す処理が link の鍵を書く"),
   messages: {
-    ja: { badUrl: (key) => `${key} には / で始まる path か、http:// か https:// で始まる URL か、# で始まる頁の中の場所を書く` },
+    ja: { badUrl: (key) => `${key} には / で始まる path か、http:// か https:// で始まる URL か、# で始まるページの中の場所を書く` },
     en: { badUrl: (key) => `Write a path that starts with /, a URL that starts with http:// or https://, or a place on the page that starts with # for ${key}` },
   },
 };

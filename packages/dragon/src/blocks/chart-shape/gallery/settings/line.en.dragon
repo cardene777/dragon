@@ -1,0 +1,9 @@
+chart Members [shape: line, curve: straight, tag: box, back: sheet, axis: on, pattern: none]
+item shop as Shop
+item app as App
+step May
+  set shop: 25
+  set app: 16
+step June
+  set shop: 40
+  set app: 22
