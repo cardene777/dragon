@@ -137,6 +137,7 @@
   },
   "files": [
     "dist",
+    "!dist/**/*.map",
     "src",
     "!src/blocks/*/gallery",
     "!src/export/logos",
