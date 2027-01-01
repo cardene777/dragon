@@ -1,0 +1,18 @@
+// 左右の箱を線で結び、担当を示す。
+match 問い合わせの担当
+group requests as 問い合わせ
+  box missing as 届かない
+  box broken as 壊れていた
+  box return as 返したい
+  box help as 使い方を知りたい
+end
+group staff as 担当
+  box shop as お店の係
+  box returns as 返品の係 [color: blue]
+  box ship as 配送の係
+end
+step 振り分ける
+  missing -> ship
+  broken -> returns
+  return -> returns
+  help -> shop

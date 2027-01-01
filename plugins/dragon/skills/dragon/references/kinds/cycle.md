@@ -7,6 +7,8 @@ Shared syntax: [notation](../notation.md). Workflow: [SKILL.md](../../SKILL.md).
 A flow that goes around the same steps again and again and starts the next round when it ends: an Ethereum slot, a sprint, a PDCA loop, restaking rewards.
 Each box is a step on the ring, and the steps follow one or more rounds in order.
 
+Write `about <id>: <text>` before the first `step` to explain a task. In HTML, click the task to read the description and open the preceding or following task. Use `about a->b: <text>` to explain a line.
+
 Pick `flow` instead when the procedure branches at choices and ends, and `state` when one thing moves back and forth between states.
 
 ## Lines
@@ -15,7 +17,11 @@ Pick `flow` instead when the procedure branches at choices and ends, and `state`
 |---|---|
 | `cycle <title>` | The first line. A cycle diagram |
 | `box <id> as <name> [note: ..., color: ...]` | A step on the ring, written before the first `step`. The steps sit clockwise from the top in the order written. A ring takes 2 to 8 steps |
-| `<id> -> <id> [tag: <text>]` | A line to the next step on the ring. In that step the chip runs along the arc, and the arc stays lit in the color of the receiving step |
+| `<id> -> <id> [tag: <text>]` | Goes to the next box. A tag moves along the arrow when written |
+| `sell -> shelf: Out of stock` | Returns to an earlier box in the ring. The optional label is the reason |
+| `cycle <title> [shape: ring]` | Keeps the ring. Groups with multiple tasks get outer stage labels when there are no returns |
+| `cycle <title> [shape: groups]` | Places two to five named stages in panels with three to fifteen tasks total |
+| `cycle <title> [shape: center]` | Shows three to eight tasks around a ring and gives the current task a large card in the middle |
 | `strip <title>: <field>, <field>` | The strip title and field values, shown in the middle of the ring instead of under the diagram |
 | `set <field>: <value>` | Changes a value in the middle of the ring. The first field shows large, and field names are not shown |
 | `cycle <title> [shape: clock]` | The clock look. The steps sit on a clock dial clockwise from 12 o'clock as arcs as long as they take, and one hand turns from step to step |
@@ -25,8 +31,12 @@ Pick `flow` instead when the procedure branches at choices and ends, and `state`
 
 ## How to write it well
 
-- Write the steps in the order the flow goes around. Only a line to the next step on the ring is allowed, and a line from the last step to the first one starts the next round.
-- Lines that skip a step, go backward, return to the same step, or carry a `: <label>` are refused. `act` and `group` lines are refused too.
+- Declare boxes in loop order. A forward line goes to the next box, and the line from the last box to the first one closes the ordinary loop. A return can go to an earlier box inside the ring. Place it in the stage where it should play, then write the normal continuation from the same source. A reason after a colon is only allowed on a return. Self-links and forward skips are refused.
+- A diagram with returns requires the ring and at most eight boxes. Omit shape or write `[shape: ring]`.
+- Pick `[shape: center]` to display the current task's name, icon, and optional note in a central card. When the arrow reaches the next task, the current contents fade out upward and the next contents appear from below. The still shows the `[main]` task or the first task. Use `[shape: ring]` for returns or a `strip`.
+- With no explicit shape, two to five stages with at least five tasks and at least two tasks in one stage use panels. Otherwise the ring is used. A simple four-task loop keeps its square.
+- The handwritten ring arrows follow a shared ellipse. Arrows with no cargo draw their shaft and then the two wings. Use `[carry: package]` on the heading or on an edge, or `[carry: from]` to use the source box's icon. Write cargo directly on a return edge to animate it. `[tag: <text>]` sends a text tag.
+- `act` and `group` lines are refused.
 - Put what moves on the chip with `tag`, and keep it short so it fits on the arc.
 - Start with a step that has no line and sets the strip values, so the first round has a clear beginning.
 - Write values that read on their own, because field names are not shown. Use the first field for the round (a slot number, a sprint number) and the rest for where in the round it is.
@@ -102,4 +112,55 @@ step On to the next round
   say The rest ends and the second round of focus begins.
   long -> focus
   set round: Round 2
+```
+
+## The same diagram in JSON
+
+This short JSON draws the [cycle example in the cheatsheet](../cheatsheet.md#cycle).
+
+```json
+{
+  "kind": "cycle",
+  "title": "The weekly review",
+  "boxes": [
+    {
+      "id": "plan",
+      "name": "Decide"
+    },
+    {
+      "id": "work",
+      "name": "Do"
+    },
+    {
+      "id": "look",
+      "name": "Look back"
+    }
+  ],
+  "steps": [
+    {
+      "title": "Do",
+      "say": "Work on what was decided.",
+      "lines": [
+        {
+          "from": "plan",
+          "to": "work"
+        }
+      ]
+    },
+    {
+      "title": "Look back",
+      "say": "Look back, and take what is left to the next plan.",
+      "lines": [
+        {
+          "from": "work",
+          "to": "look"
+        },
+        {
+          "from": "look",
+          "to": "plan"
+        }
+      ]
+    }
+  ]
+}
 ```

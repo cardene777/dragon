@@ -2,6 +2,173 @@
   "version": 2,
   "kind": "architecture",
   "title": "Send tokens to another chain with Chainlink CCIP",
+  "about": [
+    {
+      "id": "senderApp",
+      "text": "Builds a message with the receiver, the data, and the tokens, then hands it to the Router."
+    },
+    {
+      "id": "srcRouter",
+      "text": "The single entry for sending apps. It hands each message to the OnRamp for its destination."
+    },
+    {
+      "id": "OnRamp",
+      "text": "Checks the tokens, the data, and the receiver, then gives the message its number."
+    },
+    {
+      "id": "srcPool",
+      "text": "Locks or burns the tokens, so they leave the source chain."
+    },
+    {
+      "id": "block",
+      "text": "Records the message on the source chain. Everyone waits until the record cannot be rolled back."
+    },
+    {
+      "id": "Verifier",
+      "text": "Checks the message against the source chain and signs it. Enough signatures make a proof."
+    },
+    {
+      "id": "Indexer",
+      "text": "Stores each proof under its message number. Anyone can read the proofs."
+    },
+    {
+      "id": "Executor",
+      "text": "Collects the message and its proofs from the Indexer, then asks the OffRamp to execute."
+    },
+    {
+      "id": "OffRamp",
+      "text": "Checks the proofs on the destination chain. If any proof fails, it does not execute."
+    },
+    {
+      "id": "dstRouter",
+      "text": "Passes the call from the OffRamp to the receiving app."
+    },
+    {
+      "id": "dstPool",
+      "text": "Releases or mints the tokens and sends them straight to the receiver."
+    },
+    {
+      "id": "receiverApp",
+      "text": "Receives the message and the tokens on the destination chain and handles them."
+    },
+    {
+      "id": "src",
+      "text": "The chain that builds the message and records that it was sent."
+    },
+    {
+      "id": "net",
+      "text": "Checks the source record, gathers the proofs, and carries them to the destination."
+    },
+    {
+      "id": "dst",
+      "text": "The chain that checks the proofs and receives the message and the tokens."
+    },
+    {
+      "id": "senderApp->srcRouter",
+      "text": "Hands the Router a message with the receiver, the data, and the tokens."
+    },
+    {
+      "id": "srcRouter->OnRamp",
+      "text": "Passes the message to the OnRamp for its destination."
+    },
+    {
+      "id": "OnRamp->srcPool",
+      "text": "Locks or burns the tokens to send."
+    },
+    {
+      "id": "OnRamp->block",
+      "text": "Records in a source chain block that the message was sent."
+    },
+    {
+      "id": "block->Verifier",
+      "text": "Checks the message against the final record."
+    },
+    {
+      "id": "Verifier->Indexer",
+      "text": "Turns the signatures into a proof and stores it under the message number."
+    },
+    {
+      "id": "Indexer->Executor",
+      "text": "Collects the message and the proofs the destination asks for."
+    },
+    {
+      "id": "Executor->OffRamp",
+      "text": "Asks the OffRamp on the destination chain to execute."
+    },
+    {
+      "id": "OffRamp->dstPool",
+      "text": "Asks the Token Pool to release or mint the tokens."
+    },
+    {
+      "id": "dstPool->receiverApp",
+      "text": "Sends the released or minted tokens straight to the receiver."
+    },
+    {
+      "id": "OffRamp->dstRouter",
+      "text": "Hands the call for the receiver to the Router."
+    },
+    {
+      "id": "dstRouter->receiverApp",
+      "text": "Calls the receiving app. When it finishes, the message is recorded as a success."
+    }
+  ],
+  "info": [
+    {
+      "id": "srcPool",
+      "title": "Data",
+      "text": "locked tokens"
+    },
+    {
+      "id": "OnRamp",
+      "title": "If it stops",
+      "text": "No new messages leave. Messages already sent still arrive."
+    },
+    {
+      "id": "Verifier",
+      "title": "If it stops",
+      "text": "No proof is made until there are enough signatures."
+    },
+    {
+      "id": "Indexer",
+      "title": "Data",
+      "text": "message numbers, proofs"
+    },
+    {
+      "id": "Executor",
+      "title": "If it stops",
+      "text": "Anyone can make the call, so someone else can ask instead."
+    },
+    {
+      "id": "OffRamp",
+      "title": "If it stops",
+      "text": "If any proof fails, it does not execute."
+    },
+    {
+      "id": "dstPool",
+      "title": "Data",
+      "text": "tokens to hand over"
+    },
+    {
+      "id": "senderApp->srcRouter",
+      "title": "How",
+      "text": "Calls ccipSend() and pays the fee in LINK or the chain's own coin."
+    },
+    {
+      "id": "block->Verifier",
+      "title": "How",
+      "text": "Each node comes to look after the record is final. The sender does not wait."
+    },
+    {
+      "id": "Executor->OffRamp",
+      "title": "How",
+      "text": "Calls execute(). Anyone can call it."
+    },
+    {
+      "id": "Executor->OffRamp",
+      "title": "If it fails",
+      "text": "With the proofs in place, it can be called again."
+    }
+  ],
   "blocks": {
     "group": [
       {
@@ -164,7 +331,7 @@
           "carry": {
             "kind": "envelope"
           },
-          "labelSide": "below"
+          "labelSide": "above"
         }
       ]
     },
@@ -258,7 +425,8 @@
           "to": "Verifier",
           "carry": {
             "kind": "envelope"
-          }
+          },
+          "async": true
         },
         {
           "type": "action",

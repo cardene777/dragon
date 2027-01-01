@@ -4,6 +4,8 @@
  * 線の名前は、その段の間だけ色付きの札で出し、済んだら消す。置き場所は並べ方 (`layout/`) が線の中ほどの上か右に決める。
  * 状態遷移図では段が終わった後も札を外した灰の字で薄く残し (#3171)、止め絵を選んだ図では最後の段の止め絵に全ての段の名前を出す (#3200)。
  */
+import { currentDesign } from "../../look/design";
+import { atEvent, partInk, revealInk, sceneInk } from "../../render/reveal";
 import { textBox } from "../../layout/measure";
 import type { SceneLabel } from "../../layout/scene";
 import { LOOK, TYPE } from "../../look/values";
@@ -41,9 +43,48 @@ export function fadeUnder(time: LabelTime, cut: number | undefined): LabelTime {
  * 線の名前の札。その段の間だけ出し、段の終わりまでに消え終わる。時刻の表が `after` を持つ時は、その間だけ札を外した灰の字で薄く残す (#3171)。
  * `again` を持つ時は (止め絵を選んだ図、#3200)、その間に同じ札をもう 1 つ出す。
  */
-export function label(l: SceneLabel, time: LabelTime, ctx: Ctx): string {
+export function label(l: SceneLabel, time: LabelTime, ctx: Ctx, repeated = false): string {
   const ja = l.family === "sans" ? " dg-capj" : "";
   const { radius } = LOOK.label;
+  const x = r1(l.x + l.w / 2);
+  const y = r1(l.y + l.h / 2 + (l.centered ? 0 : LOOK.baseline.label));
+  const wave = atEvent(ctx.t.reveal, l.step, l.event);
+  if (ctx.paper) {
+    const style = l.family === "sans" ? TYPE.labelJa : TYPE.label;
+    const until = time.after?.end ?? time.end;
+    const expires =
+      l.until !== undefined || (time.after !== undefined && until < ctx.m.finish && !time.again);
+    const shown: Shown[] = expires
+      ? [[time.start, until]]
+      : [[repeated ? time.start : 0, ctx.m.finish]];
+    ctx.ink.push({
+      text: l.text,
+      rect: textBox(l.text, x, y + (l.centered ? style.size * 0.3 : 0), style, "middle"),
+      shown,
+      boxed: true,
+    });
+    const ink = expires
+      ? sceneInk(ctx, shown)
+      : wave
+        ? revealInk(ctx, wave, wave.start, repeated ? 0 : currentDesign().reveal!.faint)
+        : partInk(ctx, time.start, time.end, repeated ? 0 : undefined);
+    const exact = l.numbered ? ";font-kerning:none;font-variant-ligatures:none" : "";
+    const centered = l.centered
+      ? ` dominant-baseline="central" style="font-size:${style.size}px${exact}"`
+      : l.size
+        ? ` style="font-size:${r1(l.size)}px${exact}"`
+        : "";
+    const lines = l.wrappedText?.length
+      ? l.wrappedText
+          .map(
+            (line, i, all) =>
+              `<tspan x="${l.side === "left" ? r1(l.x + l.w - LOOK.label.padX) : x}" y="${r1(y + (i - (all.length - 1) / 2) * style.size * 1.2)}">${esc(line)}</tspan>`,
+          )
+          .join("")
+      : esc(l.text);
+    const anchor = l.wrappedText && l.side === "left" ? "end" : "middle";
+    return `<g class="dg-cap${ja} dg-a" data-reveal="word" style="${cs(l.color)};${ink}"><text x="${x}" y="${y}" text-anchor="${anchor}"${centered}>${lines}</text></g>`;
+  }
   const shown: Shown[] = time.again
     ? [
         [time.start, time.end],
@@ -64,8 +105,6 @@ export function label(l: SceneLabel, time: LabelTime, ctx: Ctx): string {
       ),
       shown: [[time.after.start, time.after.end]],
     });
-  const x = r1(l.x + l.w / 2);
-  const y = r1(l.y + l.h / 2 + LOOK.baseline.label);
   // 薄く残す字の下に札と同じ大きさの図の地の色の四角を敷き、後ろを通る線 (時系列図の縦の点線など) を字の後ろに隠す (#3831)
   const past = time.after
     ? `<g class="dg-cap-past${l.family === "sans" ? " dg-cap-pastj" : ""} dg-a" style="${ctx.m.vis(time.after.start, time.after.end)}"><rect class="dg-cap-ground" x="${r1(l.x)}" y="${r1(l.y)}" width="${r1(l.w)}" height="${l.h}" rx="${partRadius(ctx.corner, radius)}" style="fill:var(--bg);stroke:none"/><text x="${x}" y="${y}" text-anchor="middle">${esc(l.text)}</text></g>`

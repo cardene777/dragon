@@ -37,6 +37,7 @@ const LIBS: Record<string, string> = {
 };
 /** 帯の下に置く図。題は「注文」 */
 const SOURCE = "sequence 注文\nbox a as あなた\nbox b as 店\nstep 確認\n  a -> b: 注文";
+const CLASSIC_PLAYBACK = { design: "classic", controls: "full", pausedAt: 0 } as const;
 /** dragonの印が開く見本帳の頁 */
 const GALLERY = "https://cardene777.github.io/dragon/";
 /** dragonの印の段の鱗 (#3713)。Codexが描いた形で、`viewBox`が`0 0 48 48`の2つの面。帯はこの形を描き直さずに写す */
@@ -47,12 +48,26 @@ const SCALE_MARK = {
     "M41.25 18A0.75 0.75 0 0 1 42 18.75L42 25.6893A0.75 0.75 0 0 1 41.7803 26.2197L24.5303 43.4697A0.75 0.75 0 0 1 23.4697 43.4697L17.2803 37.2803A0.75 0.75 0 0 1 17.8107 36L21.25 36A0.75 0.75 0 0 0 22 35.25L22 28.75A0.75 0.75 0 0 1 22.75 28L33.25 28A0.75 0.75 0 0 0 34 27.25L34 18.75A0.75 0.75 0 0 1 34.75 18Z",
   ],
 };
-/** 見た目を自分で入れる種類の図。配管の図は呼び出しの欄、試す図は入力の帯、購入操作図は図の内側の影の根に見た目を持つ */
-const KINDS: { kind: string; source: string; styled?: string }[] = [
+const PIPE_SOURCE = readFileSync(join(ROOT, "examples/swap-retry.dragon"), "utf8");
+/** 見た目を自分で入れる種類の図。従来の配管は呼び出しの欄にも見た目を持つ */
+const KINDS: { kind: string; source: string; styled?: string; design?: "classic" }[] = [
   { kind: "sequence", source: SOURCE, styled: ".dg-player" },
-  { kind: "pipe", source: readFileSync(join(ROOT, "examples/swap-retry.dragon"), "utf8"), styled: ".dg-fl" },
-  { kind: "try", source: readFileSync(join(ROOT, "examples/multisig.dragon"), "utf8"), styled: ".dg-try" },
-  { kind: "checkout", source: readFileSync(join(ROOT, "examples/checkout/acp-purchase.dragon"), "utf8") },
+  {
+    kind: "pipe-classic",
+    source: PIPE_SOURCE,
+    styled: ".dg-fl",
+    design: "classic",
+  },
+  { kind: "pipe", source: PIPE_SOURCE, styled: ".dg-player" },
+  {
+    kind: "try",
+    source: readFileSync(join(ROOT, "examples/multisig.dragon"), "utf8"),
+    styled: ".dg-try",
+  },
+  {
+    kind: "checkout",
+    source: readFileSync(join(ROOT, "examples/checkout/acp-purchase.dragon"), "utf8"),
+  },
 ];
 
 interface PageSetup {
@@ -84,17 +99,32 @@ async function withFrame<T>(setup: PageSetup, run: (page: Page) => Promise<T>): 
     `<script>${setup.before ?? ""}</script>` +
     // 帯の無い図と並べる検査 (#3744) のため、帯の入口と同じ本体 (`/index.js`) も頁から呼べるように置く
     '<script type="module">Promise.all([import("/frame.js"), import("/index.js")]).then(([m, core]) => { window.dragonFrame = m; window.dragonCore = core; }, (e) => { window.frameError = String(e); });</script></body></html>';
-  const context = await within((await fileChromium()).newContext({ viewport: { width: 900, height: 900 }, acceptDownloads: true }), ACTION_LIMIT_MS, "頁の文脈を作る");
+  const context = await within(
+    (await fileChromium()).newContext({
+      viewport: { width: 900, height: 900 },
+      acceptDownloads: true,
+    }),
+    ACTION_LIMIT_MS,
+    "頁の文脈を作る",
+  );
   // 上限を書かない押す、待つ、開く操作も、Playwright の既定の 30 秒ではなく 1 つの操作の上限で切る
   context.setDefaultTimeout(ACTION_LIMIT_MS);
   const openAndRun = async (): Promise<Framed<T>> => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://localhost" });
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+      origin: "http://localhost",
+    });
     // dragonの印が開く見本帳は外へ取りに行かず、頁を返す
-    await context.route(`${GALLERY}**`, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: "<!doctype html><title>gallery</title>" }));
+    await context.route(`${GALLERY}**`, (route) =>
+      route.fulfill({
+        contentType: "text/html; charset=utf-8",
+        body: "<!doctype html><title>gallery</title>",
+      }),
+    );
     const page = await context.newPage();
     await page.route("http://localhost/**", (route) => {
       const path = new URL(route.request().url()).pathname;
-      if (path === "/") return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
+      if (path === "/")
+        return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
       const lib = LIBS[path];
       if (lib) return route.fulfill({ contentType: "text/javascript", body: readFileSync(lib) });
       const file = resolve(DIST, `.${path}`);
@@ -128,7 +158,13 @@ function frameResult<T>(framed: Framed<T>): T {
 async function mount(page: Page, options: Record<string, unknown> = {}): Promise<void> {
   await page.evaluate(
     ([source, opts]) => {
-      const frame = (window as unknown as { dragonFrame: { mountFramedDiagram(host: HTMLElement, source: string, options: object): unknown } }).dragonFrame;
+      const frame = (
+        window as unknown as {
+          dragonFrame: {
+            mountFramedDiagram(host: HTMLElement, source: string, options: object): unknown;
+          };
+        }
+      ).dragonFrame;
       frame.mountFramedDiagram(document.getElementById("host")!, source, opts);
     },
     [SOURCE, options] as const,
@@ -190,7 +226,11 @@ const BAR = await atLoad("帯つきの図を置き、帯の印とボタンと、
         framed: actions.map((el) => {
           const style = getComputedStyle(control(el));
           const visible = !/^rgba\(.*,\s*0\)$|^transparent$/u.test(style.borderTopColor);
-          return style.borderTopStyle !== "none" && Number.parseFloat(style.borderTopWidth) > 0 && visible;
+          return (
+            style.borderTopStyle !== "none" &&
+            Number.parseFloat(style.borderTopWidth) > 0 &&
+            visible
+          );
         }),
       };
     });
@@ -242,6 +282,8 @@ const MARK_OPENS = await atLoad("帯のdragonの印を押して見本帳の頁�
     seen.target = await mark.getAttribute("target");
     seen.rel = await mark.getAttribute("rel");
     const [popup] = await Promise.all([page.waitForEvent("popup", { timeout: 4000 }), mark.click()]);
+    // 窓が開いた知らせは行き先を読み始める前に届くので、行き先に着くのを待ってから読む
+    await popup.waitForURL(GALLERY, { timeout: 4000, waitUntil: "commit" });
     seen.popup = popup.url();
     return seen;
   }),
@@ -501,14 +543,14 @@ const EXPORT_PNG = await atLoad("エクスポートの窓で大きさと地を�
       );
     seen.scale = await pressed("scale");
     seen.background = await pressed("background");
-    seen.width = await page.evaluate(() => Math.ceil(document.querySelector(".dragon-frame")!.shadowRoot!.querySelector(".dragon-host")!.getBoundingClientRect().width));
+    const svg = await page
+      .locator('.dragon-frame svg[data-dragon="figure"]:visible')
+      .evaluate((figure) => {
+        const box = figure.getBoundingClientRect();
+        return { x: 0, y: 0, w: box.width, h: box.height };
+      });
+    seen.width = svg.w;
     // 図の SVG の範囲で透明な画素の割合。図の地の四角を塗ると、範囲の中は角の丸みのほかに透明な画素が残らない
-    const svg = await page.evaluate(() => {
-      const root = document.querySelector(".dragon-frame")!.shadowRoot!;
-      const host = root.querySelector(".dragon-host")!.getBoundingClientRect();
-      const box = root.querySelector("svg.dg")!.getBoundingClientRect();
-      return { x: box.left - host.left, y: box.top - host.top, w: box.width, h: box.height };
-    });
     const clearShare = (image: PNG, scale: number) => {
       let clear = 0;
       let all = 0;
@@ -578,11 +620,11 @@ describe("エクスポートの窓", () => {
     expect(shot.background).toEqual(["fill"]);
     const width = shot.width!;
     expect(shot.clear?.menu, "大きさと地を選ぶと窓が閉じた").toBe("open");
-    expect(shot.clear?.width).toBe(width * 3);
+    expect(shot.clear?.width).toBe(Math.round(width * 3));
     expect(shot.clear?.clearShare, "透明を選んだのに図の地を塗った").toBeGreaterThan(0.25);
     expect(shot.clear?.drawn, "透明を選ぶと図まで消えた").toBe(true);
     expect(shot.filled?.menu, "大きさと地を選ぶと窓が閉じた").toBe("open");
-    expect(shot.filled?.width).toBe(width);
+    expect(shot.filled?.width).toBe(Math.round(width));
     expect(shot.filled?.clearShare, "地を塗るを選んだのに透明な画素が残った").toBe(0);
   });
 });
@@ -735,30 +777,40 @@ describe("窓の開き方", () => {
   });
 });
 
-const LANG_TEXT = await atLoad("lang の無い頁で、置いた所の lang と設定 lang を変えて帯のコードのボタンの字を読む", () =>
-  withFrame({}, async (page) => {
-    const codeText = (lang: string | undefined, option: string | undefined) =>
-      page.evaluate(
-        ([source, wrapLang, optionLang]) => {
-          const wrap = document.createElement("div");
-          if (wrapLang) wrap.setAttribute("lang", wrapLang);
-          const host = document.createElement("div");
-          wrap.append(host);
-          document.body.append(wrap);
-          const frame = (window as unknown as { dragonFrame: { mountFramedDiagram(host: HTMLElement, source: string, options: object): unknown } }).dragonFrame;
-          frame.mountFramedDiagram(host, source, optionLang ? { lang: optionLang } : {});
-          const button = host.querySelector(".dragon-frame")!.shadowRoot!.querySelector('.dg-header-actions > [data-action="code"]');
-          const text = button?.textContent?.trim() ?? "";
-          wrap.remove();
-          return text;
-        },
-        [SOURCE, lang, option] as const,
-      );
-    const jaPage = await codeText("ja-JP", undefined);
-    const noLang = await codeText(undefined, undefined);
-    const enSetting = await codeText("ja", "en");
-    return { jaPage, noLang, enSetting };
-  }),
+const LANG_TEXT = await atLoad(
+  "lang の無い頁で、置いた所の lang と設定 lang を変えて帯のコードのボタンの字を読む",
+  () =>
+    withFrame({}, async (page) => {
+      const codeText = (lang: string | undefined, option: string | undefined) =>
+        page.evaluate(
+          ([source, wrapLang, optionLang]) => {
+            const wrap = document.createElement("div");
+            if (wrapLang) wrap.setAttribute("lang", wrapLang);
+            const host = document.createElement("div");
+            wrap.append(host);
+            document.body.append(wrap);
+            const frame = (
+              window as unknown as {
+                dragonFrame: {
+                  mountFramedDiagram(host: HTMLElement, source: string, options: object): unknown;
+                };
+              }
+            ).dragonFrame;
+            frame.mountFramedDiagram(host, source, optionLang ? { lang: optionLang } : {});
+            const button = host
+              .querySelector(".dragon-frame")!
+              .shadowRoot!.querySelector('.dg-header-actions > [data-action="code"]');
+            const text = button?.textContent?.trim() ?? "";
+            wrap.remove();
+            return text;
+          },
+          [SOURCE, lang, option] as const,
+        );
+      const jaPage = await codeText("ja-JP", undefined);
+      const noLang = await codeText(undefined, undefined);
+      const enSetting = await codeText("ja", "en");
+      return { jaPage, noLang, enSetting };
+    }),
 );
 
 const ENGLISH_TEXT = await atLoad("英語の頁に帯つきの図を置いて帯の操作の字を読む", () =>
@@ -791,41 +843,54 @@ interface KindStyles {
   styled: string;
 }
 
-const STYLE_COUNTS = await atLoad("見た目を自分で入れる 4 種類の図を帯つきで置き、style 要素と見た目を数える", () =>
-  withFrame({ lang: "ja" }, async (page) => {
-    const before = await page.evaluate(() => document.querySelectorAll("style").length);
-    const kinds: { kind: string; styled?: string; styles: KindStyles }[] = [];
-    for (const { kind, source, styled } of KINDS) {
-      const styles = await page.evaluate(
-        async ([text, selector]) => {
-          const host = document.createElement("div");
-          host.style.width = "760px";
-          document.body.append(host);
-          const frame = (window as unknown as { dragonFrame: { mountFramedDiagram(host: HTMLElement, source: string, options: object): unknown } }).dragonFrame;
-          frame.mountFramedDiagram(host, text, {});
-          await new Promise((resolve) => requestAnimationFrame(resolve));
-          const root = host.querySelector(".dragon-frame")!.shadowRoot!;
-          // 帯の内側と、図が内側に持つ影の根を全部たどり、HTML の style要素を数える。図の SVG の`<style>`は書き出しが読むので数えない
-          const roots: ShadowRoot[] = [root];
-          for (let i = 0; i < roots.length; i++) for (const el of roots[i]!.querySelectorAll("*")) if (el.shadowRoot) roots.push(el.shadowRoot);
-          const htmlStyles = (scope: ParentNode) => [...scope.querySelectorAll("style")].filter((el) => el.namespaceURI === "http://www.w3.org/1999/xhtml").length;
-          const target = selector ? root.querySelector(selector) : null;
-          const result = {
-            page: htmlStyles(document),
-            inside: roots.reduce((sum, scope) => sum + htmlStyles(scope), 0),
-            adopted: roots.map((scope) => scope.adoptedStyleSheets.length),
-            row: getComputedStyle(root.querySelector(".dg-header-row")!).display,
-            styled: target ? getComputedStyle(target).display : selector ? "missing" : "",
-          };
-          host.remove();
-          return result;
-        },
-        [source, styled ?? ""] as const,
-      );
-      kinds.push({ kind, styled, styles });
-    }
-    return { before, kinds };
-  }),
+const STYLE_COUNTS = await atLoad(
+  "見た目を自分で入れる 4 種類の図を帯つきで置き、style 要素と見た目を数える",
+  () =>
+    withFrame({ lang: "ja" }, async (page) => {
+      const before = await page.evaluate(() => document.querySelectorAll("style").length);
+      const kinds: { kind: string; styled?: string; styles: KindStyles }[] = [];
+      for (const { kind, source, styled, design } of KINDS) {
+        const styles = await page.evaluate(
+          async ([text, selector, design]) => {
+            const host = document.createElement("div");
+            host.style.width = "760px";
+            document.body.append(host);
+            const frame = (
+              window as unknown as {
+                dragonFrame: {
+                  mountFramedDiagram(host: HTMLElement, source: string, options: object): unknown;
+                };
+              }
+            ).dragonFrame;
+            frame.mountFramedDiagram(host, text, design ? { design } : {});
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+            const root = host.querySelector(".dragon-frame")!.shadowRoot!;
+            // 帯の内側と、図が内側に持つ影の根を全部たどり、HTML の style要素を数える。図の SVG の`<style>`は書き出しが読むので数えない
+            const roots: ShadowRoot[] = [root];
+            for (let i = 0; i < roots.length; i++)
+              for (const el of roots[i]!.querySelectorAll("*"))
+                if (el.shadowRoot) roots.push(el.shadowRoot);
+            const htmlStyles = (scope: ParentNode) =>
+              [...scope.querySelectorAll("style")].filter(
+                (el) => el.namespaceURI === "http://www.w3.org/1999/xhtml",
+              ).length;
+            const target = selector ? root.querySelector(selector) : null;
+            const result = {
+              page: htmlStyles(document),
+              inside: roots.reduce((sum, scope) => sum + htmlStyles(scope), 0),
+              adopted: roots.map((scope) => scope.adoptedStyleSheets.length),
+              row: getComputedStyle(root.querySelector(".dg-header-row")!).display,
+              styled: target ? getComputedStyle(target).display : selector ? "missing" : "",
+            };
+            host.remove();
+            return result;
+          },
+          [source, styled ?? "", design] as const,
+        );
+        kinds.push({ kind, styled, styles });
+      }
+      return { before, kinds };
+    }),
 );
 
 const NONCE_STYLE = await atLoad("adoptedStyleSheets を外した頁に nonce を渡して帯つきの図を置く", () =>
@@ -894,8 +959,13 @@ async function mountSideBySide(page: Page, width: number, source = SOURCE, optio
   await page.evaluate(
     ([text, hostWidth, opts]) => {
       const w = window as unknown as {
-        dragonFrame: { mountFramedDiagram(host: HTMLElement, source: string, options: object): unknown };
-        dragonCore: { parseNotation(text: string): { ok: boolean; diagram?: unknown }; mountDiagram(host: HTMLElement, diagram: unknown, options: object): unknown };
+        dragonFrame: {
+          mountFramedDiagram(host: HTMLElement, source: string, options: object): unknown;
+        };
+        dragonCore: {
+          parseNotation(text: string): { ok: boolean; diagram?: unknown };
+          mountDiagram(host: HTMLElement, diagram: unknown, options: object): unknown;
+        };
       };
       const host = document.getElementById("host")!;
       host.style.width = `${hostWidth}px`;
@@ -966,8 +1036,13 @@ async function setPageCss(page: Page, css: string): Promise<void> {
 async function mountBoth(page: Page, source: string): Promise<void> {
   await page.evaluate((text) => {
     const w = window as unknown as {
-      dragonFrame: { mountFramedDiagram(host: HTMLElement, source: string, options: object): unknown };
-      dragonCore: { parseNotation(text: string): { ok: boolean; diagram?: unknown }; mountDiagram(host: HTMLElement, diagram: unknown, options: object): unknown };
+      dragonFrame: {
+        mountFramedDiagram(host: HTMLElement, source: string, options: object): unknown;
+      };
+      dragonCore: {
+        parseNotation(text: string): { ok: boolean; diagram?: unknown };
+        mountDiagram(host: HTMLElement, diagram: unknown, options: object): unknown;
+      };
     };
     w.dragonFrame.mountFramedDiagram(document.getElementById("host")!, text, { pausedAt: 0 });
     const plain = document.createElement("div");
@@ -991,7 +1066,11 @@ interface Spacing {
 }
 
 /** 帯つきの図と帯の無い図のSVGの全ての字、帯つきの図の帯の題と全てのボタンの計算値と寸法 */
-async function readFrameText(page: Page): Promise<{ framed: Spacing[]; plain: Spacing[]; header: { height: number; title: Spacing; buttons: Spacing[] } }> {
+async function readFrameText(page: Page): Promise<{
+  framed: Spacing[];
+  plain: Spacing[];
+  header: { height: number; title: Spacing; buttons: Spacing[] };
+}> {
   return page.evaluate(() => {
     const read = (el: Element): Spacing => {
       const style = getComputedStyle(el);
@@ -1003,7 +1082,8 @@ async function readFrameText(page: Page): Promise<{ framed: Spacing[]; plain: Sp
         width: Math.round(el.getBoundingClientRect().width * 10) / 10,
       };
     };
-    const texts = (svg: SVGSVGElement | null): Spacing[] => (svg ? [...svg.querySelectorAll("text")].map(read) : []);
+    const texts = (svg: SVGSVGElement | null): Spacing[] =>
+      svg ? [...svg.querySelectorAll("text")].map(read) : [];
     const root = document.querySelector(".dragon-frame")!.shadowRoot!;
     const header = root.querySelector("[data-dragon-header]")!;
     return {
@@ -1022,7 +1102,14 @@ async function readFrameText(page: Page): Promise<{ framed: Spacing[]; plain: Sp
 interface FigureHeader {
   height: number;
   title: string;
-  buttons: { text: string; height: number; boxShadow: string; minWidth: string; letterSpacing: string; textTransform: string }[];
+  buttons: {
+    text: string;
+    height: number;
+    boxShadow: string;
+    minWidth: string;
+    letterSpacing: string;
+    textTransform: string;
+  }[];
 }
 
 /** `#host`に置いた`createFigureHeader`の帯の高さと、題と全てのボタンの計算値と寸法 */
@@ -1084,33 +1171,56 @@ interface FigureHeaderSeen {
   spaced?: FigureHeader;
 }
 
-const FIGURE_HEADER = await atLoad("帯の頭を頁の中に置き、ボタンを変える頁のCSSと字の間を変える頁のCSSの下で測る", () =>
-  withFrame({ lang: "ja" }, async (page): Promise<FigureHeaderSeen> => {
-    // 軽い再生部品を持つサイトと同じく、帯の頭を頁の中に置き、題と4つのボタンを並べる
-    await page.addScriptTag({ type: "module", content: 'import("/header.js").then((m) => { window.dragonHeader = m; }, (e) => { window.headerError = String(e); });' });
-    await page.waitForFunction(() => "dragonHeader" in window || "headerError" in window);
-    const headerError = await page.evaluate(() => (window as unknown as { headerError?: string }).headerError);
-    if (headerError !== undefined) return { headerError };
-    await page.evaluate(() => {
-      const { createFigureHeader } = (
-        window as unknown as { dragonHeader: { createFigureHeader: (doc: Document, options: object) => { element: HTMLElement; actions: HTMLElement } } }
-      ).dragonHeader;
-      const header = createFigureHeader(document, { title: "注文の流れ", mark: { href: "#", label: "dragon" } });
-      const make = (tag: string, text: string): HTMLElement => {
-        const el = document.createElement(tag);
-        el.textContent = text;
-        el.setAttribute(tag === "a" ? "href" : "type", tag === "a" ? "#" : "button");
-        return el;
-      };
-      header.actions.append(make("button", "コード"), make("a", "エディタ"), make("button", "コピー"), make("button", "拡大"));
-      document.getElementById("host")!.append(header.element);
-    });
-    await setPageCss(page, PAGE_BUTTONS);
-    const pressed = await readFigureHeader(page);
-    await setPageCss(page, PAGE_SPACING);
-    const spaced = await readFigureHeader(page);
-    return { pressed, spaced };
-  }),
+const FIGURE_HEADER = await atLoad(
+  "帯の頭を頁の中に置き、ボタンを変える頁のCSSと字の間を変える頁のCSSの下で測る",
+  () =>
+    withFrame({ lang: "ja" }, async (page): Promise<FigureHeaderSeen> => {
+      // 軽い再生部品を持つサイトと同じく、帯の頭を頁の中に置き、題と4つのボタンを並べる
+      await page.addScriptTag({
+        type: "module",
+        content:
+          'import("/header.js").then((m) => { window.dragonHeader = m; }, (e) => { window.headerError = String(e); });',
+      });
+      await page.waitForFunction(() => "dragonHeader" in window || "headerError" in window);
+      const headerError = await page.evaluate(
+        () => (window as unknown as { headerError?: string }).headerError,
+      );
+      if (headerError !== undefined) return { headerError };
+      await page.evaluate(() => {
+        const { createFigureHeader } = (
+          window as unknown as {
+            dragonHeader: {
+              createFigureHeader: (
+                doc: Document,
+                options: object,
+              ) => { element: HTMLElement; actions: HTMLElement };
+            };
+          }
+        ).dragonHeader;
+        const header = createFigureHeader(document, {
+          title: "注文の流れ",
+          mark: { href: "#", label: "dragon" },
+        });
+        const make = (tag: string, text: string): HTMLElement => {
+          const el = document.createElement(tag);
+          el.textContent = text;
+          el.setAttribute(tag === "a" ? "href" : "type", tag === "a" ? "#" : "button");
+          return el;
+        };
+        header.actions.append(
+          make("button", "コード"),
+          make("a", "エディタ"),
+          make("button", "コピー"),
+          make("button", "拡大"),
+        );
+        document.getElementById("host")!.append(header.element);
+      });
+      await setPageCss(page, PAGE_BUTTONS);
+      const pressed = await readFigureHeader(page);
+      await setPageCss(page, PAGE_SPACING);
+      const spaced = await readFigureHeader(page);
+      return { pressed, spaced };
+    }),
 );
 
 describe("頁のCSSが帯と図の字に入らない (#3787)", () => {
@@ -1180,42 +1290,63 @@ async function readStrokes(page: Page): Promise<{ framed: string[]; plain: strin
 }
 
 // 並べた 2 つの図を読むだけなので、幅 760px の 3 件と幅 480px の 2 件は、幅ごとに 1 つの頁を分け合う
-const SIDE_760 = await atLoad("幅 760px に帯つきの図と帯の無い図を並べ、図の縁取りと再生の帯の余白を測る", () =>
-  withFrame({ lang: "ja" }, async (page) => {
-    await mountSideBySide(page, 760);
-    const strokes = await readStrokes(page);
-    const rooms = await barRooms(page);
-    return { strokes, rooms };
-  }),
+const SIDE_760 = await atLoad(
+  "幅 760px に帯つきの図と帯の無い図を並べ、図の縁取りと再生の帯の余白を測る",
+  () =>
+    withFrame({ lang: "ja" }, async (page) => {
+      await mountSideBySide(page, 760, SOURCE, CLASSIC_PLAYBACK);
+      const strokes = await readStrokes(page);
+      const rooms = await barRooms(page);
+      return { strokes, rooms };
+    }),
 );
 
 const SIDE_480 = await atLoad("幅 480px に帯つきの図と帯の無い図を並べ、再生の帯の余白を測る", () =>
   withFrame({ lang: "ja" }, async (page) => {
-    await mountSideBySide(page, 480);
+    await mountSideBySide(page, 480, SOURCE, CLASSIC_PLAYBACK);
     return { rooms: await barRooms(page) };
   }),
 );
 
-const ICONS = await atLoad("置く人が足した釦を持つ帯つきの図を置き、帯の釦の絵柄とdragonの印の線と塗りを読む", () =>
-  withFrame({ lang: "ja" }, async (page) => {
-    await page.evaluate((source) => {
-      const frame = (window as unknown as { dragonFrame: { mountFramedDiagram(host: HTMLElement, source: string, options: object): unknown } }).dragonFrame;
-      const buttons = ["code", "editor", "copy", "export", "expand", { id: "note", label: "メモ", icon: "M4 4h16v16H4z", onClick: () => undefined }];
-      frame.mountFramedDiagram(document.getElementById("host")!, source, { buttons });
-    }, SOURCE);
-    return page.evaluate(() => {
-      const root = document.querySelector(".dragon-frame")!.shadowRoot!;
-      const paint = (el: Element) => {
-        const style = getComputedStyle(el);
-        return { line: style.stroke !== "none", width: style.strokeWidth, filled: style.fill !== "none" };
-      };
-      const mark = root.querySelector(".dg-mark svg path");
-      return {
-        actions: [...root.querySelectorAll(".dg-header-actions svg path")].map(paint),
-        mark: mark ? paint(mark) : null,
-      };
-    });
-  }),
+const ICONS = await atLoad(
+  "置く人が足した釦を持つ帯つきの図を置き、帯の釦の絵柄とdragonの印の線と塗りを読む",
+  () =>
+    withFrame({ lang: "ja" }, async (page) => {
+      await page.evaluate((source) => {
+        const frame = (
+          window as unknown as {
+            dragonFrame: {
+              mountFramedDiagram(host: HTMLElement, source: string, options: object): unknown;
+            };
+          }
+        ).dragonFrame;
+        const buttons = [
+          "code",
+          "editor",
+          "copy",
+          "export",
+          "expand",
+          { id: "note", label: "メモ", icon: "M4 4h16v16H4z", onClick: () => undefined },
+        ];
+        frame.mountFramedDiagram(document.getElementById("host")!, source, { buttons });
+      }, SOURCE);
+      return page.evaluate(() => {
+        const root = document.querySelector(".dragon-frame")!.shadowRoot!;
+        const paint = (el: Element) => {
+          const style = getComputedStyle(el);
+          return {
+            line: style.stroke !== "none",
+            width: style.strokeWidth,
+            filled: style.fill !== "none",
+          };
+        };
+        const mark = root.querySelector(".dg-mark svg path");
+        return {
+          actions: [...root.querySelectorAll(".dg-header-actions svg path")].map(paint),
+          mark: mark ? paint(mark) : null,
+        };
+      });
+    }),
 );
 
 describe("帯つきの図の線と再生の帯の余白 (#3744)", () => {
@@ -1293,17 +1424,40 @@ interface HeaderSeen {
 }
 
 /** 頁の幅を`width`にし、左右に 16px の余白を置いて`source`を帯つきで置き、帯とボタンを測る。`added`の時は置く側のボタン`メモ`を最後に足す */
-async function measureHeader(page: Page, width: number, source: string, added = false): Promise<HeaderSeen> {
+async function measureHeader(
+  page: Page,
+  width: number,
+  source: string,
+  added = false,
+  playback = true,
+): Promise<HeaderSeen> {
   await page.setViewportSize({ width, height: 900 });
   return page.evaluate(
-    ([src, withAdded]) => {
+    ([src, withAdded, playback]) => {
       document.body.style.padding = "0 16px";
       const host = document.getElementById("host")!;
       host.style.width = "auto";
       host.replaceChildren();
-      const frame = (window as unknown as { dragonFrame: { mountFramedDiagram(host: HTMLElement, source: string, options: object): unknown } }).dragonFrame;
-      const buttons = ["code", "editor", "copy", "export", "expand", { id: "note", label: "メモ", onClick: () => undefined }];
-      frame.mountFramedDiagram(host, src, withAdded ? { pausedAt: 0, buttons } : { pausedAt: 0 });
+      const frame = (
+        window as unknown as {
+          dragonFrame: {
+            mountFramedDiagram(host: HTMLElement, source: string, options: object): unknown;
+          };
+        }
+      ).dragonFrame;
+      const buttons = [
+        "code",
+        "editor",
+        "copy",
+        "export",
+        "expand",
+        { id: "note", label: "メモ", onClick: () => undefined },
+      ];
+      frame.mountFramedDiagram(host, src, {
+        pausedAt: 0,
+        ...(playback ? { controls: "one" } : {}),
+        ...(withAdded ? { buttons } : {}),
+      });
       const element = host.querySelector<HTMLElement>(".dragon-frame")!;
       const root = element.shadowRoot!;
       const edges = (el: Element): Edges => {
@@ -1355,25 +1509,34 @@ async function measureHeader(page: Page, width: number, source: string, added = 
         controls,
       };
     },
-    [source, added] as const,
+    [source, added, playback] as const,
   );
 }
 
-const NARROW_HEADER = await atLoad("頁の幅360pxと1000pxに、題の長い図と短い図を帯つきで置き、帯とボタンを測る", () =>
-  withFrame({ lang: "ja" }, async (page) => {
-    const seen: Record<string, HeaderSeen> = {};
-    for (const width of [360, 1000]) {
-      for (const [name, source] of Object.entries(NARROW_SOURCES)) seen[`${width}-${name}`] = await measureHeader(page, width, source);
-    }
-    seen.added = await measureHeader(page, 360, NARROW_SOURCES.oauth!, true);
-    return seen;
-  }),
+const NARROW_HEADER = await atLoad(
+  "頁の幅360pxと1000pxに、題の長い図と短い図を帯つきで置き、帯とボタンを測る",
+  () =>
+    withFrame({ lang: "ja" }, async (page) => {
+      const seen: Record<string, HeaderSeen> = {};
+      for (const width of [360, 1000]) {
+        for (const [name, source] of Object.entries(NARROW_SOURCES))
+          seen[`${width}-${name}`] = await measureHeader(page, width, source);
+      }
+      seen.added = await measureHeader(page, 360, NARROW_SOURCES.oauth!, true);
+      seen.default = await measureHeader(page, 360, NARROW_SOURCES.oauth!, false, false);
+      return seen;
+    }),
 );
 
 /** 帯の 5 つのボタン */
 const FIVE = ["code", "editor", "copy", "export", "expand"];
 
 describe("携帯の幅の帯 (#3788)", () => {
+  it("frame-header-default-hides-playback", () => {
+    const seen = frameResult(NARROW_HEADER.get()).default!;
+    expect(seen.controls.map((control) => control.action)).toEqual(FIVE);
+    expect([seen.settingsShown, seen.playback]).toEqual([false, 0]);
+  });
   describe.for(Object.keys(NARROW_SOURCES))("%s", (name) => {
     it("frame-header-fits-narrow-page", () => {
       // 頁の幅360pxでは、帯の1行目の5つのボタンが字を見せない36px角のアイコンになり、題の下に1段で並ぶ
@@ -1528,29 +1691,47 @@ async function readFontFaces(page: Page): Promise<FontRead> {
 async function readFonts(fonts: Fonts): Promise<FontRead> {
   const context = await (await fileChromium()).newContext({ viewport: { width: 900, height: 900 }, reducedMotion: "reduce" });
   // 全ての求めを受ける。glob で全ての path を書くと、関係する検査を選ぶ命令がその字を注釈の始まりと読み、後ろの code を読み落とす (#3912)
-  await context.route(() => true, async (route) => {
-    const url = route.request().url();
-    const dragon = DRAGON_CDN.exec(url)?.[1];
-    if (dragon !== undefined) {
-      const file = join(CDN, dragon);
-      if (!existsSync(file)) return route.fulfill({ status: 404, body: "" });
-      const body = readFileSync(file);
-      // Noto Sans JP の無い形では、並びの "Noto Sans JP" だけを在らない字の名前に替える。同梱した字の "Noto Sans JP Variable" は替えない
-      const served = fonts === "missing" && extname(file) === ".js" ? body.toString("utf8").replaceAll('"Noto Sans JP"', '"Noto Sans JP absent"') : body;
-      return route.fulfill({ contentType: FONT_TYPES[extname(file)] ?? "application/octet-stream", body: served });
-    }
-    const font = FONT_CDN.exec(url);
-    if (font) {
-      if (fonts === "missing") return route.fulfill({ contentType: "text/css", body: "" });
-      const file = join(FONTSOURCE, font[1] ?? "", font[2] ?? "");
-      if (!existsSync(file)) return route.fulfill({ status: 404, body: "" });
-      return route.fulfill({ contentType: FONT_TYPES[extname(file)] ?? "application/octet-stream", body: readFileSync(file) });
-    }
-    if (url === `${CDN_SITE}index.html`) {
-      return route.fulfill({ contentType: FONT_TYPES[".html"], body: cdnPage(`<pre class="dragon">${escapeHtml(FONT_SOURCE)}</pre>`, "en") });
-    }
-    return route.abort();
-  });
+  await context.route(
+    () => true,
+    async (route) => {
+      const url = route.request().url();
+      const dragon = DRAGON_CDN.exec(url)?.[1];
+      if (dragon !== undefined) {
+        const file = join(CDN, dragon);
+        if (!existsSync(file)) return route.fulfill({ status: 404, body: "" });
+        const body = readFileSync(file);
+        // Noto Sans JP の無い形では、並びの "Noto Sans JP" だけを在らない字の名前に替える。同梱した字の "Noto Sans JP Variable" は替えない
+        const served =
+          fonts === "missing" && extname(file) === ".js"
+            ? body.toString("utf8").replaceAll('"Noto Sans JP"', '"Noto Sans JP absent"')
+            : body;
+        return route.fulfill({
+          contentType: FONT_TYPES[extname(file)] ?? "application/octet-stream",
+          body: served,
+        });
+      }
+      const font = FONT_CDN.exec(url);
+      if (font) {
+        if (fonts === "missing") return route.fulfill({ contentType: "text/css", body: "" });
+        const file = join(FONTSOURCE, font[1] ?? "", font[2] ?? "");
+        if (!existsSync(file)) return route.fulfill({ status: 404, body: "" });
+        return route.fulfill({
+          contentType: FONT_TYPES[extname(file)] ?? "application/octet-stream",
+          body: readFileSync(file),
+        });
+      }
+      if (url === `${CDN_SITE}index.html`) {
+        return route.fulfill({
+          contentType: FONT_TYPES[".html"],
+          body: cdnPage(
+            `<pre class="dragon" data-controls="full" data-step="1">${escapeHtml(FONT_SOURCE)}</pre>`,
+            "en",
+          ),
+        });
+      }
+      return route.abort();
+    },
+  );
   try {
     const page = await context.newPage();
     await page.goto(`${CDN_SITE}index.html`);
@@ -1578,8 +1759,11 @@ describe("同梱した字を読まない頁の字 (#3847)", () => {
     // 帯の付かない再生の部品の帯も、図と同じ並びを持つ。
     // Noto Sans JP の無い形は入口の並びの字の名前を替えるので、並びを替えずに渡す同梱の字を読む形で読む
     const { bar } = BUNDLED_FONTS.get();
-    expect(bar.sans, "帯の --sans の並び").toBe(SANS_STACK);
-    expect(bar.mono, "帯の --mono の並び").toBe(MONO_STACK);
+    expect(bar.sans, "帯の --sans の並び").toBe(`"Yusei Magic",${SANS_STACK}`);
+    expect(bar.mono, "手書き風の帯の --mono の並び").toBe(bar.sans);
+    expect(frameResult(PLAIN_BUTTONS.get()).classicMono, "従来の帯の --mono の並び").toBe(
+      MONO_STACK,
+    );
   });
 
   it("gothic-without-noto", () => {
@@ -1598,7 +1782,10 @@ describe("同梱した字を読まない頁の字 (#3847)", () => {
     const { used } = BUNDLED_FONTS.get();
     const all = [...used.svg, ...used.title, ...used.body];
     expect(all.length, "字の書体を読めない").toBeGreaterThan(0);
-    expect(all.filter((name) => !/^(?:Noto Sans JP|JetBrains Mono)\b/u.test(name)), "同梱した字の他の書体").toEqual([]);
+    expect(
+      all.filter((name) => !/^(?:Yusei Magic|Noto Sans JP|JetBrains Mono)\b/u.test(name)),
+      "同梱した字の他の書体",
+    ).toEqual([]);
   });
 
   it("docs-describe-gothic-fallback", () => {
@@ -1642,7 +1829,7 @@ describe("帯の頭に置く再生の操作 (#4114)", () => {
       return 0;
     };
     const document = window.document;
-    const mounted = mountFramedDiagram(document.getElementById("host")!, STEPPED, { pausedAt: 0 });
+    const mounted = mountFramedDiagram(document.getElementById("host")!, STEPPED, CLASSIC_PLAYBACK);
     return { mounted, root: mounted.frame.frame.shadowRoot! };
   };
 
@@ -1787,7 +1974,7 @@ for (const width of ICON_WIDTHS) {
     width,
     await atLoad(`幅${width}pxで帯つきの図と帯の無い図を並べ、再生の釦の絵柄を撮る`, () =>
       withFrame({ lang: "ja" }, async (page): Promise<ButtonSeen[]> => {
-        await mountSideBySide(page, width, STEPPED);
+        await mountSideBySide(page, width, STEPPED, CLASSIC_PLAYBACK);
         const buttons = await page.evaluate((names) => {
           const scopes: [string, ParentNode][] = [
             ["帯つきの図", document.querySelector(".dragon-frame")!.shadowRoot!],
@@ -1830,7 +2017,7 @@ for (const width of ICON_WIDTHS) {
 /** 図の箱と区画と中身の帯の絵柄の後ろの四角の、描いた幅と書いた幅 */
 const TILES = await atLoad("帯つきの図と帯の無い図に構成図を並べ、絵柄の後ろの四角の幅を読む", () =>
   withFrame({ lang: "ja" }, async (page) => {
-    await mountSideBySide(page, 760, ARCHITECTURE);
+    await mountSideBySide(page, 760, ARCHITECTURE, CLASSIC_PLAYBACK);
     return page.evaluate(() => {
       const scopes: [string, ParentNode][] = [
         ["帯つきの図", document.querySelector(".dragon-frame")!.shadowRoot!],
@@ -1848,23 +2035,33 @@ const TILES = await atLoad("帯つきの図と帯の無い図に構成図を並�
 );
 
 /** 広い帯の、段の説明文の行の数と、文の塊と釦の段の縦の真ん中 */
-const CAPTIONS = await atLoad("幅760pxの帯に段の説明文が2行に折れる時系列図を並べ、釦の段と文の塊の真ん中を読む", () =>
-  withFrame({ lang: "ja" }, async (page) => {
-    await mountSideBySide(page, 760, STEPPED);
-    return page.evaluate(() => {
-      const scopes: [string, ParentNode][] = [
-        ["帯つきの図", document.querySelector(".dragon-frame")!.shadowRoot!],
-        ["帯の無い図", document.getElementById("plain")!],
-      ];
-      return scopes.map(([where, scope]) => {
-        const say = scope.querySelector(".dg-say")!.getBoundingClientRect();
-        const buttons = scope.querySelector(".dg-play")!.getBoundingClientRect();
-        const body = scope.querySelector<HTMLElement>('[data-dragon="step-body"]')!;
-        const lines = Math.round(body.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(body).lineHeight));
-        return { where, lines, say: (say.top + say.bottom) / 2, buttons: (buttons.top + buttons.bottom) / 2 };
+const CAPTIONS = await atLoad(
+  "幅760pxの帯に段の説明文が2行に折れる時系列図を並べ、釦の段と文の塊の真ん中を読む",
+  () =>
+    withFrame({ lang: "ja" }, async (page) => {
+      await mountSideBySide(page, 760, STEPPED, CLASSIC_PLAYBACK);
+      return page.evaluate(() => {
+        const scopes: [string, ParentNode][] = [
+          ["帯つきの図", document.querySelector(".dragon-frame")!.shadowRoot!],
+          ["帯の無い図", document.getElementById("plain")!],
+        ];
+        return scopes.map(([where, scope]) => {
+          const say = scope.querySelector(".dg-say")!.getBoundingClientRect();
+          const buttons = scope.querySelector(".dg-play")!.getBoundingClientRect();
+          const body = scope.querySelector<HTMLElement>('[data-dragon="step-body"]')!;
+          const lines = Math.round(
+            body.getBoundingClientRect().height /
+              Number.parseFloat(getComputedStyle(body).lineHeight),
+          );
+          return {
+            where,
+            lines,
+            say: (say.top + say.bottom) / 2,
+            buttons: (buttons.top + buttons.bottom) / 2,
+          };
+        });
       });
-    });
-  }),
+    }),
 );
 
 /** 切り抜きの三角 (`polygon(...)`) の尖った先が向く側。縦の真ん中 (50%) の点が右の端なら右、左の端なら左。三角でなければ undefined */
@@ -2032,32 +2229,48 @@ async function readPlainButtons(page: Page): Promise<PlainButtons> {
   }, Object.keys(PLAIN_KINDS));
 }
 
-const PLAIN_BUTTONS = await atLoad("帯の無い図を4種類置き、頁のボタンのCSSを足す前と後で全てのボタンを測る", () =>
-  withFrame({ lang: "ja" }, async (page) => {
-    await page.evaluate((kinds) => {
-      const core = (
-        window as unknown as {
-          dragonCore: { parseNotation(text: string): { ok: boolean; diagram?: unknown }; mountDiagram(host: HTMLElement, diagram: unknown, options: object): unknown };
-        }
-      ).dragonCore;
-      for (const [name, text] of Object.entries(kinds)) {
-        const host = document.createElement("div");
-        host.id = `plain-${name}`;
-        host.style.width = "760px";
-        document.body.append(host);
-        const parsed = core.parseNotation(text);
-        if (!parsed.ok) throw new Error(`帯の無い図 ${name} の記法を読めない`);
-        core.mountDiagram(host, parsed.diagram, { pausedAt: 0 });
-      }
-      // 札を閉じるボタンは開いた札にだけ描かれるので、店の札を開いて置く
-      document.querySelector('#plain-note [data-dragon="note-card"]')?.setAttribute("data-open", "");
-    }, PLAIN_KINDS);
-    await page.evaluate(() => document.fonts.ready);
-    const bare = await readPlainButtons(page);
-    await setPageCss(page, PAGE_BUTTONS_MORE);
-    const styled = await readPlainButtons(page);
-    return { bare, styled };
-  }),
+const PLAIN_BUTTONS = await atLoad(
+  "帯の無い図を4種類置き、頁のボタンのCSSを足す前と後で全てのボタンを測る",
+  () =>
+    withFrame({ lang: "ja" }, async (page) => {
+      await page.evaluate(
+        ([kinds, options]) => {
+          const core = (
+            window as unknown as {
+              dragonCore: {
+                parseNotation(text: string): { ok: boolean; diagram?: unknown };
+                mountDiagram(host: HTMLElement, diagram: unknown, options: object): unknown;
+              };
+            }
+          ).dragonCore;
+          for (const [name, text] of Object.entries(kinds)) {
+            const host = document.createElement("div");
+            host.id = `plain-${name}`;
+            host.style.width = "760px";
+            document.body.append(host);
+            const parsed = core.parseNotation(text);
+            if (!parsed.ok) throw new Error(`帯の無い図 ${name} の記法を読めない`);
+            core.mountDiagram(host, parsed.diagram, {
+              ...options,
+              ...(name === "note" ? { pausedAtStart: true } : {}),
+            });
+          }
+        },
+        [PLAIN_KINDS, CLASSIC_PLAYBACK] as const,
+      );
+      await page.evaluate(() => document.fonts.ready);
+      const notes = page.locator('#plain-note [data-dragon="note-card"]');
+      await notes.waitFor({ state: "attached" });
+      await notes.evaluate((card) => card.setAttribute("data-open", ""));
+      await notes.waitFor({ state: "visible" });
+      const classicMono = await page
+        .locator("#plain-seq .dg-player")
+        .evaluate((player) => getComputedStyle(player).getPropertyValue("--mono").trim());
+      const bare = await readPlainButtons(page);
+      await setPageCss(page, PAGE_BUTTONS_MORE);
+      const styled = await readPlainButtons(page);
+      return { bare, styled, classicMono };
+    }),
 );
 
 describe("頁のbuttonの指定が帯の無い図のボタンに入らない (#3799)", () => {

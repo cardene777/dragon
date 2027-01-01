@@ -6,7 +6,7 @@
  * 見た目を変えた後に回すと、README の絵が今の見た目に揃う。
  *
  * 作る絵は 3 種類で、全て `docs/readme` の下に置く。
- * - 先頭の絵 (`hero.png` と `hero-dark.png`)。書き出した HTML を図の元の幅に合わせた幅で開き、再生の帯ごと最後の段で撮る
+ * - 先頭の絵 (`hero.png` と `hero-dark.png`)。六つの止まった図を三列に並べる
  * - 図の種類の一覧の絵 (`kinds/<種類>.png` と `kinds/<種類>-dark.png`)。最後の段の PNG
  * - 札 (`badges/npm.svg`、`badges/license.svg`、`badges/catalog.svg`)。外の札の service を読まないため repo の中に置く
  *
@@ -15,6 +15,7 @@
  * 札は言葉で分けない。
  *
  * `--badges` を付けると札だけを書き直す。版を上げた時は札だけで足りる。
+ * `--hero-only` を付けると先頭の絵だけを書き直す。
  * `--lang ja` か `--lang en` を付けると、その言葉の絵だけを描き直す。
  * 1 枚ずつ順に書き出すのは、ブラウザを同時に何個も起こして機械の負荷を上げないため。
  */
@@ -29,40 +30,60 @@ const OUT = join(ROOT, "docs/readme");
 const CLI = join(ROOT, "packages/dragon/dist/cli.js");
 
 /** 絵の意匠。README を読んだ人が入れて描いた図と同じ見た目にするため、既定の意匠で描く */
-export const PALETTE = "paper";
+export const PALETTE = undefined;
 /** 明るい表示と暗い表示。暗い表示の絵は GitHub を暗い表示で開いた人に出る */
 export const THEMES = ["light", "dark"];
 /** 書き出す幅 (px) */
 const WIDTH = 900;
 
-/** 先頭の絵の見本。特定の分野に寄らず、横長で再生の帯まで 1 画面に収まる構成図 */
-export const HERO = { example: "photo-delivery" };
+export const HERO = {
+  examples: ["shop", "return-check", "payment", "device-donut", "merkle", "launch-plan"],
+  columns: 3,
+  cell: { width: 532, height: 224, pad: 8, radius: 12 },
+  gap: 24,
+  scale: 1,
+};
 
 /**
  * 図の種類の一覧の絵。種類と、その種類を描いた英語の見本 (`packages/dragon/examples/<example>.en.dragon`)。
- * 申し込みの図 (checkout) は書き出しが箱を並べるだけなので、絵を作らない
+ * カタログに並ぶ各種類の最初の見本を使う。
  */
 export const README_KINDS = [
-  { kind: "sequence", example: "oauth" },
-  { kind: "architecture", example: "photo-delivery" },
-  { kind: "state", example: "order" },
-  { kind: "git", example: "rebase" },
-  { kind: "time", example: "release-plan" },
-  { kind: "tree", example: "sitemap" },
-  { kind: "lineup", example: "kanban" },
-  { kind: "try", example: "stock-reserve" },
+  { kind: "architecture", example: "shop" },
   { kind: "pipe", example: "swap" },
-  { kind: "chart", example: "shop-funnel" },
-  { kind: "flow", example: "login-check" },
-  { kind: "cycle", example: "pdca" },
-  { kind: "mind", example: "trip-plan" },
-  { kind: "er", example: "library-loan" },
+  { kind: "layers", example: "page-layers" },
+  { kind: "flow", example: "login-all-paths" },
+  { kind: "sequence", example: "payment" },
+  { kind: "state", example: "order" },
+  { kind: "steps", example: "return-steps" },
+  { kind: "cycle", example: "eth-slot" },
+  { kind: "git", example: "rebase" },
+  { kind: "er", example: "order-total" },
+  { kind: "mind", example: "budget-app" },
+  { kind: "tree", example: "merkle" },
+  { kind: "match", example: "ask-match" },
+  { kind: "net", example: "buy-net" },
+  { kind: "chart", example: "sales-column" },
+  { kind: "time", example: "finality" },
+  { kind: "plan", example: "launch-plan" },
+  { kind: "sankey", example: "return-sankey" },
+  { kind: "sum", example: "price-sum" },
+  { kind: "scale", example: "stock-scale" },
+  { kind: "heat", example: "busy-heat" },
+  { kind: "stat", example: "month-stat" },
+  { kind: "judge", example: "transfer-check" },
   { kind: "matrix", example: "task-priority" },
-  { kind: "venn", example: "hobbies" },
-  { kind: "sankey", example: "salary" },
-  { kind: "cards", example: "book-club" },
-  { kind: "stock", example: "utxo-set" },
+  { kind: "compare", example: "cart-compare" },
+  { kind: "table", example: "ship-table" },
+  { kind: "venn", example: "wallet-usage" },
   { kind: "pairs", example: "utxo-daml" },
+  { kind: "lineup", example: "auction" },
+  { kind: "cards", example: "note-transfer" },
+  { kind: "nest", example: "fee-nest" },
+  { kind: "parts", example: "code-parts" },
+  { kind: "stock", example: "utxo-set" },
+  { kind: "try", example: "tx-block" },
+  { kind: "checkout", example: "purchase-shoes" },
 ];
 
 /** 絵を描く言葉。英語の絵は英語のREADMEが、日本語の絵は日本語のREADMEが指す */
@@ -92,8 +113,7 @@ const exportOne = (example, lang, theme, format, dir) => {
       format,
       "--width",
       String(WIDTH),
-      "--palette",
-      PALETTE,
+      ...(PALETTE === undefined ? [] : ["--palette", PALETTE]),
       "--theme",
       theme,
       "--lang",
@@ -143,42 +163,65 @@ const writeKinds = async (work, browser, lang) => {
   }
 };
 
-/** 先頭の絵の図の左右の余白 (px)。図の元の幅に、この余白を左右に足した幅で撮る (#3989) */
-const HERO_GAP = 20;
-
-/** 先頭の絵を書く。書き出した HTML を開いて流れを止め、最後の段の再生の部品を帯ごと撮る */
+/** 描いた図の比率を保ったまま、同じ大きさのマスの中央に置く。 */
 const writeHero = async (work, browser, lang) => {
-  for (const theme of THEMES) {
-    const html = exportOne(HERO.example, lang, theme, "html", join(work, `${lang}-hero-${theme}`));
-    const tab = await browser.newPage({
-      viewport: { width: WIDTH + 60, height: 900 },
-      deviceScaleFactor: 2,
-    });
-    await tab.goto(pathToFileURL(html).href);
-    await tab.waitForSelector(".dg-player button");
-    // 止めた図は元の幅より大きく描かれない (#3934) ので、広い幅で撮ると図の左右に空きが出る。
-    // 撮る幅を図の元の幅 (SVG の viewBox の幅) に合わせ、図が絵の幅いっぱいに入るようにする (#3989)
-    const figure = await tab
-      .locator(".dg-player .dg-frame>svg")
-      .first()
-      .evaluate((svg) => svg.viewBox.baseVal.width);
-    await tab.setViewportSize({ width: Math.ceil(figure) + HERO_GAP * 2, height: 900 });
-    // 釦は読み上げの名前でなく`data-dragon`で探す。名前は言葉で変わるため (#3887)
-    const pause = tab.locator(
-      ".dg-player button[data-dragon='toggle']:has(.dg-btn-ic[data-icon='pause'])",
-    );
-    if (await pause.count()) await pause.first().click();
-    const next = tab.locator(".dg-player button[data-dragon='next']").first();
-    // 最後の段まで送る。送れなくなった釦は押せないので、押せる間だけ押す
-    for (let i = 0; i < 40 && (await next.isEnabled()); i++) await next.click();
-    // 塗りを伸ばす動きと線の動きが止まるのを待つ
-    await tab.waitForTimeout(1500);
-    await tab
-      .locator(".dg-player")
-      .first()
-      .screenshot({ path: join(outOf(lang), `hero${suffixOf(theme)}.png`) });
+  const { resolvePalette } = await import(
+    pathToFileURL(join(ROOT, "packages/dragon/dist/index.js"))
+  );
+  const { columns, cell, gap, scale, examples } = HERO;
+  const rows = Math.ceil(examples.length / columns);
+  const width = columns * cell.width + (columns + 1) * gap;
+  const height = rows * cell.height + (rows + 1) * gap;
+  const tab = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
+  try {
+    for (const theme of THEMES) {
+      const paper = resolvePalette(theme === "dark" ? "hand-dark-charcoal" : "handwritten")[theme];
+      const cells = examples.map((example) => {
+        const dir = join(work, `${lang}-hero-${theme}-${example}`);
+        const svg = exportOne(example, lang, theme, "svg", dir);
+        return `<div>${readFileSync(svg, "utf8")}</div>`;
+      });
+      const page = join(work, `${lang}-hero-${theme}.html`);
+      writeFileSync(
+        page,
+        `<!doctype html><style>html,body{margin:0;background:transparent}
+        main{display:grid;grid-template-columns:repeat(${columns},${cell.width}px);
+        grid-auto-rows:${cell.height}px;gap:${gap}px;padding:${gap}px;width:max-content}
+        main>div{box-sizing:border-box;min-width:0;min-height:0;padding:${cell.pad}px;
+        background:${paper.bg};border:1px solid ${paper.hair};border-radius:${cell.radius}px;overflow:hidden}
+        main>div>svg{display:block!important;width:100%!important;height:100%!important;
+        min-width:0!important;min-height:0!important;max-width:100%!important;max-height:100%!important}
+        </style><main>${cells.join("")}</main>`,
+      );
+      await tab.goto(pathToFileURL(page).href);
+      await tab.evaluate("document.fonts.ready");
+      const occupancy = await tab.locator("main>div>svg").evaluateAll((images) =>
+        images.map((svg) => {
+          const { width, height } = svg.getBoundingClientRect();
+          const view = svg.viewBox.baseVal;
+          return (
+            Math.min(height, (width * view.height) / view.width) /
+            svg.parentElement.getBoundingClientRect().height
+          );
+        }),
+      );
+      if (
+        occupancy.length !== examples.length ||
+        occupancy.some((share) => share < 0.7 || share > 1)
+      )
+        throw new Error(
+          `${lang} ${theme} hero occupancy: ${occupancy.map((share) => share.toFixed(3)).join(", ")}`,
+        );
+      await tab.locator("main").screenshot({
+        path: join(outOf(lang), `hero${suffixOf(theme)}.png`),
+        omitBackground: true,
+      });
+      console.log(
+        `${lang} hero${suffixOf(theme)}.png ${occupancy.map((share) => Math.round(share * 100) + "%").join(" ")}`,
+      );
+    }
+  } finally {
     await tab.close();
-    console.log(`${lang} hero${suffixOf(theme)}.png`);
   }
 };
 
@@ -211,9 +254,9 @@ const writeBadges = () => {
 };
 
 const main = async () => {
-  writeBadges();
+  const heroOnly = process.argv.includes("--hero-only");
+  if (!heroOnly) writeBadges();
   if (process.argv.includes("--badges")) return;
-  const work = mkdtempSync(join(tmpdir(), "dragon-readme-"));
   // repo の根の依存に在る `playwright` を読む。`playwright-core` は package の依存にしか無い
   const { chromium } = await import("playwright");
   // `--lang <言葉>` が在ればその言葉だけ、無ければ全ての言葉の絵を描く
@@ -222,11 +265,14 @@ const main = async () => {
   const unknown = langs.filter((lang) => !LANGS.includes(lang));
   if (unknown.length > 0)
     throw new Error(`--lang は ${LANGS.join(" か ")} を取る: ${unknown.join(", ")}`);
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({
+    executablePath: process.env.DRAGON_README_CHROMIUM,
+  });
+  const work = mkdtempSync(join(tmpdir(), "dragon-readme-"));
   try {
     for (const lang of langs) {
-      await writeKinds(work, browser, lang);
       await writeHero(work, browser, lang);
+      if (!heroOnly) await writeKinds(work, browser, lang);
     }
   } finally {
     await browser.close();

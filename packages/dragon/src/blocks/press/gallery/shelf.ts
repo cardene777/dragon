@@ -4,4 +4,4 @@
  */
 import type { BlockShelf } from "../../gallery";
 
-export const shelf = { none: "棚の部品の一覧に釦の部品は無く、試す図の釦は press の行で書く" } satisfies BlockShelf;
+export const shelf = { none: "棚の部品の一覧にボタンの部品は無く、試す図のボタンは press の行で書く" } satisfies BlockShelf;

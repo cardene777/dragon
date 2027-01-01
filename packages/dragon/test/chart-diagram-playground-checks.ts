@@ -5,6 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { atLoad } from "./at-load";
 import { changelogEntry } from "./changelog-support";
 import { api } from "./diagram-support";
 import "../src/kinds/basics";
@@ -18,6 +19,13 @@ import "../src/kind-use/time";
 import "../src/kind-use/try";
 
 const ROOT = process.cwd();
+const GUIDE_EXAMPLES = await atLoad("使い方の頁のグラフの例を読む", async () => {
+  const path = join(ROOT, "apps/playground-spa/src/docs/guide-rows.ts");
+  const { exampleOf } = (await import(/* @vite-ignore */ path)) as {
+    exampleOf: (id: "chart", lang: "ja" | "en") => string | undefined;
+  };
+  return (["ja", "en"] as const).map((lang) => exampleOf("chart", lang) ?? "");
+});
 
 interface ChartItem {
   id: string;
@@ -43,7 +51,8 @@ interface Source {
 }
 
 /** repo の file の中身。無ければ空 */
-const repoText = (path: string): string => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "");
+const repoText = (path: string): string =>
+  existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "";
 
 describe("量の図の書き方の文書 (#3560)", () => {
   it("docs-describe-chart-diagram", () => {
@@ -74,11 +83,17 @@ describe("量の図の書き方の文書 (#3560)", () => {
     }
     // 使い方の頁は節の本文 (content.ts)、節の記法の例 (docs/examples)、ブロックの段落 (gallery/docs.ts) から組む
     const content = repoText("apps/playground-spa/src/docs/content.ts");
-    expect(/SECTIONS = \[[^\]]*"chart"/u.test(content), "使い方の頁の節に量の図 (chart) が無い").toBe(true);
-    const sections = ["chart.dragon", "chart.en.dragon"].map((file) => repoText(`apps/playground-spa/src/docs/examples/${file}`));
+    expect(
+      /SECTIONS = \[[^\]]*"chart"/u.test(content),
+      "使い方の頁の節に量の図 (chart) が無い",
+    ).toBe(true);
+    const sections = GUIDE_EXAMPLES.get();
     for (const [i, text] of sections.entries()) {
       const parsed = parse(text, { lang: i === 0 ? "ja" : "en" });
-      expect(parsed.ok && (parsed.diagram as unknown as Source).kind, `使い方の頁の量の図の節の例 (${i === 0 ? "chart.dragon" : "chart.en.dragon"}) が量の図として読めない`).toBe("chart");
+      expect(
+        parsed.ok && (parsed.diagram as unknown as Source).kind,
+        `使い方の頁のグラフの例 (${i === 0 ? "ja" : "en"}) を読めない`,
+      ).toBe("chart");
     }
     const blocks = join(ROOT, "packages/dragon/src/blocks");
     const paragraphs = readdirSync(blocks).map((name) => repoText(`packages/dragon/src/blocks/${name}/gallery/docs.ts`));
@@ -95,9 +110,13 @@ describe("量の図の書き方の文書 (#3560)", () => {
     }
     // 前提の文の描ける図の種類の数が、図の種類の置き場の数と合う。種類を足しても数を決め打ちしない
     const product = repoText(".ikkan/premises/product.md");
-    const kinds = /描ける図の種類は([^\n]*?)の (\d+) つ/u.exec(product);
-    const kindDirs = readdirSync(join(ROOT, "packages/dragon/src/kinds"), { withFileTypes: true }).filter((entry) => entry.isDirectory());
-    expect(kinds?.[2], ".ikkan/premises/product.md の描ける図の種類の数").toBe(String(kindDirs.length));
-    expect(kinds?.[1] ?? "", ".ikkan/premises/product.md の描ける図の種類に量の図 (chart) が無い").toContain("`chart`");
+    const kinds = /描ける図は(\d+)種類ある/u.exec(product);
+    const kindDirs = readdirSync(join(ROOT, "packages/dragon/src/kinds"), {
+      withFileTypes: true,
+    }).filter((entry) => entry.isDirectory());
+    expect(kinds?.[1], ".ikkan/premises/product.md の描ける図の種類の数").toBe(
+      String(kindDirs.length),
+    );
+    expect(product).toMatch(/^\| グラフ\s+\| `chart`\s+\|$/mu);
   });
 });

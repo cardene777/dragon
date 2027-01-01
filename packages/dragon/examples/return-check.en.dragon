@@ -7,7 +7,7 @@ choice term as Within 30 days?
 choice unused as Unused?
 box form as Read the request [note: See the chosen wish, icon: doc]
 choice refund as Refund or swap?
-box pay as Refund [note: Pay the money back, color: green, icon: yen]
+box pay as Refund [note: Pay the money back, color: blue, icon: yen]
 box swap as Send a swap [note: Same item again, color: violet, icon: truck]
 box reject as Refuse and send back [note: Give the reason, color: rose, icon: x]
 

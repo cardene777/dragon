@@ -5,7 +5,7 @@
  * 全体図は、寄って追う形の窓の下か右に出る、図の全体を縮めた小さな図。
  * 全体図の部品は、全体図の描く所 (`.dg-mm-world`) の上に描く四角 (`rect`)、円 (`circle`)、塗った形 (`path`)、線 (`polyline`) で、
  * 今見ている所の枠 (`.dg-mm-vp`) は数えない。
- * 量の行き先の図、集合の重なりの図、表どうしの関係の図、量の図、回り続ける図は並べ方が箱を持たないので、種類の部品の組が全体図に描く部品を挙げる。
+ * サンキー図、ベン図、ER図、グラフ、循環図は並べ方が箱を持たないので、種類の部品の組が全体図に描く部品を挙げる。
  * 帯の曲線と円と結びの線は、縮めても元の図と同じ形に見えるよう、細い四角を並べずに曲線と円と線のまま描く
  */
 import { readFileSync } from "node:fs";
@@ -14,16 +14,39 @@ import { afterEach, describe, expect, it } from "vitest";
 import { api } from "./diagram-support";
 import { type Diagramish, place, type Placed, releasePlaced } from "./follow-support";
 import { draw } from "./render-support";
+import "../src/kind-use/architecture";
 import "../src/kind-use/chart";
 import "../src/kind-use/cycle";
 import "../src/kind-use/er";
 import "../src/kind-use/mind";
 import "../src/kind-use/pipe";
 import "../src/kind-use/sankey";
+import "../src/kind-use/sequence";
 import "../src/kind-use/venn";
 import "../src/render/look-all";
 
 afterEach(releasePlaced);
+
+describe("既定の見た目は図全体を表示する", () => {
+  it.each(["oauth", "ccip"])("fixed-overview-keeps-all-boxes-%s", (name) => {
+    const host = document.createElement("div");
+    Object.defineProperty(host, "clientWidth", { value: 390 });
+    document.body.append(host);
+    const diagram = { ...notation(name), view: "follow" };
+    const player = draw("mountDiagram")(host, diagram);
+    try {
+      const figure = host.querySelector('svg[data-dragon="figure"]');
+      expect(figure?.getAttribute("data-view")).toBe("fixed");
+      expect(figure?.querySelector(".dg-mm-world")).toBeNull();
+      for (const box of draw("renderDiagram")(diagram).layout.boxes) {
+        expect(figure?.textContent, box.id).toContain(box.name);
+      }
+    } finally {
+      player.destroy();
+      host.remove();
+    }
+  });
+});
 
 /** 見本の記法の file を読んだ原本 */
 function notation(name: string): Diagramish {
@@ -247,7 +270,7 @@ describe("量の図の輪の見た目の全体図 (#3852)", () => {
 
 describe("寄って追う形にしない配管の図 (#3852)", () => {
   it("overview-pipe-player-stays-fixed", () => {
-    // 再生の部品は見せ方を選ぶ決まり (chooseView) を読み、配管の図を狭い枠でも止めた形で見せる
+    // 再生の部品は見せ方を選ぶ決まり (chooseView) を読み、お金の流れ図を狭い枠でも止めた形で見せる
     const host = document.createElement("div");
     Object.defineProperty(host, "clientWidth", { value: 390 });
     document.body.appendChild(host);

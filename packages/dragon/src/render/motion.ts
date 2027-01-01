@@ -9,9 +9,17 @@
  * 動いている途中の時刻では、前の点の緩急どおりに前後の点の数を補う。
  */
 import { EASE, LOOK, MOTION } from "../look/values";
+import { currentDesign } from "../look/design";
 
 export type Props = Record<string, string | number>;
 export type Frame = [time: number, props: Props, ease?: string];
+
+export interface Playback {
+  /** Native time at which the last still is sampled. */
+  still: number;
+  duration: number;
+  restore: number;
+}
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 
@@ -24,15 +32,36 @@ export class Motion {
     readonly total: number,
     readonly last: number,
     private readonly freeze?: number,
+    private readonly playback?: Playback,
   ) {}
 
+  get finish(): number {
+    return this.playback?.still ?? this.total;
+  }
+
+  get clockScale(): number {
+    return this.playback ? this.playback.still / this.playback.duration : 1;
+  }
+
+  get restoring(): number {
+    return this.playback
+      ? this.finish * (1 - this.playback.restore / this.playback.duration)
+      : this.finish - (currentDesign().reveal?.restore ?? 0);
+  }
+
   private pct(t: number): number {
-    return +((Math.min(Math.max(t, 0), this.total) / this.total) * 100).toFixed(3);
+    const limit = this.playback?.still ?? this.total;
+    return +((Math.min(Math.max(t, 0), limit) / limit) * 100).toFixed(3);
   }
 
   /** keyframes を 1 つ足し、その名前を付ける style の字を返す。止める時刻を持つ時は、その時刻の値の style の字を返す */
   kf(points: Frame[]): string {
     if (this.freeze !== undefined) return frozen(points, this.freeze);
+    if (this.playback) {
+      const still = this.playback.still;
+      const terminal = framesAt(points, still);
+      points = [...points.filter(([t]) => t < still), [still, terminal]];
+    }
     const name = `${this.prefix}-${this.count++}`;
     const at = new Map<number, { props: Props; ease?: string }>();
     for (const [t, props, ease] of [...points].sort((a, b) => a[0] - b[0])) {
@@ -50,7 +79,9 @@ export class Motion {
       })
       .join("");
     this.frames.push(`@keyframes ${name}{${body}}`);
-    return `animation-name:${name}`;
+    if (!currentDesign().reveal) return `animation-name:${name}`;
+    // At the end of a one-shot reveal, paint the terminal values without keeping a composited animation layer.
+    return `animation-name:${name};animation-fill-mode:backwards;${frozen(points, this.finish)}`;
   }
 
   /** `a` で出て `b` から消える。`within` を立てると `b` までに消え終わる。 */
@@ -112,7 +143,7 @@ export class Motion {
 }
 
 /** `cubic-bezier(x1,y1,x2,y2)` の緩急で、進み `x` (0 から 1) の時の値の進み。書いていない区間は等速 (`.dg-a` の既定) */
-function eased(spec: string | undefined, x: number): number {
+export function eased(spec: string | undefined, x: number): number {
   const m = /cubic-bezier\(([^)]+)\)/u.exec(spec ?? "");
   if (!m) return x;
   const [x1, y1, x2, y2] = (m[1] as string).split(",").map(Number) as [number, number, number, number];
@@ -143,21 +174,28 @@ function between(a: string, b: string, k: number): string {
 }
 
 /** 点の並び `points` の、時刻 `t` の性質ごとの値の style の字。性質は最初に出た順に並べる */
-function frozen(points: Frame[], t: number): string {
+export function framesAt(points: Frame[], t: number): Props {
   const sorted = [...points].sort((a, b) => a[0] - b[0]);
   const props: string[] = [];
   for (const [, p] of sorted) for (const k of Object.keys(p)) if (!props.includes(k)) props.push(k);
-  return props
-    .map((prop) => {
-      const own = sorted.filter(([, p]) => prop in p);
-      const before = own.filter(([at]) => at <= t).at(-1) ?? own[0];
-      const after = own.find(([at]) => at > t);
-      if (!before) return "";
-      const from = String(before[1][prop]);
-      if (!after || before[0] > t) return `${prop}:${from}`;
-      const k = eased(before[2], (t - before[0]) / (after[0] - before[0]));
-      return `${prop}:${between(from, String(after[1][prop]), k)}`;
-    })
-    .filter((d) => d !== "")
+  return Object.fromEntries(
+    props
+      .map((prop) => {
+        const own = sorted.filter(([, p]) => prop in p);
+        const before = own.filter(([at]) => at <= t).at(-1) ?? own[0];
+        const after = own.find(([at]) => at > t);
+        if (!before) return [prop, ""];
+        const from = String(before[1][prop]);
+        if (!after || before[0] > t) return [prop, from];
+        const k = eased(before[2], (t - before[0]) / (after[0] - before[0]));
+        return [prop, between(from, String(after[1][prop]), k)];
+      })
+      .filter(([, value]) => value !== ""),
+  );
+}
+
+function frozen(points: Frame[], t: number): string {
+  return Object.entries(framesAt(points, t))
+    .map(([key, value]) => `${key}:${value}`)
     .join(";");
 }

@@ -1,4 +1,4 @@
-// API round trip example. Draw the request and the reply, and put the reply labels under the line
+// A screen asks an API and gets the result back.
 sequence Fetch the order list
 
 box browser as User's browser [note: opens the order screen, color: slate, icon: globe]

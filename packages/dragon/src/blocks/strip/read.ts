@@ -25,10 +25,12 @@ export interface StripMessages {
 const RATIO = /^([0-9]+\/[0-9]+|[0-9]+(\.[0-9]+)?%)$/u;
 
 /** 書き戻す時に `:` の前に置く字 (帯の題と、`set` の欄) */
-const keyText = (text: string): string => (text.includes(":") || text.includes("[") || text.startsWith('"') ? quote(text) : text);
+const keyText = (text: string): string =>
+  text.includes(":") || text.includes("[") || text.startsWith('"') ? quote(text) : text;
 
 /** 書き戻す時に `strip` の行に `,` で並べる欄。時間軸の図の欄は後ろに物差しの属性を書けるので、`[` を含む名前も囲む */
-const fieldText = (text: string, time: boolean): string => (text.includes(",") || text.startsWith('"') || (time && text.includes("[")) ? quote(text) : text);
+const fieldText = (text: string, time: boolean): string =>
+  text.includes(",") || text.startsWith('"') || (time && text.includes("[")) ? quote(text) : text;
 
 /** `strip <題>: <欄>, <欄>` の行 */
 function readStrip(source: SourceLine, state: ParseState): void {
@@ -100,11 +102,7 @@ function readFields(source: SourceLine, at: number, state: ParseState): string[]
   }
 }
 
-/** `set <欄>: <値> [tag: <札>]` か `set <欄> [tag: <札>]` の行 */
-function readSet(source: SourceLine, state: ParseState): DiagramEvent {
-  const { m, figure } = state;
-  const declared = figure.strip;
-  if (!declared) throw fail(source, 0, m.stripUndeclared);
+function setField(source: SourceLine, m: ParseState["m"]) {
   const text = source.text;
   const start = skipSpaces(text, "set".length);
   let field: string;
@@ -118,6 +116,17 @@ function readSet(source: SourceLine, state: ParseState): DiagramEvent {
     while (at < text.length && text[at] !== ":" && text[at] !== "[") at++;
     field = text.slice(start, at).trim();
   }
+  return { field, start, at };
+}
+
+/** `set <欄>: <値> [tag: <札>]` か `set <欄> [tag: <札>]` の行 */
+function readSet(source: SourceLine, state: ParseState): DiagramEvent {
+  const { m, figure } = state;
+  const declared = figure.strip;
+  if (!declared) throw fail(source, 0, m.stripUndeclared);
+  const { field, start, at: afterField } = setField(source, m);
+  const text = source.text;
+  let at = afterField;
   if (!declared.fields.includes(field)) throw fail(source, start, m.noSuchField(field));
   let value: string | undefined;
   if (text[at] === ":") {
@@ -139,6 +148,18 @@ function readSet(source: SourceLine, state: ParseState): DiagramEvent {
 }
 
 export const reading: BlockReading<StripMessages> = {
+  take(source, state) {
+    const strip = state.figure.strip;
+    if (!strip) return false;
+    const { field } = setField(source, state.m);
+    if (
+      !strip.fields.includes(field) ||
+      state.figure.gauge?.some(({ gauge }) => gauge.id === field)
+    )
+      return false;
+    state.inStep(source).events.push(readSet(source, state));
+    return true;
+  },
   read: {
     strip: (source, state) => {
       readStrip(source, state);

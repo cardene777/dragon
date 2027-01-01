@@ -2,7 +2,7 @@
 // 額は形を見せるための見本の値で、実際のお店の数ではない。
 sankey 売上の行き先
 
-box sales as 1年の売上5,000万円 [color: slate]
+box sales as 1年の売上 [color: slate]
 box cost as 仕入れ [color: amber]
 box staff as 人件費 [color: blue]
 box rent as 家賃 [color: violet]

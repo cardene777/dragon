@@ -7,18 +7,17 @@
 import type { ReactElement } from "react";
 
 import { LaterFailed } from "../catalog/LaterFailed";
-import { type Lang, TEXT } from "../text";
+import type { Lang } from "../text";
+import { FigureWaiting } from "./FigureWaiting";
 import { useKind } from "./kinds";
 
-export function FigureWaiting({ lang }: { lang: Lang }): ReactElement {
-  return (
-    <p className="figure-waiting" data-figure="waiting" role="status">
-      {TEXT[lang].site.catalog.loading}
-    </p>
-  );
-}
-
-export function KindState({ kind, lang }: { kind: string | undefined; lang: Lang }): ReactElement | null {
+export function KindState({
+  kind,
+  lang,
+}: {
+  kind: string | undefined;
+  lang: Lang;
+}): ReactElement | null {
   const state = useKind(kind);
   if (state.status === "ready") return null;
   return state.status === "failed" ? <LaterFailed lang={lang} /> : <FigureWaiting lang={lang} />;

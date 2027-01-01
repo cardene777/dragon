@@ -1,0 +1,11 @@
+plan 引っ越しの予定
+scale 2027-02-01 2027-03-31
+task search as 部屋を探す 2027-02-01 2027-02-20
+task book as 業者を決める 2027-02-15 2027-02-28
+task pack as 荷造り 2027-03-01 2027-03-19 [color: blue]
+task paper as 住所の手続き 2027-03-08 2027-03-26
+task unpack as 荷ほどき 2027-03-21 2027-03-31
+point move as 引っ越し at 2027-03-20 [color: green]
+step 今の位置
+  say 今は荷造りの途中です。
+  now -> 2027-03-10

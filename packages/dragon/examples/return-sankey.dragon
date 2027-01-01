@@ -1,0 +1,18 @@
+// 100件の注文が、どこへ何件分かれたか。
+sankey 100件の注文がどうなったか
+box all as 注文 [icon: tabler:shopping-cart]
+box done as そのまま届いた [color: green, icon: tabler:circle-check]
+box swap as 大きさを替えた [icon: tabler:refresh]
+box back as 返品した [icon: tabler:arrow-back-up]
+box stop as 取り消した [color: rose, icon: tabler:circle-x]
+about all: 先月の注文を100件にならした数。
+about done: 1回で届いて、そのまま使われている。
+about swap: 大きさが合わず、替えの靴を送った。送り直しに1件800円掛かる。
+about back: 靴を返してもらい、代金を返した。
+about stop: 支払いが済まなかったか、お客さんがやめた。
+step 分ける
+  say 100件のうち82件は、そのまま届いた。
+  all -> done: 82件
+  all -> swap: 9件
+  all -> back: 5件
+  all -> stop: 4件

@@ -41,7 +41,7 @@
 | 判定の表のGIFとmp4は今どおり段ごとに規則の列を照らし、最後の段で判定の札を見せる | `pnpm exec vitest run packages/dragon/test/judge-export.test.ts` check `judge-film-lights-columns-by-step` passes | #3891 |
 | 書き出す入口 (`@cardenelabs/dragon/capture`) は、帯の形の判定の表のSVGを受けると、`foreignObject`を持たず字を`data:`で埋めたSVGと、列を照らさないPNGを返す | `pnpm exec vitest run packages/dragon/test/capture.test.ts` check `capture-judge-svg-draws-band-table` and `capture-judge-png-draws-band-table` passes | #3891 |
 | 書き出す入口は、帯の形の判定の表のGIFとmp4を、段ごとに列を照らして作る | `pnpm exec vitest run packages/dragon/test/capture.test.ts` check `capture-judge-film-draws-band-table` passes | #3891 |
-| 編集画面で判定の表を描き、書き出す窓のPNG、SVG、GIF、mp4を押すと、書き出す入口に帯の形の表のSVGを渡し、fileを保存させる | `pnpm exec vitest run apps/playground-spa/src/editor/export-menu.test.tsx` check `editor-export-judge-passes-band-picture` passes | #3891 |
+| 編集画面で判定の表を書き出すと、PNGとSVGは表示中の表、GIFとMP4は動画用の表を使い、選んだ形式で保存する | `pnpm exec vitest run apps/playground-spa/src/editor/export-menu.test.tsx`の検査`editor-export-judge-uses-the-visible-table-for-stills`が通る | #3891 |
 | 見本帳の判定の表の札で、書き出す窓のPNGを押すと、書き出す入口に帯の形の表のSVGを渡す | `pnpm exec vitest run apps/playground-spa/src/lib/catalog-bar.test.tsx` check `catalog-export-judge-passes-band-picture` passes | #3891 |
 | 見本帳の判定の表の札で画像をコピーすると、帯の形の表のSVGから撮ったPNGをコピーする | `pnpm exec vitest run apps/playground-spa/src/lib/catalog-bar.test.tsx` check `catalog-copy-judge-passes-band-picture` passes | #3891 |
 | 編集画面と見本帳の書き出す窓のHTMLは、今どおり記法から頁を作る | `pnpm exec vitest run apps/playground-spa/src/editor/export-menu.test.tsx` check `editor-export-judge-saves-file` passes | #3891 |

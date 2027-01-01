@@ -190,7 +190,7 @@ describe("使う人が足すブロック (#3399)", () => {
   });
 
   it("user-box-block-lights-in-step", () => {
-    const m = motionFrom(render(parsed(TEXT)));
+    const m = motionFrom(render(parsed(TEXT), { design: "classic" }));
     const [first, second] = m.rendered.timeline.stills;
     expect(first, "1 段目の止め絵の時刻が無い").toBeDefined();
     expect(haloAt(m, "cc", first ?? 0), "線が名指した足した箱が 1 段目で光らない").toBeGreaterThan(0.99);
@@ -203,7 +203,7 @@ describe("使う人が足すブロック (#3399)", () => {
     const [wire] = eventsOf(diagram, 1);
     expect(wire?.type, "`cc +wire base` の行が線として読まれない").toBe("edge");
     expect(wire?.block, "足した線の行がブロックの名前を持たない").toBe("+wire");
-    const m = motionFrom(render(diagram));
+    const m = motionFrom(render(diagram, { design: "classic" }));
     const { layout, timeline } = m.rendered;
     const times = layout.edges.flatMap((e) => timeline.edges.filter((t) => t.step === e.step && t.event === e.event));
     const flows = [...m.doc.querySelectorAll(".dg-flow")];
@@ -244,8 +244,8 @@ describe("使う人が足すブロック (#3399)", () => {
 
   it("user-block-reads-palette", () => {
     const diagram = parsed(TEXT);
-    const clear = render(diagram, { palette: "clear" });
-    const night = render(diagram, { palette: "night" });
+    const clear = render(diagram, { palette: "clear", design: "classic" });
+    const night = render(diagram, { palette: "night", design: "classic" });
     const [card] = pathsWith(clear.svg, BRIDGE).filter((p) => p.getAttribute("class") === "dg-st");
     expect(card, "足した箱の札が描かれない").toBeDefined();
     const styled = card?.closest("[style]")?.getAttribute("style") ?? "";
@@ -382,8 +382,12 @@ describe("箱を元にしたブロックの絵柄 (#3489)", () => {
 
   it("block-icon-passes-validator", () => {
     const validate = api("validateDiagram");
-    const diagram = JSON.parse(JSON.stringify(parsed(iconText()))) as { define: { blocks: { icon?: string }[] } };
-    expect(diagram.define.blocks[0]?.icon, "原本の JSON の定義が絵柄を持たない").toBe("tabler:building-bridge-2");
+    const diagram = JSON.parse(JSON.stringify(parsed(iconText()))) as {
+      define: { blocks: { icon?: string }[] };
+    };
+    expect(diagram.define.blocks[0]?.icon, "原本の JSON の定義が絵柄を持たない").toBe(
+      "tabler:building-bridge-2",
+    );
     expect(validate(diagram), "定義に Tabler の絵柄を持つ原本を通さない").toEqual({ ok: true });
     const missing = structuredClone(diagram);
     if (missing.define.blocks[0]) missing.define.blocks[0].icon = "tabler:no-such-icon";

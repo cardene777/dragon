@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 2つの軸で置く図の、点数で点を打つ見た目 (#3637)。
+ * 4象限マトリクスの、点数で点を打つ見た目 (#3637)。
  *
  * 図の種類の行に `matrix <題> [shape: scatter]` を書くと、0 から 10 の目盛りの軸に項目を点数どおりの位置の点で打つ。
  * 点数は項目の行に `item <名札> as <名前> [x: <横>, y: <縦>]` で書き、段は区画を書かずに `line: <項目>` で 1 段に 1 つの項目を打つ。
@@ -368,9 +368,9 @@ describe("点数で点を打つ見た目の記法 (#3637)", () => {
     // yes でない reverse は、軸の行で止める
     const no = SCATTER.replace("axis 手間 [from: 小さい, to: 大きい]", "axis 手間 [from: 小さい, to: 大きい, reverse: no]");
     expectRefused(no, "yes でない reverse", lineOf(no, "axis 手間"), ["reverse"]);
-    // scatter の見た目は 2つの軸で置く図の外では書けない
+    // scatter の見た目は 4象限マトリクスの外では書けない
     expectRefused("chart 端末の割合 [shape: scatter]\n\nitem a as 電話\n\nstep 数える\n  say 数える。\n  set a: 3\n", "量の図の scatter", 1, ["scatter"]);
-    // x と y は 2つの軸で置く図の項目の外では書けない
+    // x と y は 4象限マトリクスの項目の外では書けない
     expectRefused("chart 端末の割合\n\nitem a as 電話 [x: 3, y: 4]\n\nstep 数える\n  say 数える。\n  set a: 3\n", "量の図の項目の x と y", 3);
   });
 });

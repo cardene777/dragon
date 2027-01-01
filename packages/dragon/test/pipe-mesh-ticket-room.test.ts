@@ -32,8 +32,14 @@ interface Layout {
   links?: Link[];
 }
 interface Api {
-  parseNotation: (text: string, opts: { lang: "ja" }) => { ok: true; diagram: unknown } | { ok: false; errors: { line: number; message: string }[] };
-  renderDiagram: (diagram: unknown, opts: { lang: "ja" }) => { svg: string; layout: Layout };
+  parseNotation: (
+    text: string,
+    opts: { lang: "ja" },
+  ) => { ok: true; diagram: unknown } | { ok: false; errors: { line: number; message: string }[] };
+  renderDiagram: (
+    diagram: unknown,
+    opts: { lang: "ja"; design: "classic"; line: "ruler" },
+  ) => { svg: string; layout: Layout };
 }
 const api = dragon as unknown as Api;
 
@@ -42,8 +48,9 @@ const read = (name: string): string => readFileSync(join(FIXTURES, name), "utf8"
 
 function drawn(text: string): { svg: string; layout: Layout } {
   const parsed = api.parseNotation(text, { lang: "ja" });
-  if (!parsed.ok) throw new Error(parsed.errors.map((e) => `${e.line}行目 ${e.message}`).join("\n"));
-  return api.renderDiagram(parsed.diagram, { lang: "ja" });
+  if (!parsed.ok)
+    throw new Error(parsed.errors.map((e) => `${e.line}行目 ${e.message}`).join("\n"));
+  return api.renderDiagram(parsed.diagram, { lang: "ja", design: "classic", line: "ruler" });
 }
 const partyOf = (l: Layout, id: string): Party => {
   const p = l.parties.find((x) => x.id === id);

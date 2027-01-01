@@ -1,7 +1,7 @@
 {
   "version": 2,
   "kind": "git",
-  "title": "2 本の枝を merge commit で main へ取り込む",
+  "title": "2本のブランチをmerge commitでmainへ取り込む",
   "blocks": {
     "strip": {
       "title": "参照",
@@ -18,18 +18,18 @@
       },
       {
         "id": "fix",
-        "note": "直しの枝"
+        "note": "修正ブランチ"
       },
       {
         "id": "feature",
-        "note": "作業の枝"
+        "note": "作業ブランチ"
       }
     ]
   },
   "steps": [
     {
-      "title": "main にある",
-      "body": "main に commit A と B がある。main は B を指し、HEAD は main を指している。",
+      "title": "mainにある",
+      "body": "mainにcommit AとBがある。mainはBを指し、HEADはmainを指している。",
       "events": [
         {
           "type": "commit",
@@ -53,8 +53,8 @@
       ]
     },
     {
-      "title": "枝を 2 本切る",
-      "body": "B から直しの枝 fix と作業の枝 feature を切る。どちらも B を指し、HEAD は後から切った feature を指す。",
+      "title": "ブランチを2本切る",
+      "body": "Bから修正ブランチfixと作業ブランチfeatureを切る。どちらもBを指し、HEADは後から切ったfeatureを指す。",
       "code": "git branch fix → git switch -c feature",
       "events": [
         {
@@ -81,7 +81,7 @@
     },
     {
       "title": "直しを積む",
-      "body": "fix に誤字の直し F を積む。fix は F へ進み、feature と main は B のまま。",
+      "body": "fixに誤字の直しFを積む。fixはFへ進み、featureとmainはBのまま。",
       "events": [
         {
           "type": "commit",
@@ -99,7 +99,7 @@
     },
     {
       "title": "作業を積む",
-      "body": "feature に C と D を積む。commit のたびに feature が新しい commit へ進む。",
+      "body": "featureにCとDを積む。commitのたびにfeatureが新しいcommitへ進む。",
       "code": "git commit",
       "events": [
         {
@@ -125,7 +125,7 @@
     },
     {
       "title": "直しを取り込む",
-      "body": "main で fix を取り込むと、merge commit の M1 ができる。M1 の親は main の先端の B と fix の先端の F の 2 つで、main だけが M1 へ進む。",
+      "body": "mainでfixを取り込むと、merge commitのM1ができる。M1の親はmainの先端のBとfixの先端のFの2つで、mainだけがM1へ進む。",
       "code": "git switch main → git merge fix",
       "events": [
         {
@@ -134,7 +134,7 @@
           "branch": "main",
           "merge": "fix",
           "hash": "9a1c3e4",
-          "note": "fix を取り込む"
+          "note": "fixを取り込む"
         },
         {
           "type": "strip",
@@ -145,7 +145,7 @@
     },
     {
       "title": "作業を取り込む",
-      "body": "続けて feature を取り込むと、M1 と D を親に持つ M2 ができる。fix と feature の札は元の commit に残る。",
+      "body": "続けてfeatureを取り込むと、M1とDを親に持つM2ができる。fixとfeatureの札は元のcommitに残る。",
       "code": "git merge feature",
       "events": [
         {
@@ -154,7 +154,7 @@
           "branch": "main",
           "merge": "feature",
           "hash": "4e8f0b2",
-          "note": "feature を取り込む"
+          "note": "featureを取り込む"
         },
         {
           "type": "strip",
@@ -164,8 +164,8 @@
       ]
     },
     {
-      "title": "枝の形が残る",
-      "body": "merge commit は枝の commit を作り直さないので、hash は変わらず、枝分かれの形も履歴に残る。rebase で 1 本にする時との違いはここにある。",
+      "title": "枝分かれの形が残る",
+      "body": "merge commitはブランチのcommitを作り直さないので、hashは変わらず、枝分かれの形も履歴に残る。rebaseで1本にする時との違いはここにある。",
       "code": "git log --graph --oneline",
       "events": []
     }

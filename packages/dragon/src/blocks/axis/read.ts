@@ -89,7 +89,7 @@ export const reading: BlockReading<AxisMessages> = {
     // 区画の箱の行は箱のブロックが読み、ここでは 5 つ目の区画の行と、描かない属性 (色と絵と飛び先) を書いた行を止める
     if (state.figure.boxes.length >= MATRIX_AREAS) throw fail(source, 0, state.m.matrixAreas(MATRIX_AREAS));
     const at = attrsAt(source);
-    if (at !== undefined) readAttrs(source, at, AREA_ATTRS, state.m);
+    if (at !== undefined) readAttrs(source, at, AREA_ATTRS, state.m, ["main"]);
     return false;
   },
   checkHead: (source, word, state) => {

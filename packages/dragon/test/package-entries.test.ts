@@ -7,7 +7,7 @@
  * ここでは package の中から自分の名前で引き (Node の self-reference)、使う人と同じ解き方で確かめる。
  * 型検査と別の Node と入口の import は 1 回の実行の準備の段で済ませ (`package-entries.prepare.ts`、#3734)、件は結果を確かめる。
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, globSync, readdirSync, readFileSync } from "node:fs";
 import { builtinModules, createRequire } from "node:module";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -67,8 +67,19 @@ describe("package の入口 (#3021)", () => {
     expect(read, "軽い入口と種類の部品の塊が読む Node の組み込みの module").toEqual([]);
 
     const require = createRequire(MANIFEST);
-    const loaded = require(`${manifest().name}/light`) as { loadKind?: unknown; renderDiagram?: unknown; readDiagram?: unknown };
-    expect({ loadKind: typeof loaded.loadKind, renderDiagram: typeof loaded.renderDiagram, readDiagram: typeof loaded.readDiagram }, "軽い入口が出す部品").toEqual({
+    const loaded = require(`${manifest().name}/light`) as {
+      loadKind?: unknown;
+      renderDiagram?: unknown;
+      readDiagram?: unknown;
+    };
+    expect(
+      {
+        loadKind: typeof loaded.loadKind,
+        renderDiagram: typeof loaded.renderDiagram,
+        readDiagram: typeof loaded.readDiagram,
+      },
+      "軽い入口が出す部品",
+    ).toEqual({
       loadKind: "function",
       renderDiagram: "function",
       readDiagram: "function",
@@ -160,9 +171,20 @@ describe("package の入口 (#3021)", () => {
       .filter((file) => file.endsWith(".js") && file !== "capture.js")
       .map((file) => `dist/cdn/${file}`);
     expect(cdn.length, "script の1行の入口の塊の file の数").toBeGreaterThan(2);
-    // 埋める script (`offline.global.js`) は外を読めない頁で書き出すので、書き出す部品を束ねる (#3792)。判定の表の絵を撮る`capturePng`も束ねる (#3945)
-    const shipped = ["dist/frame.js", "dist/frame.cjs", "dist/embed.js", "dist/embed.cjs", "dist/light-frame.js", "dist/light-frame.cjs", ...cdn];
-    expect(shipped.filter((file) => !existsSync(join(ROOT, file))), "build した file が無い配る入口").toEqual([]);
+    // 埋める script (`offline.global.js`) は外を読めない頁で書き出すので、書き出す部品を束ねる (#3792)。判定表の絵を撮る`capturePng`も束ねる (#3945)
+    const shipped = [
+      "dist/frame.js",
+      "dist/frame.cjs",
+      "dist/embed.js",
+      "dist/embed.cjs",
+      "dist/light-frame.js",
+      "dist/light-frame.cjs",
+      ...cdn,
+    ];
+    expect(
+      shipped.filter((file) => !existsSync(join(ROOT, file))),
+      "build した file が無い配る入口",
+    ).toEqual([]);
     expect(shipped.filter(holds), "書き出す部品の中身を持つ配る入口の file").toEqual([]);
     // 陰性でない対照。書き出す部品の file では、同じ字を見つける (探す字が古くなっていない)
     expect(["dist/capture.js", "dist/cdn/capture.js", "dist/offline.global.js"].filter(holds), "書き出す部品の中身を持つ書き出す部品の file").toEqual(["dist/capture.js", "dist/cdn/capture.js", "dist/offline.global.js"]);
@@ -194,7 +216,11 @@ describe("package の入口 (#3021)", () => {
     const m = manifest();
     const paths = [m.main, m.module, m.types, ...Object.values(m.bin), ...Object.values(m.exports).flatMap(targets)];
     expect(paths.length, "確かめる path の数").toBeGreaterThan(10);
-    const missing = paths.filter((path) => !existsSync(join(ROOT, path)));
+    const missing = paths.filter((path) =>
+      path.includes("*")
+        ? globSync(path, { cwd: ROOT }).length === 0
+        : !existsSync(join(ROOT, path)),
+    );
     expect(missing, "build の後に無い入口").toEqual([]);
   });
 

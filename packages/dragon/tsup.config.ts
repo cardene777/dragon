@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { cpSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "tsup";
 import { srcFingerprint } from "./scripts/src-fingerprint.mjs";
@@ -12,7 +12,11 @@ const fontVersion = (name: string): string =>
   (JSON.parse(readFileSync(new URL(`./node_modules/@fontsource-variable/${name}/package.json`, import.meta.url), "utf8")) as { version: string }).version;
 const FONT_VERSIONS = { "noto-sans-jp": fontVersion("noto-sans-jp"), "jetbrains-mono": fontVersion("jetbrains-mono") };
 /** package の版。script の1行の入口の案内役が、同じ版の場所から本体を読む (#3375) */
-const VERSION = (JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string }).version;
+const VERSION = (
+  JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as {
+    version: string;
+  }
+).version;
 
 /**
  * 共有のブロック集 (#3455)。`blocks/` の 1 定義 1 file を読み、読んだ定義を本体に埋める (`__DRAGON_SHARED_BLOCKS__`)。
@@ -53,7 +57,12 @@ const SHARED_BLOCKS = {
  */
 const CAPTURE_BESIDE = {
   name: "dragon-capture-beside",
-  setup(build: { onResolve(options: { filter: RegExp }, resolve: () => { path: string; external: boolean }): void }) {
+  setup(build: {
+    onResolve(
+      options: { filter: RegExp },
+      resolve: () => { path: string; external: boolean },
+    ): void;
+  }) {
     // esbuild は filter を Go の正規表現で読み、u の印を受けない
     build.onResolve({ filter: /^\.\/capture\.js$/ }, () => ({ path: "./capture.js", external: true }));
   },
@@ -71,8 +80,9 @@ const HTML_FORM_BESIDE = {
     onResolve(options: { filter: RegExp }, resolve: (args: { importer: string }) => { path: string; external: boolean } | undefined): void;
   }) {
     build.onResolve({ filter: /^\.\/html-form\/convert$/ }, (args) => {
-      if (!args.importer.endsWith("/src/light.ts")) return;
-      const format = build.initialOptions.outExtension?.[".js"] === ".cjs" ? "cjs" : build.initialOptions.format;
+      if (!args.importer.endsWith("/src/light-browser.ts")) return;
+      const format =
+        build.initialOptions.outExtension?.[".js"] === ".cjs" ? "cjs" : build.initialOptions.format;
       if (format === "esm") return { path: "./html-form.js", external: true };
       if (format === "cjs") return { path: "./html-form.cjs", external: true };
     });
@@ -101,35 +111,100 @@ const PAGE_ICONS_ONLY = {
 const PLAYER_BESIDE = { __DRAGON_PLAYER_SCRIPT__: JSON.stringify("./player.global.js") };
 const PLAYER_ABOVE = { __DRAGON_PLAYER_SCRIPT__: JSON.stringify("../player.global.js") };
 
+// The two browser entrances and capture share one copy of the generated shards.
+// Keep the imports lazy even in capture, which is built without splitting.
+const logosBeside = (base: "." | "..") => ({
+  name: "dragon-logo-assets",
+  setup(build: {
+    onResolve(
+      options: { filter: RegExp },
+      resolve: (args: {
+        importer: string;
+        path: string;
+      }) => { path: string; external: true } | undefined,
+    ): void;
+  }) {
+    build.onResolve({ filter: /^\.\/logos\/[0-9]{2,3}\.js$/ }, (args) => {
+      if (args.importer.endsWith("/src/export/info-logo-loaders.js")) {
+        return { path: base + args.path.slice(1), external: true };
+      }
+    });
+  },
+});
+
 export default defineConfig([
   {
     // 字を読み込む入口 (fonts) は CSS を読むだけなので型を出さない。
     // 書き出し (export) と命令 (cli) は node で動き、画面なしのブラウザを動かす。原本の file を移す入口 (node) も node で動く。
     // ブラウザで描いた図を画像にする入口 (capture) は頁で動き、詰める道具 (gifenc、mediabunny) を束ねずに読む (#3644)
-    entry: { index: "src/index.ts", fonts: "src/load-fonts.ts", export: "src/export/index.ts", node: "src/node.ts", cli: "src/cli.ts", capture: "src/capture/index.ts" },
+    entry: {
+      index: "src/index.ts",
+      fonts: "src/load-fonts.ts",
+      site: "src/site.ts",
+      export: "src/export/index.ts",
+      node: "src/node.ts",
+      cli: "src/cli.ts",
+      capture: "src/capture/index.ts",
+    },
     format: ["esm", "cjs"],
+    loader: { ".woff2": "file" },
     dts: {
       resolve: true,
-      entry: { index: "src/index.ts", export: "src/export/index.ts", node: "src/node.ts", capture: "src/capture/index.ts" },
+      entry: {
+        index: "src/index.ts",
+        site: "src/site.ts",
+        export: "src/export/index.ts",
+        node: "src/node.ts",
+        capture: "src/capture/index.ts",
+      },
       compilerOptions: { composite: false },
     },
     splitting: false,
     sourcemap: true,
     // 設定は同時に走るので、ほかの設定が書いた物 (頁の script、軽い入口、script の1行の入口、埋める script) を消さない
-    clean: ["!frame.*", "!player.global.js", "!light/**", "!cdn/**", "!offline.global.js", "!standalone/**"],
+    clean: [
+      "!frame.*",
+      "!player.global.js",
+      "!light/**",
+      "!cdn/**",
+      "!offline.global.js",
+      "!standalone/**",
+      "!logos/**",
+    ],
     shims: true,
+    esbuildOptions(options, { format }) {
+      // CommonJS needs the import.meta.url shim. ESM already has import.meta.url, and
+      // tsup's Node ESM shim leaves bare path/url imports in browser entry points.
+      if (format === "esm") {
+        options.inject = options.inject?.filter((file) => !/[\\/]esm_shims\.js$/u.test(file));
+      }
+    },
     treeshake: true,
     // 字の package は束ねず、頁を束ねる道具に CSS と字の file を運ばせる
-    external: ["@fontsource-variable/noto-sans-jp", "@fontsource-variable/jetbrains-mono", "@cardenelabs/dragon", "./capture.js"],
+    external: [
+      "@fontsource-variable/noto-sans-jp",
+      "@fontsource-variable/jetbrains-mono",
+      "@cardenelabs/dragon",
+      "./capture.js",
+    ],
     // 命令の `dragon --version` は package の版を出す (#3455)
     define: { ...SHARED_BLOCKS, ...PLAYER_BESIDE, __DRAGON_VERSION__: JSON.stringify(VERSION) },
+    esbuildPlugins: [logosBeside(".")],
+    onSuccess: () => {
+      cpSync(new URL("./src/export/logos/", import.meta.url), "dist/logos", { recursive: true });
+      return Promise.resolve();
+    },
     outDir: "dist",
     target: "es2022",
   },
   {
     // 軽い入口 (#3248)。種類の部品を種類ごとの塊に分ける。塊と入口が同じ登録簿を読むよう、共有の部品も塊にする。
     // 塊の名前は版ごとに替わるので、前の build の塊が残らないよう自分の置き場だけを消す
-    entry: { index: "src/light.ts", "html-form": "src/html-form/convert.ts" },
+    entry: {
+      index: "src/light.ts",
+      browser: "src/light-browser.ts",
+      "html-form": "src/html-form/convert.ts",
+    },
     format: ["esm", "cjs"],
     dts: { resolve: true, entry: { index: "src/light.ts" }, compilerOptions: { composite: false } },
     splitting: true,
@@ -137,7 +212,7 @@ export default defineConfig([
     clean: true,
     shims: true,
     define: { ...SHARED_BLOCKS, __DRAGON_VERSION__: JSON.stringify(VERSION) },
-    esbuildPlugins: [HTML_FORM_BESIDE],
+    esbuildPlugins: [HTML_FORM_BESIDE, logosBeside("..")],
     outDir: "dist/light",
     target: "es2022",
   },
@@ -170,7 +245,25 @@ export default defineConfig([
     clean: ["!dragon.js", "!dragon.js.map", "!capture.js"],
     dts: false,
     define: { ...SHARED_BLOCKS, __DRAGON_FONT_VERSIONS__: JSON.stringify(FONT_VERSIONS) },
-    esbuildPlugins: [CAPTURE_BESIDE],
+    esbuildPlugins: [
+      CAPTURE_BESIDE,
+      logosBeside(".."),
+      {
+        name: "dragon-cdn-artwork",
+        setup(build) {
+          build.onResolve({ filter: /^\.\/(icons|figure-extras)$/ }, ({ path, importer }) => {
+            if (path === "./icons" && importer.endsWith("/src/blocks/icon/draw.ts"))
+              return {
+                path: fileURLToPath(new URL("./src/blocks/icon/cdn-icons.ts", import.meta.url)),
+              };
+            if (path === "./figure-extras" && importer.endsWith("/src/render/draw.ts"))
+              return {
+                path: fileURLToPath(new URL("./src/render/cdn-figure-extras.ts", import.meta.url)),
+              };
+          });
+        },
+      },
+    ],
     outDir: "dist/cdn",
     target: "es2022",
   },
@@ -202,6 +295,7 @@ export default defineConfig([
     clean: false,
     dts: false,
     define: { ...SHARED_BLOCKS, ...PLAYER_ABOVE },
+    esbuildPlugins: [logosBeside("..")],
     outDir: "dist/cdn",
     target: "es2022",
   },
@@ -224,7 +318,7 @@ export default defineConfig([
   },
   {
     // npm package と Release の folder に置く、通信しない classic script。`dragon embed` と同じ入口を別名で束ねる
-    entry: { dragon: "src/script-offline.ts" },
+    entry: { dragon: "src/script-standalone.ts" },
     format: ["iife"],
     globalName: "DragonPlayer",
     platform: "browser",

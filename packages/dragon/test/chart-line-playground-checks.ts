@@ -30,7 +30,7 @@ interface Playground {
   exampleText: (key: string, lang: Lang) => string | undefined;
   LATER_EXAMPLES: { start: () => void; state: () => { status: string } };
   sampleGroups: (lang: Lang, arrived: boolean) => { kind: string; samples: { key: string }[] }[];
-  syntaxLines: (lang: Lang) => { id: string; lines: string[] }[];
+  shelfSections: (kind: "chart" | "cycle" | "lineup" | "matrix" | "sankey" | "venn", lang: Lang) => { id: string; rows: { code: string }[] }[];
   samplesOf: (kind: string) => string[];
 }
 
@@ -40,9 +40,9 @@ interface Playground {
  */
 const playgroundFile = (path: string): Promise<object> => import(/* @vite-ignore */ join(ROOT, "apps/playground-spa/src", path));
 
-const { EXAMPLE_KEYS, exampleText, LATER_EXAMPLES, sampleGroups, syntaxLines, samplesOf } = Object.assign(
+const { EXAMPLE_KEYS, exampleText, LATER_EXAMPLES, sampleGroups, shelfSections, samplesOf } = Object.assign(
   {},
-  ...(await Promise.all(["examples.ts", "editor/shelf-first.ts", "editor/shelf-items.ts", "catalog/catalog.ts"].map(playgroundFile))),
+  ...(await Promise.all(["examples.ts", "editor/shelf-first.ts", "docs/guide-rows.ts", "catalog/catalog.ts"].map(playgroundFile))),
 ) as Playground;
 
 /** 折れ線の見た目の見本。パン屋の 1 週間の日ごとの売り上げを、店頭と通販の 2 本の線で比べる */
@@ -195,9 +195,9 @@ describe("折れ線の見た目の棚 (#3802)", () => {
   it("chart-line-shelf-template-reads", () => {
     for (const lang of LANGS) {
       // 記法の早見の図の種類の行に、折れ線の見た目の頭の行が在る
-      const kinds = syntaxLines(lang).find((s) => s.id === "kind")?.lines ?? [];
+      const kinds = shelfSections("chart", lang)[0]?.rows.map((row) => row.code) ?? [];
       expect(
-        kinds.some((line) => /^chart <[^>]+> \[shape: line\]$/u.test(line)),
+        kinds.includes("[shape: line]"),
         `棚の記法の早見 (${lang}) に chart の折れ線の見た目の頭の行が無い: ${kinds.join(" / ")}`,
       ).toBe(true);
       // 量の図の見本の束に折れ線の見た目の見本が在り、どの雛形も誤り無く折れ線の見た目の量の図として読める

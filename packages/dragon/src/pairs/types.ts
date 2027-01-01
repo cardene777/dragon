@@ -15,6 +15,7 @@ export interface PairsPart {
   name: string;
   side: string;
   note?: string;
+  icon?: string;
 }
 
 /** 部品の対応の図の見え方。`middle` は対の中身を真ん中の列の札に置く (案E)。書かない図は 2 つの列を対の線で結ぶ (案D) */

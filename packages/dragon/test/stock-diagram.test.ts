@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 物の集まりの図 (`stock`、#4178)。
+ * 割り当て図 (`stock`、#4178)。
  *
  * 中身を書き換えない物の集まりと、物を使い切って新しい物を作る出来事を描く。原本の JSON の `kind` は `stock`。
  * 既定の見え方は、左の縁に口のある入れ物と、口に立つ門と、門の下の受け皿 (step 2 の案A)。頭の行の `[look: zones]` で、未使用と使用済みの 2 つの区画と、境に架かる橋の見え方 (案B) を選べる。
@@ -8,7 +8,7 @@
  * 記法の細部と、描いた結果が持つ物 (並べた所の欄と SVG の印) は `docs/design/specs/stock-pairs.md` が持つ。
  *
  * 並べた所 (`layout`) は描く部品が返す値で、段ごとの見え方は描いた SVG の印と段ごとの組 (`data-dg-only`) で確かめる。
- * 部品の対応の図 (`pairs`) と共に受ける所 (原本の形、見本、手引き、1 file の再生の script、軽い入口) もこの file が確かめる。
+ * 対比図 (`pairs`) と共に受ける所 (原本の形、見本、手引き、1 file の再生の script、軽い入口) もこの file が確かめる。
  * 種類の登録の file と見本と手引きがまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -149,6 +149,7 @@ function drawn(text: string, options: { lang?: Lang; width?: number } = {}): Dra
   try {
     rendered = draw("renderDiagram")(diagram, {
       lang,
+      design: "classic",
       ...(options.width === undefined ? {} : { width: options.width }),
     });
   } catch (error) {
@@ -291,7 +292,7 @@ it("schema-accepts-stock-and-pairs", () => {
     pointers(unknownChecked).some((pointer) => pointer.startsWith("/steps/")),
     `宣言していない物の誤りの場所: ${JSON.stringify(pointers(unknownChecked))}`,
   ).toBe(true);
-  // 列を 3 つ持つ部品の対応の図の原本は断る
+  // 列を 3 つ持つ対比図の原本は断る
   const three = structuredClone<Json>(parsed(PAIRS, "ja", "図5"));
   const sides = findArray(
     three,
@@ -336,7 +337,7 @@ function findArray(value: Json, match: (list: Json[]) => boolean): Json[] | unde
 it("stock-roundtrip-keeps-notation-and-json", () => {
   const print = api("printNotation");
   const readDiagram = api("readDiagram");
-  // 走査の空振りを避ける。書き戻す記法は、物の集まりの図の全ての行の語を使う
+  // 走査の空振りを避ける。書き戻す記法は、割り当て図の全ての行の語を使う
   const used = new Set(
     STOCK_TEXTS.flatMap(([, text]) =>
       codeLines(text).map((line) => line.trim().split(" ")[0] ?? ""),
@@ -1248,7 +1249,7 @@ it("player-global-draws-stock-and-pairs", () => {
     `(function () {\n${readFileSync(PLAYER_SCRIPT, "utf8")}\nreturn DragonPlayer;\n})`,
   ) as () => PlayerScript;
   const player = make();
-  // 今ある種類 (持ち主ごとのカードの図) を先に対照として置き、置き方の誤りを種類の無いことと取り違えない
+  // 今ある種類 (受け渡し図) を先に対照として置き、置き方の誤りを種類の無いことと取り違えない
   const cases: [string, () => Json, string][] = [
     [
       "cards",
@@ -1265,7 +1266,11 @@ it("player-global-draws-stock-and-pairs", () => {
     let refusal = "";
     try {
       players.push(
-        player.mountDiagram(host, JSON.parse(JSON.stringify(diagram)), { lang: "ja", pausedAt: 0 }),
+        player.mountDiagram(host, JSON.parse(JSON.stringify(diagram)), {
+          lang: "ja",
+          design: "classic",
+          pausedAt: 0,
+        }),
       );
     } catch (error) {
       refusal = String(error);
@@ -1288,7 +1293,7 @@ interface Entry {
   parseNotation(
     text: string,
   ): { ok: true; diagram: unknown } | { ok: false; errors: { message: string }[] };
-  renderDiagram(diagram: unknown): { svg: string };
+  renderDiagram(diagram: unknown, options?: { design: "classic" }): { svg: string };
 }
 interface LightEntry extends Entry {
   LATER_KINDS: readonly string[];
@@ -1306,7 +1311,7 @@ it("light-entry-draws-stock-and-pairs", async () => {
   const whole = WHOLE_ENTRY.get();
   vi.resetModules();
   const light = (await import(/* @vite-ignore */ LIGHT)) as LightEntry;
-  // 今ある後から読む種類 (持ち主ごとのカードの図) を対照に置く
+  // 今ある後から読む種類 (受け渡し図) を対照に置く
   const cases: [string, string][] = [
     ["cards", readFileSync(join(EXAMPLES, "note-transfer.dragon"), "utf8")],
     ["stock", FIG2],
@@ -1335,12 +1340,12 @@ it("light-entry-draws-stock-and-pairs", async () => {
       `既定の入口が ${kind} の記法を読めない`,
     ).toBe(true);
     if (!read.ok || !expected.ok) continue;
-    const svg = light.renderDiagram(read.diagram).svg;
+    const svg = light.renderDiagram(read.diagram, { design: "classic" }).svg;
     expect(svg, `軽い入口で描いた ${kind} の図に data-diagram="${kind}" が無い`).toContain(
       `data-diagram="${kind}"`,
     );
     expect(svg, `軽い入口で描いた ${kind} の図が既定の入口と違う`).toBe(
-      whole.renderDiagram(expected.diagram).svg,
+      whole.renderDiagram(expected.diagram, { design: "classic" }).svg,
     );
   }
 });

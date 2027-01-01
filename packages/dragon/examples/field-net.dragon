@@ -1,0 +1,14 @@
+// 線の太さと数で、つながりの強さを示す。
+net 一緒に買われる物
+box mug as マグカップ [color: blue]
+box coaster as コースター
+box spoon as スプーン
+box note as ノート
+box bag as 布の袋
+box pencil as 鉛筆
+step 数える
+  mug -> coaster: 42回
+  mug -> spoon: 30回
+  mug -> note: 18回
+  mug -> bag: 9回
+  note -> pencil: 25回

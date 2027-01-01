@@ -2,6 +2,7 @@
  * `scale` のブロックの読み方 (#3349)。読む処理と書き戻す処理と日英の誤りの文を、入口に置く定義 (`block.ts`) と分けて持つ。
  * 軽い入口は、後から読む図の種類の個別ブロックの読み方を、書いた図が使う時に読む
  */
+import { dateAt, days } from "./calendar";
 import { attrs, name, num } from "../../print-kit";
 import { type Attr, fail, isOneOf, list, readAttrs, readName, skipSpaces } from "../../read-kit";
 import type { SourceLine } from "../../tokenize";
@@ -31,6 +32,8 @@ const RANGE = /^(0|[1-9][0-9]*)(?:-(0|[1-9][0-9]*))?$/u;
 export interface ScaleMessages {
   /** 時間軸の図の宣言の行を 2 つ書いた */
   timeTwice: (word: string) => string;
+  calendarRange: string;
+  calendarDate: string;
   noScale: string;
   scaleShape: string;
   periodShape: string;
@@ -51,6 +54,12 @@ const countOf = (state: ParseState): number => state.figure.time.scale?.count ??
 
 /** `text` を目盛りの位置として読む。0 から目盛りの数より 1 小さい数まで */
 export function unitAt(source: SourceLine, at: number, text: string, state: ParseState): number {
+  const calendar=state.figure.time.scale?.calendar;
+  if(calendar) {
+    const offset=days(text)-days(calendar);
+    if(!Number.isInteger(offset)||offset<0||offset>=countOf(state))throw fail(source,at,state.m.calendarDate);
+    return offset;
+  }
   if (!NUMBER.test(text) || Number(text) >= countOf(state)) throw fail(source, at, state.m.badUnit(text, countOf(state)));
   return Number(text);
 }
@@ -74,6 +83,13 @@ function readScale(source: SourceLine, state: ParseState): void {
   state.beforeSteps(source);
   if (time.scale) throw fail(source, 0, m.timeTwice("scale"));
   const text = source.text;
+  if(state.rules?.calendar) {
+    const [,first,last,extra]=text.split(/\s+/u);
+    const count=days(last ?? "")-days(first ?? "")+1;
+    if(!first || extra!==undefined || !Number.isSafeInteger(count)||count<2)throw fail(source,0,m.calendarRange);
+    time.scale={unit:"day",length:"1d",count,calendar:first};
+    return;
+  }
   const found = SCALE.exec(text);
   const at = (k: number): number => found?.indices?.[k]?.[0] ?? 0;
   if (!found) throw fail(source, 0, m.scaleShape);
@@ -170,13 +186,13 @@ export const reading: BlockReading<ScaleMessages> = {
       if (!time) return [];
       return [
         [
-          `scale ${time.scale.unit} ${time.scale.length} ${time.scale.count}${attrs([["from", num(time.scale.from)]])}`,
+          time.scale.calendar ? `scale ${time.scale.calendar} ${dateAt(time.scale.calendar,time.scale.count-1)}` : `scale ${time.scale.unit} ${time.scale.length} ${time.scale.count}${attrs([["from", num(time.scale.from)]])}`,
           ...(time.period ? [`period ${time.period.name} ${time.period.length}${attrs([["from", num(time.period.from)]])}`] : []),
         ].join("\n"),
       ];
     },
     events: {
-      now: (e) => `${NOW} -> ${e.to}`,
+      now: (e,_,diagram) => `${NOW} -> ${diagram.time?.scale.calendar ? dateAt(diagram.time.scale.calendar,e.to) : e.to}`,
       span: (e) =>
         `span ${range(e.from, e.to)}: ${name(e.text)}${attrs([
           ["shape", e.shape],
@@ -186,6 +202,7 @@ export const reading: BlockReading<ScaleMessages> = {
   },
   messages: {
     ja: {
+      calendarRange:"scale に開始日と終了日を年月日で書く",calendarDate:"目盛りの範囲内の実在する日付を書く",
       timeTwice: (word) => `${word} は 1 つだけ宣言する`,
       noScale: "scale の行で目盛りを宣言する",
       scaleShape: "scale は scale <単位> <長さ> <数> [from: <番号>] の形で書く",
@@ -200,6 +217,7 @@ export const reading: BlockReading<ScaleMessages> = {
       badShape: `shape は ${list(SPAN_SHAPES)} だけ書ける。括弧は shape を書かない`,
     },
     en: {
+      calendarRange:"Write the first and last ISO dates after scale.",calendarDate:"Write an existing date within the calendar scale.",
       timeTwice: (word) => `Declare only one ${word}`,
       noScale: "Declare the scale with a scale line",
       scaleShape: "Write a scale as scale <unit> <length> <count> [from: <number>]",

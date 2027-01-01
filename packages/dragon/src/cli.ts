@@ -17,32 +17,52 @@
  * 図の中の字も `--lang` の言葉で描き、無ければ書き出しが図の題と `say` に仮名か漢字があれば日本語、無ければ英語で描く (#3516)。
  * dragon記法の語は英語だけで file から言葉が決まらないため、記法の file も JSON の原本と同じに扱う (#3137)。
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { CHECKED_FILES, type CheckedForm, checkText, isBlocksFile, type Problem, problemLine, readBlocksFile } from "./check";
+import {
+  CHECKED_FILES,
+  type CheckedForm,
+  checkText,
+  isBlocksFile,
+  type LayoutCoordinates,
+  type Problem,
+  problemLine,
+  readBlocksFile,
+} from "./check";
 import { embedPage } from "./export/embed";
 import { type ExportFormat, exportDiagram, FORMATS, NoSuchStep } from "./export/index";
+import { redrawFile, RedrawRefusal, type RedrawOptions, type RedrawProblem } from "./export/redraw";
 import { exportPage } from "./page/export";
 import { htmlToNotation, notationToHtml } from "./html-form/convert";
 import { htmlToMarkdown, markdownToHtml } from "./html-form/page";
 import { PAGE_TAG } from "./html-form/shape";
 import { formMessage } from "./html-form/figure";
+import { DESIGNS, type DesignName } from "./look/design";
 import { PALETTES, type Theme } from "./look/values";
 import { iconDefinition, iconNameOf, type SvgIconRefusal, svgIcon } from "./svg-icon";
 import { parseNotation } from "./parser";
+import { printNotation } from "./printer";
+import { printJson, readDiagram } from "./version";
+import { notationJsonSchema } from "./notation-json-schema";
+import { authoredPath } from "./notation-json";
 import { describeOverlap } from "./render/ink";
 import { LINE_STYLES, type LineStyle } from "./render/pen-store";
 import type { UserBlocks } from "./user-blocks";
 import { DEFAULT_LANG, type NotationLang } from "./words";
 
-const OPTIONS = {
+const REDRAW_OPTIONS = {
   out: { type: "string" },
-  width: { type: "string" },
   palette: { type: "string" },
+  design: { type: "string" },
   line: { type: "string" },
   theme: { type: "string" },
   lang: { type: "string" },
+} as const;
+
+const OPTIONS = {
+  ...REDRAW_OPTIONS,
+  width: { type: "string" },
   fps: { type: "string" },
   "gif-fps": { type: "string" },
   format: { type: "string" },
@@ -54,10 +74,21 @@ const OPTIONS = {
 const EMBED_OPTIONS = { out: { type: "string" }, lang: { type: "string" } } as const;
 
 /** `dragon check` の設定 */
-const CHECK_OPTIONS = { json: { type: "boolean" }, layout: { type: "boolean" }, lang: { type: "string" }, blocks: { type: "string" } } as const;
+const CHECK_OPTIONS = {
+  json: { type: "boolean" },
+  layout: { type: "boolean" },
+  design: { type: "string" },
+  lang: { type: "string" },
+  blocks: { type: "string" },
+} as const;
 
 /** `dragon convert` の設定 (#3908) */
-const CONVERT_OPTIONS = { out: { type: "string" }, lang: { type: "string" } } as const;
+const CONVERT_OPTIONS = {
+  out: { type: "string" },
+  lang: { type: "string" },
+  to: { type: "string" },
+  "format-version": { type: "string" },
+} as const;
 
 /** `dragon icon` の設定 (#3633) */
 const ICON_OPTIONS = { name: { type: "string" }, lang: { type: "string" } } as const;
@@ -70,6 +101,7 @@ type Values = Partial<Record<keyof typeof OPTIONS, string>>;
 const THEMES: readonly Theme[] = ["light", "dark"];
 /** 色味の名前。使い方の文と `--palette` の値の確かめに使う */
 const PALETTE_NAMES = Object.keys(PALETTES).join(" / ");
+const DESIGN_NAMES = Object.keys(DESIGNS).join(" / ");
 /** 線の描き方の名前。使い方の文と `--line` の値の確かめに使う (#3643) */
 const LINE_NAMES = LINE_STYLES.join(" / ");
 
@@ -79,10 +111,17 @@ interface CliText {
   pageUsage: string;
   /** mdを1つか、言葉の違う2つより多く渡した時の余った引数 (#3899) */
   extraPages: (extra: string[]) => string;
+  redrawUsage: string;
+  redraw: Record<RedrawProblem | "unchanged" | "duplicate-output", string>;
   /** `dragon embed` の使い方 */
   embedUsage: string;
   /** `dragon embed` の誤りの文 */
-  embed: { extraFiles: (extra: string[]) => string; noFile: (path: string) => string; unreadable: (path: string, detail: string) => string; noEntry: (path: string) => string };
+  embed: {
+    extraFiles: (extra: string[]) => string;
+    noFile: (path: string) => string;
+    unreadable: (path: string, detail: string) => string;
+    noEntry: (path: string) => string;
+  };
   /** `dragon check` の使い方 */
   checkUsage: string;
   /** `dragon check` が読めない拡張子の file */
@@ -98,7 +137,11 @@ interface CliText {
   cannotConvert: (path: string) => string;
   /** `dragon icon` の使い方と誤りの文 (#3633) */
   iconUsage: string;
-  icon: { noFile: (path: string) => string; badName: (name: string) => string; refused: (path: string, refusal: SvgIconRefusal) => string };
+  icon: {
+    noFile: (path: string) => string;
+    badName: (name: string) => string;
+    refused: (path: string, refusal: SvgIconRefusal) => string;
+  };
   unknownOption: (name: string) => string;
   missingValue: (name: string) => string;
   extraFiles: (extra: string[]) => string;
@@ -108,7 +151,14 @@ interface CliText {
   cannotWrite: (path: string, detail: string) => string;
   badValue: (option: string, value: string, allowed: string) => string;
   /** 設定ごとの許す値の言い方 */
-  allowed: { lang: string; theme: string; positive: string; format: string; step: string; steps: (count: number) => string };
+  allowed: {
+    lang: string;
+    theme: string;
+    positive: string;
+    format: string;
+    step: string;
+    steps: (count: number) => string;
+  };
   /** 字の重なりの 1 行。`step` は 1 から数える */
   overlap: (step: number, text: string) => string;
   /** md の書き出しに渡した、図の書き出しの設定 (#3755) */
@@ -123,7 +173,8 @@ const CLI_TEXT: Record<NotationLang, CliText> = {
       "  --out <dir>        書き出す先 (既定は今の dir)",
       "  --width <px>       枠の幅。見せ方を選び、寄って見せる窓の幅になる",
       `  --palette <名前>   色味 (${PALETTE_NAMES})`,
-      `  --line <名前>      線の描き方 (${LINE_NAMES})。pen は手描きのペンの線、既定は ruler`,
+      `  --design <名前>    見た目 (${DESIGN_NAMES})。既定は handwritten`,
+      `  --line <名前>      線の描き方 (${LINE_NAMES})。既定は手描き風の pen。まっすぐな線は ruler`,
       "  --theme <明暗>     light か dark",
       "  --lang <言葉>      図の中の字と命令の文の言葉 (ja か en)。無ければ図の中の字は題と say の言葉、命令の文は en",
       "  --fps <数>         mp4 の 1 秒のコマの数 (既定 30)",
@@ -134,11 +185,34 @@ const CLI_TEXT: Record<NotationLang, CliText> = {
     ].join("\n"),
     pageUsage: [
       "使い方: dragon export <md の file (.md)> [もう一方の言葉の md の file (.md)] [設定]",
-      "  見出しを頁とタブに分けた HTML の頁を 1 つ書く (#は題、##は段、###は項目、####と#####はタブ)",
-      "  日本語と英語の説明の頁 (layout: guide) の md を 2 つ渡すと、言葉を替えて読める頁を 1 つ書く。頁の名前は先に渡した md から付ける",
+      "  見出しをページとタブに分けた HTML のページを 1 つ書く (#は題、##は段、###は項目、####と#####はタブ)",
+      "  日本語と英語の説明のページ (layout: guide) の md を 2 つ渡すと、言葉を替えて読めるページを 1 つ書く。ページの名前は先に渡した md から付ける",
       "  --out <dir>        書き出す先 (既定は md の在る dir)",
-      "  --lang <言葉>      頁に足す字と誤りの文の言葉 (ja か en)。既定は md の本文に仮名か漢字があれば ja、無ければ en",
+      "  --lang <言葉>      ページに足す字と誤りの文の言葉 (ja か en)。既定は md の本文に仮名か漢字があれば ja、無ければ en",
     ].join("\n"),
+    redrawUsage: [
+      "使い方: dragon redraw <HTMLのfile> [HTMLのfile…] [設定]",
+      "  書き出したHTMLを今の見た目で描き直す。CDNを読むページはURLの版を替える",
+      "  --out <dir>        元のfileを保ち、指定したdirへ同じ名前で書く",
+      `  --design <名前>    見た目 (${DESIGN_NAMES})`,
+      `  --palette <名前>   色味 (${PALETTE_NAMES})`,
+      `  --line <名前>      線の描き方 (${LINE_NAMES})`,
+      "  --theme <明暗>     lightかdark",
+      "  --lang <言葉>      jaかen",
+    ].join("\n"),
+    redraw: {
+      unsupported: "書き出した図もdragonのCDNを読むscriptも見つからない",
+      edited: "書き出したHTMLの形と異なり、書き足した内容が失われる可能性がある",
+      integrity: "scriptにintegrityがあるため、版を替えられない",
+      offline: "元のHTMLにdragon embedを実行し直す",
+      json: "中のJSONを読めない",
+      "same-file": "--outが元のfileと同じ場所を指している",
+      changed: "描き直している間に元のfileが変わった",
+      missing: "HTMLのfileが見つからない",
+      encoding: "HTMLをUTF-8として読めない",
+      unchanged: "変わる所が無い",
+      "duplicate-output": "同じ名前のfileをすでに書き出した",
+    },
     embedUsage: [
       "使い方: dragon embed <HTML の file> [設定]",
       "  --out <file>       書き出す file (既定は元の file の隣の <名前>.offline.html)",
@@ -154,6 +228,7 @@ const CLI_TEXT: Record<NotationLang, CliText> = {
       "使い方: dragon check <記法の file (.dragon か .md か .html) か -> [設定]",
       "  --json             誤りと知らせを JSON で出す",
       "  --layout           図を描き、崩れ (丸や線の詰まり、字を横切る線、字どうしの重なり、箱の形や図の枠からのはみ出し) も段ごとに知らせる",
+      `  --design <名前>    --layout で確かめる見た目 (${DESIGN_NAMES})`,
       "  --blocks <file>    足したブロックの定義の file を読み、その定義を図に渡して確かめる",
       "  --lang <言葉>      命令の文と、--layout で描く図の中の字の言葉 (ja か en)。無ければ命令の文は en、図の中の字は書き出しと同じく file から決める",
     ].join("\n"),
@@ -163,7 +238,7 @@ const CLI_TEXT: Record<NotationLang, CliText> = {
     versionUsage: "使い方: dragon --version (版を出す)",
     convertUsage: [
       "使い方: dragon convert <file (.dragonか.mdか.html)> [設定]",
-      "  .dragonの記法はHTMLの形の図に、.mdの頁は<dragon-page>のHTMLの頁に、.htmlは記法かmdの頁に変える",
+      "  .dragonの記法はHTMLの形の図に、.mdのページは<dragon-page>のHTMLのページに、.htmlは記法かmdのページに変える",
       "  --out <file>       書き出すfile (既定は標準出力)",
       "  --lang <言葉>      誤りの文の言葉 (jaかen)。既定はen",
     ].join("\n"),
@@ -216,7 +291,8 @@ const CLI_TEXT: Record<NotationLang, CliText> = {
       "  --out <dir>        Where to write (default: the current dir)",
       "  --width <px>       Frame width. Picks the view and sets the window width when following",
       `  --palette <name>   Colors (${PALETTE_NAMES})`,
-      `  --line <name>      How lines are drawn (${LINE_NAMES}). pen draws hand-drawn pen lines, default ruler`,
+      `  --design <name>    Appearance (${DESIGN_NAMES}). Defaults to handwritten`,
+      `  --line <name>      How lines are drawn (${LINE_NAMES}). Defaults to pen. Use ruler for straight lines`,
       "  --theme <mode>     light or dark",
       "  --lang <lang>      Language of the diagram text and command messages (ja or en). Without it, the diagram text follows the title and say lines, and messages are in en",
       "  --fps <n>          Frames per second of the mp4 (default 30)",
@@ -232,6 +308,29 @@ const CLI_TEXT: Record<NotationLang, CliText> = {
       "  --out <dir>        Where to write (default: the dir of the md)",
       "  --lang <lang>      Language of the words the page adds and of the errors (ja or en). Defaults to ja when the md has kana or kanji, and en otherwise",
     ].join("\n"),
+    redrawUsage: [
+      "Usage: dragon redraw <HTML file> [HTML file …] [options]",
+      "  Redraw an exported HTML diagram or update the version in its CDN URL",
+      "  --out <dir>        Write copies to this directory and keep the originals",
+      `  --design <name>    Appearance (${DESIGN_NAMES})`,
+      `  --palette <name>   Colors (${PALETTE_NAMES})`,
+      `  --line <name>      Line style (${LINE_NAMES})`,
+      "  --theme <mode>     light or dark",
+      "  --lang <lang>      ja or en",
+    ].join("\n"),
+    redraw: {
+      unsupported: "No exported diagram or dragon CDN script found",
+      edited: "This HTML differs from an export and redrawing could remove edited content",
+      integrity: "The script has an integrity attribute that prevents changing its version",
+      offline: "Run dragon embed again on the original HTML",
+      json: "Cannot read the embedded JSON",
+      "same-file": "--out points to the original file",
+      changed: "The original file changed during redraw",
+      missing: "No such HTML file",
+      encoding: "Cannot read the HTML as UTF-8",
+      unchanged: "Nothing to change",
+      "duplicate-output": "A file with this name has already been written",
+    },
     embedUsage: [
       "Usage: dragon embed <HTML file> [options]",
       "  --out <file>       Where to write (default: <name>.offline.html next to the file)",
@@ -247,6 +346,7 @@ const CLI_TEXT: Record<NotationLang, CliText> = {
       "Usage: dragon check <notation file (.dragon, .md or .html) or -> [options]",
       "  --json             Print the errors and warnings as JSON",
       "  --layout           Draw the diagram and also warn about layout breaks (crowded badges or lines, lines crossing text, overlapping texts, parts sticking out of a box shape or the diagram frame) per step",
+      `  --design <name>    Appearance checked by --layout (${DESIGN_NAMES})`,
       "  --blocks <file>    Read the block definitions in this file and check the diagrams with them",
       "  --lang <lang>      Language of the command messages and of the diagram text --layout draws (ja or en). Without it, messages are in en and the diagram text follows the file, as export does",
     ].join("\n"),
@@ -307,7 +407,8 @@ const CLI_TEXT: Record<NotationLang, CliText> = {
 
 const isLang = (value: string | undefined): value is NotationLang => value === "ja" || value === "en";
 
-const number = (value: string | undefined): number | undefined => (value === undefined ? undefined : Number(value));
+const number = (value: string | undefined): number | undefined =>
+  value === undefined ? undefined : Number(value);
 
 const detail = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -324,8 +425,24 @@ function langOf(args: string[]): string | undefined {
  * 設定の誤りを、Node の文ではなく命令の言葉で返す。誤りが無ければ `undefined`。
  * 値の要る設定の後ろに `-` で始まる語が続く時は、その語を値と取り違えずに値が無いとみなす (Node も同じ形を断る)。
  */
-function optionProblem(args: string[], text: CliText, options: typeof OPTIONS | typeof EMBED_OPTIONS | typeof CHECK_OPTIONS | typeof ICON_OPTIONS | typeof CONVERT_OPTIONS = OPTIONS): string | undefined {
-  const { tokens } = parseArgs({ args, options, allowPositionals: true, strict: false, tokens: true });
+function optionProblem(
+  args: string[],
+  text: CliText,
+  options:
+    | typeof OPTIONS
+    | typeof REDRAW_OPTIONS
+    | typeof EMBED_OPTIONS
+    | typeof CHECK_OPTIONS
+    | typeof ICON_OPTIONS
+    | typeof CONVERT_OPTIONS = OPTIONS,
+): string | undefined {
+  const { tokens } = parseArgs({
+    args,
+    options,
+    allowPositionals: true,
+    strict: false,
+    tokens: true,
+  });
   const types: Readonly<Record<string, { type: string }>> = options;
   for (const token of tokens) {
     if (token.kind !== "option") continue;
@@ -342,12 +459,22 @@ function optionProblem(args: string[], text: CliText, options: typeof OPTIONS | 
  * 確かめないと、`--format xyz` は何も書き出さずに成功として終わり、`--theme blue` などは既定の値で黙って書き出す。
  */
 function valueProblem(values: Values, text: CliText): string | undefined {
-  const bad = (name: keyof typeof OPTIONS, value: string, allowed: string): string => text.badValue(`--${name}`, value, allowed);
-  if (values.lang !== undefined && !isLang(values.lang)) return bad("lang", values.lang, text.allowed.lang);
-  if (values.theme !== undefined && !THEMES.some((theme) => theme === values.theme)) return bad("theme", values.theme, text.allowed.theme);
-  if (values.palette !== undefined && !Object.hasOwn(PALETTES, values.palette)) return bad("palette", values.palette, PALETTE_NAMES);
-  if (values.line !== undefined && !LINE_STYLES.some((line) => line === values.line)) return bad("line", values.line, LINE_NAMES);
-  if (values.format !== undefined && !values.format.split(",").every((format) => FORMATS.some((known) => known === format))) {
+  const bad = (name: keyof typeof OPTIONS, value: string, allowed: string): string =>
+    text.badValue(`--${name}`, value, allowed);
+  if (values.lang !== undefined && !isLang(values.lang))
+    return bad("lang", values.lang, text.allowed.lang);
+  if (values.theme !== undefined && !THEMES.some((theme) => theme === values.theme))
+    return bad("theme", values.theme, text.allowed.theme);
+  if (values.palette !== undefined && !Object.hasOwn(PALETTES, values.palette))
+    return bad("palette", values.palette, PALETTE_NAMES);
+  if (values.design !== undefined && !Object.hasOwn(DESIGNS, values.design))
+    return bad("design", values.design, DESIGN_NAMES);
+  if (values.line !== undefined && !LINE_STYLES.some((line) => line === values.line))
+    return bad("line", values.line, LINE_NAMES);
+  if (
+    values.format !== undefined &&
+    !values.format.split(",").every((format) => FORMATS.some((known) => known === format))
+  ) {
     return bad("format", values.format, text.allowed.format);
   }
   for (const name of ["width", "fps", "gif-fps"] as const) {
@@ -356,6 +483,74 @@ function valueProblem(values: Values, text: CliText): string | undefined {
   }
   if (values.step !== undefined && !(Number.isInteger(Number(values.step)) && Number(values.step) >= 1)) return bad("step", values.step, text.allowed.step);
   return undefined;
+}
+
+function figureOptions(
+  values: Values,
+  lang: NotationLang | undefined,
+): Omit<RedrawOptions, "outDir"> {
+  return {
+    ...(values.palette ? { palette: values.palette } : {}),
+    ...(values.design ? { design: values.design as DesignName } : {}),
+    ...(values.line ? { line: values.line as LineStyle } : {}),
+    ...(values.theme ? { theme: values.theme as Theme } : {}),
+    ...(lang ? { lang } : {}),
+  };
+}
+
+async function redraw(args: string[], text: CliText): Promise<number> {
+  const problem = optionProblem(args, text, REDRAW_OPTIONS);
+  if (problem) {
+    console.error(`${problem}\n${text.redrawUsage}`);
+    return 2;
+  }
+  const { values, positionals } = parseArgs({
+    args,
+    options: REDRAW_OPTIONS,
+    allowPositionals: true,
+  });
+  const bad = valueProblem(values, text);
+  if (bad || positionals.length === 0) {
+    console.error(bad ? `${bad}\n${text.redrawUsage}` : text.redrawUsage);
+    return 2;
+  }
+  const realOrResolved = (path: string): string => {
+    try {
+      return realpathSync(path);
+    } catch {
+      return resolve(path);
+    }
+  };
+  const options = {
+    ...figureOptions(values, isLang(values.lang) ? values.lang : undefined),
+    ...(values.out === undefined ? {} : { outDir: realOrResolved(values.out) }),
+  };
+  const inputs = new Set(positionals.map(realOrResolved));
+  const written = new Set<string>();
+  let exit = 0;
+  for (const file of positionals) {
+    const name = basename(file);
+    try {
+      if (options.outDir !== undefined && inputs.has(realOrResolved(join(options.outDir, name))))
+        throw new RedrawRefusal("same-file");
+      if (options.outDir !== undefined && written.has(name)) {
+        console.error(`${file}: ${text.redraw["duplicate-output"]}`);
+        exit = 1;
+        continue;
+      }
+      const path = await redrawFile(file, options);
+      if (path === undefined) console.log(`${file}: ${text.redraw.unchanged}`);
+      else {
+        written.add(name);
+        console.log(path);
+      }
+    } catch (error) {
+      const message = error instanceof RedrawRefusal ? text.redraw[error.problem] : detail(error);
+      console.error(`${file}: ${message.replace(/\s*\r?\n\s*/gu, " ")}`);
+      exit = 1;
+    }
+  }
+  return exit;
 }
 
 /** Node が file か dir を扱えなかった誤りなら、扱えなかった path を返す。それ以外の誤りは `undefined` */
@@ -388,7 +583,7 @@ function read(file: string, text: CliText, lang: NotationLang, blocks?: UserBloc
 }
 
 /** `dragon embed <HTML の file>`。埋めた1 file を書き、その path を出す (#3343) */
-function embed(args: string[], text: CliText): number {
+async function embed(args: string[], text: CliText): Promise<number> {
   const problem = optionProblem(args, text, EMBED_OPTIONS);
   if (problem !== undefined) {
     console.error(`${problem}\n${text.embedUsage}`);
@@ -415,7 +610,7 @@ function embed(args: string[], text: CliText): number {
     const missing = error instanceof Error && "code" in error && error.code === "ENOENT";
     throw new Error(missing ? text.embed.noFile(file) : text.embed.unreadable(file, detail(error)));
   }
-  const page = embedPage(html);
+  const page = await embedPage(html);
   if (page === undefined) throw new Error(text.embed.noEntry(file));
   const out = resolve(values.out ?? join(dirname(file), `${basename(file, extname(file))}.offline.html`));
   try {
@@ -444,6 +639,10 @@ function check(args: string[], text: CliText): number {
     console.error(`${text.badValue("--lang", values.lang, text.allowed.lang)}\n${text.checkUsage}`);
     return 2;
   }
+  if (values.design !== undefined && !Object.hasOwn(DESIGNS, values.design)) {
+    console.error(`${text.badValue("--design", values.design, DESIGN_NAMES)}\n${text.checkUsage}`);
+    return 2;
+  }
   if (positionals.length === 0) {
     console.error(text.checkUsage);
     return 2;
@@ -470,9 +669,23 @@ function check(args: string[], text: CliText): number {
   const layout = values.layout ? CLI_TEXT[lang].overlap : undefined;
   // `--lang` の無い時は、崩れを測る図を書き出しと同じく file の言語で描く (#3943)。知らせの文は既定の英語のまま
   const figureLang = values.lang === undefined ? { figureLang: "file" as const } : {};
+  const coordinates: LayoutCoordinates[] = [];
+  const layoutDetails =
+    values.json && layout
+      ? { layoutCoordinates: (record: LayoutCoordinates) => coordinates.push(record) }
+      : {};
   return report(
-    sources.flatMap(({ file, source, form }) => checkText(file, source, form, lang, { ...(layout !== undefined ? { layout } : {}), ...(blocks !== undefined ? { blocks: blocks.blocks } : {}), ...figureLang })),
+    sources.flatMap(({ file, source, form }) =>
+      checkText(file, source, form, lang, {
+        ...(layout !== undefined ? { layout } : {}),
+        ...(values.design === undefined ? {} : { design: values.design as DesignName }),
+        ...(blocks !== undefined ? { blocks: blocks.blocks } : {}),
+        ...figureLang,
+        ...layoutDetails,
+      }),
+    ),
     values.json === true,
+    coordinates,
   );
 }
 
@@ -497,8 +710,8 @@ function blocksOption(path: string, lang: NotationLang, text: CliText, usage: st
 }
 
 /** 誤りと知らせを出し、誤りがあれば終わり方 1、無ければ 0 を返す */
-function report(problems: Problem[], json: boolean): number {
-  if (json) console.log(JSON.stringify(problems, null, 2));
+function report(problems: Problem[], json: boolean, layout: LayoutCoordinates[] = []): number {
+  if (json) console.log(JSON.stringify([...problems, ...layout], null, 2));
   else for (const found of problems) console.log(problemLine(found));
   return problems.some((found) => found.severity === "error") ? 1 : 0;
 }
@@ -525,7 +738,7 @@ function convert(args: string[], text: CliText): number {
     return 2;
   }
   const ext = extname(file).toLowerCase();
-  if (![".dragon", ".md", ".markdown", ".html", ".htm"].includes(ext)) {
+  if (![".dragon", ".md", ".markdown", ".html", ".htm", ".json"].includes(ext)) {
     console.error(text.cannotConvert(file));
     return 2;
   }
@@ -538,8 +751,68 @@ function convert(args: string[], text: CliText): number {
     return 2;
   }
   const options = { lang: values.lang ?? DEFAULT_LANG };
-  type Converted = { ok: true; text: string } | { ok: false; errors: { line: number; message: string; element?: string }[] };
+  type Converted =
+    | { ok: true; text: string }
+    | { ok: false; errors: { line: number; message: string; element?: string }[] };
   const converted = ((): Converted => {
+    const to = values.to,
+      version = values["format-version"];
+    if (
+      (to !== undefined && !["json", "notation", "html"].includes(to)) ||
+      (version !== undefined && (version !== "2" || to !== "json"))
+    )
+      return {
+        ok: false,
+        errors: [
+          {
+            line: 1,
+            message:
+              options.lang === "ja"
+                ? "--to は json、notation、html。--format-version 2 は --to json と使う"
+                : "Use --to json, notation, or html. Use --format-version 2 with --to json.",
+          },
+        ],
+      };
+    if (to === "json" || to === "notation" || ext === ".json") {
+      const read =
+        ext === ".json"
+          ? (() => {
+              let value: unknown;
+              try {
+                value = JSON.parse(source);
+              } catch {
+                const error = checkText(file, source, "json", options.lang)[0]!;
+                return { ok: false as const, errors: [error] };
+              }
+              const parsed = readDiagram(value, options);
+              return parsed.ok
+                ? parsed
+                : {
+                    ok: false as const,
+                    errors: parsed.errors.map(({ pointer, message }) => ({
+                      line: 1,
+                      message: `${authoredPath(pointer)} ${message}`,
+                    })),
+                  };
+            })()
+          : ext === ".dragon"
+            ? parseNotation(source, options)
+            : htmlToNotation(source, options);
+      if (!read.ok) return read;
+      if (to === "json")
+        return {
+          ok: true,
+          text: printJson(read.diagram, {
+            ...options,
+            ...(version === "2" ? { formatVersion: 2 as const } : {}),
+          }),
+        };
+      if (to === "html") {
+        const html = notationToHtml(printNotation(read.diagram), options);
+        return html.ok ? { ok: true, text: html.html } : html;
+      }
+      return { ok: true, text: printNotation(read.diagram) };
+    }
     if (ext === ".dragon") {
       const done = notationToHtml(source, options);
       return done.ok ? { ok: true, text: done.html } : done;
@@ -641,12 +914,28 @@ async function main(argv: string[]): Promise<number> {
     console.log(__DRAGON_VERSION__);
     return 0;
   }
+  if (command === "redraw") return redraw(rest, early);
   if (command === "embed") return embed(rest, early);
   if (command === "check") return check(rest, early);
   if (command === "icon") return icon(rest, early);
   if (command === "convert") return convert(rest, early);
+  if (command === "schema") {
+    if (rest.length !== 1) {
+      console.error("dragon schema <kind>");
+      return 2;
+    }
+    try {
+      console.log(JSON.stringify(notationJsonSchema(rest[0]!), null, 2));
+      return 0;
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
   if (command !== "export") {
-    console.error(`${early.usage}\n\n${early.pageUsage}\n\n${early.embedUsage}\n\n${early.checkUsage}\n\n${early.convertUsage}\n\n${early.iconUsage}\n\n${early.versionUsage}`);
+    console.error(
+      `${early.usage}\n\n${early.pageUsage}\n\n${early.redrawUsage}\n\n${early.embedUsage}\n\n${early.checkUsage}\n\n${early.convertUsage}\n\n${early.iconUsage}\n\n${early.versionUsage}`,
+    );
     return 2;
   }
   const problem = optionProblem(rest, early);
@@ -698,10 +987,7 @@ async function main(argv: string[]): Promise<number> {
       name: basename(file, extname(file)),
       ...(values.format ? { formats: values.format.split(",") as ExportFormat[] } : {}),
       ...(width === undefined ? {} : { width }),
-      ...(values.palette ? { palette: values.palette } : {}),
-      ...(values.line ? { line: values.line as LineStyle } : {}),
-      ...(values.theme ? { theme: values.theme as Theme } : {}),
-      ...(lang ? { lang } : {}),
+      ...figureOptions(values, lang),
       ...(fps === undefined ? {} : { fps }),
       ...(gifFps === undefined ? {} : { gifFps }),
       ...(step === undefined ? {} : { step }),

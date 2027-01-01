@@ -1,10 +1,10 @@
-import type { Diagram, RenderOptions } from '@cardenelabs/dragon';
-import type { CopyKind, ExportDetail, ExportFormat, ExportOptions, ShareDetail } from './types';
+import type { Diagram, RenderOptions } from "@cardenelabs/dragon";
+import type { CopyKind, ExportDetail, ExportFormat, ExportOptions, ShareDetail } from "./types";
 
 /** エクスポートした時 (`export`) とエディタで開いた・コピーした時 (`share`) に呼ぶ口 */
 export type ActionNotify = {
-  (type: 'export', detail: ExportDetail): void;
-  (type: 'share', detail: ShareDetail): void;
+  (type: "export", detail: ExportDetail): void;
+  (type: "share", detail: ShareDetail): void;
 };
 
 /** 置いた図のエクスポートとコピーとエディタで開く処理。帯のボタンと、帯を出さずに置いた図の関数が呼ぶ */
@@ -39,21 +39,38 @@ interface PictureTimeline {
 
 /**
  * 書き出す絵の形 (`renderDiagram`の`picture`、#3945) を描く処理。入口が渡す。
- * 帯は再生の部品と同じ色味と明るさと言葉を渡し、頁が判定の表を描いている時だけ呼ぶ
+ * 帯は再生の部品と同じ見た目と言葉を渡し、頁が判定の表を描いている時だけ呼ぶ
  */
-export type PictureDrawer = (diagram: Diagram, options: Pick<RenderOptions, 'palette' | 'theme' | 'colors' | 'lang'>) => { svg: string; timeline: PictureTimeline };
+export type PictureDrawer = (
+  diagram: Diagram,
+  options: Pick<RenderOptions, "design" | "line" | "palette" | "theme" | "colors" | "lang">,
+) => { svg: string; timeline: PictureTimeline };
 
 /** 書き出す部品 (`capture.js`) のうち、エクスポートが使う関数 (#3786)。判定の表の絵は`capturePng`と`captureSvg`と`captureFilm`で作る (#3945) */
 export interface CaptureParts {
   captureFrames(options: {
-    width: number; height: number; total: number; format: 'gif' | 'mp4';
+    width: number;
+    height: number;
+    total: number;
+    format: "gif" | "mp4";
     draw: (seconds: number) => Promise<HTMLCanvasElement>;
     signal?: AbortSignal; onProgress?: (fraction: number) => void;
   }): Promise<Blob>;
   captureHtml(source: string): Promise<string>;
-  capturePng(figure: SVGSVGElement, options?: { scale?: number; background?: string }): Promise<Blob>;
-  captureSvg(figure: SVGSVGElement): Promise<string>;
-  captureFilm(figure: SVGSVGElement, options: { formats: readonly ('gif' | 'mp4')[]; fps?: number; gifFps?: number; timeline: PictureTimeline }): Promise<{ gif?: Blob; mp4?: Blob }>;
+  capturePng(
+    figure: SVGSVGElement,
+    options?: { scale?: number; background?: string; transparent?: boolean },
+  ): Promise<Blob>;
+  captureSvg(figure: SVGSVGElement, options?: { transparent?: boolean }): Promise<string>;
+  captureFilm(
+    figure: SVGSVGElement,
+    options: {
+      formats: readonly ("gif" | "mp4")[];
+      fps?: number;
+      gifFps?: number;
+      timeline: PictureTimeline;
+    },
+  ): Promise<{ gif?: Blob; mp4?: Blob }>;
 }
 /** 書き出す部品を読む処理。入口が渡す (`capture-load.mjs`) */
 export type CaptureLoader = () => Promise<CaptureParts>;

@@ -12,7 +12,7 @@ Pick `architecture` instead when the parts send things to each other, and `judge
 ## Looks
 
 | First line                     | Look                                                                                                                       |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `pairs <title>`                | The two columns joined by plain lines with a small circle at each end. What the pair shares sits on the middle of the line |
 | `pairs <title> [look: middle]` | A middle column between the two columns, and what the pair shares sits in it at the height of the pair                     |
 
@@ -23,7 +23,7 @@ On a narrow page the left column goes on top and the right column below. Each pa
 | Line                                                           | Meaning                                                                                                                   |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `side <id> as <name>`                                          | A column. Write exactly two. The first is the left column                                                                 |
-| `part <id> as <name> in <side> [note: <note>]`                 | A part. Parts stand in their column in the order written                                                                  |
+| `part <id> as <name> in <side> [note: <note>, icon: <icon>]` | A part. Parts stand in their column in the order written |
 | `pair <left part> = <right part>: <text>`                      | Inside a step. The two parts turn solid, and the line and the shared text appear                                          |
 | `example <part>: <before> -> <after>`                          | Inside a step. A pair of example tags appears beside the part, or under it when the figure would be wider than 720px. The before tag is struck through and the after tag appears |
 | `differ <name> [left: <text>, right: <text>, of: <left part>]` | Inside a step. A band under the rows shows the left text, "≠" and the right text, and the pair of `of` lights up          |
@@ -88,4 +88,50 @@ step Get a local copy
 step Take in other changes
   say Both bring in what other people recorded.
   pair pull = update: Takes in other people's changes
+```
+
+## The same diagram in JSON
+
+This short JSON draws the [pairs example in the cheatsheet](../cheatsheet.md#pairs).
+
+```json
+{
+  "kind": "pairs",
+  "title": "SQL and NoSQL terms",
+  "steps": [
+    {
+      "title": "Table and collection",
+      "say": "Both gather records of the same kind.",
+      "lines": [
+        {
+          "pair": "table",
+          "right": "collection",
+          "text": "A set of records of one kind"
+        }
+      ]
+    }
+  ],
+  "sides": [
+    {
+      "id": "sql",
+      "name": "SQL"
+    },
+    {
+      "id": "nosql",
+      "name": "NoSQL"
+    }
+  ],
+  "parts": [
+    {
+      "id": "table",
+      "name": "Table",
+      "side": "sql"
+    },
+    {
+      "id": "collection",
+      "name": "Collection",
+      "side": "nosql"
+    }
+  ]
+}
 ```

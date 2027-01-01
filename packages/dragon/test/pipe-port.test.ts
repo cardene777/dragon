@@ -17,7 +17,7 @@ import { type Diagramish, place, releasePlaced } from "./follow-support";
 import "../src/kind-use/architecture";
 import "../src/kind-use/pipe";
 import "../src/kind-use/sequence";
-// 時系列図をパイプ図の部品で描く見た目 (#3720) も描くので、見た目の登録も読む
+// シーケンス図をパイプ図の部品で描く見た目 (#3720) も描くので、見た目の登録も読む
 import "../src/render/look-all";
 // 組み立てが本体に埋める共有のブロック集と絵柄集を、src を読む検査にも置く (#3763)
 import "./built-globals";
@@ -87,14 +87,46 @@ interface PipeLayout {
   links?: Link[];
   ledgers?: unknown[];
   busLines?: unknown[];
-  fixed?: { shape: string; faded: string[]; score: { crossings: number; length: number }; order: string[] };
-  callCards?: (Rect & { call: string; title: string; rows: { name: string; value: string }[]; shown: [number, number][] })[];
+  fixed?: {
+    shape: string;
+    faded: string[];
+    score: { crossings: number; length: number };
+    order: string[];
+  };
+  callCards?: (Rect & {
+    call: string;
+    title: string;
+    rows: { name: string; value: string }[];
+    shown: [number, number][];
+  })[];
   wallets?: Rect[];
-  logCards?: (Rect & { party: string; title: string; states: string[]; rows: { name: string; value: string }[] })[];
-  gulps?: { step: number; token: string; box: string; w: number; from: Point; to: Point; hidden: [number, number] }[];
+  logCards?: (Rect & {
+    party: string;
+    title: string;
+    states: string[];
+    rows: { name: string; value: string }[];
+  })[];
+  gulps?: {
+    step: number;
+    token: string;
+    box: string;
+    w: number;
+    from: Point;
+    to: Point;
+    hidden: [number, number];
+  }[];
 }
 interface SequenceLayout {
-  edges: { step: number; event: number; from: string; to: string; width?: number; block?: string; op?: number }[];
+  edges: {
+    step: number;
+    event: number;
+    from: string;
+    to: string;
+    width?: number;
+    block?: string;
+    op?: number;
+  }[];
+  lifelines?: readonly { id: string }[];
   rows?: (Rect & { step: number })[];
 }
 interface Timeline {
@@ -106,7 +138,9 @@ interface Rendered<L> {
   layout: L;
   timeline: Timeline;
 }
-type Parsed = { ok: true; diagram: Record<string, unknown> } | { ok: false; errors: { line: number; column: number; message: string }[] };
+type Parsed =
+  | { ok: true; diagram: Record<string, unknown> }
+  | { ok: false; errors: { line: number; column: number; message: string }[] };
 interface Player {
   readonly step: number;
   readonly playing: boolean;
@@ -186,7 +220,11 @@ function refused(text: string): string {
   return parsed.ok ? "" : parsed.errors.map((e) => e.message).join("\n");
 }
 function drawPipe(text: string, options: Record<string, unknown> = {}): Rendered<PipeLayout> {
-  return api.renderDiagram(parse(text), { lang: "ja", ...options }) as Rendered<PipeLayout>;
+  return api.renderDiagram(parse(text), {
+    design: "classic",
+    lang: "ja",
+    ...options,
+  }) as Rendered<PipeLayout>;
 }
 
 const people = (layout: PipeLayout): Party[] => layout.parties.filter((p) => p.shape === "round");
@@ -390,7 +428,9 @@ describe("トークンの箱と2人を結ぶ線", () => {
 // 比べる元の、見本を枠の幅で描いた原寸は file を読み込む段で済ませ、件は置き方ごとに分ける
 const SWAP_DRAWN = await atLoad("配管の見本を 700px の枠で描く", () => {
   const source = example("swap.json");
-  const wide = (api.renderDiagram(source, { lang: "ja", width: 700 }) as Rendered<PipeLayout>).layout;
+  const wide = (
+    api.renderDiagram(source, { design: "classic", lang: "ja", width: 700 }) as Rendered<PipeLayout>
+  ).layout;
   return { source, native: wide.width };
 });
 
@@ -418,7 +458,7 @@ describe("再生の部品", () => {
     const host = document.createElement("div");
     Object.defineProperty(host, "clientWidth", { configurable: true, get: () => width });
     document.body.appendChild(host);
-    const player = api.mountDiagram(host, diagram, options);
+    const player = api.mountDiagram(host, diagram, { design: "classic", ...options });
     players.push(player);
     const svg = (): SVGElement | null => host.querySelector<SVGElement>('[data-dragon="pan"] svg,[data-dragon="zoom-frame"] svg') ?? host.querySelector<SVGElement>("svg");
     const frame = (): HTMLElement | null => host.querySelector<HTMLElement>('[data-dragon="pan"],[data-dragon="zoom-frame"]');
@@ -432,7 +472,7 @@ describe("再生の部品", () => {
   it("port-player-pauses-at-start", () => {
     reduceMotion(false);
     const source = parse(pipeText());
-    const { timeline } = api.renderDiagram(source, { lang: "ja" });
+    const { timeline } = api.renderDiagram(source, { design: "classic", lang: "ja" });
     const first = timeline.steps[0]?.start ?? Number.NaN;
     // pausedAtStart は pausedAt より先に効き、段1の始まり (段1で変わる前の値) で止めて置く
     const m = mount(source, 1200, { lang: "ja", pausedAtStart: true, pausedAt: 1 });
@@ -550,8 +590,20 @@ describe("再生の部品", () => {
     reduceMotion(true);
     const source = example("swap.json");
     // 電話の幅でも広い枠と同じ並びで描く
-    const phone = (api.renderDiagram(source, { lang: "ja", width: 390 }) as Rendered<PipeLayout>).layout;
-    const wide = (api.renderDiagram(source, { lang: "ja", width: 1200 }) as Rendered<PipeLayout>).layout;
+    const phone = (
+      api.renderDiagram(source, {
+        design: "classic",
+        lang: "ja",
+        width: 390,
+      }) as Rendered<PipeLayout>
+    ).layout;
+    const wide = (
+      api.renderDiagram(source, {
+        design: "classic",
+        lang: "ja",
+        width: 1200,
+      }) as Rendered<PipeLayout>
+    ).layout;
     expect(phone.narrow ?? false, "電話の幅の並び").toBe(false);
     expect([phone.width, phone.height], "電話の幅の図の大きさ").toEqual([wide.width, wide.height]);
     expect(places(phone), "電話の幅で置き場所が変わった").toBe(places(wide));
@@ -601,7 +653,10 @@ describe("シーケンス図", () => {
   ].join("\n");
 
   it("port-sequence-ops-band-money", () => {
-    const { svg, layout } = api.renderDiagram(parse(SEQ), { lang: "ja" }) as Rendered<SequenceLayout>;
+    const { svg, layout } = api.renderDiagram(parse(SEQ), {
+      design: "classic",
+      lang: "ja",
+    }) as Rendered<SequenceLayout>;
     // 線を起こした操作の番号を、描いた部品が data-op (段/番号) で持つ
     const ops = new Set([...svg.matchAll(/data-op="(\d+\/\d+)"/gu)].map((m) => m[1]));
     expect([...ops].sort(), "線の操作の番号").toEqual(["0/3", "0/4", "1/5"]);
@@ -618,23 +673,37 @@ describe("シーケンス図", () => {
     expect(printed.split("\n")[0], "書き戻した種類の行").toBe("sequence USDCを送る [shape: pipe]");
     expect(printed, "書き戻した操作の番号").toContain("op: 4");
     // 知らない見た目の名前は読まずに断る
-    expect(refused(SEQ.replace("[shape: pipe]", "[shape: ledger]")), "知らない見た目").toMatch(/shape/u);
-    // 原本 (版2) の時系列図の欄 `sequence.shape` でも同じ見た目で描く
-    const original = { ...(example("payment.json") as Record<string, unknown>), sequence: { shape: "pipe" } };
-    const drawn = api.renderDiagram(original, { lang: "ja" });
+    expect(refused(SEQ.replace("[shape: pipe]", "[shape: ledger]")), "知らない見た目").toMatch(
+      /shape/u,
+    );
+    // 原本 (版2) のシーケンス図の欄 `sequence.shape` でも同じ見た目で描く
+    const original = {
+      ...(example("payment.json") as Record<string, unknown>),
+      sequence: { shape: "pipe" },
+    };
+    const drawn = api.renderDiagram(original, { design: "classic", lang: "ja" });
     expect(countOf(drawn.svg, "dg-sqtube"), "原本で選んだ見た目の生存線の管").toBeGreaterThan(0);
-    // 見た目を書かない時系列図に書いた操作の番号も、線が data-op で持つ
-    const plain = api.renderDiagram(parse(SEQ.replace(" [shape: pipe]", "").replace("hold alice: 100 USDC\n", "")), { lang: "ja" });
-    expect([...plain.svg.matchAll(/data-op="(\d+\/\d+)"/gu)].map((m) => m[1]).sort(), "既定の見た目の線の操作の番号").toEqual(["0/3", "0/4", "1/5"]);
+    // 見た目を書かないシーケンス図に書いた操作の番号も、線が data-op で持つ
+    const plain = api.renderDiagram(
+      parse(SEQ.replace(" [shape: pipe]", "").replace("hold alice: 100 USDC\n", "")),
+      { design: "classic", lang: "ja" },
+    );
+    expect(
+      [...plain.svg.matchAll(/data-op="(\d+\/\d+)"/gu)].map((m) => m[1]).sort(),
+      "既定の見た目の線の操作の番号",
+    ).toEqual(["0/3", "0/4", "1/5"]);
   });
 
   it("port-sequence-default-look-kept", () => {
-    // 見た目を書かない時系列図は値の持ち分の行 (hold) を描かないので、今どおり読まずに断る
+    // 見た目を書かないシーケンス図は値の持ち分の行 (hold) を描かないので、今どおり読まずに断る
     const bare = SEQ.replace(" [shape: pipe]", "").replace(/, op: \d+/gu, "");
     expect(refused(bare), "見た目を書かない時系列図の hold の行").toMatch(/hold/u);
-    // 見た目を書かない時系列図は、生存線を共通の部品の線で描き、パイプ図の部品の生存線の管と今の段の帯を描かない
+    // 見た目を書かないシーケンス図は、生存線を共通の部品の線で描き、パイプ図の部品の生存線の管と今の段の帯を描かない
     const plain = bare.replace("hold alice: 100 USDC\n", "");
-    const { svg, layout } = api.renderDiagram(parse(plain), { lang: "ja" }) as Rendered<SequenceLayout>;
+    const { svg, layout } = api.renderDiagram(parse(plain), {
+      design: "classic",
+      lang: "ja",
+    }) as Rendered<SequenceLayout>;
     expect(countOf(svg, "dg-ll"), "共通の部品の生存線").toBe(3);
     expect(countOf(svg, "dg-sqtube"), "生存線の管").toBe(0);
     expect(countOf(svg, "dg-row"), "今の段の帯").toBe(0);
@@ -646,14 +715,14 @@ describe("シーケンス図", () => {
     const host = document.createElement("div");
     Object.defineProperty(host, "clientWidth", { configurable: true, get: () => 360 });
     document.body.appendChild(host);
-    const player = api.mountDiagram(host, tall, { lang: "ja" });
+    const player = api.mountDiagram(host, tall, { design: "classic", lang: "ja" });
     const shown = host.querySelector("svg")?.outerHTML ?? "";
     player.destroy();
     expect(shown, "寄って追う形で描いていない").toContain('data-view="follow"');
     expect(countOf(groupOf(shown, "dg-hd"), "dg-sn"), "頭の列の頭の箱").toBe(3);
     expect(countOf(shown, "dg-sqc-head") + countOf(shown, "dg-sqtube"), "パイプ図の部品の列の頭と生存線の管").toBe(0);
     // 箱の名前は窓に 1 度だけ映す。図の頭の箱は、どの段でも頭の列の下に隠れる
-    const placed = place("既定の見た目の時系列図", tall as Diagramish, 360);
+    const placed = place("従来の見た目の時系列図", tall as Diagramish, 360, { design: "classic" });
     try {
       const strip = Number(placed.figure.querySelector('g[clip-path^="url(#dg-vp-"] > g.dg-hd > rect.dg-hd-bg')?.getAttribute("height") ?? 0);
       const low = Math.max(...placed.layout.boxes.map((b) => b.y + b.h));
@@ -664,10 +733,34 @@ describe("シーケンス図", () => {
     }
   });
 
+  it("port-sequence-handwritten-look-keeps-lifelines-without-pipes", () => {
+    const bare = SEQ.replace(" [shape: pipe]", "").replace(/, op: \d+/gu, "");
+    expect(refused(bare)).toMatch(/hold/u);
+    const plain = bare.replace("hold alice: 100 USDC\n", "");
+    const { svg, layout } = api.renderDiagram(parse(plain), {
+      lang: "ja",
+    }) as Rendered<SequenceLayout>;
+    expect(layout.lifelines).toHaveLength(3);
+    expect(countOf(svg, "dg-ll")).toBe(3);
+    expect(countOf(svg, "dg-sqtube") + countOf(svg, "dg-row")).toBe(0);
+    expect(layout.rows).toBeUndefined();
+  });
+
   it("port-op-refused-outside-sequence", () => {
-    // 時系列図の外の種類の線に書いた操作の番号は、その行とopの列を示して断る
-    const arch = ["architecture 決済", "", "box shop as 店", "box pay as 決済", "", "step 払う", "  shop -> pay: 払う [op: 3]", ""].join("\n");
-    const pipe = pipeText({ steps: SENT.map((line) => (line.includes("bob -> usdc") ? `${line} [op: 3]` : line)) });
+    // シーケンス図の外の種類の線に書いた操作の番号は、その行とopの列を示して断る
+    const arch = [
+      "architecture 決済",
+      "",
+      "box shop as 店",
+      "box pay as 決済",
+      "",
+      "step 払う",
+      "  shop -> pay: 払う [op: 3]",
+      "",
+    ].join("\n");
+    const pipe = pipeText({
+      steps: SENT.map((line) => (line.includes("bob -> usdc") ? `${line} [op: 3]` : line)),
+    });
     for (const [name, text] of [
       ["構成図", arch],
       ["配管の図", pipe],
@@ -681,7 +774,7 @@ describe("シーケンス図", () => {
       expect(Array.from(lines[at - 1] ?? "").slice((error?.column ?? 0) - 1).join(""), `${name}の誤りの列`).toMatch(/^op:/u);
       expect(error?.message ?? "", `${name}の誤りの文が時系列図だけと示していない`).toMatch(/sequence/u);
     }
-    // 数でない操作の番号は、時系列図の線でも読まずに断る
+    // 数でない操作の番号は、シーケンス図の線でも読まずに断る
     expect(refused(SEQ.replace("op: 3", "op: x")), "数でない操作の番号").toMatch(/op/u);
   });
 });
@@ -703,8 +796,13 @@ describe("弁", () => {
   it("port-valve-centered-on-straight", () => {
     // ほかの線に塞がれない弁は、載せた真っすぐな所の真ん中から4px以内に置く。塞がれた弁だけが真ん中から外れる
     for (const file of ["swap-two-hops.json", "swap-retry.json"]) {
-      const { layout } = api.renderDiagram(example(file), { lang: "ja" }) as Rendered<PipeLayout>;
-      const offs = layout.mains.flatMap((m) => m.branches.map((b) => offMiddle(b.points, [b.valve.x, b.valve.y])));
+      const { layout } = api.renderDiagram(example(file), {
+        design: "classic",
+        lang: "ja",
+      }) as Rendered<PipeLayout>;
+      const offs = layout.mains.flatMap((m) =>
+        m.branches.map((b) => offMiddle(b.points, [b.valve.x, b.valve.y])),
+      );
       expect(offs.length, `${file} の弁`).toBeGreaterThan(0);
       const centred = offs.filter((o) => o <= 4).length;
       expect(centred / offs.length, `${file} の弁の真ん中からの隔たり ${offs.map((o) => Math.round(o)).join(",")}`).toBeGreaterThanOrEqual(0.75);

@@ -1,0 +1,6 @@
+mind Visit
+step Ideas
+  say Plan a trip.
+  idea trip as Trip [icon: globe]
+  idea stay as Stay of trip
+  idea ride as Train of trip

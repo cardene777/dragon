@@ -13,7 +13,8 @@ import { cs } from "../blocks/color/draw";
 import { glyph } from "../blocks/icon/draw";
 import { textBox } from "../layout/measure";
 import { type Point, type Rect, type SceneBadge, type SceneBox } from "../layout/scene";
-import { type Corner, EASE, LOOK, MOTION, type TextStyle } from "../look/values";
+import { type Corner, EASE, LOOK, MOTION, type TextStyle, normalSize, text } from "../look/values";
+import { currentDesign } from "../look/design";
 import type { Span, Timeline } from "../timeline";
 import { r1 } from "./round";
 import type { PipePiece } from "./breaks";
@@ -22,6 +23,14 @@ import type { Frame, Motion } from "./motion";
 
 export const esc = (s: string): string =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** SVGの定義と `url(#…)` で同じ名前を参照する。符号化した名前の先頭は、元の名前と区別する。 */
+export function svgIdPart(key: string): string {
+  const prefix = "encoded-";
+  if (/^[\p{L}\p{N}_-]+$/u.test(key) && !key.startsWith(prefix)) return key;
+  return prefix + [...key].map((char) => char.codePointAt(0)!.toString(16)).join("-");
+}
+
 /**
  * 箱と囲みを描いた要素に付ける、記法の id (`box <id>` と `group <id>`) を持つ属性 (#3795)。
  * 図を置いた頁は箱を押した時に `closest('[data-node]')` で押した箱の id を読む。名前の字で探すと同じ名前の箱を取り違えるため。
@@ -33,12 +42,49 @@ export const nodeAttr = (id: string): string => ` ${NODE_ATTR}="${esc(id)}"`;
 /** 座標を小数 2 桁に丸める。角の形 (`corner.ts`) も読むため、置き場は `round.ts` が持つ */
 export { r1 };
 
+/** 量を表す形の塗りに、同じ輪郭で斜線を重ねる。 */
+export function quantityHatch(mark: string, paint: "fill" | "stroke" = "fill"): string {
+  return mark
+    .replace(/ data-(?!dg-shared=)[\w-]+="[^"]*"/gu, "")
+    .replace(
+      /class="([^"]*)"/u,
+      `class="$1 dg-quantity-hatch" data-quantity="${paint}" aria-hidden="true"`,
+    );
+}
+
+export function quantitySurface(
+  mark: string,
+  ctx: Ctx,
+  paint: "fill" | "stroke" = "fill",
+  mask?: string,
+  outline: "standard" | "band" | "thick" | "none" = "standard",
+): string {
+  if (!ctx.paper) return mark;
+  const hatch = quantityHatch(mark, paint);
+  if (ctx.quantityPigment) {
+    const base = mark.replace(/^(<\w+) /u, `$1 data-quantity-pigment="${paint}" `);
+    const lines = hatch.replace(" data-quantity=", ' data-pigment-hatch="" data-quantity=');
+    return (
+      base +
+      (mask ? `<g mask="url(#${mask})">${lines}</g>` : lines) +
+      (paint === "fill" && outline !== "none"
+        ? mark
+            .replace(/ data-(?!dg-shared=)[\w-]+="[^"]*"/gu, "")
+            .replace(/^(<\w+) /u, `$1 data-pigment-outline="${outline}" aria-hidden="true" `)
+        : "")
+    );
+  }
+  const base = mark.replace(/^(<\w+) /u, `$1 data-quantity-base="${paint}" `);
+  return base + (mask ? `<g mask="url(#${mask})">${hatch}</g>` : hatch);
+}
+
 /**
  * 点を辿る線。曲がる所は共通の値の表の半径 (`LOOK.edge.bend`) で丸め、直角の角を作らない (#3171)。
  * 角を落とす色味 (`corner` の `cut`) では、`LOOK.edge.square` 度以上曲がる折れ目を丸めずに直角で描く。
  * 点で区切って描いた曲線 (git の枝の線、同じ箱へ戻る輪) は 1 つの曲がりが緩いので、丸めのまま残る (#3358)
  */
 export function pathOf(points: Point[], corner: Corner): string {
+  const unit = currentDesign().type?.unit ?? 1;
   const pts = points.filter(
     (p, i) =>
       i === 0 || p[0] !== (points[i - 1] as Point)[0] || p[1] !== (points[i - 1] as Point)[1],
@@ -56,7 +102,14 @@ export function pathOf(points: Point[], corner: Corner): string {
       d += ` L ${r1(bx)} ${r1(by)}`;
       continue;
     }
-    const a = Math.min(LOOK.edge.bend, l1 / 2, l2 / 2);
+    const tip = i === pts.length - 2 ? currentDesign().surface?.arrow : undefined;
+    const bend = currentDesign().surface?.corner;
+    const a = Math.min(
+      bend === undefined ? LOOK.edge.bend : bend / unit,
+      l1 / 2,
+      l2 / 2,
+      tip === undefined ? Infinity : Math.max(0, l2 - tip / unit - 2),
+    );
     d += ` L ${r1(bx - ((bx - ax) / l1) * a)} ${r1(by - ((by - ay) / l1) * a)} Q ${r1(bx)} ${r1(by)} ${r1(bx + ((cx - bx) / l2) * a)} ${r1(by + ((cy - by) / l2) * a)}`;
   }
   if (pts.length > 1) {
@@ -67,17 +120,52 @@ export function pathOf(points: Point[], corner: Corner): string {
 }
 
 /** 矢じり。線の最後の 2 点の向きに開く。 */
-export function arrowHead(points: Point[]): string {
+export function arrowHeadPoints(points: Point[]): [Point, Point, Point] {
   const [ex, ey] = points[points.length - 1] as Point;
   const [px, py] = points[points.length - 2] as Point;
   const len = Math.hypot(ex - px, ey - py) || 1;
   const dx = (ex - px) / len;
   const dy = (ey - py) / len;
-  const { arrow: a, arrowHalf: h } = LOOK.edge;
-  return `M ${r1(ex - dx * a - dy * h)} ${r1(ey - dy * a + dx * h)} L ${r1(ex)} ${r1(ey)} L ${r1(ex - dx * a + dy * h)} ${r1(ey - dy * a - dx * h)}`;
+  const surface = currentDesign().surface;
+  const arrows = surface ?? LOOK.edge;
+  const unit = currentDesign().type?.unit ?? 1;
+  const [arrow, arrowHalf] = [arrows.arrow / unit, arrows.arrowHalf / unit];
+  const k = surface ? Math.min(1, Math.max(0, len - 1) / arrow) : 1;
+  const [a, h] = [arrow * k, arrowHalf * k];
+  return [
+    [ex - dx * a - dy * h, ey - dy * a + dx * h],
+    [ex, ey],
+    [ex - dx * a + dy * h, ey - dy * a - dx * h],
+  ];
+}
+
+export function arrowHead(points: Point[]): string {
+  return arrowHeadPoints(points)
+    .map(([x, y], i) => `${i === 0 ? "M" : "L"} ${r1(x)} ${r1(y)}`)
+    .join(" ");
 }
 
 export interface Ctx {
+  pagePlayback?: boolean;
+  exportPlayback?: boolean;
+  cargoArtwork?: Pick<
+    import("../layout/scene").Layout,
+    "boxes" | "labels" | "lifelines" | "width" | "height"
+  >;
+  cargoObstacles?: readonly import("../layout/scene").Rect[];
+  settled?: boolean;
+  paper?: boolean;
+  boxAppearance?: ReadonlyMap<string, import("../blocks/box/appearance").ColoredBox>;
+  drawnCargo?: Set<string>;
+  paints?: Readonly<Record<string, string>>;
+  quantityPigment?: boolean;
+  objectReveal?: import("./reveal").Reveal;
+  arrivalRoutes?: readonly import("../layout/scene").SceneEdge[];
+  titleOutside?: boolean;
+  showDescription?: boolean;
+  stepNumbers?: boolean;
+  edgeWeight?: "quiet";
+  primaryBox?: string;
   m: Motion;
   t: Timeline;
   /** 図の名前。図の中の定義 (影の filter、封の縞) の名札に使う */
@@ -112,17 +200,21 @@ export interface Ctx {
    */
   frame?: (box: SceneBox, cls: string, extra: string, rect: Rect, corner: Corner) => string | undefined;
   /** 箱の名前の字の書き方 (#3561)。手順の図の部品を読んだ図だけが持ち、本筋に無い箱の薄い名前と、問いを折った判断の行を書く。基準線を `y` に置く */
-  boxName?: (box: SceneBox, ink: Ink[], x: number, y: number) => string;
+  boxName?: (box: SceneBox, ink: Ink[], x: number, y: number, centered: boolean) => string;
+  boxNameSize?: number;
+  boxNoteSize?: number;
 }
 
 /** 動く物の速さの緩急。走り始めと着く前をゆっくりにする。運ぶ物と、時計の文字盤の見た目の針 (#3638) が同じ緩急で動く */
-export const easeInOut = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+export const easeInOut = (t: number): number =>
+  t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 
 /** 和文を含む字の、和文の字で描く時の字の形 */
-export const sansOf = (t: TextStyle): TextStyle => ({ ...t, family: "sans" });
+export const sansOf = (t: TextStyle): TextStyle => text(normalSize(t), t.weight);
 
 /** 字の形を CSS の `font` の値にする。字の族は CSS の変数で引く */
-export const cssFont = (t: TextStyle): string => `font:${t.weight} ${t.size}px var(--${t.family})`;
+export const cssFont = (t: TextStyle): string =>
+  `font:${t.weight} ${normalSize(t)}px var(--${t.family})`;
 /** 色の役の色 (`--c`) を `pct` の割合で `base` に混ぜた CSS の色 */
 export const cssMix = (pct: number, base = "var(--surf)"): string =>
   `color-mix(in srgb,var(--c) ${pct}%,${base})`;
@@ -139,10 +231,12 @@ export function write(
   text: string,
   style: TextStyle,
   shown: Shown[] = ALWAYS,
-  anchor?: "start" | "middle",
+  anchor?: "start" | "middle" | "end",
+  baseline?: "central",
 ): string {
-  ink?.push({ text, rect: textBox(text, x, y, style, anchor), shown });
-  return `<text class="${cls}" x="${r1(x)}" y="${r1(y)}"${anchor ? ` text-anchor="${anchor}"` : ""}>${esc(text)}</text>`;
+  const measuredY = baseline ? y + style.size * 0.3 : y;
+  ink?.push({ text, rect: textBox(text, x, measuredY, style, anchor), shown });
+  return `<text class="${cls}" x="${r1(x)}" y="${r1(y)}"${anchor ? ` text-anchor="${anchor}"` : ""}${baseline ? ` dominant-baseline="${baseline}"` : ""}>${esc(text)}</text>`;
 }
 
 /** 時刻の範囲 `[[a, b], ...]` の間だけ出る。 */
@@ -191,7 +285,7 @@ export function doneMark(box: SceneBox, at: number, ctx: Ctx): string {
  */
 export function badge(b: SceneBadge, ctx: Ctx, grey = false): string {
   // 止めて置く図は段を送らないので、段の番号を出さない (#3801)
-  if (ctx.figure) return "";
+  if (ctx.figure || ctx.stepNumbers === false) return "";
   const { m } = ctx;
   const span = ctx.t.steps[b.step] as Span;
   const a = span.start;

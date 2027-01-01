@@ -1,0 +1,20 @@
+// The steps from returning shoes to getting the money back.
+steps Return shoes and get your money back
+box apply as Request a return [note: on the order page, icon: clipboard-list]
+box pack as Pack the box [note: use the original box, icon: package]
+box label as Attach the label [note: sent by email, icon: tag]
+box send as Hand it over [note: at a store or by pickup, icon: truck]
+box refund as Get the refund [note: to your card in 3 days, icon: hand-coins, color: blue]
+about apply: Press Return on the order page and pick a reason. Apply within 14 days of delivery.
+about pack: Put in the shoes and all the paper that came with them. Any box of a similar size will do.
+about label: Print the label that arrives by email and stick it on top of the box.
+about send: Take it to a nearby store or have it picked up. Keep the receipt until the refund arrives.
+about refund: The money goes back to the same card within 3 days of the shoes reaching the shop.
+step Get ready
+  say Apply, pack the box, and attach the label.
+  apply -> pack
+  pack -> label
+step Send
+  say Hand over the parcel and the money comes back.
+  label -> send
+  send -> refund

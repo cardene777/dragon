@@ -22,6 +22,13 @@ if (mode === "clean") {
     cpSync(join(source, "LICENSE"), join(fonts, `${name}-LICENSE`));
     css.push(packageCss.replaceAll("url(./files/", "url(fonts/"));
   }
+  const assets = join(root, "src", "look", "assets");
+  const handwritten = readFileSync(join(assets, "yusei.css"), "utf8");
+  for (const [, file] of handwritten.matchAll(/url\("\.\/yusei\/([^"]+\.woff2)"\)/gu)) {
+    cpSync(join(assets, "yusei", file), join(fonts, file));
+  }
+  cpSync(join(assets, "YuseiMagic-OFL.txt"), join(fonts, "YuseiMagic-OFL.txt"));
+  css.push(handwritten.replaceAll('"./yusei/', "fonts/").replaceAll('.woff2")', ".woff2)"));
   writeFileSync(join(standalone, "dragon.css"), css.join("\n"));
 } else {
   throw new Error("usage: node scripts/build-standalone.mjs <clean|assets>");

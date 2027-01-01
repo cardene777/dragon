@@ -1,0 +1,6 @@
+table 送り方を選ぶ
+column mail as 普通便 [icon: mail]
+column fast as 速達 [note: 翌日に届く, icon: truck, color: blue]
+step 比べる
+  row 届くまで: 3日, 1日
+  row 料金: 500円, 900円

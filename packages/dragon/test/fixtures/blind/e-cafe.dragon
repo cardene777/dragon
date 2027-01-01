@@ -1,0 +1,17 @@
+chart カフェの時間帯ごとの売上 [shape: column, unit: 円]
+
+item t1 as 7時から9時 [color: blue]
+item t2 as 9時から11時 [color: blue]
+item t3 as 11時から13時 [color: blue]
+item t4 as 13時から15時 [color: blue]
+item t5 as 15時から17時 [color: blue]
+item t6 as 17時から19時 [color: blue]
+
+step 1日の売上
+  say 昼の11時から13時がいちばん多く、次が15時から17時です。
+  set t1: 12000
+  set t2: 9000
+  set t3: 31000
+  set t4: 18000
+  set t5: 22000
+  set t6: 11000

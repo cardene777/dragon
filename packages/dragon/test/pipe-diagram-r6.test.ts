@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 第6回の試作の形の配管の図 (#3398)。
+ * 第6回の試作の形のお金の流れ図 (#3398)。
  *
  * `pipe-diagram.test.ts` から分けた組 (#3738)。1 つの file では、混んだ機械で 1 回の実行の上限 (5 分) の中で終わらなかった。
  */
@@ -220,18 +220,35 @@ describe("第6回の試作の形の配管の図 (#3398)", () => {
     expect(sea, "色味 sea が値の表に無い").toBeDefined();
     const source = exampleJson("swap.json");
     for (const theme of ["light", "dark"] as const) {
-      // 色味を指定しない配管の図は sea で描く
-      const plain = draw("renderDiagram")(source, { theme });
+      // 色味を指定しないお金の流れ図は sea で描く
+      const plain = draw("renderDiagram")(source, { design: "classic", theme });
       expect(plain.palette, `色味を指定しない配管の図 (${theme}) の色味`).toBe("sea");
       const vars = figureVars(plain.svg);
       for (const key of ["bg", "ink", "c-blue", "c-amber", "c-green"]) expect(vars[key], `色味を指定しない配管の図 (${theme}) の ${key}`).toBe(sea?.[theme]?.[key]);
       // 色味を指定した時はその色味で描く
-      const paper = draw("renderDiagram")(source, { theme, palette: "paper" });
+      const paper = draw("renderDiagram")(source, { design: "classic", theme, palette: "paper" });
       expect(paper.palette, `色味 paper を指定した配管の図 (${theme}) の色味`).toBe("paper");
       expect(figureVars(paper.svg)["c-blue"], `色味 paper を指定した配管の図 (${theme}) の c-blue`).toBe(palettes.paper?.[theme]?.["c-blue"]);
     }
-    // 配管の図以外の図の既定の色味は変えない
-    expect(draw("renderDiagram")(exampleJson("oauth.json")).palette, "配管の図以外の図の既定の色味").toBe("paper");
+    // お金の流れ図以外の図の既定の色味は変えない
+    expect(
+      draw("renderDiagram")(exampleJson("oauth.json"), { design: "classic" }).palette,
+      "従来の配管の図以外の図の既定の色味",
+    ).toBe("paper");
+  });
+
+  it.each(["light", "dark"] as const)("pipe-default-paper-keeps-operation-values-%s", (theme) => {
+    const source = exampleJson("swap.json");
+    const drawn = draw("renderDiagram")(source, { theme });
+    const plain = draw("renderDiagram")(source, { palette: "paper", theme });
+    expect(drawn.palette).toBe("handwritten");
+    const expected = draw("resolvePalette")(
+      theme === "dark" ? "hand-dark-charcoal" : "handwritten",
+    );
+    expect(figureVars(drawn.svg)["ink"]).toBe(expected[theme].ink);
+    expect(figureVars(plain.svg)["ink"]).toBe(draw("PALETTES").paper?.[theme]?.ink);
+    expect(drawn.layout).toEqual(plain.layout);
+    expect(/<text[^>]*>[^<]*USDC/u.test(drawn.svg), "既定の残高の字").toBe(true);
   });
 
   it("pipe-r6-parts-live-in-blocks", () => {
@@ -248,7 +265,7 @@ describe("第6回の試作の形の配管の図 (#3398)", () => {
       const path = `packages/dragon/src/blocks/${block}/draw.ts`;
       const text = repoText(path);
       expect(text, `${path} が無い`).not.toBe("");
-      // 部品はブロックの描き方が描き、配管の図の描き方はそれを呼んで組む
+      // 部品はブロックの描き方が描き、お金の流れ図の描き方はそれを呼んで組む
       for (const name of names) {
         expect(new RegExp(`export (?:function|const) ${name}\\b`, "u").test(text), `${path} が ${name} を描かない`).toBe(true);
         expect(

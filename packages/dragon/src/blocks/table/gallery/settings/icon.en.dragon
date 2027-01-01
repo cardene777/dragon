@@ -1,0 +1,8 @@
+er Orders
+table orders as Orders [icon: doc]
+  field id: 42 [key]
+table people as Buyers [icon: user]
+  field order: 42 [ref: orders.id]
+step Read
+  say Read the orders.
+  pick orders.id

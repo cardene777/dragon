@@ -32,7 +32,8 @@ export interface Card {
 }
 
 const num = (el: Element, attr: string): number => Number(el.getAttribute(attr));
-const rectOf = (el: Element | null): Rect | undefined => (el ? { x: num(el, "x"), y: num(el, "y"), w: num(el, "width"), h: num(el, "height") } : undefined);
+const rectOf = (el: Element | null): Rect | undefined =>
+  el ? { x: num(el, "x"), y: num(el, "y"), w: num(el, "width"), h: num(el, "height") } : undefined;
 
 /** 2 つの四角が `pad` より近いか重なる */
 export const overlap = (a: Rect, b: Rect, pad = 0): boolean => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
@@ -52,7 +53,11 @@ interface GitMoveLine {
 /** 運ぶ物が走る線。枝分かれの図では、運ぶ物は札を動かす線を走る */
 function linesOf(layout: Motion["rendered"]["layout"]): LaidEdge[] {
   const moves = (layout as { moves?: GitMoveLine[] }).moves ?? [];
-  const git = moves.flatMap((mv) => (mv.line ? [{ step: mv.step, event: mv.event, from: mv.ref, to: mv.target ?? mv.ref, points: mv.line }] : []));
+  const git = moves.flatMap((mv) =>
+    mv.line
+      ? [{ step: mv.step, event: mv.event, from: mv.ref, to: mv.target ?? mv.ref, points: mv.line }]
+      : [],
+  );
   return [...layout.edges, ...git];
 }
 
@@ -61,15 +66,31 @@ export function carried(m: Motion): Carried[] {
   const { layout, timeline } = m.rendered;
   const lines = linesOf(layout);
   // 枝分かれの図の札 (`data-ref`) は運ぶ物の札と同じ見た目だが、運ぶ物ではない
-  const parts = [...m.doc.querySelectorAll(".dg-coin, .dg-car, .dg-env")].filter((el) => !el.closest("[data-ref]"));
-  const shapes = [...new Set(parts.map((el) => el.parentElement as Element))];
-  const spans = timeline.carriers.filter((c) => lines.some((e) => e.step === c.step && e.event === c.event));
-  if (shapes.length !== spans.length) throw new Error(`運ぶ物の部品 ${shapes.length} 個と時刻 ${spans.length} 件が合わない`);
+  const shapes = new Set<Element>();
+  for (const part of m.doc.querySelectorAll(".dg-coin, .dg-car, .dg-env, .dg-gl")) {
+    if (part.closest("[data-ref]")) continue;
+    for (let layer = part.parentElement; layer; layer = layer.parentElement) {
+      const length = m.value(layer, "transform", 0)?.length ?? 0;
+      if (length !== 2 && length !== 3) continue;
+      shapes.add(layer);
+      break;
+    }
+  }
+  const spans = timeline.carriers.filter((c) =>
+    lines.some((e) => e.step === c.step && e.event === c.event),
+  );
+  if (shapes.size !== spans.length)
+    throw new Error(`運ぶ物の部品 ${shapes.size} 個と時刻 ${spans.length} 件が合わない`);
+  const ordered = [...shapes];
   return spans.map((c, i) => {
-    const g = shapes[i] as Element;
+    const g = ordered[i] as Element;
     const coin = g.querySelector(".dg-coin");
     const body = g.querySelector(".dg-car, .dg-env");
-    const half: [number, number] = coin ? [num(coin, "r"), num(coin, "r")] : [num(body as Element, "width") / 2, num(body as Element, "height") / 2];
+    const half: [number, number] = coin
+      ? [num(coin, "r"), num(coin, "r")]
+      : body
+        ? [num(body, "width") / 2, num(body, "height") / 2]
+        : [LOOK.carrier.envW / 2, LOOK.carrier.envW / 2];
     const edge = lines.find((e) => e.step === c.step && e.event === c.event) as LaidEdge;
     return { g, half, edge, step: c.step, start: c.start, depart: c.depart, arrive: c.arrive, end: c.end };
   });
@@ -122,4 +143,5 @@ export function doneRect(m: Motion, id: string): Rect | undefined {
 }
 
 /** 運ぶ物が出発を待つ時刻。待つ間が無ければ `undefined` */
-export const waiting = (c: Carried): number | undefined => (c.depart - c.start > 0.05 ? (c.start + c.depart) / 2 : undefined);
+export const waiting = (c: Carried): number | undefined =>
+  c.depart - c.start > 0.05 ? (c.start + c.depart) / 2 : undefined;

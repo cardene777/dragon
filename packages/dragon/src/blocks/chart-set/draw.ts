@@ -14,11 +14,65 @@
 import type { ChartArc } from "../../kinds/chart/layout";
 import { CHART_LOOK } from "../../look/chart";
 import { EASE, MOTION } from "../../look/values";
-import type { Frame, Props } from "../../render/motion";
-import type { Ctx } from "../../render/parts";
+import { eased, type Frame, type Props } from "../../render/motion";
+import { esc, r1, type Ctx } from "../../render/parts";
+import { currentDesign } from "../../look/design";
 import type { Span } from "../../timeline";
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
+
+/** SVG-only numeric counter driven by the same easing as the quantitative surface. */
+export function countTo(
+  ctx: Ctx,
+  options: {
+    x: number;
+    y: number;
+    from: number;
+    to: number;
+    start: number;
+    end: number;
+    cls: string;
+    anchor?: "start" | "middle" | "end";
+    format?: (value: number) => string;
+    suffix?: { text: string; className: string };
+  },
+): string {
+  if (!ctx.paper || ctx.figure || options.from === options.to) return "";
+  const { x, y, from, to, start, end, cls, anchor = "start", format = String } = options;
+  const count = Math.min(
+    currentDesign().composition?.counterSamples ?? 20,
+    Math.max(1, Math.ceil(Math.abs(to - from))),
+  );
+  const step = (end - start) / count;
+  const decimals = Math.min(3, Math.max(0, String(to).split(".")[1]?.length ?? 0));
+  let out = "";
+  for (let i = 0; i < count; i++) {
+    const value = Number((from + (to - from) * eased(EASE.inOut, i / count)).toFixed(decimals));
+    const a = start + step * i;
+    const b = a + step;
+    const motion = ctx.m.kf([
+      [0, { opacity: 0 }, "steps(1,end)"],
+      [a, { opacity: 1 }, "steps(1,end)"],
+      [b, { opacity: 0 }],
+    ]);
+    const unit = options.suffix
+      ? `<tspan class="${esc(options.suffix.className)}">${esc(options.suffix.text)}</tspan>`
+      : "";
+    out += `<text class="${cls} dg-a" aria-hidden="true" text-anchor="${anchor}" x="${r1(x)}" y="${r1(y)}" style="${motion}" xml:space="preserve">${esc(format(value))}${unit}</text>`;
+  }
+  return out;
+}
+
+/** Keep the settled number legible from the exact end of the fill. */
+export function numberVisible(ctx: Ctx, a: number, b: number): string {
+  return ctx.paper
+    ? ctx.m.kf([
+        [0, { opacity: 0 }, "steps(1,end)"],
+        [a, { opacity: 1 }, "steps(1,end)"],
+        [b < ctx.m.last ? b : ctx.m.total, { opacity: b < ctx.m.last ? 0 : 1 }],
+      ])
+    : ctx.m.vis(a, b);
+}
 
 /** 段 `s` の値が動き始める時刻 */
 export const movesAt = (ctx: Ctx, s: number): number => (ctx.t.steps[s] as Span).start + MOTION.edgeAt;
@@ -59,6 +113,11 @@ export function arcMotion(arcs: ChartArc[], r: number, ctx: Ctx): string {
 export function barMotion(ratios: number[], ctx: Ctx): string {
   const state = (ratio: number): Props => ({ transform: `scaleX(${Math.round(ratio * 1000) / 1000})`, opacity: ratio > 0 ? 1 : 0 });
   return ctx.m.kf(stepFrames(ctx, ratios.map(state), () => state(0)));
+}
+
+export function barWidthMotion(widths: number[], ctx: Ctx): string {
+  const state = (width: number): Props => ({ width: `${r2(width)}px`, opacity: width > 0 ? 1 : 0 });
+  return ctx.m.kf(stepFrames(ctx, widths.map(state), () => state(0)));
 }
 
 /**

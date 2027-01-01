@@ -5,5 +5,6 @@
  */
 import "../kinds/all";
 import "../blocks/icon/sets-all";
+import "./pen-all";
 
 export * from "./draw";

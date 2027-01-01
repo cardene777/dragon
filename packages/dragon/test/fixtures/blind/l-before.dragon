@@ -1,0 +1,9 @@
+compare 注文画面を直した結果
+column before as 直す前
+column after as 直した後 [color: blue]
+step 前と後
+  say どの数字も直した後のほうが良くなりました。
+  row 入力する欄: 14個, 6個
+  row 注文にかかる時間: 4分, 90秒
+  row 途中でやめる人: 38%, 17%
+  row 入力の間違い: 月120件, 月35件

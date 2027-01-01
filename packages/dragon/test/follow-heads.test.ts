@@ -1,19 +1,27 @@
 // @vitest-environment jsdom
 /**
- * 寄って追う時系列図で、頭の箱の列を窓の上端に貼る (#3118)。
+ * 寄って追うシーケンス図で、頭の箱の列を窓の上端に貼る (#3118)。
  *
  * 頭の箱は図の上端に、段の線は図の下の方に在り、窓に両方は入らない。頭の箱の字の書き換えが窓の外で起き、見えなかった。
  * 頭の列を窓の上端に貼り、窓が横に動く時だけ一緒に動かす。線は頭の列の下の残りの高さで真ん中に見せる。
  * 頭の列は窓を切り抜く部品の中の `.dg-hd` で、地の四角 `.dg-hd-bg` の高さが頭の列の高さ、横に動かす部品が `.dg-hd > .dg-a`。
  * 頭の列の頭の箱は、アイコンを外した名前と下の字の 2 段にして、線を見せる高さを広げる (#3120)。
  * 窓の横の全体図の四角は、頭の列の下の線を見せる所だけを囲む (#3122)。
- * 窓が図の高さを全部見せる短い時系列図は頭の列を貼らず、図の頭の箱をそのまま見せ、箱の行を 2 重に映さない (#3834)。
+ * 窓が図の高さを全部見せる短いシーケンス図は頭の列を貼らず、図の頭の箱をそのまま見せ、箱の行を 2 重に映さない (#3834)。
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { api, exampleJson } from "./diagram-support";
-import { type Diagramish, overflow, place, type Placed, releasePlaced, round } from "./follow-support";
+import {
+  CLASSIC_FOLLOW,
+  type Diagramish,
+  overflow,
+  place,
+  type Placed,
+  releasePlaced,
+  round,
+} from "./follow-support";
 import { draw } from "./render-support";
 import "../src/kind-use/architecture";
 import "../src/kind-use/sequence";
@@ -32,34 +40,35 @@ const SWAPS: [number, string, string][] = [
  * 頭の列の下の残りの高さで線を真ん中に見せる位置で、頭の列の高さの半分 (28px) だけ上に寄り、
  * 図の頭の箱の下 (図の上から 96px) から線を見せ始める位置と、図の下端で止まる。
  * 2 段の頭の列を貼る試しの形 (#3120) で、枠の幅ごとに測った `[段, x, y]`。
- * 時系列図の行を詰めた形 (#3177) で測り直した。線が上に寄った分だけ窓も上で止まる。
+ * シーケンス図の行を詰めた形 (#3177) で測り直した。線が上に寄った分だけ窓も上で止まる。
  * 560px は図が低くなって右の全体図が太り、窓が 28px ほど狭くなるので、窓の左端が 14px ほど右へずれる。
  * 560px の段 10 は、窓が表を除いた図の下端で止まる高さ (#3270)
  * 一番左の箱の左に留まる札「challenge」にも図の枠の余白を取り、図の中身が 13.7px 右へ寄ったので、段 1 の外の窓の左端も 13.7px 右へずれた (#3515)
  * 等幅の字の … を普通の字の ... の幅で測るので (Tracelyth #236)、560px の段 1 の外の窓の左端が 1.43px 右へずれた (#3761)
+ * 横の位置は承認済みの fix-40 の配布物で測り直した。段の高さは変わっていない。
  */
 const UNDER: Record<number, [number, number, number][]> = {
   390: [
     [1, 0, 40],
     [2, 113.2, 40],
-    [3, 48.7, 40],
-    [4, 50.2, 119],
-    [5, 50.2, 209],
-    [6, 117.25, 281],
-    [7, 128.7, 317],
-    [8, 265.7, 368],
-    [10, 199.45, 452],
+    [3, 53.93, 40],
+    [4, 55.43, 119],
+    [5, 55.43, 209],
+    [6, 116, 281],
+    [7, 133.93, 317],
+    [8, 276.17, 368],
+    [10, 204.69, 452],
   ],
   560: [
     [1, 0, 40],
-    [2, 112.2, 40],
-    [3, 47.7, 40],
-    [4, 49.2, 69],
-    [5, 49.2, 159],
-    [6, 116.25, 231],
-    [7, 127.7, 267],
-    [8, 264.7, 318],
-    [10, 198.45, 392],
+    [2, 112.03, 40],
+    [3, 52.76, 40],
+    [4, 54.26, 69],
+    [5, 54.26, 159],
+    [6, 114.83, 231],
+    [7, 132.76, 267],
+    [8, 275, 318],
+    [10, 203.51, 392],
   ],
 };
 /** 頭の列の高さと、頭の列の頭の箱の高さ (#3120) */
@@ -69,7 +78,7 @@ const HEAD_H = 40;
 const LINE_ROOM: Record<number, number> = { 390: 264, 560: 364 };
 
 /**
- * 段 4 で線を 6 本引く時系列図。段 4 の線と札の並び (312px) は、頭の列の下の残りの高さ (224px) より高く、窓の高さ (320px) より低い。
+ * 段 4 で線を 6 本引くシーケンス図。段 4 の線と札の並び (312px) は、頭の列の下の残りの高さ (224px) より高く、窓の高さ (320px) より低い。
  * 丸を窓に入れるかを窓の高さ全部で見ると、段 4 の丸が頭の列に隠れる
  */
 const send = (from: string, to: string, label: string): Diagramish => ({ type: "edge", from, to, label, carry: { kind: "envelope" } });
@@ -262,7 +271,7 @@ describe("寄って追う時系列図で頭の列を窓の上端に貼る (#3118
   it("fixed-view-cards-match-layout", () => {
     // 箱の縁を描く部分は頭の列の箱と共に使う (#3120)。止めて見せる図の箱の縁は、置き場所の箱と同じ四角に在る
     for (const file of ["oauth.json", "ccip.json"]) {
-      const { svg, layout } = draw("renderDiagram")(exampleJson(file));
+      const { svg, layout } = draw("renderDiagram")(exampleJson(file), CLASSIC_FOLLOW);
       const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
       const cards = [...doc.querySelectorAll("rect.dg-st")].map((c) => ["x", "y", "width", "height"].map((a) => Number(c.getAttribute(a))));
       expect(cards, `${file} の止めて見せる図の箱の縁`).toEqual(layout.boxes.map((b) => [b.x, b.y, b.w, b.h].map(round)));
@@ -358,7 +367,7 @@ describe("寄って追う図の全体図の四角が、窓に見えている所�
 });
 
 /**
- * 箱 4 つと段 4 つの短い時系列図 (#3834)。幅 390px では図が枠に収まらず寄って追う形になり、図の高さは窓に収まる。
+ * 箱 4 つと段 4 つの短いシーケンス図 (#3834)。幅 390px では図が枠に収まらず寄って追う形になり、図の高さは窓に収まる。
  * bitsumi の頁で箱の行が 2 重に映った図 (箱 3 つか 4 つ、段 4 つか 5 つ) と同じ形にする
  */
 const SHORT_TEXT = [
@@ -406,7 +415,7 @@ function stripHeight(p: Placed): number {
 
 /**
  * 段 `step` の止め絵で窓に映る箱の行の数 (#3834)。窓の上端の頭の列が在れば 1 行と数え、
- * 図の頭の箱 (見た目を選んだ時系列図は列の頭の下の器と札まで) が頭の列の下の窓に少しでも映れば、もう 1 行と数える
+ * 図の頭の箱 (見た目を選んだシーケンス図は列の頭の下の器と札まで) が頭の列の下の窓に少しでも映れば、もう 1 行と数える
  */
 function headRowsAt(p: Placed, step: number): number {
   const strip = stripHeight(p);
@@ -427,7 +436,13 @@ describe("窓に高さが収まる短い時系列図は頭の列を貼らず、�
     expect(camera?.querySelectorAll(".dg-ic").length ?? 0, "窓の中身の頭の箱のアイコン").toBeGreaterThanOrEqual(p.layout.boxes.length);
     // 窓は図の高さを全部見せ、縦に動かず横にだけ追う
     const wins = Array.from({ length: p.steps }, (_, s) => p.windowAt(s));
-    const out = wins.flatMap((w, s) => (Math.abs(w.y) > 0.01 || w.h < p.layout.height - 0.01 ? [`段 ${s + 1} の窓 (y ${round(w.y)}、高さ ${round(w.h)}) が図の高さ ${round(p.layout.height)} を全部見せない`] : []));
+    const out = wins.flatMap((w, s) =>
+      Math.abs(w.y) > 0.01 || w.h < p.layout.height - 0.01
+        ? [
+            `段 ${s + 1} の窓 (y ${round(w.y)}、高さ ${round(w.h)}) が図の高さ ${round(p.layout.height)} を全部見せない`,
+          ]
+        : [],
+    );
     expect(out, "図の高さを全部見せない段").toEqual([]);
     expect(Math.max(...wins.map((w) => w.x)), "窓が横に動かない").toBeGreaterThan(0);
   });
@@ -443,7 +458,7 @@ describe("窓に高さが収まる短い時系列図は頭の列を貼らず、�
   });
 
   it("follow-heads-never-doubled", () => {
-    // 幅 390px で寄って追う形になる見本と見本帳の時系列図と、線の範囲が頭の列の下に収まる高い図 (retry)
+    // 幅 390px で寄って追う形になる見本と見本帳のシーケンス図と、線の範囲が頭の列の下に収まる高い図 (retry)
     const figures: [string, string | Diagramish][] = [
       ["api.en", "api.en.json"],
       ["wallet", "wallet.json"],
@@ -481,8 +496,15 @@ describe("窓に高さが収まる短い時系列図は頭の列を貼らず、�
   });
 
   it("follow-pipe-look-keeps-band", () => {
-    // 見た目を選んだ時系列図は、短い図でも列の頭と器を帯に留め、元の列の頭を帯の下に隠す (Tracelyth #86)
-    const p = place("pipe の短い時系列図", notation("pipe の短い時系列図", SHORT_TEXT.replace("sequence 提案が決まるまで", "sequence 提案が決まるまで [shape: pipe]")), 390);
+    // 見た目を選んだシーケンス図は、短い図でも列の頭と器を帯に留め、元の列の頭を帯の下に隠す (Tracelyth #86)
+    const p = place(
+      "pipe の短い時系列図",
+      notation(
+        "pipe の短い時系列図",
+        SHORT_TEXT.replace("sequence 提案が決まるまで", "sequence 提案が決まるまで [shape: pipe]"),
+      ),
+      390,
+    );
     expect(stripHeight(p), "pipe の見た目の短い時系列図に帯が無い").toBeGreaterThan(0);
     const out: string[] = [];
     for (let s = 0; s < p.steps; s++) {

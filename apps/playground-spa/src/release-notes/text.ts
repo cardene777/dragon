@@ -20,8 +20,8 @@ export const RELEASE_NOTES_TEXT: Readonly<Record<Lang, ReleaseNotesText>> = {
     crumb: "道筋",
     eyebrow: (version) => `公開の記録 · ${version} が最新`,
     accent: "履歴",
-    lead: "dragon の今の版を示す。版ごとの詳しい変更は GitHub 上の CHANGELOG.ja.md で読める。",
-    changelog: "変更の記録を GitHub で見る",
+    lead: "dragonの今の版を示す。版ごとの詳しい変更はGitHub上のCHANGELOG.ja.mdで読める。",
+    changelog: "変更の記録をGitHubで見る",
   },
   en: {
     crumb: "Breadcrumb",

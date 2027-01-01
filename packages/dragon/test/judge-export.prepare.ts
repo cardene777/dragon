@@ -55,7 +55,7 @@ function judgeOf(file: string): { diagram: unknown; facts: JudgeFacts } {
   if (!parsed.ok) throw new Error(`${file} を読めない`);
   const spec = (parsed.diagram as { judge: { rules: unknown[]; cases: { fails?: unknown[] }[] } })
     .judge;
-  const rendered = dragon.renderDiagram(parsed.diagram);
+  const rendered = dragon.renderDiagram(parsed.diagram, { design: "classic" });
   return {
     diagram: parsed.diagram,
     facts: {
@@ -92,6 +92,8 @@ async function filmed(facts: JudgeFacts): Promise<Filmed> {
     join(EXAMPLES, FILMED),
     "--out",
     out,
+    "--design",
+    "classic",
     "--fps",
     String(FILM_RATES.fps),
     "--gif-fps",
@@ -106,10 +108,14 @@ async function filmed(facts: JudgeFacts): Promise<Filmed> {
 /** SVG で描く図の PNG と、描いた SVG の `width` と `height` */
 async function svgPng(): Promise<{ png: string; width: number; height: number }> {
   const diagram: Json = smallSequence();
-  const svg = dragon.renderDiagram(diagram).svg;
+  const svg = dragon.renderDiagram(diagram, { design: "classic" }).svg;
   const [, width = "0", height = "0"] =
     /^<svg\b[^>]*?\swidth="(\d+)"\s+height="(\d+)"/.exec(svg) ?? [];
-  const result = await exportIn(diagram, { outDir: scratch("dragon-svg-png-"), formats: ["png"] });
+  const result = await exportIn(diagram, {
+    outDir: scratch("dragon-svg-png-"),
+    formats: ["png"],
+    design: "classic",
+  });
   return { png: result.files.png as string, width: Number(width), height: Number(height) };
 }
 
@@ -136,6 +142,7 @@ export default async function prepare() {
           await exportIn(judges[file]?.diagram, {
             outDir: scratch("dragon-judge-png-"),
             formats: ["png"],
+            design: "classic",
             ...extra,
           })
         ).files.png as string,

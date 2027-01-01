@@ -19,15 +19,15 @@ interface Playground {
   exampleText: (key: string, lang: Lang) => string | undefined;
   LATER_EXAMPLES: { start: () => void; state: () => { status: string } };
   sampleGroups: (lang: Lang, arrived: boolean) => { kind: string; samples: { key: string }[] }[];
-  syntaxLines: (lang: Lang) => { id: string; lines: string[] }[];
+  shelfSections: (kind: "chart" | "cycle" | "lineup" | "matrix" | "sankey" | "venn", lang: Lang) => { id: string; rows: { code: string }[] }[];
   samplesOf: (kind: string) => string[];
 }
 
 const playgroundFile = (path: string): Promise<object> => import(/* @vite-ignore */ join(ROOT, "apps/playground-spa/src", path));
 
-const { EXAMPLE_KEYS, exampleText, LATER_EXAMPLES, sampleGroups, syntaxLines, samplesOf } = Object.assign(
+const { EXAMPLE_KEYS, exampleText, LATER_EXAMPLES, sampleGroups, shelfSections, samplesOf } = Object.assign(
   {},
-  ...(await Promise.all(["examples.ts", "editor/shelf-first.ts", "editor/shelf-items.ts", "catalog/catalog.ts"].map(playgroundFile))),
+  ...(await Promise.all(["examples.ts", "editor/shelf-first.ts", "docs/guide-rows.ts", "catalog/catalog.ts"].map(playgroundFile))),
 ) as Playground;
 
 /** 流れの線の見本。一般の版を出すまでの流れと、Web3 のコントラクトを監査して配るまでの流れ */
@@ -91,8 +91,8 @@ describe("流れの線の見本と棚 (#3624)", () => {
 
   it("lineup-stations-shelf-template-reads", () => {
     for (const lang of LANGS) {
-      const kinds = syntaxLines(lang).find((s) => s.id === "kind")?.lines ?? [];
-      expect(kinds.some((line) => /^lineup <[^>]+> \[shape: stations\]$/u.test(line)), `棚の記法の早見 (${lang}) に lineup の流れの線の頭の行が無い: ${kinds.join(" / ")}`).toBe(true);
+      const kinds = shelfSections("lineup", lang)[0]?.rows.map((row) => row.code) ?? [];
+      expect(kinds.includes("[shape: stations]"), `棚の記法の早見 (${lang}) に lineup の流れの線の頭の行が無い: ${kinds.join(" / ")}`).toBe(true);
       const group = sampleGroups(lang, true).find((g) => g.kind === "lineup");
       expect(group, `棚の見本の束 (${lang}) に列の図の束が無い`).toBeDefined();
       const keys = group?.samples.map((s) => s.key) ?? [];

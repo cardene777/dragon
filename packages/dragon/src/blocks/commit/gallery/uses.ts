@@ -2,6 +2,7 @@
 import type { BlockUses } from "../../gallery";
 
 export const uses = {
+  "attr:commit.tag": (v) => v.commits.some((c) => c.tag !== undefined),
   "head:commit": (v) => v.commits.length > 0,
   "attr:commit.hash": (v) => v.commits.some((c) => c.hash !== undefined),
   "attr:commit.note": (v) => v.commits.some((c) => c.note !== undefined),

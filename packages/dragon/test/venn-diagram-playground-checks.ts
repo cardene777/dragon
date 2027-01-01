@@ -30,7 +30,8 @@ interface Source {
 }
 
 /** repo の file の中身。無ければ空 */
-const repoText = (path: string): string => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "");
+const repoText = (path: string): string =>
+  existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "";
 
 describe("集合の重なりの図の書き方の文書 (#3620)", () => {
   it("venn-docs-describe-the-notation", () => {
@@ -53,7 +54,9 @@ describe("集合の重なりの図の書き方の文書 (#3620)", () => {
       expect(vennFences(text), `${path} に集合の重なりの図として読める dragon の囲みが無い`).toBeGreaterThan(0);
     }
     // README の描ける図の欄に集合の重なりの図が載る
-    expect(/^\| Diagram kinds \|.*\bset overlap diagram\b/imu.test(repoText("README.md")), "README.md の描ける図の欄に set overlap diagram が無い").toBe(true);
+    expect(repoText("README.md"), "README.md にVenn diagramの行が無い").toContain(
+      "| [Venn diagram](",
+    );
     // 使い方の頁は節の本文 (content.ts)、節の記法の例 (docs/examples)、ブロックの段落 (gallery/docs.ts) から組む
     const content = repoText("apps/playground-spa/src/docs/content.ts");
     expect(/SECTIONS = \[[^\]]*"venn"/u.test(content), "使い方の頁の節に集合の重なりの図 (venn) が無い").toBe(true);

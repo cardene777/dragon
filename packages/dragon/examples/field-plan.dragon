@@ -1,0 +1,9 @@
+plan 新しいお店ができるまで
+scale 2024-04-01 2024-07-31
+task design as デザイン 2024-04-01 2024-04-15
+task photo as 写真を撮る 2024-04-15 2024-05-04
+task page as ページを作る 2024-05-01 2024-05-31 [color: blue]
+task check as 確かめる 2024-06-01 2024-06-30
+point open as 公開 at 2024-07-01 [color: green]
+step 今日
+  now -> 2024-05-20

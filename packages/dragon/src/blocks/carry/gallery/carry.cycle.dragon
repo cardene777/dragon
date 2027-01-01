@@ -6,8 +6,8 @@ box ship as 発送する
 box done as 閉じる
 
 step 封筒
-  say 何も書かなければ、封筒が弧の上を走る。
-  order -> pay
+  say carry: mail で封筒が弧の上を走る。
+  order -> pay [carry: mail]
 
 step 札
   say tag で、弧の上を走る札に値を書く。

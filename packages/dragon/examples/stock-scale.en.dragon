@@ -1,0 +1,12 @@
+// Whether the stock is enough, shown on a scale.
+scale White running shoes in stock [unit: pairs]
+range 0 100
+band Too few: 0 20 [color: rose]
+band Just right: 20 70 [color: green]
+band Too many: 70 100 [color: amber]
+about Too few: Under 20 pairs, order from the factory that day. Delivery takes two weeks.
+about Just right: Always keep enough to sell for two weeks.
+about Too many: They take up space, so sell them at a discount.
+step Now
+  say 12 pairs are left. That is too few.
+  set now: 12

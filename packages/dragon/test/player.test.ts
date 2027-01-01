@@ -41,6 +41,7 @@ function prefersReducedMotion(reduce: boolean): void {
 }
 
 const players: Player[] = [];
+const classicPlayer = { design: "classic", controls: "full" } as const;
 afterEach(() => {
   for (const player of players.splice(0)) player.destroy();
   document.body.innerHTML = "";
@@ -49,7 +50,7 @@ afterEach(() => {
 function mount(diagram: Json, options: PlayerOptions = {}): { host: HTMLElement; player: Player } {
   const host = document.createElement("div");
   document.body.appendChild(host);
-  const player = draw("mountDiagram")(host, diagram, options);
+  const player = draw("mountDiagram")(host, diagram, { ...classicPlayer, ...options });
   players.push(player);
   return { host, player };
 }
@@ -76,7 +77,7 @@ function placeAtLoad(diagram: Json, options: PlayerOptions = {}, width?: number)
   const host = document.createElement("div");
   if (width !== undefined) Object.defineProperty(host, "clientWidth", { value: width });
   document.body.appendChild(host);
-  return { host, player: draw("mountDiagram")(host, diagram, options) };
+  return { host, player: draw("mountDiagram")(host, diagram, { ...classicPlayer, ...options }) };
 }
 
 /** 読む段で置いた図を頁に付け直し、件の後処理で壊す */
@@ -120,16 +121,16 @@ describe("動きを嫌う設定", () => {
   it("reduced-motion-shows-stills", () => {
     const oauth = exampleJson("oauth.json") as { steps: { title: string }[] };
 
-    // 設定が無い人には自動で流す
+    // 自動再生を頼んだ場合も、動きを減らさない設定の人にだけ流す
     prefersReducedMotion(false);
-    const moving = mount(oauth);
+    const moving = mount(oauth, { playOnce: true });
     expect(moving.player.playing).toBe(true);
     expect(moving.host.querySelector("svg")?.getAttribute("data-motion")).not.toBe("still");
     moving.player.destroy();
 
     // 設定がある人には、描いた時から止め絵で見せ、釦で段を送る
     prefersReducedMotion(true);
-    const { host, player } = mount(oauth);
+    const { host, player } = mount(oauth, { playOnce: true });
     expect(player.playing).toBe(false);
     expect(host.querySelector("svg")?.getAttribute("data-motion")).toBe("still");
     expect(player.step).toBe(0);
@@ -154,6 +155,21 @@ describe("動きを嫌う設定", () => {
     expect(stepTitle(host)).toBe(oauth.steps[last]?.title);
     expect(player.playing).toBe(false);
   });
+});
+
+it("player-default-starts-on-the-complete-figure-without-controls", () => {
+  prefersReducedMotion(false);
+  const diagram = exampleJson("oauth.json") as { steps: { title: string }[] };
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const player = draw("mountDiagram")(host, diagram);
+  players.push(player);
+  expect(player.playing).toBe(false);
+  expect(player.step).toBe(diagram.steps.length - 1);
+  const figure = host.querySelector<SVGSVGElement>('svg[data-dragon="figure"][data-view="fixed"]');
+  expect(figure?.style.getPropertyValue("--play")).toBe("paused");
+  expect(host.querySelector('button[data-dragon="play"]')).toBeNull();
+  expect(host.querySelector('button[data-dragon="next"]')).toBeNull();
 });
 
 describe("読み上げ", () => {
@@ -222,6 +238,7 @@ describe("飛び先を持つ図の読み上げ (#3329)", () => {
   it("player-linked-figure-stays-readable", () => {
     prefersReducedMotion(false);
     const { host, player } = mount(linked());
+    click(host, "toggle");
     expect(player.playing).toBe(true);
     expectReadable(host);
   });
@@ -229,6 +246,7 @@ describe("飛び先を持つ図の読み上げ (#3329)", () => {
   it("player-linked-figure-readable-after-replace", () => {
     prefersReducedMotion(false);
     const { host, player } = mount(linked());
+    click(host, "toggle");
     // 段を送ると、部品は図の読み上げの属性と動きの変数を付け直す (#3445 からは図を写さず同じ図に付ける)
     click(host, "next");
     expect(player.step).toBe(1);
@@ -300,7 +318,11 @@ describe("段の知らせ", () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
     const seen: number[] = [];
-    const player = draw("mountDiagram")(host, exampleJson("oauth.json"), { onStep: (step) => seen.push(step) });
+    const player = draw("mountDiagram")(host, exampleJson("oauth.json"), {
+      ...classicPlayer,
+      pausedAt: 0,
+      onStep: (step) => seen.push(step),
+    });
     players.push(player);
     expect(seen, "置いた時に最初の段を知らせない").toEqual([0]);
     click(host, "next");
@@ -324,12 +346,17 @@ describe("流して見せる (#3113)", () => {
   }
 
   /** 偽の時計で OAuth を流して置く。`at(t)` は時刻を `t` 秒まで進めて、今の段と題と番号の札を読む */
-  function playedTo(): { at: (t: number) => Seen; timeline: { total: number; steps: { start: number }[] }; titles: string[] } {
+  function playedTo(): {
+    at: (t: number) => Seen;
+    timeline: { total: number; steps: { start: number }[] };
+    titles: string[];
+  } {
     prefersReducedMotion(false);
     vi.useFakeTimers();
     const diagram = exampleJson("oauth.json") as { steps: { title: string }[] };
     const { host, player } = mount(diagram);
-    expect(player.playing, "設定が無い人に流れない").toBe(true);
+    click(host, "toggle");
+    expect(player.playing, "再生を押しても流れない").toBe(true);
     const timeline = drawn().oauthTimeline;
     let now = 0;
     const at = (t: number): Seen => {
@@ -386,6 +413,7 @@ describe("流す速さ (#3568)", () => {
     const diagram = exampleJson("oauth.json") as Oauth;
     const seen: number[] = [];
     const { host, player } = mount(diagram, { ...options, onStep: (step) => seen.push(step) });
+    if (!player.playing && options.pausedAt === undefined) click(host, "toggle");
     const timeline = drawn().oauthTimeline;
     let now = 0;
     const at = (t: number): number => {
@@ -496,7 +524,7 @@ describe("段の本文の帯の高さ (#3049)", () => {
     // 帯の高さが段の本文の行の数で替わると、図の枠が伸び縮みして図が縮むか上下に動く
     prefersReducedMotion(true);
     const diagram = exampleJson("oauth.json") as { steps: { title: string; body: string }[] };
-    const { host } = mount(diagram);
+    const { host } = mount(diagram, { pausedAt: 0 });
 
     // 今の段の題と本文は 1 つずつのままで、見えていて、今の段の中身を出す
     expect(host.querySelectorAll('[data-dragon="step-title"]'), "段の題が 1 つでない").toHaveLength(1);
@@ -531,7 +559,13 @@ describe("色の値 (#3198)", () => {
     for (const view of ["fixed", "follow"] as const) {
       const host = document.createElement("div");
       document.body.appendChild(host);
-      players.push(draw("mountDiagram")(host, { ...(exampleJson("oauth.json") as Record<string, Json>), view }, { palette: "paper", colors: ARCADE_COLORS }));
+      players.push(
+        draw("mountDiagram")(
+          host,
+          { ...(exampleJson("oauth.json") as Record<string, Json>), view },
+          { ...classicPlayer, palette: "paper", colors: ARCADE_COLORS },
+        ),
+      );
       const svg = host.querySelector('svg[data-dragon="figure"]');
       expect(svg?.getAttribute("data-view"), "置いた図の見せ方").toBe(view);
       // 寄って追う図は全体図を同じ SVG に描き、全体図の地と札も SVG の変数の色で塗る
@@ -667,7 +701,9 @@ describe("止めて置く、1 度だけ流す (#3200)", () => {
     const timeline = drawn().oauthTimeline;
     const last = diagram.steps.length - 1;
     const { host, player } = mount(diagram);
-    expect(player.playing, "設定を渡さない図が、置いた時から流れない").toBe(true);
+    expect(player.playing, "図を開いた時に再生している").toBe(false);
+    click(host, "toggle");
+    expect(player.playing, "再生を押しても流れない").toBe(true);
     expect(placed(host).motion).toBe("play");
     const first = timeline.steps[0]?.start ?? Number.NaN;
     let now = 0;
@@ -692,7 +728,7 @@ describe("再生の置き場と進み具合 (#4114)", () => {
     const plain = mount(diagram);
     const controls = document.createElement("div");
     document.body.append(controls);
-    const outside = mount(diagram, { pausedAt: 0, controls } as PlayerOptions);
+    const outside = mount(diagram, { pausedAt: 0, controls });
     const frameHost = document.createElement("div");
     document.body.append(frameHost);
     const framed = mountFramedDiagram(
@@ -726,7 +762,7 @@ describe("再生の置き場と進み具合 (#4114)", () => {
 });
 
 describe("試す図でない図の帯の並び (#3437)", () => {
-  // 試す図の並びを変えても、試す図でない図は図の枠のすぐ下に段の説明とゲージの帯を置き、入力の帯を持たない
+  // シミュレーション図の並びを変えても、シミュレーション図でない図は図の枠のすぐ下に段の説明とゲージの帯を置き、入力の帯を持たない
   it("player-caption-sits-under-frame", () => {
     prefersReducedMotion(true);
     for (const name of ["oauth.json", "swap.json"]) {
@@ -745,13 +781,13 @@ describe("試作の形の再生の操作 (#3398)", () => {
     prefersReducedMotion(true);
     for (const name of ["oauth.json", "swap.json"]) {
       const diagram = exampleJson(name) as { steps: { title: string; body: string }[] };
-      const { host, player } = mount(diagram);
+      const { host, player } = mount(diagram, { pausedAt: 0 });
       // やり直しの釦と、前と次の釦と、名前の付いた再生の釦を持つ
       const names = [...host.querySelectorAll<HTMLButtonElement>("button[data-dragon]")].map((b) => b.dataset.dragon);
       for (const want of ["restart", "prev", "toggle", "next"]) expect(names, `${name} の再生の操作に ${want} の釦が無い`).toContain(want);
       const toggle = host.querySelector<HTMLButtonElement>('button[data-dragon="toggle"]');
       expect(toggle?.textContent ?? "", `${name} の再生の釦に名前が無い`).toMatch(/\p{L}{2,}/u);
-      // 配管の図でない図は、大きな段の題と、題の下の小さな段の説明文を持つ (配管の図は説明の文だけ、#3418)
+      // お金の流れ図でない図は、大きな段の題と、題の下の小さな段の説明文を持つ (お金の流れ図は説明の文だけ、#3418)
       const pipe = name === "swap.json";
       const title = host.querySelector<HTMLElement>('[data-dragon="step-title"]');
       const body = host.querySelector<HTMLElement>('[data-dragon="step-body"]');
@@ -1105,7 +1141,7 @@ describe("携帯の幅で配管の図の字を読める大きさに置く (#3450
     const host = document.createElement("div");
     Object.defineProperty(host, "clientWidth", { value: PHONE });
     document.body.appendChild(host);
-    players.push(draw("mountDiagram")(host, source, { lang }));
+    players.push(draw("mountDiagram")(host, source, { ...classicPlayer, lang }));
     return readOnPhone(file, host, laid);
   }
 
@@ -1122,7 +1158,7 @@ describe("携帯の幅で配管の図の字を読める大きさに置く (#3450
     });
   });
 
-  // 配管の図は電話の幅でも広い枠と同じ並びで描くので (Tracelyth #87、#3720)、箱を開かない図も枠に収めると残高の字が読めない。
+  // お金の流れ図は電話の幅でも広い枠と同じ並びで描くので (Tracelyth #87、#3720)、箱を開かない図も枠に収めると残高の字が読めない。
   // 字を読める幅で置いて横に送る。見本ごとに件を分ける
   describe.for(FITTING)("%s", (file) => {
     it("player-pipe-narrow-fits-readable-figures", () => {
@@ -1165,7 +1201,9 @@ describe("段を送る時に図を置き直さない (#3445)", () => {
     // jsdom は動きを持たないので、図の中の動きを偽の動きに差し替え、時刻を 0 に戻したかを読む
     const fakes = [{ currentTime: 0 as number | null }, { currentTime: 0 as number | null }];
     const asked: { tag: string; subtree: boolean }[] = [];
-    const proto = Element.prototype as unknown as { getAnimations?: (options?: { subtree?: boolean }) => unknown[] };
+    const proto = Element.prototype as unknown as {
+      getAnimations?: (options?: { subtree?: boolean }) => unknown[];
+    };
     proto.getAnimations = function (this: Element, options?: { subtree?: boolean }) {
       asked.push({ tag: this.tagName.toLowerCase(), subtree: options?.subtree === true });
       return fakes;
@@ -1195,7 +1233,7 @@ describe("段を送る時に図を置き直さない (#3445)", () => {
   it("player-goto-costs-less-than-mount", () => {
     prefersReducedMotion(true);
     // 段を送る手間を、同じ図を置く手間と比べる。秒ではなく比で見るので、機械が混んでいても両方が同じだけ遅れる。
-    // 配管の図は組んだ置き場所を原本ごとに覚えるので、題を替えて前の件が組んだ覚えを使わせず、置く手間を件の順に依らせない
+    // お金の流れ図は組んだ置き場所を原本ごとに覚えるので、題を替えて前の件が組んだ覚えを使わせず、置く手間を件の順に依らせない
     const source = exampleJson("swap-two-hops.json") as { steps: unknown[] };
     const diagram = { ...source, title: "段の送りの手間を測る図 (#3445)" } as Json;
     const ms = (u: NodeJS.CpuUsage): number => (u.user + u.system) / 1000;
@@ -1231,7 +1269,10 @@ describe("狭い枠で配管の図を一番小さい字が読める大きさか�
     const host = document.createElement("div");
     Object.defineProperty(host, "clientWidth", { configurable: true, get: width });
     document.body.appendChild(host);
-    const player = draw("mountDiagram")(host, exampleJson(SOURCE), options);
+    const player = draw("mountDiagram")(host, exampleJson(SOURCE), {
+      ...classicPlayer,
+      ...options,
+    });
     players.push(player);
     const frame = (): HTMLElement => {
       const el = host.querySelector<HTMLElement>('[data-dragon="pan"],[data-dragon="zoom-frame"]');
@@ -1351,7 +1392,7 @@ describe("狭い枠で配管の図を一番小さい字が読める大きさか�
     const ROOT = process.cwd();
     for (const path of ["packages/dragon/README.md", "packages/dragon/README.ja.md", "plugins/dragon/skills/dragon/references/setup.md"]) {
       const text = readFileSync(join(ROOT, path), "utf8");
-      // 設定を書いた段落が、600px 未満の枠の配管の図だけに効くことも書く
+      // 設定を書いた段落が、600px 未満の枠のお金の流れ図だけに効くことも書く
       const paragraph = text.split(/\n\s*\n/).find((p) => p.includes('zoom: "readable"'));
       expect(paragraph, `${path} に zoom: "readable" の渡し方が無い`).toBeDefined();
       expect(paragraph ?? "", `${path} の zoom: "readable" の段落に、600px 未満の枠だけに効くことが無い`).toMatch(/600/);
@@ -1369,8 +1410,8 @@ describe("再生の帯の釦の絵柄 (#3752)", () => {
   it("player-buttons-carry-icons", () => {
     prefersReducedMotion(true);
     for (const name of ["oauth.json", "swap.json"]) {
-      const { host } = mount(exampleJson(name));
-      // 動きを嫌う設定では止めて置くので、再生の釦は流す絵柄を持つ。配管の図は拡大と縮小の釦も持つ
+      const { host } = mount(exampleJson(name), { pausedAt: 0 });
+      // 動きを嫌う設定では止めて置くので、再生の釦は流す絵柄を持つ。お金の流れ図は拡大と縮小の釦も持つ
       const want: [string, string][] = [
         ["restart", "restart"],
         ["prev", "prev"],

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * 配管の図を送る枠を、キーボードで選んで矢印のキーで送れる形にする (#4142)。
+ * お金の流れ図を送る枠を、キーボードで選んで矢印のキーで送れる形にする (#4142)。
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { exampleJson, type Json } from "./diagram-support";
 import { draw, type Player, type PlayerOptions } from "./render-support";
 import "../src/kind-use/pipe";
@@ -22,7 +22,9 @@ function place(diagram: Json, width: number, options: ScrollerOptions = {}): HTM
   const host = document.createElement("div");
   Object.defineProperty(host, "clientWidth", { value: width });
   document.body.appendChild(host);
-  players.push(draw("mountDiagram")(host, diagram, options));
+  players.push(
+    draw("mountDiagram")(host, diagram, { design: "classic", line: "ruler", ...options }),
+  );
   const frame = host.querySelector<HTMLElement>(".dg-frame");
   expect(frame, "図の枠が無い").not.toBeNull();
   return frame as HTMLElement;
@@ -38,6 +40,38 @@ const accessible = (
 });
 
 describe("配管の図を送る枠のキーボード操作 (#4142)", () => {
+  it("pipe-reader-scroller-focusable", () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(390);
+    Object.defineProperty(SVGElement.prototype, "getBBox", {
+      configurable: true,
+      value: () => new DOMRect(0, 0, 0, 0),
+    });
+    try {
+      for (const [file, lang] of [
+        ["swap.json", "ja"],
+        ["swap.en.json", "en"],
+      ] as const) {
+        const diagram = exampleJson(file);
+        const host = document.createElement("div");
+        Object.defineProperty(host, "clientWidth", { value: 390 });
+        document.body.appendChild(host);
+        players.push(draw("mountDiagram")(host, diagram, { lang }));
+        const pane = host.querySelector<HTMLElement>("[data-detail-scroll]");
+        expect(pane?.tabIndex, file).toBe(0);
+        const arrow = new KeyboardEvent("keydown", {
+          key: "ArrowRight",
+          bubbles: true,
+          cancelable: true,
+        });
+        pane?.dispatchEvent(arrow);
+        expect(arrow.defaultPrevented, file).toBe(false);
+      }
+    } finally {
+      Reflect.deleteProperty(SVGElement.prototype, "getBBox");
+      width.mockRestore();
+    }
+  });
+
   it("pipe-scroller-focusable", () => {
     for (const [file, lang] of [
       ["swap.json", "ja"],

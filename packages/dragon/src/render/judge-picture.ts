@@ -1,3 +1,8 @@
+import { Motion } from "./motion";
+import { phaseFrames } from "./reveal";
+import { currentDesign, readerParts } from "../look/design";
+import { READER_LOOK } from "../look/typography";
+import { cellId, rowKeys } from "../blocks/pop/comparison-fields";
 /**
  * 判定の表 (#3879) を、書き出す絵の形で描く (#3891)。頁の表 (`judge.ts`) と違い、例の名前と添え書きをその例の✓と✕の行の上の帯に置き、
  * 左の例の列を持たない。枠と地と字と✓と✕と判定の札を SVG の要素で描き、`foreignObject` を使わないので、ブラウザでない道具でも同じ絵になる。
@@ -24,7 +29,7 @@ import {
 } from "../look/values";
 import { noteGlyph } from "../blocks/pop/draw";
 import { judgeNoteId } from "../kinds/judge/layout";
-import { ICON_PATHS } from "./judge";
+import { CHECK_MARK_PATHS as ICON_PATHS } from "../blocks/check/mark";
 import { esc } from "./parts";
 import { r1 } from "./round";
 
@@ -199,6 +204,7 @@ interface Ink {
   green: string;
   rose: string;
   cut: boolean;
+  face?: { blue: string; green: string; rose: string };
 }
 
 /** 印。✓と✕は頁の表と同じ絵柄を線で描き、✕は外れた値を下に持つ。照らせない印は「—」。`data-y` は印の真ん中 */
@@ -225,18 +231,38 @@ function markOf(cx: number, cy: number, ink: Ink): string {
 }
 
 /** 判定の札。語だけを持ち、外れた規則は✕のセルで読む (#3890) */
-function pillEl(row: JudgeRow, judge: Judge, cx: number, mid: number, ink: Ink): string {
+function pillEl(
+  row: JudgeRow,
+  judge: Judge,
+  cx: number,
+  mid: number,
+  ink: Ink,
+  corner?: number,
+  width?: number,
+  height?: number,
+  strokeWidth?: number,
+): string {
   const size = pillOf(row, judge);
+  if (width !== undefined) size.w = width;
+  if (height !== undefined) size.h = height;
   const color = row.verdict === "pass" ? ink.green : ink.rose;
-  const fill = mix(color, 0.14, ink.surf);
+  const fill =
+    (row.verdict === "pass" ? ink.face?.green : ink.face?.rose) ?? mix(color, 0.14, ink.surf);
   const top = mid - size.h / 2;
   const items = [
-    `<rect x="${r1(cx - size.w / 2)}" y="${r1(top)}" width="${r1(size.w)}" height="${r1(size.h)}" rx="${ink.cut ? 0 : r1(Math.min(J.pill, size.h / 2))}" fill="${esc(fill)}"/>`,
-    textEl(wordOf(row, judge), cx, top + J.pillY + lineOf(J.verdict) / 2, STYLE.word, color, {
-      anchor: "middle",
-      dragon: "judge-word",
-      verdict: row.verdict,
-    }),
+    `<rect x="${r1(cx - size.w / 2)}" y="${r1(top)}" width="${r1(size.w)}" height="${r1(size.h)}" rx="${ink.cut ? 0 : r1(Math.min(corner ?? J.pill, size.h / 2))}" fill="${esc(fill)}"${corner === undefined ? "" : ` stroke="${esc(color)}"${strokeWidth === undefined ? "" : ` stroke-width="${r1(strokeWidth)}"`}`}/>`,
+    textEl(
+      wordOf(row, judge),
+      cx,
+      height === undefined ? top + J.pillY + lineOf(J.verdict) / 2 : mid,
+      STYLE.word,
+      color,
+      {
+        anchor: "middle",
+        dragon: "judge-word",
+        verdict: row.verdict,
+      },
+    ),
   ];
   return `<g class="jp">${items.join("")}</g>`;
 }
@@ -260,9 +286,14 @@ function ruleNotesEl(judge: Judge, W: number, top: number, ink: Ink): { svg: str
     const indent = noteIndent(rule.name, i + 1);
     const lines = wrap(rule.note, STYLE.note, W - 2 * L - 2 * J.padX - indent);
     const parts = [
-      `<rect x="${r1(x)}" y="${r1(mid - J.badge / 2)}" width="${r1(badge)}" height="${J.badge}" rx="${ink.cut ? 0 : J.badge / 2}" fill="${esc(mix(ink.blue, 0.14, ink.sunk))}"/>`,
-      textEl(String(i + 1), x + badge / 2, mid, STYLE.no, ink.blue, { anchor: "middle", dragon: "judge-rule-note-no" }),
-      textEl(rule.name, x + badge + J.badgeGap, mid, STYLE.head, ink.ink, { dragon: "judge-rule-note-name" }),
+      `<rect x="${r1(x)}" y="${r1(mid - J.badge / 2)}" width="${r1(badge)}" height="${J.badge}" rx="${ink.cut ? 0 : J.badge / 2}" fill="${esc(ink.face?.blue ?? mix(ink.blue, 0.14, ink.sunk))}"/>`,
+      textEl(String(i + 1), x + badge / 2, mid, STYLE.no, ink.blue, {
+        anchor: "middle",
+        dragon: "judge-rule-note-no",
+      }),
+      textEl(rule.name, x + badge + J.badgeGap, mid, STYLE.head, ink.ink, {
+        dragon: "judge-rule-note-name",
+      }),
       ...lines.map((line, k) =>
         textEl(line, x + indent, mid, STYLE.note, ink.mute, { dragon: "judge-rule-note", base: base + k * lineOf(J.small) }),
       ),
@@ -296,7 +327,7 @@ function headEl(
   const start = cx - (badge + J.badgeGap + nameW + (marked ? MARK_W : 0)) / 2;
   const items = [
     lit,
-    `<rect class="jb" x="${r1(start)}" y="${r1(first - J.badge / 2)}" width="${r1(badge)}" height="${J.badge}" rx="${ink.cut ? 0 : J.badge / 2}" fill="${esc(mix(ink.blue, 0.14, ink.sunk))}"/>`,
+    `<rect class="jb" x="${r1(start)}" y="${r1(first - J.badge / 2)}" width="${r1(badge)}" height="${J.badge}" rx="${ink.cut ? 0 : J.badge / 2}" fill="${esc(ink.face?.blue ?? mix(ink.blue, 0.14, ink.sunk))}"/>`,
     textEl(String(col + 1), start + badge / 2, first, STYLE.no, ink.blue, {
       anchor: "middle",
       dragon: "judge-no",
@@ -383,7 +414,177 @@ function columnWidths(judge: Judge, marked: ReadonlySet<string>): number[] {
 }
 
 /** 判定の表を、例を帯に置いた SVG の絵にする。色味の変数と、段を送る時の見た目の規則を根に持つ */
-export function judgePicture(layout: JudgeLayout, palette: Palette, theme: Theme): string {
+function judgeMotion(
+  columns: number,
+  duration: number | undefined,
+  starts?: readonly number[],
+  hideAnswers = false,
+): string {
+  const look = currentDesign().reveal;
+  if (!look || !duration) return "";
+  const motion = new Motion("dg-judge-" + columns, duration, duration);
+  const restore = duration - look.restore;
+  const beat = (restore - look.lead) / columns;
+  const selectors = Array.from({ length: columns }, (_, i) => {
+    const start = starts?.[i] ?? look.lead + i * beat;
+    const end = starts?.[i + 1] ?? (i + 1 < columns && !starts ? start + beat : undefined);
+    const state = motion.kf(phaseFrames(start, end, restore, duration));
+    const clock = `animation:${duration}s linear both;animation-delay:calc(var(--at,0) * -1s);animation-play-state:var(--play,running)`;
+    const selector = `[data-judge-animation] [data-col="${i}"]`;
+    const column = `${selector}{${clock};${state}}`;
+    if (!hideAnswers) return column;
+    const answer = motion.kf(phaseFrames(start, end, restore, duration, 0));
+    return column + `${selector}[data-judge-answer]{${clock};${answer}}`;
+  });
+  return (
+    selectors.join("") +
+    motion.frames.join("") +
+    "@media(prefers-reduced-motion:reduce){[data-judge-animation] [data-col]{animation:none!important}}"
+  );
+}
+
+function checklistPicture(
+  layout: JudgeLayout,
+  palette: Palette,
+  theme: Theme,
+  ink: Ink,
+  titleOutside: boolean,
+  playback?: number,
+  still = false,
+  starts?: readonly number[],
+): string {
+  const table = layout.checklist!;
+  const { rules, rows, words } = layout.judge;
+  const design = currentDesign();
+  const unit = design.type?.unit ?? 1;
+  const total = table.widths.reduce((sum, w) => sum + w, 0);
+  const width = total + table.pad * 2;
+  const look = design.composition!.checklist;
+  const quantity = design.composition!.quantity;
+  const read = readerParts();
+  const reader = READER_LOOK.checklist;
+  const y =
+    read && !titleOutside
+      ? (READER_LOOK.artworkTop + reader.head) / unit - table.row
+      : table.pad + (titleOutside ? 0 : (design.type!.title + look.titleGap) / unit);
+  const height = y + (rows.length + 1) * table.row + table.pad;
+  const centers = table.widths.map(
+    (w, i) => table.pad + table.widths.slice(0, i).reduce((sum, n) => sum + n, 0) + w / 2,
+  );
+  const names = [words.case, ...rules.map((rule) => rule.name), words.verdict];
+  const hit = (key: string | undefined, i: number, mid: number) =>
+    key && read
+      ? ` data-detail-id="${esc(key)}"><rect data-detail-row-hit="" fill="transparent" pointer-events="all" x="${r1(centers[i]! - table.widths[i]! / 2)}" y="${r1(mid - table.row / 2)}" width="${r1(table.widths[i]!)}" height="${r1(table.row)}"/>`
+      : ">";
+  const first = names
+    .map((name, i) => {
+      const rule = rules[i - 1];
+      const condition = read ? rule?.value : undefined;
+      const center = read ? y + table.row - reader.head / (2 * unit) : y + table.row / 2;
+      const separation = reader.headingLineGap / (2 * unit);
+      const mid = condition ? center - separation : center;
+      const left = i === 0 || (i === names.length - 1 && !read);
+      const x =
+        i === 0
+          ? table.pad + table.inset
+          : left
+            ? width - table.pad - table.widths[i]! + table.inset
+            : centers[i]!;
+      const style = rule ? { ...STYLE.head, size: look.condition / unit } : STYLE.head;
+      const note = condition
+        ? textEl(
+            condition,
+            x,
+            center + separation,
+            { ...STYLE.note, size: READER_LOOK.type.note / unit },
+            ink.mute,
+            { anchor: "middle", base: center + separation + style.size * P.mid },
+          )
+        : "";
+      return `<g data-col="${Math.max(0, i - 1)}"${hit(rule?.id, i, center)}${textEl(name, x, mid, style, ink.ink, left ? {} : { anchor: "middle" })}${note}</g>`;
+    })
+    .join("");
+  // 押した行を順に囲む輪。外れた値を持つ所は、値の字ごと囲む
+  const ringOf = (cell: Cell, cx: number, mid: number): string => {
+    const r = reader.trace / unit;
+    if (cell.value === undefined)
+      return `<circle data-detail-ring="" cx="${r1(cx)}" cy="${r1(mid)}" r="${r1(r)}" fill="none" visibility="hidden"/>`;
+    const w = Math.max(r * 2, textWidth(cell.value, STYLE.mark) + (reader.ringPad * 2) / unit);
+    const h = table.row - (reader.between + reader.ringInset * 2) / unit;
+    return `<rect data-detail-ring="" x="${r1(cx - w / 2)}" y="${r1(mid - h / 2)}" width="${r1(w)}" height="${r1(h)}" rx="${r1(reader.radius / unit)}" fill="none" visibility="hidden"/>`;
+  };
+  const verdict = rules.length;
+  const keys = rowKeys(rows);
+  const contents = rows
+    .map((row, index) => {
+      const mid = y + (index + 1.5) * table.row;
+      const cells = row.cells
+        .map(
+          (cell, i) =>
+            `<g data-col="${i}"${playback && !still ? ' data-judge-answer=""' : ""}${hit(cellId(keys[index]!, cell.rule), i + 1, mid)}${cell.mark === "skip" ? `<path data-mark="skip" d="M${r1(centers[i + 1]! - look.skipWidth / 2 / unit)} ${r1(mid)}h${r1(look.skipWidth / unit)}" stroke="${quantity.rule}" stroke-width="${look.skipStroke / unit}" stroke-linecap="round"/>` : markEl(read ? cell : { rule: cell.rule, col: cell.col, mark: cell.mark }, centers[i + 1]!, mid, ink)}${read ? ringOf(cell, centers[i + 1]!, mid) : ""}</g>`,
+        )
+        .join("");
+      return (
+        `<g data-col="0"${hit(keys[index], 0, mid)}${textEl(row.name, table.pad + table.inset, read && row.note ? mid - reader.nameRise / unit : mid, read ? { ...STYLE.caseName, size: READER_LOOK.type.name / unit } : STYLE.caseName, ink.ink)}${read && row.note ? textEl(row.note, table.pad + table.inset, mid + reader.noteDrop / unit, { ...STYLE.note, size: READER_LOOK.type.note / unit }, ink.mute) : ""}</g>` +
+        cells +
+        `<g data-col="${verdict}"${playback && !still ? ' data-judge-answer=""' : ""}${hit(keys[index], verdict + 1, mid)}${pillEl(row, layout.judge, centers[verdict + 1]!, mid, ink, design.box.radius, table.widths.at(-1)! - table.inset * 2, look.pillHeight / unit, quantity.hairline / unit)}</g>`
+      );
+    })
+    .join("");
+  const bottom = y + table.row * (rows.length + 1);
+  const grid = [
+    ...Array.from(
+      { length: rows.length },
+      (_, i) => `M${r1(table.pad)} ${r1(y + table.row * (i + 2))}h${r1(total)}`,
+    ),
+    ...centers
+      .slice(0, -1)
+      .map((cx, i) => `M${r1(cx + table.widths[i]! / 2)} ${r1(y)}V${r1(bottom)}`),
+  ].join("");
+  const motion = judgeMotion(names.length - 1, playback, starts, !still);
+  const cell = (design.surface?.grid ?? 16) / unit;
+  const color = palette[theme]["grid-line"] ?? "var(--hair)";
+  const style = esc(
+    `${design.fonts ?? FONT_VARS};${paletteVars(palette, theme)};font-family:var(--sans)${still && playback ? `;--at:${playback};--play:paused` : ""}`,
+  );
+  const title = titleOutside
+    ? ""
+    : textEl(
+        layout.title ?? "",
+        read ? READER_LOOK.padding / unit : table.pad,
+        read
+          ? READER_LOOK.checklist.titleBaseline / unit
+          : table.pad + ((design.type?.title ?? 26) / unit) * 0.45,
+        {
+          ...STYLE.head,
+          size: (read ? READER_LOOK.type.title : (design.type?.title ?? 26)) / unit,
+        },
+        ink.ink,
+        read ? { base: READER_LOOK.checklist.titleBaseline / unit } : {},
+      );
+  const gridState = motion ? ' data-col="0" data-reveal="ruling"' : "";
+  const bands = rows
+    .map(
+      (_, i) =>
+        `<rect x="${r1(table.pad)}" y="${r1(y + table.row * (i + 1) + reader.between / (2 * unit))}" width="${r1(total)}" height="${r1(table.row - reader.between / unit)}" rx="${r1(reader.radius / unit)}" fill="var(--surf)"/>`,
+    )
+    .join("");
+  const ruling = read
+    ? `<g${gridState}>${bands}</g>`
+    : `<path${gridState} d="${grid}" stroke="${quantity.rule}" stroke-width="${design.composition!.chart.gridStroke / unit}" fill="none"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" data-dragon="judge"${motion ? ' data-judge-animation=""' : ""} width="${width * unit}" height="${height * unit}" viewBox="0 0 ${width} ${height}" style="${style}"><style>${motion}@media(prefers-reduced-motion:reduce){[data-judge-animation] [data-col]{animation:none}}</style><defs><pattern id="dg-check-paper" patternUnits="userSpaceOnUse" width="${cell}" height="${cell}"><rect width="${cell}" height="${cell}" fill="var(--bg)"/><path d="M0 ${cell}V0H${cell}" stroke="${esc(color)}" stroke-width="${(design.surface?.gridStroke ?? 0.85) / unit}" fill="none"/></pattern></defs><rect width="${width}" height="${height}" fill="url(#dg-check-paper)" data-dg-fixed=""/>${title}${ruling}${first}${contents}</svg>`;
+}
+
+export function judgePicture(
+  layout: JudgeLayout,
+  palette: Palette,
+  theme: Theme,
+  titleOutside = false,
+  playback?: number,
+  still = false,
+  starts?: readonly number[],
+): string {
+  const hand = currentDesign().surface;
   const judge = layout.judge;
   const { rules, rows, words } = judge;
   const tone = palette[theme];
@@ -398,14 +599,25 @@ export function judgePicture(layout: JudgeLayout, palette: Palette, theme: Theme
     green: tone["c-green"] ?? "",
     rose: tone["c-rose"] ?? "",
     cut: palette.corner === "cut",
+    ...(hand
+      ? {
+          face: {
+            blue: tone["face-blue"] ?? tone.sunk ?? "",
+            green: tone["face-green"] ?? tone.sunk ?? "",
+            rose: tone["face-rose"] ?? tone.sunk ?? "",
+          },
+        }
+      : {}),
   };
+  if (layout.checklist)
+    return checklistPicture(layout, palette, theme, ink, titleOutside, playback, still, starts);
   const verdictIndex = rules.length;
 
   // 段に分け、どの段も同じ幅 (絵の幅) に広げる。広げた分は列の幅の割合で配る
   // 札で見せる表 (#3890) の札を持つ規則と例。名前の右に i の丸を置く
   const marked = new Set((layout.noteCards ?? []).map((note) => note.box));
   const widths = columnWidths(judge, marked);
-  const groups = split(widths, P.width - 2 * L);
+  const groups = layout.compact ? [widths.map((_, i) => i)] : split(widths, P.width - 2 * L);
   const sums = groups.map((group) => group.reduce((sum, i) => sum + (widths[i] as number), 0));
   const bands = rows.map(
     (row, i) =>
@@ -457,8 +669,16 @@ export function judgePicture(layout: JudgeLayout, palette: Palette, theme: Theme
     const last = cols.length - 1;
     const headTop = top + L;
     const headBottom = headTop + headH;
+    const gridState = hand ? ` data-col="${cols[0]?.index ?? 0}" data-reveal="ruling"` : "";
     const parts = [
-      frame(W, top, H, 0, ink.cut, ` data-dragon="judge-frame" fill="${esc(ink.surf)}"`),
+      frame(
+        W,
+        top,
+        H,
+        0,
+        ink.cut,
+        ` data-dragon="judge-frame"${gridState} fill="${esc(ink.surf)}"`,
+      ),
       box(
         L,
         headTop,
@@ -466,7 +686,7 @@ export function judgePicture(layout: JudgeLayout, palette: Palette, theme: Theme
         headBottom,
         { tl: true, tr: true },
         ink.cut,
-        ` fill="${esc(ink.sunk)}"`,
+        `${gridState} fill="${esc(ink.sunk)}"`,
       ),
     ];
     // 見出し。照らした列の地は、表の枠の角に当たる角を枠の内側の形に合わせる
@@ -512,7 +732,9 @@ export function judgePicture(layout: JudgeLayout, palette: Palette, theme: Theme
             { dragon: "judge-note", base },
           ),
         );
-      parts.push(`<g data-dragon="judge-band" data-case="${i}">${band.join("")}</g>`);
+      parts.push(
+        `<g data-dragon="judge-band" data-case="${i}"${hand ? ` data-col="${cols[0]?.index ?? 0}"` : ""}>${band.join("")}</g>`,
+      );
       // 印の行
       const marksTop = y + bandH;
       const marksBottom = marksTop + (marksH[i] as number);
@@ -546,9 +768,9 @@ export function judgePicture(layout: JudgeLayout, palette: Palette, theme: Theme
       if (!isLast) lines.push(`M${L} ${r1(marksBottom + L / 2)}H${r1(W - L)}`);
       y = marksBottom + (isLast ? 0 : L);
     });
-    parts.push(`<path d="${lines.join("")}" fill="none"${stroke(ink.line)}/>`);
+    parts.push(`<path${gridState} d="${lines.join("")}" fill="none"${stroke(ink.line)}/>`);
     // 表の枠の線は中身の上に描き、照らした列の地の角を枠の内側に収める
-    parts.push(frame(W, top, H, L / 2, ink.cut, ` fill="none"${stroke(ink.line)}`));
+    parts.push(frame(W, top, H, L / 2, ink.cut, `${gridState} fill="none"${stroke(ink.line)}`));
     blocks.push(`<g data-dragon="judge-block" data-block="${b}">${parts.join("")}</g>`);
     top += H + (b === groups.length - 1 ? 0 : P.blockGap);
   });
@@ -558,19 +780,40 @@ export function judgePicture(layout: JudgeLayout, palette: Palette, theme: Theme
   top = notes.bottom;
 
   // 段を送る間は、照らす前の列の印と判定を見せず、今照らしている列を頁の表と同じ色の地で示す
-  const now = mix(ink.blue, 0.16, ink.sunk);
+  const now = ink.face?.blue ?? mix(ink.blue, 0.16, ink.sunk);
   const css = [
     ".jx{font-family:var(--mono)}",
     "[data-play] .jc:not([data-on]) .jm,[data-play] .jd:not([data-on]) .jp{opacity:0}",
     `[data-play] .jh[data-now]>.jl{fill:${now}}`,
     `[data-play] .jh[data-now] .jt{fill:${ink.blue}}`,
-    `[data-play] .jh[data-now] .jb{fill:${mix(ink.blue, 0.14, now)}}`,
-    `[data-play] .jc[data-now]>.jl,[data-play] .jd[data-now]>.jl{fill:${mix(ink.blue, 0.06, ink.surf)}}`,
+    `[data-play] .jh[data-now] .jb{fill:${ink.face?.blue ?? mix(ink.blue, 0.14, now)}}`,
+    `[data-play] .jc[data-now]>.jl,[data-play] .jd[data-now]>.jl{fill:${ink.face?.blue ?? mix(ink.blue, 0.06, ink.surf)}}`,
   ].join("");
-  const height = Math.ceil(top);
-  const style = esc(`${FONT_VARS};${paletteVars(palette, theme)};font-family:var(--sans)`);
+  const entry = judgeMotion(widths.length, playback, starts);
+  const inset = hand?.judgeInset ?? 0;
+  const type = currentDesign().type;
+  const unit = type?.unit ?? 1;
+  const title = type && !titleOutside && layout.title ? layout.title : "";
+  const titleSize = (type?.title ?? 0) / unit;
+  const header = title ? titleSize + LOOK.margin : 0;
+  const height = Math.ceil(top + header) + inset * 2;
+  const width = Math.max(
+    W + inset * 2,
+    title ? Math.ceil(textWidth(title, { ...STYLE.head, size: titleSize })) + inset * 2 : 0,
+  );
+  const cell = (hand?.grid ?? 0) / unit;
+  const pattern = `dg-judge-paper-${theme}`;
+  const paper = hand
+    ? `<defs><pattern id="${pattern}" patternUnits="userSpaceOnUse" width="${cell}" height="${cell}"><rect width="${cell}" height="${cell}" fill="var(--bg)"/><path d="M0 ${cell}V0H${cell}" fill="none" stroke="var(--grid-line)" stroke-width="${hand.gridStroke / unit}"/></pattern></defs><rect data-dg-fixed="" width="${width}" height="${height}" fill="url(#${pattern})"/>`
+    : "";
+  const heading = title
+    ? `<text x="${inset}" y="${inset + titleSize}" font-size="${titleSize}" font-weight="700" fill="var(--ink)">${esc(title)}</text>`
+    : "";
+  const style = esc(
+    `${currentDesign().fonts ?? FONT_VARS};${paletteVars(palette, theme)};font-family:var(--sans)${still && playback ? `;--at:${playback};--play:paused` : ""}`,
+  );
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" data-dragon="judge" data-corner="${palette.corner}" width="${W}" height="${height}" viewBox="0 0 ${W} ${height}" style="${style}">` +
-    `<style>${css}</style>${blocks.join("")}</svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" data-dragon="judge"${entry ? ' data-judge-animation=""' : ""} data-corner="${palette.corner}" width="${width * unit}" height="${height * unit}" viewBox="0 0 ${width * unit} ${height * unit}" style="${style}">` +
+    `<style>${css}${entry}${hand ? "text{font-synthesis:none}" : ""}</style>${hand ? `<g transform="scale(${unit})">${paper}${heading}<g transform="translate(${inset} ${inset + header})">${blocks.join("")}</g></g>` : blocks.join("")}</svg>`
   );
 }

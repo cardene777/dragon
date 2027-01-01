@@ -1,0 +1,6 @@
+chart Profit [shape: waterfall, form: arrows]
+item sale as Sales
+item fee as Fees
+step Profit
+  set sale: 120
+  set fee: -20

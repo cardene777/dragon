@@ -9,6 +9,8 @@ import { describe, expect, it } from "vitest";
 import { atLoad } from "./at-load";
 import { draw } from "./render-support";
 import { fileChromium } from "./page-needs";
+import { designOf } from "../src/look/design";
+import { paletteFor } from "../src/look/hand-palette";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CDN = join(ROOT, "dist/cdn");
@@ -71,7 +73,7 @@ const CHECKED = await atLoad("全色味の止め絵を axe-core で確かめる"
                 () =>
                   document
                     .querySelector(".dragon-still")
-                    ?.querySelector('[data-dragon="figure"], [data-dragon="judge"]') !== null,
+                    ?.querySelector('[data-dragon="figure"], [data-dragon="judge"]') != null,
                 undefined,
                 { timeout: SETTLE },
               );
@@ -130,7 +132,7 @@ const CHECKED = await atLoad("全色味の止め絵を axe-core で確かめる"
                 example,
                 figureGround: checked.figureGround,
                 judgeGround: checked.judgeGround,
-                expectedGround: draw("PALETTES")[palette]?.[theme].bg ?? "",
+                expectedGround: paletteFor(palette, designOf(undefined))[theme].bg ?? "",
                 violations: checked.violations,
               });
             } finally {

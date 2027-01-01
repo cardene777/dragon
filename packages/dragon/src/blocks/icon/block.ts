@@ -9,10 +9,7 @@
  * 量の行き先の図 (#3626) の箱は量の棒で絵を描く所を持たないので、絵のブロックを描かない図の種類に書く。
  */
 import type { Block } from "../block";
-import { ICONS } from "./icons";
 import { TABLER_MESSAGES, type TablerMessages } from "./sets";
-
-export const ICON_NAMES: readonly string[] = Object.keys(ICONS);
 
 /** 原本の JSON に書いた絵柄集の絵柄 (`tabler:<名前>`) の誤りの文は、読む処理と同じ文を使う (#3493) */
 export interface IconFieldMessages extends TablerMessages {
@@ -23,7 +20,7 @@ export interface IconFieldMessages extends TablerMessages {
 export const block: Block<IconFieldMessages> = {
   name: "icon",
   rank: 88,
-  attach: { how: "attach-to-box", except: ["lineup", "sankey"] },
+  attach: { how: "attach-to-box", except: ["lineup"] },
   words: { attrs: { group: ["icon"], box: ["icon"] } },
   fieldMessages: {
     ja: { ...TABLER_MESSAGES.ja, unknownIcon: (value, near) => `${value} という icon は無い。近い名前は ${near}` },

@@ -288,13 +288,10 @@
 
 .pg-group-title {
   margin: 0;
-  padding: 8px 8px 4px;
-  font-family: var(--mono), monospace;
-  font-size: 10px;
-  font-weight: 400;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--d-text-muted);
+  padding: 12px 8px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--d-text-primary);
 }
 
 .pg-item {
@@ -307,10 +304,8 @@
   background: transparent;
   color: var(--d-text-secondary);
   font-size: 13px;
+  line-height: 1.45;
   text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .pg-item:hover {
@@ -325,9 +320,9 @@
 }
 
 .pg-shelf-hint {
-  margin: 0 0 8px;
+  margin: 0 0 4px;
   padding: 0 8px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--d-text-muted);
 }
@@ -359,7 +354,7 @@
 
 .pg-entry-code {
   font-family: var(--mono), monospace;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.55;
   color: var(--d-text-secondary);
   white-space: pre-wrap;
@@ -371,9 +366,9 @@
 }
 
 .pg-entry-note {
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--d-text-muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--d-text-secondary);
 }
 
 .pg-shelf-empty {
@@ -466,8 +461,9 @@
 /* 書類名は縮む側に置く。釦は押せないと困るが、名前は端が切れても読める */
 .pg-bar > .pg-file {
   flex: 1 1 0;
-  min-width: 56px;
-  padding: 5px 4px;
+  box-sizing: border-box;
+  min-width: 46px;
+  padding: 5px 2px;
   border: 1px solid transparent;
   border-radius: var(--d-r-1);
   background: transparent;
@@ -561,77 +557,77 @@
   content: " ";
 }
 
-:is(.pg-paint, .catalog-source-code) [data-syn="kind"] {
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="kind"] {
   color: var(--d-syn-kind);
   font-weight: 700;
 }
 
-:is(.pg-paint, .catalog-source-code) [data-syn="head"] {
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="head"] {
   color: var(--d-syn-head);
   font-weight: 600;
 }
 
-:is(.pg-paint, .catalog-source-code) [data-syn="as"] {
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="as"] {
   color: var(--d-syn-as);
 }
 
-:is(.pg-paint, .catalog-source-code) [data-syn="arrow"] {
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="arrow"] {
   color: var(--d-syn-arrow);
   font-weight: 700;
 }
 
-:is(.pg-paint, .catalog-source-code) [data-syn="key"] {
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="key"] {
   color: var(--d-syn-key);
 }
 
-:is(.pg-paint, .catalog-source-code) [data-syn="value"] {
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="value"] {
   color: var(--d-syn-value);
 }
 
-:is(.pg-paint, .catalog-source-code) [data-syn="comment"] {
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="comment"] {
   color: var(--d-syn-comment);
   font-style: italic;
 }
 
-:is(.pg-paint, .catalog-source-code) [data-syn="code"] {
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="code"] {
   color: var(--d-syn-code);
 }
 
-:is(.pg-paint, .catalog-source-code) [data-syn="punct"],
-:is(.pg-paint, .catalog-source-code) [data-syn="json-punct"] {
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="punct"],
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="json-punct"] {
   color: var(--d-syn-punct);
 }
 
-:is(.pg-paint, .catalog-source-code) [data-syn="json-key"] {
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="json-key"] {
   color: var(--d-syn-json-key);
 }
 
-:is(.pg-paint, .catalog-source-code) [data-syn="json-string"] {
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="json-string"] {
   color: var(--d-syn-json-string);
 }
 
-:is(.pg-paint, .catalog-source-code) [data-syn="json-number"] {
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="json-number"] {
   color: var(--d-syn-json-number);
 }
 
-:is(.pg-paint, .catalog-source-code) [data-syn="json-literal"] {
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="json-literal"] {
   color: var(--d-syn-json-literal);
 }
 
-:is(.pg-paint, .catalog-source-code) [data-syn="html-tag"] {
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="html-tag"] {
   color: var(--d-syn-head);
   font-weight: 600;
 }
 
-:is(.pg-paint, .catalog-source-code) [data-syn="html-attr"] {
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="html-attr"] {
   color: var(--d-syn-json-key);
 }
 
-:is(.pg-paint, .catalog-source-code) [data-syn="html-value"] {
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="html-value"] {
   color: var(--d-syn-json-string);
 }
 
-:is(.pg-paint, .catalog-source-code) [data-syn="html-text"] {
+:is(.pg-paint, .catalog-source-code, .docs-code) [data-syn="html-text"] {
   color: inherit;
 }
 
@@ -1056,6 +1052,23 @@
   pointer-events: none;
 }
 
+/* 止まった図で見せる間は段の札を出さない。札が図の題に重なり、段も進んでいないため */
+.pg-figure:has(.dg-player[data-detail-fit] .dg-frame[hidden]) .pg-phase {
+  display: none;
+}
+
+/* 止まった図は紙の縁まで見せ、枠の中を送って読む */
+.pg-player:has(> .dg-player[data-detail-fit]) {
+  padding: 20px;
+  overflow: auto;
+}
+
+.pg-player > .dg-player[data-detail-fit] {
+  flex: none;
+  width: 100%;
+  margin-block: auto;
+}
+
 .pg-phase-dot {
   display: inline-block;
   width: 6px;
@@ -1312,7 +1325,7 @@
   /*
    * 2 つの帯の押せる部品を、指で押す的の目安の 44 × 44px にする (#3065)。
    * 道具の帯は全体に合わせるの釦を出さずに倍率を釦にして (`editor/Stage.tsx`)、360px で残り 0 まで詰めて 1 列に収める。
-   * 記法の欄の上の帯は書類名の欄を縮めて収める
+   * 記法の欄の上の帯は書類名の欄を出さずに収める
    */
   :is(.pg-stage-bar, .pg-bar) .pg-tool {
     width: 44px;
@@ -1322,6 +1335,10 @@
   .pg-stage-bar,
   .pg-bar {
     padding: 0 8px;
+  }
+
+  .pg-bar {
+    gap: 2px;
   }
 
   .pg-stage-bar {
@@ -1349,17 +1366,17 @@
   .pg-tabs button {
     min-width: 44px;
     height: 44px;
-    padding: 0 10px;
+    padding: 0 5px;
   }
 
+  /* 44pxまで縮めた書類名の欄は名前が読めず、360pxでは畳むの釦が枠の外に出るので、狭い幅では出さない */
   .pg-bar > .pg-file {
-    box-sizing: border-box;
-    min-width: 44px;
-    height: 44px;
+    display: none;
   }
 
   .pg-fold {
     height: 44px;
+    padding-inline: 6px;
   }
 
   /*

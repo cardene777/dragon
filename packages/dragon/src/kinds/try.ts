@@ -12,7 +12,11 @@ import { isStageText } from "../stage-heads";
 import { parseStage, printStage as printStageLines } from "../stage-read";
 import { tokenize } from "../tokenize";
 import { DEFAULT_LANG, type NotationLang } from "../words";
-import type { KindParts } from "./parts";
+import { operationLook, withOperation } from "../blocks/box/operation";
+import { stageReader } from "../layout/try/stage-reader";
+import { tryReader } from "../layout/try/reader-layout";
+import { drawnLayout } from "../blocks/box/picture";
+import type { KindParts } from "./kind-parts";
 import { layoutTry, type TryLayout, tryFocusParts, tryOverview } from "./try/layout";
 
 /** 場面ごとのやり取りと答えを、記法の読み取りと同じ決まりと文で確かめる */
@@ -48,8 +52,24 @@ function printStage(diagram: Diagram): string | undefined {
 export const parts: KindParts<TryLayout> = {
   validate: validateTry,
   notation: { matches: isStageText, read: readStage, print: printStage },
-  layout: (diagram, lang, options) => layoutTry(diagram, lang, options.width === undefined ? {} : { width: options.width }),
-  draw: (layout, diagram, ctx) => drawTry(layout, diagram, ctx.t, ctx),
+  layout: (diagram, lang, options) => {
+    const base = layoutTry(
+      diagram,
+      lang,
+      options.width === undefined ? {} : { width: options.width },
+    );
+    const reader =
+      base.stage && operationLook(false)
+        ? stageReader(diagram, base, lang)
+        : operationLook(Boolean(diagram.operationShape || diagram.try?.shape || base.stage))
+          ? tryReader(diagram, base, lang)
+          : undefined;
+    return reader ? withOperation(base, reader) : base;
+  },
+  draw: (layout, diagram, ctx) =>
+    layout.presentation
+      ? drawnLayout(layout.presentation, diagram, ctx)
+      : drawTry(layout, diagram, ctx.t, ctx),
   // その段の出来事が触る部品を、出来事が着く所から順に見る
   focus: tryFocusParts,
   // 出来事が着く所 (送った先の待ち行列、作ったブロック、書き換えたブロック) を窓から外さずに寄せる
@@ -63,10 +83,3 @@ export { mountTryControls, type TryControls } from "../try-player";
 
 /** 場面を選ぶ見た目の選べる図 (#3873) の再生の部品。再生の部品は場面の図を描けた後に、登録簿から引いて置く */
 export { mountTryScenes } from "../try-scenes-player";
-
-// 登録簿の型にこの種類の行を足す。登録簿はこの file を読まない (#3763)
-declare module "./registry" {
-  interface LaterKinds {
-    try: typeof import("./try");
-  }
-}

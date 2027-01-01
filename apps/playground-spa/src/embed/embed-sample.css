@@ -39,8 +39,8 @@
 
 .embedding-hero h1 {
   font-size: clamp(30px, 3.8vw, 46px);
-  font-weight: 700;
-  letter-spacing: -0.035em;
+  font-family: var(--hand);
+  font-weight: 400;
   line-height: 1.15;
   color: var(--d-text-primary);
 }

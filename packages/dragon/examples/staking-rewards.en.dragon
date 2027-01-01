@@ -1,4 +1,4 @@
-// How the breakdown of one month of staking rewards moved from January to April, compared on a donut.
+// How the breakdown of one month of staking rewards moved from January to March, compared on a donut.
 // The values are sample numbers to show the shape, not measured figures.
 chart Breakdown of staking rewards [shape: donut]
 
@@ -25,10 +25,3 @@ step March
   set propose: 9
   set tip: 7
   set sync: 45
-
-step April
-  say The committee period ends, and the shape returns to January's. The base of the reward is attesting every time.
-  set vote: 81
-  set propose: 11
-  set tip: 9
-  set sync: 0

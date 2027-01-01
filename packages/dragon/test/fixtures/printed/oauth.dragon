@@ -1,4 +1,4 @@
-sequence OAuth 2.0 でログインして API を呼ぶ (認可コードと PKCE)
+sequence OAuth 2.0でログインしてAPIを呼ぶ (認可コードとPKCE)
 
 box ブラウザ as 利用者のブラウザ [note: 利用者が操作する, color: slate, icon: globe]
 box アプリ [note: ログインを頼む側, color: blue, icon: app]
@@ -8,69 +8,69 @@ box API [note: 利用者のデータ, color: green, icon: server]
 strip アプリが持つ値: state, code_verifier, 認可コード, アクセストークン, リフレッシュトークン
 
 step ログインを押す
-  say 利用者がアプリのログインを押す。アプリは ID もパスワードも受け取らず、本人の確認を認可サーバーに任せる。
+  say 利用者がアプリのログインを押す。アプリはIDもパスワードも受け取らず、本人の確認を認可サーバーに任せる。
   code GET /login
   ブラウザ -> アプリ: GET /login
 
 step 鍵の元を作る
-  say アプリが使い捨ての code_verifier を作り、その SHA-256 を code_challenge にする。戻りを見分ける state も作り、手元に残す。
+  say アプリが使い捨てのcode_verifierを作り、そのSHA-256をcode_challengeにする。戻りを見分けるstateも作り、手元に残す。
   code code_challenge = BASE64URL(SHA-256(code_verifier))
   act アプリ: 鍵の元を作る
   set code_verifier: dBjf…
   set state: af0i…
 
 step 認可サーバーへ回す
-  say アプリはブラウザを認可サーバーへリダイレクトする。code_challenge と state は URL に載り、ブラウザを通って運ばれる。
+  say アプリはブラウザを認可サーバーへリダイレクトする。code_challengeとstateはURLに載り、ブラウザを通って運ばれる。
   code GET /authorize?code_challenge=…&state=…
-  アプリ -> ブラウザ: 302 で転送 [tag: challenge]
+  アプリ -> ブラウザ: 302で転送 [tag: challenge]
   ブラウザ -> 認可: GET /authorize [tag: challenge]
 
 step ログインと同意
-  say 認可サーバーが利用者を確かめ、アプリに渡す範囲 (scope) への同意を取る。パスワードはアプリに一度も渡らない。
+  say 認可サーバーが利用者を確かめ、アプリに渡す範囲 (scope)への同意を取る。パスワードはアプリに一度も渡らない。
   認可 -> ブラウザ: ログイン画面
-  ブラウザ -> 認可: ID とパスワードと同意
+  ブラウザ -> 認可: IDとパスワードと同意
 
 step 認可コードを付けて戻す
-  say 認可サーバーは短命の認可コードを発行し、登録済みの redirect_uri へブラウザを戻す。コードもブラウザを通る。
+  say 認可サーバーは短命の認可コードを発行し、登録済みのredirect_uriへブラウザを戻す。コードもブラウザを通る。
   code 302 redirect_uri?code=…&state=…
-  認可 -> ブラウザ: 302 で転送 [tag: code]
+  認可 -> ブラウザ: 302で転送 [tag: code]
   ブラウザ -> アプリ: GET /callback [tag: code]
   set 認可コード: Splx…
 
-step state を確かめる
-  say アプリは戻った state が送った値と同じかを確かめる。違えば他人が仕組んだ戻りとみなして捨てる。
-  act アプリ: state を照らす
+step stateを確かめる
+  say アプリは戻ったstateが送った値と同じかを確かめる。違えば他人が仕組んだ戻りとみなして捨てる。
+  act アプリ: stateを照らす
   set state [tag: 一致]
 
 step コードを交換する
-  say アプリは認可コードと code_verifier を、ブラウザを通さず認可サーバーへ直接送る。
+  say アプリは認可コードとcode_verifierを、ブラウザを通さず認可サーバーへ直接送る。
   code POST /token  code=…&code_verifier=…
-  アプリ -> 認可: 直接 POST /token [tag: code + verifier]
+  アプリ -> 認可: POST /token [tag: code + verifier]
   set code_verifier [tag: 渡した]
   set 認可コード [tag: 渡した]
 
 step 照らし合わせる
-  say 認可サーバーは code_verifier の SHA-256 が最初の code_challenge と同じか、コードが未使用で期限内かを確かめ、コードを使用済みにする。
+  say 認可サーバーはcode_verifierのSHA-256が最初のcode_challengeと同じか、コードが未使用で期限内かを確かめ、コードを使用済みにする。
   act 認可: 照らし合わせる
   set 認可コード [tag: 使えない]
 
 step トークンを返す
-  say 通ればアクセストークンとリフレッシュトークンを返す。コードだけを盗んだ者は code_verifier を知らないので、前の段で弾かれる。
+  say 通ればアクセストークンとリフレッシュトークンを返す。コードだけを盗んだ者はcode_verifierを知らないので、前の段で弾かれる。
   code access_token, refresh_token, expires_in
-  認可 -> アプリ: 直接 200 トークン [tag: access + refresh]
+  認可 -> アプリ: 200でトークンを返す [tag: access + refresh]
   note アプリ: トークンを持つ
-  set アクセストークン: eyJh… [tag: 60 分]
+  set アクセストークン: eyJh… [tag: 60分]
   set リフレッシュトークン: 8xLO… [tag: 保管]
 
-step API を呼ぶ
-  say アプリはアクセストークンを Authorization ヘッダに載せて API を呼ぶ。
+step APIを呼ぶ
+  say アプリはアクセストークンをAuthorizationヘッダに載せてAPIを呼ぶ。
   code Authorization: Bearer <access_token>
   アプリ -> API: GET /me [tag: Bearer]
 
 step 確かめて返す
-  say API はトークンの署名、期限、許された範囲を確かめ、通れば利用者のデータを返す。
+  say APIはトークンの署名、期限、許された範囲を確かめ、通れば利用者のデータを返す。
   act API: トークンを確かめる
-  API -> アプリ: 200 データ
+  API -> アプリ: 200でデータを返す
   note API: データを返した
 
 step ログイン後の画面を返す

@@ -6,7 +6,7 @@ box input as 預ける量を入れる [note: 100 USDC, icon: user]
 choice bal as 残高は足りる？
 choice allow as 承認済みの量は足りる？
 box approve as 承認の取引を送る [note: 量を許す, color: amber, icon: sign]
-box deposit as 預ける取引を送る [note: Vaultへ移す, color: green, icon: pool]
+box deposit as 預ける取引を送る [note: Vaultへ移す, color: blue, icon: pool]
 box short as 足りないと伝える [note: 預けずに止める, color: rose, icon: x]
 
 strip 預け入れ: 残高, 承認済み, 預けた量

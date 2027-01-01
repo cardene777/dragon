@@ -5,8 +5,14 @@
  */
 import type { Kind } from "../kind";
 
+export const PAIR_DECLARATIONS = ["side", "part"] as const;
+export const PAIR_ACTIONS = ["pair", "example", "differ"] as const;
+
 export const kind: Kind = {
+  detail: { headings: "equivalence", targets: ["box"] },
   name: "pairs",
+  boxColors: "category",
+  boxFocus: "none",
   accepts: [],
   // 種類の読み方が読む宣言の行。軽い入口は記法を読む前に、この種類の部品を読む
   fields: ["pairs-side", "pairs-part"],

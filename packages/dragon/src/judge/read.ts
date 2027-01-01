@@ -18,6 +18,7 @@ import type { Parsed } from "../parser";
 import { attrs, name, shown } from "../print-kit";
 import { fail, ID, NotationError, readAttrs, readDeclared, readName, skipSpaces } from "../read-kit";
 import type { Diagram, DiagramModel, Step } from "../schema";
+import { JUDGE_HEADS as HEADS } from "../kinds/judge/kind";
 import { isBlankOrComment, type SourceLine, tokenize } from "../tokenize";
 import { DEFAULT_LANG, type NotationLang } from "../words";
 import type { JudgeCase, JudgeFail, JudgeRule, JudgeSpec } from "./types";
@@ -25,11 +26,8 @@ import type { JudgeCase, JudgeFail, JudgeRule, JudgeSpec } from "./types";
 /** 1 行目の頭の語 */
 export const JUDGE = "judge";
 
-/** 判定の表に書ける行の頭の語 */
-const HEADS = ["rule", "case", "fail"] as const;
-
 /** 1 行目の属性。判定の語と、規則と例の説明の見せ方 (#3890) */
-const HEAD_ATTRS = ["pass", "block", "note"] as const;
+const HEAD_ATTRS = ["pass", "block", "note", "case-label", "result-label"] as const;
 
 /** `fail` の行の、値を持たない印。照らせない例は、その後の列を照らさない */
 const STOP = "stop";
@@ -159,7 +157,14 @@ export function readJudge(text: string, lang: NotationLang = DEFAULT_LANG, defau
     if (cases.length === 0) throw fail(head, 0, j.noCases);
     const pass = words.get("pass")?.value;
     const block = words.get("block")?.value;
-    const spec: JudgeSpec = { ...(pass !== undefined ? { pass } : {}), ...(block !== undefined ? { block } : {}), rules, cases };
+    const spec: JudgeSpec = {
+      ...(pass !== undefined ? { pass } : {}),
+      ...(block !== undefined ? { block } : {}),
+      ...(words.get("case-label") ? { caseLabel: words.get("case-label")!.value } : {}),
+      ...(words.get("result-label") ? { resultLabel: words.get("result-label")!.value } : {}),
+      rules,
+      cases,
+    };
     return { ok: true, diagram: markParsed(diagramOf(title, spec, pop)) };
   } catch (error) {
     if (!(error instanceof NotationError)) throw error;
@@ -192,8 +197,24 @@ export function printJudge(diagram: Pick<Diagram, "title" | "judge" | "note">): 
   const spec = diagram.judge;
   if (!spec) throw new Error("judge: the judge table has no judge field");
   const title = diagram.title === JUDGE ? "" : ` ${name(diagram.title)}`;
-  const lines = [`${JUDGE}${title}${attrs([["pass", spec.pass], ["block", spec.block], ["note", diagram.note]])}`, ""];
-  for (const rule of spec.rules) lines.push(`rule ${rule.id}${shown(rule.id, rule.name)}${attrs([["value", rule.value], ["note", rule.note], ["example", rule.example]])}`);
+  const lines = [
+    `${JUDGE}${title}${attrs([
+      ["pass", spec.pass],
+      ["block", spec.block],
+      ["case-label", spec.caseLabel],
+      ["result-label", spec.resultLabel],
+      ["note", diagram.note],
+    ])}`,
+    "",
+  ];
+  for (const rule of spec.rules)
+    lines.push(
+      `rule ${rule.id}${shown(rule.id, rule.name)}${attrs([
+        ["value", rule.value],
+        ["note", rule.note],
+        ["example", rule.example],
+      ])}`,
+    );
   lines.push("");
   for (const item of spec.cases) {
     lines.push(`case ${name(item.name)}${attrs([["note", item.note], ["example", item.example], ["scene", item.scene]])}`);
@@ -210,7 +231,15 @@ function diagramOf(title: string, spec: JudgeSpec, pop: boolean): Diagram {
 /** 版2の原本にする。判定の表は規則と例を根の `judge` の欄に持ち、ブロックの宣言の欄を使わない */
 export function judgeDiagram(model: DiagramModel, version: number): Diagram {
   if (!model.judge) throw new Error("judge: the judge table has no judge field");
-  return { version, kind: "judge", title: model.title, ...(model.note ? { note: model.note } : {}), judge: model.judge, blocks: {}, steps: model.steps };
+  return {
+    version,
+    kind: "judge",
+    title: model.title,
+    ...(model.note ? { note: model.note } : {}),
+    judge: model.judge,
+    blocks: {},
+    steps: stepsOf(model.title, model.judge),
+  };
 }
 
 /** 描く処理の形にする。箱を持たず、規則と例を根の `judge` の欄のまま移す */

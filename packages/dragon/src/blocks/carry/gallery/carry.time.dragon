@@ -9,8 +9,8 @@ box ブロック [icon: box]
 box 委員会
 
 step 封筒
-  say carry を書かなければ、線の上を封筒が走る。
-  提案者 -> ブロック [at: 0]
+  say carry: mail で線の上を封筒が走る。
+  提案者 -> ブロック [at: 0, carry: mail]
   now -> 0
 
 step 札

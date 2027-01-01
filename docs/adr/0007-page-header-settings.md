@@ -13,7 +13,7 @@ jsDelivrの1行を読む頁は、`<script type="application/json" id="dragon-hea
 ## 選んだ案
 
 帯の設定を書く所を頁に1つにし、鍵をSDKと同じにする。
-READMEの帯の設定の説明をSDKとjsDelivrで1つにでき、頁全体の設定は配管の図の並べ方の塊`#dragon-layouts`と同じ置き方で読める。
+READMEの帯の設定の説明をSDKとjsDelivrで1つにでき、頁全体の設定はお金の流れ図の並べ方の塊`#dragon-layouts`と同じ置き方で読める。
 mdの頭は今も`title`と`layout`を1行1値で読むので、同じ読み方に行を足し、書き出しが裏でJSONに直す。
 
 ## 却下した案とその理由

@@ -6,31 +6,56 @@ Shared syntax: [notation](../notation.md). Workflow: [SKILL.md](../../SKILL.md).
 
 Comparing the size of a few items and how it changes: market shares by year, requests by channel by month, the split of a budget, votes per option, daily sales over a week.
 `[shape: donut]` draws each item's share of the step's total as the angle of an arc. `[shape: bar]` draws each item's amount as the length of a horizontal bar.
+`[shape: column]` uses the same item and value lines as `bar`. It draws vertical bars in the default handwritten look. The optional classic design draws horizontal bars.
 `[shape: funnel]` draws stages whose count shrinks from the top, such as visitors on the way to a purchase or new users on the way to their first action.
-`[shape: dots]` counts each item in dots, such as how many of 1,000 people use each device, so that the reader sees the head count rather than a share.
+`[shape: dots]` counts each item in dots, such as how many of 1,000 people use each device.
 `[shape: line]` draws how amounts change over time as lines, such as daily sales of a shop over a week, with one line per item and one point per step.
+`[shape: waterfall]` draws an opening amount, signed changes, and a closing total. Declare the closing total last so that its bar starts from zero.
 Use a donut when the parts make up one whole, bars when the amounts matter on their own, a funnel when each item is a stage that the one below it comes out of, dots when a count of people or things should read as that many of them, and a line chart when the steps are points in time and the trend between them matters.
 
 ## Lines
 
 | Line | Where | Meaning |
 |---|---|---|
-| `chart <title> [shape: donut]`, `chart <title> [shape: bar]`, `chart <title> [shape: funnel]`, `chart <title> [shape: dots]` or `chart <title> [shape: line]` | First line | The kind, the title and the shape. The shape is required and stays the same through the steps |
+| `chart <title> [shape: donut]`, `chart <title> [shape: bar]`, `chart <title> [shape: column]`, `chart <title> [shape: funnel]`, `chart <title> [shape: dots]`, `chart <title> [shape: line]`, or `chart <title> [shape: waterfall]` | First line | The kind, the title and the shape. The shape is required and stays the same through the steps |
 | `chart <title> [shape: dots, unit: <count>]` | First line | How many each dot stands for, a number above 0. Only with `[shape: dots]`. Without it the diagram picks 1, 2 or 5 times a power of 10 so that the dots come to about 100 |
 | `item <id> as <name> [color: <color>]` | Before the first step | An item. Arcs go clockwise from 12 o'clock and bars stack from the top, in the order declared. Without `color`, items get colors in that order. From 1 to 8 items |
-| `set <id>: <value>` | In a step | The value of an item, a number of 0 or more without a unit. An item without `set` keeps its previous value |
+| `set <id>: <value>` | In a step | The value of an item, a number without a unit. Only a waterfall accepts negative values. An item without `set` keeps its previous value |
+| `[unit: <label>]` | First line | Appends a unit to amounts in bars, funnels, line charts and waterfalls, such as `320 kg`. Donuts show `%` and also show the amount when a unit is supplied |
 | `set none: <value>` | In a step | The count in none of the items. Donuts, bars and dots take it, and a funnel and a line chart refuse it. Outside a funnel and a line chart `none` cannot be an item id |
 
 - A chart takes only `item`, `step`, `say`, `code`, `source` and `set` lines. It takes no `box`, `group`, `strip` or line.
 - A donut shows the step title in the middle of the ring and rounded percentages in the legend. Bars show each value at the end of the bar, and the largest value over all steps gets the longest bar.
 - Going to the next step moves the arcs and bars from the previous values to the new ones. An item with no value yet shows no arc or bar.
-- A funnel stacks the stages from the top in the order declared. A stage's bar appears in the step that sets it, left-aligned and as long as its value compared with the first stage. The gap to the stage above stays as a pale bar with the number who left, and the rate kept from the stage above shows beside the count. The last step adds a row with the share of the first stage that made it to the last one. A funnel does not draw the step title in the figure; the player shows it.
+- A funnel stacks the stages from the top in the order declared. Each bar's length shows its value compared with the first stage. The figure shows how many left and how many continued from one stage to the next. A row at the bottom gives the share of the first stage that reached the last one. The player shows the step title.
 - In a funnel, a value larger than the stage above and a stage that never gets a value are errors when the notation is read. Declare the stages in the order they shrink, and give each stage its own step so that the bars appear one by one.
-- Dots start as empty dots in the box of the whole, which shows the total and how many each dot stands for. In the step that sets an item, that many dots move from the box to the item's cluster, and each cluster shows its name and its exact count. The dots of `set none` turn grey and stay in the box. A step with more than 200 dots is an error when the notation is read, so raise `unit` when the counts are large.
+- Dots start as empty dots in the box of the whole, which shows the total and how many each dot stands for. In the step that sets an item, that many dots move from the box to the item's cluster, and each cluster shows its name and its exact count. Write `unit-label: people` to append a unit to the numbers on a dots chart. The dots of `set none` turn grey and stay in the box. A step with more than 200 dots is an error when the notation is read, so raise `unit` when the counts are large.
 - A donut draws `set none` as a grey arc after the items, and bars draw it as a grey bar after them.
-- A line chart draws one line per item in its own color, with the names in a legend at the top. Each step is one point on the time axis, and the step title labels the point on that axis, so keep step titles short, such as `Mon` or `Apr`. The value axis runs from 0 up to the largest value rounded up to a step of 1, 2, 2.5 or 5 times a power of 10, the same in every step. Going to the next step draws each line from the previous point to the new one and shows the step's value beside the point. A step without `set` keeps the previous value, and an item first set in a later step starts its line there.
+- In a still handwritten line chart, one ink line connects the values for each item. The item colors distinguish the points, fills, and end labels. The classic design uses colored lines and a legend. Keep step titles short so they fit along the time axis.
 - A line chart needs at least two steps. An item that never gets a value and `set none` are errors when the notation is read. On a page that holds the diagram still (`data-still` or `figure: true`), every line is drawn in full, the chart title shows at the top, and the step titles stay on the time axis.
 - In `item` and `set`, the id is the same in both lines. Write numbers without commas or units (`1200`, not `1,200` or `1200 yen`), and put the unit in the title or the `say` line.
+
+## Line and fill options
+
+On a `[shape: line]` header, use `curve: smooth|straight|steps`, `tag: box|icon|legend`, `back: strips|sheet`, and `axis: on|off|zero`. The defaults are straight lines, a sheet with an axis, and end labels when comparing multiple items.
+
+When all values are positive and the smallest is at least 75% of the largest, a line chart without bars starts just below the smallest value. Use `axis: zero` to start at zero.
+
+On an `item` line in a line chart, use `draw: area|line|ribbon|bar`, `mark: circle|box|text|dot|none`, or an icon such as `icon: tabler:shoe`. The classic design accepts these settings and keeps its existing chart appearance.
+
+Donut, line, horizontal bar, column, funnel, and waterfall charts accept `pattern: stripes|dots|grid|lines|none` on the header and on individual `item` lines. An item setting overrides the header setting. Dot charts do not take fill patterns.
+
+Use `form: rows|line|arrows` on a waterfall header. The handwritten chart defaults to rows with change and running total columns. The line form uses rows when the labels do not fit. Waterfalls support up to ten items, and an item can carry an `icon`.
+
+Use `mark: circle|person` on a dot chart header. The handwritten chart defaults to circles and shows the share next to the count. When a color repeats, the chart uses squares or hollow people to distinguish it.
+
+A handwritten `[shape: funnel]` centers the bars and joins the stages with tapered bands. Use `[shape: funnel, align: left]` for left-aligned bars with a dashed outline around the amount lost at each stage. Explicit `align: center` gives the default arrangement. The classic design retains its existing layout.
+
+## Donut details and comparisons
+
+Use `item <id> as <name> [in: <parent>]` for a part of a previously declared item. A parent can have one level of parts. Write the `set` values for the parts, and the parent takes their sum. The handwritten donut places the parents in an inner ring and their parts in the outer ring. The classic design shows the parts in a single ring.
+
+A handwritten donut without nested items uses two or three concentric rings to compare two or three recorded steps. With four or more recorded steps it shows the latest values in one ring.
 
 ## How to write it well
 
@@ -147,4 +172,39 @@ step May
   set mail: 104
   set chat: 38
   set phone: 58
+```
+
+Use `unit` to label values on a vertical column chart, for example `[shape: column, unit: cups]`.
+
+## The same diagram in JSON
+
+This short JSON draws the [chart example in the cheatsheet](../cheatsheet.md#chart).
+
+```json
+{
+  "kind": "chart",
+  "title": "Share by OS",
+  "steps": [
+    {
+      "title": "2024",
+      "say": "Android has the larger share.",
+      "set": {
+        "ios": 40,
+        "android": 58
+      }
+    }
+  ],
+  "shape": "bar",
+  "unit": "%",
+  "items": [
+    {
+      "id": "ios",
+      "name": "iOS"
+    },
+    {
+      "id": "android",
+      "name": "Android"
+    }
+  ]
+}
 ```

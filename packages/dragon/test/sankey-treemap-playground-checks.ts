@@ -35,7 +35,7 @@ interface Playground {
   exampleText: (key: string, lang: Lang) => string | undefined;
   LATER_EXAMPLES: { start: () => void; state: () => { status: string } };
   sampleGroups: (lang: Lang, arrived: boolean) => { kind: string; samples: { key: string }[] }[];
-  syntaxLines: (lang: Lang) => { id: string; lines: string[] }[];
+  shelfSections: (kind: "chart" | "cycle" | "lineup" | "matrix" | "sankey" | "venn", lang: Lang) => { id: string; rows: { code: string }[] }[];
   samplesOf: (kind: string) => string[];
 }
 
@@ -43,11 +43,11 @@ interface Playground {
 const playgroundFile = (path: string): Promise<object> =>
   import(/* @vite-ignore */ join(ROOT, "apps/playground-spa/src", path));
 
-const { EXAMPLE_KEYS, exampleText, LATER_EXAMPLES, sampleGroups, syntaxLines, samplesOf } =
+const { EXAMPLE_KEYS, exampleText, LATER_EXAMPLES, sampleGroups, shelfSections, samplesOf } =
   Object.assign(
     {},
     ...(await Promise.all(
-      ["examples.ts", "editor/shelf-first.ts", "editor/shelf-items.ts", "catalog/catalog.ts"].map(
+      ["examples.ts", "editor/shelf-first.ts", "docs/guide-rows.ts", "catalog/catalog.ts"].map(
         playgroundFile,
       ),
     )),
@@ -262,9 +262,9 @@ describe("面積で割る四角の見た目の見本 (#3642)", () => {
 describe("面積で割る四角の見た目の棚 (#3642)", () => {
   it("sankey-treemap-shelf-template-reads", () => {
     for (const lang of LANGS) {
-      const kinds = syntaxLines(lang).find((s) => s.id === "kind")?.lines ?? [];
+      const kinds = shelfSections("sankey", lang)[0]?.rows.map((row) => row.code) ?? [];
       expect(
-        kinds.some((line) => /^sankey <[^>]+> \[shape: treemap\]$/u.test(line)),
+        kinds.includes("[shape: treemap]"),
         `棚の記法の早見 (${lang}) に sankey の面積で割る四角の見た目の頭の行が無い: ${kinds.join(" / ")}`,
       ).toBe(true);
       const group = sampleGroups(lang, true).find((g) => g.kind === "sankey");

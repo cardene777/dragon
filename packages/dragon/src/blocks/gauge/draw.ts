@@ -1,3 +1,4 @@
+import { quantitySurface } from "../../render/parts";
 /**
  * 量の目盛りの描き方 (#3880)。手順の図と列の図の描き方が、並べ方の置いた目盛り (`layout.gauges`) を描く時に呼ぶ。
  *
@@ -138,7 +139,12 @@ function drawGauge(scene: SceneGauge, gauge: Gauge, values: readonly number[], h
         inner.push(`<rect class="dg-gh${heldAnim ? " dg-a" : ""}" x="${r1(track.x)}" y="${r1(track.y)}" width="${r1(now.held)}" height="${r1(track.h)}" rx="${G.radius}"${heldAnim ? ` style="${heldAnim}"` : ""}/>`);
       }
       const fillAnim = grow(ctx, before.fill, now.fill, run.from);
-      inner.push(`<rect class="dg-gf${fillAnim ? " dg-a" : ""}" x="${r1(track.x)}" y="${r1(track.y)}" width="${r1(now.fill)}" height="${r1(track.h)}" rx="${G.radius}"${fillAnim ? ` style="${fillAnim}"` : ""}/>`);
+      inner.push(
+        quantitySurface(
+          `<rect class="dg-gf${fillAnim ? " dg-a" : ""}" x="${r1(track.x)}" y="${r1(track.y)}" width="${r1(now.fill)}" height="${r1(track.h)}" rx="${G.radius}"${fillAnim ? ` style="${fillAnim}"` : ""}/>`,
+          ctx,
+        ),
+      );
       if (over) {
         const overAnim = grow(ctx, before.over, now.over, run.from);
         inner.push(`<rect class="dg-go${overAnim ? " dg-a" : ""}" x="${r1(limitX)}" y="${r1(track.y)}" width="${r1(now.over)}" height="${r1(track.h)}" rx="${G.radius}"${overAnim ? ` style="${overAnim}"` : ""}/>`);
@@ -184,7 +190,7 @@ function drawGauge(scene: SceneGauge, gauge: Gauge, values: readonly number[], h
 
 /** 置いた目盛りの見た目の規則。目盛りが無い図は空の字を返し、SVG を変えない。予約を持つ目盛りが在る図だけに予約の規則を足す */
 export const gaugeCss = (gauges: readonly SceneGauge[] | undefined): string =>
-  gauges && gauges.length > 0 ? `${GAUGE_CSS}${gauges.some((g) => g.split !== undefined) ? HOLD_CSS : ""}` : "";
+  gauges?.length ? GAUGE_CSS + (gauges.some((g) => g.split !== undefined) ? HOLD_CSS : "") : "";
 
 /** 置いた目盛りを全て描く。目盛りが無い図は空の字を返す */
 export function drawGauges(gauges: readonly SceneGauge[] | undefined, diagram: DiagramModel, ctx: Ctx): string {

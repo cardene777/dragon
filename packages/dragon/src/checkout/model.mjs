@@ -1,4 +1,6 @@
-export function createCheckoutModel(definition) {
+import { checkoutQuantity, checkoutWords } from "./words.mjs";
+export function createCheckoutModel(definition, lang = "ja") {
+  const { label } = checkoutWords(lang);
 const part = kind => definition.blocks.find(block => block.kind === kind);
 const PRODUCT = part('product');
 const SHIPPING = part('delivery');
@@ -28,7 +30,7 @@ function initialState(session = 1) {
   };
   s.quote = quoted(s);
   s.phase = resting(s);
-  add(s, '販売事業者', `商品${UNIT_PRICE.toLocaleString('ja-JP')}円＋送料${s.quote.fee.toLocaleString('ja-JP')}円。合計${s.quote.total.toLocaleString('ja-JP')}円を返しました。`);
+  add(s, label("seller"), label("logInitialQuote", UNIT_PRICE.toLocaleString('ja-JP'), s.quote.fee.toLocaleString('ja-JP'), s.quote.total.toLocaleString('ja-JP')));
   return s;
 }
 
@@ -55,7 +57,7 @@ function transition(previous, event) {
       s.budget = amount;
       if (s.approval && s.approval.total > amount) {
         s.approval = null; s.token = null; s.invalidated = true;
-        s.notice = '承認した金額より予算が低くなったため、前の承認は使えません。';
+        s.notice = label("noticeBudget");
       }
       if (s.phase !== 'quoting') s.phase = resting(s);
       return s;
@@ -69,25 +71,25 @@ function transition(previous, event) {
       s.invalidated = Boolean(s.approval) || s.invalidated;
       s.qty = qty; s.delivery = delivery; s.revision++;
       s.approval = null; s.token = null; s.phase = 'quoting';
-      s.notice = s.invalidated ? '購入条件が変わったため、前の承認は使えません。' : '';
+      s.notice = s.invalidated ? label("noticeChanged") : '';
       return s;
     }
     case 'QUOTE_READY':
       if (s.phase !== 'quoting' || event.revision !== s.revision) return previous;
       s.quote = quoted(s); s.phase = resting(s);
-      add(s, '販売事業者', `${DELIVERY[s.delivery].name}・${s.qty}${PRODUCT.options.unit}で再計算。最新の合計は${s.quote.total.toLocaleString('ja-JP')}円です。`);
+      add(s, label("seller"), label("logUpdatedQuote", DELIVERY[s.delivery].name, checkoutQuantity(s.qty, PRODUCT.options.unit, lang), s.quote.total.toLocaleString('ja-JP')));
       return s;
     case 'APPROVE':
       if (!['ready', 'declined'].includes(s.phase) || s.quote.total > s.budget) return previous;
       s.approval = { ...s.quote }; s.invalidated = false; s.notice = '';
       s.phase = 'approved';
-      add(s, '購入者', `${s.quote.total.toLocaleString('ja-JP')}円・${DELIVERY[s.delivery].name}の条件を承認しました。`);
+      add(s, label("buyer"), label("logApproval", s.quote.total.toLocaleString('ja-JP'), DELIVERY[s.delivery].name));
       return s;
     case 'REVOKE':
       if (locked(s) || !s.approval) return previous;
       s.approval = null; s.token = null; s.phase = resting(s);
-      s.notice = '承認を取り消しました。購入するにはもう一度承認してください。';
-      add(s, '購入者', '購入条件の承認を取り消しました。');
+      s.notice = label("noticeRevoked");
+      add(s, label("buyer"), label("logRevoked"));
       return s;
     case 'MODE':
       if (locked(s) || !['normal', 'decline', 'lost'].includes(event.mode)) return previous;
@@ -96,37 +98,37 @@ function transition(previous, event) {
     case 'BUY':
       if (!['approved', 'declined'].includes(s.phase) || !approvalValid(s)) return previous;
       s.phase = 'processing'; s.attempt++; s.token = null; s.notice = '';
-      add(s, 'エージェント', '承認済みの購入内容で支払い委任を要求しました。');
+      add(s, label("agent"), label("logRequestedPermit"));
       return s;
     case 'TOKEN_READY':
       if (s.phase !== 'processing' || event.attempt !== s.attempt || s.token) return previous;
       s.token = { maxAmount: s.approval.total, merchant: s.quote.merchant, session: s.session };
-      add(s, '決済事業者', `${s.token.merchant}・今回の購入・上限${s.token.maxAmount.toLocaleString('ja-JP')}円に限定したトークンを発行しました。`);
+      add(s, label("processor"), label("logToken", s.token.merchant, s.token.maxAmount.toLocaleString('ja-JP')));
       return s;
     case 'SETTLE':
       if (s.phase !== 'processing' || event.attempt !== s.attempt || !s.token || !approvalValid(s)) return previous;
       if (s.token.maxAmount !== s.quote.total || s.token.session !== s.session || s.token.merchant !== s.quote.merchant) return previous;
       if (s.mode === 'decline') {
         s.phase = 'declined'; s.token = null;
-        add(s, '決済事業者', '決済を拒否しました。注文は作成されていません。');
+        add(s, label("processor"), label("logRefused"));
         return s;
       }
       s.chargeCount++;
       s.order = { number: `DEMO-${String(s.session).padStart(3, '0')}`, ...s.quote };
       s.phase = s.mode === 'lost' ? 'unknown' : 'ordered';
-      add(s, '販売事業者', `${s.order.total.toLocaleString('ja-JP')}円の決済成功を確認し、注文を1件作成しました。`);
-      if (s.mode === 'lost') add(s, 'エージェント', '注文完了の応答が届かず、購入結果を確認できません。');
-      else add(s, 'エージェント', '成立した注文を購入者へ伝えました。');
+      add(s, label("seller"), label("logOrdered", s.order.total.toLocaleString('ja-JP')));
+      if (s.mode === 'lost') add(s, label("agent"), label("logLost"));
+      else add(s, label("agent"), label("logNotified"));
       return s;
     case 'RECONCILE_START':
       if (s.phase !== 'unknown' || !s.order) return previous;
       s.phase = 'reconciling';
-      add(s, 'エージェント', '同じ購入の最新状態を販売事業者に問い合わせています。');
+      add(s, label("agent"), label("logChecking"));
       return s;
     case 'RECONCILE':
       if (!['unknown', 'reconciling'].includes(s.phase) || !s.order) return previous;
       s.phase = 'ordered';
-      add(s, 'エージェント', '同じ購入の最新状態を取得しました。既存の注文を確認し、追加の決済はしていません。');
+      add(s, label("agent"), label("logExisting"));
       return s;
     default:
       return previous;
@@ -139,15 +141,15 @@ function viewOf(s) {
   const gap = s.budget - s.quote.total;
   const lockedInputs = locked(s);
   const titles = {
-    over_budget: ['送料を含めると予算を超えています', '配送方法や数量を変えるか、予算を調整してください。'],
-    quoting: ['販売事業者が購入条件を再計算しています', '変更を販売事業者に伝えました。最新の購入条件が返るのを待っています。'],
-    ready: [s.invalidated ? '条件が変わりました。もう一度承認してください' : '予算内です。購入はまだ確定していません', '合計と配送方法を確認して、この条件で購入するか決めてください。'],
-    approved: ['購入者がこの条件を承認しました', '支払いの上限は今回承認した金額です。'],
-    processing: [s.token ? '承認した範囲で決済を処理しています' : 'この購入に限った支払いを準備しています', '購入の仕組みを説明するための処理です。実際の課金は行いません。'],
-    declined: ['決済が拒否されました。注文はありません', '購入条件の承認と決済の成功は別です。上のケースを切り替えて再度試せます。'],
-    unknown: ['購入結果をまだ確認できません', '店側では注文が作成済みです。新たに購入を送り直さず、同じ購入の状態を確認してください。'],
-    reconciling: ['販売事業者に注文の結果を確認しています', '同じ購入の最新状態を問い合わせています。決済は繰り返しません。'],
-    ordered: ['購入条件の確認から注文成立まで進みました', '注文は1件です。購入の完了と発送・配達の完了は別です。'],
+    over_budget: [label("viewOverBudget"), label("viewAdjust")],
+    quoting: [label("viewQuoting"), label("viewWaiting")],
+    ready: [s.invalidated ? label("viewReapprove") : label("viewReady"), label("viewReview")],
+    approved: [label("viewApproved"), label("viewLimit")],
+    processing: [s.token ? label("viewProcessing") : label("viewPreparing"), label("viewSimulation")],
+    declined: [label("viewDeclined"), label("viewRetry")],
+    unknown: [label("viewUnknown"), label("viewReconcile")],
+    reconciling: [label("viewChecking"), label("viewNoRetry")],
+    ordered: [label("viewOrdered"), label("viewOneOrder")],
   };
   return { pending, approved, gap, lockedInputs, title: titles[s.phase][0], description: titles[s.phase][1],
     canApprove: !lockedInputs && !pending && !approved && gap >= 0,

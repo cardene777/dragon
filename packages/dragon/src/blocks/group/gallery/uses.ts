@@ -2,6 +2,7 @@
 import type { BlockUses } from "../../gallery";
 
 export const uses = {
+  "kind:match": (v) => v.diagram.kind === "match",
   "kind:architecture": (v) => v.diagram.kind === "architecture",
   "head:group": (v) => (v.diagram.blocks.group ?? []).length > 0,
   /** 区画の行を閉じる `end` は区画があれば必ず書くので、区画があるかで決める */

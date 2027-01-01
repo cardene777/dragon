@@ -1,3 +1,6 @@
+import { currentDesign, readerParts } from "../../look/design";
+import { paintColorOf } from "../../look/color-role";
+import { READER_LOOK } from "../../look/typography";
 /**
  * 列の図の置き場所 (#3239)。卓の形 (#3351) の見た目の元は `docs/design/lineup/auction.pen` の 2 枚の板 (横に並べた形と、携帯の幅で縦に組んだ形)。
  *
@@ -309,6 +312,7 @@ export interface LineupLayout extends Layout {
   picks: LineupPick[];
   marks: LineupMark[];
   roles: LineupRoleCard[];
+  reading?: import("../../blocks/box/picture").PartLayout;
   /** 図の題 */
   heading: LineupText;
   headlines: LineupHeadline[];
@@ -331,6 +335,7 @@ export interface LineupLayout extends Layout {
 }
 
 export interface LineupOptions {
+  description?: boolean;
   /** 描く枠の幅。渡すと、横に並べると一番小さい字が読めない幅で縦に組む */
   width?: number;
   lang?: NotationLang;
@@ -364,8 +369,22 @@ const wrapRoom = (text: string, style: TextStyle): number =>
   Math.max(0, ...text.split("\n").map((line) => Math.min(textWidth(line, style), WRAP.least * style.size)));
 
 /** 段の題と文を図の中の幅で折るのに要る、図の中の幅 (#4009) */
-const headNeed = (diagram: DiagramModel): number =>
-  Math.max(0, ...diagram.steps.flatMap((step) => [wrapRoom(step.title, TYPE.lineupHead), ...(step.body ? [wrapRoom(step.body, TYPE.lineupSay)] : [])]));
+export const lineupHeadlineStyle = (): TextStyle => {
+  const type = currentDesign().type;
+  return type?.title ? { ...TYPE.lineupHead, size: type.title / type.unit } : TYPE.lineupHead;
+};
+const headX = (margin: number): number => {
+  const design = currentDesign();
+  return design.composition && design.type ? design.composition.margin / design.type.unit : margin;
+};
+const headNeed = (diagram: DiagramModel, margin: number): number =>
+  Math.max(
+    0,
+    ...diagram.steps.flatMap((step) => [
+      wrapRoom(step.title, lineupHeadlineStyle()) + Math.max(0, headX(margin) - margin),
+      ...(step.body ? [wrapRoom(step.body, TYPE.lineupSay)] : []),
+    ]),
+  );
 
 /** 段の中の `line` 1 つ。宣言したチップだけを、同じチップは最初の 1 枚だけ、上限の枚数まで持つ */
 interface Line extends LineupAt {
@@ -375,7 +394,18 @@ interface Line extends LineupAt {
 
 function linesOf(diagram: DiagramModel, known: Set<string>, lanes: Set<string>): Line[] {
   return diagram.steps.flatMap((step, s) =>
-    step.events.flatMap((e, k): Line[] => (e.type === "line" && "box" in e && lanes.has(e.box) ? [{ step: s, event: k, lane: e.box, items: [...new Set(e.items)].filter((id) => known.has(id)).slice(0, LANE_MOST) }] : [])),
+    step.events.flatMap((e, k): Line[] =>
+      e.type === "line" && "box" in e && lanes.has(e.box)
+        ? [
+            {
+              step: s,
+              event: k,
+              lane: e.box,
+              items: [...new Set(e.items)].filter((id) => known.has(id)).slice(0, LANE_MOST),
+            },
+          ]
+        : [],
+    ),
   );
 }
 
@@ -452,29 +482,37 @@ interface Seats {
 }
 
 export function layoutLineup(diagram: DiagramModel, options: LineupOptions = {}): LineupLayout {
+  const description = !currentDesign().surface || options.description === true;
   const lang = options.lang ?? DEFAULT_LANG;
   const words = LINEUP_WORDS[lang];
   const { width } = options;
   const shape = diagram.lineup?.shape;
   if (shape === "layers" || shape === "stairs") {
     const stairs = shape === "stairs";
-    const wide = arrangeLayers(diagram, words, false, lang, stairs);
-    if (width === undefined || (width / wide.width) * SMALLEST_TEXT_SIZE >= READABLE_PX) return wide;
-    return arrangeLayers(diagram, words, true, lang, stairs);
+    const wide = arrangeLayers(diagram, words, false, lang, stairs, description);
+    if (width === undefined || (width / wide.width) * SMALLEST_TEXT_SIZE >= READABLE_PX)
+      return wide;
+    return arrangeLayers(diagram, words, true, lang, stairs, description);
   }
   const look = shape === "stations" ? "stations" : "board";
-  const row = arrange(diagram, words, look, false, lang);
+  const row = arrange(diagram, words, look, false, lang, description);
   // 量の目盛り (#3880) を持つ図も含め、図の中の一番小さい字が読める幅でだけ横に並べる
   const smallest = (diagram.gauge ?? []).length > 0 ? Math.min(SMALLEST_TEXT_SIZE, GAUGE_TEXT_MIN) : SMALLEST_TEXT_SIZE;
   if (width === undefined || (width / row.width) * smallest >= READABLE_PX) return row;
-  return arrange(diagram, words, look, true, lang);
+  return arrange(diagram, words, look, true, lang, description);
 }
 
 /** 段の中の出来事 `at` の時に選んでいる箱。それより前の最後の `pick` */
 function pickedAtOf(diagram: DiagramModel): (at: LineupAt) => string | undefined {
   const picks: LineupPick[] = [];
-  diagram.steps.forEach((step, s) => step.events.forEach((e, k) => (e.type === "pick" && "box" in e ? picks.push({ step: s, event: k, lane: e.box }) : undefined)));
-  return (at) => picks.filter((p) => p.step < at.step || (p.step === at.step && p.event < at.event)).at(-1)?.lane;
+  diagram.steps.forEach((step, s) =>
+    step.events.forEach((e, k) =>
+      e.type === "pick" && "box" in e ? picks.push({ step: s, event: k, lane: e.box }) : undefined,
+    ),
+  );
+  return (at) =>
+    picks.filter((p) => p.step < at.step || (p.step === at.step && p.event < at.event)).at(-1)
+      ?.lane;
 }
 
 /** 帯ごとの段ごとの値。箱の note (`sub`) は段 1 から、段の中の note は書いた段から出し、次の note まで残す。値の無い段は `undefined` */
@@ -499,7 +537,14 @@ function valuesOf(diagram: DiagramModel): Map<string, (string | undefined)[]> {
  * ボードは帯を淡い色の縦の帯にして、見出しに名前と札の数を、2 行目に上限の目盛りと順番なしと値の札を置き、札を上から積む。
  * 流れの線は帯を 1 本の線の上の駅にして、駅の上に名前と札の数を、その下に順番なしと値の札を置き、札を駅の下に積む。上限を書いた駅は受け口を描く
  */
-function arrange(diagram: DiagramModel, words: LineupWords, shape: "board" | "stations", stacked: boolean, lang: NotationLang): LineupLayout {
+function arrange(
+  diagram: DiagramModel,
+  words: LineupWords,
+  shape: "board" | "stations",
+  stacked: boolean,
+  lang: NotationLang,
+  description: boolean,
+): LineupLayout {
   const B = L.board;
   const ST = L.stations;
   const N = B.narrow;
@@ -517,6 +562,20 @@ function arrange(diagram: DiagramModel, words: LineupWords, shape: "board" | "st
   const remarkSpecs = remarksOf(diagram, lines, pools, order, words);
   const walk = walkLineup(diagram, lines, order, (id) => itemOf.get(id)?.color !== undefined, pickedAtOf(diagram));
   const hasBack = walk.backs.length > 0;
+  const singleScene =
+    !hasBack &&
+    !diagram.scenes &&
+    diagram.steps.length === 1 &&
+    diagram.steps[0]?.events.every((event) => event.type === "line");
+  const design = currentDesign();
+  const compact =
+    design.composition &&
+    shape === "board" &&
+    !stacked &&
+    !diagram.strip &&
+    !diagram.lineup?.roles?.length &&
+    !diagram.gauge?.length;
+  const simple = compact && singleScene;
   const card: CardGeo = stations
     ? stacked
       ? { ...ST.narrowCard, radius: ST.narrowCard.h / 2 }
@@ -524,6 +583,7 @@ function arrange(diagram: DiagramModel, words: LineupWords, shape: "board" | "st
     : stacked
       ? { ...N.card, tagInset: N.tagInset, backInset: N.backInset, backR: N.backR }
       : { ...B.card, tagInset: B.tag.inset, backInset: B.back.inset, backR: B.back.r };
+  if (readerParts() && simple) card.h = READER_LOOK.lane.card / design.type!.unit;
   const pitch = card.h + card.gap;
   const limitOf = (lane: string): number | undefined => boxOf.get(lane)?.limit;
   const mostOf = (lane: string): number => Math.max(1, walk.most.get(lane) ?? 0, stations ? (limitOf(lane) ?? 0) : 0);
@@ -533,16 +593,24 @@ function arrange(diagram: DiagramModel, words: LineupWords, shape: "board" | "st
   // 1 行目に `[note: pop]` を書いた図は、値を書いた目盛りの名前の右に内訳の札 (#4040) の印を描き、印の幅だけ目盛りを広げる
   const GA = LOOK.gauge;
   const plans = planGauges(diagram, order, lang, diagram.note === "pop");
-  const stamped = new Set(diagram.steps.flatMap((step) => step.events.flatMap((e) => (e.type === "stamp" && "box" in e ? [e.box] : []))));
-  const gaugeGap = (lane: string): number => (stamped.has(lane) ? L.stamp.h - L.stamp.drop + GA.below : GA.below);
+  const stamped = new Set(
+    diagram.steps.flatMap((step) =>
+      step.events.flatMap((e) => (e.type === "stamp" && "box" in e ? [e.box] : [])),
+    ),
+  );
+  const gaugeGap = (lane: string): number =>
+    stamped.has(lane) ? L.stamp.h - L.stamp.drop + GA.below : GA.below;
   const gaugeRoom = (lane: string): number => roomUnder(plans.under.get(lane), gaugeGap(lane));
-  const gaugeNeed = (lane: string): number => (plans.under.has(lane) ? widest(plans.under.get(lane)) + B.padX * 2 : 0);
+  const gaugeNeed = (lane: string): number =>
+    plans.under.has(lane) ? widest(plans.under.get(lane)) + B.padX * 2 : 0;
   const gaugeWide = Math.max(widest(plans.top), ...order.map(gaugeNeed));
 
   // 字の幅
   const widthOf = (text: string, style: TextStyle): number => layerWidth(text, style);
-  const styleOf = (text: string, style: TextStyle): TextStyle => (style.family === "mono" && hasWide(text) ? { ...style, family: "sans" } : style);
-  const pillW = (text: string, style: TextStyle, padX: number): number => widthOf(text, style) + padX * 2;
+  const styleOf = (text: string, style: TextStyle): TextStyle =>
+    style.family === "mono" && hasWide(text) ? { ...style, family: "sans" } : style;
+  const pillW = (text: string, style: TextStyle, padX: number): number =>
+    widthOf(text, style) + padX * 2;
   const countText = (lane: string, n: number): string => {
     const limit = limitOf(lane);
     return limit === undefined ? String(n) : `${n}/${limit}`;
@@ -584,11 +652,35 @@ function arrange(diagram: DiagramModel, words: LineupWords, shape: "board" | "st
   const remarkNeed = (lane: string): number => Math.max(0, ...remarkSpecs.filter((r) => r.lane === lane).map((r) => wrapRoom(r.text, TYPE.remark) + L.remark.bar + L.remark.gap));
 
   // ボードの帯の幅。名前と札の数が 1 行に収まらない帯が 1 つでもあれば、どの帯も札の数を 2 行目の左に置く
-  let laneW = Math.max(B.minW, cardNeed + B.padX * 2, ...order.map((l) => B.nameX + nameW(l) + B.dotX), ...order.map((l) => B.dotX * 2 + row2W(l, false)), ...order.map(gaugeNeed), ...order.map(remarkNeed));
+  const compactWidth = compact
+    ? (design.composition!.compact.width / (design.type?.unit ?? 1) -
+        L.margin * 2 -
+        B.gap * (order.length - 1)) /
+      Math.max(1, order.length)
+    : 0;
+  let laneW = Math.max(
+    B.minW,
+    compactWidth,
+    cardNeed + B.padX * 2,
+    ...order.map((l) => B.nameX + nameW(l) + B.dotX),
+    ...order.map((l) => B.dotX * 2 + row2W(l, false)),
+    ...order.map(gaugeNeed),
+    ...order.map(remarkNeed),
+  );
   // 段の題と文と凡例の説明は図の中の幅で折るので、16 字より狭く折らない幅まで図を広げる (#4009)
-  const legendNeed = Math.max(0, ...items.flatMap((item) => (item.note === undefined ? [] : [wrapRoom(item.note, TYPE.legend) + L.legend.swatch + L.legend.gap])));
-  const textNeed = Math.max(headNeed(diagram), legendNeed);
-  const countBelow = !stacked && !stations && order.some((l) => B.nameX + nameW(l) + B.count.gap + countMost(l) + B.dotX > laneW);
+  const legendNeed = Math.max(
+    0,
+    ...items.flatMap((item) =>
+      item.note === undefined
+        ? []
+        : [wrapRoom(item.note, TYPE.legend) + L.legend.swatch + L.legend.gap],
+    ),
+  );
+  const textNeed = Math.max(headNeed(diagram, margin), legendNeed);
+  const countBelow =
+    !stacked &&
+    !stations &&
+    order.some((l) => B.nameX + nameW(l) + B.count.gap + countMost(l) + B.dotX > laneW);
   if (countBelow) laneW = Math.max(laneW, ...order.map((l) => B.dotX * 2 + row2W(l, true)));
 
   // 流れの線の駅の間と札の幅。駅の名前と札の数、順番なしと値の札、札のどれもが隣の駅に掛からない
@@ -631,7 +723,7 @@ function arrange(diagram: DiagramModel, words: LineupWords, shape: "board" | "st
 
   // 図の上の題。段の題と文は折った行の数が段で違うので、最も低い段に合わせて役の札を置く
   const H = L.headline;
-  const { heading, headlines, headBottom } = headOf(diagram, margin, inner);
+  const { heading, headlines, headBottom } = headOf(diagram, margin, inner, description);
 
   // 役の札。横に並べた形は帯の並びの上の真ん中に、縦に組んだ形は図の幅を割って並べる
   const roleTop = headBottom + H.below;
@@ -663,7 +755,10 @@ function arrange(diagram: DiagramModel, words: LineupWords, shape: "board" | "st
   // 図の上の帯の目盛りは、役の札か見出しの下、帯の並びと戻りの線の通り道の上に置く
   const bandTop = roles.length > 0 ? Math.max(...roles.map(bottomOf)) + L.role.below : headBottom + H.below;
   const band = plans.top.length > 0 ? stackHeight(plans.top) + GA.band : 0;
-  const laneTop = bandTop + band + (hasBack && !stacked && !stations ? B.return.room : 0);
+  const laneTop =
+    (simple ? design.composition!.margin / design.type!.unit : bandTop) +
+    band +
+    (hasBack && !stacked && !stations ? B.return.room : 0);
 
   /** 札の下の一言が、幅 `w` の帯の下に要る高さ。段ごとの一言は別の段に出るので、最も高い段に合わせる */
   const remarkRoom = (id: string, w: number): number => {
@@ -746,17 +841,52 @@ function arrange(diagram: DiagramModel, words: LineupWords, shape: "board" | "st
   let lineAt = 0;
   if (!stations && !stacked) {
     // ボードの帯を左から横に並べる。どの帯も同じ高さにし、札を上から積む
-    const head = order.some(hasRow2) || countBelow ? B.head2 : B.head1;
+    const oldHead = order.some(hasRow2) || countBelow ? B.head2 : B.head1;
+    const look = compact ? design.composition!.lineup : undefined;
+    const unit = design.type?.unit ?? 1;
+    const verticalHead = look
+      ? (readerParts() && simple ? READER_LOOK.lane.head : look.heading) / unit
+      : oldHead;
+    const head = look
+      ? verticalHead +
+        (readerParts() && simple
+          ? READER_LOOK.lane.headGap / unit
+          : simple || !order.some(hasRow2)
+            ? 0
+            : oldHead)
+      : oldHead;
     const most = Math.max(...order.map(mostOf));
     const h = head + most * pitch - card.gap + B.bottom;
     order.forEach((id, k) => {
       const x = margin + k * (laneW + B.gap);
       const rect = { x, y: laneTop, w: laneW, h };
-      const title = single(boxOf.get(id)?.name ?? id, x + B.nameX, laneTop + B.nameY, T.name);
-      const mid = laneTop + B.nameY - T.name.size * 0.35;
+      const textX = look ? x + look.textInset / unit : x + B.nameX;
+      const y =
+        laneTop +
+        (look
+          ? (look.titleInset + look.verticalInset + look.icon + design.type!.name) / unit
+          : B.nameY);
+      const title = single(boxOf.get(id)?.name ?? id, textX, y, T.name);
+      const mid = y - T.name.size * 0.35;
       nameMid.set(id, mid);
-      const extra = header(id, rect, title, mid, laneTop + B.row2Y, countBelow ? undefined : x + laneW - B.dotX, x + B.dotX);
-      const track = { x: x + B.padX, y: laneTop + head, w: laneW - B.padX * 2, h: most * pitch - card.gap };
+      const extra = header(
+        id,
+        rect,
+        title,
+        mid,
+        laneTop +
+          (look
+            ? verticalHead - (look.titleInset + look.verticalInset + design.type!.note / 2) / unit
+            : B.row2Y),
+        look || countBelow ? undefined : x + laneW - B.dotX,
+        look ? textX - B.count.padX : x + B.dotX,
+      );
+      const track = {
+        x: x + B.padX,
+        y: laneTop + head,
+        w: laneW - B.padX * 2,
+        h: most * pitch - card.gap,
+      };
       laneOf(id, rect, title, track, extra);
       seatsOf.set(id, { x: track.x, y: track.y, cols: 1, w: track.w });
     });
@@ -964,8 +1094,22 @@ function arrange(diagram: DiagramModel, words: LineupWords, shape: "board" | "st
     for (const spec of mine) {
       const y = tops.get(spec.step) ?? bottomOf(lane) + gaugeRoom(lane.id) + L.remark.top;
       const textX = lane.x + L.remark.bar + L.remark.gap;
-      const text = wrapped(spec.text, textX, y + L.remark.barH / 2 + TYPE.remark.size * 0.3, TYPE.remark, lane.w - L.remark.bar - L.remark.gap, L.remark.line);
-      remarks.push({ step: spec.step, event: spec.event, lane: lane.id, ...(spec.color ? { color: spec.color } : {}), bar: { x: lane.x, y, w: L.remark.bar, h: L.remark.barH }, text });
+      const text = wrapped(
+        spec.text,
+        textX,
+        y + L.remark.barH / 2 + TYPE.remark.size * 0.3,
+        TYPE.remark,
+        lane.w - L.remark.bar - L.remark.gap,
+        L.remark.line,
+      );
+      remarks.push({
+        step: spec.step,
+        event: spec.event,
+        lane: lane.id,
+        ...(spec.color ? { color: paintColorOf(spec.color) } : {}),
+        bar: { x: lane.x, y, w: L.remark.bar, h: L.remark.barH },
+        text,
+      });
       tops.set(spec.step, y + text.lines.length * L.remark.line);
     }
   }
@@ -1055,8 +1199,15 @@ function arrange(diagram: DiagramModel, words: LineupWords, shape: "board" | "st
         rowH = G.swatch;
       }
       const swatch = { x, y, w: G.swatch, h: G.swatch };
-      const text = wrapped(note.note, x + G.swatch + G.gap, y + G.swatch / 2 + TYPE.legend.size * 0.3, TYPE.legend, inner - G.swatch - G.gap, G.line);
-      legend.push({ ...(note.color ? { color: note.color } : {}), swatch, text });
+      const text = wrapped(
+        note.note,
+        x + G.swatch + G.gap,
+        y + G.swatch / 2 + TYPE.legend.size * 0.3,
+        TYPE.legend,
+        inner - G.swatch - G.gap,
+        G.line,
+      );
+      legend.push({ ...(note.color ? { color: paintColorOf(note.color) } : {}), swatch, text });
       rowH = Math.max(rowH, bottomOf(text) - y);
       x += w + G.colGap;
     }
@@ -1065,6 +1216,7 @@ function arrange(diagram: DiagramModel, words: LineupWords, shape: "board" | "st
 
   const layout: LineupLayout = {
     kind: "lineup",
+    ...(compact ? { compact: true } : {}),
     shape,
     arrangement: stacked ? "stack" : "row",
     width,
@@ -1123,14 +1275,33 @@ function arrange(diagram: DiagramModel, words: LineupWords, shape: "board" | "st
 }
 
 /** 図の上の題と、段ごとの題と文 (`say`)。`headBottom` は最も低い段の文の下の端 */
-function headOf(diagram: DiagramModel, margin: number, inner: number): { heading: LineupText; headlines: LineupHeadline[]; headBottom: number } {
+function headOf(
+  diagram: DiagramModel,
+  margin: number,
+  inner: number,
+  description: boolean,
+): { heading: LineupText; headlines: LineupHeadline[]; headBottom: number } {
   const H = L.headline;
   const heading = single(diagram.title, margin, margin + H.titleY, TYPE.lineupTitle);
+  const design = currentDesign();
+  const titleSize = design.type?.title;
+  const titleType = lineupHeadlineStyle();
+  const titleX = headX(margin);
+  const titleWidth = inner - Math.max(0, titleX - margin);
+  const headY = design.surface
+    ? ((design.composition?.margin ?? 32) + (titleSize ?? 26) - 2) / design.type!.unit - margin
+    : H.headY;
   const headlines: LineupHeadline[] = diagram.steps.map((step, s) => {
-    const title = wrapped(step.title, margin, margin + H.headY, TYPE.lineupHead, inner, H.headLine);
-    const last = title.lines.at(-1)?.baseline ?? margin + H.headY;
-    const body = step.body ?? "";
-    return { step: s, title, ...(body === "" ? {} : { say: wrapped(body, margin, last + H.sayY, TYPE.lineupSay, inner, H.sayLine) }) };
+    const title = wrapped(step.title, titleX, margin + headY, titleType, titleWidth, H.headLine);
+    const last = title.lines.at(-1)?.baseline ?? margin + headY;
+    const body = description ? (step.body ?? "") : "";
+    return {
+      step: s,
+      title,
+      ...(body === ""
+        ? {}
+        : { say: wrapped(body, margin, last + H.sayY, TYPE.lineupSay, inner, H.sayLine) }),
+    };
   });
   return { heading, headlines, headBottom: Math.max(...headlines.map((h) => bottomOf(h.say ?? h.title))) };
 }
@@ -1148,7 +1319,14 @@ const layerWidth = (text: string, style: TextStyle): number => textWidth(text, s
  * 横に並べた帯は左から、色の棒と名前と説明、層の番号、印、札の列を置き、帯の中の幅が下限より広い時は、余りを番号の前と札の前に半分ずつ空ける。
  * `stairs` は帯を下の層ほど同じ幅だけ右へずらし、全ての箱に長さを書いた図には経った時間の目盛りと針を置く
  */
-function arrangeLayers(diagram: DiagramModel, words: LineupWords, narrow: boolean, lang: NotationLang, stairs: boolean): LineupLayout {
+function arrangeLayers(
+  diagram: DiagramModel,
+  words: LineupWords,
+  narrow: boolean,
+  lang: NotationLang,
+  stairs: boolean,
+  description: boolean,
+): LineupLayout {
   const T = Y.type;
   const margin = narrow ? L.stack.margin : L.margin;
   const items = diagram.lineup?.items ?? [];
@@ -1163,11 +1341,23 @@ function arrangeLayers(diagram: DiagramModel, words: LineupWords, narrow: boolea
   };
   const cardW = (id: string): number => {
     const { caption, text } = cardOf(id);
-    return Math.max(layerWidth(text, T.card), caption === undefined ? 0 : layerWidth(caption, T.caption)) + Y.cardPadX * 2;
+    return (
+      Math.max(
+        layerWidth(text, T.card),
+        caption === undefined ? 0 : layerWidth(caption, T.caption),
+      ) +
+      Y.cardPadX * 2
+    );
   };
   const cardsW = (ids: string[]): number => ids.reduce((sum, id, k) => sum + cardW(id) + (k > 0 ? Y.cardGap : 0), 0);
   const cardCol = Math.max(0, ...lines.map((l) => cardsW(l.items)));
-  const notes = diagram.steps.flatMap((step, s) => step.events.flatMap((e, k) => (e.type === "swap" && diagram.boxes.some((b) => b.id === e.box) ? [{ step: s, event: k, lane: e.box, text: e.text }] : [])));
+  const notes = diagram.steps.flatMap((step, s) =>
+    step.events.flatMap((e, k) =>
+      e.type === "swap" && diagram.boxes.some((b) => b.id === e.box)
+        ? [{ step: s, event: k, lane: e.box, text: e.text }]
+        : [],
+    ),
+  );
   const stampW = (text: string): number => layerWidth(text, T.stamp) + Y.stampPadX * 2;
   const stampCol = Math.max(0, ...notes.map((n) => stampW(n.text)));
   const nameW = Math.max(0, ...diagram.boxes.map((b) => layerWidth(b.name, T.name)));
@@ -1185,17 +1375,29 @@ function arrangeLayers(diagram: DiagramModel, words: LineupWords, narrow: boolea
   const room = L.stack.width - margin * 2;
   const shift = !stairs || steps === 0 ? 0 : narrow ? Math.max(STAIRS.leastShift, Math.min(STAIRS.phoneShift, (room - narrowNeed) / steps)) : STAIRS.shift;
   // 携帯の幅は説明を帯の幅で折るので、16 字より狭く折らない帯の幅まで広げる (#4009)
-  const descNeed = Math.max(0, ...diagram.boxes.map((b) => (b.sub === undefined ? 0 : wrapRoom(b.sub, T.desc) + Y.textX + Y.padR)));
-  const laneMin = narrow ? Math.max(narrowNeed, descNeed) : Math.max(stairs ? STAIRS.width : Y.width, wideNeed);
+  const descNeed = Math.max(
+    0,
+    ...diagram.boxes.map((b) =>
+      b.sub === undefined ? 0 : wrapRoom(b.sub, T.desc) + Y.textX + Y.padR,
+    ),
+  );
+  const laneMin = narrow
+    ? Math.max(narrowNeed, descNeed)
+    : Math.max(stairs ? STAIRS.width : Y.width, wideNeed);
   const scaleW = timing && !narrow ? scaleColumn(timing) : 0;
-  const inner = Math.max(narrow ? room : 0, laneMin + shift * steps + scaleW, stripNeed(diagram), headNeed(diagram));
+  const inner = Math.max(
+    narrow ? room : 0,
+    laneMin + shift * steps + scaleW,
+    stripNeed(diagram),
+    headNeed(diagram, margin),
+  );
   const laneW = stairs ? inner - shift * steps - scaleW : inner;
   const width = inner + margin * 2;
   /** 層に出る印の幅と札の列の幅。縦に組んだ帯は層ごとにこれで行の数を決め、印の短い層まで長い印の層に合わせて間延びさせない */
   const stampIn = (lane: string): number => Math.max(0, ...notes.filter((n) => n.lane === lane).map((n) => stampW(n.text)));
   const cardsIn = (lane: string): number => Math.max(0, ...lines.filter((l) => l.lane === lane).map((l) => cardsW(l.items)));
 
-  const { heading, headlines, headBottom } = headOf(diagram, margin, inner);
+  const { heading, headlines, headBottom } = headOf(diagram, margin, inner, description);
   const lanes: LineupLane[] = [];
   const bands: LineupBand[] = [];
   /** 帯ごとの、印と札の行の真ん中の高さと、札の列の左端 */
@@ -1415,7 +1617,16 @@ function timingOf(diagram: DiagramModel, lines: Line[], lang: NotationLang): Tim
 function scaleColumn(t: Timing): number {
   const chip = Math.max(0, ...t.needles.map((n) => n.w));
   const tick = Math.max(0, ...t.ticks.map((k) => k.w));
-  return STAIRS.gap + chip + STAIRS.chipGap + STAIRS.needle + STAIRS.line + STAIRS.mark + STAIRS.tickGap + tick;
+  return (
+    STAIRS.gap +
+    chip +
+    STAIRS.chipGap +
+    STAIRS.needle +
+    STAIRS.line +
+    STAIRS.mark +
+    STAIRS.tickGap +
+    tick
+  );
 }
 
 /**
@@ -1589,7 +1800,11 @@ function walkLineup(diagram: DiagramModel, lines: Line[], order: string[], color
       const sourceOf = (id: string, lane: string, at: LineupAt): WalkSeat | undefined => {
         const others = startLive.filter((c) => c.id === id && c.lane !== lane);
         const picked = pickedAt(at);
-        return others.find((c) => c.lane === picked) ?? others.filter((c) => !c.trace).at(-1) ?? others.at(-1);
+        return (
+          others.find((c) => c.lane === picked) ??
+          others.filter((c) => !c.trace).at(-1) ??
+          others.at(-1)
+        );
       };
 
       const next = new Map<string, WalkSeat>();

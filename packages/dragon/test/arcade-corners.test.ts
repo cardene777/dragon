@@ -46,21 +46,21 @@ const FRAMES = [
   "dg-bg",
   "dg-vp-frame",
   "dg-mm-bg",
-  // 配管の図の箱と囲み (#3398)。槽、トークンの箱、Contract の箱、槽の囲い、値の札、吹き出し
+  // お金の流れ図の箱と囲み (#3398)。槽、トークンの箱、Contract の箱、槽の囲い、値の札、吹き出し
   "dg-pp-glass",
   "dg-pp-act",
   "dg-pp-cabr",
   "dg-pp-housing",
   "dg-pp-pbox",
   "dg-pp-cbr",
-  // 配管の図のトークンの箱の下に敷く地 (#3720)。トークンの箱と同じ形で落とす
+  // お金の流れ図のトークンの箱の下に敷く地 (#3720)。トークンの箱と同じ形で落とす
   "dg-pp-tokbg",
-  // 表どうしの関係の図の表の光る枠と式の札 (#3618)
+  // ER図の表の光る枠と式の札 (#3618)
   "dg-er-frame",
   "dg-er-note",
-  // 集合の重なりの図のどれにも入らない数の枠 (#3620)
+  // ベン図のどれにも入らない数の枠 (#3620)
   "dg-vn-frame",
-  // 列の図の列の帯と、段で光る帯の縁 (#3624)
+  // 担当表の列の帯と、段で光る帯の縁 (#3624)
   "dg-lb-band",
   "dg-lb-lit",
 ];
@@ -71,8 +71,11 @@ const FRAMES = [
  * 検査は見本ごとに分ける (#3410)。全ての見本を 1 件で描くと、混んだ機械で 1 件の上限を超えた
  */
 const FILES = readdirSync(EXAMPLES)
-  // HTML の表で描く種類 (判定の表、#3879) は SVG の箱と囲みを持たないので外す
-  .filter((file) => file.endsWith(".json") && !file.endsWith(".en.json") && !drawnAsHtml(join(EXAMPLES, file)))
+  // HTML の表で描く種類 (判定表、#3879) は SVG の箱と囲みを持たないので外す
+  .filter(
+    (file) =>
+      file.endsWith(".json") && !file.endsWith(".en.json") && !drawnAsHtml(join(EXAMPLES, file)),
+  )
   .sort();
 const diagramOf = (file: string): Record<string, unknown> =>
   JSON.parse(readFileSync(join(EXAMPLES, file), "utf8")) as Record<string, unknown>;
@@ -85,7 +88,7 @@ function figureOf(file: string, palette: string, theme: Theme): Element {
   const key = `${file} ${palette} ${theme}`;
   const seen = figures.get(key);
   if (seen) return seen;
-  const svg = draw("renderDiagram")(diagramOf(file), { palette, theme }).svg;
+  const svg = draw("renderDiagram")(diagramOf(file), { design: "classic", palette, theme }).svg;
   const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
   expect(doc.querySelector("parsererror"), `${file} の SVG を読めない`).toBeNull();
   figures.set(key, doc.documentElement);
@@ -195,6 +198,22 @@ describe("arcade の角の見本 (#3410)", () => {
   it("arcade-corner-examples-found", () => {
     // 見本ごとの検査は見本が 1 つも無いと 1 件も走らず、落ちずに素通りする
     expect(FILES.length, "角を確かめる見本が無い (走査の空振り)").toBeGreaterThan(0);
+  });
+
+  it("default-design-draws-the-frame-and-box-corners", () => {
+    const markup = draw("renderDiagram")(diagramOf("intro.json"), { palette: "arcade" }).svg;
+    const figure = new DOMParser().parseFromString(markup, "image/svg+xml");
+    expect(figure.querySelector("parsererror")).toBeNull();
+    const paper = figure.querySelector(".dg-paper-grid");
+    expect(paper?.getAttribute("width"), "紙が図の幅を覆う").toBe(
+      figure.documentElement.getAttribute("width"),
+    );
+    const boxes = [...figure.querySelectorAll(".dg-st")];
+    expect(boxes.length, "箱が描かれていない").toBeGreaterThan(0);
+    for (const box of boxes) {
+      expect(box.localName, "手描きの箱の輪郭").toBe("path");
+      expect(box.getAttribute("d"), "角を曲線でつなぐ").toMatch(/C/u);
+    }
   });
 });
 
@@ -318,7 +337,7 @@ describe("arcade の再生の枠 (#3344)", () => {
     const player = draw("mountDiagram")(
       host,
       { ...diagramOf("ccip.json"), view: "follow" },
-      { palette: "arcade", pausedAt: 0 },
+      { design: "classic", palette: "arcade", pausedAt: 0, controls: "full" },
     ) as Player & { mark(rects: readonly Rect[]): void };
     placed.push(player);
     const figure = host.querySelector('svg[data-dragon="figure"]');

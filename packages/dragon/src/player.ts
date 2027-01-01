@@ -1,3 +1,4 @@
+import { designOf, withDesign } from "./look/design";
 /**
  * 頁に図を置いて動かす。
  *
@@ -30,7 +31,14 @@
  * ただし狭い枠に収めると一番小さい字が `PIPE_FIRST.narrowPx` に届かない図は、字が届く幅で置いて横に送る (#3450)。
  */
 import { drawGist } from "./blocks/gist/draw";
+import { fitAsyncWires } from "./blocks/edge/async-dash";
 import { type NoteCards, withNoteCards } from "./blocks/pop/cards-store";
+import { DEFAULT_DETAIL, detailStyle, type MenuPlace } from "./blocks/pop/block";
+import type { mountDetail } from "./blocks/pop/detail-menu";
+import { fitReadablePane, readableWidth } from "./blocks/pop/detail-scroll";
+import { detailMenu, loadDetailMenu } from "./blocks/pop/detail-store";
+import { requestInfoLogos } from "./blocks/pop/info-logos";
+import { KIND_FOLDERS } from "./kinds/index";
 import { drawSources } from "./blocks/source/draw";
 import { drawRooms, drawStepItem } from "./blocks/step/draw";
 import type { Styles } from "./adopt-css";
@@ -39,11 +47,25 @@ import { drawStills, whenPrinting } from "./print-stills";
 import type { Rect } from "./layout/scene";
 import type { PipeLayout } from "./kinds/pipe/layout";
 import type { TryLayout } from "./kinds/try/layout";
-import { FONT_VARS, LOOK, PLAIN_TEXT, paletteVars, type TextStyle, TYPE, ZOOM } from "./look/values";
+import type {} from "./pipe-player";
+import type {} from "./try-player";
+import {
+  DETAIL_SCROLL,
+  FONT_VARS,
+  LOOK,
+  PLAIN_TEXT,
+  paletteVars,
+  type TextStyle,
+  TYPE,
+  ZOOM,
+} from "./look/values";
 import { partRadius } from "./render/corner";
 import { lookOf } from "./render/look-store";
 import { drawLines } from "./render/pen-store";
+import { rewindAnimations } from "./render/seek";
 import {
+  drawOverview,
+  drawReaderPlayback,
   drawSvg,
   paletteOf,
   type RenderOptions,
@@ -52,8 +74,7 @@ import {
 } from "./render/draw";
 import { kindParts } from "./kinds/registry";
 import { isParsed, markParsed } from "./parsed";
-import type { PipeCalls } from "./pipe-player";
-import { readDiagram } from "./version";
+import { readDiagram } from "./diagram-read";
 import { partsOf } from "./kinds/registry";
 import type { Diagram, Step, ViewMode } from "./schema";
 import type { Span, Timeline } from "./timeline";
@@ -70,8 +91,11 @@ export interface PlayerOptions extends RenderOptions {
   onResize?: (height: number) => void;
   /** 段が替わるたびに今の段 (0 から) を受け取る。置いた時にも最初の段で 1 度呼ぶ。頁の側で段の札や進み具合を出す時に使う (#3031) */
   onStep?: (step: number) => void;
-  /** 再生の釦と段の番号を置く外の要素。書かなければ図の下の帯に置く (#4114) */
-  controls?: HTMLElement;
+  /** 既定は再生ボタンなし。"single" で 1 つ、"full" で 4 つ。 */
+  controls?: HTMLElement | "none" | "one" | "single" | "full";
+  menu?: MenuPlace;
+  /** 図を包む帯の中に再生の釦を置く時の要素 */
+  controlsHost?: HTMLElement;
   /**
    * 図を、図の枠の中で見える高さに収める (#3047)。高さに収めると字が読めない図は寄って追う図にし、寄って追う窓と全体図をその高さに収める。
    * 枠の高さが決まっている置き場 (カタログの拡大の重ね窓) で使う。枠の高さが図に合わせて伸びる置き場で使うと、描くたびに低くなる
@@ -198,6 +222,8 @@ function playerCss(): string {
     // 止めて見せる図は元の幅 (`--dg-w`) より大きく描かず、枠より狭い時は真ん中に置く (#3934)。
     // 送れる枠とキャンバス式の窓の規則 (`max-width:none`) に勝たないよう、`:where` で重みを下げる
     `.dg-player .dg-frame>svg:where([data-view="fixed"]){max-width:var(--dg-w,100%);margin-inline:auto}`,
+    "@media screen{.dg-player .dg-frame[data-detail-scroll]{overflow-x:auto;overscroll-behavior-x:contain}" +
+      ".dg-player .dg-frame[data-detail-scroll]>svg{width:max(100%,var(--dt-readable-width));max-width:none;margin-inline:0}}",
     // 横に長い配管の図は縮めずに枠の中を横に送る。手でも送れるように枠の外を動かせる (#3398)。
     // 置いた頁が枠の高さを決めていて図の方が高い時も、縦に送って図の下まで見せる
     // 配管の図の拡大する枠も同じく送り、拡大した図を縦横に送る (#3418)
@@ -219,6 +245,7 @@ function playerCss(): string {
     // 帯は段の大きな題と、その下の小さな説明文を持つ。外の置き場を渡さない時は操作と段の番号も図の下に置く (#4114)
     `.dg-bar{container:dg-bar/inline-size}`,
     `.dg-lay{display:flex;flex-direction:column;gap:${px(P.gap)}}`,
+    ".dg-say[hidden]{display:none}",
     `.dg-say{display:flex;align-items:baseline;gap:${px(P.captionGap)};min-width:0}`,
     // 段の数は、置いた頁が`--dragon-step-no:none`を書くと出さない (説明の頁、#4024)。値は影の根の中へ受け継がれる
     `.dg-no{display:var(--dragon-step-no,block);${font(TYPE.stepNo)};font-size:${px(TYPE.stepNo.size)};color:var(--mute);flex:none}`,
@@ -229,6 +256,12 @@ function playerCss(): string {
     `.dg-tb{${font(TYPE.stepBody)};font-size:${px(TYPE.stepBody.size)};line-height:${P.bodyLine};color:var(--ink2);margin:0;white-space:pre-line}`,
     `.dg-ctl{display:flex;align-items:center;gap:${px(P.gap)};min-width:0}`,
     `.dg-play{display:flex;align-items:center;gap:${px(P.segmentGap)};min-width:0;flex:none;color:var(--ink);${PLAIN_TEXT}}`,
+    ".dg-play-label{display:inline-grid}.dg-play-label>span{grid-area:1/1}.dg-play-label>[aria-hidden=true]{visibility:hidden}",
+    ".dg-say[data-overview]{visibility:hidden}",
+    ".dg-player[data-single-control] .dg-lay:not([data-controls-outside]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}",
+    ".dg-player[data-single-control] .dg-lay:not([data-controls-outside])>.dg-ctl{display:flex;order:0;grid-column:2;grid-row:1;justify-self:end}",
+    ".dg-player[data-single-control] .dg-say{grid-column:1;grid-row:1}",
+
     // 釦は絵柄 (と再生の釦の名前) を縦横の真ん中に置く。字の並ぶ基準の線に置くと、絵柄が釦の真ん中より下に寄る (#3752)
     // 帯の無い図の釦は頁の中に直に在り、置いた頁の`button`の指定 (影、大文字、最小の高さ、余白など) を受ける。
     // 頭の`all:unset`で頁と既定の見た目の全てを外してから dragon の値を置く。重みは型の名前だけの頁の指定より強い (#3799)
@@ -354,7 +387,9 @@ function isTrySource(input: unknown): input is Diagram {
 
 /** 配管の図の原本か。描く前に読み、枠の幅を渡して描く (#3418) */
 function isPipeSource(input: unknown): boolean {
-  return typeof input === "object" && input !== null && (input as { kind?: unknown }).kind === "pipe";
+  return (
+    typeof input === "object" && input !== null && (input as { kind?: unknown }).kind === "pipe"
+  );
 }
 
 /**
@@ -386,6 +421,69 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 
 const pad = (n: number): string => String(n).padStart(2, "0");
 /** 段の番号の札 (`01/12`)。`step` は 0 から数える。 */
+export function fillPlayback(
+  playback: HTMLElement,
+  single: boolean,
+  restart: HTMLButtonElement,
+  prev: HTMLButtonElement,
+  toggle: HTMLButtonElement,
+  next: HTMLButtonElement,
+): void {
+  if (single) playback.append(toggle);
+  else playback.append(restart, prev, toggle, next);
+}
+
+export function paintPlayback(
+  button: HTMLButtonElement,
+  words: (typeof FIGURE_TEXT)[keyof typeof FIGURE_TEXT],
+  playing: boolean,
+  between: boolean,
+  single: boolean,
+  iconOf: (name: string) => HTMLElement,
+): void {
+  const label = playing ? words.pause : single && between ? words.resume : words.play;
+  const doc = button.ownerDocument;
+  button.setAttribute("aria-label", label);
+  const icon = iconOf(playing ? "pause" : "play");
+  if (!single) {
+    button.replaceChildren(icon, doc.createTextNode(label));
+    return;
+  }
+  const labels = doc.createElement("span");
+  labels.className = "dg-play-label";
+  for (const word of [words.play, words.pause, words.resume]) {
+    const text = doc.createElement("span");
+    if (label !== word) text.setAttribute("aria-hidden", "true");
+    text.textContent = word;
+    labels.append(text);
+  }
+  button.replaceChildren(icon, labels);
+}
+
+export function playbackKeys(
+  prev: () => void,
+  next: () => void,
+  restart: () => void,
+): (event: KeyboardEvent) => void {
+  return (event) => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
+    const target = event.composedPath()[0] as Element;
+    if (target.closest?.("input,textarea,select,[contenteditable],.dg-detail-panel")) return;
+    const action =
+      event.key === "ArrowLeft"
+        ? prev
+        : event.key === "ArrowRight"
+          ? next
+          : event.key === "Home"
+            ? restart
+            : undefined;
+    if (!action) return;
+    event.preventDefault();
+    action();
+  };
+}
+
 export const stepNo = (step: number, count: number): string => `${pad(step + 1)}/${pad(count)}`;
 
 /**
@@ -400,6 +498,9 @@ export function resumeFrom(at: number, step: number, timeline: Pick<Timeline, "s
   if (fromStill && still !== undefined && Math.abs(at - still) < 1e-9) return { step, at: timeline.steps[step]?.start ?? at };
   return { step, at };
 }
+
+const isSvgFigure = (element: Element | null): element is SVGSVGElement =>
+  element?.namespaceURI === "http://www.w3.org/2000/svg" && element.localName === "svg";
 
 export function mountDiagram(
   host: HTMLElement,
@@ -435,23 +536,65 @@ export function mountDiagram(
     return { ...options, open, ...(w > 0 && !(options.zoom && w < ZOOM.fit) ? { width: w } : {}) };
   };
   // 描けない図は頁に何も置く前に断る
-  let rendered = renderDiagram(source, isPipeSource(source) ? pipeOptions(hostWidth()) : options);
+  const showPlayback = options.controls !== undefined && options.controls !== "none";
+  const pagePlayback = () =>
+    showPlayback && !options.still ? drawReaderPlayback(source, options) : undefined;
+  let page = pagePlayback();
+  let rendered =
+    page?.playback ??
+    renderDiagram(source, isPipeSource(source) ? pipeOptions(hostWidth()) : options);
+  const kind = KIND_FOLDERS[rendered.diagram.kind];
+  if (session && rendered.layout.presentation && isTrySource(diagram)) {
+    session = diagram;
+    source = session;
+    rendered = renderDiagram(source, options);
+  }
+  const design = designOf(options.design);
+  const detailSpec = detailStyle(kind.detail, design.surface !== undefined);
+  const detailKind =
+    options.still || (kind.operationPresentation && !rendered.layout.presentation)
+      ? undefined
+      : (detailSpec ??
+        (rendered.fitContents && (rendered.diagram.about?.length || !options.controls)
+          ? DEFAULT_DETAIL
+          : undefined));
+  const externalControls =
+    options.controlsHost ?? (typeof options.controls === "object" ? options.controls : undefined);
+  const singleControl = options.controls !== "full";
+  const initialOverview =
+    (singleControl || Boolean(detailKind)) &&
+    options.pausedAt === undefined &&
+    !options.pausedAtStart &&
+    !options.playOnce;
+  const detailTheme =
+    options.theme ?? (win?.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  if (
+    detailKind &&
+    detailTheme === "dark" &&
+    (!options.palette || options.palette === "handwritten") &&
+    rendered.palette === "handwritten"
+  ) {
+    options = { ...options, palette: "hand-dark-charcoal", theme: detailTheme };
+    page = pagePlayback();
+    rendered = page?.playback ?? renderDiagram(source, options);
+  }
   /** 見た目を入れる口。帯つきの図は帯の内側の根へ入れる口を渡し、文書の頭へ入れると見た目が届かない (#3695)。入力を持つ種類は設定から読む */
   const { styles } = options;
   const inputKind = partsOf(rendered.diagram.kind)?.mountInput;
   if (inputKind) {
     const current = readDiagram(diagram);
-    if (!current.ok) throw new Error(current.errors.map(e=>e.message).join("\n"));
+    if (!current.ok) throw new Error(current.errors.map((e) => e.message).join("\n"));
     return inputKind(host, current.diagram, options);
   }
   const lang = options.lang ?? DEFAULT_LANG;
   const words = FIGURE_TEXT[lang];
   const palette = paletteOf({ ...options, palette: rendered.palette }, rendered.theme);
+  const numbered = options.stepNumbers ?? design.badges;
   let { timeline } = rendered;
   let steps = rendered.diagram.steps;
   let count = steps.length;
   /** 配管の図か。描き直しても種類は変わらない */
-  const isPipe = rendered.diagram.kind === "pipe";
+  const isPipe = rendered.diagram.kind === "pipe" && !rendered.layout.presentation;
   /** 止めた絵から流す時に段の始まりから動かす図 (Tracelyth #99)。配管の図と、配管の部品で描く時系列図 (#3720) だけで、ほかの図は続きから動かす */
   const fromStill = isPipe || lookOf(rendered.diagram) !== undefined;
 
@@ -464,13 +607,20 @@ export function mountDiagram(
   const root = doc.createElement("div");
   root.className = "dg-player";
   root.dataset.dragon = "player";
-  root.setAttribute("style", `${FONT_VARS};${paletteVars(palette, rendered.theme)}`);
+  if (session) root.dataset.theme = rendered.theme;
+  root.setAttribute(
+    "style",
+    `${design.fonts ?? FONT_VARS};${paletteVars(palette, rendered.theme)}`,
+  );
   if (palette.corner === "cut") root.dataset.corner = "cut";
   if (session) root.dataset.try = "";
+  if (rendered.layout.presentation) root.dataset.operationReader = "";
+  if (page) root.dataset.readerReplay = "";
   if (isPipe) root.dataset.pipe = "";
 
   const frame = doc.createElement("div");
   frame.className = "dg-frame";
+  frame.dataset.dragonDetailPlay = "";
   /** 図の枠の中身の幅。枠を測れない時は置く所の中身の幅。どちらも測れない時は 0 */
   const measuredWidth = (): number => frame.clientWidth || hostWidth();
   /** 釦の絵柄の要素 (#3752)。形は見た目の`.dg-btn-ic[data-icon]`が描き、読み上げは釦の名前が読む */
@@ -494,21 +644,19 @@ export function mountDiagram(
   const prevButton = button("prev", words.prev, "prev");
   const toggleButton = button("toggle", words.pause, "pause");
   const nextButton = button("next", words.next, "next");
-  /** 再生の釦は、流している間は止める絵柄と名前を、止めている間は流す絵柄と名前を持つ (#3398、#3752) */
-  const showToggle = (play: boolean): void => {
-    const label = play ? words.pause : words.play;
-    toggleButton.setAttribute("aria-label", label);
-    toggleButton.replaceChildren(iconOf(play ? "pause" : "play"), doc.createTextNode(label));
-  };
-  showToggle(true);
   const playback = doc.createElement("div");
   playback.className = "dg-play";
   playback.dataset.dragon = "playback";
-  playback.setAttribute("style", `${FONT_VARS};${paletteVars(palette, rendered.theme)}`);
+  playback.setAttribute(
+    "style",
+    `${design.fonts ?? FONT_VARS};${paletteVars(palette, rendered.theme)}${numbered ? "" : ";--dragon-step-no:none"}`,
+  );
   if (palette.corner === "cut") playback.dataset.corner = "cut";
   // 置いた頁の言葉と違っても、釦の名前を名前の言葉の声で読ませる
   playback.setAttribute("lang", lang);
-  playback.append(restartButton, prevButton, toggleButton, nextButton);
+  if (singleControl && showPlayback) root.dataset.singleControl = "";
+  if (showPlayback)
+    fillPlayback(playback, singleControl, restartButton, prevButton, toggleButton, nextButton);
 
   // 見える語り。読み上げには下の一覧を読ませるので、こちらは読み上げから隠す
   const say = doc.createElement("div");
@@ -530,7 +678,7 @@ export function mountDiagram(
   text.append(live);
   // 全部の段の題と本文の写しを今の段と同じ升に重ね、段を送っても図の枠が伸び縮みしない (#3049)
   drawRooms(doc, text, steps);
-  if (options.controls) playback.append(no);
+  if (externalControls) playback.append(no);
   else say.append(no);
   say.append(text);
   // 見える語りの 1 つずつも読み上げから隠す
@@ -550,12 +698,15 @@ export function mountDiagram(
   zoomTools.append(zoomOutButton, zoomLevel, zoomInButton);
   const row = doc.createElement("div");
   row.className = "dg-ctl";
-  row.append(...(options.controls ? [] : [playback]), ...(isPipe ? [zoomTools] : []));
+  row.append(
+    ...(!showPlayback || externalControls ? [] : [playback]),
+    ...(isPipe ? [zoomTools] : []),
+  );
   // 帯の幅で並べ方を替えるため、帯 (幅を測る入れ物) の中に並べる箱を 1 つ置く
   const lay = doc.createElement("div");
   lay.className = "dg-lay";
   lay.append(say, ...(row.childElementCount > 0 ? [row] : []));
-  if (options.controls) lay.dataset.controlsOutside = "";
+  if (externalControls) lay.dataset.controlsOutside = "";
   const bar = doc.createElement("div");
   bar.className = "dg-bar";
   bar.append(lay);
@@ -601,9 +752,18 @@ export function mountDiagram(
       )
     : undefined;
   // 配管の図の段の矢印と呼び出しの結果は帯の下に置き、段を送る釦を図のすぐ下に保つ (#3418、#3450)。配管の図を描けたので、配管の図の塊は届いている
-  const calls: PipeCalls | undefined = isPipe ? kindParts("pipe", lang).mountPipeCalls(doc, styles, lang) : undefined;
-  options.controls?.append(playback);
-  root.append(frame, bar, ...(controls ? [controls.tools] : []), ...(calls ? [calls.element] : []), list);
+  const calls =
+    isPipe && !rendered.layout.presentation
+      ? kindParts("pipe", lang).mountPipeCalls(doc, styles, lang)
+      : undefined;
+  if (showPlayback) externalControls?.append(playback);
+  root.append(
+    frame,
+    bar,
+    ...(controls ? [controls.tools] : []),
+    ...(calls ? [calls.element] : []),
+    list,
+  );
   host.append(root);
 
   const frameWidth = (): number => frame.clientWidth || host.clientWidth || rendered.layout.width;
@@ -615,6 +775,7 @@ export function mountDiagram(
    * 描き直した時だけ真を返す。段と時刻の表は原本だけで決まるので、描き直しても変わらない
    */
   const arrange = (w: number): boolean => {
+    if (page) return false;
     const kind = rendered.diagram.kind;
     if (kind === "pipe") {
       const measured = measuredWidth();
@@ -649,7 +810,8 @@ export function mountDiagram(
   /** 高さに収めると頼まれた時だけ、図の枠の中で見える高さ。測れない時は `undefined` で、幅だけで決める */
   const frameHeight = (): number | undefined => (options.fitHeight ? innerHeight() : undefined);
   /** 全体図を収めると頼まれた時だけ、全体図を収める見える高さ (#3554)。高さに収める時は窓と全体図を一緒に収めるので測らない */
-  const overviewHeight = (): number | undefined => (options.fitOverview && !options.fitHeight ? innerHeight() : undefined);
+  const overviewHeight = (): number | undefined =>
+    options.fitOverview && !options.fitHeight ? innerHeight() : undefined;
   /**
    * 見せ方を選ぶ。配管の図は寄って追わず、図を縮めずに置き、枠より広い時は枠の中を横に送る (#3398)。
    * 書き出した絵だけは全体を 1 枚に縮めて写す。寄って追わない種類は、書き出しと同じく `chooseView` の決まりから読む (#3852)
@@ -669,12 +831,21 @@ export function mountDiagram(
   const startOf = (): number => timeline.steps[0]?.start ?? 0;
   const atStart = options.pausedAtStart === true;
   // 止め絵だけを選んだ図は、README のとおり流さずに最後の段で止めて置く。1 度だけ流す図と試す図は流す (#3831)
-  const pausedAt = options.pausedAt ?? (options.still === true && options.playOnce !== true && !session ? count - 1 : undefined);
+  const pausedAt =
+    options.pausedAt ??
+    (initialOverview && (!session || rendered.layout.presentation) ? count - 1 : undefined) ??
+    (options.still === true && options.playOnce !== true && !session ? count - 1 : undefined);
   let step = atStart || pausedAt === undefined ? 0 : Math.min(count - 1, Math.max(0, pausedAt));
   let playing = !reduce && !atStart && pausedAt === undefined && !session;
+  let detail: ReturnType<typeof mountDetail> | undefined;
   let at = playing ? 0 : atStart ? startOf() : (timeline.stills[step] ?? 0);
   /** 1 度だけ流すか。試す図は足した段を流した後に最初の段へ戻らない */
-  const once = options.playOnce === true || session !== undefined;
+  const once =
+    singleControl ||
+    options.playOnce === true ||
+    timeline.reveal !== undefined ||
+    timeline.handPlayback === true ||
+    session !== undefined;
   /** 1 度だけ流す図が止まる時刻 (最後の段の止め絵) */
   let lastStill = timeline.stills[count - 1] ?? 0;
   let born = Date.now();
@@ -754,8 +925,16 @@ export function mountDiagram(
    * 決め方は配管の図にしか要らないので配管の図の塊が持ち (`pipe-player.ts`)、配管の図を描けた後に登録簿から引く。最初に読む量に入れないため (#3721)。
    * 配管の図でない図は拡大しない
    */
-  const baseWidth = (): number => kindParts("pipe", lang).pipeBaseWidth(rendered.layout as PipeLayout, frameWidth(), options);
-  const readableZoom = (): number => (isPipe ? kindParts("pipe", lang).pipeReadableZoom(rendered.layout as PipeLayout, frameWidth(), options) : ZOOM.min);
+  const baseWidth = (): number =>
+    kindParts("pipe", lang).pipeBaseWidth(rendered.layout as PipeLayout, frameWidth(), options);
+  const readableZoom = (): number =>
+    isPipe
+      ? kindParts("pipe", lang).pipeReadableZoom(
+          rendered.layout as PipeLayout,
+          frameWidth(),
+          options,
+        )
+      : ZOOM.min;
   /** 「−」で小さくできる下限。`minZoom` を渡した時は始めの大きさより小さくできる (Tracelyth #179) */
   const lowest = typeof options.minZoom === "number" && options.minZoom > 0 && options.minZoom < ZOOM.min ? options.minZoom : ZOOM.min;
   /** 置き直す前の図で選んでいた拡大の度合い。`startZoom` を渡した時はその度合いで始め、枠の幅が変わっても戻さない (Tracelyth #181) */
@@ -927,6 +1106,18 @@ export function mountDiagram(
     }
     delete frame.dataset.dragon;
     svg.style.removeProperty("width");
+    if (
+      !detail &&
+      isSvgFigure(svg) &&
+      rendered.fitContents &&
+      design.type &&
+      options.compactPaper === undefined
+    ) {
+      const narrow = frame.clientWidth > 0 && frame.clientWidth < DETAIL_SCROLL.narrow;
+      const readable = narrow ? readableWidth(svg, design.type.name) : 0;
+      fitReadablePane(frame, readable, narrow && readable > frame.clientWidth);
+    }
+    if (!htmlKind) fitAsyncWires(svg);
     overview.remove();
   };
   /**
@@ -969,17 +1160,6 @@ export function mountDiagram(
   };
 
   /**
-   * 図の中の全ての動きの時刻を 0 へ戻し、動きの時計を最初から数え直させる。
-   * 動きの遅れは `--at` から引くので、時刻が 0 の動きは `--at` 秒の所を描く。
-   * 前に流れた時間を残したまま `--at` だけを替えると、残った時間の分だけ別の段の絵になる (#3445)。
-   * 動きを持たない環境 (`getAnimations` の無い jsdom など) では何もしない
-   */
-  const rewind = (figure: SVGSVGElement | HTMLElement): void => {
-    if (typeof figure.getAnimations !== "function") return;
-    for (const animation of figure.getAnimations({ subtree: true })) animation.currentTime = 0;
-  };
-
-  /**
    * 動きの変数を付けた図を置き、動きの時計を最初から数え直す。
    * `markup` を渡した時は描き直した新しい図に替え、渡さない時は今の図をそのまま使う。
    * 段を送るたびに図を写して置き直すと、大きな図では写す手間が段の送りの大半を占める (#3445)
@@ -1004,7 +1184,7 @@ export function mountDiagram(
       // 描き直すと箱の位置が替わるので、開いた札は閉じる
       notes?.close();
       // 止めて見せる図の元の幅を、図の幅の上限として渡す (#3934)。HTML の表は幅を持たない
-      if (!htmlKind) next.style.setProperty("--dg-w", `${next.getAttribute("width")}px`);
+      if (isSvgFigure(next)) next.style.setProperty("--dg-w", `${next.getAttribute("width")}px`);
       for (const box of next.querySelectorAll("[data-note]")) {
         box.setAttribute("tabindex", "0");
         // 判定の表の押せる見出しのセル (#3890) は、表の見出しとして読ませたまま、押すと札が開くことだけを伝える
@@ -1036,9 +1216,11 @@ export function mountDiagram(
     if (svg && fresh) svg.replaceWith(next);
     else if (!svg) frame.append(next);
     svg = next;
+    if (fresh && !htmlKind)
+      detail?.attachPlayback(next as SVGSVGElement, rendered.layout, timeline);
     if (fresh) only = [...next.querySelectorAll("[data-dg-only]")];
     if (fresh) armStills();
-    rewind(next);
+    rewindAnimations(next);
     born = Date.now();
     if (fresh) drawMarks();
     // HTML で描く表は、置き直した表にも今の段までの列を照らす
@@ -1052,15 +1234,16 @@ export function mountDiagram(
     panTo();
   };
   /** 寄って追う図は枠の幅で描き直す。手描きの線を選んだ時は、止めて見せる図 (`rendered.svg`) と同じく描き替える (#3643) */
-  const following = (): string => {
-    const svg = drawSvg(rendered.diagram, rendered.layout, timeline, palette, rendered.theme, {
-      width,
-      ...(height === undefined ? {} : { height }),
-      ...(visible === undefined ? {} : { visible }),
-      lang,
+  const following = (): string =>
+    withDesign(options.design, () => {
+      const svg = drawSvg(rendered.diagram, rendered.layout, timeline, palette, rendered.theme, {
+        width,
+        ...(height === undefined ? {} : { height }),
+        ...(visible === undefined ? {} : { visible }),
+        lang,
+      });
+      return drawLines(svg, options.line, lang);
     });
-    return drawLines(svg, options.line, lang);
-  };
   const markup = (): string => (mode === "follow" ? following() : rendered.svg);
 
   const now = (): number => (playing ? (at + elapsed()) % timeline.total : at);
@@ -1074,10 +1257,26 @@ export function mountDiagram(
   const show = (): void => {
     if (gone) return;
     const current = steps[step];
+    const overviewShowing = !playing && at >= lastStill;
+    if (singleControl) {
+      say.toggleAttribute("data-overview", overviewShowing);
+      if (externalControls) no.style.visibility = overviewShowing ? "hidden" : "";
+    }
     no.textContent = stepNo(step, count);
+    const inline = Boolean(design.surface && svg?.hasAttribute("data-step-title-inside"));
+    const outside = options.titleOutside && current?.title === rendered.diagram.title;
+    if (design.surface) {
+      title.hidden = (inline && !singleControl) || Boolean(outside);
+      body.hidden = inline || !(options.description ?? design.description);
+      say.hidden = title.hidden && body.hidden;
+    } else
+      say.hidden = !(options.description ?? (design.description || Boolean(current?.body?.trim())));
+    if (singleControl && current?.title && !outside) say.hidden = false;
     title.textContent = current?.title ?? "";
     body.textContent = current?.body ?? "";
-    showToggle(playing);
+    if (showPlayback)
+      paintPlayback(toggleButton, words, playing, !overviewShowing, singleControl, iconOf);
+    if (!showPlayback && overviewShowing) say.hidden = true;
     panTo();
     if (svg && htmlKind) htmlKind.show(svg, step);
     else if (svg) controls?.mark(svg as SVGSVGElement, step);
@@ -1089,6 +1288,11 @@ export function mountDiagram(
   };
   const restart = (t: number, play: boolean): void => {
     if (gone) return;
+    if (detail) {
+      detail.close();
+      frame.hidden = !play && t >= lastStill;
+      detail.show(frame.hidden);
+    }
     at = t;
     playing = play;
     place();
@@ -1108,6 +1312,13 @@ export function mountDiagram(
    */
   const resume = (): void => {
     if (gone) return;
+    if ((detail || singleControl || initialOverview) && at >= lastStill) {
+      if (!reduce) {
+        step = 0;
+        restart(0, true);
+      }
+      return;
+    }
     ({ step, at } = resumeFrom(at, step, timeline, once, fromStill));
     held = false;
     restart(at, true);
@@ -1118,7 +1329,8 @@ export function mountDiagram(
    * 動きを嫌う設定では足した段の止め絵で止め、そうでなければ足した段を流して、その段の止め絵で止める。
    * 描けない原本になる時は段を足さずに訳を出し、偽を返す
    */
-  const add = (added: Step): boolean => (session ? set([...session.steps, added], session.steps.length) : false);
+  const add = (added: Step): boolean =>
+    session ? set([...session.steps, added], session.steps.length) : false;
 
   /**
    * 試す図の今の原本の段を `nextSteps` に差し替えて描き直す (舞台、#3593)。`from` を渡した時はその段へ移って流し、最後の段の止め絵で止める。
@@ -1158,6 +1370,7 @@ export function mountDiagram(
     at = playing ? span.start : (timeline.stills[step] ?? span.start);
     place(markup());
     show();
+    if (drawn.layout.presentation) installDetail();
     return true;
   };
 
@@ -1197,6 +1410,124 @@ export function mountDiagram(
   controls?.arrange(mode, width);
   place(markup());
   show();
+  const installDetail = () => {
+    const mount = detailMenu();
+    if (
+      mount &&
+      detailKind &&
+      typeof doc.createElementNS("http://www.w3.org/2000/svg", "svg").getBBox === "function"
+    ) {
+      detail?.destroy();
+      const picture =
+        page?.overview ??
+        drawOverview(source, {
+          ...options,
+          theme: rendered.theme,
+          palette: rendered.palette,
+        });
+      detail = mount(root, picture, detailKind, kind.imageNumbering, lang, styles, options.menu, {
+        followJudgeCase: (cell) => followScene(cell),
+        ...(rendered.fitContents && design.type && options.compactPaper === undefined
+          ? { scroll: { viewport: frame, nameSize: design.type.name } }
+          : {}),
+        open: () => {
+          const t = now();
+          if (playing) step = stepAt(t);
+          restart(t, false);
+          frame.hidden = true;
+          detail?.show(true);
+        },
+        close: () => {
+          frame.hidden = !playing && at >= lastStill;
+          detail?.show(frame.hidden);
+        },
+      });
+      if (isSvgFigure(svg)) detail.attachPlayback(svg, rendered.layout, timeline);
+      if (controls && rendered.layout.presentation) detail.footer(controls.tools);
+      if (rendered.fitContents) root.dataset.detailFit = "";
+      frame.hidden = !playing && at >= lastStill;
+      detail.show(frame.hidden);
+    }
+  };
+  const lazyDetail =
+    detailKind &&
+    !detailMenu() &&
+    typeof doc.createElementNS("http://www.w3.org/2000/svg", "svg").getBBox === "function";
+  let cancelDetailIdle: (() => void) | undefined;
+  let firstClick: MouseEvent | undefined;
+  let firstTarget: Element | undefined;
+  let loadingDetail = false;
+  const openWhenReady = () => {
+    if (gone || detail || loadingDetail) return;
+    loadingDetail = true;
+    void loadDetailMenu().then(
+      () => {
+        loadingDetail = false;
+        if (gone) return;
+        root.removeEventListener("click", firstDetailClick, true);
+        installDetail();
+        delete root.dataset.detailPending;
+        const event = firstClick;
+        const target = firstTarget;
+        firstClick = undefined;
+        firstTarget = undefined;
+        if (event && target) detail?.openAt(event.clientX, event.clientY, target);
+      },
+      () => {
+        loadingDetail = false;
+        delete root.dataset.detailPending;
+        firstClick = undefined;
+        firstTarget = undefined;
+      },
+    );
+  };
+  function firstDetailClick(event: MouseEvent): void {
+    if (
+      !(event.target instanceof Element) ||
+      !event.target.closest("svg") ||
+      event.target.closest("a[href]")
+    )
+      return;
+    firstClick = event;
+    firstTarget = event.target;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    openWhenReady();
+  }
+  if (lazyDetail && win) {
+    root.dataset.detailPending = "";
+    root.addEventListener("click", firstDetailClick, true);
+    if (typeof win.requestIdleCallback === "function") {
+      const idle = win.requestIdleCallback(openWhenReady);
+      cancelDetailIdle = () => win.cancelIdleCallback(idle);
+    } else {
+      const idle = win.setTimeout(openWhenReady);
+      cancelDetailIdle = () => win.clearTimeout(idle);
+    }
+  } else installDetail();
+  const info = rendered.diagram.info ?? [];
+  let cancelLogoIdle: (() => void) | undefined;
+  if (win && info.length && typeof win.requestAnimationFrame === "function") {
+    const frame = win.requestAnimationFrame(() => {
+      const load = () => {
+        if (gone) return;
+        void requestInfoLogos(doc, info)?.then(
+          () => {
+            if (!gone) detail?.refreshLogos();
+          },
+          () => {},
+        );
+      };
+      if (typeof win.requestIdleCallback === "function") {
+        const idle = win.requestIdleCallback(load);
+        cancelLogoIdle = () => win.cancelIdleCallback(idle);
+      } else {
+        const idle = win.setTimeout(load, 0);
+        cancelLogoIdle = () => win.clearTimeout(idle);
+      }
+    });
+    cancelLogoIdle = () => win.cancelAnimationFrame(frame);
+  }
   if ((rendered.layout.noteCards ?? []).length > 0)
     withNoteCards((made) => {
       if (gone) return;
@@ -1211,7 +1542,7 @@ export function mountDiagram(
   const timer = win?.setInterval(() => {
     if (!playing) return;
     // 1 度だけ流す図は、1 周の中の時刻に直す前の経った時間で最後の段の止め絵まで来たかを見る
-    if (once && at + elapsed() >= lastStill) {
+    if ((once || detail) && at + elapsed() >= lastStill) {
       step = count - 1;
       restart(lastStill, false);
       return;
@@ -1224,7 +1555,12 @@ export function mountDiagram(
   }, LOOK.player.clock * 1000);
   const onPrev = (): void => go(step - 1);
   const onNext = (): void => go(step + 1);
-  const onToggle = (): void => (playing ? restart(now(), false) : resume());
+  const onToggle = (): void => {
+    if (!playing) return resume();
+    const t = now();
+    step = stepAt(t);
+    restart(t, false);
+  };
   /** 段 1 へ戻す。流す時は時刻 0 から流し、止める時は時刻 `still` で止める */
   const toStart = (play: boolean, still: number): void => {
     if (gone) return;
@@ -1245,7 +1581,13 @@ export function mountDiagram(
    * 知らせ (`dragon-scene`) は影の根を越えて頁まで上り、説明の頁が同じ問いの節の場面の図へ渡す
    */
   const followScene = (row: Element): void => {
-    for (const other of row.closest('[data-dragon="judge"]')?.querySelectorAll("[data-follow]") ?? []) other.removeAttribute("aria-current");
+    const caseIndex = row.getAttribute("data-case");
+    for (const other of row.closest('[data-dragon="judge"]')?.querySelectorAll("[data-follow]") ??
+      []) {
+      if (caseIndex !== null && other.getAttribute("data-case") === caseIndex) {
+        other.setAttribute("aria-current", "true");
+      } else other.removeAttribute("aria-current");
+    }
     row.setAttribute("aria-current", "true");
     const Custom = win?.CustomEvent ?? CustomEvent;
     row.dispatchEvent(new Custom("dragon-scene", { bubbles: true, composed: true, detail: { scene: row.getAttribute("data-follow") ?? "" } }));
@@ -1298,6 +1640,10 @@ export function mountDiagram(
     if (gone) return;
     held = true;
   };
+  const onPlaybackKey = playbackKeys(onPrev, onNext, onRestart);
+  if (showPlayback) root.addEventListener("keydown", onPlaybackKey);
+  if (showPlayback && externalControls) playback.addEventListener("keydown", onPlaybackKey);
+  if (showPlayback && singleControl) root.tabIndex = 0;
   prevButton.addEventListener("click", onPrev);
   nextButton.addEventListener("click", onNext);
   toggleButton.addEventListener("click", onToggle);
@@ -1338,6 +1684,7 @@ export function mountDiagram(
   let laidOut = frame.clientWidth > 0;
   const observer = Observer
     ? new Observer(() => {
+        if (detail?.opened && frame.hidden) return;
         const reshown = frame.clientWidth > 0 && !laidOut;
         laidOut = frame.clientWidth > 0;
         const w = frameWidth();
@@ -1387,7 +1734,7 @@ export function mountDiagram(
       if (!playing) resume();
     },
     pause: () => {
-      if (playing) restart(now(), false);
+      if (playing) onToggle();
     },
     goTo: (target: number) => {
       playing = false;
@@ -1415,6 +1762,8 @@ export function mountDiagram(
       stopTween();
       observer?.disconnect();
       controls?.destroy();
+      root.removeEventListener("keydown", onPlaybackKey);
+      if (externalControls) playback.removeEventListener("keydown", onPlaybackKey);
       prevButton.removeEventListener("click", onPrev);
       nextButton.removeEventListener("click", onNext);
       toggleButton.removeEventListener("click", onToggle);
@@ -1425,6 +1774,10 @@ export function mountDiagram(
       frame.removeEventListener("keydown", onNoteKey);
       stopStills?.();
       notes?.destroy();
+      cancelDetailIdle?.();
+      cancelLogoIdle?.();
+      root.removeEventListener("click", firstDetailClick, true);
+      detail?.destroy();
       unbindZoom?.();
       playback.remove();
       root.remove();

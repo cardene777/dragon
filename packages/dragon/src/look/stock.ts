@@ -72,6 +72,7 @@ export const STOCK_TYPE = {
  * 札の字の左右の余白 `padX`、札から線の行へ出る長さ `out`、狭い幅の出来事の段の間 `flow`、線の名前の行の高さ `label`
  */
 export const STOCK_LOOK = {
+  unusedFace: "var(--face-blue)",
   margin: 20,
   fit: 720,
   card: {

@@ -1,0 +1,6 @@
+chart 買うまで [shape: funnel, align: center]
+item see as 見る
+item buy as 買う
+step 数える
+  set see: 150
+  set buy: 90

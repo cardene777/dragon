@@ -54,7 +54,7 @@
 | `export-writes-git-diagram` | `packages/dragon/test/git-diagram.test.ts` | 同じく、図の種類ごとの繰り返し | `export-writes-four-formats`、`export-is-deterministic`、`html-export-draws-every-kind` |
 | `export-writes-state-diagram` | `packages/dragon/test/state-diagram.test.ts` | 同じく、図の種類ごとの繰り返し | `export-writes-four-formats`、`export-is-deterministic`、`html-export-draws-every-kind` |
 | `export-png-unchanged-by-font-dedupe` | `packages/dragon/test/export-fonts.test.ts` | 字の file の重なりを外す前と後で、24 個の見本の PNG を撮って画素を比べていた。字の振り分けは 1 字ずつ決まるので、どの字も 1 つの file にだけ入り、全ての字の file が読めれば撮る絵は変わらない | `export-font-files-do-not-overlap`、`font-chars-in-one-file-each`、`export-font-faces-all-load` |
-| `common-parts-draw-time` | `apps/playground-spa/src/lib/time-catalog.test.ts` | どの図でも使う部品の頁を、図の種類ごとに開き直して同じ確かめをしていた。部品ごとの件が全ての図の種類の図を記法から描いて段を送る。部品が時間軸の図を持つことと、中身の帯の図が物差しを使うことは、頁を開かずに確かめる | `catalog-common-parts-listed`、`strip-time-figure-uses-meter` |
+| `common-parts-draw-time` | `apps/playground-spa/src/lib/time-catalog.test.ts` | どの図でも使う部品の頁を、図の種類ごとに開き直して同じ確かめをしていた。部品ごとの件が全ての図の種類の図を記法から描いて段を送る。部品がタイムラインを持つことと、中身の帯の図が物差しを使うことは、頁を開かずに確かめる | `catalog-common-parts-listed`、`strip-time-figure-uses-meter` |
 | `common-parts-draw-state` | `apps/playground-spa/src/lib/state-catalog.test.ts` | 同じく、図の種類ごとの繰り返し | `catalog-common-parts-listed` |
 | `common-parts-draw-tree` | `apps/playground-spa/src/lib/tree-catalog.test.ts` | 同じく、図の種類ごとの繰り返し | `catalog-common-parts-listed` |
 | `common-parts-draw-git` | `apps/playground-spa/src/lib/git-catalog.test.ts` | 同じく、図の種類ごとの繰り返し | `catalog-common-parts-listed` |
@@ -98,7 +98,7 @@
 | `catalog-common-part-shows-both-kinds` ほか部品ごとの 5 つの件 (`catalog-parts.test.ts`) | 部品の頁を、件ごとに開き直すのをやめ、部品ごとに 1 度開いて使い回す (#3432) | 読むだけの件を先に回し、頁を移る件と言語を替える件は部品の頁と日本語に戻して終わる。開く回数は `catalog-parts-open-one-page-per-part` が数える |
 | `narrow-editor-step-buttons-on-first-screen` ほか編集画面を読むだけの 12 の件 (`site-editor.test.ts`) | 編集画面を、件ごとに開き直すのをやめ、画面の大きさと指で触るかの組ごとに 1 度開いて使い回す (#3435) | 頁の状態を変えない件だけを並べ、見本は棚から読んで頁を上端へ戻してから読む。開く回数は `editor-readers-open-one-page-per-setting` が数える |
 | `docs-state-section-follows-regions` ほか使い方の頁を読む 8 つの件 (`site-pages.test.ts`) | 使い方の頁を、件ごとに開き直すのをやめ、言語ごとに 1 度開いて使い回す (#3435) | 頁の状態を変えない件で、部品「絵」の頁へ移る件は使い方の頁へ戻して終わる。開く回数は `docs-readers-open-one-page-per-lang` が数える |
-| `chart-exports-every-format` と `interactive-export-draws-author-steps` | 書き出すたびに Chromium を起こすのをやめ、jsdom の外の書き出しの thread (`export-thread.ts`) で 1 つを起こして使い回す。thread を作り Chromium を起こす段は、書き出す件の前の準備で済ませる。試す図は書き出しの命令を子の Node で起こさず、同じ thread で書き出す (#3602) | 同じ原本を同じ形式に書き出し、書いた file の形とバイトと段の数を確かめる。命令の引数の扱いは `export.test.ts` が確かめる |
+| `chart-exports-every-format` と `interactive-export-draws-author-steps` | 書き出すたびに Chromium を起こすのをやめ、jsdom の外の書き出しの thread (`export-thread.ts`) で 1 つを起こして使い回す。thread を作り Chromium を起こす段は、書き出す件の前の準備で済ませる。シミュレーション図は書き出しの命令を子の Node で起こさず、同じ thread で書き出す (#3602) | 同じ原本を同じ形式に書き出し、書いた file の形とバイトと段の数を確かめる。命令の引数の扱いは `export.test.ts` が確かめる |
 | `related-follows-package-and-built-entries` ほか検査を選ぶ命令の 3 つの検査 (`test-related.test.ts`) | 1 件で入力を順か同時に回すのをやめ、入力ごとの件に分けた (#3602) | 入力ごとに本物の命令を子のプロセスで起こし、同じ終わり方と選んだ file を確かめる |
 
 1 件の中で画面の大きさや見本の組を順に回していた検査は、組ごとの件に分けた。
@@ -106,6 +106,6 @@
 確かめる組と中身は変わらない。
 見本帳の頁の検査は、111 件を 1 つの file に並べていたので、話題ごとの 6 つの file (`site-*.test.ts`) に分けて同時に回す。
 
-全ての見本を 1 件で描いていた検査 (時系列図の札、字の重なり、手描きの線の崩れ、arcade の角の大きさ、arcade で描く見本、配管の図の戻り値の札) は、見本ごとの件に分けた (#3733)。
-時系列図の札の検査は、描く前に記法から種類を読み、時系列図の見本だけを描く。
+全ての見本を 1 件で描いていた検査 (シーケンス図の札、字の重なり、手描きの線の崩れ、arcade の角の大きさ、arcade で描く見本、お金の流れ図の戻り値の札) は、見本ごとの件に分けた (#3733)。
+シーケンス図の札の検査は、描く前に記法から種類を読み、シーケンス図の見本だけを描く。
 分けたことは、件の名前を見本の一覧と比べる検査 (`sequence-cases-follow-sequence-examples` など) が確かめる。

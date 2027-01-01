@@ -1,0 +1,10 @@
+heat Busiest times for orders
+column sat as Saturday
+column sun as Sunday
+row morning as Morning
+row evening as Evening
+step Count orders
+  set morning.sat: 12
+  set morning.sun: 18
+  set evening.sat: 42
+  set evening.sun: 28

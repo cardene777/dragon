@@ -45,7 +45,6 @@ class QuietObserver {
   disconnect(): void {}
 }
 globalThis.ResizeObserver ??= QuietObserver as unknown as typeof ResizeObserver;
-globalThis.IntersectionObserver ??= QuietObserver as unknown as typeof IntersectionObserver;
 
 /** 幅の境目の問い合わせ。机の幅 (1440px) で答える */
 window.matchMedia = (query: string) => {
@@ -69,7 +68,24 @@ const SHAPES = "rect, circle, ellipse, line, polygon, polyline";
 /** 形を描かず、切り抜きや模様の定義だけを持つ置き場 */
 const DEFINITIONS = "defs, clipPath, mask, pattern, symbol, marker";
 /** 手描きの線でも描き替えない、絵柄の線と図の地の枠と、置いた後に再生の部品が足す重なりの囲み */
-const KEPT = ["dg-gl", "dg-try-ng", "dg-env-in", "dg-done-ck", "dg-tree-cg", "dg-tm-pgl", "dg-tm-pcg", "dg-lb-glyph", "dg-bg", "dg-spot"];
+const KEPT = [
+  "dg-gl",
+  "dg-try-ng",
+  "dg-env-in",
+  "dg-done-ck",
+  "dg-tree-cg",
+  "dg-tm-pgl",
+  "dg-tm-pcg",
+  "dg-lb-glyph",
+  "dg-bg",
+  "dg-paper-grid",
+  "dg-spot",
+  // 箱の絵の小さな地、硬貨、運ぶ札の角は手描き風でも形を保つ。
+  "dg-ic",
+  "dg-coin",
+  "dg-coin-in",
+  "dg-car",
+];
 
 /** 図の中で、定規の線のまま残った形。手描きの線で描いた図では 0 になる */
 const ruled = (svg: Element): Element[] =>
@@ -167,10 +183,22 @@ describe("編集画面で線の描き方を選ぶ (#3643)", () => {
     const before = await openEditor();
     const picker = linePicker();
     expect(lineChoices(picker), "線の描き方の釦").toEqual([
-      { name: "line-ruler", label: "定規", pressed: "true" },
-      { name: "line-pen", label: "手描き", pressed: "false" },
+      { name: "line-ruler", label: "定規", pressed: "false" },
+      { name: "line-pen", label: "手描き", pressed: "true" },
     ]);
-    expect(ruled(before).length, "選ぶ前の図が定規の線で描かれていない").toBeGreaterThan(0);
+    expect(ruled(before), "既定の手描きに定規の線が残る").toEqual([]);
+    expect(wobbly(before).length, "既定の図に揺れた線が無い").toBeGreaterThan(0);
+    await press(picker.querySelector('[data-playground="line-ruler"]'));
+    await until(() => {
+      const svg = figure();
+      return svg !== null && ruled(svg).length > 0;
+    });
+    const ruler = figure();
+    expect(ruler, "定規を押した後に図が無い").not.toBeNull();
+    expect(
+      ruled(ruler as SVGSVGElement).length,
+      "定規を選んでも形が原形に戻らない",
+    ).toBeGreaterThan(0);
     await press(picker.querySelector('[data-playground="line-pen"]'));
     await until(() => {
       const svg = figure();
@@ -210,12 +238,16 @@ describe("書き方の頁の線の描き方 (#3643)", () => {
       for (const word of ["`ruler`", "`pen`"]) expect(row?.[1] ?? "", `${lang} の --line の行に ${word} が無い`).toContain(word);
     }
     // 線の描き方の節は、見本の図を手描きの線で描く
+    history.replaceState(null, "", "#line");
     place(<Docs lang="ja" theme="light" palette="paper" />);
-    const lineFigure = (): SVGSVGElement | null => host.querySelector<SVGSVGElement>('section#line [data-docs="example"] svg[data-dragon="figure"]');
+    const lineFigure = (): SVGSVGElement | null =>
+      host.querySelector<SVGSVGElement>(
+        '[data-section="line"] .docs-figure svg[data-dragon="figure"]',
+      );
     await until(() => lineFigure() !== null);
-    const section = host.querySelector("section#line");
-    expect(section, "書き方の頁に線の描き方の節 (section#line) が無い").not.toBeNull();
-    expect(section?.querySelector("h2")?.textContent, "線の描き方の節の見出し").toBe("線の描き方");
+    const section = host.querySelector('[data-section="line"]');
+    expect(section, "書き方の頁に線の描き方の節 (data-section=line) が無い").not.toBeNull();
+    expect(section?.querySelector("h1")?.textContent, "線の描き方の節の見出し").toBe("線の描き方");
     const svg = lineFigure();
     expect(svg, "線の描き方の節に見本の図が無い").not.toBeNull();
     expect(

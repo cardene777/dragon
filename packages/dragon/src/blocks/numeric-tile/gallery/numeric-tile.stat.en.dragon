@@ -1,0 +1,4 @@
+stat This month at the shop
+step Show the results
+  metric sales as Sales: 31,000 USD [icon: banknote, color: blue]
+  metric orders as Orders: 1,240 [note: Up 18% from last month, icon: clipboard-list]

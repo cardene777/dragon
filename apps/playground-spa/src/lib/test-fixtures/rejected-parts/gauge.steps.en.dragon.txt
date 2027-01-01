@@ -1,0 +1,8 @@
+steps Return shoes and get your money back
+box apply as Request a return [note: on the order page, icon: clipboard-list]
+box pack as Pack the box [note: use the original box, icon: package]
+gauge amount as Count [on: apply, limit: 10, unit: pairs, over: Limit]
+
+step Read
+  say Read the result.
+  set amount: 4

@@ -8,6 +8,7 @@
  * 関門で止まったチップ (#3476) の節には、チップが着いた時刻 (`move`) から段の終わりまで輪の印 (`data-stop`) を出す。
  * この file は試す図を描く部品 (`render/try.ts`) だけが読み、見本帳を開いた時に読む塊に入れない (#3248)。
  */
+import { partReveal } from "../../render/reveal";
 import { hasWide } from "../../layout/measure";
 import type { Point } from "../../layout/scene";
 import { TRY_LOOK } from "../../look/try";
@@ -57,10 +58,11 @@ export function routeNet(k: TryKit): void {
         return `<g${nodeAttr(n.id)}><circle class="${end ? "dg-try-end" : "dg-try-node"}" cx="${r1(n.x)}" cy="${r1(n.y)}" r="${T.route.r}"/>${glyph(icon, n.x, n.y, T.route.glyph, end ? "dg-gl" : "dg-try-ng")}${label}</g>`;
       })
       .join("");
-    base.push(
-      `<g data-part="${esc(route.id)}" style="${cs(T.color.part)}">${title(route.title)}${links}</g>`,
-    );
-    node.push(`<g data-route="${esc(route.id)}" style="${cs(T.color.part)}">${nodes}${stops}</g>`);
+    const use = moments.findIndex(moment => moment.trip?.route === route.id);
+    const begin = windows[use]?.a ?? ctx.t.steps[0]?.start ?? 0;
+    base.push(partReveal(ctx, "route", `<g data-part="${esc(route.id)}" style="${cs(T.color.part)}">${title(route.title)}${links}</g>`, begin));
+    node.push(`<g data-route="${esc(route.id)}" style="${cs(T.color.part)}">${partReveal(ctx, "route-nodes", nodes, begin)}${stops}</g>`);
+    if (ctx.paper) continue;
     moments.forEach((mo, k) => {
       if (mo.trip?.route !== route.id) return;
       const at = new Map(route.nodes.map((n) => [n.id, n]));

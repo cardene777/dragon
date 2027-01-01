@@ -101,6 +101,9 @@ function scriptFiles(): { at: string; from: string }[] {
       .filter((name) => name.endsWith(".js"))
       .map((name) => ({ at: `cdn/${name}`, from: path.join(cdn, name) })),
     { at: "player.global.js", from: path.join(DIST, "player.global.js") },
+    ...readdirSync(DIST)
+      .filter((name) => name === "fonts.css" || name.endsWith(".woff2"))
+      .map((name) => ({ at: name, from: path.join(DIST, name) })),
   ];
 }
 
@@ -158,7 +161,7 @@ export function createScriptDemoPlugin(): Plugin {
         }
         const file = scriptFiles().find((entry) => entry.at === rel);
         if (!file || !existsSync(file.from)) return next();
-        res.setHeader("Content-Type", "text/javascript; charset=utf-8");
+        res.setHeader("Content-Type", standaloneType(file.at));
         res.end(readFileSync(file.from));
       });
     },

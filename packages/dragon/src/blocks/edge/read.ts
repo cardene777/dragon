@@ -2,12 +2,15 @@
  * `edge` のブロックの読み方 (#3349)。読む処理と書き戻す処理と日英の誤りの文を、入口に置く定義 (`block.ts`) と分けて持つ。
  * 軽い入口は、後から読む図の種類の個別ブロックの読み方を、書いた図が使う時に読む
  */
+import { edgePlacement } from "../../layout/placement-read";
+import { viaText } from "../../layout/placement";
 import { type Attr, fail, readAttrs, skipSpaces } from "../../read-kit";
 import { attrs, name, num } from "../../print-kit";
 import type { SourceLine } from "../../tokenize";
 import { type BlockReading, none, type ParseState } from "../block";
 import { carryAttrs, readCarry } from "../carry/read";
 import { readLabel, readSide } from "../edge-label/read";
+import { ringDirection } from "../ring/direction";
 import { CALL_ATTRS } from "../return/block";
 import type { EdgeEvent } from "./block";
 
@@ -31,17 +34,43 @@ function readEdge(source: SourceLine, edge: RegExpExecArray, state: ParseState):
   const text = source.text;
   const { from, to, label, at } = readLine(source, edge, state);
   if (at < text.length && text[at] !== "[") throw fail(source, at, m.edgeShape);
-  const attrs = at < text.length ? readAttrs(source, at, state.attrs.edge ?? [], m) : new Map<string, Attr>();
+  const attrs =
+    at < text.length
+      ? readAttrs(source, at, state.attrs.edge ?? [], m, state.edgeFlags)
+      : new Map<string, Attr>();
   // 配管の図の呼び出しの印 (#3389) は配管の図の呼び出しの管のブロックが読むので、ほかの種類の図の線に書いた印は断る
   for (const key of CALL_ATTRS) {
     const mark = attrs.get(key);
     if (mark) throw fail(source, mark.at, m.pipeOnlyAttr(key));
   }
-  const carry = readCarry(source, attrs, from, state.kind, m);
+  const returns =
+    state.kind === "cycle" &&
+    ringDirection(
+      state.figure.boxes.map(({ id }) => id),
+      from,
+      to,
+    ) === "return";
+  const carry = readCarry(
+    source,
+    attrs,
+    from,
+    state.kind,
+    m,
+    returns ? undefined : state.head.get("carry"),
+    state.figure.boxes.find((box) => box.id === from)?.icon,
+  );
   // 線を起こした記録の操作の番号 (Tracelyth #93)。時系列図の線だけが書け、描いた線が data-op で持ち、外の画面がコードの行と結ぶ (#3720)
   const opMark = attrs.get("op");
   if (opMark && (state.kind !== "sequence" || !/^\d+$/u.test(opMark.value))) throw fail(source, opMark.at, m.opBad);
   const side = readSide(source, attrs, m);
+  if (attrs.has("reply") && attrs.has("send"))
+    throw fail(
+      source,
+      attrs.get("send")!.at,
+      state.lang === "ja"
+        ? "reply と send はどちらか1つを書く"
+        : "Write only one of reply and send",
+    );
   const columns = state.columns(source, from, to, attrs, at);
   return {
     type: "edge",
@@ -49,9 +78,14 @@ function readEdge(source: SourceLine, edge: RegExpExecArray, state: ParseState):
     to,
     ...(label !== undefined ? { label } : {}),
     carry,
+    ...(attrs.has("async") ? { async: true as const } : {}),
+    ...(attrs.has("main") ? { main: true as const } : {}),
+    ...(attrs.has("reply") ? { reply: true as const } : {}),
+    ...(attrs.has("send") ? { send: true as const } : {}),
     ...(opMark ? { op: Number(opMark.value) } : {}),
     ...(side ? { labelSide: side } : {}),
     ...columns,
+    ...edgePlacement(source, attrs, state),
   };
 }
 
@@ -73,7 +107,8 @@ export const reading: BlockReading<EdgeMessages> = {
   print: {
     events: {
       // 枝分かれの図の線は、送る側の名前の札を書かない時の運ぶ物にする
-      edge: (e, kind) => `${line(e.from, e.to, e.label, e.block)}${attrs([...carryAttrs(e, kind), ["op", num(e.op)], ["side", e.labelSide], ["at", num(e.at)], ["into", num(e.into)]])}`,
+      edge: (e, kind, diagram) =>
+        `${line(e.from, e.to, e.label, e.block)}${attrs([...carryAttrs(e, kind, diagram.carry), ["op", num(e.op)], ["side", e.labelSide], ["out", e.out], ["in", e.in], ["via", viaText(e.via)], ["along", e.along === undefined ? undefined : e.along + "%"], ["at", num(e.at)], ["into", num(e.into)]], [...(e.main ? ["main"] : []), ...(e.async ? ["async"] : []), ...(e.reply ? ["reply"] : []), ...(e.send ? ["send"] : [])])}`,
     },
   },
   messages: {

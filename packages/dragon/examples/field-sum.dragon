@@ -1,0 +1,6 @@
+sum 支払う金額の出し方
+step 合計
+  term items as 品物: 2,400円
+  term postage as 送料: 500円 [op: +]
+  term discount as 割引: 300円 [op: −]
+  term payment as 支払い: 2,600円 [op: =, color: blue]

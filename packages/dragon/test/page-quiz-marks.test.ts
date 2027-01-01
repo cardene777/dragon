@@ -551,7 +551,7 @@ describe("説明の頁の確かめた問いの印 (#3898)", () => {
       "READMEの説明の頁の節が印を消す釦を書く",
     ).toMatch(/Clear marks/u);
     expect(
-      section(read("packages/dragon/README.ja.md"), "### 説明の頁"),
+      section(read("packages/dragon/README.ja.md"), "### 説明のページ"),
       "日本語のREADMEの説明の頁の節が印を消す釦を書く",
     ).toMatch(/印を消す/u);
     expect(

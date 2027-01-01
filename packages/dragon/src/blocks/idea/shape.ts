@@ -15,6 +15,7 @@ export const shape: BlockShape = {
       required: ["type", "id", "name"],
       properties: {
         type: { const: "idea" },
+        icon: { $ref: "#/definitions/iconField" },
         id: { $ref: "#/definitions/id" },
         name: { $ref: "#/definitions/text" },
         parent: { $ref: "#/definitions/id" },

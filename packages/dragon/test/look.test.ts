@@ -1,7 +1,7 @@
 /**
  * 見た目の値の表と色味と字 (#2985)。
  *
- * 色味は澄んだ色 / 紙と墨 / 夜の計器 / アーケードの画面 (#3341) / 紺と生成り (#3398) の 5 案で、既定は紙と墨 (配管の図だけは紺と生成り)。墨と朱は持たない。
+ * 従来の見た目の既定は紙と墨で、お金の流れ図では紺と生成りを使う。見た目を指定しない図は手書き風で描く。
  * 呼ぶ側は `colors` で色の値を渡し、名前で選んだ色味の色を上書きできる (#3198)。
  * 描く file は色の値と字の大きさを直接書かず、共通の値の表から読む。字は同梱した 2 つだけを使う。
  */
@@ -67,19 +67,30 @@ describe("色味", () => {
     // 外した墨と朱の名前を渡しても、既定の紙と墨で描く
     expect(resolvePalette("ink").id).toBe("paper");
 
-    const plain = renderDiagram(smallSequence());
+    const plain = renderDiagram(smallSequence(), { design: "classic" });
     expect(plain.palette).toBe("paper");
     expect(plain.svg).toContain(resolvePalette("paper").light["c-blue"]);
-    expect(renderDiagram(smallSequence(), { palette: "ink" }).palette).toBe("paper");
+    expect(renderDiagram(smallSequence(), { design: "classic", palette: "ink" }).palette).toBe(
+      "paper",
+    );
+  });
+
+  it("uses the handwritten palette for the default appearance", () => {
+    const { svg, palette } = draw("renderDiagram")(smallSequence(), { theme: "light" });
+    expect(palette).toBe("handwritten");
+    const expected = draw("resolvePalette")("handwritten").light;
+    const vars = figureVars(svg);
+    for (const name of ["page", "bg", "ink"]) expect(vars[name]).toBe(expected[name]);
   });
 
   it("palettes-keep-cvd-separation", () => {
     const palettes = draw("PALETTES");
-    // bitsumi の頁と同じ色の arcade (#3341) と、配管の図の既定の sea (#3398) を足した 5 つ
-    expect(Object.keys(palettes).sort()).toEqual(["arcade", "clear", "night", "paper", "sea"]);
+    const classic = ["arcade", "clear", "night", "paper", "sea"];
+    expect(Object.keys(palettes).sort()).toEqual([...classic, "handwritten"].sort());
 
     const floors: Record<Sight, number> = { normal: 15, protan: 6, deutan: 6, tritan: 6 };
-    for (const palette of Object.values(palettes)) {
+    for (const name of classic) {
+      const palette = draw("resolvePalette")(name);
       for (const theme of ["light", "dark"] as const) {
         const colors = SLOTS.map((slot) => palette[theme][slot] ?? "");
         for (const [sight, floor] of Object.entries(floors) as [Sight, number][]) {
@@ -113,6 +124,23 @@ describe("色味", () => {
     expect(failures, `4.5に届かない字と地の組\n${failures.join("\n")}`).toEqual([]);
   });
 
+  it("charcoal quantities use readable ink and distinct nested faces", () => {
+    const { light, dark } = draw("resolvePalette")("hand-dark-charcoal");
+    const levels = [
+      dark["quantity-nest-0"],
+      dark["quantity-nest-1"],
+      dark["quantity-nest-2"],
+      dark["quantity-nest-focus"],
+    ].map((color) => color!);
+    expect(light["quantity-value-ink"]).toBeUndefined();
+    expect(contrast(dark["quantity-value-ink"]!, dark.bg!)).toBeGreaterThanOrEqual(4.5);
+    expect(levels.map(relativeLuminance)).toEqual(
+      levels.map(relativeLuminance).sort((a, b) => a - b),
+    );
+    expect(new Set(levels).size).toBe(levels.length);
+    for (const face of levels) expect(contrast(dark.ink!, face)).toBeGreaterThanOrEqual(4.5);
+  });
+
   // 紙と墨の青の役は、見本で選んだ深い青緑を、緑の区画と見分けられる暗さへ寄せた値にする (#4057)
   it("paper-light-blue-role-is-teal", () => {
     const paper = draw("resolvePalette")("paper");
@@ -129,7 +157,7 @@ describe("色味", () => {
     const parsed = api("parseNotation")(TEAL_NOTATION, { lang: "ja" });
     expect(parsed.ok, "記法を読めない").toBe(true);
     if (!parsed.ok) return;
-    const { svg, palette } = draw("renderDiagram")(parsed.diagram);
+    const { svg, palette } = draw("renderDiagram")(parsed.diagram, { design: "classic" });
     expect(palette, "色味を書かない図の色味").toBe("paper");
     // 色を書かない1番目の区画は、配る順の1番目の青の役を読む
     expect(svg, "1番目の区画の色").toMatch(/data-node="受付" style="--c:var\(--c-blue\);--ct:var\(--t-blue\)"/u);
@@ -166,7 +194,12 @@ describe("色の値 (#3198)", () => {
     const renderDiagram = draw("renderDiagram");
     for (const theme of ["light", "dark"] as const) {
       const base = draw("resolvePalette")("paper")[theme];
-      const rendered = renderDiagram(smallSequence(), { palette: "paper", theme, colors: ARCADE_COLORS });
+      const rendered = renderDiagram(smallSequence(), {
+        design: "classic",
+        palette: "paper",
+        theme,
+        colors: ARCADE_COLORS,
+      });
       const vars = figureVars(rendered.svg);
       for (const [name, value] of Object.entries(ARCADE_COLORS)) expect(vars[name], `${theme} の ${name}`).toBe(value);
       // 渡さない色 (影、硬貨、混ぜる割合など) は紙と墨の値のまま残る
@@ -176,7 +209,11 @@ describe("色の値 (#3198)", () => {
       expect(rendered.palette).toBe("paper");
       // 色を渡さない図と同じ頁に並べても、渡した色はこの図にだけ効く (変数を書く class の名前が分かれる)
       expect(figureClass(rendered.svg)).toBeDefined();
-      expect(figureClass(rendered.svg)).not.toBe(figureClass(renderDiagram(smallSequence(), { palette: "paper", theme }).svg));
+      expect(figureClass(rendered.svg)).not.toBe(
+        figureClass(
+          renderDiagram(smallSequence(), { design: "classic", palette: "paper", theme }).svg,
+        ),
+      );
     }
   });
 
@@ -200,14 +237,21 @@ describe("色の値 (#3198)", () => {
     const palettes = draw("PALETTES");
     for (const palette of Object.values(palettes)) {
       for (const theme of ["light", "dark"] as const) {
-        const rendered = renderDiagram(smallSequence(), { palette: palette.id, theme });
+        const rendered = renderDiagram(smallSequence(), {
+          design: "classic",
+          palette: palette.id,
+          theme,
+        });
         const vars = figureVars(rendered.svg);
         for (const [name, value] of Object.entries(palette[theme])) expect(vars[name], `${palette.id} ${theme} の ${name}`).toBe(value);
         expect(Object.keys(vars).filter((name) => !NOT_COLORS.has(name)).sort(), `${palette.id} ${theme} の色の名前`).toEqual(Object.keys(palette[theme]).sort());
         expect(rendered.palette).toBe(palette.id);
       }
     }
-    expect(figureVars(renderDiagram(smallSequence()).svg).bg, "名前を書かない時の地").toBe(palettes.paper?.light.bg);
+    expect(
+      figureVars(renderDiagram(smallSequence(), { design: "classic" }).svg).bg,
+      "名前を書かない時の地",
+    ).toBe(palettes.paper?.light.bg);
   });
 });
 
@@ -264,14 +308,16 @@ describe("字", () => {
     expect(fonts).toEqual({ sans: "Noto Sans JP Variable", mono: "JetBrains Mono Variable" });
 
     // 字は package の依存として同梱し、package から解決できる
-    const manifest = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8")) as { dependencies?: Record<string, string> };
+    const manifest = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8")) as {
+      dependencies?: Record<string, string>;
+    };
     const require = createRequire(join(PACKAGE, "package.json"));
     for (const name of ["@fontsource-variable/noto-sans-jp", "@fontsource-variable/jetbrains-mono"]) {
       expect(manifest.dependencies?.[name], `${name} が依存に無い`).toBeDefined();
       expect(() => require.resolve(`${name}/package.json`), `${name} を解決できない`).not.toThrow();
     }
 
-    const rendered = draw("renderDiagram")(smallSequence());
+    const rendered = draw("renderDiagram")(smallSequence(), { design: "classic" });
     expect(rendered.fonts).toEqual(fonts);
     // 描いた SVG は字の変数を 1 度ずつ持ち、同梱した 2 つの字を先に名指して代わりの字と総称の字を並べる (#3847)。
     // 書き出す SVG も同じ並びを持ち、同梱した字を読まない頁でもブラウザの既定の字 (日本語では明朝) に落ちない。
@@ -297,19 +343,28 @@ describe("字", () => {
       .map((name) => ({ name: `src/${name.replaceAll("\\", "/")}`, code: readFileSync(join(src, name), "utf8") }));
     expect(sources.filter(({ code }) => /--(?:sans|mono):/u.test(code)).map(({ name }) => name), "字の変数を定める file").toEqual(["src/look/values.ts"]);
     const values = sources.find(({ name }) => name === "src/look/values.ts")?.code ?? "";
-    expect(values.match(/--sans:/gu)?.length, "look/values.ts が --sans を定める数").toBe(1);
-    expect(sources.filter(({ code }) => code.includes("FONT_STACK_VARS")).map(({ name }) => name), "別の並びを読む file").toEqual([]);
+    expect(values.match(/--sans:/gu)?.length, "look/values.ts が --sans を定める数").toBe(2);
+    expect(
+      sources.filter(({ code }) => code.includes("FONT_STACK_VARS")).map(({ name }) => name),
+      "別の並びを読む file",
+    ).toEqual([]);
     // 並びは同梱した字、代わりの字、総称の字の順。欧文の Arial を日本語のゴシックより先に置く
-    const svg = draw("renderDiagram")(smallSequence()).svg;
+    const svg = draw("renderDiagram")(smallSequence(), { design: "classic" }).svg;
     expect(/--sans:([^;}]+)/.exec(svg)?.[1]).toBe(SANS_STACK);
     expect(/--mono:([^;}]+)/.exec(svg)?.[1]).toBe(MONO_STACK);
+    const hand = draw("renderDiagram")(smallSequence()).svg;
+    expect(/--sans:([^;}]+)/.exec(hand)?.[1]).toBe(`"Yusei Magic",${SANS_STACK}`);
+    expect(/--mono:([^;}]+)/.exec(hand)?.[1]).toBe(`"Yusei Magic",${SANS_STACK}`);
   });
 
   it("rendered-text-at-least-10-5px", () => {
     // 字の大きさはどれも 10.5 以上にする (`look/values.ts` の `TYPE`)。小さい字は図を原寸で見ても読めない
     for (const name of ["oauth.json", "ccip.json", "intro.json"]) {
-      const { svg } = draw("renderDiagram")(exampleJson(name));
-      const sizes = [...svg.matchAll(/(?:^|[;{\s])font\s*:\s*\d+\s+([\d.]+)px/g), ...svg.matchAll(/font-size\s*[:=]\s*"?([\d.]+)/g)].map((m) => Number(m[1]));
+      const { svg } = draw("renderDiagram")(exampleJson(name), { design: "classic" });
+      const sizes = [
+        ...svg.matchAll(/(?:^|[;{\s])font\s*:\s*\d+\s+([\d.]+)px/g),
+        ...svg.matchAll(/font-size\s*[:=]\s*"?([\d.]+)/g),
+      ].map((m) => Number(m[1]));
       expect(sizes.length, `${name} の字の大きさ`).toBeGreaterThan(0);
       for (const size of sizes) expect(size, `${name} に ${size}px の字`).toBeGreaterThanOrEqual(10.5);
     }

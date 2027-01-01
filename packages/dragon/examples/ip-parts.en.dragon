@@ -1,0 +1,12 @@
+// Read an IP address, part by part.
+parts How to read an IP address
+code 192.168.10.25/24
+about Private: Addresses starting with 192.168 work only at home or in the office. They cannot be seen from outside.
+about Network: Devices on the same network share everything up to here and talk directly.
+about Device: Which device on the network. 1 to 254 can be used.
+about Length: The first 24 bits stand for the network.
+step Split
+  part 1-7 as Private: Home or office [icon: tabler:home]
+  part 9-10 as Network: No. 10 [icon: map]
+  part 12-13 as Device: No. 25 [icon: laptop]
+  part 15-16 as Length: 24 bits [icon: tag]

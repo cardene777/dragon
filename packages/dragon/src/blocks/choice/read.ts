@@ -7,8 +7,10 @@
  * 本筋は段の線が初めて辿り着く順の箱と判断で、手順の図の並べ方 (`kinds/flow/layout.ts`) が上から下へ 1 列に並べる。
  * 段の中の線は書いた所で確かめ、最初の段より前の線は本筋が決まった記法の終わりに確かめる。
  */
+import { boxPlacement, PLACE_ATTRS } from "../../layout/placement-read";
+import { moveText, sizeText } from "../../layout/placement";
 import { fail, isOneOf, readDeclared } from "../../read-kit";
-import { shown } from "../../print-kit";
+import { attrs, shown } from "../../print-kit";
 import type { SourceLine } from "../../tokenize";
 import type { BlockReading, ParseState } from "../block";
 import { CHOICE_WAYS, EDGE, type FlowLine, STATE_ENDS, walkLine } from "../definition-values";
@@ -127,14 +129,14 @@ export const reading: BlockReading<ChoiceMessages> = {
   read: {
     choice: (source, state) => {
       state.beforeSteps(source);
-      const declared = readDeclared(source, "choice", [], state.m);
+      const declared = readDeclared(source, "choice", PLACE_ATTRS.box, state.m);
       state.claim(source, declared.id, declared.idAt);
-      state.figure.flow.choices.push({ id: declared.id, name: declared.name ?? declared.id });
+      state.figure.flow.choices.push({ id: declared.id, name: declared.name ?? declared.id, ...boxPlacement(source, declared.attrs, state) });
     },
   },
   print: {
     // 判断は箱の宣言の後ろに、原本の並びのまま書く
-    declare: (diagram) => (diagram.flow && diagram.flow.choices.length > 0 ? [diagram.flow.choices.map((c) => `choice ${c.id}${shown(c.id, c.name)}`).join("\n")] : []),
+    declare: (diagram) => (diagram.flow && diagram.flow.choices.length > 0 ? [diagram.flow.choices.map((c) => `choice ${c.id}${shown(c.id, c.name)}${attrs([["size", sizeText(c.size)], ["move", moveText(c.move)]])}`).join("\n")] : []),
     // 今回は通らない道は中身の帯の宣言の後ろ、最初の `step` より前に、原本の並びのまま書く
     figure: (diagram) => (diagram.flow && diagram.flow.paths.length > 0 ? [diagram.flow.paths.map((p) => line(p.from, p.to, p.label)).join("\n")] : []),
   },

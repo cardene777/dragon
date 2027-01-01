@@ -10,7 +10,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { atLoad } from "./at-load";
 import { exampleJson } from "./diagram-support";
-import { type Diagramish, type Placed, place, releasePlaced } from "./follow-support";
+import {
+  CLASSIC_FOLLOW,
+  type Diagramish,
+  type Placed,
+  place,
+  releasePlaced,
+} from "./follow-support";
 import { draw, type Player, type Rect } from "./render-support";
 import "../src/kind-use/architecture";
 import "../src/kind-use/git";
@@ -41,7 +47,7 @@ const NO_STRIP: Record<string, Record<number, [number, number, number, number]>>
   api: { 390: [390, 306, 390, 457], 560: [440, 306, 440, 465] },
   auction: { 390: [372, 320, 372, 320], 560: [372, 320, 450, 320] },
   retry: { 390: [255.8, 316, 256, 316], 560: [255.8, 316, 379, 316] },
-  wallet: { 390: [390, 320, 390, 464], 560: [560, 387, 560, 539] },
+  wallet: { 390: [390, 320, 390, 465], 560: [560, 387, 560, 540] },
 };
 
 /** 電話の幅の枠。全体図を出す枠の幅の下限 (`LOOK.follow.narrow`、440px) より狭い */
@@ -73,7 +79,7 @@ const PHONE_WINDOW: Record<string, Record<number, [number, number]>> = {
  * ccip の 560px は、等幅の字の … を普通の字の ... の幅で測り (Tracelyth #236)、値の表の欄の並びが変わった値 (#3761)
  */
 const WIDE_FIGURE: Record<string, Record<number, [number, number]>> = {
-  ccip: { 560: [560, 713], 778: [778, 730] },
+  ccip: { 560: [560, 709], 778: [778, 725] },
   finality: { 560: [560, 732], 778: [728, 818] },
   order: { 560: [560, 683], 778: [778, 732] },
 };
@@ -129,7 +135,7 @@ function mountFitted(file: string, width: number, height: number): SVGSVGElement
   Object.defineProperty(host, "clientWidth", { value: width });
   document.body.appendChild(host);
   const diagram = { ...(structuredClone(exampleJson(file)) as Diagramish), view: "follow" };
-  players.push(draw("mountDiagram")(host, diagram, { fitHeight: true }));
+  players.push(draw("mountDiagram")(host, diagram, { ...CLASSIC_FOLLOW, fitHeight: true }));
   const svg = host.querySelector<SVGSVGElement>('svg[data-dragon="figure"]');
   expect(svg, `${file} を描けない`).not.toBeNull();
   return svg as SVGSVGElement;
@@ -239,7 +245,7 @@ describe("寄って追う図の値の表を窓の外に置く (#3270)", () => {
   });
 
   it("follow-strip-step-badge-on-strip", () => {
-    // 枝分かれの図は、表の値だけが変わる段の番号の丸を表の隅に置く
+    // Gitのブランチ図は、表の値だけが変わる段の番号の丸を表の隅に置く
     const source = structuredClone(exampleJson("rebase.json")) as Diagramish;
     const steps = source.steps as Diagramish[];
     steps.push({ title: "値だけ変える", body: "表の値だけが変わる。", events: [{ type: "strip", field: "HEAD", value: "feature" }] });
@@ -258,7 +264,7 @@ describe("寄って追う図の値の表を窓の外に置く (#3270)", () => {
 
   it("fixed-figure-keeps-strip-in-figure", () => {
     for (const name of WITH_STRIP) {
-      const { svg, layout } = draw("renderDiagram")(exampleJson(`${name}.json`));
+      const { svg, layout } = draw("renderDiagram")(exampleJson(`${name}.json`), CLASSIC_FOLLOW);
       const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
       const laid = stripOf(layout);
       const table = rectOf(doc, ".dg-strip");

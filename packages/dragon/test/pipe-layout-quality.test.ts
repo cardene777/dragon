@@ -199,7 +199,9 @@ interface Rendered {
   layout: PipeLayout;
   timeline: Timeline;
 }
-type Parsed = { ok: true; diagram: Record<string, unknown> } | { ok: false; errors: { line: number; message: string }[] };
+type Parsed =
+  | { ok: true; diagram: Record<string, unknown> }
+  | { ok: false; errors: { line: number; message: string }[] };
 interface Player {
   destroy(): void;
 }
@@ -316,6 +318,7 @@ interface Figure extends Rendered {
 function draw(text: string, options: Record<string, unknown> = {}): Figure {
   let drawn: Drawn = { inks: [], stills: [], frame: { w: 0, h: 0 } };
   const rendered = api.renderDiagram(parse(text), {
+    design: "classic",
     lang: "ja",
     ...options,
     findBreaks: (d: Drawn) => {
@@ -403,7 +406,12 @@ function restingChips(L: PipeLayout, points: Point[]): Rect[] {
   const on = ([x, y]: Point): boolean =>
     points.slice(1).some((b, i) => {
       const a = points[i] as Point;
-      return x >= Math.min(a[0], b[0]) - 1 && x <= Math.max(a[0], b[0]) + 1 && y >= Math.min(a[1], b[1]) - 1 && y <= Math.max(a[1], b[1]) + 1;
+      return (
+        x >= Math.min(a[0], b[0]) - 1 &&
+        x <= Math.max(a[0], b[0]) + 1 &&
+        y >= Math.min(a[1], b[1]) - 1 &&
+        y <= Math.max(a[1], b[1]) + 1
+      );
     });
   return L.chips.flatMap((c) => {
     const path = c.kind === "return" ? c.path : undefined;
@@ -585,7 +593,12 @@ const DRAWN = await atLoad("配管の図を描き、動画の絵の段取りを�
   ];
   return {
     figures: new Map(texts.map((text): [string, Figure] => [text, drawOnce(text)])),
-    plans: new Map(EXPORT_TEXTS.map((text): [string, ReturnType<typeof page.planPage>] => [text, page.planPage(parse(text), { lang: "ja" })])),
+    plans: new Map(
+      EXPORT_TEXTS.map((text): [string, ReturnType<typeof page.planPage>] => [
+        text,
+        page.planPage(parse(text), { lang: "ja", design: "classic" }),
+      ]),
+    ),
   };
 });
 
@@ -875,19 +888,25 @@ describe("再生の部品", () => {
     const host = document.createElement("div");
     Object.defineProperty(host, "clientWidth", { configurable: true, get: () => width });
     document.body.appendChild(host);
-    players.push(api.mountDiagram(host, diagram, options));
-    const svg = (): SVGElement | null => host.querySelector<SVGElement>('[data-dragon="pan"] svg,[data-dragon="zoom-frame"] svg') ?? host.querySelector<SVGElement>("svg");
+    players.push(api.mountDiagram(host, diagram, { design: "classic", ...options }));
+    const svg = (): SVGElement | null =>
+      host.querySelector<SVGElement>('[data-dragon="pan"] svg,[data-dragon="zoom-frame"] svg') ??
+      host.querySelector<SVGElement>("svg");
     return { shown: (): number => Number.parseFloat(svg()?.style.width || "0") };
   }
 
   // 2 つの枠と枠に収まる図を 1 件で描いて置くと、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。枠ごとの件に分ける
-  // #3721 は全体を枠に収めると名前の字が10.5pxを下回る図を、名前が10.5pxに見える幅で始めた。#4141 は配管の図の一番小さい字へ下限を広げた。パッチの並べ方 (#3761) はこの下限を持たず、
+  // #3721 は全体を枠に収めると名前の字が10.5pxを下回る図を、名前が10.5pxに見える幅で始めた。#4141 はお金の流れ図の一番小さい字へ下限を広げた。パッチの並べ方 (#3761) はこの下限を持たず、
   // 600px以上の枠は `fitWide` だけなら全体を収め (Tracelyth #177)、`fitNarrow` も渡すと名前の字を `FILL_NAME_PX` に届く幅で始める (Tracelyth #230)。
   // 600pxより狭い枠は `fitWide` を読まず、一番小さい字が `PIPE_FIRST.narrowPx` に届く幅で始めて横に送る (#3450、#4141)
   describe.for([1200, 390])("%ipx の枠", (frame) => {
     it("pipe-fit-wide-keeps-readable-text", () => {
       const wide = parse(gridText(3, 3, { layout: "top" }));
-      const layout = api.renderDiagram(wide, { lang: "ja", width: frame }).layout;
+      const layout = api.renderDiagram(wide, {
+        lang: "ja",
+        width: frame,
+        design: "classic",
+      }).layout;
       expect(layout.width, "図が1300pxより狭い").toBeGreaterThan(1300);
       const phone = frame < ZOOM.fit;
       // 600px以上の枠は人の名前の字、狭い枠は字の表の一番小さい大きさを見る
@@ -906,7 +925,7 @@ describe("再生の部品", () => {
   it("pipe-fit-wide-keeps-readable-text", () => {
     // `fitWide` だけを渡した図は、枠より広ければ全体を枠に収め、狭ければ原寸のまま始める (Tracelyth #177)
     const small = parse(gridText(1, 1, { layout: "top" }));
-    const fits = api.renderDiagram(small, { lang: "ja", width: 1200 }).layout;
+    const fits = api.renderDiagram(small, { lang: "ja", width: 1200, design: "classic" }).layout;
     const m = mount(small, 1200, { lang: "ja", fitWide: true });
     expect(m.shown(), "枠に収まる図の始めの幅").toBeCloseTo(Math.min(1200, fits.width), 0);
   });
@@ -968,8 +987,18 @@ describe("暗い色味", () => {
     };
     const low: string[] = [];
     for (const palette of ["clear", "paper", "night", "arcade", "sea"]) {
-      const light = api.renderDiagram(diagram, { lang: "ja", palette, theme: "light" }).svg;
-      const dark = api.renderDiagram(diagram, { lang: "ja", palette, theme: "dark" }).svg;
+      const light = api.renderDiagram(diagram, {
+        lang: "ja",
+        palette,
+        theme: "light",
+        design: "classic",
+      }).svg;
+      const dark = api.renderDiagram(diagram, {
+        lang: "ja",
+        palette,
+        theme: "dark",
+        design: "classic",
+      }).svg;
       // 薄く描く値のパイプの線 (`dg-pp-pcase`) と、表の縁 (`dg-pp-act`)
       for (const cls of ["dg-pp-pcase", "dg-pp-act"]) {
         const a = faintOf(light, cls);
@@ -1110,7 +1139,9 @@ interface CallTag extends Text {
 }
 type TagLayout = PipeLayout & { callTags?: CallTag[]; gauges?: (Rect & { step: number })[] };
 /** 描く処理が崩れの確かめに渡す部品。返した値の札 (`chip`) は止まる所の四角と、止まって見える時刻を持つ */
-type DrawnPieces = Drawn & { pieces?: { kind: string; text?: string; rect?: Rect; shown: Shown[] }[] };
+type DrawnPieces = Drawn & {
+  pieces?: { kind: string; text?: string; rect?: Rect; shown: Shown[] }[];
+};
 interface TagFigure {
   svg: string;
   layout: TagLayout;
@@ -1118,22 +1149,31 @@ interface TagFigure {
 }
 // 見本`vault-proxy`の最後の段で、線の札`delegatecall()`の上の縁が VaultProxy の箱に隠れ、右の端がログの札に隠れた。
 // 日本語と英語の見本を file を読み込む段で描き、件は描いた物を読む (#3738)
-const VAULT = await atLoad("見本 vault-proxy の日本語と英語の図を描く", () =>
-  new Map(
-    (["ja", "en"] as const).map((lang): [string, TagFigure] => {
-      const parsed = api.parseNotation(exampleText(lang === "ja" ? "vault-proxy.dragon" : "vault-proxy.en.dragon"), { lang });
-      if (!parsed.ok) throw new Error(`vault-proxy (${lang}) を読めない: ${parsed.errors.map((e) => `${e.line}行目 ${e.message}`).join(" / ")}`);
-      let drawn: DrawnPieces = { inks: [], stills: [], frame: { w: 0, h: 0 } };
-      const rendered = api.renderDiagram(parsed.diagram, {
-        lang,
-        findBreaks: (d: DrawnPieces) => {
-          drawn = d;
-          return [];
-        },
-      });
-      return [lang, { svg: rendered.svg, layout: rendered.layout, drawn }];
-    }),
-  ),
+const VAULT = await atLoad(
+  "見本 vault-proxy の日本語と英語の図を描く",
+  () =>
+    new Map(
+      (["ja", "en"] as const).map((lang): [string, TagFigure] => {
+        const parsed = api.parseNotation(
+          exampleText(lang === "ja" ? "vault-proxy.dragon" : "vault-proxy.en.dragon"),
+          { lang },
+        );
+        if (!parsed.ok)
+          throw new Error(
+            `vault-proxy (${lang}) を読めない: ${parsed.errors.map((e) => `${e.line}行目 ${e.message}`).join(" / ")}`,
+          );
+        let drawn: DrawnPieces = { inks: [], stills: [], frame: { w: 0, h: 0 } };
+        const rendered = api.renderDiagram(parsed.diagram, {
+          design: "classic",
+          lang,
+          findBreaks: (d: DrawnPieces) => {
+            drawn = d;
+            return [];
+          },
+        });
+        return [lang, { svg: rendered.svg, layout: rendered.layout, drawn }];
+      }),
+    ),
 );
 const vaultFigure = (lang: string): TagFigure => VAULT.get().get(lang) as TagFigure;
 /** 呼び出しの管。線の札は自分の管の番号 (`call`) を持つ */
@@ -1248,8 +1288,11 @@ step トランザクションが成功する
 // 図は file を読み込む段で描き、件は描いた物を読む (#3738)
 const DIAMOND = await atLoad<GapLayout>("Diamond.diamondCut の図を描く", () => {
   const parsed = api.parseNotation(DIAMOND_CUT, { lang: "ja" });
-  if (!parsed.ok) throw new Error(`Diamond.diamondCut を読めない: ${parsed.errors.map((e) => `${e.line}行目 ${e.message}`).join(" / ")}`);
-  return api.renderDiagram(parsed.diagram, { lang: "ja" }).layout;
+  if (!parsed.ok)
+    throw new Error(
+      `Diamond.diamondCut を読めない: ${parsed.errors.map((e) => `${e.line}行目 ${e.message}`).join(" / ")}`,
+    );
+  return api.renderDiagram(parsed.diagram, { lang: "ja", design: "classic" }).layout;
 });
 const diamondTag = (): GapTag => {
   const tag = (DIAMOND.get().callTags ?? []).find((t) => t.from === "diamond" && t.to === "cut");
@@ -1303,8 +1346,11 @@ step トランザクションが成功する
 // 図は file を読み込む段で描き、件は描いた物を読む (#3738)
 const COUNTER = await atLoad<GapLayout>("CounterProxy.increment の図を描く", () => {
   const parsed = api.parseNotation(COUNTER_PROXY, { lang: "ja" });
-  if (!parsed.ok) throw new Error(`CounterProxy.increment を読めない: ${parsed.errors.map((e) => `${e.line}行目 ${e.message}`).join(" / ")}`);
-  return api.renderDiagram(parsed.diagram, { lang: "ja" }).layout;
+  if (!parsed.ok)
+    throw new Error(
+      `CounterProxy.increment を読めない: ${parsed.errors.map((e) => `${e.line}行目 ${e.message}`).join(" / ")}`,
+    );
+  return api.renderDiagram(parsed.diagram, { lang: "ja", design: "classic" }).layout;
 });
 
 describe("箱の上を横へ走る管の線の札 (#3962)", () => {
@@ -1340,7 +1386,15 @@ describe("札の入れ物を詰めた図の段ごとの寄る所 (#4005)", () =>
     // 仕上げの最後の詰め (#3990) が寄る所を図の全体の四角に置き換え、横に広い図の再生の枠が段の関係者の所へ送らなかった
     const M = PIPE_LOOK.margin;
     const figures: [string, Rendered][] = [
-      ["見本 aggregator の箱 2 を開いた図", api.renderDiagram(JSON.parse(exampleText("aggregator.json")), { lang: "ja", open: [2], width: 1200 })],
+      [
+        "見本 aggregator の箱 2 を開いた図",
+        api.renderDiagram(JSON.parse(exampleText("aggregator.json")), {
+          lang: "ja",
+          open: [2],
+          width: 1200,
+          design: "classic",
+        }),
+      ],
       ["既定 2人2箱", drawOnce(gridText(2, 2))],
     ];
     for (const [what, f] of figures) {

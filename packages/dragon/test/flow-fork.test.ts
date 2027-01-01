@@ -1,5 +1,5 @@
 /**
- * 手順の図の判断から同じ段に書いた 2 本の線 (#3579)。
+ * フロー図の判断から同じ段に書いた 2 本の線 (#3579)。
  *
  * 判断から同じ段に書いた 2 本の線は同じ時刻に走り出し、段の印の点が 2 つ同時に出る。
  * 先に書いた線が本筋で真下へ進み、後に書いた線は横へ分かれるので、箱の並びは今回は通らない道を書いた図 (`login-check`) と同じになる。
@@ -16,6 +16,8 @@ import { changelogEntry } from "./changelog-support";
 import { api, type Json } from "./diagram-support";
 import { draw, type LaidBox, type Layout, type Rendered, type Timeline } from "./render-support";
 import "../src/kind-use/flow";
+import { checkText } from "../src/check";
+import { drawOverview } from "../src/render/draw";
 
 const ROOT = process.cwd();
 const EXAMPLES = join(ROOT, "packages/dragon/examples");
@@ -30,7 +32,7 @@ const FORK_TEXT = `flow ログインの全ての道
 box input as 入力
 choice pw as パスワードは正しい？
 choice otp as 2FAは正しい？
-box done as ログイン [color: green]
+box done as ログイン [color: blue]
 box err as エラーを出す [color: rose]
 
 step 入力する
@@ -79,7 +81,55 @@ function parsed(text: string, lang: "ja" | "en" = "ja"): Json {
   return read.ok ? read.diagram : {};
 }
 
-const render = (text: string, lang: "ja" | "en" = "ja"): FlowRendered => draw("renderDiagram")(parsed(text, lang), { lang }) as unknown as FlowRendered;
+const render = (text: string, lang: "ja" | "en" = "ja"): FlowRendered =>
+  draw("renderDiagram")(parsed(text, lang), { lang }) as unknown as FlowRendered;
+
+const registration = (threeWays: boolean) => `flow Sign up
+box mail as Enter email
+box send as Send code
+box enter as Enter code
+box done as Registered
+box retry as Try again
+box stop as Stop
+choice ok as Correct code?
+choice attempts as Three attempts?
+step Email
+  start -> mail
+  mail -> send
+step Check
+  send -> enter
+  enter -> ok
+step Decide
+  ok -> done: yes
+  ok -> attempts: no
+  done -> finish
+step Attempts
+  attempts -> retry: no
+  attempts -> stop: yes
+  ${threeWays ? "retry -> finish" : ""}
+  stop -> finish`;
+
+it.each([false, true])(
+  "routes successive questions and their exits without crossing a box (three ways: %s)",
+  (threeWays) => {
+    const source = registration(threeWays);
+    const diagram = dragon.parseNotation(source);
+    if (!diagram.ok) throw new Error(JSON.stringify(diagram.errors));
+    const { boxes, edges } = drawOverview(diagram.diagram).layout;
+    const at = (id: string) => boxes.find((box) => box.id === id)!;
+    expect(at("retry").cy).toBeGreaterThan(at("attempts").cy);
+    expect(at("stop").cy).toBeCloseTo(at("attempts").cy);
+    const finished = edges.filter(({ to }) => to === "finish").map(({ from }) => from);
+    expect(finished).toEqual(threeWays ? ["done", "retry", "stop"] : ["done", "stop"]);
+    const side = edges.find((edge) => edge.from === "attempts" && edge.to === "stop")!;
+    expect(new Set(side.points.map(([, y]) => y)).size).toBe(1);
+    const options = { layout: (_step: number, message: string) => message };
+    expect(checkText("registration.dragon", source, "notation", "en", options)).toEqual([]);
+    expect(
+      checkText("registration.json", dragon.printJson(diagram.diagram), "json", "en", options),
+    ).toEqual([]);
+  },
+);
 
 /** 段 `step` の線の出発の時刻を、書いた順に並べた物 */
 const startsOf = (t: FlowTimeline, step: number): number[] => t.edges.filter((e) => e.step === step).map((e) => e.start);
@@ -126,7 +176,11 @@ describe("判断から同じ段に書いた 2 本の線 (#3579)", () => {
   });
 
   it("fork-example-passes-layout-check", () => {
-    const check = (dragon as unknown as { checkLayoutText: (text: string, options: { lang: "ja" | "en" }) => unknown[] }).checkLayoutText;
+    const check = (
+      dragon as unknown as {
+        checkLayoutText: (text: string, options: { lang: "ja" | "en" }) => unknown[];
+      }
+    ).checkLayoutText;
     for (const [name, lang] of [
       ["login-all-paths.dragon", "ja"],
       ["login-all-paths.en.dragon", "en"],

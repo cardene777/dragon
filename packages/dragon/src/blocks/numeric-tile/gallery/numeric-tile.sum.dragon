@@ -1,0 +1,5 @@
+sum 送料を含む支払い
+step 支払いを示す
+  term items as 品物: 2,400円 [icon: shopping-bag]
+  term shipping as 送料: 500円 [op: +, icon: truck, note: 普通便]
+  term total as 支払い: 2,900円 [op: =, color: blue]

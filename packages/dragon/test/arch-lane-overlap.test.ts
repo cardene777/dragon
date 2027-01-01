@@ -13,6 +13,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { checkLayoutText, describeBreak } from "../src/render/layout-check";
+import { captionObstructions } from "../src/layout/caption-room";
 import "../src/kinds/basics";
 import "../src/kind-use/architecture";
 import "../src/kind-use/sequence";
@@ -134,11 +136,18 @@ const IN_OUT_SIDE = notation("箱の左へ入る線と同じ所から出る線",
 const overLoop = (named: boolean): string =>
   notation("行の上を回る線が横の線の名前の上を通る", ROW, ["a -> b: 一", "b -> c: 二", named ? "c -> b: 戻す" : "c -> b", "d -> d: 回す", "b -> d: 送る"]);
 
-function laid(text: string): { edges: Edge[]; labels: Label[]; height: number } {
+function laid(text: string, design?: "classic") {
   const parsed = parseNotation(text, { lang: "ja" });
-  if (!parsed.ok) throw new Error(`記法を読めない: ${parsed.errors.map((e) => e.message).join(" / ")}`);
-  return renderDiagram(parsed.diagram, { lang: "ja" }).layout;
+  if (!parsed.ok)
+    throw new Error(`記法を読めない: ${parsed.errors.map((e) => e.message).join(" / ")}`);
+  return renderDiagram(parsed.diagram, { lang: "ja", ...(design ? { design, line: "ruler" } : {}) })
+    .layout;
 }
+
+const classicProblems = (text: string) =>
+  checkLayoutText(text, { lang: "ja", design: "classic", line: "ruler" }).map((p) =>
+    describeBreak(p, "ja"),
+  );
 
 /**
  * `dragon check --layout` と同じ形で、記法の誤りと崩れの知らせの行を返す。段の頭は命令と同じ形にする。
@@ -229,7 +238,7 @@ describe("別々の箱から出て同じ道を回る構成図の線は離れて�
   });
 
   it("lane-column-corridor-apart", () => {
-    const { edges } = laid(COLUMN);
+    const { edges } = laid(COLUMN, "classic");
     expectLanesApart(line(edges, "a", "h"), line(edges, "e", "j"), 0);
     expect(problems("column.dragon", COLUMN, "lines-close"), "並んで近すぎる線の知らせ").toEqual([]);
   });
@@ -323,7 +332,10 @@ describe("構成図の線の名前は自分の線の脇に置き、別の線に�
       ["column.dragon", COLUMN, 1],
       ["in-out-side.dragon", IN_OUT_SIDE, 2],
     ] as const) {
-      expect(strayLabels(laid(mixed), apart), `${name} の、自分の線の脇に無いか、別の線の方が近い名前`).toEqual([]);
+      expect(
+        strayLabels(laid(mixed, "classic"), apart),
+        `${name} の、自分の線の脇に無いか、別の線の方が近い名前`,
+      ).toEqual([]);
       expect(problems(name, mixed, "label-off-line"), `${name} の離れた名前の知らせ`).toEqual([]);
     }
     // 混ぜた図の段6の名前は、行の下に並べて回る道の間に置く。確かめるのは`lane-label-near-own-line-between-lanes` (#3556)
@@ -335,7 +347,7 @@ describe("構成図の線の名前は自分の線の脇に置き、別の線に�
       [CROWD_SIDE, 1],
       [SHARED_SIDE, 2],
     ] as const) {
-      const crowd = laid(readFileSync(file, "utf8"));
+      const crowd = laid(readFileSync(file, "utf8"), "classic");
       expect(crowd.labels.length, `${file} が線の名前を持たない`).toBeGreaterThan(0);
       expect(strayLabels(crowd, apart), `${file} の、自分の線の脇に無いか、別の線の方が近い名前`).toEqual([]);
     }
@@ -368,7 +380,7 @@ describe("構成図の線の名前は自分の線の脇に置き、別の線に�
 
   it("lane-label-room-beside-detour", () => {
     const text = readFileSync(BESIDE_DETOUR, "utf8");
-    const layout = laid(text);
+    const layout = laid(text, "classic");
     const asked = line(layout.edges, "api", "oracle");
     const detour = line(layout.edges, "api", "gateway");
     // 段2の線は真下へ下り、段4の線は列の右を縦に回る。どちらでもなければ、名前の右を回る線が無い図になる
@@ -376,14 +388,18 @@ describe("構成図の線の名前は自分の線の脇に置き、別の線に�
     expect(detour.points.length, "APIサーバー → 決済代行 が列の右を回らない").toBe(4);
     expect(strayLabels(layout, 2), "自分の線の脇に無いか、別の線の方が近い名前").toEqual([]);
     // 名前と回る線の間は、名前と自分の線の間の 2 倍空ける。同じ離れだと、名前がどちらの線の名前か読めない
-    const name = layout.labels.find((l) => l.step === asked.step && l.event === asked.event) as Label;
-    expect(gapTo(detour.points, name), "名前と列の右を回る線の間").toBeGreaterThanOrEqual(2 * gapTo(asked.points, name) - 0.5);
-    expect(problems(BESIDE_DETOUR, text), "列の右を回る線の脇に名前を置いた図の崩れの知らせ").toEqual([]);
+    const name = layout.labels.find(
+      (l) => l.step === asked.step && l.event === asked.event,
+    ) as Label;
+    expect(gapTo(detour.points, name), "名前と列の右を回る線の間").toBeGreaterThanOrEqual(
+      2 * gapTo(asked.points, name) - 0.5,
+    );
+    expect(classicProblems(text), "列の右を回る線の脇に名前を置いた図の崩れの知らせ").toEqual([]);
   });
 
   it("lane-label-room-beside-row-lane", () => {
     const text = readFileSync(BESIDE_LANE, "utf8");
-    const layout = laid(text);
+    const layout = laid(text, "classic");
     const asked = line(layout.edges, "api", "oracle");
     const lane = line(layout.edges, "api", "psp");
     // 段2の線は隣の箱へまっすぐ進み、段5の線は行の下を回る。どちらでもなければ、名前の下を回る線が無い図になる
@@ -392,18 +408,27 @@ describe("構成図の線の名前は自分の線の脇に置き、別の線に�
     const name = layout.labels.find((l) => l.step === asked.step && l.event === asked.event) as Label;
     expect(name.y, "段2の名前が線の下に無い").toBeGreaterThan((asked.points[0] as Point)[1]);
     // 名前と行の下を回る線の間は、名前と自分の線の間の 2 倍空ける
-    expect(strayLabels(layout, 2), "自分の線の脇に無いか、別の線が自分の線の 2 倍より近い名前").toEqual([]);
-    expect(problems(BESIDE_LANE, text), "行の下を回る線の上に名前を置いた図の崩れの知らせ").toEqual([]);
+    expect(
+      strayLabels(layout, 2),
+      "自分の線の脇に無いか、別の線が自分の線の 2 倍より近い名前",
+    ).toEqual([]);
+    expect(classicProblems(text), "行の下を回る線の上に名前を置いた図の崩れの知らせ").toEqual([]);
     // 道を行から離した分だけ図を下へ伸ばし、道と図の下の縁の間は、段2に名前の無い図と変えない。
     // 段5の名前は、道の下に置かれると図の下の縁を下げるので、比べる2つの図から外す
     const quiet = text.replace("api -> psp: 請求 [carry: coin]", "api -> psp [carry: coin]");
-    const [named, plain] = [laid(quiet), laid(quiet.replace("api -> oracle: 為替レートを照会", "api -> oracle"))];
-    const [moved, kept] = [(line(named.edges, "api", "psp").points[1] as Point)[1], (line(plain.edges, "api", "psp").points[1] as Point)[1]];
+    const [named, plain] = [
+      laid(quiet, "classic"),
+      laid(quiet.replace("api -> oracle: 為替レートを照会", "api -> oracle"), "classic"),
+    ];
+    const [moved, kept] = [
+      (line(named.edges, "api", "psp").points[1] as Point)[1],
+      (line(plain.edges, "api", "psp").points[1] as Point)[1],
+    ];
     expect(moved, "名前のために行の下を回る道を行から離さない").toBeGreaterThan(kept);
     expect(named.height - moved, "行の下を回る道と図の下の縁の間").toBeCloseTo(plain.height - kept, 1);
     // 行の上を回る道も同じで、名前の上を通る道を行から離し、離した分だけ行を下げて、道と図の上の縁の間を変えない
-    const over = laid(overLoop(true));
-    const bare = laid(overLoop(false));
+    const over = laid(overLoop(true), "classic");
+    const bare = laid(overLoop(false), "classic");
     const back = line(over.edges, "c", "b");
     const [up, stay] = [line(over.edges, "b", "d"), line(bare.edges, "b", "d")];
     expect(up.points.length, "B → D が行の上を回らない").toBe(4);
@@ -414,6 +439,27 @@ describe("構成図の線の名前は自分の線の脇に置き、別の線に�
     expect((back.points[0] as Point)[1], "名前のために行を下げない").toBeGreaterThan((line(bare.edges, "c", "b").points[0] as Point)[1]);
     expect((up.points[1] as Point)[1], "行の上を回る道と図の上の縁の間").toBeCloseTo((stay.points[1] as Point)[1], 1);
   });
+});
+
+it.each([
+  ["between-rows", BETWEEN_ROWS],
+  ["crowd-side", readFileSync(CROWD_SIDE, "utf8")],
+  ["shared-side", readFileSync(SHARED_SIDE, "utf8")],
+  ["column", COLUMN],
+  ["beside-detour", readFileSync(BESIDE_DETOUR, "utf8")],
+  ["beside-row-lane", readFileSync(BESIDE_LANE, "utf8")],
+])("reader routes keep captions clear (%s)", (name, source) => {
+  const layout = laid(source);
+  expect(layout.labels.length).toBeGreaterThan(0);
+  expect(captionObstructions(layout), name).toEqual([]);
+  const breaks = checkLayoutText(source, { lang: "ja" });
+  const routes = breaks.filter(({ kind }) =>
+    ["label-on-line", "label-off-line", "lines-close", "line-near-border"].includes(kind),
+  );
+  expect(
+    routes.map((problem) => describeBreak(problem, "ja")),
+    name,
+  ).toEqual([]);
 });
 
 describe("行の下を回る道が並ぶ時も、線の名前を自分の線の脇に置く (#3556)", () => {

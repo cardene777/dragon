@@ -1,12 +1,12 @@
 /**
  * 収めた並べ方の検査 (#3748) が共に使う、配管の原本の一覧と比べる形。
  *
- * 配管の原本は repo が追跡する `.dragon` と `.json` のうち、種類の行が `pipe` の物。
+ * 配管の原本は作業木にある `.dragon` と `.json` のうち、種類の行が `pipe` の物。
  * 比べる形は原本ごとに、`layout` の行を書いたままの形と、行を書かない形と、行を 6 つの形 (`PIPE_LAYOUTS`) に替えた形の 8 通り。
  * それぞれ最初に見える形と、畳んだ箱を 1 つだけ開いた形を描く。
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseNotation } from "../src/parser";
 import { PIPE_LAYOUTS } from "../src/schema";
@@ -14,11 +14,24 @@ import { PIPE_LAYOUTS } from "../src/schema";
 /** repo の根。検査は repo の根で回す */
 export const REPO = process.cwd();
 
-/** 配管の原本の、repo の根から見た path。repo が追跡する file だけを読む */
-export const PIPE_SOURCES: readonly string[] = execFileSync("git", ["ls-files", "-z", "--", "*.dragon", "*.json"], { cwd: REPO, encoding: "utf8" })
-  .split("\0")
-  .filter(Boolean)
-  .filter((file) => /^pipe( |$)|"kind": *"pipe"/mu.test(readFileSync(join(REPO, file), "utf8")))
+/** 配管の原本の、repo の根から見た path */
+export const PIPE_SOURCES: readonly string[] = [
+  ...new Set(
+    execFileSync(
+      "git",
+      ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "*.dragon", "*.json"],
+      { cwd: REPO, encoding: "utf8" },
+    ).split("\0"),
+  ),
+]
+  .filter((file) => {
+    const path = join(REPO, file);
+    return (
+      file !== "" &&
+      existsSync(path) &&
+      /^pipe( |$)|"kind": *"pipe"/mu.test(readFileSync(path, "utf8"))
+    );
+  })
   .sort();
 
 /** `layout` の行の扱い。`as-written` は書いたまま、`none` は行を外し、ほかは行をその形に替える */
@@ -31,12 +44,20 @@ export const caseId = (file: string, row: Row): string => `${file}|${row}`;
 export const CASES: readonly { id: string; file: string; row: Row }[] = PIPE_SOURCES.flatMap((file) => ROWS.map((row) => ({ id: caseId(file, row), file, row })));
 
 /** 原本の file が描く字の言葉 */
-export const langOfFile = (file: string): "ja" | "en" => (/\.en\.(json|dragon)$/u.test(file) ? "en" : "ja");
+export const langOfFile = (file: string): "ja" | "en" =>
+  /\.en\.(json|dragon)$/u.test(file) ? "en" : "ja";
 
 /** 配管の原本を書いたままの形で読む。JSON の原本はそのまま返し、記法の原本は読んだ原本を返す */
 export function readSource(file: string): Record<string, unknown> {
   const text = readFileSync(join(REPO, file), "utf8");
-  if (file.endsWith(".json")) return JSON.parse(text) as Record<string, unknown>;
+  if (file.endsWith(".json")) {
+    const input: unknown = JSON.parse(text);
+    const diagram: unknown = Array.isArray(input)
+      ? input.find((entry: { json?: { kind?: string } }) => entry.json?.kind === "pipe")?.json
+      : input;
+    if (!diagram || typeof diagram !== "object") throw new Error(`${file}: 配管の原本が無い`);
+    return diagram as Record<string, unknown>;
+  }
   const read = parseNotation(text, { lang: langOfFile(file) });
   if (!read.ok) throw new Error(`${file}: ${JSON.stringify(read.errors)}`);
   return read.diagram as unknown as Record<string, unknown>;

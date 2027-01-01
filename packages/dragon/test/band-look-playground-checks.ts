@@ -36,7 +36,7 @@ interface Playground {
   exampleText: (key: string, lang: Lang) => string | undefined;
   LATER_EXAMPLES: { start: () => void; state: () => { status: string } };
   sampleGroups: (lang: Lang, arrived: boolean) => { kind: string; samples: { key: string }[] }[];
-  syntaxLines: (lang: Lang) => { id: string; lines: string[] }[];
+  shelfSections: (kind: "chart" | "cycle" | "lineup" | "matrix" | "sankey" | "venn", lang: Lang) => { id: string; rows: { code: string }[] }[];
   samplesOf: (kind: string) => string[];
 }
 
@@ -44,11 +44,11 @@ interface Playground {
 const playgroundFile = (path: string): Promise<object> =>
   import(/* @vite-ignore */ join(ROOT, "apps/playground-spa/src", path));
 
-const { EXAMPLE_KEYS, exampleText, LATER_EXAMPLES, sampleGroups, syntaxLines, samplesOf } =
+const { EXAMPLE_KEYS, exampleText, LATER_EXAMPLES, sampleGroups, shelfSections, samplesOf } =
   Object.assign(
     {},
     ...(await Promise.all(
-      ["examples.ts", "editor/shelf-first.ts", "editor/shelf-items.ts", "catalog/catalog.ts"].map(
+      ["examples.ts", "editor/shelf-first.ts", "docs/guide-rows.ts", "catalog/catalog.ts"].map(
         playgroundFile,
       ),
     )),
@@ -240,9 +240,9 @@ describe("輪を開いた帯の見た目の見本と雛形 (#3639)", () => {
   it("band-shelf-template-reads", () => {
     for (const lang of LANGS) {
       // 記法の早見の図の種類の行に、輪を開いた帯の見た目の頭の行が在る
-      const kinds = syntaxLines(lang).find((s) => s.id === "kind")?.lines ?? [];
+      const kinds = shelfSections("cycle", lang)[0]?.rows.map((row) => row.code) ?? [];
       expect(
-        kinds.some((line) => /^cycle <[^>]+> \[shape: band\]$/u.test(line)),
+        kinds.includes("[shape: band]"),
         `棚の記法の早見 (${lang}) に cycle の帯の見た目の頭の行が無い: ${kinds.join(" / ")}`,
       ).toBe(true);
       // 図の種類の見本の束に帯の見た目の見本が在り、雛形を誤り無く読める

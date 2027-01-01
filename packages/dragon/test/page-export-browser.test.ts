@@ -182,6 +182,7 @@ const OVERVIEW_BOX = await atLoad("入口の全体の図の箱を押し、結び
     await figuresDrawn(page);
     await page
       .locator('[data-page=""] .dragon-figure a[href="#配送"]')
+      .filter({ visible: true })
       .first()
       .click({ timeout: WAIT });
     return untilShown(page, ["配送"]);

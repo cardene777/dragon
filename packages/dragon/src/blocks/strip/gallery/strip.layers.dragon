@@ -1,0 +1,8 @@
+layers 靴の店のページを支える物
+box look as 見た目 [note: 写真と文字とボタン, icon: image]
+box cart as 注文の仕組み [note: かごと支払い, color: green, icon: shopping-cart]
+strip 注文票: 状態
+
+step 見る
+  say 結果を確かめる。
+  set 状態: 確認済み [tag: 済]

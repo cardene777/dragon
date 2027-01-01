@@ -1,0 +1,11 @@
+plan Until the new running shoes go on sale
+scale 2027-01-01 2027-06-30
+task design as Design 2027-01-10 2027-02-10
+task sample as Make samples 2027-02-05 2027-03-10
+point ok as Go decision at 2027-04-05
+strip Order: Status
+
+step Read
+  say Read the result.
+  now -> 2027-04-28
+  set Status: Checked [tag: Done]

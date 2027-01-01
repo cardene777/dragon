@@ -22,18 +22,43 @@
 /**
  * `exports` の入口ごとに、`import` と `require` で引く組を返す。
  *
- * `*` を持つ入口は名前が 1 つに決まらず引けないため、黙って飛ばさずに止める。
+ * `*` を持つ入口は実際に包んだファイルから名前を決める。名前を決められない時は止める。
  *
  * @param {{ name: string, exports?: unknown }} manifest `package.json` の中身
+ * @param {readonly string[]} packedPaths `npm pack` が返したファイル名
  * @returns {{ 名前: string, 入れ方: "import" | "require" }[]}
  */
-export function 入口を導く(manifest) {
+export function 入口を導く(manifest, packedPaths = []) {
   const exportsField = manifest.exports;
   if (exportsField === undefined || exportsField === null) return [];
-  const subpaths = typeof exportsField === "string" ? ["."] : Object.keys(exportsField);
-  const wild = subpaths.filter((subpath) => subpath.includes("*"));
-  if (wild.length > 0) throw new Error(`名前が 1 つに決まらない入口 (*) は引けない: ${wild.join(", ")}`);
-  return subpaths.flatMap((subpath) => {
+  const entries =
+    typeof exportsField === "string" ? [[".", exportsField]] : Object.entries(exportsField);
+  const subpaths = new Set(
+    entries.flatMap(([subpath, target]) => {
+      if (!subpath.includes("*")) return [subpath];
+      if (
+        typeof target === "string" &&
+        target.startsWith("./") &&
+        target.split("*").length === 2 &&
+        subpath.split("*").length === 2
+      ) {
+        const [prefix, suffix] = target.slice(2).split("*");
+        const names = packedPaths.flatMap((path) => {
+          if (
+            !path.startsWith(prefix) ||
+            !path.endsWith(suffix) ||
+            path.length <= prefix.length + suffix.length
+          )
+            return [];
+          const name = path.slice(prefix.length, path.length - suffix.length);
+          return [subpath.replace("*", () => name)];
+        });
+        if (names.length) return names.sort();
+      }
+      throw new Error(`包んだファイルから名前が決まらない入口 (*): ${subpath}`);
+    }),
+  );
+  return [...subpaths].flatMap((subpath) => {
     const 名前 = subpath === "." ? manifest.name : `${manifest.name}/${subpath.slice(2)}`;
     return [
       { 名前, 入れ方: /** @type {const} */ ("import") },

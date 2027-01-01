@@ -19,6 +19,7 @@ export const shape: BlockShape = {
         length: { $ref: "#/definitions/duration" },
         count: { type: "integer", minimum: 1 },
         from: { type: "integer", minimum: 0 },
+        calendar: { type:"string", pattern:"^\\d{4}-\\d{2}-\\d{2}$" },
       },
     },
     duration: {

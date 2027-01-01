@@ -4,4 +4,4 @@
  */
 import type { BlockDocs, None } from "../../gallery";
 
-export const docs: BlockDocs | None = { none: "使い方の頁の時間軸の図の節に、節目だけの段落が無い" };
+export const docs: BlockDocs | None = { none: "使い方のページの時間軸の図の節に、節目だけの段落が無い" };

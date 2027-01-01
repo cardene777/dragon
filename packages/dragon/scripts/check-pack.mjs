@@ -70,7 +70,10 @@ try {
 
   // 3. 入口
   const typed = new Set(型を持つ入口(manifest));
-  const results = 入口を導く(manifest).map(({ 名前, 入れ方 }) => {
+  const results = 入口を導く(
+    manifest,
+    info.files.map(({ path }) => path),
+  ).map(({ 名前, 入れ方 }) => {
     const spec = JSON.stringify(名前);
     const load = typed.has(名前);
     const args =
@@ -125,7 +128,11 @@ try {
   results.push({
     何を: "command dragon export intro.dragon --format html",
     通った: exported.ok && existsSync(html),
-    理由: exported.ok ? (existsSync(html) ? undefined : "intro.html が出来ていない") : exported.reason,
+    理由: exported.ok
+      ? existsSync(html)
+        ? undefined
+        : "intro.html が出来ていない"
+      : exported.reason,
   });
 
   const summary = 結果をまとめる(results);

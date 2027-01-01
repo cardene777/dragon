@@ -10,10 +10,20 @@
  * 角を落とす色味 (#3344) では、槽とトークンの箱の右上と左下を落とし、つやと取っ手の角を丸めない。
  * この file は配管の図を描く部品 (`render/pipe.ts`) と配管の図のブロックの描き方だけが読み、見本帳を開いた時に読む塊に入れない
  */
-import type { PipeFlow, PipeLedger, PipeLevel, PipeParty, PipeState, PipeTank, PipeText } from "../../kinds/pipe/layout";
+import type {
+  PipeFlow,
+  PipeLedger,
+  PipeLevel,
+  PipeParty,
+  PipeState,
+  PipeTank,
+  PipeText,
+} from "../../kinds/pipe/layout";
+import { quantitySurface } from "../../render/parts";
 import { simplifyPath } from "../../kinds/pipe/layout";
 import type { Point, Rect } from "../../layout/scene";
 import { FLOW_MOVE, PIPE_LOOK, PIPE_TYPE } from "../../look/pipe";
+import { currentDesign } from "../../look/design";
 import { type Corner, EASE, MOTION, type TextStyle } from "../../look/values";
 import { frameShape, partRadius } from "../../render/corner";
 import type { Shown } from "../../render/ink";
@@ -149,9 +159,12 @@ export function countShown(m: Motion, from: number, to: number, fadeOut: boolean
 export function level(lv: PipeLevel, t: PipeTank, ctx: Ctx, shown: Shown[], attrs: string, at?: number, bare = false): string {
   const bottom = t.y + t.h - P.tank.pad;
   const deep = t.h;
-  const tone = `--pp-t:var(--pp-tone${t.tone})`;
+  const tone = `--pp-t:var(--pp-tone${t.tone})${ctx.paper ? ";--face:var(--face-amber)" : ""}`;
   const body = (top: number, cls = "dg-pp-liq", extra = ""): string =>
-    `<rect class="${cls}" style="${tone}" x="${r1(lv.x)}" y="${r1(top)}" width="${r1(lv.w)}" height="${r1(bottom - top + deep)}"${extra}/>`;
+    quantitySurface(
+      `<rect class="${cls}" style="${tone}" x="${r1(lv.x)}" y="${r1(top)}" width="${r1(lv.w)}" height="${r1(bottom - top + deep)}"${extra}/>`,
+      ctx,
+    );
   const now = lv.y;
   const old = lv.base?.y;
   const from = at === undefined ? undefined : lv.from;
@@ -173,9 +186,22 @@ export function level(lv: PipeLevel, t: PipeTank, ctx: Ctx, shown: Shown[], attr
   } else if (lv.state === "provisional" && old !== undefined && lv.h < (lv.base?.h ?? 0)) {
     parts.push(lv.h > 0 ? body(now) : "");
     if (from && from.y < now)
-      parts.push(moving(`<rect class="dg-pp-liq" style="${tone}" x="${r1(lv.x)}" y="${r1(from.y)}" width="${r1(lv.w)}" height="${r1(now - from.y + 1)}"/>`, "scaleY(1)", "scaleY(0)", now));
-    parts.push(`<rect class="dg-pp-ghost" x="${r1(lv.x)}" y="${r1(old)}" width="${r1(lv.w)}" height="${r1(now - old)}"/>`);
-  } else if (from) parts.push(moving(body(now), `translateY(${r1(from.y - now)}px)`, "translateY(0)", now));
+      parts.push(
+        moving(
+          quantitySurface(
+            `<rect class="dg-pp-liq" style="${tone}" x="${r1(lv.x)}" y="${r1(from.y)}" width="${r1(lv.w)}" height="${r1(now - from.y + 1)}"/>`,
+            ctx,
+          ),
+          "scaleY(1)",
+          "scaleY(0)",
+          now,
+        ),
+      );
+    parts.push(
+      `<rect class="dg-pp-ghost" x="${r1(lv.x)}" y="${r1(old)}" width="${r1(lv.w)}" height="${r1(now - old)}"/>`,
+    );
+  } else if (from)
+    parts.push(moving(body(now), `translateY(${r1(from.y - now)}px)`, "translateY(0)", now));
   else if (lv.h > 0) parts.push(body(now));
   const water = `<g clip-path="url(#${clipId(ctx, t)})">${parts.join("")}</g>`;
   const marks: string[] = [];
@@ -223,11 +249,17 @@ export function valve(x: number, y: number, vertical: boolean, attrs = "", open 
  */
 export function tokenBox(p: PipeParty, on: boolean, valveAt: Point | undefined, ctx: Ctx, shown: Shown[], attrs: string, bare = false): string {
   const cx = p.x + p.w / 2;
-  const stem = valveAt ? `<line class="dg-pp-tstem" x1="${r1(cx)}" y1="${r1(valveAt[1] - P.bus.valveUp)}" x2="${r1(cx)}" y2="${r1(p.y + p.h / 2)}"/>` : "";
-  const sub = p.sub ? write(ctx.ink, "dg-pp-tsub", p.sub.x, p.sub.base, p.sub.text, T.boxSub, shown) : "";
+  const stem = valveAt
+    ? `<line class="dg-pp-tstem" x1="${r1(cx)}" y1="${r1(valveAt[1] - P.bus.valveUp)}" x2="${r1(cx)}" y2="${r1(p.y + p.h / 2)}"/>`
+    : "";
+  const design = currentDesign();
+  const halfGap = p.sub ? (design.surface?.pipeLabelGap ?? 0) / (2 * (design.type?.unit ?? 1)) : 0;
+  const sub = p.sub
+    ? write(ctx.ink, "dg-pp-tsub", p.sub.x, p.sub.base + halfGap, p.sub.text, T.boxSub, shown)
+    : "";
   return (
     `<g${attrs} class="dg-pp-tokv${on ? " dg-pp-on" : ""}">${stem}${bare ? "" : frame(ctx, "dg-pp-act", p, P.token.radius)}` +
-    `${write(ctx.ink, "dg-sn dg-pp-actn", p.label.x, p.label.base, p.label.text, T.party, shown)}${sub}</g>`
+    `${write(ctx.ink, "dg-sn dg-pp-actn", p.label.x, p.label.base - halfGap, p.label.text, T.party, shown)}${sub}</g>`
   );
 }
 

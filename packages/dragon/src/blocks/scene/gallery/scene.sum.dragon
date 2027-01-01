@@ -1,0 +1,11 @@
+sum 払う代金の出し方 [scenes: pick]
+
+step 見る
+  say 結果を確かめる。
+  term shoe as 靴: 8,500円 [icon: shopping-bag]
+  term ship as 送料: 800円 [op: +, icon: truck]
+  term total as 払う代金: 8,800円 [op: =, main, icon: wallet]
+scene 保留
+  step 止める
+    stop 続ける前に確かめる。
+end

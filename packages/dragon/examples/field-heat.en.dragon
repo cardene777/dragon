@@ -1,0 +1,7 @@
+heat Busy hours
+column mon as Monday
+column tue as Tuesday
+row eve as Evening
+step Count
+  set eve.mon: 17
+  set eve.tue: 22

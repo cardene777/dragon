@@ -47,10 +47,10 @@
 }
 
 .catalog-title {
+  font-family: var(--hand);
   margin: 0;
   font-size: clamp(30px, 3.8vw, 46px);
-  font-weight: 700;
-  letter-spacing: -0.035em;
+  font-weight: 400;
   line-height: 1.15;
 }
 
@@ -69,17 +69,25 @@
 }
 
 .catalog-count {
-  padding: 4px 9px;
-  border-radius: var(--d-r-1);
-  background: var(--d-surface-2);
-  font-family: var(--mono), monospace;
-  font-size: 11px;
-  color: var(--d-text-secondary);
+  padding: 4px 12px;
+  border: 1px solid var(--d-border);
+  border-radius: 999px;
+  background: var(--d-surface);
+  font-size: 13px;
+  color: var(--d-text-primary);
 }
 
 .catalog-count-filter {
   background: var(--d-accent-soft);
   color: var(--d-accent);
+}
+
+.catalog-docs {
+  padding: 4px 2px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--d-text-primary);
+  text-underline-offset: 4px;
 }
 
 /* ── 一覧の札 ── */
@@ -88,6 +96,36 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
+}
+
+.catalog-group {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.catalog-group + .catalog-group {
+  margin-top: 28px;
+}
+
+.catalog-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+
+.catalog-group-head h3 {
+  margin: 0;
+  font-family: var(--hand);
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.catalog-group-head p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--d-text-secondary);
 }
 
 .catalog-index-card {
@@ -123,13 +161,6 @@
   gap: 10px;
 }
 
-.catalog-index-card-no {
-  font-family: var(--mono), monospace;
-  font-size: 11px;
-  letter-spacing: 1px;
-  color: var(--d-accent);
-}
-
 .catalog-index-card-count {
   font-family: var(--mono), monospace;
   font-size: 11px;
@@ -138,8 +169,9 @@
 
 .catalog-index-card-title {
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
+  font-family: var(--hand);
+  font-size: 21px;
+  font-weight: 400;
 }
 
 .catalog-index-card-desc {
@@ -149,26 +181,8 @@
   color: var(--d-text-secondary);
 }
 
-/* 札の絵。その種類の最初の見本の最後の段を、枠に全体が収まる倍率で縮めて描く (#3614) */
-.catalog-index-card-face {
-  position: relative;
-  flex: none;
-  height: 188px;
-  margin: 14px 14px 0;
-  overflow: hidden;
-}
-
-.catalog-index-card-stage {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: max-content;
-  transform-origin: top center;
-  pointer-events: none;
-}
-
-.catalog-index-card-figure .dg-bar {
-  display: none;
+.catalog-index-card > .figure-face {
+  height: 214px;
 }
 
 .catalog-index-card-link {
@@ -686,22 +700,6 @@
 }
 
 /* HTMLの頁を開く操作は帯の直下で右へ寄せ、図とコードのどちらを見ていても使える */
-.catalog-open-html {
-  align-self: flex-end;
-  margin: 10px 18px 0;
-  padding: 6px 12px;
-  border: 1px solid var(--d-border-strong);
-  border-radius: var(--d-r-1);
-  background: transparent;
-  font-size: 12.5px;
-  color: var(--d-text-primary);
-}
-
-.catalog-open-html:hover {
-  border-color: var(--d-accent);
-  color: var(--d-accent);
-}
-
 /* 帯の頭の見た目は帯の中の style 要素が後から入れるので、帯の頭の名前を足して強さで上回る */
 .catalog-bar [data-dragon-header] .dg-header-title {
   font-size: 15px;
@@ -711,19 +709,10 @@
   justify-content: flex-end;
 }
 
-.catalog-playback {
-  margin-right: auto;
-}
-
-/* 狭い帯では再生を 1 行にし、色味と倍率を左端に揃える (#4121) */
+/* 狭い帯では色味と倍率を左端に揃える (#4121) */
 @container (max-width: 600px) {
   .catalog-bar [data-dragon-header] .dg-header-settings {
     justify-content: flex-start;
-  }
-
-  .catalog-playback {
-    flex-basis: 100%;
-    margin-right: 0;
   }
 }
 
@@ -735,6 +724,9 @@
 
 .pg-icon[data-icon="code"] {
   mask-image: url("./icons/code.svg");
+}
+.pg-icon[data-icon="html"] {
+  mask-image: url("./icons/html.svg");
 }
 .pg-icon[data-icon="open"] {
   mask-image: url("./icons/open.svg");
@@ -792,6 +784,10 @@
   color: var(--d-text-primary);
 }
 
+.catalog-zoom[hidden] {
+  display: none;
+}
+
 .catalog-zoom {
   display: flex;
   align-items: center;
@@ -846,10 +842,18 @@
   background: var(--d-bg);
 }
 
+/* 止まった図は全体を頁で読む。押すと図の下に説明が開き、枠も下へ伸びる */
+.catalog-preview-stage:has(.dg-player[data-detail-fit]) {
+  height: auto;
+  min-height: 360px;
+}
+
 /* 購入操作図は全体をページで読み、表示枠の内側には縦のスクロールを作らない。 */
 .catalog-preview-stage[data-kind="checkout"] {
   height: auto;
   overflow: visible;
+  padding: 16px;
+  box-sizing: border-box;
 }
 
 /* 描画先を縮めると、Shadow DOMの中身だけがはみ出して背景が途中で切れる。 */
@@ -1294,10 +1298,6 @@
 
   .catalog-source-tab,
   .catalog-source-copy,
-  .catalog-open-html {
-    min-height: 44px;
-  }
-
   /* 部品の頁の編集画面で開くは、字の見た目のまま押せる高さを取る */
   .catalog-preview-link {
     display: inline-flex;

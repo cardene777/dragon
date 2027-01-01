@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 /**
- * 試す図のチップの名前を切らずに出し、入力の帯の打つ欄を 12 字までにする (#3458)。
+ * シミュレーション図のチップの名前を切らずに出し、入力の帯の打つ欄を 12 字までにする (#3458)。
  *
- * 試す図はチップの名前 (最初の欄の値) を、列の図の `item` の `label` の上限 (`LABEL_MOST`、4 字) で切って図に出していた。
+ * シミュレーション図はチップの名前 (最初の欄の値) を、担当表の `item` の `label` の上限 (`LABEL_MOST`、4 字) で切って図に出していた。
  * 書き手が書いた値 (`choose` の選択肢、`item` の行、段の例の `ask` の行) は切らずに出し、チップの幅と待ち行列の幅を名前に合わせて広げる。
  * 読み手が打つ欄 (`choose` を持たない欄) は 12 字までしか打てず、打った名前も切らずに出す。`choose` を持つ欄は今どおり選ぶ欄で描く。
- * 列の図の `item` の `label` の 4 字の上限は変えない。
+ * 担当表の `item` の `label` の 4 字の上限は変えない。
  * 名前は 5 字以上の英字の名前にし、幅を確かめる名前には仮名と漢字の名前も足す。
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { textWidth } from "../src/layout/measure";
+import { withDesign, withReaderParts } from "../src/look/design";
 import { TRY_LOOK } from "../src/look/try";
 import { TYPE } from "../src/look/values";
 import { draw, type Rect } from "./render-support";
@@ -44,8 +45,20 @@ const LONG_ITEMS = [`item ${LONG} [vote: yes, fee: 3]`, `item ${WIDE} [vote: no,
 const LONG_FIRST = ["step start", "  say 始める。", `  line pool: ${LONG}, ${WIDE}`] as const;
 
 /** 試す図の記法。`items` でチップの行を、`first` で最初の段を差し替え、`examples` の段を後ろに足す */
-function chipTry(options: { items?: readonly string[]; first?: readonly string[]; examples?: readonly string[] } = {}): string {
-  return ["try chip names", ...PARTS, ...(options.items ?? ITEMS), ...(options.first ?? FIRST), ...(options.examples ?? [])].join("\n");
+function chipTry(
+  options: {
+    items?: readonly string[];
+    first?: readonly string[];
+    examples?: readonly string[];
+  } = {},
+): string {
+  return [
+    "try chip names",
+    ...PARTS,
+    ...(options.items ?? ITEMS),
+    ...(options.first ?? FIRST),
+    ...(options.examples ?? []),
+  ].join("\n");
 }
 
 /** 置き場所のうち、チップの大きさと待ち行列の枠と席 */
@@ -83,13 +96,20 @@ describe("試す図のチップの名前 (#3458)", () => {
     }
   });
 
-  it("try-chip-fits-long-name", () => {
+  it.each(["classic", "handwritten"] as const)("try-chip-fits-long-name (%s)", (design) => {
     const diagram = parsedTry(chipTry({ items: LONG_ITEMS, first: LONG_FIRST }));
     for (const width of [1440, 324]) {
-      const layout = draw("renderDiagram")(diagram, { lang: "ja", width }).layout as unknown as ChipLayout;
+      const options = design === "classic" ? { design } : {};
+      const layout = draw("renderDiagram")(diagram, { lang: "ja", width, ...options })
+        .layout as unknown as ChipLayout;
       for (const name of [LONG, WIDE])
-        expect(layout.chip.w, `枠 ${width}px のチップの幅が ${name} の字の幅と左右の余白より狭い`).toBeGreaterThanOrEqual(
-          textWidth(name, TYPE.tryChip) + TRY_LOOK.chip.padX * 2,
+        expect(
+          layout.chip.w,
+          `枠 ${width}px のチップの幅が ${name} の字の幅と左右の余白より狭い`,
+        ).toBeGreaterThanOrEqual(
+          withDesign(options.design, () =>
+            withReaderParts(() => textWidth(name, TYPE.tryChip) + TRY_LOOK.chip.padX * 2),
+          ),
         );
       const queue = layout.queues.find((q) => q.id === "pool");
       expect(queue, `枠 ${width}px で待ち行列 pool の置き場所が無い`).toBeDefined();

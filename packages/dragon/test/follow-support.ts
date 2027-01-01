@@ -33,6 +33,8 @@ export interface Placed {
 
 const players: Player[] = [];
 
+export const CLASSIC_FOLLOW = { design: "classic", controls: "full", pausedAtStart: true } as const;
+
 /** 置いた図を片付ける */
 export function releasePlaced(): void {
   for (const player of players.splice(0)) player.destroy();
@@ -40,16 +42,25 @@ export function releasePlaced(): void {
 }
 
 /** 枠の幅 `width` に寄って追う図を置く。`source` は見本の file の名前か、原本の JSON */
-export function place(name: string, source: string | Diagramish, width: number): Placed {
+export function place(
+  name: string,
+  source: string | Diagramish,
+  width: number,
+  options?: Pick<typeof CLASSIC_FOLLOW, "design">,
+): Placed {
   const host = document.createElement("div");
   Object.defineProperty(host, "clientWidth", { value: width });
   document.body.appendChild(host);
-  const diagram = { ...(structuredClone(typeof source === "string" ? exampleJson(source) : source) as Diagramish), view: "follow" };
-  players.push(draw("mountDiagram")(host, diagram));
+  const diagram = {
+    ...(structuredClone(typeof source === "string" ? exampleJson(source) : source) as Diagramish),
+    view: "follow",
+  };
+  const appearance = { ...CLASSIC_FOLLOW, ...options };
+  players.push(draw("mountDiagram")(host, diagram, appearance));
   const svg = host.querySelector<SVGSVGElement>('svg[data-dragon="figure"]');
   expect(svg?.getAttribute("data-view"), `${name} / 枠の幅 ${width}px が寄って追う図にならない`).toBe("follow");
   const figure = svg as SVGSVGElement;
-  const { layout, timeline } = draw("renderDiagram")(diagram);
+  const { layout, timeline } = draw("renderDiagram")(diagram, appearance);
   const value = sampler(figure.outerHTML, timeline.total);
   const clip = figure.querySelector('clipPath[id^="dg-vp-"] rect');
   const camera = figure.querySelector('g[clip-path^="url(#dg-vp-"] > g.dg-a');

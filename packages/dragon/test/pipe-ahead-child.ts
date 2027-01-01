@@ -11,16 +11,14 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { renderDiagram } from "../src/core";
-import { partsOf } from "../src/kinds/registry";
-import { toModel } from "../src/model";
+import { layoutFold } from "../src/render/draw";
 import { Router } from "../src/pipe-route";
-import { withUserBlocks } from "../src/user-blocks";
 import { readDiagram } from "../src/version";
 import { langOfFile, PIPE_SOURCES, readSource, REPO } from "./pipe-stored-layout-support";
 import "../src/kind-use/pipe";
 
 type Laid = { svg: string; layout: { folds?: { call: number }[] } };
-type ComposeAhead = (source: unknown, options: { lang: "ja" | "en" }, use: unknown, idle: (run: () => void) => void) => void;
+type ComposeAhead = typeof import("../src/pipe-ahead").composeAhead;
 
 const fingerprint = (text: string): string => createHash("sha256").update(text).digest("hex");
 const render = (source: unknown, options: Record<string, unknown>): Laid => renderDiagram(source, options) as unknown as Laid;
@@ -47,7 +45,9 @@ if (typeof ahead !== "function") {
       const lang = langOfFile(file);
       const closed = render(source, { lang });
       // jsDelivr の入口 (`script.ts`) と同じ部品を渡す
-      ahead(source, { lang }, { readDiagram, toModel, partsOf, withUserBlocks }, (run) => run());
+      const parsed = readDiagram(source, { lang });
+      if (!parsed.ok) throw new Error(`${file}: ${JSON.stringify(parsed.errors)}`);
+      ahead(parsed.diagram, { lang }, layoutFold, (run) => run());
       const forms = [[], ...(closed.layout.folds ?? []).map((fold) => [fold.call])].map((open) => {
         const before = routeCalls;
         const drawn = render(source, { lang, open });

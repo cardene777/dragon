@@ -34,12 +34,18 @@
 import { dedent } from "./embed/dedent";
 import type { StoredPipeLayout } from "./kinds/pipe/layout";
 import { parseNotation } from "./parser";
-import { printNotation } from "./printer";
 import { registerUserBlockReader, type UserBlocks, userBlockReader } from "./user-blocks";
 import type { Theme } from "./look/values";
-import { mountDiagram, type PlayerOptions } from "./player";
+import type { PlayerOptions } from "./player";
 import type { Diagram } from "./schema";
-import { FOCUS_ATTR, PALETTE_ATTR, STILL_ATTR, stillFigureHtml, stillPalette } from "./still-figure";
+import {
+  FOCUS_ATTR,
+  PALETTE_ATTR,
+  STILL_ATTR,
+  TITLE_OUTSIDE_ATTR,
+  stillFigureHtml,
+  stillPalette,
+} from "./still-figure";
 import type { BuiltinButton, EmbedLook } from "./frame/types";
 import { KINDS, type NotationLang } from "./words";
 
@@ -72,7 +78,16 @@ function errorBox(doc: Document, lines: string[]): HTMLElement {
 }
 
 /** 帯の設定の塊を読めない時の誤りの文 */
-const HEADER_TEXT: Record<NotationLang, { json(detail: string): string; shape: string; field(key: string): string; buttons: string; look: string }> = {
+const HEADER_TEXT: Record<
+  NotationLang,
+  {
+    json(detail: string): string;
+    shape: string;
+    field(key: string): string;
+    buttons: string;
+    look: string;
+  }
+> = {
   ja: {
     json: (detail) => `#dragon-header: 帯の設定をJSONとして読めない。${detail}`,
     shape: "#dragon-header: 帯の設定は「buttons」と「look」の欄を持つ物で書く",
@@ -99,7 +114,8 @@ const STEP_TEXT: Record<NotationLang, (value: string) => string> = {
 };
 
 /** `data-step` の値を 0 から数えた段にする。1 以上の整数でない時は `undefined` */
-const stepOf = (value: string): number | undefined => (/^[1-9]\d*$/u.test(value.trim()) ? Number(value.trim()) - 1 : undefined);
+const stepOf = (value: string): number | undefined =>
+  /^[1-9]\d*$/u.test(value.trim()) ? Number(value.trim()) - 1 : undefined;
 
 /** 欄を持つ物か。並びと null は数えない */
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -142,7 +158,8 @@ function storedLayouts(doc: Document): StoredPipeLayout[] | undefined {
 }
 
 /** 頁の根の明暗 (#4086)。根が`data-theme="dark"`を持つ頁だけを暗い色で描き、ほかの頁は今までどおり明るい色で描く */
-const pageTheme = (doc: Document): Theme => (doc.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+const pageTheme = (doc: Document): Theme =>
+  doc.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
 
 /** 描いた再生の図 (帯つきの図も含む) と、その明暗で描き直す処理 (#4086)。`drawn`は今描いている図を外す */
 interface ThemedFigure {
@@ -199,6 +216,7 @@ async function formNotation(block: Element, lang: NotationLang, prepare: (source
   const read = readPageFigure(block.outerHTML, lang);
   if (!read.ok) return read;
   await prepare(read.diagram);
+  const { printNotation } = await import("./printer");
   return { ok: true, text: printNotation(read.diagram as unknown as Diagram) };
 }
 
@@ -208,6 +226,7 @@ async function drawBlock(
   page: PageShared,
   framed?: () => Promise<FramedBlock>,
   drawnBlock?: DrawnBlock,
+  artwork?: (diagram: Diagram, blocks?: UserBlocks) => Promise<void>,
 ): Promise<void> {
   const doc = block.ownerDocument;
   const { lang, layouts, header } = page;
@@ -249,7 +268,22 @@ async function drawBlock(
     block.replaceWith(errorBox(doc, [header.message]));
     return;
   }
+  if (artwork) {
+    try {
+      await artwork(parsed.diagram, blocks);
+    } catch (error) {
+      block.replaceWith(errorBox(doc, [detail(error)]));
+      return;
+    }
+  }
   // 属性 `data-still` を持つ塊は、再生の部品を置かず、最後の段の形を描いた SVG に置き換える (#3801)
+  const previous = block.previousElementSibling;
+  const titleOutside =
+    block.hasAttribute(TITLE_OUTSIDE_ATTR) ||
+    Boolean(
+      previous?.matches("h1,h2,h3,h4,h5,h6,figcaption") &&
+      previous.textContent.trim() === parsed.diagram.title,
+    );
   if (block.hasAttribute(STILL_ATTR)) {
     const width = Math.round(block.getBoundingClientRect().width);
     try {
@@ -258,7 +292,14 @@ async function drawBlock(
       const focus = block.getAttribute(FOCUS_ATTR) ?? undefined;
       // 属性 `data-palette` は、止めて置く図を描く色味を名指す (#4057)
       const palette = stillPalette(block.getAttribute(PALETTE_ATTR));
-      holder.innerHTML = stillFigureHtml(parsed.diagram, { lang, ...(blocks ? { blocks } : {}), ...(width > 0 ? { width } : {}), ...(focus ? { focus } : {}), ...(palette ? { palette } : {}) });
+      holder.innerHTML = stillFigureHtml(parsed.diagram, {
+        lang,
+        titleOutside,
+        ...(blocks ? { blocks } : {}),
+        ...(width > 0 ? { width } : {}),
+        ...(focus ? { focus } : {}),
+        ...(palette ? { palette } : {}),
+      });
       block.replaceWith(holder.firstElementChild ?? holder);
     } catch (error) {
       block.replaceWith(errorBox(doc, [detail(error)]));
@@ -272,17 +313,42 @@ async function drawBlock(
     block.replaceWith(errorBox(doc, [STEP_TEXT[lang](stepText)]));
     return;
   }
+  const mount = mountFramed
+    ? undefined
+    : await import("./player").then(
+        ({ mountDiagram }) => mountDiagram,
+        (error: unknown) => {
+          block.replaceWith(errorBox(doc, [detail(error)]));
+          return undefined;
+        },
+      );
+  if (!mountFramed && !mount) return;
   // 図は枠の幅で見せ方を選ぶので、枠を頁に置いてから描く
+  const givenControls = block.getAttribute("data-controls");
+  const controls: "full" | "single" | undefined =
+    givenControls === "full" || givenControls === "single" ? givenControls : undefined;
   const host = doc.createElement("div");
   host.className = "dragon-figure";
   block.replaceWith(host);
   try {
-    const options = { lang, ...(blocks ? { blocks } : {}), ...(layouts ? { layouts } : {}), ...(pausedAt !== undefined ? { pausedAt } : {}) };
-    // 暗い頁でだけ明暗を渡し、明るい頁は今までどおり明暗を渡さずに描く (#4086)
-    const shown = (theme: Theme): PlayerOptions => (theme === "dark" ? { ...options, theme } : options);
+    const options: PlayerOptions & { lang: NotationLang } = {
+      lang,
+      titleOutside,
+      ...(controls ? { controls } : {}),
+      ...(blocks ? { blocks } : {}),
+      ...(layouts ? { layouts } : {}),
+      ...(pausedAt !== undefined ? { pausedAt } : {}),
+    };
+    // 暗い頁と、明るい画面を指定した頁では、その明暗で図を描く。
+    const shown = (theme: Theme): PlayerOptions =>
+      theme === "dark" || doc.documentElement.getAttribute("data-theme") === "light"
+        ? { ...options, theme }
+        : options;
     const framed = mountFramed && header.ok ? mountFramed : undefined;
     const settings = header.ok ? header.settings : {};
-    const draw = framed ? (theme: Theme) => framed(host, text, parsed.diagram, { ...shown(theme), ...settings }) : (theme: Theme) => mountDiagram(host, parsed.diagram, shown(theme));
+    const draw = framed
+      ? (theme: Theme) => framed(host, text, parsed.diagram, { ...shown(theme), ...settings })
+      : (theme: Theme) => mount!(host, parsed.diagram, shown(theme));
     const theme = pageTheme(doc);
     followTheme(doc, { host, theme, draw, drawn: draw(theme) });
     drawnBlock?.(parsed.diagram, options);
@@ -351,8 +417,12 @@ function whenShown(block: Element, run: () => void): void {
  */
 const pageBlocks = (doc: Document): Element[] => [
   ...doc.querySelectorAll("pre.dragon"),
-  ...[...doc.querySelectorAll("pre > code.language-dragon")].flatMap((code) => (code.parentElement && !code.parentElement.matches("pre.dragon") ? [code.parentElement] : [])),
-  ...[...doc.querySelectorAll(FORM_FIGURES)].filter((figure) => !figure.parentElement?.closest(FORM_FIGURES)),
+  ...[...doc.querySelectorAll("pre > code.language-dragon")].flatMap((code) =>
+    code.parentElement && !code.parentElement.matches("pre.dragon") ? [code.parentElement] : [],
+  ),
+  ...[...doc.querySelectorAll(FORM_FIGURES)].filter(
+    (figure) => !figure.parentElement?.closest(FORM_FIGURES),
+  ),
 ];
 
 /**
@@ -362,7 +432,13 @@ const pageBlocks = (doc: Document): Element[] => [
  * 頁を読み終える前に呼ばれた時は、読み終えてから置き換える。
  * 頁が`dragon-blocks`を送ると、その時の頁の言葉で、まだ描きに掛かっていない塊を描き足す。言葉を替えて中身を差し込む頁 (#3899) が送る
  */
-export function drawPageBlocks(doc: Document, prepare: (source: string | object) => Promise<void>, framed?: () => Promise<FramedBlock>, drawnBlock?: DrawnBlock): void {
+export function drawPageBlocks(
+  doc: Document,
+  prepare: (source: string | object) => Promise<void>,
+  framed?: () => Promise<FramedBlock>,
+  drawnBlock?: DrawnBlock,
+  artwork?: (diagram: Diagram, blocks?: UserBlocks) => Promise<void>,
+): void {
   const claimed = new WeakSet<Element>();
   const draw = (): void => {
     // 言葉を替えて戻した中身の図は、外れていた間に替わった明暗で描き直す (#4086)
@@ -377,7 +453,7 @@ export function drawPageBlocks(doc: Document, prepare: (source: string | object)
       claimed.add(block);
       // HTMLの形の図は既定で行の中の要素なので、幅を見張れるよう塊にする (#3908)
       if (block.matches(FORM_FIGURES)) (block as HTMLElement).style.display = "block";
-      whenShown(block, () => void drawBlock(block, prepare, page, framed, drawnBlock));
+      whenShown(block, () => void drawBlock(block, prepare, page, framed, drawnBlock, artwork));
     }
   };
   doc.addEventListener("dragon-blocks", draw);

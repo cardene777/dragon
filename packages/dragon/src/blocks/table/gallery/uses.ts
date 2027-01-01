@@ -2,6 +2,8 @@
 import type { BlockUses } from "../../gallery";
 
 export const uses = {
+  "attr:table.icon": (v) =>
+    v.diagram.blocks.table?.some((table) => table.icon !== undefined) ?? false,
   "kind:er": (v) => v.diagram.kind === "er",
   /** 表どうしの関係の図は表を必ず宣言するので、表を持つかで決める */
   "head:table": (v) => (v.diagram.blocks.table?.length ?? 0) > 0,

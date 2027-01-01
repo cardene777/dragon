@@ -13,9 +13,10 @@ Pick `pipe` instead when the story is calls between contracts inside one transac
 
 | Line | Meaning |
 |---|---|
-| `er <title>` | The first line. A table relation diagram |
-| `table <id> as <name> [color: ...]` | A table, written before the first `step`. The tables sit left to right in one row in the order written. A diagram takes 1 to 6 tables, and the id cannot hold a `.` |
-| `field <name>: <value> [key, ref: <table>.<field>]` | A field of the table above it. `key` is the key mark (PK) and `ref` links it to a field of another table (FK). The linking field is the many side and the field it points at is the one side |
+| `er <title>` | The first line. A ER diagram |
+| `table <id> as <name> [color: ..., icon: ...]` | A table declared before the first `step`. In a hand-drawn diagram whose steps contain only links, related tables are arranged in up to three columns. The id cannot contain a dot |
+| `field <name>: <value> [key, ref: <table>.<field>]` | A field of the table above it. `key` marks a primary key and `ref` links it to another field. The linking field represents many rows unless it is the table's sole primary key |
+| `about <table>.<field>: <text>` | A field description written before the first `step`. It appears in the table's field list and when the reader selects the field |
 | `pick <table>.<field>` | Lights that row and its table frame in the step. The frame keeps a thin color in later steps |
 | `<table>.<field> -> <table>.<field> [tag: <value>]` | Runs a value chip along the line between two linked fields. The chip stops halfway. Either direction works |
 | `set <table>.<field>: <value>` | Rewrites the value of a field from that step on, in the table color |
@@ -59,4 +60,66 @@ step Count the order
   note users.orders: 2 + 1 = 3
   set users.orders: 3
   pick users.orders
+```
+
+A `ref` can point to a table declared later in the same diagram.
+
+## The same diagram in JSON
+
+This short JSON draws the [er example in the cheatsheet](../cheatsheet.md#er).
+
+```json
+{
+  "kind": "er",
+  "title": "The customer of an order",
+  "tables": [
+    {
+      "id": "users",
+      "name": "Customers",
+      "fields": [
+        {
+          "name": "id",
+          "value": "U-7",
+          "key": true
+        },
+        {
+          "name": "name",
+          "value": "Tanaka"
+        }
+      ]
+    },
+    {
+      "id": "orders",
+      "name": "Orders",
+      "fields": [
+        {
+          "name": "id",
+          "value": "O-41",
+          "key": true
+        },
+        {
+          "name": "user_id",
+          "value": "U-7",
+          "ref": "users.id"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "title": "Follow the key",
+      "say": "The order points at its customer by user_id.",
+      "lines": [
+        {
+          "pick": "orders.id"
+        },
+        {
+          "from": "orders.user_id",
+          "to": "users.id",
+          "tag": "U-7"
+        }
+      ]
+    }
+  ]
+}
 ```

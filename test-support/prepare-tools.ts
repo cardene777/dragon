@@ -31,12 +31,14 @@ export const scratch = (prefix: string): string => mkdtempSync(join(tmpdir(), pr
 export type Format = "mp4" | "gif" | "html" | "png" | "svg";
 
 export interface ExportOptions {
+  design?: "classic" | "handwritten";
   outDir: string;
   name?: string;
   formats?: Format[];
   width?: number;
   palette?: string;
   theme?: "light" | "dark";
+  controls?: "none" | "one" | "single" | "full";
   fps?: number;
   gifFps?: number;
   /** 図の中の字 (全体図の札、読み上げの名前、断りの文) の言葉 (#3001) */

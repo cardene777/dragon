@@ -19,6 +19,7 @@ import { casesNamed, runCli, runCliInProcess } from "./export-support";
 import { hasWide } from "../src/layout/measure";
 import type { TextStyle } from "../src/look/values";
 import { ALWAYS } from "../src/render/ink";
+import type { OperationLayout } from "../src/blocks/box/operation";
 
 /** 描き方が字を折る処理 (`wrap`) に渡した字と字の大きさと幅、折った行 (#4009) */
 interface WrapCall {
@@ -79,14 +80,14 @@ const BRIDGE = join(FIXTURES, "bridge.dragon");
 /** 自分で定義した `+oracle` (六角形) と `+price` (点線) を使う支払いの図。段3の丸は六角形の上の辺に1pxの間で付く */
 const PAYMENT = join(FIXTURES, "payment.dragon");
 /** 点線の箱へ入る通らない道が段1から並んで近すぎる状態遷移図 (#3521)。並んで近すぎる線を見つける見本 */
-const CROWDED = join(FIXTURES, "crowded-lines.dragon");
+const CROWDED = join(FIXTURES, "payment-bent.dragon");
 /** アーチの形の金庫が硬貨を送り出すだけで、金庫の置き場に運ぶ物が一度も座らない図 (#3518) */
 const SEND_ONLY = join(FIXTURES, "send-only.dragon");
 /** 重なって当然の組だけを持つ図 */
 const INTENDED = join(FIXTURES, "intended.dragon");
 /** 評価でAIが書いた橋の図 (#3528)。段6の線の名前「100 USDC を発行して渡す」が隣の列の箱の間より長い */
 const EVAL_BRIDGE = join(FIXTURES, "eval-bridge.dragon");
-/** 同じ段の 2 本の線の名前をどちらも上に寄せ、2 つ目の名前「送る」が 1 つ目の名前を避けて線から離れる図 (#3528) */
+/** 中継を左へ回る線から「送る」の名前が離れる図 (#3528) */
 const LABEL_OFF_LINE = join(FIXTURES, "label-off-line.dragon");
 /** 段4で、Router から Pool1 への流れの札「100 USDC」を置く管の際が、値の札と束ねた管で塞がる配管の図 (#3528) */
 const SWAP_RETRY = join(ROOT, "packages/dragon/examples/swap-retry.dragon");
@@ -136,12 +137,18 @@ interface Problem {
   layout?: LayoutBreak;
 }
 
-/** `dragon check --layout --json` を打ち、終わり方と崩れの知らせを返す */
-async function layoutOf(file: string, lang: "ja" | "en" = "ja"): Promise<{ code: number; found: LayoutBreak[]; problems: Problem[]; stderr: string }> {
+/** `dragon check --layout --json` を打ち、同じ出力に含まれる座標を検査の知らせと分ける */
+async function layoutOf(
+  file: string,
+  lang: "ja" | "en" = "ja",
+): Promise<{ code: number; found: LayoutBreak[]; problems: Problem[]; stderr: string }> {
   const ran = await runCli(["check", file, "--layout", "--json", "--lang", lang]);
   let problems: Problem[] = [];
   try {
-    problems = JSON.parse(ran.stdout) as Problem[];
+    const records: (Problem | { file: string; line: number; coordinates: object })[] = JSON.parse(
+      ran.stdout,
+    );
+    problems = records.filter((record): record is Problem => "severity" in record);
   } catch {
     problems = [];
   }
@@ -158,18 +165,21 @@ const hasLine = (b: LayoutBreak, from: string, to: string, step: number): boolea
 const INTENDED_CHECKED = await atLoad("重なって当然の図と決済の図を命令で調べる", async () => ({ intended: await layoutOf(INTENDED), payment: await layoutOf(PAYMENT) }));
 
 const LABEL_OFF_CHECKED = await atLoad("線から離れる名前の図を命令で調べる", async () => ({
-  json: await layoutOf(LABEL_OFF_LINE),
+  found: dragon.checkLayoutText(readFileSync(LABEL_OFF_LINE, "utf8"), { lang: "ja" }),
   ja: await runCli(["check", LABEL_OFF_LINE, "--layout", "--lang", "ja"]),
   en: await runCli(["check", LABEL_OFF_LINE, "--layout", "--lang", "en"]),
 }));
 
 // 命令を件の中で起こすほかの件も、#3800 の関門で混んだ機械の 1 件の上限 (10 秒) を超えた (#3815)。同じく命令を file を読み込む段で打つ
 
-const CROWDED_CHECKED = await atLoad("並んで近すぎる道の状態遷移図を命令で調べる", async () => ({
-  json: await layoutOf(CROWDED),
-  ja: await runCli(["check", CROWDED, "--layout", "--lang", "ja"]),
-  en: await runCli(["check", CROWDED, "--layout", "--lang", "en"]),
-}));
+const CROWDED_CHECKED = await atLoad(
+  "行きと返事の線が近すぎる決済の図を命令で調べる",
+  async () => ({
+    json: await layoutOf(CROWDED),
+    ja: await runCli(["check", CROWDED, "--layout", "--lang", "ja"]),
+    en: await runCli(["check", CROWDED, "--layout", "--lang", "en"]),
+  }),
+);
 
 const SEND_ONLY_CHECKED = await atLoad("運ぶ物が置き場に座らない金庫の図を命令で調べる", () => layoutOf(SEND_ONLY));
 
@@ -611,34 +621,63 @@ describe("dragon check --layout が崩れを見つける (#3484)", () => {
 
   it("layout-check-finds-crowded-lines", () => {
     const { found } = CROWDED_CHECKED.get().json;
-    const hits = found.filter((b) => b.kind === "lines-close" && hasLine(b, "受付", "取消", 1) && hasLine(b, "確認", "取消", 1));
-    expect(hits, "受付と確認から取消へ入る道が並んで近すぎることを1件で出さない").toHaveLength(1);
+    const hits = found.filter(
+      (b) =>
+        b.kind === "lines-close" &&
+        hasLine(b, "APIサーバー", "価格オラクル", 2) &&
+        hasLine(b, "価格オラクル", "APIサーバー", 3),
+    );
+    expect(hits, "価格オラクルへの行きと返事が近すぎることを1件で出さない").toHaveLength(1);
   });
 
   it("layout-check-line-names-step-and-parts", () => {
     // 段の番号を名指す文は、近すぎる番号を持つ姿を組んで確かめる (`layout-check-finds-close-badges` と `badge-spots.test.ts`)。
-    // 見本の図に近すぎる番号が無くなったので (#3547)、命令の行の形は並んで近すぎる道を持つ状態遷移図で確かめる
+    // 命令の行の形は、行きと返事が近すぎる決済の図で確かめる。
     const { ja, en } = CROWDED_CHECKED.get();
     expect(ja.code, ja.stderr).toBe(0);
     const lines = ja.stdout.trimEnd().split("\n");
-    const crowded = lines.find((line) => line.includes("線 受付 → 取消 (段 1)") && line.includes("線 確認 → 取消 (段 1)"));
-    expect(crowded, `受付と確認から取消への道を名指す行が無い\n${ja.stdout}`).toBeDefined();
+    const crowded = lines.find(
+      (line) =>
+        line.includes("線 APIサーバー → 価格オラクル (段 2)") &&
+        line.includes("線 価格オラクル → APIサーバー (段 3)"),
+    );
+    expect(crowded, `価格オラクルへの行きと返事を名指す行が無い\n${ja.stdout}`).toBeDefined();
     // 行は `<file>:<段の step の行>:1 warning 段 <N>: <文>` の形で、崩れが見え始める段の行を名指す
-    expect(crowded, "線の崩れの行の頭").toMatch(new RegExp(`^${CROWDED.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}:${stepLine(CROWDED, 1)}:1 warning 段 1: `, "u"));
-    const crowdedEn = en.stdout.trimEnd().split("\n").find((line) => line.includes("受付 → 取消"));
-    expect(crowdedEn, `英語の行が段と線を名指さない\n${en.stdout}`).toMatch(/warning Step 1: The line 受付 → 取消 \(step 1\) and the line 確認 → 取消 \(step 1\) /u);
+    expect(crowded, "線の崩れの行の頭").toMatch(
+      new RegExp(
+        `^${CROWDED.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}:${stepLine(CROWDED, 3)}:1 warning 段 3: `,
+        "u",
+      ),
+    );
+    const crowdedEn = en.stdout
+      .trimEnd()
+      .split("\n")
+      .find((line) => line.includes("APIサーバー → 価格オラクル"));
+    expect(crowdedEn, `英語の行が段と線を名指さない\n${en.stdout}`).toMatch(
+      /warning Step 3: The line APIサーバー → 価格オラクル \(step 2\) and the line 価格オラクル → APIサーバー \(step 3\) /u,
+    );
     // はみ出した字の文は、字と箱の名前を名指す。形を持つ箱は中身が収まるまで大きくなるので (#3520)、崩れを持つ前のアーチの姿で確かめる
     const text = (findBreaks(brokenArch()) as LayoutBreak[]).find((b) => b.kind === "text-outside-shape");
     expect(text && describeBreak(text as never, "en"), "英語の文がはみ出した字と箱を名指さない").toBe('"100 USDC を預かり中" sticks out of the shape of "ブリッジ"');
   });
 
   it("layout-check-prints-json", () => {
-    // 決済の図は行きと帰りの線を離し (#3521)、六角形の箱が中身に合わせて大きくなって (#3520) 崩れを持たず、
-    // 近すぎる丸を持っていたgit図も線を離して崩れが消えたので (#3547)、並んで近すぎる道を持つ図で確かめる
+    // 曲がった決済の図は行きと返事が近すぎるので、警告のJSONを確かめられる。
     const { code, problems } = CROWDED_CHECKED.get().json;
     expect(code).toBe(0);
-    const layout = problems.filter((p) => p.layout !== undefined);
-    expect(layout.length, "JSON に崩れが無い").toBeGreaterThan(0);
+    const layout = problems.filter(
+      (p) => p.layout?.kind === "lines-close" || p.layout?.kind === "line-near-border",
+    );
+    expect(
+      layout.map((p) => [p.layout?.kind, p.layout?.step]),
+      "JSON の線の崩れ",
+    ).toEqual([
+      ["lines-close", 3],
+      ["line-near-border", 5],
+    ]);
+    const close = layout[0]?.layout;
+    expect(close && hasLine(close, "APIサーバー", "価格オラクル", 2)).toBe(true);
+    expect(close && hasLine(close, "価格オラクル", "APIサーバー", 3)).toBe(true);
     for (const p of layout) {
       expect(p.severity, "崩れの重さ").toBe("warning");
       expect(p.file).toBe(CROWDED);
@@ -678,12 +717,14 @@ describe("dragon check --layout が崩れを見つける (#3484)", () => {
     expect(seen, "既定の幅と幅 390 の両方で描かない").toEqual([undefined, 390]);
     expect(merged, "両方の幅で出る崩れは幅を持たず、幅 390 でだけ出る崩れは幅を持つ").toEqual([both, { ...narrowOnly, width: 390 }]);
     const lines = PAYMENT_WIDTHS.get();
-    const widths = (JSON.parse(lines.stdout || "[]") as Problem[]).flatMap((p) => (p.layout?.width === undefined ? [] : [p.layout.width]));
+    const widths = (JSON.parse(lines.stdout || "[]") as Problem[]).flatMap((p) =>
+      p.layout?.width === undefined ? [] : [p.layout.width],
+    );
     expect(widths, "幅で変わらない図で幅を名指す").toEqual([]);
   });
 
   it("layout-check-finds-line-across-node-name", () => {
-    // 試す図の網の線も、ほかの線と同じく札を持たない字を横切れば崩れとして出す
+    // シミュレーション図の網の線も、ほかの線と同じく札を持たない字を横切れば崩れとして出す
     const { json, ja } = TRY_SKIP_CHECKED.get();
     const { code, found, problems, stderr } = json;
     expect(code, `崩れだけの図で終わり方 0 にならない ${stderr}`).toBe(0);
@@ -733,7 +774,11 @@ describe("dragon check --layout が崩れを見つける (#3484)", () => {
 
 describe("共有の橋のブロックは形の崩れを出さない (#3489)", () => {
   it("layout-check-shared-bridge-has-no-shape-breaks", () => {
-    const checkLayoutText = (dragon as unknown as { checkLayoutText?: (text: string, options: { lang: "ja" | "en" }) => LayoutBreak[] }).checkLayoutText;
+    const checkLayoutText = (
+      dragon as unknown as {
+        checkLayoutText?: (text: string, options: { lang: "ja" | "en" }) => LayoutBreak[];
+      }
+    ).checkLayoutText;
     expect(checkLayoutText, "checkLayoutText が @cardenelabs/dragon から出ていない").toBeDefined();
     if (checkLayoutText === undefined) return;
     const text = readFileSync(BRIDGE, "utf8");
@@ -757,7 +802,7 @@ interface Box {
 
 /**
  * 札の四角から折れ線までの離れ。縦か横の区間は幅か高さが 0 の四角とみなし、2 つの四角の間の離れの最小を取る。
- * 構成図と配管の図の線は縦と横の区間だけで引くので、この形で測れる
+ * 構成図とお金の流れ図の線は縦と横の区間だけで引くので、この形で測れる
  */
 function lineGap(points: Point[], r: Box): number {
   return Math.min(
@@ -771,7 +816,7 @@ function lineGap(points: Point[], r: Box): number {
 }
 
 /**
- * 記法を dist の部品で読み、図の中の字を言葉 `lang` で描いた置き場所。配管の図の置き場所の欄も読めるよう、型を緩めて返す。
+ * 記法を dist の部品で読み、図の中の字を言葉 `lang` で描いた置き場所。お金の流れ図の置き場所の欄も読めるよう、型を緩めて返す。
  * `dragon export` は `--lang` を渡さなければ英語の字で描くので、日本語の記法も英語の字で描いて確かめる
  */
 function drawnLayout(file: string, lang: "ja" | "en" = "ja"): Record<string, unknown> {
@@ -782,7 +827,10 @@ function drawnLayout(file: string, lang: "ja" | "en" = "ja"): Record<string, unk
 
 describe("線の名前と札を線の近くに描く (#3528)", () => {
   it("label-near-line-in-eval-bridge", () => {
-    const layout = drawnLayout(EVAL_BRIDGE) as { labels: (Box & { step: number; event: number; text: string })[]; edges: { step: number; event: number; points: Point[] }[] };
+    const layout = drawnLayout(EVAL_BRIDGE) as {
+      labels: (Box & { step: number; event: number; text: string })[];
+      edges: { step: number; event: number; points: Point[] }[];
+    };
     const gaps = layout.labels.map((label) => {
       const edge = layout.edges.find((e) => e.step === label.step && e.event === label.event);
       if (!edge) throw new Error(`線の名前「${label.text}」の線が無い`);
@@ -799,34 +847,45 @@ describe("線の名前と札を線の近くに描く (#3528)", () => {
   // 2 つの言葉で描くと、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。言葉ごとの件に分ける
   describe.for(["ja", "en"] as const)("%s", (lang) => {
     it("amount-chip-near-flow-in-swap-retry", () => {
-      // 移す額の札は、線の傍でなく箱の下の札入れに入れる (Tracelyth #168、#3720)。札入れの札は流れを名指さず、崩れの確かめは線との離れを測らない
-      const layout = drawnLayout(SWAP_RETRY, lang) as {
-        chips: (Box & { kind: string; text: string; step: number; flow?: number })[];
-        wallets?: Box[];
-      };
-      const amounts = layout.chips.filter((c) => c.kind === "amount");
-      // 段4 (0 から数えて 3) の、Router から Pool1 へ移す額の札
-      expect(amounts.find((c) => c.step === 3 && c.text === "100 USDC"), `${lang} の字で、段4の 100 USDC の札が無い`).toBeDefined();
-      expect(amounts.filter((c) => c.flow !== undefined).map((c) => `段${c.step + 1} ${c.text}`), `${lang} の字で、札入れに入れた額の札が流れを名指す`).toEqual([]);
-      expect(layout.wallets?.length ?? 0, `${lang} の字で、札を入れる札入れが無い`).toBeGreaterThan(0);
+      const { presentation } = drawnLayout(SWAP_RETRY, lang) as { presentation: OperationLayout };
+      const i = presentation.links.findIndex(
+        (link) =>
+          link.step === 3 &&
+          link.from === "router" &&
+          link.to === "pool1" &&
+          link.movement === "money",
+      );
+      expect(i).toBeGreaterThanOrEqual(0);
+      const amounts = presentation.picture.filter((part) => part.edgeTarget === `edge:part:${i}`);
+      expect(amounts).toHaveLength(2);
+      expect(amounts.find((part) => part.replayOnly)?.words?.map((word) => word.text)).toContain(
+        "100 USDC",
+      );
+      const link = presentation.links[i]!;
+      for (const { box } of amounts) {
+        expect(box, "額の札に測れる枠がある").toBeDefined();
+        expect(lineGap(link.points, box!), "額の札が管の上にある").toBe(0);
+      }
     });
   });
 
   it("layout-check-finds-label-off-line", () => {
-    const { json, ja, en } = LABEL_OFF_CHECKED.get();
-    const { code, found, problems, stderr } = json;
-    expect(code, stderr).toBe(0);
+    const { found, ja, en } = LABEL_OFF_CHECKED.get();
+    expect(ja.code, ja.stderr).toBe(0);
+    expect(en.code, en.stderr).toBe(0);
     const off = found.filter((b) => b.kind === "label-off-line");
     // 1 つ目の名前「残高を見る」は線の上の最初の置き場に在るので数えない
     expect(off, "2 つ目の名前が線から離れることを 1 件で出さない").toEqual([
       { kind: "label-off-line", step: 1, parts: [{ kind: "text", text: "送る" }, { kind: "line", from: "アプリ", to: "API", step: 1 }] },
     ]);
-    const problem = problems.find((p) => p.layout?.kind === "label-off-line");
-    expect(problem?.line, "知らせの行が段1の step の行を名指さない").toBe(stepLine(LABEL_OFF_LINE, 1));
-    expect(ja.stdout, "日本語の行が段と名前と線を名指さない").toContain("warning 段 1: 「送る」が線 アプリ → API (段 1)から離れて描かれる");
-    expect(en.stdout, "英語の行が段と名前と線を名指さない").toContain('warning Step 1: "送る" is drawn away from the line アプリ → API (step 1)');
+    expect(ja.stdout, "日本語の行が段と名前と線を名指さない").toContain(
+      `${LABEL_OFF_LINE}:${stepLine(LABEL_OFF_LINE, 1)}:1 warning 段 1: 「送る」が線 アプリ → API (段 1)から離れて描かれる`,
+    );
+    expect(en.stdout, "英語の行が段と名前と線を名指さない").toContain(
+      'warning Step 1: "送る" is drawn away from the line アプリ → API (step 1)',
+    );
 
-    // 配管の図の流れた量の札も、名指す流れの管から離れていれば知らせる。札を出した段の 1 件にまとめる
+    // お金の流れ図の流れた量の札も、名指す流れの管から離れていれば知らせる。札を出した段の 1 件にまとめる
     const pipe = {
       kind: "pipe",
       labels: [],
@@ -857,20 +916,30 @@ describe("見本に今ある崩れ (#3484)", () => {
   const recordedBreaks = (): Record<string, LayoutBreak[]> => (recorded ??= existsSync(RECORDED) ? (JSON.parse(readFileSync(RECORDED, "utf8")) as Record<string, LayoutBreak[]>) : {});
 
   // 件の名前は `%s` で付ける。`$name` は 40 字を超える名前を切り詰める
-  describe.for(EXAMPLES.map((example) => [example.name, example] as const))("%s", ([name, example]) => {
-    it("layout-check-examples-match-recorded", () => {
-      const checkLayoutText = (dragon as unknown as { checkLayoutText?: (text: string, options: { lang: "ja" | "en" }) => LayoutBreak[] }).checkLayoutText;
-      expect(checkLayoutText, "checkLayoutText が @cardenelabs/dragon から出ていない").toBeDefined();
-      if (checkLayoutText === undefined) return;
-      expect(existsSync(RECORDED), `${relative(ROOT, RECORDED)} が無い`).toBe(true);
-      const key = (b: LayoutBreak): string => JSON.stringify(b);
-      const known = new Set((recordedBreaks()[name] ?? []).map(key));
-      const grown = checkLayoutText(example.source, { lang: example.lang })
-        .filter((b) => !known.has(key(b)))
-        .map((b) => `${name}: ${key(b)}`);
-      expect(grown, "一覧に無い崩れが見本に出た").toEqual([]);
-    });
-  });
+  describe.for(EXAMPLES.map((example) => [example.name, example] as const))(
+    "%s",
+    ([name, example]) => {
+      it("layout-check-examples-match-recorded", () => {
+        const checkLayoutText = (
+          dragon as unknown as {
+            checkLayoutText?: (text: string, options: { lang: "ja" | "en" }) => LayoutBreak[];
+          }
+        ).checkLayoutText;
+        expect(
+          checkLayoutText,
+          "checkLayoutText が @cardenelabs/dragon から出ていない",
+        ).toBeDefined();
+        if (checkLayoutText === undefined) return;
+        expect(existsSync(RECORDED), `${relative(ROOT, RECORDED)} が無い`).toBe(true);
+        const key = (b: LayoutBreak): string => JSON.stringify(b);
+        const known = new Set((recordedBreaks()[name] ?? []).map(key));
+        const grown = checkLayoutText(example.source, { lang: example.lang })
+          .filter((b) => !known.has(key(b)))
+          .map((b) => `${name}: ${key(b)}`);
+        expect(grown, "一覧に無い崩れが見本に出た").toEqual([]);
+      });
+    },
+  );
 
   // 全ての見本の崩れを 1 件で数えると、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。見本ごとの件に分ける
   it("layout-check-cases-follow-examples", ({ task }) => {
@@ -932,7 +1001,9 @@ describe("使い方の頁の図の原本は崩れを出さない (#3790)", () =>
 
 /** dir の下の file を、下のフォルダも含めて全て */
 function filesUnder(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? filesUnder(join(dir, entry.name)) : [join(dir, entry.name)]));
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? filesUnder(join(dir, entry.name)) : [join(dir, entry.name)],
+  );
 }
 
 describe("見本帳の図は崩れを出さない (#3607)", () => {
@@ -1074,7 +1145,7 @@ function wrapDiagramOf(text: string, lang: "ja" | "en"): unknown {
 const WRAP_PLACES: { place: string; long: string; text: string; width?: number }[] = [
   {
     place: "段の題",
-    long: "列に並んだチップを1枚ずつ送って中身を確かめる",
+    long: "列に並んだチップを一枚ずつ送って中身を確かめ、確認した結果を次の担当へ伝える",
     text: [
       "lineup 長い段の題",
       "",
@@ -1082,7 +1153,7 @@ const WRAP_PLACES: { place: string; long: string; text: string; width?: number }
       "",
       "item 甲",
       "",
-      "step 列に並んだチップを1枚ずつ送って中身を確かめる",
+      "step 列に並んだチップを一枚ずつ送って中身を確かめ、確認した結果を次の担当へ伝える",
       "  say 段の題が長い時も、図を広げて題を折る。",
       "  line 待ち: 甲",
     ].join("\n"),
@@ -1125,13 +1196,13 @@ const WRAP_PLACES: { place: string; long: string; text: string; width?: number }
   },
   {
     place: "凡例",
-    long: "窓口に届いた書類のうち、まだ誰も中身を確かめていない物",
+    long: "窓口に届いた書類のうち、まだ誰も中身を確かめていない物と、依頼した人からの返事を待っている物",
     text: [
       "lineup 長い凡例",
       "",
       "box 窓口",
       "",
-      "item 申請 [note: 窓口に届いた書類のうち、まだ誰も中身を確かめていない物]",
+      "item 申請 [note: 窓口に届いた書類のうち、まだ誰も中身を確かめていない物と、依頼した人からの返事を待っている物]",
       "",
       "step 並べる",
       "  say 凡例の説明が長い時も、図を広げて説明を折る。",
@@ -1140,7 +1211,7 @@ const WRAP_PLACES: { place: string; long: string; text: string; width?: number }
   },
   {
     place: "帯の一言",
-    long: "甲、乙、丙、丁、戊、己、庚、辛",
+    long: "第一号、第二号、第三号、第四号、第五号、第六号、第七号、第八号",
     text: [
       "lineup 長い一言",
       "",
@@ -1148,7 +1219,7 @@ const WRAP_PLACES: { place: string; long: string; text: string; width?: number }
       "box lane as 列",
       "",
       "item 書類",
-      "item 甲, 乙, 丙, 丁, 戊, 己, 庚, 辛",
+      "item 第一号, 第二号, 第三号, 第四号, 第五号, 第六号, 第七号, 第八号",
       "",
       "step 置く",
       "  say 書類を置き場に置く。",
@@ -1156,7 +1227,7 @@ const WRAP_PLACES: { place: string; long: string; text: string; width?: number }
       "",
       "step 並べる",
       "  say 置き場に無かった書類を列に足すと、列の下に一言が出る。",
-      "  line lane: 書類, 甲, 乙, 丙, 丁, 戊, 己, 庚, 辛",
+      "  line lane: 書類, 第一号, 第二号, 第三号, 第四号, 第五号, 第六号, 第七号, 第八号",
     ].join("\n"),
   },
   {
@@ -1238,7 +1309,8 @@ describe("dragon check --layout は 16 字より狭く折った字を知らせ�
 /** 見本と検査の記法と部品の図の file の名前と原本と言葉。指紋を取る script (`scripts/snapshot-examples.mjs`) と同じ範囲 */
 function wrapSources(): { file: string; diagram: unknown; lang: "ja" | "en" }[] {
   const pkg = join(ROOT, "packages/dragon");
-  const listed = (dir: string, keep: (file: string) => boolean): string[] => (existsSync(dir) ? readdirSync(dir).filter(keep) : []);
+  const listed = (dir: string, keep: (file: string) => boolean): string[] =>
+    existsSync(dir) ? readdirSync(dir).filter(keep) : [];
   const blocks = join(pkg, "src/blocks");
   const files = [
     ...listed(join(pkg, "examples"), (f) => f.endsWith(".json") || f.endsWith(".dragon")).map((f) => ({ file: `examples/${f}`, path: join(pkg, "examples", f) })),

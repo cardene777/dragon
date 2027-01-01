@@ -1,0 +1,8 @@
+parts 靴の品番の読み方
+code RN-240-W-26
+
+step 見る
+  say 結果を確かめる。
+  part 1-2 as 種類: 走る靴 [icon: tag]
+  part 4-6 as 大きさ: 24cm [icon: layers]
+  source 使い方 [url: https://github.com/cardene777/dragon]

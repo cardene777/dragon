@@ -9,5 +9,7 @@ import type { Kind } from "../kind";
 export const kind: Kind = {
   name: "pipe",
   accepts: ["place", "connect", "ride-on-line", "attach-to-box", "attach-to-figure"],
+  operationPresentation: true,
+  detail: { preserveWireWeights: true, headings: "transaction", targets: ["box", "edge"] },
   later: true,
 };

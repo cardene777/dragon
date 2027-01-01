@@ -9,6 +9,7 @@ import { fail, ID, isOneOf, readAttrs, readQuoted, skipSpaces } from "../../read
 import type { SourceLine } from "../../tokenize";
 import type { BlockReading, ParseState } from "../block";
 import { type Color, COLORS } from "../definition-values";
+import { readIcon } from "../icon/read";
 import type { MindIdea } from "./block";
 import { MIND_LEVELS, OF } from "./limits";
 
@@ -77,7 +78,9 @@ function readIdea(source: SourceLine, state: ParseState): MindIdea {
   }
   if (rest < text.length && text[rest] !== "[") throw fail(source, rest, m.ideaShape);
   // 色はほかの後から読む読み方と同じく色の一覧で確かめる。本体の箱の読み方 (`readLook`) を読むと、1行の入口で色を読む処理が本体から分かれる (#3657)
-  const color = rest < text.length ? readAttrs(source, rest, state.attrs.idea ?? [], m).get("color") : undefined;
+  const fields = rest < text.length ? readAttrs(source, rest, state.attrs.idea ?? [], m) : new Map();
+  const color = fields.get("color");
+  const icon = readIcon(source, fields, m);
   if (color && !isOneOf(COLORS, color.value)) throw fail(source, color.at, m.badColor);
   state.declare(source, id, idAt);
   if (parent === undefined) {
@@ -93,6 +96,7 @@ function readIdea(source: SourceLine, state: ParseState): MindIdea {
   }
   return {
     type: "idea",
+    ...(icon ? { icon: icon.value } : {}),
     id,
     name: named ?? id,
     ...(parent !== undefined ? { parent: parent.id } : {}),
@@ -112,7 +116,7 @@ export const reading: BlockReading<IdeaMessages> = {
   },
   print: {
     events: {
-      idea: (e) => `idea ${e.id}${shownName(e.id, e.name)}${e.parent !== undefined ? ` ${OF} ${e.parent}` : ""}${attrs([["color", e.color]])}`,
+      idea: (e) => `idea ${e.id}${shownName(e.id, e.name)}${e.parent !== undefined ? ` ${OF} ${e.parent}` : ""}${attrs([["color", e.color], ["icon", e.icon]])}`,
     },
   },
   messages: {

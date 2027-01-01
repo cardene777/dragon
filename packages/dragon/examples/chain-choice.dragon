@@ -13,7 +13,7 @@ box idle as 待てる時に
 item fast as 速さを売りにするL1
 item rollup as ロールアップのL2
 item app as アプリ専用のチェーン
-item main as イーサリアムの本体
+item main as Ethereumメインネット
 item side as 古いサイドチェーン
 
 step 並べる
@@ -32,5 +32,5 @@ step 待てる時に
   line idle: side
 
 step 大きな額だけ
-  say 高く遅いが最も守りの固い本体は、大きな額を確かめる時だけ使う。
+  say 高く遅いが最も守りの固いメインネットは、大きな額を確かめる時だけ使う。
   line big: main

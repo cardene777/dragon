@@ -2,6 +2,6 @@
 import type { BlockText } from "../../gallery";
 
 export const text: BlockText = {
-  ja: { name: "記録の列" },
+  ja: { name: "ログ" },
   en: { name: "Log" },
 };

@@ -51,6 +51,6 @@ export const block: Block = {
   name: "hold",
   rank: 120,
   attach: { how: "place", only: "pipe" },
-  words: { heads: ["hold", "move", "mint", "burn", "layout"] },
+  words: { heads: ["hold", "move", "mint", "burn", "layout", "numbers"] },
   lines: [{ heads: ["route"] }],
 };

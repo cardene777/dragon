@@ -55,8 +55,15 @@ const FLOW_EXPORTED = await atLoad("手順の図を 3 つの形式で書き出�
   const firstStep = { ...login, steps: login.steps.slice(0, 1) };
   const video = await exportDiagram(firstStep, { outDir: scratch(), formats: ["mp4", "gif"], fps: 1, gifFps: 0.5 });
   const pngs: Awaited<ReturnType<typeof exportDiagram>>[] = [];
-  for (const k of [0, 1]) pngs.push(await exportDiagram(firstStep, { outDir: join(scratch(), `run-${k}`), formats: ["png"] }));
-  const html = await exportDiagram(login, { outDir: scratch(), formats: ["html"] });
+  for (const k of [0, 1])
+    pngs.push(
+      await exportDiagram(firstStep, { outDir: join(scratch(), `run-${k}`), formats: ["png"] }),
+    );
+  const html = await exportDiagram(login, {
+    outDir: scratch(),
+    formats: ["html"],
+    controls: "full",
+  });
   // 書き出した HTML で全ての段を送る
   const sent = html.files.html === undefined ? [] : await captionSteps(readFileSync(html.files.html, "utf8"), 1280);
   return { video, pngs, html, sent };

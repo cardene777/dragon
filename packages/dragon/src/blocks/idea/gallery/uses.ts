@@ -2,6 +2,7 @@
 import type { BlockUses } from "../../gallery";
 
 export const uses = {
+  "attr:idea.icon": (v) => v.events.some((e) => e.type === "idea" && e.icon !== undefined),
   "kind:mind": (v) => v.diagram.kind === "mind",
   "head:idea": (v) => v.events.some((e) => e.type === "idea"),
   "attr:idea.color": (v) => v.events.some((e) => e.type === "idea" && e.color !== undefined),

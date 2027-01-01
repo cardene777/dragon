@@ -1,0 +1,6 @@
+chart 残るお金 [shape: waterfall, form: arrows]
+item sale as 売上
+item fee as 経費
+step 差し引く
+  set sale: 120
+  set fee: -20

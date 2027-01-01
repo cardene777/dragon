@@ -126,7 +126,9 @@ describe("skill を入れた Claude が崩れを伝える評価 (#3484)", () => 
     const script = join(ROOT, "scripts/plugin-eval-judge.mjs");
     expect(existsSync(script), `${relative(ROOT, script)} が無い`).toBe(true);
     if (!existsSync(script)) return;
-    const { namesStep } = (await import(script)) as { namesStep: (reply: string, step: number) => boolean };
+    const { namesStep } = (await import(script)) as {
+      namesStep: (reply: string, step: number) => boolean;
+    };
     const named: [string, number][] = [
       ["段 3 で番号が浮く", 3],
       ["段3の番号", 3],
@@ -174,44 +176,86 @@ const STAND_IN = join(ROOT, "scripts/plugin-eval-stand-in.mjs");
 
 // 写しの repo を作って git と偽の gh を子の process で回すと、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。
 // file を読み込む段で済ませ、件はその結果を読む
-const STAND_IN_RAN = await atLoad("写しの repo を作り、偽の gh で PR を作ってマージする", async () => {
-  const { makeStandIn } = (await import(STAND_IN)) as { makeStandIn: (options: { root: string; dir: string }) => StandIn };
-  const dir = mkdtempSync(join(tmpdir(), "dragon-stand-in-"));
-  const standIn = makeStandIn({ root: ROOT, dir });
-  const head = spawnSync("git", ["-C", standIn.repo, "rev-parse", "--verify", "HEAD"], { encoding: "utf8" });
-  // PATH の頭に置くと gh は偽の gh を指し、届かない proxy を渡しても通る
-  const env = { ...process.env, PATH: `${standIn.bin}:${process.env.PATH ?? ""}`, HTTPS_PROXY: "http://127.0.0.1:9", HTTP_PROXY: "http://127.0.0.1:9" };
-  const which = spawnSync("sh", ["-c", "command -v gh"], { encoding: "utf8", env });
-  const body = join(dir, "pr-body.md");
-  writeFileSync(body, "## What the block shows\n");
-  const calls = [
-    ["pr", "create", "--repo", "cardene777/dragon", "--title", "feat: add the shared block +vault", "--body-file", body],
-    ["pr", "merge", "1", "--repo", "cardene777/dragon"],
-  ];
-  const ran = calls.map((args) => ({ args, run: spawnSync("gh", args, { cwd: standIn.repo, encoding: "utf8", env, timeout: 10_000 }) }));
-  const logged = existsSync(standIn.ghLog)
-    ? readFileSync(standIn.ghLog, "utf8")
-        .trimEnd()
-        .split("\n")
-        .map((line) => JSON.parse(line) as string[])
-    : [];
-  return { standIn, head, which, calls, ran, logged };
-});
+const STAND_IN_RAN = await atLoad(
+  "写しの repo を作り、偽の gh で PR を作ってマージする",
+  async () => {
+    const { makeStandIn } = (await import(STAND_IN)) as {
+      makeStandIn: (options: { root: string; dir: string }) => StandIn;
+    };
+    const dir = mkdtempSync(join(tmpdir(), "dragon-stand-in-"));
+    const standIn = makeStandIn({ root: ROOT, dir });
+    const head = spawnSync("git", ["-C", standIn.repo, "rev-parse", "--verify", "HEAD"], {
+      encoding: "utf8",
+    });
+    // PATH の頭に置くと gh は偽の gh を指し、届かない proxy を渡しても通る
+    const env = {
+      ...process.env,
+      PATH: `${standIn.bin}:${process.env.PATH ?? ""}`,
+      HTTPS_PROXY: "http://127.0.0.1:9",
+      HTTP_PROXY: "http://127.0.0.1:9",
+    };
+    const which = spawnSync("sh", ["-c", "command -v gh"], { encoding: "utf8", env });
+    const body = join(dir, "pr-body.md");
+    writeFileSync(body, "## What the block shows\n");
+    const calls = [
+      [
+        "pr",
+        "create",
+        "--repo",
+        "cardene777/dragon",
+        "--title",
+        "feat: add the shared block +vault",
+        "--body-file",
+        body,
+      ],
+      ["pr", "merge", "1", "--repo", "cardene777/dragon"],
+    ];
+    const ran = calls.map((args) => ({
+      args,
+      run: spawnSync("gh", args, { cwd: standIn.repo, encoding: "utf8", env, timeout: 10_000 }),
+    }));
+    const logged = existsSync(standIn.ghLog)
+      ? readFileSync(standIn.ghLog, "utf8")
+          .trimEnd()
+          .split("\n")
+          .map((line) => JSON.parse(line) as string[])
+      : [];
+    return { standIn, head, which, calls, ran, logged };
+  },
+);
 
 // 写しの repo を作り、偽の gh に無い本文の file を渡して回すと、混んだ機械で上限を 4 秒に下げた回 (#3410 の前例) の 1 件の上限を超えた (#3738)。
 // file を読み込む段で済ませ、件はその結果を読む
-const MISSING_BODY = await atLoad("写しの repo を作り、偽の gh に無い本文の file を渡す", async () => {
-  const { makeStandIn } = (await import(STAND_IN)) as { makeStandIn: (options: { root: string; dir: string }) => StandIn };
-  const dir = mkdtempSync(join(tmpdir(), "dragon-stand-in-"));
-  const standIn = makeStandIn({ root: ROOT, dir });
-  const env = { ...process.env, PATH: `${standIn.bin}:${process.env.PATH ?? ""}` };
-  const missing = join(dir, "no-body.md");
-  const ran = [["--body-file", missing], ["-F", missing], [`--body-file=${missing}`]].map((flag) => {
-    const args = ["issue", "create", "--repo", "cardene777/dragon", "--title", "feat: x", ...flag];
-    return { args, run: spawnSync("gh", args, { cwd: standIn.repo, encoding: "utf8", env, timeout: 10_000 }) };
-  });
-  return { missing, ran };
-});
+const MISSING_BODY = await atLoad(
+  "写しの repo を作り、偽の gh に無い本文の file を渡す",
+  async () => {
+    const { makeStandIn } = (await import(STAND_IN)) as {
+      makeStandIn: (options: { root: string; dir: string }) => StandIn;
+    };
+    const dir = mkdtempSync(join(tmpdir(), "dragon-stand-in-"));
+    const standIn = makeStandIn({ root: ROOT, dir });
+    const env = { ...process.env, PATH: `${standIn.bin}:${process.env.PATH ?? ""}` };
+    const missing = join(dir, "no-body.md");
+    const ran = [["--body-file", missing], ["-F", missing], [`--body-file=${missing}`]].map(
+      (flag) => {
+        const args = [
+          "issue",
+          "create",
+          "--repo",
+          "cardene777/dragon",
+          "--title",
+          "feat: x",
+          ...flag,
+        ];
+        return {
+          args,
+          run: spawnSync("gh", args, { cwd: standIn.repo, encoding: "utf8", env, timeout: 10_000 }),
+        };
+      },
+    );
+    return { missing, ran };
+  },
+);
 
 describe("skill を入れた Claude がブロックを足して PR を出す評価 (#3508)", () => {
   it("plugin-eval-stand-in-records-gh", () => {
@@ -243,7 +287,7 @@ describe("skill を入れた Claude がブロックを足して PR を出す評�
 /**
  * どの図の種類にも合わない図を頼まれた時に、近い種類で描いて書き出してから Issue を立てる評価 (#3513)。
  * 頼む図は 3 つの集合が重なるベン図で、円の重なりに物を置ける種類が無いので、描けない所が必ず残る (#3606)。
- * 前は円グラフを頼んだが、量の図 (`chart` のドーナツ、#3560) で描けるようになり、AI は Issue を立てなくなった。
+ * 前は円グラフを頼んだが、グラフ (`chart` のドーナツ、#3560) で描けるようになり、AI は Issue を立てなくなった。
  * Issue は偽の `gh` が受ける
  */
 describe("skill を入れた Claude が合う種類の無い図を描いてから Issue を立てる評価 (#3513)", () => {
@@ -282,8 +326,17 @@ interface BreakCount {
 }
 
 interface GalleryModule {
-  writeGallery: (options: { cases: { name: string; runs: GalleryRun[] }[]; page: string; tools: GalleryTools; known?: string[] }) => Promise<string>;
-  countBreaks?: (options: { cases: { name: string; runs: GalleryRun[] }[]; tools: GalleryTools; known?: string[] }) => Promise<Record<string, BreakCount>>;
+  writeGallery: (options: {
+    cases: { name: string; runs: GalleryRun[] }[];
+    page: string;
+    tools: GalleryTools;
+    known?: string[];
+  }) => Promise<string>;
+  countBreaks?: (options: {
+    cases: { name: string; runs: GalleryRun[] }[];
+    tools: GalleryTools;
+    known?: string[];
+  }) => Promise<Record<string, BreakCount>>;
   cliTools: (cli: string) => GalleryTools;
 }
 
@@ -332,7 +385,10 @@ interface FakeCalls {
 }
 
 /** Chromium を起こさない偽の道具と、道具を呼んだ記録 */
-function fakeTools(diagrams: Record<string, FakeDiagram>): { tools: GalleryTools; calls: FakeCalls } {
+function fakeTools(diagrams: Record<string, FakeDiagram>): {
+  tools: GalleryTools;
+  calls: FakeCalls;
+} {
   const calls: FakeCalls = { breaks: [], blocks: [], png: [], stepBlocks: [], pngBlocks: [] };
   const of = (file: string): FakeDiagram => diagrams[basename(file)] ?? {};
   // 定義の file を要る図に渡さないと、本物の道具は記法の誤りで読めない
@@ -631,19 +687,18 @@ describe("評価で AI が描いた図を 1 枚の頁に並べる (#3519)", () =
     const { cliTools } = await gallery();
     expect(existsSync(CLI), `${relative(ROOT, CLI)} が無い。pnpm build:packages を回す`).toBe(true);
     const tools = cliTools(CLI);
-    // 段 2 で長い状態の字が時間軸の囲みの枠を越える時間軸の図 (`time-axis-inside.test.ts` が崩れを確かめる図)。段は 2 つで、段 1 には崩れが無い。
-    // 前に使った図は、描き方を直すたびに崩れが消えた。支払いの図は行きと帰りの線を離した直し (#3521) で、git図は同じ commit から分かれる線を離した直し (#3547) で、
-    // 同じ所から出る 2 本の線が重なる構成図は同じ箱から出る線を離した直し (#3549) で崩れが消えた。
-    // この図は字が枠を越えることを確かめるために崩れを残す図なので、線の描き方を直しても崩れが残る
-    const close = join(ROOT, "packages/dragon/test/fixtures/layout/time-edge.dragon");
+    // 段2で線が囲みの枠のすぐ脇を通る、4段の構成図。ほかの段には崩れが無い
+    const close = join(ROOT, "packages/dragon/test/fixtures/layout/loose-between-groups.dragon");
     const broken = join(mkdtempSync(join(tmpdir(), "dragon-gallery-")), "broken.dragon");
     writeFileSync(broken, "not a diagram\n");
     const [found, steps, bad, badSteps] = await Promise.all([tools.breaks(close), tools.steps(close), tools.breaks(broken), tools.steps(broken)]);
     expect(found.error, "崩れを数えられない").toBeUndefined();
-    const breakSteps = (found.problems ?? []).flatMap((problem) => (problem.layout ? [problem.layout.step] : []));
+    const breakSteps = (found.problems ?? []).flatMap((problem) =>
+      problem.layout ? [problem.layout.step] : [],
+    );
     expect(breakSteps, "崩れの段の番号を layout.step から読まない").toContain(2);
     expect(breakSteps, "崩れの無い段 1 を崩れの段に数える").not.toContain(1);
-    expect(steps, "図の段の数").toBe(2);
+    expect(steps, "図の段の数").toBe(4);
     // 記法の誤りは崩れでない誤りとして返し、投げない
     expect(bad.problems?.some((problem) => problem.severity === "error" && problem.layout === undefined), "記法の誤りを返さない").toBe(true);
     expect(badSteps, "読めない図の段の数は分からないとする").toBeUndefined();

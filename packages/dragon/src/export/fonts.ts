@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { FONTS } from "../look/fonts";
+import { FONTS, HANDWRITTEN_FONT } from "../look/fonts";
 import { TYPE } from "../look/values";
 
 const require_ = createRequire(import.meta.url);
@@ -71,7 +71,7 @@ export function charsOf(texts: string[]): string[] {
 }
 
 /** 描く字だけに削った字の file を `data:` で埋めた `@font-face` の並び */
-export async function fontFaces(chars: string[]): Promise<string> {
+export async function fontFaces(chars: string[], handwritten = false): Promise<string> {
   const faces = await Promise.all(
     PACKAGES.flatMap(({ family, name }) => {
       const base = dirname(require_.resolve(`@fontsource-variable/${name}/unicode.json`));
@@ -89,5 +89,18 @@ export async function fontFaces(chars: string[]): Promise<string> {
       });
     }),
   );
+  if (handwritten) faces.push(await handwrittenFontFace(chars));
   return faces.join("");
+}
+
+export async function handwrittenFontFace(chars: string[]): Promise<string> {
+  if (!chars.length) return "";
+  const font = await readFile(
+    new URL("../look/assets/YuseiMagic-Regular.ttf", import.meta.url),
+  ).catch(() => readFile(new URL("../src/look/assets/YuseiMagic-Regular.ttf", import.meta.url)));
+  const woff2 = await subsetFont(font, chars.join("") + "あA", {
+    targetFormat: "woff2",
+    variationAxes: {},
+  });
+  return `@font-face{font-family:"${HANDWRITTEN_FONT}";font-weight:400;src:url(data:font/woff2;base64,${woff2.toString("base64")}) format("woff2")}`;
 }

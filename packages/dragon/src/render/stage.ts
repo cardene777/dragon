@@ -11,6 +11,7 @@ import { hasWide, textBox } from "../layout/measure";
 import type { Point } from "../layout/scene";
 import { type StageCard, type StageLayout, STAGE_TYPE, clip, wrapText } from "../stage-layout";
 import { TRY_LOOK } from "../look/try";
+import { paintColorOf } from "../look/color-role";
 import { EASE, LOOK, MOTION, type TextStyle } from "../look/values";
 import type { Board, StageColor } from "../stage";
 import type { Span, Timeline } from "../timeline";
@@ -206,7 +207,9 @@ export function drawStage(stage: StageLayout, timeline: Timeline, ctx: Ctx): { b
       type Status = { text: string; color?: StageColor };
       const values: Status[] = boards.map((b) => {
         const box = b.boxes[card.id];
-        return box?.status === undefined ? { text: "" } : { text: box.status, ...(box.color !== undefined ? { color: box.color } : {}) };
+        if (box?.status === undefined) return { text: "" };
+        const color = box.authoredColor ? paintColorOf(box.color) : box.color;
+        return { text: box.status, ...(color === undefined ? {} : { color }) };
       });
       for (const p of phasesOf(values, times, (v) => `${v.text}\u0000${v.color ?? ""}`)) {
         if (p.value.text === "") continue;

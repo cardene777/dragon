@@ -38,7 +38,7 @@ export const FORM_MESSAGES: Record<NotationLang, FormMessages> = {
     noKey: (element) => `<${element}> は属性keyに鍵を書く`,
     twice: (element) => `<${element}> は1つだけ書ける`,
     noFigure: "<dg-<図の種類>> の図が無い",
-    noPage: "<dragon-page> の頁が無い",
+    noPage: "<dragon-page> のページが無い",
     cannotPrint: (detail) => `記法に書き戻せない: ${detail}`,
     kinds: { s: "字", i: "整数", n: "数", b: "trueかfalse", or: "か" },
   },

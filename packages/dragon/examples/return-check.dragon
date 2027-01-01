@@ -7,7 +7,7 @@ choice term as 30日以内？
 choice unused as 未使用？
 box form as 申し込みを読む [note: 選んだ望みを見る, icon: doc]
 choice refund as 返金か交換か？
-box pay as 返金する [note: 代金を戻す, color: green, icon: yen]
+box pay as 返金する [note: 代金を戻す, color: blue, icon: yen]
 box swap as 交換の品を送る [note: 同じ品を送る, color: violet, icon: truck]
 box reject as 断って送り返す [note: 理由を添える, color: rose, icon: x]
 

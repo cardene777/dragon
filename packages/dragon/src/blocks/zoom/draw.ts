@@ -1,3 +1,4 @@
+import { boxLook } from "../../look/design";
 /**
  * 拡大の帯の描き方 (#3165、#3348)。
  *
@@ -21,7 +22,7 @@ function columnBox(k: TimeKit, box: TimeBox, unit: number): string {
   const { m, ink } = ctx;
   const on = [...new Set(layout.wires.filter((w) => w.from === box || w.to === box).map((w) => w.step))].sort((a, b) => a - b);
   const frame = (cls: string): string =>
-    frameShape(ctx.corner, ` class="${cls}"`, box, `<rect class="${cls}" x="${r1(box.x)}" y="${r1(box.y)}" width="${r1(box.w)}" height="${box.h}" rx="${LOOK.box.radius}"/>`);
+    frameShape(ctx.corner, ` class="${cls}"`, box, `<rect class="${cls}" x="${r1(box.x)}" y="${r1(box.y)}" width="${r1(box.w)}" height="${box.h}" rx="${boxLook().radius}"/>`);
   if (box.empty) {
     const shown = k.passed.get(unit);
     const word = layout.zoom?.empty ?? "";
@@ -33,7 +34,8 @@ function columnBox(k: TimeKit, box: TimeBox, unit: number): string {
   }
   // 札で見せる図 (#3877) の札を持つ箱は、列ごとの箱の右上に印を描く
   const note = layout.noteCards?.find((n) => n.box === box.id);
-  const inner = card(box, ctx, on, k.subs.get(box.id) ?? []);
+  const detailed = layout.zoom?.columns.some((column) => column.elapsed !== undefined);
+  const inner = card(box, ctx, on, k.subs.get(box.id) ?? [], undefined, false, detailed);
   const drawn = linkTo(diagram.boxes.find((b) => b.id === box.id)?.link, note ? noteMark(noteAt(note, box), inner) : inner);
   if (!box.row) return drawn;
   // 印の列と同じ名札の箱は、線が届くまで点線の枠で待つ
@@ -50,6 +52,8 @@ export function zoomColumns(k: TimeKit): void {
   z.columns.forEach((c, n) => {
     if (n > 0) k.base.push(`<line class="dg-tm-sep" x1="${r1(c.x)}" y1="${r1(c.y + T.sep)}" x2="${r1(c.x)}" y2="${r1(c.y + c.h - T.sep)}"/>`);
     k.base.push(write(k.ctx.ink, ja("dg-tm-hd", c.head), c.x + c.w / 2, z.headY, c.head, TYPE.timeHead, ALWAYS, "middle"));
+    if (c.elapsed !== undefined)
+      k.base.push(write(k.ctx.ink, ja("dg-tm-hd", c.elapsed), c.x + c.w / 2, z.headY + T.zoomHeadLine, c.elapsed, TYPE.timeHead, ALWAYS, "middle"));
     for (const box of c.boxes) k.node.push(columnBox(k, box, c.unit));
   });
 }

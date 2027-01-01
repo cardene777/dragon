@@ -12,7 +12,7 @@ Pick `cards` instead when an owner's balance is rewritten in place, `lineup` whe
 ## Looks
 
 | First line                     | Look                                                                                                                                                            |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `stock <title>`                | A pool with a mouth on its left edge. Each event is a gate in front of the mouth, and used things drop into a tray under the gates                              |
 | `stock <title> [look: zones]`  | Two areas, unused on top and used below, with each event as a bridge across the border                                                                          |
 | `stock <title> [shape: chain]` | Events as tags from left to right, and each thing as a line from the event that made it to the event that used it. Lines nobody used stay open at the right end |
@@ -25,7 +25,7 @@ On a narrow page the parts are stacked from top to bottom and the pool goes last
 Write them in this order. Lines of the same word keep the order you wrote.
 
 | Line                                                                                       | Meaning                                                                       |
-| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `queue <id> as <name>`                                                                     | An order band at the top. At most one                                         |
 | `table <id> as <name> [key: <key column>, value: <value column>]`                          | A two-column table that is rewritten in place. At most one                    |
 | `  row <id> as <name>: <value>`                                                            | A table row, indented under `table`                                           |
@@ -229,4 +229,62 @@ step Use up and make
   use pay: o1, o2
   make pay: o3 as Bob's output [amount: 0.6 BTC]
   make pay: o4 as Alice's change [amount: 0.2 BTC]
+```
+
+## The same diagram in JSON
+
+This short JSON draws the [stock example in the cheatsheet](../cheatsheet.md#stock).
+
+```json
+{
+  "kind": "stock",
+  "title": "A transaction changes the pool",
+  "steps": [
+    {
+      "title": "Spend and make",
+      "say": "The transaction uses both outputs and makes a new one.",
+      "lines": [
+        {
+          "use": "tx",
+          "items": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "make": "tx",
+          "id": "c",
+          "name": "b7c2:0",
+          "amount": "0.8 BTC"
+        }
+      ]
+    }
+  ],
+  "pools": [
+    {
+      "id": "utxo",
+      "name": "UTXO set"
+    }
+  ],
+  "items": [
+    {
+      "id": "a",
+      "name": "a1f3:0",
+      "in": "utxo",
+      "amount": "0.5 BTC"
+    },
+    {
+      "id": "b",
+      "name": "c9d2:1",
+      "in": "utxo",
+      "amount": "0.3 BTC"
+    }
+  ],
+  "events": [
+    {
+      "id": "tx",
+      "name": "Tx b7c2"
+    }
+  ]
+}
 ```

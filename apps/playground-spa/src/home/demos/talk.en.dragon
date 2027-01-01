@@ -1,0 +1,16 @@
+sequence Signing in
+
+box user as User [icon: user]
+box api as Front desk [main, icon: server]
+box db as Member record [icon: database]
+
+about user: Types an ID and a password on the screen.
+about api: Checks the member and returns the result.
+about db: Holds the names and the hashed passwords.
+
+step Check
+  user -> api: ID and password
+  api -> db: find the member
+  db -> api: found
+step Answer
+  api -> user: signed in

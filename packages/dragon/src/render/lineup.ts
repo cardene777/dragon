@@ -11,9 +11,24 @@
  * 帯を選ぶと選んだ帯の縁に色が付いて頭に印が出て、ほかの順番のある帯を薄くする。薄くした帯は、後の段で並びを書き換えるか選ぶと濃く戻る。
  * 役の札は役が動く段にだけ光る。段の題と文、帯の下の一言、「この先」の帯は、その段にだけ出る。
  */
+import { paintColorOf } from "../look/color-role";
+import { glyph } from "../blocks/icon/draw";
+import { currentDesign, readerParts } from "../look/design";
+import { READER_LOOK } from "../look/typography";
 import { hasWide } from "../layout/measure";
 import type { Point, Rect } from "../layout/scene";
-import type { LineupAt, LineupLane, LineupLayout, LineupNeedle, LineupPick, LineupScale, LineupSeal, LineupSeat, LineupValue } from "../kinds/lineup/layout";
+import type {
+  LineupAt,
+  LineupLane,
+  LineupLayout,
+  LineupNeedle,
+  LineupPick,
+  LineupScale,
+  LineupSeal,
+  LineupSeat,
+  LineupValue,
+} from "../kinds/lineup/layout";
+import { lineupHeadlineStyle } from "../kinds/lineup/layout";
 import { EASE, LOOK, MOTION, type TextStyle, TYPE } from "../look/values";
 import { LINEUP_LOOK } from "../look/lineup";
 import type { DiagramModel } from "../schema";
@@ -21,6 +36,8 @@ import type { Span, Timeline } from "../timeline";
 import { partRadius } from "./corner";
 import type { Shown } from "./ink";
 import type { Frame } from "./motion";
+import { orderedRanges } from "./quantity";
+import { partInk, partReveal, sceneInk } from "./reveal";
 import { cs } from "../blocks/color/draw";
 import { arrowPath, boardCard, type CardType, ghostCard, lineupFrame, lines, rect, traceRow } from "../blocks/item/draw";
 import { legend as legendOf } from "../blocks/legend/draw";
@@ -31,7 +48,16 @@ import { pickMark, pickRing } from "../blocks/pick/draw";
 import { roleCard } from "../blocks/role/draw";
 import { sealCover, sealPattern } from "../blocks/seal/draw";
 import { stamp as stampOf } from "../blocks/stamp/draw";
-import { type Ctx, cssFont as font, cssMix as mix, esc, nodeAttr, r1, sansOf } from "./parts";
+import {
+  type Ctx,
+  cssFont as font,
+  cssMix as mix,
+  esc,
+  nodeAttr,
+  r1,
+  sansOf,
+  write,
+} from "./parts";
 
 const S = LOOK.stroke;
 
@@ -242,7 +268,7 @@ function drawLayers(
       const frame = rect("dg-ly-card", c, partRadius(ctx.corner, Y.cardRadius));
       const caption = c.caption ? lines(ctx, "dg-ly-cap", c.caption, LT.caption, shown) : "";
       const text = lines(ctx, "dg-ly-ct", c.label, LT.card, shown, "dg-ly-ctj");
-      return `<g class="dg-popc dg-a" data-lineup-card="${esc(c.id)}" data-lineup-on="${esc(c.lane)}" style="${cs(items.get(c.id)?.color ?? "slate")};${chipKf(c)}">${frame}${caption}${text}</g>`;
+      return `<g class="dg-popc dg-a" data-lineup-card="${esc(c.id)}" data-lineup-on="${esc(c.lane)}" style="${cs(paintColorOf(items.get(c.id)?.color) ?? "slate")};${chipKf(c)}">${frame}${caption}${text}</g>`;
     })
     .join("");
   return { lanes: `${bands}${notes}`, chips: cards };
@@ -269,7 +295,10 @@ const STAIRS_CSS = [
 function drawStairs(
   scale: LineupScale,
   needles: LineupNeedle[],
-  parts: { timeOf: (at: LineupAt) => { start: number; drawn: number }; during: (ranges: Shown[]) => string },
+  parts: {
+    timeOf: (at: LineupAt) => { start: number; drawn: number };
+    during: (ranges: Shown[]) => string;
+  },
   ctx: Ctx,
 ): string {
   const { m } = ctx;
@@ -279,7 +308,8 @@ function drawStairs(
     .join("");
   const axis = `<g data-stairs-scale="${scale.axis}">${rect("dg-sr-line", scale.line, 0)}${ticks}</g>`;
   // 針が着く時刻。札を下ろした出来事の時刻に滑り始め、札と同じ長さで着く。最初の段で札を下ろさない針は初めから在る
-  const arriveAt = (n: LineupNeedle): number => (n.move ? timeOf(n.move).start + MOTION.lineup.slide : 0);
+  const arriveAt = (n: LineupNeedle): number =>
+    n.move ? timeOf(n.move).start + MOTION.lineup.slide : 0;
   const groups: { first: LineupNeedle; start: number }[] = [];
   for (const n of needles) {
     const last = groups.at(-1);
@@ -347,6 +377,122 @@ export function drawLineup(
   ctx: Ctx,
 ): { heading: string; lanes: string; chips: string; css: string } {
   const { m } = ctx;
+  const hand = currentDesign();
+  const palette = hand.composition;
+  const paperCss =
+    palette && hand.type
+      ? `.dg-lb-card.dg-lb-card.dg-lb-card{stroke-width:${(readerParts() ? READER_LOOK.parts.box.stroke : palette.lineup.cardStroke) / hand.type.unit}}[data-lineup-lane] .dg-lb-heading.dg-lb-heading{fill:var(--lane-face,var(--face))}.dg-lb-plain-name,.dg-lb-plain-count{fill:var(--ink);font-family:var(--sans)}.dg-lb-plain-name{font-size:${hand.type.name / hand.type.unit}px;font-weight:700}.dg-lb-plain-count{font-size:${hand.type.note / hand.type.unit}px}.dg-lb-owner .dg-lb-plain-name,.dg-lb-owner .dg-lb-name,.dg-lb-owner .dg-lb-plain-count,.dg-lb-owner .dg-lb-ct{fill:var(--owner-ink,var(--ink))}`
+      : "";
+  const headerCss = hand.type
+    ? `.dg-ln-hd.dg-ln-hd{font-size:${hand.type.title / hand.type.unit}px}`
+    : "";
+  const laneStyle = (lane: LineupLane) =>
+    cs(lane.color) +
+    (palette && lane.color === "slate" ? `;--lane-face:${palette.quantity.neutralSurface}` : "") +
+    (palette && lane.color === "green" ? ";--owner-ink:var(--c)" : "");
+  const plain =
+    ctx.paper &&
+    layout.compact &&
+    !diagram.scenes &&
+    diagram.steps.length === 1 &&
+    diagram.steps[0]?.events.every((event) => event.type === "line");
+  if (plain) {
+    const look = hand.composition!.lineup;
+    const type = hand.type!;
+    const unit = type.unit;
+    const read = readerParts();
+    const counts = layout.lanes.map((lane) =>
+      layout.chips.filter((chip) => chip.lane === lane.id && !chip.trace),
+    );
+    const beats = orderedRanges(
+      ctx,
+      counts.reduce((sum, list) => sum + 1 + list.length, 0),
+    );
+    const titleType = { size: type.name / unit, weight: 700, family: "sans" } as const;
+    const countType = { size: type.note / unit, weight: 400, family: "sans" } as const;
+    let next = 0;
+    const lanes = layout.lanes
+      .map((lane, i) => {
+        const inset = read ? READER_LOOK.lane.textInset : look.textInset;
+        const left = lane.x + inset / unit;
+        const cx = left + (read ? type.icon : look.icon) / (2 * unit);
+        const y = lane.y;
+        const box = diagram.boxes.find((box) => box.id === lane.id);
+        const name = box?.name ?? lane.id;
+        const seats = counts[i]!;
+        const [start, end] = beats[next++]!;
+        const radius = hand.box.radius;
+        const headY = read ? y : y + look.titleInset / unit;
+        const headHeight =
+          (read ? READER_LOOK.lane.head : look.heading - look.titleInset * 2) / unit;
+        const tile = rect(
+          "dg-lb-heading",
+          {
+            x: read ? lane.x : lane.track.x,
+            y: headY,
+            w: read ? lane.w : lane.track.w,
+            h: headHeight,
+          },
+          radius,
+        );
+        const ink = lane.color === "green" ? ' style="--ink:var(--c);color:var(--c)"' : "";
+        const icon = box?.icon
+          ? `<g${ink}>${glyph(box.icon, cx, read ? headY + headHeight / 2 : headY + (look.verticalInset + look.icon / 2) / unit, hand.box.iconScale)}</g>`
+          : "";
+        const caption = write(
+          ctx.ink,
+          "dg-lb-plain-name",
+          left + (read && box?.icon ? (type.icon + READER_LOOK.parts.box.gap) / unit : 0),
+          read
+            ? headY + headHeight / 2 + titleType.size * 0.32
+            : headY + (look.verticalInset + look.icon + type.name) / unit,
+          name,
+          titleType,
+        );
+        const count = `${seats.length}${diagram.lineup?.unit ?? (/[^ -~]/u.test(name) ? "件" : "")}`;
+        const tally = write(
+          ctx.ink,
+          "dg-lb-plain-count",
+          read ? lane.x + lane.w - inset / unit : left,
+          read
+            ? headY + headHeight / 2 + titleType.size * 0.32
+            : headY + (look.heading - look.titleInset * 2 - look.verticalInset) / unit,
+          count,
+          read ? titleType : countType,
+          undefined,
+          read ? "end" : undefined,
+        );
+        const frame = lineupFrame(ctx.corner, "dg-lb-band", lane, radius, ' data-lineup-frame=""');
+        const cards = seats
+          .map((card) => {
+            const [a, b] = beats[next++]!;
+            const text = card.id;
+            const body =
+              rect("dg-lb-card", card, radius) +
+              write(
+                ctx.ink,
+                "dg-lb-plain-name",
+                card.x + card.w / 2,
+                card.y + card.h / 2 + (type.name * 0.35) / unit,
+                text,
+                titleType,
+                undefined,
+                "middle",
+              );
+            return partReveal(
+              ctx,
+              "card",
+              `<g data-lineup-card="${esc(card.id)}">${body}</g>`,
+              a,
+              b + 0.002,
+            );
+          })
+          .join("");
+        return `<g data-lineup-lane="${esc(lane.id)}" style="${laneStyle(lane)}">${partReveal(ctx, "heading", frame + `<g class="dg-lb-owner">${tile}${icon}${caption}${tally}</g>`, start, end + 0.002)}${cards}</g>`;
+      })
+      .join("");
+    return { heading: "", lanes, chips: "", css: paperCss };
+  }
   const N = LINEUP_LOOK;
   const B = N.board;
   const ST = N.stations;
@@ -378,6 +524,13 @@ export function drawLineup(
   /** 帯の濃さの動き。薄くならない帯は `undefined` */
   const fadeOf = (id: string): string | undefined => {
     const list = turns.get(id) ?? [];
+    if (ctx.paper) {
+      const first = timeline.edges.find((time) => {
+        const event = diagram.steps[time.step]?.events[time.event];
+        return event && "box" in event && event.box === id;
+      });
+      return partInk(ctx, first?.start ?? timeline.steps[0]?.start ?? 0, first?.end);
+    }
     if (list.length === 0) return undefined;
     const frames: Frame[] = [[0, { opacity: 1 }]];
     let now: number = 1;
@@ -392,6 +545,7 @@ export function drawLineup(
 
   /** 時刻の範囲 `[[a, b], ...]` の間だけ見える動き */
   const during = (ranges: Shown[]): string => {
+    if (ctx.paper) return sceneInk(ctx, ranges);
     const frames: Frame[] = [[0, { opacity: 0 }]];
     for (const [a, b] of ranges)
       frames.push(
@@ -521,8 +675,8 @@ export function drawLineup(
     const leaves = leaving(c);
     if (leaves) {
       frames.push(
-        [leaves.at, { opacity: 1 }, EASE.inOut],
-        [leaves.at + (leaves.moved ? cut : MOTION.fade), { opacity: 0 }],
+        [ctx.paper ? leaves.at - 0.002 : leaves.at, { opacity: 1 }, EASE.inOut],
+        [ctx.paper ? leaves.at : leaves.at + (leaves.moved ? cut : MOTION.fade), { opacity: 0 }],
         [m.total, { opacity: 0 }],
       );
     } else {
@@ -533,12 +687,18 @@ export function drawLineup(
 
   /** 図の題と、段ごとの題と文。段の題と文はその段にだけ出る */
   const headingOf = (): string => {
-    const heading = lines(ctx, "dg-ln-ft", layout.heading, TYPE.lineupTitle);
+    if (
+      ctx.settled ||
+      ctx.pagePlayback ||
+      (ctx.paper && layout.headlines.length === 1 && !ctx.showDescription)
+    )
+      return "";
+    const heading = ctx.paper ? "" : lines(ctx, "dg-ln-ft", layout.heading, TYPE.lineupTitle);
     const headlines = layout.headlines
       .map((h) => {
         const span = spanOf(h.step);
         const shown: Shown[] = [[span.start, span.end]];
-        return `<g class="dg-a" data-lineup-headline="${h.step}" style="${m.vis(span.start, span.end)}">${lines(ctx, "dg-ln-hd", h.title, TYPE.lineupHead, shown)}${h.say ? lines(ctx, "dg-ln-say", h.say, TYPE.lineupSay, shown) : ""}</g>`;
+        return `<g class="dg-a" data-lineup-headline="${h.step}" style="${ctx.paper ? sceneInk(ctx, shown) : m.vis(span.start, span.end)}">${lines(ctx, "dg-ln-hd", h.title, lineupHeadlineStyle(), shown)}${h.say && (!ctx.paper || ctx.showDescription) ? lines(ctx, "dg-ln-say", h.say, TYPE.lineupSay, shown) : ""}</g>`;
       })
       .join("");
     return `${heading}${headlines}`;
@@ -549,8 +709,15 @@ export function drawLineup(
     // 動きの名前は描いた順に付くので、題を帯より先に描く
     const heading = headingOf();
     const drawn = drawLayers(layout, diagram, timeline, { timeOf, chipKf, leaving, during }, ctx);
-    const scale = layout.scale ? drawStairs(layout.scale, layout.needles ?? [], { timeOf, during }, ctx) : "";
-    return { heading, lanes: `${drawn.lanes}${scale}`, chips: drawn.chips, css: `${LINEUP_CSS}${LAYERS_CSS}${layout.scale ? STAIRS_CSS : ""}` };
+    const scale = layout.scale
+      ? drawStairs(layout.scale, layout.needles ?? [], { timeOf, during }, ctx)
+      : "";
+    return {
+      heading,
+      lanes: `${drawn.lanes}${scale}`,
+      chips: drawn.chips,
+      css: `${LINEUP_CSS}${LAYERS_CSS}${layout.scale ? STAIRS_CSS : ""}${headerCss}`,
+    };
   }
 
   const stations = layout.shape === "stations";
@@ -561,7 +728,10 @@ export function drawLineup(
   const stationGeo = narrow ? ST.narrowCard : ST.card;
   const numX = stations ? stationGeo.numX : boardGeo.numX;
   const numR = stations ? stationGeo.numR : boardGeo.numR;
-  const bar = stations ? undefined : { x: boardGeo.barX, y: boardGeo.barY, w: boardGeo.bar };
+  const bar =
+    stations || layout.compact
+      ? undefined
+      : { x: boardGeo.barX, y: boardGeo.barY, w: boardGeo.bar };
   const laneById = new Map(layout.lanes.map((lane) => [lane.id, lane]));
   const faded = new Map(layout.lanes.map((lane) => [lane.id, fadeOf(lane.id)]));
 
@@ -583,7 +753,18 @@ export function drawLineup(
     )
       .map(({ first, steps }) => {
         const ranges = rangesOf(steps);
-        return `<g class="dg-a" data-lineup-count="${esc(lane.id)}" style="${during(ranges)}">${rect("dg-lb-count", first, partRadius(ctx.corner, B.count.radius))}${lines(ctx, "dg-lb-ct", first.text, T.count, ranges)}</g>`;
+        const counted =
+          layout.compact && /[^ -~]/u.test(lane.title.lines.map((line) => line.text).join(""))
+            ? {
+                ...first.text,
+                lines: first.text.lines.map((line) => ({ ...line, text: line.text + "件" })),
+              }
+            : first.text;
+        const background =
+          ctx.paper && layout.compact
+            ? ""
+            : rect("dg-lb-count", first, partRadius(ctx.corner, B.count.radius));
+        return `<g class="dg-a" data-lineup-count="${esc(lane.id)}" style="${during(ranges)}">${background}${lines(ctx, "dg-lb-ct", counted, T.count, ranges)}</g>`;
       })
       .join("");
   /** 段 `s` の帯の札の数 */
@@ -614,16 +795,62 @@ export function drawLineup(
   const nameOf = (lane: LineupLane): string => {
     const first = lane.title.lines[0];
     const mid = (first?.baseline ?? lane.title.y) - T.name.size * 0.35;
-    const dot = stations ? "" : rect("dg-lb-dot", { x: lane.x + B.dotX, y: mid - B.dot / 2, w: B.dot, h: B.dot }, partRadius(ctx.corner, B.dotRadius));
+    const icon = layout.compact ? diagram.boxes.find((box) => box.id === lane.id)?.icon : undefined;
+    if (layout.compact && palette && hand.type && !stations && !narrow) {
+      const { unit } = hand.type;
+      const look = palette.lineup;
+      const center = lane.x + (look.textInset + look.icon / 2) / unit;
+      return `${icon ? `<g${lane.color === "green" ? ' style="--ink:var(--c);color:var(--c)"' : ""}>${glyph(icon, center, lane.y + (look.titleInset + look.verticalInset + look.icon / 2) / unit, hand.box.iconScale)}</g>` : ""}${lines(ctx, "dg-lb-name", lane.title, T.name)}`;
+    }
+    const dot = icon
+      ? glyph(icon, lane.x + B.dotX + B.dot / 2, mid, currentDesign().box.iconScale * 0.55)
+      : stations
+        ? ""
+        : rect(
+            "dg-lb-dot",
+            { x: lane.x + B.dotX, y: mid - B.dot / 2, w: B.dot, h: B.dot },
+            partRadius(ctx.corner, B.dotRadius),
+          );
     return `${dot}${lines(ctx, "dg-lb-name", lane.title, T.name)}`;
   };
 
   /** ボードの帯。地と札が変わった段の縁と、見出しと目盛りと順番なしと値の札 */
   const bandOf = (lane: LineupLane): string => {
-    const radius = partRadius(ctx.corner, B.radius);
-    const frame = lineupFrame(ctx.corner, "dg-lb-band", lane, radius, ' data-lineup-frame=""');
+    const radius = ctx.paper ? hand.box.radius : partRadius(ctx.corner, B.radius);
+    const outline = lineupFrame(ctx.corner, "dg-lb-band", lane, radius, ' data-lineup-frame=""');
+    const frame =
+      ctx.paper && !faded.get(lane.id)
+        ? partReveal(ctx, "lane-frame", outline, hand.reveal!.lead * m.clockScale)
+        : outline;
+    const titleEnd = lane.title.lines.at(-1)?.baseline ?? lane.y;
+    const headH = Math.max(0, Math.min(lane.h, titleEnd - lane.y + T.name.size * 0.55));
+    const clip = `dg-lane-${ctx.id}-${layout.lanes.indexOf(lane)}`;
+    const heading =
+      ctx.paper && palette && hand.type && layout.compact && !narrow
+        ? rect(
+            "dg-lb-heading",
+            {
+              x: lane.track.x,
+              y: lane.y + palette.lineup.titleInset / hand.type.unit,
+              w: lane.track.w,
+              h: (palette.lineup.heading - palette.lineup.titleInset * 2) / hand.type.unit,
+            },
+            radius,
+          )
+        : ctx.paper
+          ? `<clipPath id="${clip}">${lineupFrame(ctx.corner, "", lane, radius, ' data-dg-clip=""')}</clipPath><g clip-path="url(#${clip})">${rect("dg-lb-heading", { ...lane, h: headH }, 0, ' data-dg-fixed=""')}</g>`
+          : "";
     const lit = changedSteps(lane.id);
-    const edge = lit.length === 0 ? "" : lineupFrame(ctx.corner, "dg-a dg-lb-lit", lane, radius, ` style="${during(rangesOf(lit))}"`);
+    const edge =
+      ctx.paper || lit.length === 0
+        ? ""
+        : lineupFrame(
+            ctx.corner,
+            "dg-a dg-lb-lit",
+            lane,
+            radius,
+            ` style="${during(rangesOf(lit))}"`,
+          );
     // 縁の光は選ぶブロックが描く (#3348)
     const rings = layout.picks
       .filter((pick) => pick.lane === lane.id)
@@ -632,8 +859,8 @@ export function drawLineup(
     const ticks = limitTicks(lane, layout.ticks.filter((t) => t.lane === lane.id), (k) => whenCount(lane.id, (count) => count > k), ctx);
     const fade = faded.get(lane.id);
     return (
-      `<g${fade ? ' class="dg-a"' : ""} data-lineup-lane="${esc(lane.id)}"${nodeAttr(lane.id)}${lane.pool ? ' data-lineup-pool=""' : ""} style="${cs(lane.color)}${fade ? `;${fade}` : ""}">` +
-      `${frame}${edge}${rings}${nameOf(lane)}${countsOf(lane)}${ticks}${noOrderPill(lane, T.noOrder, ctx)}${valuesOf(lane)}</g>`
+      `<g${fade ? ' class="dg-a"' : ""} data-lineup-lane="${esc(lane.id)}"${nodeAttr(lane.id)}${lane.pool ? ' data-lineup-pool=""' : ""} style="${laneStyle(lane)}${fade ? `;${fade}` : ""}">` +
+      `${ctx.paper ? `${frame}${edge}${rings}<g class="dg-lb-owner">${heading}${nameOf(lane)}${countsOf(lane)}</g>` : `${heading}${frame}${edge}${rings}${nameOf(lane)}${countsOf(lane)}`}${ticks}${noOrderPill(lane, T.noOrder, ctx)}${valuesOf(lane)}</g>`
     );
   };
 
@@ -682,7 +909,20 @@ export function drawLineup(
   const lanes = stations ? `${lineOf()}${runsOf()}${layout.lanes.map(stopOf).join("")}` : layout.lanes.map(bandOf).join("");
 
   // 役の札。役が動く段にだけ縁と地に色を付ける。札は役のブロックが描く (#3348)
-  const roles = layout.roles.map((role) => roleCard(role, role.steps.length === 0 ? undefined : during(rangesOf(role.steps)), ctx)).join("");
+  const roles = layout.roles
+    .map((role) =>
+      partReveal(
+        ctx,
+        "role",
+        roleCard(
+          role,
+          ctx.paper || role.steps.length === 0 ? undefined : during(rangesOf(role.steps)),
+          ctx,
+        ),
+        spanOf(role.steps[0] ?? 0).start,
+      ),
+    )
+    .join("");
 
   // 図の題と、段ごとの題と文。動きの表は書いた順に名前を振るので、今までどおりこの位置で描き、層の見た目を書かない図の SVG を変えない
   const headed = headingOf();
@@ -729,7 +969,7 @@ export function drawLineup(
     .join("");
 
   // 凡例。説明ごとに色の枠の見本を左に置く。凡例のブロックが描く (#3348)
-  const legend = legendOf(layout.legend, ctx);
+  const legend = partReveal(ctx, "legend", legendOf(layout.legend, ctx), spanOf(0).start);
 
   const pattern = sealPattern(ctx);
 
@@ -741,7 +981,21 @@ export function drawLineup(
     const lane = laneById.get(c.lane);
     return boardCard(
       c,
-      { color: items.get(c.id)?.color, laneColor: lane?.color ?? "slate", ordered: !pools.has(c.lane), stations, numX, numR, ...(bar ? { bar } : {}), shown, step: [start, spanOf(c.step).end], during, kf: chipKf(c), type },
+      {
+        color: paintColorOf(items.get(c.id)?.color),
+        laneColor: lane?.color ?? "slate",
+        ordered: !layout.compact && !pools.has(c.lane),
+        centered: !!layout.compact,
+        stations,
+        numX,
+        numR,
+        ...(bar ? { bar } : {}),
+        shown,
+        step: [start, spanOf(c.step).end],
+        during,
+        kf: chipKf(c),
+        type,
+      },
       ctx,
     );
   };
@@ -761,7 +1015,9 @@ export function drawLineup(
         .map((g) => {
           const a = timeOf(g).start;
           const b = spanOf(g.step).end;
-          const color = items.get(g.id)?.color ?? (g.kind === "from" ? B.return.color : lane.color);
+          const color =
+            paintColorOf(items.get(g.id)?.color) ??
+            (g.kind === "from" ? B.return.color : lane.color);
           return ghostCard(g, color, stations, [[a, b]], m.vis(a, b), type, ctx);
         })
         .join("");
@@ -809,6 +1065,6 @@ export function drawLineup(
     heading: headed,
     lanes: `${roles}${lanes}${remarks}${aheads}${legend}`,
     chips: `${pattern}${under}${backs}${chips}`,
-    css: `${LINEUP_CSS}${boardCss(T)}`,
+    css: `${LINEUP_CSS}${boardCss(T)}${paperCss}${headerCss}`,
   };
 }

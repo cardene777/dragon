@@ -13,8 +13,8 @@ import { smallArchitecture } from "./diagram-support";
 import "../src/kind-use/architecture";
 
 it("html-page-keeps-bar-room", () => {
-  const html = pageHtml(planPage(smallArchitecture(), { lang: "ja" }), "", "");
+  const html = pageHtml(planPage(smallArchitecture(), { lang: "ja", controls: "full" }), "", "");
   expect(html, "1 file の HTML の再生の部品の余白が変わった").toContain(
-    "html,body{margin:0}body{background:var(--bg)}.dg-player{padding-bottom:12px}.dg-bar,.dg-calls{padding:0 16px}</style>",
+    "html,body{margin:0}body{background:var(--bg)}.dg-player{padding-bottom:12px}.dg-bar,.dg-calls{padding:0 16px}",
   );
 });

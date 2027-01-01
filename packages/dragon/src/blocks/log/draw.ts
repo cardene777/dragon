@@ -9,6 +9,7 @@
  * チップの行の下に止まった節の行とエラーの名前の行を分けて止まった色で出す (#3478)。
  * この file は試す図を描く部品 (`render/try.ts`) だけが読み、見本帳を開いた時に読む塊に入れない。
  */
+import { partReveal } from "../../render/reveal";
 import { recordKey, type TryLogPlaced, type TryMoment } from "../../kinds/try/layout";
 import { hasWide, textBox } from "../../layout/measure";
 import { TRY_LOOK } from "../../look/try";
@@ -25,9 +26,18 @@ const C = T.chip;
 
 /** 記録の列ごとの題と、記録と畳んだ印 */
 export function logRows(k: TryKit): void {
-  const { layout, title, base, node } = k;
+  const { layout, title, base, node, ctx } = k;
   for (const log of layout.logs ?? []) {
-    base.push(`<g data-part="${esc(log.id)}" style="${cs(T.color.part)}">${title(log.title)}</g>`);
+    const first = k.moments.findIndex((moment) => moment.logged?.log === log.id);
+    const time = k.windows[first]?.b ?? ctx.t.steps[0]?.start ?? 0;
+    base.push(
+      partReveal(
+        ctx,
+        "log-heading",
+        `<g data-part="${esc(log.id)}" style="${cs(T.color.part)}">${title(log.title)}</g>`,
+        time,
+      ),
+    );
     node.push(drawLog(k, log));
   }
 }
@@ -57,10 +67,11 @@ function drawLog(k: TryKit, log: TryLogPlaced): string {
       `<rect class="dg-try-blk" width="${r1(log.w)}" height="${r1(log.h)}" rx="${B.radius}" ${ctx.sh}/>`,
     );
     const loggedAt = moments.findIndex((mo) => mo.logged?.log === log.id && mo.logged.number === n);
+    const on = ctx.paper ? "dg-try-log-active" : "dg-on";
     const ring =
       loggedAt < 0
         ? ""
-        : `<g class="dg-a" style="${m.vis((windows[loggedAt] as TryWindow).b, spanOf(moments[loggedAt]?.step ?? 0).end)}">${frameShape(ctx.corner, ' class="dg-halo"', box, `<rect class="dg-halo" width="${r1(log.w)}" height="${r1(log.h)}" rx="${B.radius}"/>`)}${frameShape(ctx.corner, ' class="dg-on"', box, `<rect class="dg-on" width="${r1(log.w)}" height="${r1(log.h)}" rx="${B.radius}"/>`)}</g>`;
+        : `<g class="dg-a" style="${m.vis((windows[loggedAt] as TryWindow).b, spanOf(moments[loggedAt]?.step ?? 0).end)}">${frameShape(ctx.corner, ' class="dg-halo"', box, `<rect class="dg-halo" width="${r1(log.w)}" height="${r1(log.h)}" rx="${B.radius}"/>`)}${frameShape(ctx.corner, ` class="${on}"`, box, `<rect class="${on}" width="${r1(log.w)}" height="${r1(log.h)}" rx="${B.radius}"/>`)}</g>`;
     const label = log.labels[n] ?? String(n);
     const noY = log.noBaseline - log.top;
     const no = write(undefined, cls("dg-try-no", label), B.padX, noY, label, TYPE.tryBlockNo);
@@ -71,7 +82,9 @@ function drawLog(k: TryKit, log: TryLogPlaced): string {
     const markW = log.mark;
     const stop = log.stops?.[n];
     if ((all || stop) && markW !== undefined) {
-      const marks = moments.map((mo) => (all ? (recordOf(mo, n)?.mark ?? "") : recordOf(mo, n) && stop ? stop.mark : ""));
+      const marks = moments.map((mo) =>
+        all ? (recordOf(mo, n)?.mark ?? "") : recordOf(mo, n) && stop ? stop.mark : "",
+      );
       const phases = phasesOf(marks).filter((p) => p.value !== "");
       const x = log.w - B.padX - markW;
       const y = log.markY - log.top;
@@ -81,7 +94,13 @@ function drawLog(k: TryKit, log: TryLogPlaced): string {
       mark = kinds
         .map((kind) => {
           const ranges: Shown[] = phases.filter((p) => p.value === kind).map((p) => [p.from, p.to]);
-          const color = all ? (kind === all.yes ? T.color.part : T.color.broken) : stop?.retry ? T.color.broken : T.color.stop;
+          const color = all
+            ? kind === all.yes
+              ? T.color.part
+              : T.color.broken
+            : stop?.retry
+              ? T.color.broken
+              : T.color.stop;
           const style = hasWide(kind) ? sansOf(TYPE.tryChipValue) : TYPE.tryChipValue;
           for (const [from, to] of ranges)
             record(kind, style, moved.rests, x + markW / 2, textY, "middle", [from, to]);

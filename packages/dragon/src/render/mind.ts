@@ -9,6 +9,9 @@ import { drawIdeas } from "../blocks/idea/draw";
 import type { MindLayout } from "../kinds/mind/layout";
 import { MIND_LOOK, MIND_TYPE } from "../look/mind";
 import { type Ctx, cssFont as font } from "./parts";
+import { readerParts } from "../look/design";
+import { READER_LOOK } from "../look/typography";
+import { TYPE } from "../look/values";
 
 const S = MIND_LOOK.stroke;
 
@@ -27,6 +30,20 @@ export const MIND_CSS = [
 ].join("");
 
 /** 考えを広げる地図の線と考えと、見た目の規則 */
-export function drawMind(layout: MindLayout, ctx: Ctx): { base: string; node: string; css: string } {
-  return { ...drawIdeas(layout, ctx), css: MIND_CSS };
+export function drawMind(
+  layout: MindLayout,
+  ctx: Ctx,
+): { base: string; node: string; css: string } {
+  const text = ctx.paper ? `.dg-mind-t0,.dg-mind-t1,.dg-mind-t2{${font(TYPE.boxName)}}` : "";
+  const { trunk, twig } = READER_LOOK.mind;
+  const unit = READER_LOOK.type.unit;
+  const tone = readerParts()
+    ? [
+        "[data-mind-idea][data-mind-tone] .dg-mind-ol.dg-mind-ol{stroke:var(--c)}",
+        '[data-mind-idea][data-mind-tone="1"] .dg-mind-card.dg-mind-card{fill:var(--face)}',
+        `.dg-mind-ln.dg-mind-l1.dg-mind-l1{stroke-width:${trunk / unit}}`,
+        `.dg-mind-ln.dg-mind-l2.dg-mind-l2{stroke-width:${twig / unit}}`,
+      ].join("")
+    : "";
+  return { ...drawIdeas(layout, ctx), css: MIND_CSS + text + tone };
 }

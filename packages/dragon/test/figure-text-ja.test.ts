@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * 試す図以外の図が日本語で読み手に見せる字は、和文と英数字の間に空白を置かない (#3517)。
+ * シミュレーション図以外の図が日本語で読み手に見せる字は、和文と英数字の間に空白を置かない (#3517)。
  *
- * 状態の図の脇道の添え書き、時間軸の図の時刻と目盛りの名前、配管の図の量、読み上げの段の一覧の名前を確かめる。
+ * 状態の図の脇道の添え書き、タイムラインの時刻と目盛りの名前、お金の流れ図の量、読み上げの段の一覧の名前を確かめる。
  * 英語の字と、英字の名前と数の間の空白と、書き手が CLI で受け取る配置の警告の字は今のまま変えない。
  */
 import { afterEach, describe, expect, it } from "vitest";
@@ -55,7 +55,7 @@ interface Placed {
   ticks?: { text: string }[];
   regions?: { id: string; note?: string }[];
   periods?: { name: string; range: string }[];
-  zoom?: { columns: { head: string }[] };
+  zoom?: { columns: { head: string; elapsed?: string }[] };
 }
 
 const parsed = (source: string): Json => {
@@ -64,8 +64,12 @@ const parsed = (source: string): Json => {
   return read.ok ? read.diagram : {};
 };
 
-const rendered = (diagram: Json, lang: Lang): { layout: Placed; texts: string[] } => {
-  const { layout, svg } = draw("renderDiagram")(diagram, { lang });
+const rendered = (
+  diagram: Json,
+  lang: Lang,
+  design?: "classic",
+): { layout: Placed; texts: string[] } => {
+  const { layout, svg } = draw("renderDiagram")(diagram, { lang, design });
   const texts = [...svg.matchAll(/<(?:text|tspan)\b[^>]*>([^<]+)</gu)].map((m) => m[1] ?? "");
   return { layout: layout as unknown as Placed, texts };
 };
@@ -76,10 +80,17 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const mounted = (diagram: Json, lang: Lang): HTMLElement => {
+const mounted = (diagram: Json, lang: Lang, design?: "classic"): HTMLElement => {
   const host = document.createElement("div");
   document.body.appendChild(host);
-  players.push(draw("mountDiagram")(host, diagram, { lang, pausedAt: 0 }));
+  players.push(
+    draw("mountDiagram")(host, diagram, {
+      lang,
+      pausedAt: 0,
+      design,
+      ...(design ? { controls: "full" } : {}),
+    }),
+  );
   return host;
 };
 
@@ -93,7 +104,7 @@ describe("試す図以外の図の日本語の字の空白 (#3517)", () => {
     const texts = [
       ja.sideFrom(3),
       ja.steps("OAuth 2.0"),
-      // 列の図と配管の図の再生の部品の語は、最初に読む言葉の表から各図の置き場へ移した (#4046)
+      // 担当表とお金の流れ図の再生の部品の語は、最初に読む言葉の表から各図の置き場へ移した (#4046)
       LINEUP_WORDS.ja.lineupAt("tx1", 2),
       LINEUP_WORDS.ja.lineupAdded(["a1", "b2"]),
       LINEUP_WORDS.ja.lineupMissing("a1"),
@@ -113,8 +124,11 @@ describe("試す図以外の図の日本語の字の空白 (#3517)", () => {
   });
 
   it("time-ja-unit-names-join-without-space", () => {
-    const { layout } = rendered(parsed(TIME_SOURCE), "ja");
-    expect(layout.zoom?.columns.map((c) => c.head), "拡大の帯の列の上の字").toEqual([
+    const { layout } = rendered(parsed(TIME_SOURCE), "ja", "classic");
+    expect(
+      layout.zoom?.columns.map((c) => c.head),
+      "拡大の帯の列の上の字",
+    ).toEqual([
       "スロット3200 ・ 0秒",
       "スロット3201 ・ 12秒",
       "スロット3202 ・ 24秒",
@@ -125,17 +139,38 @@ describe("試す図以外の図の日本語の字の空白 (#3517)", () => {
       ["エポック100", "スロット3200〜3203"],
       ["エポック101", "スロット3204〜3207"],
     ]);
-    expect(layout.ticks?.map((t) => t.text), "目盛りの時刻の字").toEqual(["0秒", "48秒", "96秒"]);
+    expect(
+      layout.ticks?.map((t) => t.text),
+      "目盛りの時刻の字",
+    ).toEqual(["0秒", "48秒", "96秒"]);
+  });
+
+  it("handwritten-time-joins-japanese-units-on-separate-lines", () => {
+    const { layout, texts } = rendered(parsed(TIME_SOURCE), "ja");
+    expect(layout.zoom?.columns.map(({ head, elapsed }) => [head, elapsed])).toEqual([
+      ["スロット3200", "0秒"],
+      ["スロット3201", "12秒"],
+      ["スロット3202", "24秒"],
+      ["スロット3203", "36秒"],
+    ]);
+    expect(texts).toEqual(expect.arrayContaining(["スロット3200", "0秒"]));
   });
 
   it("pipe-ja-amount-has-no-space", () => {
     const diagram = parsed(PIPE_SOURCE);
-    const { texts } = rendered(diagram, "ja");
-    for (const text of ["+10ポイント", "−10ポイント", "10ポイント"]) expect(texts, `配管の図に「${text}」が描かれない`).toContain(text);
-    for (const text of texts) expect(text, `配管の図が和文と英数字の間に空白を持つ字を描く: ${text}`).not.toMatch(GAP);
-    const host = mounted(diagram, "ja");
-    const amounts = [...host.querySelectorAll('[data-dragon="flow-amount"]')].map((el) => el.textContent ?? "");
+    const { texts } = rendered(diagram, "ja", "classic");
+    for (const text of ["+10ポイント", "−10ポイント", "10ポイント"])
+      expect(texts, `配管の図に「${text}」が描かれない`).toContain(text);
+    for (const text of texts)
+      expect(text, `配管の図が和文と英数字の間に空白を持つ字を描く: ${text}`).not.toMatch(GAP);
+    const host = mounted(diagram, "ja", "classic");
+    const amounts = [...host.querySelectorAll('[data-dragon="flow-amount"]')].map(
+      (el) => el.textContent ?? "",
+    );
     expect(amounts, "図の下の矢印の量").toContain("10ポイント");
+    const handwritten = rendered(diagram, "ja").texts;
+    expect(handwritten).toContain("10ポイント");
+    for (const text of handwritten) expect(text).not.toMatch(GAP);
   });
 
   it("player-ja-steps-label-has-no-space", () => {
@@ -148,23 +183,50 @@ describe("試す図以外の図の日本語の字の空白 (#3517)", () => {
     const en = FIGURE_TEXT.en;
     expect(en.sideFrom(3), "英語の脇道の添え書き").toBe("Enterable from 3 states");
     expect(en.steps("Order"), "英語の段の一覧の名前").toBe("Steps of Order");
-    expect(rendered(exampleJson("order.en.json"), "en").layout.side?.notes, "英語の状態の図の脇道の添え書き").toEqual(["Not taken this time", "Enterable from 3 states"]);
-    const time = rendered(exampleJson("finality.en.json"), "en").layout;
-    expect(time.ticks?.map((t) => t.text), "英語の目盛りの時刻の字").toEqual(["0 min", "6.4 min", "12.8 min", "19.2 min"]);
+    expect(
+      rendered(exampleJson("order.en.json"), "en").layout.side?.notes,
+      "英語の状態の図の脇道の添え書き",
+    ).toEqual(["Not taken this time", "Enterable from 3 states"]);
+    const time = rendered(exampleJson("finality.en.json"), "en", "classic").layout;
+    expect(
+      time.ticks?.map((t) => t.text),
+      "英語の目盛りの時刻の字",
+    ).toEqual(["0 min", "6.4 min", "12.8 min", "19.2 min"]);
     expect(time.zoom?.columns[0]?.head, "英語の拡大の帯の列の上の字").toBe("slot 3200 · 0 s");
-    expect(rendered(exampleJson("swap.en.json"), "en").texts, "英語の配管の図の量").toContain("100 USDC");
+    expect(rendered(exampleJson("finality.en.json"), "en").layout.zoom?.columns[0]).toMatchObject({
+      head: "slot 3200",
+      elapsed: "0 s",
+    });
+    expect(rendered(exampleJson("swap.en.json"), "en").texts, "英語の配管の図の量").toContain(
+      "100 USDC",
+    );
     const diagram = exampleJson("order.en.json");
     const host = mounted(diagram, "en");
     expect(host.querySelector('[data-dragon="steps"]')?.getAttribute("aria-label"), "英語の読み上げの段の一覧の名前").toBe(`Steps of ${titleOf(diagram)}`);
   });
 
   it("figure-text-ja-keeps-latin-spaces", () => {
-    const time = rendered(exampleJson("finality.json"), "ja").layout;
-    expect(time.zoom?.columns[0]?.head.startsWith("slot 3200 "), `英字の目盛りの名前と数の間の空白が無い: ${time.zoom?.columns[0]?.head}`).toBe(true);
-    expect(time.regions?.find((r) => r.id === "zoom")?.note, "英字の目盛りの名前の拡大の帯の添え書き").toBe("4 slot");
+    const time = rendered(exampleJson("finality.json"), "ja", "classic").layout;
+    expect(
+      time.zoom?.columns[0]?.head.startsWith("slot 3200 "),
+      `英字の目盛りの名前と数の間の空白が無い: ${time.zoom?.columns[0]?.head}`,
+    ).toBe(true);
+    expect(
+      time.regions?.find((r) => r.id === "zoom")?.note,
+      "英字の目盛りの名前の拡大の帯の添え書き",
+    ).toBe("4 slot");
     expect(time.periods?.[0]?.name, "英字の区切りの名前").toBe("epoch 100");
-    expect(time.periods?.[0]?.range, "英字の目盛りの名前の区切りの範囲").toMatch(/^slot 3200\D+3231$/u);
-    expect(rendered(exampleJson("swap.json"), "ja").texts, "日本語の配管の図の英字のトークンの量").toContain("100 USDC");
+    expect(time.periods?.[0]?.range, "英字の目盛りの名前の区切りの範囲").toMatch(
+      /^slot 3200\D+3231$/u,
+    );
+    expect(
+      rendered(exampleJson("swap.json"), "ja").texts,
+      "日本語の配管の図の英字のトークンの量",
+    ).toContain("100 USDC");
+    expect(rendered(exampleJson("finality.json"), "ja").layout.zoom?.columns[0]).toMatchObject({
+      head: "slot 3200",
+      elapsed: "0秒",
+    });
   });
 
   it("figure-text-ja-keeps-warning-text", () => {

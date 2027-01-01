@@ -19,12 +19,27 @@ import "./all-kinds";
 
 const EXAMPLES = ["intro", "oauth", "ccip"] as const;
 
-const firstError = (parsed: Parsed): LineError | undefined => (parsed.ok ? undefined : parsed.errors[0]);
+const firstError = (parsed: Parsed): LineError | undefined =>
+  parsed.ok ? undefined : parsed.errors[0];
 
 const edge = (from: string, to: string, extra: Record<string, Json> = {}): Json => ({ type: "edge", from, to, carry: { kind: "envelope" }, ...extra });
 
 // 件の中で `git ls-files` を起こすと、混んだ機械で 1 件 10 秒の上限を超えうる (#3816)。file を読み込む段で 1 度だけ起こし、件はその結果を読む
-const DRAGON_FILES = await atLoad("repo の .dragon の file を git で挙げる", () => execFileSync("git", ["ls-files", "*.dragon"], { encoding: "utf8" }));
+const DRAGON_FILES = await atLoad("repo の .dragon の file を git で挙げる", () => {
+  const trackedAndAdded = execFileSync(
+    "git",
+    ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "*.dragon"],
+    { encoding: "utf8" },
+  )
+    .split("\0")
+    .filter(Boolean);
+  const removed = new Set(
+    execFileSync("git", ["ls-files", "--deleted", "-z", "--", "*.dragon"], {
+      encoding: "utf8",
+    }).split("\0"),
+  );
+  return [...new Set(trackedAndAdded)].filter((file) => !removed.has(file));
+});
 
 describe("記法から JSON へ", () => {
   it("notation-compiles-oauth-to-json", () => {
@@ -156,7 +171,7 @@ describe("記法から JSON へ", () => {
     const parse = api("parseNotation");
     const text = [
       'sequence "題 [下書き]"',
-      "box a as 送る 側 の アプリ [note: \"東京, 大阪\", icon: app]",
+      'box a as 送る 側 の アプリ [note: "東京, 大阪", icon: app]',
       'box b as "b[0] の箱" [note: "閉じ ] を含む"]',
       'box c as 引用 "の" 字 [note: "\\"引用\\" と \\\\ を含む"]',
       'strip "表: 一": "欄, 1", 欄2',
@@ -228,13 +243,23 @@ describe("記法から JSON へ", () => {
     const beforeStep = firstError(parse(["architecture 閉じない区画", "group 店", "  box レジ", "  box 倉庫", ...body].join("\n")));
     expect(beforeStep).toMatchObject({ line: 2, column: 1 });
     expect(beforeStep?.message).toContain("end");
+    expect(beforeStep?.message).toContain("group 店");
 
     // file の終わりまで閉じていない group も同じ
     expect(firstError(parse(["architecture 閉じない区画", "box 客", "group 店", "  box レジ"].join("\n")))).toMatchObject({ line: 3, column: 1 });
 
-    // group の中の group は、内側の group の行を示す
-    const nested = ["architecture 入れ子", "group 店", "  group 奥", "    box レジ", "  end", "end", "box 倉庫", ...body];
-    expect(firstError(parse(nested.join("\n")))).toMatchObject({ line: 3, column: 3 });
+    // 入れ子を使える構成図でも、閉じていない内側の区画の行を示す
+    const nested = [
+      "architecture 入れ子",
+      "group 店",
+      "  group 奥",
+      "    box レジ",
+      "    box 倉庫",
+      ...body,
+    ];
+    const inner = firstError(parse(nested.join("\n")));
+    expect(inner).toMatchObject({ line: 3, column: 3 });
+    expect(inner?.message).toContain("group 奥");
 
     // 開いていない所の end は、その end の行を示す
     const stray = ["architecture 余る end", "box レジ", "box 倉庫", "end", ...body];
@@ -281,9 +306,9 @@ describe("記法から JSON へ", () => {
     const parse = api("parseNotation");
     // 共有のブロック集の定義の file (`packages/dragon/blocks/<名前>.dragon`) は図でなく定義なので、
     // shared-blocks.test.ts の shared-blocks-read-and-have-examples が readBlocks で読む (#3455)
-    const files = DRAGON_FILES.get()
-      .split("\n")
-      .filter((file) => file !== "" && !/^packages\/dragon\/blocks\/[^/]+\.dragon$/u.test(file));
+    const files = DRAGON_FILES.get().filter(
+      (file) => !/^packages\/dragon\/blocks\/[^/]+\.dragon$/u.test(file),
+    );
     // 0 件で通らないように、repo の .dragon の file を数える
     expect(files.length, "git ls-files が .dragon の file を挙げない").toBeGreaterThan(0);
     const failed = files.flatMap((file) => {
@@ -325,8 +350,13 @@ describe("記法から JSON へ", () => {
   /** 図の種類ごとに、手引きの小節と README の描ける図の欄に出る呼び方。日本語と英語で持つ (#3317、#3881) */
   type Kind = "state" | "git" | "time" | "tree";
   const KIND_NAMES: Record<"ja" | "en", Record<Kind, string>> = {
-    ja: { state: "状態遷移図", git: "枝分かれの図", time: "時間軸の図", tree: "木の図" },
-    en: { state: "State diagram", git: "Git graph", time: "Time diagram", tree: "Tree diagram" },
+    ja: { state: "状態遷移図", git: "Gitのブランチ図", time: "タイムライン", tree: "ツリー図" },
+    en: {
+      state: "State diagram",
+      git: "Git branch diagram",
+      time: "Timeline",
+      tree: "Tree diagram",
+    },
   };
   /** package の README 2 つ。記法の節の見出しと、行の頭の語を並べる文を言葉ごとに持つ (#3317) */
   const PACKAGE_READMES = [
@@ -361,10 +391,10 @@ describe("記法から JSON へ", () => {
 
   /** repo の README 2 つの描ける図の欄が、その種類を挙げているかを確かめる */
   const expectRootListsKind = (kind: Kind): void => {
-    const ja = /^\| 描ける図 \| (.+) \|$/mu.exec(readRepo("README.ja.md"))?.[1] ?? "";
-    expect(ja, `README.ja.md の描ける図の欄に${KIND_NAMES.ja[kind]}が無い`).toContain(KIND_NAMES.ja[kind]);
-    const en = /^\| Diagram kinds \| (.+) \|$/mu.exec(readRepo("README.md"))?.[1] ?? "";
-    expect(en.toLowerCase(), `README.md の Diagram kinds の欄に ${KIND_NAMES.en[kind]} が無い`).toContain(KIND_NAMES.en[kind].toLowerCase());
+    const ja = sectionOf(readRepo("README.ja.md"), "描ける図");
+    expect(ja).toContain(KIND_NAMES.ja[kind]);
+    const en = sectionOf(readRepo("README.md"), "Diagram kinds");
+    expect(en).toContain(KIND_NAMES.en[kind]);
   };
 
   it("readme-notation-examples-parse", () => {
@@ -401,7 +431,11 @@ describe("記法から JSON へ", () => {
     for (const { path, words } of packageWords()) expect(words, `${path} の行の頭の語に state が無い`).toContain("`state`");
 
     // 手引きの状態遷移図の節は、`state` の行と `start` と `finish` の線の行を書き、始まりと終わりと通らない道を使う例を置く
-    type StateDiagram = { kind?: string; blocks?: { path?: unknown[] }; steps?: { events?: { from?: string; to?: string }[] }[] };
+    type StateDiagram = {
+      kind?: string;
+      blocks?: { path?: unknown[] };
+      steps?: { events?: { from?: string; to?: string }[] }[];
+    };
     for (const { path, part, example } of guideExamples<StateDiagram>("state")) {
       expect(part.includes("`state "), `${path} の状態遷移図の節に state の行が無い`).toBe(true);
       expect(part.includes("`start") && part.includes("finish`"), `${path} の状態遷移図の節に start と finish の線の行が無い`).toBe(true);
@@ -414,13 +448,16 @@ describe("記法から JSON へ", () => {
   });
 
   it("guide-notation-covers-git", () => {
-    // 記法の手引き 2 つが枝分かれの図 (#3164) の書き方を載せる。README は描ける図の欄と行の頭の語に挙げる (#3202、#3317、#3881)
+    // 記法の手引き 2 つがGitのブランチ図 (#3164) の書き方を載せる。README は描ける図の欄と行の頭の語に挙げる (#3202、#3317、#3881)
     expectRootListsKind("git");
     for (const { path, words } of packageWords()) for (const word of ["git", "branch", "commit"]) expect(words, `${path} の行の頭の語に ${word} が無い`).toContain(`\`${word}\``);
 
-    // 手引きの枝分かれの図の節は、`git` と `branch` と `commit` の行と、枝を切る `from` と札を動かす `HEAD ->` の行を書き、
+    // 手引きのGitのブランチ図の節は、`git` と `branch` と `commit` の行と、枝を切る `from` と札を動かす `HEAD ->` の行を書き、
     // 枝を切り、当て直し、merge commit を作り、札を動かす例を置く
-    type GitDiagram = { kind?: string; steps?: { events?: { type?: string; copy?: string; merge?: string }[] }[] };
+    type GitDiagram = {
+      kind?: string;
+      steps?: { events?: { type?: string; copy?: string; merge?: string }[] }[];
+    };
     for (const { path, part, example } of guideExamples<GitDiagram>("git")) {
       for (const word of ["git", "branch", "commit"]) expect(part.includes(`\`${word} `), `${path} の枝分かれの図の節に ${word} の行が無い`).toBe(true);
       expect(part.includes("from:") || part.includes("`from"), `${path} の枝分かれの図の節に枝を切る from の書き方が無い`).toBe(true);
@@ -435,13 +472,17 @@ describe("記法から JSON へ", () => {
   });
 
   it("guide-notation-covers-time", () => {
-    // 記法の手引き 2 つが時間軸の図 (#3165) の書き方を載せる。README は描ける図の欄と行の頭の語に挙げる (#3221、#3317、#3881)
+    // 記法の手引き 2 つがタイムライン (#3165) の書き方を載せる。README は描ける図の欄と行の頭の語に挙げる (#3221、#3317、#3881)
     const heads = ["time", "scale", "period", "row", "point", "zoom", "mark", "span"];
     expectRootListsKind("time");
     for (const { path, words } of packageWords()) for (const word of heads) expect(words, `${path} の行の頭の語に ${word} が無い`).toContain(`\`${word}\``);
 
-    // 手引きの時間軸の図の節は、8 つの行と針を進める `now ->` の行を書き、針を進め、印の色を変え、範囲を出し、物差しを満たす例を置く
-    type TimeDiagram = { kind?: string; blocks?: { strip?: { meters?: unknown[] } }; steps?: { events?: { type?: string }[] }[] };
+    // 手引きのタイムラインの節は、8 つの行と針を進める `now ->` の行を書き、針を進め、印の色を変え、範囲を出し、物差しを満たす例を置く
+    type TimeDiagram = {
+      kind?: string;
+      blocks?: { strip?: { meters?: unknown[] } };
+      steps?: { events?: { type?: string }[] }[];
+    };
     for (const { path, part, example } of guideExamples<TimeDiagram>("time")) {
       for (const word of heads) expect(part.includes(`\`${word} `), `${path} の時間軸の図の節に ${word} の行が無い`).toBe(true);
       expect(part.includes("`now ->"), `${path} の時間軸の図の節に針を進める now -> の行が無い`).toBe(true);
@@ -453,12 +494,12 @@ describe("記法から JSON へ", () => {
   });
 
   it("guide-notation-covers-tree", () => {
-    // 記法の手引き 2 つが木の図 (#3233) の書き方を載せる。README は描ける図の欄と行の頭の語に挙げる (#3235、#3317、#3881)
+    // 記法の手引き 2 つがツリー図 (#3233) の書き方を載せる。README は描ける図の欄と行の頭の語に挙げる (#3235、#3317、#3881)
     const heads = ["tree", "leaf", "node"];
     expectRootListsKind("tree");
     for (const { path, words } of packageWords()) for (const word of heads) expect(words, `${path} の行の頭の語に ${word} が無い`).toContain(`\`${word}\``);
 
-    // 手引きの木の図の節は、3 つの行を書き、値を持つ葉と親の例を置く
+    // 手引きのツリー図の節は、3 つの行を書き、値を持つ葉と親の例を置く
     type TreeDiagram = { kind?: string; steps?: { events?: { type?: string; hash?: string }[] }[] };
     for (const { path, part, example } of guideExamples<TreeDiagram>("tree")) {
       for (const word of heads) expect(part.includes(`\`${word} `), `${path} の木の図の節に ${word} の行が無い`).toBe(true);
@@ -469,9 +510,18 @@ describe("記法から JSON へ", () => {
   });
 
   it("docs-describe-try-stage", () => {
-    // 記法の手引き 2 つの試す図の小節が、舞台 (#3593) の行の書き方と、読める舞台の見本を持つ。種類ごとの書き方は README から手引きへ移した (#3881)
-    const headings = { ja: "試す図", en: "Try diagram" } as const;
-    type StageDiagram = { kind?: string; blocks?: { stage?: { press?: { keep?: boolean }; script?: { lines?: { when?: unknown[] }[] }[]; answers?: unknown[] } } };
+    // 記法の手引き 2 つのシミュレーション図の小節が、舞台 (#3593) の行の書き方と、読める舞台の見本を持つ。種類ごとの書き方は README から手引きへ移した (#3881)
+    const headings = { ja: "シミュレーション図", en: "Simulation" } as const;
+    type StageDiagram = {
+      kind?: string;
+      blocks?: {
+        stage?: {
+          press?: { keep?: boolean };
+          script?: { lines?: { when?: unknown[] }[] }[];
+          answers?: unknown[];
+        };
+      };
+    };
     for (const { path, lang, kinds } of GUIDES) {
       const section = sectionOf(readRepo(path), kinds);
       const part = section.split(new RegExp(`^### ${headings[lang]}$`, "mu"))[1]?.split(/^#{2,3} /mu)[0] ?? "";
@@ -495,8 +545,8 @@ describe("記法から JSON へ", () => {
   });
 
   it("docs-describe-try-inspect", () => {
-    // 記法の手引き 2 つの試す図の小節が、検査の場面 (#3597) の行の書き方と見た目の選び方と、読める検査の場面の見本を持つ。種類ごとの書き方は README から手引きへ移した (#3881)
-    const headings = { ja: "試す図", en: "Try diagram" } as const;
+    // 記法の手引き 2 つのシミュレーション図の小節が、検査の場面 (#3597) の行の書き方と見た目の選び方と、読める検査の場面の見本を持つ。種類ごとの書き方は README から手引きへ移した (#3881)
+    const headings = { ja: "シミュレーション図", en: "Simulation" } as const;
     type InspectDiagram = { blocks?: { stage?: { inspect?: { tests?: { fail?: unknown[] }[] } } } };
     for (const { path, lang, kinds } of GUIDES) {
       const section = sectionOf(readRepo(path), kinds);
@@ -519,19 +569,54 @@ describe("記法から JSON へ", () => {
     // 4 つの README は、何をする道具かの後に見本帳の場所、入れ方、最初の図の順に並び、もう 1 つの言葉の README へ link する (#3317)
     const CATALOG = "https://cardene777.github.io/dragon/";
     const readmes = [
-      { path: "README.md", install: "## Install", first: "## A first diagram", other: "[日本語](README.ja.md)" },
-      { path: "packages/dragon/README.md", install: "## Install", first: "## A first diagram", other: "[日本語](https://github.com/cardene777/dragon/blob/main/packages/dragon/README.ja.md)" },
-      { path: "README.ja.md", install: "## 入れ方", first: "## 最初の図", other: "[English](README.md)" },
-      { path: "packages/dragon/README.ja.md", install: "## 入れ方", first: "## 最初の図", other: "[English](README.md)" },
+      {
+        path: "README.md",
+        install: "## Install",
+        first: "## A first diagram",
+        other: "[日本語](README.ja.md)",
+      },
+      {
+        path: "packages/dragon/README.md",
+        install: "## Install",
+        first: "## A first diagram",
+        other:
+          "[日本語](https://github.com/cardene777/dragon/blob/main/packages/dragon/README.ja.md)",
+      },
+      {
+        path: "README.ja.md",
+        install: "## 入れ方",
+        first: "## 最初の図",
+        other: "[English](README.md)",
+      },
+      {
+        path: "packages/dragon/README.ja.md",
+        install: "## 入れ方",
+        first: "## 最初の図",
+        other: "[English](README.md)",
+      },
     ];
     for (const { path, install, first, other } of readmes) {
       const text = readRepo(path);
-      const at = [text.indexOf(other), text.indexOf(CATALOG), text.indexOf(`${install}\n`), text.indexOf(`${first}\n`)];
-      expect(at.every((i) => i > 0), `${path} に言葉の link、見本帳、入れ方、最初の図のどれかが無い`).toBe(true);
-      expect([...at].sort((a, b) => a - b), `${path} の冒頭の並びが違う`).toEqual(at);
+      const at = [
+        text.indexOf(other),
+        text.indexOf(CATALOG),
+        text.indexOf(`${install}\n`),
+        text.indexOf(`${first}\n`),
+      ];
+      expect(
+        at.every((i) => i > 0),
+        `${path} に言葉の link、見本帳、入れ方、最初の図のどれかが無い`,
+      ).toBe(true);
+      expect(
+        [...at].sort((a, b) => a - b),
+        `${path} の冒頭の並びが違う`,
+      ).toEqual(at);
       // 最初の図は読める dragon の囲みを持つ
       const fence = api("extractDiagrams")(text.slice(at[3] ?? 0))[0];
-      expect(fence !== undefined && api("parseNotation")(fence.source).ok, `${path} の最初の図が読めない`).toBe(true);
+      expect(
+        fence !== undefined && api("parseNotation")(fence.source).ok,
+        `${path} の最初の図が読めない`,
+      ).toBe(true);
     }
   });
 });
@@ -722,7 +807,7 @@ describe("箱の飛び先と段の出典 (#3199)", () => {
       { href: REPO, names: ["外の仕組み"] },
     ]);
 
-    // 時間軸の図 (#3165) の拡大の帯の箱も、時間軸の図を描く部品が飛び先への link にする。
+    // タイムライン (#3165) の拡大の帯の箱も、タイムラインを描く部品が飛び先への link にする。
     // 印の列と同じ名札の箱は線が届いた列 (目盛り 0) にだけ描き、届かない列は点線の枠だけを置く
     const time = api("parseNotation")(
       ["time 飛び先", "scale slot 12s 3", "row ブロック", "zoom 0-2", `box 提案者 [link: /diagrams/proposer]`, `box ブロック [link: ${REPO}]`, "step 送る", "  say 提案者からブロックへ送る。", "  提案者 -> ブロック [at: 0]", "  now -> 0"].join("\n"),
@@ -778,26 +863,64 @@ describe("箱の飛び先と段の出典 (#3199)", () => {
 
   it("notation-link-rejects-unsafe-url", () => {
     const parse = api("parseNotation");
-    const withLink = (url: string): string => ["architecture 飛び先の形", `box 入口 [link: "${url}"]`, "box 出口", "step 流す", "  say 流す。", "  入口 -> 出口"].join("\n");
-    const withSource = (url: string): string => ["architecture 出典の形", "box 入口", "box 出口", "step 流す", "  say 流す。", `  source 出典 [url: "${url}"]`, "  入口 -> 出口"].join("\n");
+    const withLink = (url: string): string =>
+      [
+        "architecture 飛び先の形",
+        `box 入口 [link: "${url}"]`,
+        "box 出口",
+        "step 流す",
+        "  say 流す。",
+        "  入口 -> 出口",
+      ].join("\n");
+    const withSource = (url: string): string =>
+      [
+        "architecture 出典の形",
+        "box 入口",
+        "box 出口",
+        "step 流す",
+        "  say 流す。",
+        `  source 出典 [url: "${url}"]`,
+        "  入口 -> 出口",
+      ].join("\n");
 
     // 頁を移る形 (`/` で始まる path と、http:// と https:// の URL) は受ける
     for (const url of ["/diagrams/entry", "/", `http://github.com/cardene777/dragon`, REPO]) {
-      expect(parse(withLink(url)).ok, `飛び先 ${url} を受けない: ${JSON.stringify(firstError(parse(withLink(url))))}`).toBe(true);
-      expect(parse(withSource(url)).ok, `出典 ${url} を受けない: ${JSON.stringify(firstError(parse(withSource(url))))}`).toBe(true);
+      expect(
+        parse(withLink(url)).ok,
+        `飛び先 ${url} を受けない: ${JSON.stringify(firstError(parse(withLink(url))))}`,
+      ).toBe(true);
+      expect(
+        parse(withSource(url)).ok,
+        `出典 ${url} を受けない: ${JSON.stringify(firstError(parse(withSource(url))))}`,
+      ).toBe(true);
     }
 
     // それ以外の形は、書いた行の番号を付けて断り、書ける形を示す
-    for (const url of ["javascript:alert(1)", "JavaScript:alert(1)", "data:text/html,<script>x</script>", "vbscript:msgbox(1)", "diagrams/entry", "ftp://github.com/cardene777/dragon"]) {
+    for (const url of [
+      "javascript:alert(1)",
+      "JavaScript:alert(1)",
+      "data:text/html,<script>x</script>",
+      "vbscript:msgbox(1)",
+      "diagrams/entry",
+      "ftp://github.com/cardene777/dragon",
+    ]) {
       for (const lang of ["ja", "en"] as const) {
         const box = firstError(parse(withLink(url), { lang }));
         expect(box, `${lang} 飛び先 ${url} を断らない`).toMatchObject({ line: 2 });
-        expect(box?.message, `${lang} 飛び先 ${url} の誤りが書ける形を示さない`).toContain("http://");
-        expect(box?.message, `${lang} 飛び先 ${url} の誤りが書ける形を示さない`).toContain("https://");
+        expect(box?.message, `${lang} 飛び先 ${url} の誤りが書ける形を示さない`).toContain(
+          "http://",
+        );
+        expect(box?.message, `${lang} 飛び先 ${url} の誤りが書ける形を示さない`).toContain(
+          "https://",
+        );
         const source = firstError(parse(withSource(url), { lang }));
         expect(source, `${lang} 出典 ${url} を断らない`).toMatchObject({ line: 6 });
-        expect(source?.message, `${lang} 出典 ${url} の誤りが書ける形を示さない`).toContain("http://");
-        expect(source?.message, `${lang} 出典 ${url} の誤りが書ける形を示さない`).toContain("https://");
+        expect(source?.message, `${lang} 出典 ${url} の誤りが書ける形を示さない`).toContain(
+          "http://",
+        );
+        expect(source?.message, `${lang} 出典 ${url} の誤りが書ける形を示さない`).toContain(
+          "https://",
+        );
       }
     }
   });

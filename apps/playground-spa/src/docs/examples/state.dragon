@@ -2,7 +2,7 @@ state 注文が届くまでの状態
 
 box 支払い待ち [note: 入金を待つ, color: amber, icon: clock]
 box 発送済み [note: 業者が運ぶ, color: violet, icon: truck]
-box 配達完了 [note: 受け取られた, color: green, icon: check]
+box 配達完了 [note: 受け取られた, color: blue, icon: check]
 box キャンセル [note: 払った分は返す, color: rose, icon: x]
 
 支払い待ち -> キャンセル: 取り消す

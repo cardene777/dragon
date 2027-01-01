@@ -1,0 +1,8 @@
+table 靴の送り方を比べる
+column mail as 普通便 [icon: mail]
+column fast as 速達 [main, icon: bolt]
+
+step 見る
+  say 結果を確かめる。
+  row 届くまで: 3日, 1日
+  source 使い方 [url: https://github.com/cardene777/dragon]

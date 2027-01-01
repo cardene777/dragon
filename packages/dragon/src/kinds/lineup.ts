@@ -1,3 +1,5 @@
+import { readerParts } from "../look/design";
+import { drawnLayout } from "../blocks/box/picture";
 /**
  * 列の図の描く部品の組 (#3248、#3656)。並べ方は図の種類の置き場 (`kinds/lineup/layout.ts`、#3348)、列とチップと封と札と見た目の規則は `render/lineup.ts` が持つ (#3239)。
  * 見た目の規則は列の図の SVG にだけ書き、ほかの図の SVG と最初に読む script に入れない (#3351)
@@ -7,12 +9,39 @@ import { drawLineup } from "../render/lineup";
 import { renderScenes } from "../blocks/scene/draw";
 import { mountScenes } from "../scene-player";
 import { layoutLineup, type LineupLayout } from "./lineup/layout";
-import type { KindParts } from "./parts";
+import { readerLayers } from "../layout/lineup/reader-layers";
+import { readerBoard } from "../layout/lineup/reader-layout";
+import type { KindParts } from "./kind-parts";
 
 export const parts: KindParts<LineupLayout> = {
   // 箱を横に並べると箱の名前が読めない幅では縦に組む (#3351)
-  layout: (diagram, lang, options) => layoutLineup(diagram, { lang, ...(options.width === undefined ? {} : { width: options.width }) }),
+  readerStillLayout: true,
+  layout: (diagram, lang, options) => {
+    const layout = layoutLineup(diagram, {
+      lang,
+      ...(options.width === undefined ? {} : { width: options.width }),
+      ...(options.description === undefined ? {} : { description: options.description }),
+    });
+    const reading =
+      options.figure && readerParts() && !layout.gauges?.length && !diagram.scenes
+        ? layout.shape === "board" || layout.shape === "stations"
+          ? readerBoard(diagram, layout, lang)
+          : readerLayers(diagram, layout, lang)
+        : undefined;
+    return reading
+      ? {
+          ...layout,
+          width: reading.width,
+          height: reading.height,
+          artworkTop: reading.artworkTop,
+          ...(reading.wireLegend ? { wireLegend: reading.wireLegend } : {}),
+          ...("links" in reading ? { links: reading.links } : {}),
+          reading,
+        }
+      : layout;
+  },
   draw: (layout, diagram, ctx, _subs, follow) => {
+    if (layout.reading) return drawnLayout(layout.reading, diagram, ctx);
     const lineup = drawLineup(layout, diagram, ctx.t, ctx);
     // 寄って追う窓は見出しの文 (図の題、段の題、説明) を描かない。図の幅で組んだ文は窓で切れ、段の題と説明は部品の帯が出すため (#3365)
     // 量の目盛り (#3880) は列の図の部品の後に描き、目盛りを持たない図の SVG と動きの名前を変えない
@@ -22,6 +51,13 @@ export const parts: KindParts<LineupLayout> = {
       node: lineup.chips,
       ...(gauges ? { top: gauges } : {}),
       css: `${lineup.css}${gaugeCss(layout.gauges)}`,
+      ...(ctx.paper &&
+      !ctx.settled &&
+      !ctx.pagePlayback &&
+      !follow &&
+      (layout.headlines.length > 1 || ctx.showDescription)
+        ? { stepTitleInside: true }
+        : {}),
       attrs: ` data-lineup-arrangement="${layout.arrangement}"`,
     };
   },

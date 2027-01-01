@@ -7,6 +7,9 @@
  * 種類の検査のfileがappのfileを読むと、その種類の検査も全ての種類の変更で選ばれるため、appのfileを読む件をこのfileへ集める。
  * 件は種類ごとの助けのfile (`<種類の検査>-playground-checks.ts`) に、元の名前と確かめのまま置く
  */
+import { join } from "node:path";
+import { beforeAll } from "vitest";
+import { atLoad } from "./at-load";
 import "./band-look-playground-checks";
 import "./cards-diagram-playground-checks";
 import "./chart-diagram-playground-checks";
@@ -37,3 +40,19 @@ import "./sankey-rows-playground-checks";
 import "./sankey-treemap-playground-checks";
 import "./scatter-look-playground-checks";
 import "./venn-diagram-playground-checks";
+
+const playgroundFile = (path: string): Promise<object> =>
+  import(/* @vite-ignore */ join(process.cwd(), "apps/playground-spa/src", path));
+const ENGLISH = await atLoad("棚の英語の字と見本を読む", async () => {
+  const { LATER_EXAMPLES } = (await playgroundFile("examples.ts")) as { LATER_EXAMPLES: unknown };
+  const { whenReady } = (await playgroundFile("site/later.ts")) as {
+    whenReady: (chunk: unknown) => Promise<unknown>;
+  };
+  const { whenText } = (await playgroundFile("text.ts")) as {
+    whenText: (lang: "en") => Promise<void>;
+  };
+  await Promise.all([whenText("en"), whenReady(LATER_EXAMPLES)]);
+});
+beforeAll(() => {
+  ENGLISH.get();
+});

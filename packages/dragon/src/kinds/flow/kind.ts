@@ -7,6 +7,15 @@ import type { Kind } from "../kind";
 
 export const kind: Kind = {
   name: "flow",
+  detail: {
+    headings: "flow",
+    targets: ["box", "edge", "group"],
+    follow: "ancestors",
+    resultsOnArrival: true,
+    sparePaths: true,
+  },
+  notation: { placement: { endpoints: ["start", "finish"] }, shapes: ["down"] },
+  boxColors: "status",
   accepts: ["place", "connect", "ride-on-line", "attach-to-box", "attach-to-figure"],
   later: true,
 };

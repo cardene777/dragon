@@ -4,15 +4,38 @@
  * cards、chart、cycle、er、flow、git、lineup、matrix、mind、pipe、sankey、state、time、tree、try、venn の部品は種類ごとの塊にし、最初の画面を描いた後に裏で読み始める (`main.tsx`)。
  * 塊は種類の描く部品と、その種類の個別ブロックの読み方を全て読む (`loadKind`)。図を描く所と書く所は、記法を読む前に種類の塊を待つ。
  * 読み込みの状態は見本の塊と同じ形で持ち (`later.ts`)、読めなかった時は失敗のまま持つ。
- * 時系列図と構成図の部品は最初に読む script に在るので、待たずに描ける。
+ * 時系列図は描画の入口に在る。構成図は配置が要る時に読み、ほかの種類と同様に待つ。
  */
-import { definesBlocks, LATER_KINDS, type LineStyle, loadKind, loadLine, loadLook, loadReadings, loadValidator, type SequenceShape } from "@cardenelabs/dragon/light";
+import {
+  type Diagram,
+  definesBlocks,
+  iconSetLoaded,
+  LATER_KINDS,
+  type LineStyle,
+  loadFor,
+  loadArtworkLogos,
+  loadIconSets,
+  loadKind,
+  loadLine,
+  loadLook,
+  loadReadings,
+  loadValidator,
+  type SequenceShape,
+  usesArtworkLogos,
+  usesIconSet,
+} from "@cardenelabs/dragon/light";
 
 import { useSyncExternalStore } from "react";
 
 import { type Later, type LaterChunk, laterChunk, useLater } from "./later";
 
-const CHUNKS = new Map(LATER_KINDS.map((kind): [string, LaterChunk<void>] => [kind, laterChunk(() => loadKind(kind))]));
+const CHUNKS = new Map(
+  LATER_KINDS.map((kind): [string, LaterChunk<void>] => [kind, laterChunk(() => loadKind(kind))]),
+);
+CHUNKS.set(
+  "architecture",
+  laterChunk(() => loadFor("architecture")),
+);
 
 /** 裏で読む塊の全部 */
 export const KIND_CHUNKS: readonly LaterChunk<void>[] = [...CHUNKS.values()];
@@ -27,10 +50,8 @@ const VALIDATOR = laterChunk(() => loadValidator());
 /**
  * 足したブロックの定義を読む処理の塊 (#3399、#3407)。読む処理は 1 つで、どの記法にも同じ物を使う。
  * 定義の版の行だけの記法を `loadReadings` に渡し、定義を読む処理を読む。
- * 見本帳の橋の見本の定義は絵柄集 Tabler の絵柄を持つ (#3489) ので、定義の `icon tabler:` の行も渡して絵柄集の表も一緒に読む。
- * 定義を持たない記法は待たないので、最初の画面は表を待たない
  */
-const DEFINITIONS = laterChunk(() => loadReadings("blocks 1\n  icon tabler:\n"));
+const DEFINITIONS = laterChunk(() => loadReadings("blocks 1\n"));
 
 /** 記法 `text` を読むのに要る、足したブロックの定義を読む処理の塊の状態。定義の行を持たない記法は待たずに届いた扱いにし、塊を読み始めない */
 export const useDefinitions = (text: string): Later<void> => useLater(definesBlocks(text) ? DEFINITIONS : KEPT);
@@ -42,7 +63,55 @@ export const definitionsReady = (text: string): boolean => !definesBlocks(text) 
 export const definitionsFailed = (text: string): boolean => definesBlocks(text) && DEFINITIONS.state().status === "failed";
 
 /** 定義を読む処理の塊が届くか読めなかった時に `listener` を呼ぶ。呼ぶと塊を読み始める。返した関数で外す */
-export const onDefinitionsSettled = (listener: () => void): (() => void) => DEFINITIONS.subscribe(listener);
+export const onDefinitionsSettled = (listener: () => void): (() => void) =>
+  DEFINITIONS.subscribe(listener);
+
+const TABLER = laterChunk(() => loadIconSets("blocks 1\n  icon tabler:"));
+
+export const needsTabler = (source: string | object): boolean =>
+  !iconSetLoaded("tabler") && usesIconSet(source);
+
+export const tablerPending = (source: string | object): boolean =>
+  needsTabler(source) && TABLER.state().status === "loading";
+
+export const useTabler = (source: string | object | undefined): Later<void> =>
+  useLater(source !== undefined && needsTabler(source) ? TABLER : KEPT);
+
+/** 絵柄とロゴの塊。その図が使う分だけを読むので、書いた字ごとに1つ持つ */
+const PARTS = new Map<string, LaterChunk<void>>();
+const READINGS = new Map<string, LaterChunk<void>>();
+
+export function useReadings(text: string): Later<void> {
+  let chunk = READINGS.get(text);
+  if (!chunk && text) {
+    chunk = laterChunk(() => loadReadings(text));
+    READINGS.set(text, chunk);
+  }
+  return useLater(chunk ?? KEPT);
+}
+
+/** 書いた字 `text` の絵柄とロゴが届いたか。どちらも使わない図は待たずに届いた扱いにする。`source` は `text` を読んだ物 */
+export function useParts(text: string, source: string | object | undefined): Later<void> {
+  let chunk = PARTS.get(text);
+  const tabler = useTabler(source);
+  if (chunk === undefined && source !== undefined && usesArtworkLogos(source)) {
+    chunk = laterChunk(() => loadArtworkLogos(source));
+    PARTS.set(text, chunk);
+  }
+  const artwork = useLater(chunk ?? KEPT);
+  return tabler.status === "loading" ? tabler : artwork;
+}
+
+/** 読んだ図 `diagram` の説明に書いた技術のロゴが届いたか。同じ名前の並びは1度だけ読むので、編集画面で字を打っても図は消えない */
+export function useLogos(diagram: Diagram | null): Later<void> {
+  const names = diagram && usesArtworkLogos(diagram) ? JSON.stringify(diagram.info) : "";
+  let chunk = PARTS.get(names);
+  if (chunk === undefined && diagram !== null && names !== "") {
+    chunk = laterChunk(() => loadArtworkLogos(diagram));
+    PARTS.set(names, chunk);
+  }
+  return useLater(chunk ?? KEPT);
+}
 
 /** 手描きの線 (#3643) に描き替える処理の塊。手描きの線を選んだ図だけが待つ */
 const PEN = laterChunk(() => loadLine("pen"));
@@ -74,7 +143,7 @@ export const useKind = (kind: string | undefined): Later<void> => useLater((kind
 /** 種類の塊を読めなかったか */
 export const kindFailed = (kind: string | undefined): boolean => kind !== undefined && CHUNKS.get(kind)?.state().status === "failed";
 
-/** 種類の塊が届いたか。初めから持つ種類 (時系列図と構成図) と、種類の読めない図は届いている */
+/** 種類の塊が届いたか。初めから持つ時系列図と、種類の読めない図は届いている */
 export function kindReady(kind: string | undefined): boolean {
   const chunk = kind === undefined ? undefined : CHUNKS.get(kind);
   return chunk === undefined || chunk.state().status === "ready";
@@ -97,4 +166,5 @@ export function onKindSettled(listener: () => void): () => void {
 }
 
 /** 全ての種類の塊の今の状態。読み始めていなければ読み始める。全ての種類の図を書き戻す棚の早見が待つ (#3349) */
-export const useAllKinds = (): Later<void> => useSyncExternalStore(onKindSettled, allKinds);
+export const useAllKinds = (wanted = true): Later<void> =>
+  useSyncExternalStore(wanted ? onKindSettled : KEPT.subscribe, wanted ? allKinds : KEPT.state);

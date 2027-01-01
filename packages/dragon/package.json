@@ -63,6 +63,16 @@
       "import": "./dist/fonts.js",
       "require": "./dist/fonts.cjs"
     },
+    "./site": {
+      "import": {
+        "types": "./dist/site.d.ts",
+        "default": "./dist/site.js"
+      },
+      "require": {
+        "types": "./dist/site.d.cts",
+        "default": "./dist/site.cjs"
+      }
+    },
     "./export": {
       "import": {
         "types": "./dist/export.d.ts",
@@ -93,6 +103,7 @@
         "default": "./dist/capture.cjs"
       }
     },
+    "./logos/*.js": "./dist/logos/*.js",
     "./frame": {
       "import": {
         "types": "./dist/frame.d.ts",
@@ -128,6 +139,7 @@
     "dist",
     "src",
     "!src/blocks/*/gallery",
+    "!src/export/logos",
     "blocks",
     "README.md",
     "THIRD_PARTY_NOTICES.md"
@@ -148,6 +160,9 @@
     "./src/render/pen-all.ts",
     "./src/render/look-all.ts",
     "./src/blocks/pop/cards-all.ts",
+    "./src/blocks/pop/detail-all.ts",
+    "./src/notation-json-read.ts",
+    "./src/layout/placement-render.ts",
     "./src/render/svg.ts"
   ],
   "scripts": {

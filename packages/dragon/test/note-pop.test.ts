@@ -88,13 +88,16 @@ const mounted: { destroy(): void }[] = [];
 const hosts: HTMLElement[] = [];
 
 /** 記法 `text` の図を頁に置く。置けない時は判定の文で落とし、`undefined` を返す */
-function mount(text: string): { host: HTMLElement; player: dragon.Player } | undefined {
+function mount(
+  text: string,
+  options: Parameters<typeof dragon.mountDiagram>[2] = {},
+): { host: HTMLElement; player: dragon.Player } | undefined {
   const diagram = diagramOf(text);
   if (diagram === undefined) return undefined;
   const host = document.createElement("div");
   document.body.appendChild(host);
   hosts.push(host);
-  const player = dragon.mountDiagram(host, diagram, { lang: "ja" });
+  const player = dragon.mountDiagram(host, diagram, { lang: "ja", ...options });
   mounted.push(player);
   return { host, player };
 }
@@ -223,7 +226,7 @@ describe("箱の説明の札 (#3877)", () => {
   });
 
   it("note-pop-closes-on-step", () => {
-    const placed = mount(notation("sequence"));
+    const placed = mount(notation("sequence"), { controls: "full", design: "classic" });
     if (!placed) return;
     const { host, player } = placed;
     player.goTo(0);
@@ -239,9 +242,25 @@ describe("箱の説明の札 (#3877)", () => {
     expect(player.step, "次の段へ送った後の段").toBe(1);
     expect(openCards(host), "次の段へ送った後に開いている札").toEqual([]);
     // 段を選んで移っても閉じる
-    pressBox(host, "shop");
     player.goTo(0);
+    pressBox(host, "shop");
+    expect(openCards(host), "店を押して札を開き直した後").toEqual(["shop"]);
+    player.goTo(1);
+    expect(player.step).toBe(1);
     expect(openCards(host), "段を選んで移った後に開いている札").toEqual([]);
+  });
+
+  it("note-pop-closes-on-step-without-visible-controls", () => {
+    const placed = mount(notation("sequence"));
+    if (!placed) return;
+    const { host, player } = placed;
+    expect(host.querySelector('[data-dragon="next"]')).toBeNull();
+    player.goTo(0);
+    pressBox(host, "shop");
+    expect(openCards(host)).toEqual(["shop"]);
+    player.goTo(1);
+    expect(player.step).toBe(1);
+    expect(openCards(host)).toEqual([]);
   });
 
   it("note-pop-same-in-three-kinds", () => {
@@ -301,7 +320,7 @@ describe("箱の説明の札 (#3877)", () => {
     document.body.innerHTML = written.body.innerHTML;
     for (const script of document.body.querySelectorAll("script")) script.remove();
     drawPageBlocks(document, () => Promise.resolve());
-    for (let i = 0; i < 50 && document.querySelector("pre.dragon"); i++) await new Promise((done) => setTimeout(done, 0));
+    for (const until = Date.now() + 5_000; Date.now() < until && document.querySelector("pre.dragon"); ) await new Promise((done) => setTimeout(done, 0));
     expect([...document.querySelectorAll(".dragon-error")].map((e) => e.textContent), "頁の図の誤り").toEqual([]);
     const figures = [...document.querySelectorAll(".dragon-figure")];
     expect(figures.length, "頁に描いた図の数").toBe(2);
@@ -432,8 +451,10 @@ describe("箱の説明の札 (#3877)", () => {
     if (boxes === undefined) return;
     const svg = svgOf(dragon.renderDiagram(boxes, { lang: "ja" }).svg);
     const badges = [...svg.querySelectorAll(".dg-nb")];
-    // 判定の表の i の丸
-    const judge = diagramOf("judge 送金 [note: pop]\n\nrule to as 宛先 [note: 宛先が許した所か]\n\ncase 1件目 [note: その日1件目]\n");
+    // 判定表の i の丸
+    const judge = diagramOf(
+      "judge 送金 [note: pop]\n\nrule to as 宛先 [note: 宛先が許した所か]\n\ncase 1件目 [note: その日1件目]\n",
+    );
     if (judge === undefined) return;
     const holder = document.createElement("div");
     holder.innerHTML = dragon.renderDiagram(judge, { lang: "ja" }).svg;

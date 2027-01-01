@@ -6,7 +6,9 @@
  * 色味の値は見本帳の `palettes.json` の写しで、色味ごとに明るい背景と暗い背景で別の値を持つ。
  */
 import palettes from "./palettes.json";
-import { FONTS, type Family } from "./fonts";
+import { HAND_DARK } from "./hand-dark";
+import { sceneSize } from "./typography";
+import { FONTS, HANDWRITTEN_FONT, type Family } from "./fonts";
 
 export type Theme = "light" | "dark";
 
@@ -28,6 +30,14 @@ export interface Palette {
 /** 色味を指定しない時と、知らない名前を渡した時に使う色味。 */
 export const DEFAULT_PALETTE = "paper";
 
+/** 判定の札の地に重ねる字。明るい澄んだ色は本文用の色より濃くして読む。 */
+const VERDICT_INK: Record<string, Partial<Record<Theme, { pass?: string; block?: string }>>> = {
+  clear: { light: { pass: "#2758be", block: "#a52e32" } },
+  sea: { light: { block: "#ab2023" }, dark: { block: "#ffac9e" } },
+};
+
+export const verdictInk = (palette: Palette, theme: Theme) => VERDICT_INK[palette.id]?.[theme];
+
 /**
  * 色味を指定しない時に図の種類ごとに使う色味 (#3398)。書かない種類は `DEFAULT_PALETTE`。
  * 配管の図は試作の配色を元にした紺と生成りで描く。紙と墨では暗い表示が黒地に茶色の液になり、トークンの液の色の差も小さい
@@ -40,11 +50,21 @@ export const PALETTES: Readonly<Record<string, Palette>> = Object.fromEntries(
     { id, ...p },
   ]),
 );
+const HAND_DARK_PALETTES = new Map<string, Palette>(
+  HAND_DARK.map(({ id, name, colors }) => {
+    const paper = PALETTES.handwritten!;
+    return [id, { ...paper, id, name, dark: { ...paper.dark, ...colors } }];
+  }),
+);
 
 /** 名前から色味を引く。指定が無いか、知らない名前 (外した墨と朱の `ink` を含む) なら紙と墨。 */
 export function resolvePalette(id?: string): Palette {
   const found = id !== undefined && Object.hasOwn(PALETTES, id) ? PALETTES[id] : undefined;
-  return found ?? (PALETTES[DEFAULT_PALETTE] as Palette);
+  return (
+    found ??
+    (id === undefined ? undefined : HAND_DARK_PALETTES.get(id)) ??
+    (PALETTES[DEFAULT_PALETTE] as Palette)
+  );
 }
 
 /**
@@ -142,7 +162,11 @@ export const FONT_STACKS = {
 } as const;
 
 /** 字の変数。字を使う所はどれもこの変数を読む (#3847) */
-export const FONT_VARS = `--sans:${FONT_STACKS.sans};--mono:${FONT_STACKS.mono}`;
+const fontVars = (sans: string) => `--sans:${sans};--mono:${FONT_STACKS.mono}`;
+export const FONT_VARS = fontVars(FONT_STACKS.sans);
+const HANDWRITTEN_STACK = `"${HANDWRITTEN_FONT}",${FONT_STACKS.sans}`;
+// Yusei Magic の字詰めは `2.4` の点や `ot` を次の字へ重ねる。`font` のまとめ書きが `font-kerning` を戻すので、変数で渡して各 CSS が最後に当てる
+export const HANDWRITTEN_FONT_VARS = `--sans:${HANDWRITTEN_STACK};--mono:${HANDWRITTEN_STACK};--kerning:none`;
 
 /**
  * 置いた頁の字の間と大文字の指定を戻す性質 (#3787)。定義は`plain-text.ts`に置き、描く本体と再生の部品と帯の枠はここから読む。
@@ -160,11 +184,24 @@ export interface TextStyle {
   family: Family;
 }
 
-export const text = (size: number, weight: number, family: Family = "sans"): TextStyle => ({
-  size,
-  weight,
-  family,
-});
+const sizes = new WeakMap<TextStyle, number>();
+export const normalSize = (style: TextStyle): number => sizes.get(style) ?? style.size;
+export const text = (
+  size: number,
+  weight: number,
+  family: Family = "sans",
+  role?: Parameters<typeof sceneSize>[1],
+): TextStyle => {
+  const style = {
+    get size() {
+      return sceneSize(size, role);
+    },
+    weight,
+    family,
+  };
+  sizes.set(style, size);
+  return style;
+};
 
 /** 字の大きさと太さ。どれも 10.5 以上にする。 */
 export const TYPE = {
@@ -173,8 +210,8 @@ export const TYPE = {
   boxSubStrong: text(11, 700),
   regionName: text(12.5, 700),
   regionNote: text(11, 500),
-  label: text(11, 600, "mono"),
-  labelJa: text(11, 650),
+  label: text(11, 600, "mono", "edge"),
+  labelJa: text(11, 650, "sans", "edge"),
   action: text(11, 650),
   badge: text(10.5, 700, "mono"),
   carrier: text(10.5, 700, "mono"),
@@ -304,6 +341,8 @@ export const LOOK = {
     minW: 92,
     padX: 12,
     radius: 12,
+    borderDash: 7,
+    borderGap: 5,
     icon: 24,
     iconRadius: 7,
     iconY: -16,
@@ -579,6 +618,9 @@ export const LOOK = {
     boxTop: 34,
     boxGap: 36,
     zoomBottom: 14,
+    zoomNoteExtra: 12,
+    zoomHeadLine: 14,
+    zoomTagGap: 5,
     sep: 12,
     zoomGap: 12,
     rowsTop: 24,
@@ -961,6 +1003,7 @@ export const MOTION = {
 
 /** 見せ方を決める字の大きさ。全体を枠に収めた時の一番小さい字がこれを下回ると寄って追う。 */
 export const READABLE_PX = 10.5;
+export const DETAIL_SCROLL = { narrow: 600, readableName: 13 } as const;
 /** 図の幅と高さに収める枠 (`fitWide` と `fitNarrow`) で、人の名前の字を描く大きさの下限 (px)。関数のモーダルで広い図の名前が読めなくなるのを防ぐ (Tracelyth #230) */
 export const FILL_NAME_PX = 8;
 /**

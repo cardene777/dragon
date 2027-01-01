@@ -2,7 +2,7 @@
 // Each chip is one task. Doing is limited to 3 tasks, and the count and ticks at the top of the column show how many are in it. Even an urgent task waits until a slot frees up. A task that needs fixing after review is sent back to Doing.
 lineup Limit work in progress to 3 on a kanban board
 
-role Developer [note: Works Doing from the top]
+role Developer [note: Takes the top card in Doing]
 role Reviewer [note: Checks the result]
 
 box Todo as To do

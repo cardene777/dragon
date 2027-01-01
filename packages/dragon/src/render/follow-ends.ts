@@ -20,7 +20,7 @@
  * その段は、種類が挙げた足した物 (`named`) も窓の端で切れると札を出す。
  */
 import { cs } from "../blocks/color/draw";
-import type { EndView, FollowEnds } from "../kinds/parts";
+import type { EndView, FollowEnds } from "../kinds/kind-parts";
 import { textWidth } from "../layout/measure";
 import { type Layout, type Point, type Rect, unionRect } from "../layout/scene";
 import { FOLLOW_ENDS_LOOK } from "../look/follow-ends";
@@ -105,11 +105,28 @@ export function followEnds<L extends Layout>(
     /** 段 `s` の窓の真ん中 `c` を、線の端の箱を窓に入れる所へ寄せ直す */
     const aim = (c: [number, number], s: number): [number, number] => {
       const { added, ends } = at(s);
-      if (ends.every((e) => cutOf(e.rect, win(c)) <= E.slack)) return c;
+      const cut = (rects: Rect[], point: [number, number]): number => {
+        const window = win(point);
+        return rects.reduce(
+          (sum, rect) => sum + Math.min(cutOf(rect, window), Math.max(rect.w, rect.h)),
+          0,
+        );
+      };
+      const beforeAdded = cut(added, c);
+      if (beforeAdded <= 0.5 && ends.every((e) => cutOf(e.rect, win(c)) <= E.slack)) return c;
       const r = LOOK.badge.r;
       const b = layout.badges.find((x) => x.step === s);
-      const disc = b && (!layout.strip || b.y < layout.strip.y) && b.y >= top ? { x: b.x - r, y: b.y - r, w: r * 2, h: r * 2 } : undefined;
-      const away = (p: Rect): number => (b ? Math.hypot(Math.max(0, p.x - b.x, b.x - p.x - p.w), Math.max(0, p.y - b.y, b.y - p.y - p.h)) : 0);
+      const disc =
+        b && (!layout.strip || b.y < layout.strip.y) && b.y >= top
+          ? { x: b.x - r, y: b.y - r, w: r * 2, h: r * 2 }
+          : undefined;
+      const away = (p: Rect): number =>
+        b
+          ? Math.hypot(
+              Math.max(0, p.x - b.x, b.x - p.x - p.w),
+              Math.max(0, p.y - b.y, b.y - p.y - p.h),
+            )
+          : 0;
       let held = disc;
       for (const p of [...moving(s), ...added].sort((u, w) => away(u) - away(w))) {
         const next = held ? unionRect([held, p]) : p;
@@ -133,10 +150,20 @@ export function followEnds<L extends Layout>(
         }
         return keep;
       };
-      const moved = clamp([axis(all.x + all.w / 2, f.x, f.w, vw, c[0]), axis(all.y + all.h / 2, f.y, f.h, vh, c[1])]);
-      // 窓の外に出た箱は箱の大きさまでを数える
-      const cut = (q: [number, number]): number => ends.reduce((sum, e) => sum + Math.min(cutOf(e.rect, win(q)), Math.max(e.rect.w, e.rect.h)), 0);
-      return cut(moved) < cut(c) - 0.5 ? moved : c;
+      const moved = clamp([
+        axis(all.x + all.w / 2, f.x, f.w, vw, c[0]),
+        axis(all.y + all.h / 2, f.y, f.h, vh, c[1]),
+      ]);
+      const afterAdded = cut(added, moved);
+      const endRects = ends.map((end) => end.rect);
+      const beforeEnds = cut(endRects, c);
+      const afterEnds = cut(endRects, moved);
+      // 到着した物と出どころの一方を映すために、もう一方を余計に切らない。
+      if (afterEnds > beforeEnds) return c;
+      return afterAdded < beforeAdded - 0.5 ||
+        (afterAdded <= beforeAdded + 0.5 && afterEnds < beforeEnds - 0.5)
+        ? moved
+        : c;
     };
 
     /** 窓 `w` の端で切れる線の端の箱 `e` の札。`blocks` は札を重ねない物 */

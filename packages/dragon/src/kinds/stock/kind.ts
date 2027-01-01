@@ -5,10 +5,37 @@
  */
 import type { Kind } from "../kind";
 
+export const STOCK_DECLARATIONS = [
+  "queue",
+  "table",
+  "row",
+  "pool",
+  "rule",
+  "item",
+  "event",
+] as const;
+export const STOCK_ACTIONS = [
+  "input",
+  "point",
+  "unlock",
+  "use",
+  "make",
+  "check",
+  "fail",
+  "refuse",
+  "line",
+  "pick",
+  "diff",
+  "set",
+  "note",
+] as const;
+
 export const kind: Kind = {
   name: "stock",
   accepts: [],
   // 種類の読み方が読む宣言の行。軽い入口は記法を読む前に、この種類の部品を読む
   fields: ["stock-pool", "stock-item", "stock-event"],
+  operationPresentation: true,
+  detail: { headings: "stockroom", targets: ["box", "edge"] },
   later: true,
 };

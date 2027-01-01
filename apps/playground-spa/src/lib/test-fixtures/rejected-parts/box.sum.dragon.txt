@@ -1,0 +1,9 @@
+sum 払う代金の出し方
+box orders as 注文
+box stock as 在庫
+
+step 見る
+  say 結果を確かめる。
+  term shoe as 靴: 8,500円 [icon: shopping-bag]
+  term ship as 送料: 800円 [op: +, icon: truck]
+  term total as 払う代金: 8,800円 [op: =, main, icon: wallet]

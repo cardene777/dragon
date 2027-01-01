@@ -12,8 +12,12 @@
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.png">
-<img src="docs/readme/hero.png" alt="An architecture diagram of a photo upload, paused at its last step with the player bar below it">
+<img src="docs/readme/hero.png" alt="Six example diagrams in two rows: architecture, flow, sequence, donut chart, tree, and Gantt chart">
 </picture>
+
+On a page the diagram opens still, and selecting an item highlights its connections in order.
+Videos and GIFs play one step at a time.
+A tree diagram shows how an organization, a site map, or a Merkle tree branches from parent to child.
 
 dragon turns a short text file into a diagram that plays one step at a time.
 It draws boxes, the lines between them, and what travels along those lines.
@@ -42,7 +46,7 @@ Every kind of diagram is assembled from blocks of fixed shapes, so all of them s
 |---|---|---|
 | Core blocks | Blocks that two or more diagram kinds share | box (`box`), step (`step`), color, icon |
 | Kind blocks | Blocks that only one diagram kind uses | the lifeline of a sequence diagram, the group of an architecture diagram (`group`) |
-| Connector blocks | Blocks that join two blocks | the edge (`->`), the merge of a git graph |
+| Connector blocks | Blocks that join two blocks | the edge (`->`), the merge of a Git branch diagram |
 
 A diagram is blocks put together.
 A diagram kind only decides how its blocks are laid out and which connections it accepts.
@@ -114,51 +118,71 @@ To draw it from code, parse it with `parseNotation` and pass the result to `moun
 
 ## Diagram kinds
 
-Each picture is the last step of an example in [`packages/dragon/examples`](packages/dragon/examples).
-Select a kind to read how to write it.
+### Structure
 
-<table>
-<tr>
-<td align="center" width="33%"><a href="packages/dragon/examples/quick-start.en.md#sequence-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/sequence-dark.png"><img src="docs/readme/kinds/sequence.png" alt="A sequence diagram" width="260"></picture><br>Sequence diagram</a></td>
-<td align="center" width="33%"><a href="packages/dragon/examples/quick-start.en.md#architecture-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/architecture-dark.png"><img src="docs/readme/kinds/architecture.png" alt="An architecture diagram" width="260"></picture><br>Architecture diagram</a></td>
-<td align="center" width="33%"><a href="packages/dragon/examples/quick-start.en.md#state-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/state-dark.png"><img src="docs/readme/kinds/state.png" alt="A state diagram" width="260"></picture><br>State diagram</a></td>
-</tr>
-<tr>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#git-graph"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/git-dark.png"><img src="docs/readme/kinds/git.png" alt="A git graph" width="260"></picture><br>Git graph</a></td>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#time-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/time-dark.png"><img src="docs/readme/kinds/time.png" alt="A time diagram" width="260"></picture><br>Time diagram</a></td>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#tree-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/tree-dark.png"><img src="docs/readme/kinds/tree.png" alt="A tree diagram" width="260"></picture><br>Tree diagram</a></td>
-</tr>
-<tr>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#lineup-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/lineup-dark.png"><img src="docs/readme/kinds/lineup.png" alt="A lineup diagram" width="260"></picture><br>Lineup diagram</a></td>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#try-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/try-dark.png"><img src="docs/readme/kinds/try.png" alt="A try diagram" width="260"></picture><br>Try diagram</a></td>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#pipe-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/pipe-dark.png"><img src="docs/readme/kinds/pipe.png" alt="A pipe diagram" width="260"></picture><br>Pipe diagram</a></td>
-</tr>
-<tr>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#chart"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/chart-dark.png"><img src="docs/readme/kinds/chart.png" alt="A chart" width="260"></picture><br>Chart</a></td>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#flow-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/flow-dark.png"><img src="docs/readme/kinds/flow.png" alt="A flow diagram" width="260"></picture><br>Flow diagram</a></td>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#cycle-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/cycle-dark.png"><img src="docs/readme/kinds/cycle.png" alt="A cycle diagram" width="260"></picture><br>Cycle diagram</a></td>
-</tr>
-<tr>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#mind-map"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/mind-dark.png"><img src="docs/readme/kinds/mind.png" alt="A mind map" width="260"></picture><br>Mind map</a></td>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#table-relation-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/er-dark.png"><img src="docs/readme/kinds/er.png" alt="A table relation diagram" width="260"></picture><br>Table relation diagram</a></td>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#two-axis-matrix"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/matrix-dark.png"><img src="docs/readme/kinds/matrix.png" alt="A two-axis matrix" width="260"></picture><br>Two-axis matrix</a></td>
-</tr>
-<tr>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#set-overlap-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/venn-dark.png"><img src="docs/readme/kinds/venn.png" alt="A set overlap diagram" width="260"></picture><br>Set overlap diagram</a></td>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#sankey-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/sankey-dark.png"><img src="docs/readme/kinds/sankey.png" alt="A Sankey diagram" width="260"></picture><br>Sankey diagram</a></td>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#owner-card-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/cards-dark.png"><img src="docs/readme/kinds/cards.png" alt="An owner card diagram" width="260"></picture><br>Owner card diagram</a></td>
-</tr>
-<tr>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#stock-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/stock-dark.png"><img src="docs/readme/kinds/stock.png" alt="A stock diagram" width="260"></picture><br>Stock diagram</a></td>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#pairs-diagram"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/pairs-dark.png"><img src="docs/readme/kinds/pairs.png" alt="A pairs diagram" width="260"></picture><br>Pairs diagram</a></td>
-</tr>
-<tr>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#checkout-diagram">Checkout diagram</a><br>A purchase model the reader can change</td>
-</tr>
-<tr>
-<td align="center"><a href="packages/dragon/examples/quick-start.en.md#judge-table">Judge table</a><br>A table that checks each case against the rules</td>
-</tr>
-</table>
+| Kind | What it shows |
+|---|---|
+| [Architecture diagram](packages/dragon/examples/quick-start.en.md#architecture-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/architecture-dark.png"><img src="docs/readme/kinds/architecture.png" alt="Architecture diagram" width="260"></picture> | Shows the parts of a system and what flows between them. |
+| [Money flow](packages/dragon/examples/quick-start.en.md#money-flow)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/pipe-dark.png"><img src="docs/readme/kinds/pipe.png" alt="Money flow" width="260"></picture> | Shows how much money or how many tokens move, from where to where. |
+| [Layer diagram](packages/dragon/examples/quick-start.en.md#layer-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/layers-dark.png"><img src="docs/readme/kinds/layers.png" alt="Layer diagram" width="260"></picture> | Stacks the layers of a system, each held up by the one below. |
+
+### Process
+
+| Kind | What it shows |
+|---|---|
+| [Flowchart](packages/dragon/examples/quick-start.en.md#flowchart)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/flow-dark.png"><img src="docs/readme/kinds/flow.png" alt="Flowchart" width="260"></picture> | Shows a procedure that branches on questions and answers. |
+| [Sequence diagram](packages/dragon/examples/quick-start.en.md#sequence-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/sequence-dark.png"><img src="docs/readme/kinds/sequence.png" alt="Sequence diagram" width="260"></picture> | Shows who asks whom for what, and what comes back, from top to bottom. |
+| [State diagram](packages/dragon/examples/quick-start.en.md#state-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/state-dark.png"><img src="docs/readme/kinds/state.png" alt="State diagram" width="260"></picture> | Shows which states one thing moves through. |
+| [Step diagram](packages/dragon/examples/quick-start.en.md#step-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/steps-dark.png"><img src="docs/readme/kinds/steps.png" alt="Step diagram" width="260"></picture> | Shows a procedure as one path from start to finish. |
+| [Cycle diagram](packages/dragon/examples/quick-start.en.md#cycle-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/cycle-dark.png"><img src="docs/readme/kinds/cycle.png" alt="Cycle diagram" width="260"></picture> | Shows work or seasons that repeat, as a loop. |
+| [Git branch diagram](packages/dragon/examples/quick-start.en.md#git-branch-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/git-dark.png"><img src="docs/readme/kinds/git.png" alt="Git branch diagram" width="260"></picture> | Shows the commits on each branch and the order they are merged. |
+
+### Relations
+
+| Kind | What it shows |
+|---|---|
+| [ER diagram](packages/dragon/examples/quick-start.en.md#er-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/er-dark.png"><img src="docs/readme/kinds/er.png" alt="ER diagram" width="260"></picture> | Shows which columns join one table to another. |
+| [Mind map](packages/dragon/examples/quick-start.en.md#mind-map)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/mind-dark.png"><img src="docs/readme/kinds/mind.png" alt="Mind map" width="260"></picture> | Spreads ideas out as branches from one word. |
+| [Tree diagram](packages/dragon/examples/quick-start.en.md#tree-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/tree-dark.png"><img src="docs/readme/kinds/tree.png" alt="Tree diagram" width="260"></picture> | Shows things that branch from parent to child, from top to bottom. |
+| [Mapping diagram](packages/dragon/examples/quick-start.en.md#mapping-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/match-dark.png"><img src="docs/readme/kinds/match.png" alt="Mapping diagram" width="260"></picture> | Joins each thing on the left to its match on the right. |
+| [Network diagram](packages/dragon/examples/quick-start.en.md#network-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/net-dark.png"><img src="docs/readme/kinds/net.png" alt="Network diagram" width="260"></picture> | Shows how things are connected and how strongly. |
+
+### Time and numbers
+
+| Kind | What it shows |
+|---|---|
+| [Chart](packages/dragon/examples/quick-start.en.md#chart)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/chart-dark.png"><img src="docs/readme/kinds/chart.png" alt="Chart" width="260"></picture> | Compares numbers with bars, lines, donuts, funnels, waterfalls, or dots. |
+| [Timeline](packages/dragon/examples/quick-start.en.md#timeline)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/time-dark.png"><img src="docs/readme/kinds/time.png" alt="Timeline" width="260"></picture> | Places what happened when along a line of time. |
+| [Gantt chart](packages/dragon/examples/quick-start.en.md#gantt-chart)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/plan-dark.png"><img src="docs/readme/kinds/plan.png" alt="Gantt chart" width="260"></picture> | Lays out when each task starts and ends over the dates. |
+| [Sankey diagram](packages/dragon/examples/quick-start.en.md#sankey-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/sankey-dark.png"><img src="docs/readme/kinds/sankey.png" alt="Sankey diagram" width="260"></picture> | Shows how a whole splits and where each share goes. |
+| [Formula](packages/dragon/examples/quick-start.en.md#formula)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/sum-dark.png"><img src="docs/readme/kinds/sum.png" alt="Formula" width="260"></picture> | Lines up what is added and taken away, up to the answer. |
+| [Gauge](packages/dragon/examples/quick-start.en.md#gauge)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/scale-dark.png"><img src="docs/readme/kinds/scale.png" alt="Gauge" width="260"></picture> | Shows on a scale whether the current value is too low or just right. |
+| [Heat map](packages/dragon/examples/quick-start.en.md#heat-map)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/heat-dark.png"><img src="docs/readme/kinds/heat.png" alt="Heat map" width="260"></picture> | Shows busy times and places, with deeper color where there is more. |
+| [Key figures](packages/dragon/examples/quick-start.en.md#key-figures)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/stat-dark.png"><img src="docs/readme/kinds/stat.png" alt="Key figures" width="260"></picture> | Puts the numbers that matter on large cards. |
+
+### Comparison
+
+| Kind | What it shows |
+|---|---|
+| [Decision table](packages/dragon/examples/quick-start.en.md#decision-table)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/judge-dark.png"><img src="docs/readme/kinds/judge.png" alt="Decision table" width="260"></picture> | Checks the conditions one by one and decides pass or fail. |
+| [Quadrant matrix](packages/dragon/examples/quick-start.en.md#quadrant-matrix)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/matrix-dark.png"><img src="docs/readme/kinds/matrix.png" alt="Quadrant matrix" width="260"></picture> | Sorts things by two axes and shows where each one falls. |
+| [Before and after](packages/dragon/examples/quick-start.en.md#before-and-after)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/compare-dark.png"><img src="docs/readme/kinds/compare.png" alt="Before and after" width="260"></picture> | Compares before and after, or two options, row by row. |
+| [Comparison table](packages/dragon/examples/quick-start.en.md#comparison-table)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/table-dark.png"><img src="docs/readme/kinds/table.png" alt="Comparison table" width="260"></picture> | Puts the candidates in columns and compares them row by row. |
+| [Venn diagram](packages/dragon/examples/quick-start.en.md#venn-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/venn-dark.png"><img src="docs/readme/kinds/venn.png" alt="Venn diagram" width="260"></picture> | Shows how groups overlap and how many are in each part. |
+| [Contrast diagram](packages/dragon/examples/quick-start.en.md#contrast-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/pairs-dark.png"><img src="docs/readme/kinds/pairs.png" alt="Contrast diagram" width="260"></picture> | Lines up the parts of two systems one to one. |
+
+### Parts and roles
+
+| Kind | What it shows |
+|---|---|
+| [Assignment board](packages/dragon/examples/quick-start.en.md#assignment-board)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/lineup-dark.png"><img src="docs/readme/kinds/lineup.png" alt="Assignment board" width="260"></picture> | Shows in lanes who handles what and how far it has moved. |
+| [Handover diagram](packages/dragon/examples/quick-start.en.md#handover-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/cards-dark.png"><img src="docs/readme/kinds/cards.png" alt="Handover diagram" width="260"></picture> | Shows cards or tickets passing from hand to hand. |
+| [Nested diagram](packages/dragon/examples/quick-start.en.md#nested-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/nest-dark.png"><img src="docs/readme/kinds/nest.png" alt="Nested diagram" width="260"></picture> | Shows smaller scopes inside larger ones. |
+| [Breakdown](packages/dragon/examples/quick-start.en.md#breakdown)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/parts-dark.png"><img src="docs/readme/kinds/parts.png" alt="Breakdown" width="260"></picture> | Splits a code or a sentence and shows what each part means. |
+| [Allocation diagram](packages/dragon/examples/quick-start.en.md#allocation-diagram)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/stock-dark.png"><img src="docs/readme/kinds/stock.png" alt="Allocation diagram" width="260"></picture> | Shows how much of what you have goes to whom. |
+| [Simulation](packages/dragon/examples/quick-start.en.md#simulation)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/try-dark.png"><img src="docs/readme/kinds/try.png" alt="Simulation" width="260"></picture> | Type a value, press a button, and see how the result changes. |
+| [Checkout trial](packages/dragon/examples/quick-start.en.md#checkout-trial)<br><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/kinds/checkout-dark.png"><img src="docs/readme/kinds/checkout.png" alt="Checkout trial" width="260"></picture> | Change the quantity and the delivery, and try the payment to the end. |
+
 
 ## What it does
 
@@ -167,7 +191,7 @@ Select a kind to read how to write it.
 | Source | JSON with a skeleton of kind, title, and steps, and a field for each block name (`blocks`). It carries a format version, and older versions are converted when read |
 | Notation | The dragon notation. The first English word of each line decides its kind. It converts to and from JSON, and names and text can be in any language |
 | Renderer | Draws the source on a page and plays it one step at a time |
-| Diagram kinds | Sequence diagram, architecture diagram, state diagram, git graph, time diagram, tree diagram, lineup diagram, try diagram, pipe diagram, chart, flow diagram, cycle diagram, mind map, table relation diagram, two-axis matrix, set overlap diagram, Sankey diagram, owner card diagram, checkout diagram, judge table |
+| Diagram kinds | 35 kinds, grouped in the list above. |
 | Export | The `dragon export` command writes MP4, GIF, HTML, PNG, and SVG from the same source |
 | HTML form | A diagram can also be written in HTML, one element per notation line, such as `<dg-sequence>` and `<dg-box>`. The `dragon convert` command turns notation and Markdown pages into HTML and back |
 
@@ -181,9 +205,40 @@ Every line follows these four rules.
 4. The only nesting is `group … end` and the scene's `scene … end`. A step runs until the next `step`, and indentation is for reading. Only the lines that continue a `say` must be indented deeper than `say`
 
 The [notation guide](packages/dragon/examples/quick-start.en.md) has every line form, and a section for each kind of diagram.
-A try diagram with `[shape: scenes]` on its first line lets the reader pick a scene.
-It then draws only that scene's exchanges in order and shows its answer ([how to write it](packages/dragon/examples/quick-start.en.md#scenes-look-of-a-try-diagram)).
+A simulation with `[shape: scenes]` on its first line lets the reader pick a scene.
+It then draws only that scene's exchanges in order and shows its answer ([how to write it](packages/dragon/examples/quick-start.en.md#scenes-look-of-a-simulation)).
 A full example of each kind is in [`packages/dragon/examples`](packages/dragon/examples).
+
+### Layout and details on press
+
+Layout is automatic. Use `row` and `gap` to set the order and spacing of boxes.
+Use `about` and `info` to add information that opens when a reader presses a part.
+
+```dragon
+architecture Deliver an order
+box app as Order page
+box ware as Warehouse
+row app, ware
+gap across 110
+about ware: Prepares the goods for each order.
+info ware Built with: PostgreSQL
+step Send the order
+  app -> ware: order
+```
+
+### Short JSON
+
+Leave out `version` and write the boxes and the lines in each step.
+
+```json
+{
+  "kind": "architecture",
+  "title": "Deliver an order",
+  "boxes": [{"id": "app", "name": "Order page"}, {"id": "ware", "name": "Warehouse"}],
+  "steps": [{"title": "Send the order", "lines": [{"from": "app", "to": "ware", "text": "order"}]}]
+}
+```
+
 
 ## Documentation
 

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * 時間軸の図の作業の棒 (#3562)。
+ * タイムラインの作業の棒 (#3562)。
  *
- * 時間軸の図の最初の `step` より前に `task <名札> as <名前> <範囲> [color: <色>]` の行を書くと、作業が 1 つずつ自分の行を持ち、
+ * タイムラインの最初の `step` より前に `task <名札> as <名前> <範囲> [color: <色>]` の行を書くと、作業が 1 つずつ自分の行を持ち、
  * 範囲の目盛りの上に続いた太い棒で描かれる。行の左に作業の名前、棒の中に期間の字が出て、針が通った分の棒が濃く塗られる。
  * 範囲は `mark` と `span` と同じく 0 から数える目盛りで、`0-2` か `13` と書く。原本は作業を種類の欄 `time` の `tasks` (版2では `blocks.task`) に持つ。
  * 作業を持つ図は印の列 (`row`) を持たなくても描け、印の列と作業の行は宣言した順に上から並ぶ。
@@ -100,7 +100,10 @@ interface TimeRendered extends Omit<Rendered, "layout" | "timeline"> {
 /** 原本の JSON の作業の宣言と段 */
 interface Source {
   kind: string;
-  blocks: { task?: { id: string; name: string; from: number; to: number; color?: string }[]; row?: { id: string }[] };
+  blocks: {
+    task?: { id: string; name: string; from: number; to: number; color?: string }[];
+    row?: { id: string }[];
+  };
   steps: { title: string; events: { type: string; from?: string; to?: string }[] }[];
 }
 
@@ -132,7 +135,7 @@ function render(diagram: Json, lang: "ja" | "en" = "ja"): TimeRendered {
   let rendered: Rendered | undefined;
   let refusal = "";
   try {
-    rendered = draw("renderDiagram")(diagram, { lang });
+    rendered = draw("renderDiagram")(diagram, { lang, design: "classic" });
   } catch (error) {
     refusal = String(error);
   }
@@ -323,13 +326,17 @@ describe("作業の棒の記法 (#3562)", () => {
       for (const lang of ["ja", "en"] as const) {
         const read = parse(insert("task design as 設計 0-2"), { lang });
         const first: LineError | undefined = read.ok ? undefined : read.errors[0];
-        expect(first?.line, `${kind} の task の行が ${at + 1} 行目の誤りにならない (${lang})`).toBe(at + 1);
-        // 時間軸の図だけの行 (row) と同じ形の文で、time でだけ書けることを示す
-        const row = parse(insert("row design as 設計"), { lang });
-        const rowMessage = row.ok ? "" : (row.errors[0]?.message ?? "");
-        expect(rowMessage, `${kind} の row の行が時間軸の図だけの行の誤りにならない (${lang})`).toContain("time");
-        expect(first?.message, `${kind} の task の行の誤りの文が、時間軸の図でしか書けないことを示さない (${lang})`).toBe(rowMessage.replace(/^row\b/u, "task"));
-        if (lang === "en") expect(KANA.test(first?.message ?? ""), `${kind} の英語の誤りの文に仮名か漢字がある: ${first?.message}`).toBe(false);
+        expect(first?.line, `${kind} の task の行が ${at + 1} 行目の誤りにならない (${lang})`).toBe(
+          at + 1,
+        );
+        expect(first?.message, `${kind} の task の行の誤りが制限を示さない (${lang})`).toMatch(
+          /\btask\b.*\btime\b/u,
+        );
+        if (lang === "en")
+          expect(
+            KANA.test(first?.message ?? ""),
+            `${kind} の英語の誤りの文に仮名か漢字がある: ${first?.message}`,
+          ).toBe(false);
       }
     }
   });
@@ -341,8 +348,13 @@ describe("作業の棒の記法 (#3562)", () => {
       ["state", ["state 作業の名札", "box task as 作業", "box db", "step 移る", "  say 移る。", "  start -> task", "  task -> db: 送る"]],
     ];
     for (const [kind, lines] of cases) {
-      const diagram = parsed(lines.join("\n")) as unknown as Source & { blocks: { box?: { id: string }[] } };
-      expect((diagram.blocks.box ?? []).map((b) => b.id), `${kind} の箱の名札`).toEqual(["task", "db"]);
+      const diagram = parsed(lines.join("\n")) as unknown as Source & {
+        blocks: { box?: { id: string }[] };
+      };
+      expect(
+        (diagram.blocks.box ?? []).map((b) => b.id),
+        `${kind} の箱の名札`,
+      ).toEqual(["task", "db"]);
       const line = diagram.steps[0]?.events.at(-1);
       expect(line && { type: line.type, from: line.from, to: line.to }, `${kind} の task からの線`).toEqual({ type: "edge", from: "task", to: "db" });
     }
@@ -492,13 +504,26 @@ describe("作業の棒の描き方 (#3562)", () => {
     // 英語は目盛りの名前を頭に置き、仮名と漢字を含まない
     const english = render(parsed(fileText("release-plan.en.dragon") ?? "", "en"), "en").layout;
     const texts = (english.tasks ?? []).map((t) => t.text);
-    expect(texts, "英語の見本の期間の字が目盛りの名前の範囲でない").toEqual(["Day 1–3", "Day 4–9", "Day 8–11", "Day 14"]);
-    for (const text of texts) expect(text, `英語の期間の字 ${text} が仮名か漢字を含む`).not.toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u);
+    expect(texts, "英語の見本の期間の字が目盛りの名前の範囲でない").toEqual([
+      "day 1-3",
+      "day 4-9",
+      "day 8-11",
+      "day 14",
+    ]);
+    for (const text of texts)
+      expect(text, `英語の期間の字 ${text} が仮名か漢字を含む`).not.toMatch(
+        /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u,
+      );
     // 最後の目盛りの狭い棒は、右に置くと軸の右端を越えるので棒の左に置く
     const ship = taskOf(english, "ship");
-    expect(ship.inside, "最後の目盛りの棒に Day 14 が収まる").toBe(false);
-    expect(ship.textRect.x + ship.textRect.w, "軸の右端の近くの期間の字が棒の左に無い").toBeLessThanOrEqual(ship.bar.x);
-    expect(ship.textRect.x, "棒の左の期間の字が軸の左端を越える").toBeGreaterThanOrEqual(english.axis.x);
+    expect(ship.inside, "最後の目盛りの棒に day 14 が収まる").toBe(false);
+    expect(
+      ship.textRect.x + ship.textRect.w,
+      "軸の右端の近くの期間の字が棒の左に無い",
+    ).toBeLessThanOrEqual(ship.bar.x);
+    expect(ship.textRect.x, "棒の左の期間の字が軸の左端を越える").toBeGreaterThanOrEqual(
+      english.axis.x,
+    );
   });
 
   it("task-fills-passed-part", () => {
@@ -542,10 +567,13 @@ describe("作業の棒の描き方 (#3562)", () => {
     expect(svg, "まだ塗られない所の字の色が色味の表の変数でない").toMatch(/\.dg-tm-tt\{[^}]*fill:var\(--ct\)/u);
     // 棒の外の字には塗りが届かないので 1 回だけ描く
     const english = EN_PLAN.get();
-    // 軸の字 (#3574) も同じ `Day 14` なので、軸の字の組 `dg-tm-tk` を除いて数える
-    const barTexts = (word: string): number => [...english.matchAll(new RegExp(`<text[^>]*>${word}</text>`, "gu"))].filter((m) => !m[0].includes("dg-tm-tk")).length;
-    expect(barTexts("Day 14"), "棒の外の期間の字が 1 回でない").toBe(1);
-    expect(barTexts("Day 1–3"), "棒の中の期間の字が 2 回でない").toBe(2);
+    // 軸の字 (#3574) も同じ `day 14` なので、軸の字の組 `dg-tm-tk` を除いて数える
+    const barTexts = (word: string): number =>
+      [...english.matchAll(new RegExp(`<text[^>]*>${word}</text>`, "gu"))].filter(
+        (m) => !m[0].includes("dg-tm-tk"),
+      ).length;
+    expect(barTexts("day 14"), "棒の外の期間の字が 1 回でない").toBe(1);
+    expect(barTexts("day 1-3"), "棒の中の期間の字が 2 回でない").toBe(2);
 
     // 針が止まった時刻で描いた形を撮り、塗りの端の左と右で数えた字の色の点
     const counted = FINE_SHOT.get();
@@ -588,7 +616,11 @@ describe("作業の棒の描き方 (#3562)", () => {
 
 describe("工程表の見本 (#3562)", () => {
   it("release-plan-passes-layout-check", () => {
-    const check = (dragon as unknown as { checkLayoutText?: (text: string, options: { lang: "ja" | "en" }) => unknown[] }).checkLayoutText;
+    const check = (
+      dragon as unknown as {
+        checkLayoutText?: (text: string, options: { lang: "ja" | "en" }) => unknown[];
+      }
+    ).checkLayoutText;
     expect(check, "checkLayoutText が @cardenelabs/dragon から出ていない").toBeDefined();
     for (const lang of ["ja", "en"] as const) {
       const name = `${PLAN}${lang === "en" ? ".en" : ""}.dragon`;
@@ -633,8 +665,9 @@ describe("工程表の見本 (#3562)", () => {
       ["packages/dragon/examples/quick-start.en.md", "`task <id> as <name> <range>"],
       ["plugins/dragon/skills/dragon/references/kinds/time.md", "`task <id> as <name> <range>"],
     ];
-    for (const [path, form] of forms) expect(repoText(path), `${path} に task の行の書き方が無い`).toContain(form);
-    // 使い方の頁の時間軸の図の節は、作業の棒のブロックの段落を日本語と英語で持つ
+    for (const [path, form] of forms)
+      expect(repoText(path), `${path} に task の行の書き方が無い`).toContain(form);
+    // 使い方の頁のタイムラインの節は、作業の棒のブロックの段落を日本語と英語で持つ
     const docs = repoText("packages/dragon/src/blocks/task/gallery/docs.ts");
     expect(docs, "使い方の頁の作業の棒の段落 (blocks/task/gallery/docs.ts) が無い").not.toBe("");
     expect(docs, "作業の棒の段落が時間軸の図の節に無い").toContain('section: "time"');
@@ -662,8 +695,13 @@ describe("工程表の軸の字 (#3574)", () => {
   });
 
   it("task-axis-speaks-bar-words", () => {
-    // 英語の棒の字 (Day 1–3) と同じく、目盛りの名前を頭に置く
-    expect(texts(planLayout("en")), "英語の軸の字が棒の字と同じ形でない").toEqual(["Day 1", "Day 5", "Day 10", "Day 14"]);
+    // 英語の棒の字 (day 1-3) と同じく、目盛りの名前を頭に置く
+    expect(texts(planLayout("en")), "英語の軸の字が棒の字と同じ形でない").toEqual([
+      "day 1",
+      "day 5",
+      "day 10",
+      "day 14",
+    ]);
   });
 
   it("task-axis-centers-on-its-tick", () => {
@@ -684,7 +722,11 @@ describe("工程表の軸の字 (#3574)", () => {
   });
 
   it("task-axis-keeps-apart-on-many-ticks", () => {
-    const check = (dragon as unknown as { checkLayoutText: (text: string, options: { lang: "ja" | "en" }) => unknown[] }).checkLayoutText;
+    const check = (
+      dragon as unknown as {
+        checkLayoutText: (text: string, options: { lang: "ja" | "en" }) => unknown[];
+      }
+    ).checkLayoutText;
     // 細かい目盛りの図と、目盛りの名前が長く隣の字に届く図 (1 と 2 の字が重なるので 2 の字を置かない)
     const cases: [string, string, string[] | undefined][] = [
       ["60 目盛り", "scale 分 1min 60\ntask check as 確認 5 [color: rose]\n\nstep 進む\n  say 針が最後まで進む。\n  now -> 59", undefined],

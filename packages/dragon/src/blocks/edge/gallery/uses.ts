@@ -2,5 +2,6 @@
 import type { BlockUses } from "../../gallery";
 
 export const uses = {
+  "kind:net": (v) => v.diagram.kind === "net",
   "edge:->": (v) => v.edges.length > 0,
 } satisfies BlockUses;

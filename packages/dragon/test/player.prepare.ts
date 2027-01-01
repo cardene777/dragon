@@ -37,7 +37,8 @@ interface Rendered {
   diagram: Record<string, unknown>;
 }
 
-const render = (source: unknown, options: Record<string, unknown> = {}): Rendered => dragon.renderDiagram(source, options) as unknown as Rendered;
+const render = (source: unknown, options: Record<string, unknown> = {}): Rendered =>
+  dragon.renderDiagram(source, { design: "classic", ...options }) as unknown as Rendered;
 
 /** 携帯の幅で並べた配管の図の幅と、最初の槽の残高の字の高さ */
 function phoneLaid(file: string, lang: "ja" | "en", open?: number[]): { width: number; levelH?: number } {
@@ -69,16 +70,36 @@ export default function prepare() {
     /** 見本ごとの、書き出した頁の字の file に残る字 */
     pipeTexts: Object.fromEntries(
       PIPE_TEXT_SOURCES.map(([file, lang]) => {
-        const model = (render(exampleJson(file), { lang }) as unknown as { diagram: Parameters<typeof pipeTexts>[0] }).diagram;
+        const model = (
+          render(exampleJson(file), { lang }) as unknown as {
+            diagram: Parameters<typeof pipeTexts>[0];
+          }
+        ).diagram;
         return [file, pipeTexts(model, lang).join("")];
       }),
     ),
     /** 幅ごとに並べた、箱の名前が読める大きさから始める見本の幅と高さと段に関わる関係者の所 */
     readable: Object.fromEntries(
       READABLE_WIDTHS.map((width) => {
-        const { layout } = render(exampleJson(READABLE_SOURCE), { lang: "ja", width }) as unknown as { layout: { width: number; height: number; focus: { step: number; x: number; y: number; w: number; h: number }[] } };
+        const { layout } = render(exampleJson(READABLE_SOURCE), {
+          lang: "ja",
+          width,
+        }) as unknown as {
+          layout: {
+            width: number;
+            height: number;
+            focus: { step: number; x: number; y: number; w: number; h: number }[];
+          };
+        };
         return [width, { width: layout.width, height: layout.height, focus: layout.focus }];
       }),
-    ) as Record<(typeof READABLE_WIDTHS)[number], { width: number; height: number; focus: { step: number; x: number; y: number; w: number; h: number }[] }>,
+    ) as Record<
+      (typeof READABLE_WIDTHS)[number],
+      {
+        width: number;
+        height: number;
+        focus: { step: number; x: number; y: number; w: number; h: number }[];
+      }
+    >,
   };
 }

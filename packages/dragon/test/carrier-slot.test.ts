@@ -3,19 +3,19 @@
  * 運ぶ物の置き場 (#3176)。
  *
  * 構成図と状態遷移図では、運ぶ物を出し入れする箱が絵柄の右に点線の置き場の枠を持ち、運ぶ物は着いた後もそこに留まる。
- * 走り出す前は出る箱の置き場で待つので、段の番号を隠さない。時系列図には箱が無いので、生存線の脇に留まり、脇で待つ。
+ * 走り出す前は出る箱の置き場で待つので、段の番号を隠さない。シーケンス図には箱が無いので、生存線の脇に留まり、脇で待つ。
  * 運ぶ物の位置は描いた動きを時刻で読み、絵柄と枠は SVG の四角で読む。
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-// 状態遷移図と枝分かれの図の記法を読むので、全部入りの入口と同じく全てのブロックの読み方を登録する (#3349)
+// 状態遷移図とGitのブランチ図の記法を読むので、全部入りの入口と同じく全てのブロックの読み方を登録する (#3349)
 import { LOOK } from "../src/look/values";
 import { parseNotation } from "../src/parser";
 import { badgeRect, type Carried, cardOf, carried, carrierRect, doneRect, overlap, seatedAt, shownSlots, slotFramesOf, waiting } from "./carrier-support";
 import { api } from "./diagram-support";
-import { type Motion, motionOf } from "./motion-support";
-import type { Rect } from "./render-support";
+import { type Motion, motionFrom, motionOf as readerMotion } from "./motion-support";
+import { draw, type Rect } from "./render-support";
 import "../src/kinds/basics";
 import "../src/kind-use/architecture";
 import "../src/kind-use/state";
@@ -26,6 +26,9 @@ const diagram = (lines: string[]): unknown => {
   if (!parsed.ok) throw new Error(parsed.errors.map((e) => e.message).join(" / "));
   return parsed.diagram;
 };
+
+const motionOf = (source: unknown): Motion =>
+  motionFrom(draw("renderDiagram")(source, { design: "classic" }));
 
 /** 店が札を、客が硬貨を、同じ段に決済へ送る構成図。台帳は何も運ばない線だけを受ける */
 const ARCH = [
@@ -108,6 +111,24 @@ const resting = (m: Motion) =>
 const ids = (m: Motion): string[] => m.rendered.layout.boxes.map((b) => b.id);
 
 describe("運ぶ物の置き場 (#3176)", () => {
+  it.each([
+    { name: "構成図", lines: ARCH },
+    { name: "状態遷移図", lines: STATE },
+  ])("handwritten-carriers-appear-during-travel $name", ({ lines }) => {
+    const motion = readerMotion(diagram(lines));
+    const moving = [...motion.doc.querySelectorAll('[data-reveal="carrier"]')];
+    expect(moving.length).toBeGreaterThan(0);
+    expect(moving.every((part) => motion.opacity(part, 0) < 0.01)).toBe(true);
+    const { carriers, edges } = motion.rendered.timeline;
+    const times = [
+      ...carriers.map(({ start, end }) => (start + end) / 2),
+      ...edges.map(({ start, drawn }) => (start + drawn) / 2),
+    ];
+    expect(times.some((time) => moving.some((part) => motion.opacity(part, time) > 0.99))).toBe(
+      true,
+    );
+  });
+
   it("carrier-rests-beside-icon", () => {
     let checked = 0;
     for (const [name, lines] of [

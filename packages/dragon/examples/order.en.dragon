@@ -7,7 +7,7 @@ box awaiting as Awaiting payment [note: Waits for funds, color: amber, icon: clo
 box paid as Paid [note: Payment cleared, color: amber, icon: card]
 box packing as Packing [note: Off the shelf, color: blue, icon: box]
 box shipped as Shipped [note: With the carrier, color: violet, icon: truck]
-box delivered as Delivered [note: Handed over, color: green, icon: check]
+box delivered as Delivered [note: Handed over, color: blue, icon: check]
 box returning as Return requested [note: Awaiting the check, color: rose, icon: undo]
 box refunded as Refunded [note: Money goes back, color: rose, icon: yen]
 box cancelled as Cancelled [note: Payment returned, color: rose, icon: x]

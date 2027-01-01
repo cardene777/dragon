@@ -12,7 +12,7 @@
 | 段の中に`note <表>.<項目>: <文>`を書くと、その段で項目に式の札を添える | `pnpm exec vitest run packages/dragon/test/er-diagram.test.ts`の検査`er-note-shows-the-formula`が通る | #3618 |
 | 無い表か無い項目を指す`ref`を書くと、読む時に日本語と英語の誤りの文を返して図を作るのを拒む | `pnpm exec vitest run packages/dragon/test/er-diagram.test.ts`の検査`er-rejects-a-ref-to-a-missing-field`が通る | #3618 |
 | `ref`で結んでいない項目どうしの線を書くと、読む時に誤りの文を返して図を作るのを拒む | `pnpm exec vitest run packages/dragon/test/er-diagram.test.ts`の検査`er-rejects-a-line-between-unlinked-fields`が通る | #3618 |
-| 表が1つも無いか7つ以上在る図は、読む時に誤りの文を返して図を作るのを拒む | `pnpm exec vitest run packages/dragon/test/er-diagram.test.ts`の検査`er-rejects-too-few-or-too-many-tables`が通る | #3618 |
+| 表が無い図は誤りの文を返す。7つ以上の表は受け付ける | `pnpm exec vitest run packages/dragon/test/er-diagram.test.ts`の検査`er-requires-a-table-and-accepts-large-diagrams`が通る | #3618 |
 | 軽い入口 (`@cardenelabs/dragon/light`) で`loadFor`を待った後、表どうしの関係の図を読んで描ける | `pnpm exec vitest run packages/dragon/test/light-entry.test.ts`の検査`light-entry-draws-each-later-kind-after-load-for`が通る | #3618 |
 | 使い方の頁と`packages/dragon/examples/quick-start.md`と`packages/dragon/examples/quick-start.en.md`に、表どうしの関係の図の書き方の節が在る | `pnpm exec vitest run packages/dragon/test/kind-playground.test.ts`の検査`er-docs-describe-the-notation`が通る | #3618 #3881 |
 | ほかの種類の図では、`table`と`field`と`pick`を箱の名札として読める | `pnpm exec vitest run packages/dragon/test/er-diagram.test.ts`の検査`notation-keeps-er-words-plain-outside-er`が通る | #3618 |

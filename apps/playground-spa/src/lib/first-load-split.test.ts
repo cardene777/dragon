@@ -1,5 +1,5 @@
 /**
- * 見本帳が最初に読む script から、英語の画面の字と最初の見本 3 枚の英語の記法と、編集画面の棚の雛形を外して後から読む (#3646)。
+ * 見本帳が最初に読む script から、英語の画面の字と最初の見本1枚の英語の記法と、編集画面の棚の雛形を外して後から読む (#3646)。
  *
  * 最初に読む script は、build した頁の `index.html` が名指す script (`firstLoadFiles`)。
  * 「最初の script が持たない」検査は、移した物だけが持つ語が最初の script に無く、移した先の塊に在ることを見る。
@@ -15,21 +15,22 @@ import { atLoad } from "../../../../packages/dragon/test/at-load";
 
 import { BLOCK_ORDER, BLOCK_TEXT } from "../catalog/blocks.gen";
 import { BLOCK_SHELF } from "../catalog/blocks-shelf.gen";
+import { GUIDES } from "../docs/guide";
 import type { Lang } from "../text";
 import { builtDir, firstLoadFiles, root } from "./playground-support";
 
 /** 最初の画面の見本。日本語は最初の script に残し、英語だけを後から読む */
-const FIRST_SCREEN = ["intro", "oauth", "ccip"] as const;
+const FIRST_SCREEN = ["payment"] as const;
 const LANGS: readonly Lang[] = ["ja", "en"];
 const EXAMPLES = join(root, "packages/dragon/examples");
 const exampleFile = (key: string, lang: Lang): string => readFileSync(join(EXAMPLES, lang === "ja" ? `${key}.dragon` : `${key}.en.dragon`), "utf8").trimEnd();
 
 /** 英語の画面の字だけが持つ 1 文。概要の頁の見出しの下の文 */
-const ENGLISH_SENTENCE = "Diagrams you gave up on because the template could not hold them now build themselves from plain text.";
-/** 最初の見本 3 枚の英語の記法だけが持つ 1 行。OAuth の見本の 2 段目の語り */
-const ENGLISH_EXAMPLE_LINE = "  say The app makes a one-time code_verifier and uses its SHA-256 as the code_challenge. It also makes a state to recognise the return trip and keeps it.";
-/** 棚の雛形だけが持つ語。記法の早見の出典の行に置く穴の英語の名前 */
-const SHELF_WORD = "source name";
+const ENGLISH_SENTENCE = "Move anything later with one more line.";
+/** 最初の見本1枚の英語の記法だけが持つ 1 行。支払いの見本の2段目の語り */
+const ENGLISH_EXAMPLE_LINE = "  say The customer pays by card. The money moves to the payment service.";
+/** 記法の早見だけが持つ英語の文 */
+const GUIDE_SENTENCE = GUIDES.boxes.more![0]![2];
 /** 棚の部品の名前だけが持つ語。箱の中の処理の部品の英語の名前 (#4162) */
 const SHELF_PART_NAME = "Action inside a box";
 
@@ -101,7 +102,11 @@ const SHELF = await atLoad("入口と棚の雛形の塊を読み直し、全て�
   // 棚の雛形は全ての種類の図を書き戻して作るので、棚と同じく全ての種類の塊を待つ
   await Promise.all(light.LATER_KINDS.map((kind) => light.loadKind(kind)));
   const direct = await import("../editor/shelf-items");
-  return { light, first, later, templates, direct };
+  const guide = await import("../docs/guide-rows");
+  const examples = await import("../examples");
+  await later.whenReady(examples.LATER_EXAMPLES);
+  await (await import("../text")).whenText("en");
+  return { light, first, later, templates, direct, guide };
 });
 
 describe("最初に読む script から英語の字と見本と棚の雛形を外す (#3646)", () => {
@@ -111,12 +116,12 @@ describe("最初に読む script から英語の字と見本と棚の雛形を�
 
   it("first-load-carries-no-english-examples", () => {
     // 選んだ行が英語の見本の file から消えると、最初の script に無いことが何も確かめなくなる
-    expect(readFileSync(join(EXAMPLES, "oauth.en.dragon"), "utf8").split("\n"), "選んだ行が OAuth の英語の見本の file に無い").toContain(ENGLISH_EXAMPLE_LINE);
+    expect(readFileSync(join(EXAMPLES, "payment.en.dragon"), "utf8").split("\n"), "選んだ行が 支払いの英語の見本の file に無い").toContain(ENGLISH_EXAMPLE_LINE);
     expectMoved(ENGLISH_EXAMPLE_LINE, "english", "最初の見本の英語の記法", plainForms);
   });
 
-  it("first-load-carries-no-shelf-templates", () => {
-    expectMoved(SHELF_WORD, "shelf-items", "編集画面の棚の雛形", quotedForms);
+  it("first-load-carries-no-syntax-text", () => {
+    expectMoved(GUIDE_SENTENCE, "guide-rows", "記法の早見", plainForms);
   });
 
   // 頁の字の表が棚の部品の名前を引くと、名前と同じ値に在る組み立ても最初の script に入る (#4162)
@@ -159,7 +164,7 @@ describe("後から読むと、分ける前と同じ物を返す (#3646)", () =>
   });
 
   it("later-shelf-items-match", () => {
-    const { light, first, later, templates, direct } = SHELF.get();
+    const { light, first, later, templates, direct, guide } = SHELF.get();
     expect(first?.LATER_SHELF, "棚の雛形を後から読む塊 (`LATER_SHELF`) が無い").toBeDefined();
     expect(typeof later.whenReady, "後から読む塊が届くのを待つ口 (`whenReady`) が無い").toBe("function");
     if (!templates) return;
@@ -170,7 +175,7 @@ describe("後から読むと、分ける前と同じ物を返す (#3646)", () =>
     });
     expect(ids.length, "棚の部品を数えられない").toBeGreaterThan(0);
     expect(templates.PART_IDS, "後から読んだ棚の部品の並び").toEqual(ids);
-    const read = light.parseNotation(exampleFile("oauth", "ja"));
+    const read = light.parseNotation(exampleFile("payment", "ja"));
     expect(read.ok, "部品を足す先の見本が読めない").toBe(true);
     if (!read.ok) return;
     for (const lang of LANGS) {
@@ -186,23 +191,20 @@ describe("後から読むと、分ける前と同じ物を返す (#3646)", () =>
       });
       expect(names.length, `棚の部品の名前を数えられない (${lang})`).toBeGreaterThan(0);
       expect(templates.partNames(lang), `後から読んだ棚の部品の名前 (${lang})`).toEqual(Object.fromEntries(names));
-      const syntax = direct.syntaxLines(lang);
-      expect(syntax.length, `記法の早見の行を数えられない (${lang})`).toBeGreaterThan(0);
-      expect(templates.syntaxLines(lang), `後から読んだ記法の早見の行 (${lang})`).toEqual(syntax);
+      const syntax = guide.shelfSections(read.diagram.kind, lang);
+      expect(syntax[0]?.id).toBe("sequence");
+      const rows = guide.lineRows("sequence", lang);
+      expect(rows.length).toBeGreaterThan(0);
+      expect(syntax[0]?.rows.slice(0, rows.length)).toEqual(rows);
     }
   });
 
-  it("shelf-press-adds-word-take", () => {
-    const { direct } = SHELF.get();
+  it("shelf-press-shows-the-count", () => {
+    const { guide } = SHELF.get();
     for (const lang of LANGS) {
-      const word = lang === "ja" ? "<数>" : "<count>";
-      let lines: string[];
-      try {
-        lines = direct.syntaxLines(lang).find((entry) => entry.id === "press")?.lines ?? [];
-      } catch (error) {
-        lines = [`書き戻せない: ${error instanceof Error ? error.message : String(error)}`];
-      }
-      expect(lines.some((line) => line.startsWith("press ") && line.includes(`take: ${word}`)), `棚のpressの項目が件数の所に語を置いた行を足さない (${lang})\n${lines.join("\n")}`).toBe(true);
+      const section = guide.shelfSections("try", lang)[0];
+      expect(section?.id).toBe("try");
+      expect(section?.rows.some(({ code }) => code.startsWith("press ") && /take: \d+/u.test(code))).toBe(true);
     }
   });
 });

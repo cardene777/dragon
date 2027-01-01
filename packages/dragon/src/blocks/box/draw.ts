@@ -1,3 +1,7 @@
+import { GRID_PLACEMENT } from "../../look/grid-placement";
+import { PIPE_PAPER } from "../../look/pipe-paper";
+import { paintColorOf } from "../../look/color-role";
+import { boxLook, currentDesign, readerParts } from "../../look/design";
 /**
  * 箱の描き方 (#3345)。
  *
@@ -9,12 +13,24 @@
  */
 import type { PipeParty } from "../../kinds/pipe/layout";
 import type { PIPE_LOOK, PIPE_TYPE } from "../../look/pipe";
+import { textWidth } from "../../layout/measure";
 import { contentCenter, type Rect, type SceneBox } from "../../layout/scene";
-import { LOOK, MOTION, TYPE } from "../../look/values";
+import { LOOK, MOTION, type TextStyle, TYPE } from "../../look/values";
+import { HANDWRITTEN_FONT_BOX } from "../../look/typography";
 import { frameShape, partRadius } from "../../render/corner";
 import { ALWAYS, type Ink, type Shown } from "../../render/ink";
 import type { Motion } from "../../render/motion";
-import { activeKf, type Ctx, esc, nodeAttr, r1, rangeKf, write } from "../../render/parts";
+import {
+  activeKf,
+  type Ctx,
+  esc,
+  nodeAttr,
+  r1,
+  rangeKf,
+  svgIdPart,
+  write,
+} from "../../render/parts";
+import { revealObject, sceneInk } from "../../render/reveal";
 import type { Span } from "../../timeline";
 import { heldFrames } from "../carry/timing";
 import { cs } from "../color/draw";
@@ -35,8 +51,8 @@ export interface BoxTextY {
  */
 export const boxTextY = (boxes: readonly { icon?: string; slot?: Rect }[]): BoxTextY =>
   boxes.some((b) => drawsIcon(b.icon) || b.slot !== undefined)
-    ? { name: LOOK.box.nameY, sub: LOOK.box.subY }
-    : { name: LOOK.box.nameMid, sub: LOOK.box.subMid };
+    ? { name: boxLook().nameY, sub: boxLook().subY }
+    : { name: boxLook().nameMid, sub: boxLook().subMid };
 
 /** 箱の下の小さな字の移り変わり。`[時刻, 字, class]` の並びで、最初は元の字。 */
 export type SubChange = [number, string, string];
@@ -52,11 +68,22 @@ export function subLines(
   y: number,
   ink?: Ink[],
   x: number = box.cx,
+  ctx?: Ctx,
 ): string {
   const seq: SubChange[] = [[0, box.sub ?? "", "dg-ss"], ...changes];
+  const size = ctx?.boxNoteSize;
+  const sized = (style: TextStyle): TextStyle => (size ? { ...style, size } : style);
+  const css = `${box.solidNote ? "fill:var(--ink);" : ""}${size ? `font-size:${size}px` : ""}`;
+  const shade = (text: string) => (css ? text.replace("<text ", `<text style="${css}" `) : text);
   return seq
     .map(([t, text, cls], k) => {
       const next = seq[k + 1]?.[0];
+      if (ctx?.paper && changes.length) {
+        if (!text) return "";
+        const shown: Shown[] = [[t, next ?? ctx.m.finish]];
+        const type = sized(cls === "dg-ss" ? TYPE.boxSub : TYPE.boxSubStrong);
+        return `<g class="dg-a" style="${sceneInk(ctx, shown)}">${shade(write(ink, cls, x, y, text, type, shown, "middle"))}</g>`;
+      }
       const anim =
         k === 0
           ? next === undefined
@@ -69,27 +96,70 @@ export function subLines(
       const shown: Shown[] = [
         [k === 0 ? 0 : t, next === undefined ? Number.POSITIVE_INFINITY : next - MOTION.untilFade],
       ];
-      const style = cls === "dg-ss" ? TYPE.boxSub : TYPE.boxSubStrong;
+      const style = sized(cls === "dg-ss" ? TYPE.boxSub : TYPE.boxSubStrong);
       const drawn = write(ink, cls, x, y, text, style, shown, "middle");
-      return `<g${anim ? ` class="dg-a" style="${anim}"` : ""}>${drawn}</g>`;
+      return `<g${anim ? ` class="dg-a" style="${anim}"` : ""}>${shade(drawn)}</g>`;
     })
     .join("");
 }
 
 /** 箱の地と縁。上端 `y` から高さ `h`。動く段 (`act` の間) は縁に色を付け、外側に淡い光を足す。 */
-function cardFrame(box: SceneBox, ctx: Ctx, act: string | undefined, y: number, h: number): string {
+function cardShape(box: SceneBox, ctx: Ctx, y: number, h: number, cls: string, extra = ""): string {
   // 足した箱のブロックの形は、定義を読む処理と一緒に後から読む形の処理が描く (#3520)。読む前は今の箱の形で描く。
   // 手順の図の判断のひし形と本筋に無い箱の点線の縁は、手順の図の部品が渡す縁の描き方が描く (#3561)
-  const rect = (cls: string, extra = ""): string =>
-    ctx.frame?.(box, cls, extra, { x: box.x, y, w: box.w, h }, ctx.corner) ??
+  // 今回は通らない箱は、どの種類の図でも縁を点線にする
+  const dash = box.off && cls === "dg-st" ? ` stroke-dasharray="${LOOK.flow.dash}"` : "";
+  return (
     userBlockReader()?.shapes.draw(box.id, cls, extra, { x: box.x, y, w: box.w, h }) ??
+    ctx.frame?.(box, cls, extra, { x: box.x, y, w: box.w, h }, ctx.corner) ??
     frameShape(
       ctx.corner,
-      ` class="${cls}"${extra}`,
+      ` class="${cls}"${dash}${extra}`,
       { x: box.x, y, w: box.w, h },
-      `<rect class="${cls}" x="${r1(box.x)}" y="${r1(y)}" width="${r1(box.w)}" height="${h}" rx="${LOOK.box.radius}"${extra}/>`,
+      `<rect class="${cls}" x="${r1(box.x)}" y="${r1(y)}" width="${r1(box.w)}" height="${h}" rx="${boxLook().radius}"${dash}${extra}/>`,
+    )
+  );
+}
+
+function cardFrame(box: SceneBox, ctx: Ctx, act: string | undefined, y: number, h: number): string {
+  const rect = (cls: string, extra?: string) => cardShape(box, ctx, y, h, cls, extra);
+  const core = rect("dg-st", ` ${ctx.sh}`);
+  if (ctx.paper) {
+    const appearance = ctx.boxAppearance?.get(box.id);
+    if (!appearance) return core;
+    const role = box.color;
+    const pigment = role === "slate" ? "var(--ink)" : `var(--c-${role})`;
+    const fill =
+      appearance.fill === "all"
+        ? `fill:var(--face-${role},var(--sunk));`
+        : appearance.fill === "none"
+          ? "fill:var(--surf);"
+          : "";
+    const border = appearance.border?.color;
+    const rim =
+      border === "slate" ? "var(--ink)" : border ? `var(--c-${paintColorOf(border)})` : pigment;
+    const outline = appearance.border || appearance.color ? `stroke:${rim};` : "";
+    const dash = appearance.border?.dashed
+      ? `stroke-dasharray:${LOOK.box.borderDash}px ${LOOK.box.borderGap}px;`
+      : "";
+    const drawn =
+      fill || outline || dash ? rect("dg-st", ` ${ctx.sh} style="${fill}${outline}${dash}"`) : core;
+    if (appearance.fill === "none" || !appearance.pattern || appearance.pattern === "none")
+      return drawn;
+    const id = `box-pattern-${ctx.id}-${svgIdPart(box.id)}`;
+    const pattern = PIPE_PAPER.pattern;
+    const step = pattern.step / (currentDesign().type?.unit ?? 1);
+    const art =
+      appearance.pattern === "dots"
+        ? `<circle cx="${step / 2}" cy="${step / 2}" r="${pattern.dot}" fill="${pigment}" fill-opacity="${pattern.dotOpacity}"/>`
+        : `<path d="M${step / 2} -1V${step + 1}" stroke="${pigment}" stroke-width="${pattern.stripe}" stroke-opacity="${pattern.stripeOpacity}"/>`;
+    return (
+      drawn +
+      `<defs><pattern id="${id}" width="${step}" height="${step}" patternTransform="rotate(${pattern.angle})" patternUnits="userSpaceOnUse">${art}</pattern></defs>` +
+      rect("dg-box-pattern", ` pointer-events="none" style="fill:url(#${id});stroke:none"`)
     );
-  return `${act ? `<g class="dg-a" style="${act}">${rect("dg-halo")}</g>` : ""}${rect("dg-st", ` ${ctx.sh}`)}${act ? `<g class="dg-a" style="${act}">${rect("dg-on")}</g>` : ""}`;
+  }
+  return `${act ? `<g class="dg-a" style="${act}">${rect("dg-halo")}</g>` : ""}${core}${act ? `<g class="dg-a" style="${act}">${rect("dg-on")}</g>` : ""}`;
 }
 
 /**
@@ -102,12 +172,91 @@ export function card(
   on: number[],
   changes: SubChange[],
   lit?: Span[],
+  focused = false,
+  centerDescription = false,
 ): string {
-  const { icon, iconRadius, iconScale, iconY } = LOOK.box;
+  const B = boxLook();
+  const mode = currentDesign().surface?.shortBox;
   const inked = ctx.ink.length;
-  // 形を持つ箱は、名前と下の字と絵柄の行を形の内側に収めた真ん中に並べる (#3520)
-  const [tx, ty] = contentCenter(box);
-  const subs = subLines(box, ctx.m, changes, ty + ctx.boxText.sub, ctx.ink, tx);
+  const [cx, ty] = contentCenter(box);
+  const hasIcon = drawsIcon(box.icon);
+  const hasSub = Boolean(box.sub) || changes.some(([, text]) => text !== "");
+  const textHeight = TYPE.boxName.size + (hasSub ? TYPE.boxSub.size : 0);
+  const textGap = hasSub ? B.subY - B.nameY - TYPE.boxSub.size : 0;
+  const compact = readerParts();
+  const stack =
+    mode &&
+    hasIcon &&
+    (compact || box.h >= B.icon + textHeight + textGap + mode.gap + mode.pad * 2);
+  const inline = mode && hasIcon && !stack;
+  const icon = inline
+    ? Math.min(
+        B.icon,
+        Math.max(mode.minimum, box.h - 2 * mode.pad),
+        Math.max(
+          0,
+          box.w -
+            2 * mode.pad -
+            mode.gap -
+            Math.max(textWidth(box.name, TYPE.boxName), textWidth(box.sub ?? "", TYPE.boxSub)),
+        ),
+      )
+    : B.icon;
+  const lead = inline ? icon + mode.gap : 0;
+  const tx = cx + lead / 2;
+  const rowGap = compact && mode ? mode.gap / 2 : (mode?.gap ?? 0);
+  const top = ty - (textHeight + (compact ? rowGap : textGap) + (stack ? B.icon + rowGap : 0)) / 2;
+  const centerNote =
+    (centerDescription || (mode && !box.slot && !box.shape && !box.lines)) && hasSub;
+  const { ascent, descent } = HANDWRITTEN_FONT_BOX;
+  const stackLook =
+    stack && box.centeredStack ? currentDesign().composition?.architecture.grid : undefined;
+  const nameSize = ctx.boxNameSize ?? TYPE.boxName.size;
+  const noteSize = ctx.boxNoteSize ?? TYPE.boxSub.size;
+  const composition = currentDesign().composition?.architecture.grid;
+  const unit = currentDesign().type?.unit ?? 1;
+  const alignedText =
+    box.centeredStack && !hasIcon && composition
+      ? (compact
+          ? (GRID_PLACEMENT.text.noteY - GRID_PLACEMENT.text.nameY) / unit
+          : composition.noteAt - composition.nameAt) +
+        ((ascent - descent) * (noteSize - nameSize)) / 2
+      : undefined;
+  const noteLead =
+    alignedText ??
+    B.subY -
+      B.nameY +
+      (nameSize - TYPE.boxName.size) * descent +
+      (noteSize - TYPE.boxSub.size) * ascent;
+  const centreText = stackLook && compact ? GRID_PLACEMENT.text : undefined;
+  const nameY = centreText
+    ? box.y + centreText.nameY / unit + ((ascent - descent) * TYPE.boxName.size) / 2
+    : stackLook
+      ? ty + stackLook.nameAt + ((ascent - descent) * TYPE.boxName.size) / 2
+      : mode && hasIcon
+        ? top + (stack ? B.icon + rowGap : 0) + TYPE.boxName.size * 0.82
+        : centerNote
+          ? ty + (nameSize * ascent - noteLead - noteSize * descent) / 2
+          : ty + (ctx.t.reveal && box.shape ? TYPE.boxName.size * 0.33 : ctx.boxText.name);
+  const subY = centreText
+    ? box.y + centreText.noteY / unit + ((ascent - descent) * TYPE.boxSub.size) / 2
+    : stackLook
+      ? ty + stackLook.noteAt + ((ascent - descent) * TYPE.boxSub.size) / 2
+      : mode && hasIcon
+        ? nameY + (compact ? TYPE.boxSub.size + rowGap : B.subY - B.nameY)
+        : centerNote
+          ? nameY + noteLead
+          : ty + ctx.boxText.sub;
+  const iy = centreText
+    ? box.y + centreText.iconY / unit
+    : stackLook
+      ? ty + stackLook.iconAt
+      : stack
+        ? top + B.icon / 2
+        : inline
+          ? ty
+          : ty + B.iconY;
+  const subs = subLines(box, ctx.m, changes, subY, ctx.ink, tx, ctx);
   const act = lit
     ? lit.length > 0
       ? rangeKf(
@@ -121,7 +270,12 @@ export function card(
   // 置き場を持つ箱は絵柄を左へ寄せ、右に置き場の場所を空ける (#3176)。
   // 点線の枠は運ぶ物が座っている間だけ見せ、空の間は消す。最後の段に空の四角が残ると作りかけに見えるため (#3518)。
   // 枠の幅はその間に座る物に沿わせ、幅の違う物が出入りする箱は幅ごとの枠を持つ (#3723)。物が座らない箱は今までどおり見えない枠を 1 つ置く
-  const ix = box.iconX ?? tx;
+  const ix = inline
+    ? cx -
+      (Math.max(textWidth(box.name, TYPE.boxName), textWidth(box.sub ?? "", TYPE.boxSub)) +
+        mode.gap) /
+        2
+    : (box.iconX ?? (mode ? cx : tx));
   const slotRect = box.slot;
   const held = slotRect ? heldFrames(slotRect, ctx.seats, LOOK.slot.pad) : [];
   const slot = slotRect
@@ -133,8 +287,8 @@ export function card(
         .join("")
     : "";
   let mark = "";
-  if (drawsIcon(box.icon)) {
-    const rect = { x: ix - icon / 2, y: ty + iconY - icon / 2, w: icon, h: icon };
+  if (hasIcon && icon > 0) {
+    const rect = { x: ix - icon / 2, y: iy - icon / 2, w: icon, h: icon };
     ctx.ink.push({
       text: `${box.name} の絵柄`,
       rect,
@@ -142,18 +296,39 @@ export function card(
       boxed: true,
       part: { kind: "icon", box: box.name },
     });
-    mark = `<rect class="dg-ic" x="${r1(rect.x)}" y="${r1(rect.y)}" width="${icon}" height="${icon}" rx="${partRadius(ctx.corner, iconRadius)}"/>${glyph(box.icon, ix, ty + iconY, iconScale)}`;
+    mark = `<rect class="dg-ic" x="${r1(rect.x)}" y="${r1(rect.y)}" width="${icon}" height="${icon}" rx="${partRadius(ctx.corner, B.iconRadius)}"/>${glyph(box.icon, ix, iy, icon === B.icon ? B.iconScale : (B.iconScale * icon) / B.icon)}`;
   }
   // 手順の図は、本筋に無い箱の名前と問いを折った判断の行を手順の図の部品が書く (#3561)
-  const base = ty + ctx.boxText.name;
-  const name = ctx.boxName?.(box, ctx.ink, tx, base) ?? write(ctx.ink, "dg-sn", tx, base, box.name, TYPE.boxName, ALWAYS, "middle");
+  const centered = Boolean(
+    ctx.paper && !hasIcon && !hasSub && !box.slot && !box.shape && !box.lines,
+  );
+  const base = centered ? ty : nameY;
+  const name =
+    ctx.boxName?.(box, ctx.ink, tx, base, centered) ??
+    write(
+      ctx.ink,
+      "dg-sn",
+      tx,
+      base,
+      box.name,
+      TYPE.boxName,
+      ALWAYS,
+      "middle",
+      centered ? "central" : undefined,
+    );
   // 足した箱のブロックの箱は、その定義の色の役で描く (#3399)
+  const role = (ctx.paper ? undefined : userBoxOf(box.id)?.color) ?? box.color;
+  const hand =
+    ctx.paper && role
+      ? ` data-role="${role}" style="${cs(role)};--role-fill:var(--face-${role},var(--surf))"`
+      : ` style="${cs(role)}"`;
   const markup =
-    `<g${nodeAttr(box.id)} style="${cs(userBoxOf(box.id)?.color ?? box.color)}">${cardFrame(box, ctx, act, box.y, box.h)}` +
+    `<g${nodeAttr(box.id)}${hand}${ctx.paper && focused ? ' data-box-focus=""' : ""}${ctx.paper && box.strong ? ' data-box-strong=""' : ""}>${cardFrame(box, ctx, act, box.y, box.h)}` +
     `${slot}${mark}${name}${subs}</g>`;
   // 箱の中に書いた字 (名前、下の字、絵柄) に箱の名札を付け、崩れの確かめが箱の形の外へはみ出す字を探せるようにする (#3484)
   for (const ink of ctx.ink.slice(inked)) ink.box = box.id;
-  return markup;
+  const backing = ctx.paper ? cardShape(box, ctx, box.y, box.h, "dg-box-paper") : undefined;
+  return revealObject(ctx, markup, [box.id], [box.cx, box.cy], false, backing);
 }
 
 /**
@@ -162,7 +337,7 @@ export function card(
  */
 export function headCard(box: SceneBox, ctx: Ctx, on: number[], changes: SubChange[]): string {
   const { pad, h, nameY, subY } = LOOK.follow.head;
-  const subs = subLines(box, ctx.m, changes, pad + subY);
+  const subs = subLines(box, ctx.m, changes, pad + subY, undefined, box.cx, ctx);
   const act = on.length > 0 ? activeKf(ctx, on) : undefined;
   return `<g${nodeAttr(box.id)} style="${cs(box.color)}">${cardFrame(box, ctx, act, pad, h)}<text class="dg-sn" x="${r1(box.cx)}" y="${r1(pad + nameY)}" text-anchor="middle">${esc(box.name)}</text>${subs}</g>`;
 }

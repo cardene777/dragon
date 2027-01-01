@@ -1,0 +1,14 @@
+// Three token standards, compared row by row.
+table Three token standards compared
+column a as ERC-20
+column b as ERC-721
+column c as ERC-1155 [main]
+about a: For money and points. No unit differs from another.
+about b: Each token has its own number. For art and tickets.
+about c: One contract holds both kinds. Suits game items.
+about Send many at once: Whether one transaction can send several kinds.
+step Compare
+  row Good for: Money, Art and tickets, Game items
+  row Each one is unique: No, Yes, You choose
+  row Many kinds per contract: No, Yes, Yes
+  row Send many at once: No, No, Yes

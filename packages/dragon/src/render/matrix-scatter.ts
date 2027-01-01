@@ -11,8 +11,18 @@
 import { drawAxes } from "../blocks/axis/draw";
 import { cs } from "../blocks/color/draw";
 import { placeTime } from "../blocks/matrix-item/draw";
-import { areaLabel, type MatrixArea, type MatrixDot, type MatrixLabel, type MatrixLayout, type MatrixRow, type MatrixTable, scoreChip } from "../kinds/matrix/layout";
-import { textWidth } from "../layout/measure";
+import { readerParts } from "../look/design";
+import {
+  areaLabel,
+  type MatrixArea,
+  type MatrixDot,
+  type MatrixLabel,
+  type MatrixLayout,
+  type MatrixRow,
+  type MatrixTable,
+  scoreChip,
+} from "../kinds/matrix/layout";
+import { textBox, textWidth } from "../layout/measure";
 import type { Rect } from "../layout/scene";
 import { MATRIX_LOOK, MATRIX_TYPE } from "../look/matrix";
 import type { TextStyle } from "../look/values";
@@ -69,7 +79,7 @@ export type AreaGlow = (area: MatrixArea, cls: string, rect: string) => string;
 function quarterOf(area: MatrixArea, glow: AreaGlow, ctx: Ctx): string {
   const at = area.label ?? areaLabel(area);
   const rect = rectOf(area);
-  return `<g data-matrix-area="${esc(area.id)}"${nodeAttr(area.id)} style="${cs(area.color)}"><rect class="dg-mx-q" ${rect}/>${glow(area, "dg-mx-qg", rect)}${text(ctx, "dg-mx-name", at.x, at.y, area.name, T.area, at.anchor)}</g>`;
+  return `<g data-matrix-area="${esc(area.id)}"${nodeAttr(area.id)} style="${cs(area.color)}"><rect class="dg-mx-q" ${rect}/>${ctx.settled ? "" : glow(area, "dg-mx-qg", rect)}${text(ctx, "dg-mx-name", at.x, at.y, area.name, T.area, at.anchor)}</g>`;
 }
 
 /** 軸の上の点数の札。`at` は軸の線の上の札の真ん中で、軸の外へ出す札 (`out`) は縦の軸なら右の端を、横の軸なら上の端を `at` に付ける (#3791) */
@@ -81,15 +91,37 @@ function chipOf(ctx: Ctx, at: [number, number], value: number, axis: "x" | "y", 
 
 /** 打った段の、横と縦の軸から点への線と軸の上の点数の札。打つ時刻から段の終わりまで出る */
 function guidesOf(dot: MatrixDot, plot: Rect, ctx: Ctx): string {
+  if (ctx.settled) return "";
   const bottom = plot.y + plot.h;
   const gap = S.dot.r + S.stroke.dot * 2;
   return dot.plots
     .map((p, k) => {
       const { start, span } = placeTime(ctx, p.step, p.event);
-      const shown: Shown[] = [[start, span.end + MOTION.fade]];
-      const lines = `<path class="dg-mx-gl" d="M${r1(dot.x)} ${r1(bottom)}L${r1(dot.x)} ${r1(dot.y + gap)}"/><path class="dg-mx-gl" d="M${r1(plot.x)} ${r1(dot.y)}L${r1(dot.x - gap)} ${r1(dot.y)}"/>`;
-      const chips = chipOf(ctx, [dot.x, bottom], dot.score[0], "x", dot.out?.x === true, shown) + chipOf(ctx, [plot.x, dot.y], dot.score[1], "y", dot.out?.y === true, shown);
-      return `<g class="dg-a" data-matrix-guide="${esc(dot.ids[k] as string)}" style="${cs(dot.color)};${ctx.m.vis(start, span.end)}">${lines}${chips}</g>`;
+      const end = ctx.pagePlayback ? Math.min(span.end, ctx.m.restoring) : span.end;
+      const shown: Shown[] = [[start, end + MOTION.fade]];
+      const paths = `<path class="dg-mx-gl" d="M${r1(dot.x)} ${r1(bottom)}L${r1(dot.x)} ${r1(dot.y + gap)}"/><path class="dg-mx-gl" d="M${r1(plot.x)} ${r1(dot.y)}L${r1(dot.x - gap)} ${r1(dot.y)}"/>`;
+      const id = `dg-guide-${ctx.id}-${p.step}-${p.event}`;
+      const holes = ctx.pagePlayback
+        ? dot.names
+            .map((name, i) => {
+              const r = textBox(
+                name,
+                dot.label.x,
+                dot.label.y + i * S.dot.line,
+                T.dot,
+                dot.label.anchor,
+              );
+              return `<rect ${rectOf({ x: r.x - gap / 4, y: r.y - gap / 4, w: r.w + gap / 2, h: r.h + gap / 2 })} fill="black"/>`;
+            })
+            .join("")
+        : "";
+      const lines = holes
+        ? `<mask id="${id}" maskUnits="userSpaceOnUse" ${rectOf(plot)}><rect ${rectOf(plot)} fill="white"/>${holes}</mask><g mask="url(#${id})">${paths}</g>`
+        : paths;
+      const chips =
+        chipOf(ctx, [dot.x, bottom], dot.score[0], "x", dot.out?.x === true, shown) +
+        chipOf(ctx, [plot.x, dot.y], dot.score[1], "y", dot.out?.y === true, shown);
+      return `<g class="dg-a" data-matrix-guide="${esc(dot.ids[k] as string)}" style="${cs(dot.color)};${ctx.m.vis(start, end)}">${lines}${chips}</g>`;
     })
     .join("");
 }
@@ -100,7 +132,12 @@ function dotOf(dot: MatrixDot, ctx: Ctx): string {
   const times = dot.plots.map((p) => placeTime(ctx, p.step, p.event));
   const first = times[0];
   if (!first) return "";
-  const rings = times.map((t) => `<circle class="dg-mx-ring dg-a" cx="${r1(dot.x)}" cy="${r1(dot.y)}" r="${S.dot.ring}" style="${m.vis(t.start, t.span.end, { within: true })}"/>`).join("");
+  const rings = (ctx.settled ? [] : times)
+    .map(
+      (t) =>
+        `<circle class="dg-mx-ring dg-a" cx="${r1(dot.x)}" cy="${r1(dot.y)}" r="${S.dot.ring}" style="${m.vis(t.start, ctx.pagePlayback ? Math.min(t.span.end, m.restoring) : t.span.end, { within: true })}"/>`,
+    )
+    .join("");
   const label: MatrixLabel = dot.label;
   const names = dot.names
     .map((name, k) => {
@@ -110,7 +147,7 @@ function dotOf(dot: MatrixDot, ctx: Ctx): string {
     })
     .join("");
   return (
-    `<g class="dg-a" data-matrix-dot="${esc(dot.ids.join(" "))}" style="${cs(dot.color)};${m.vis(first.start, m.last)}">` +
+    `<g class="dg-a" data-matrix-dot="${esc(dot.ids.join(" "))}"${readerParts() ? ` data-detail-owners="${esc(JSON.stringify(dot.ids))}"` : ""} style="${cs(dot.color)};${m.vis(first.start, m.last)}">` +
     `${rings}<circle class="dg-mx-pt" cx="${r1(dot.x)}" cy="${r1(dot.y)}" r="${S.dot.r}"/>${names}</g>`
   );
 }
@@ -122,10 +159,24 @@ function rowOf(row: MatrixRow, table: MatrixTable, ctx: Ctx): string {
   const inset = (S.table.row - S.chip.h) / 4;
   const band = { x: row.x, y: row.y + inset, w: row.w, h: row.h - inset * 2 };
   const plot = row.plot ? placeTime(ctx, row.plot.step, row.plot.event) : undefined;
-  const glow = plot ? `<rect class="dg-mx-rg dg-a" data-matrix-row-glow="${esc(row.id)}" ${rectOf(band, partRadius(ctx.corner, S.chip.radius))} style="${ctx.m.vis(plot.start, plot.span.end)}"/>` : "";
+  const glow =
+    plot && !ctx.settled
+      ? `<rect class="dg-mx-rg dg-a" data-matrix-row-glow="${esc(row.id)}" ${rectOf(band, partRadius(ctx.corner, S.chip.radius))} style="${ctx.m.vis(plot.start, ctx.pagePlayback ? Math.min(plot.span.end, ctx.m.restoring) : plot.span.end)}"/>`
+      : "";
   const [nameX, xCol, yCol] = table.cols;
-  const scores = row.score.map((v, k) => (v === "" ? "" : text(ctx, "dg-mx-sc", k === 0 ? xCol : yCol, sy, v, T.score, "middle"))).join("");
-  return `<g data-matrix-row="${esc(row.id)}" style="${cs(row.color)}">${glow}${text(ctx, "dg-mx-td", nameX, y, row.name, T.td, "start")}${scores}</g>`;
+  const scores = row.score
+    .map((v, k) =>
+      v === "" ? "" : text(ctx, "dg-mx-sc", k === 0 ? xCol : yCol, sy, v, T.score, "middle"),
+    )
+    .join("");
+  const mark =
+    readerParts() && row.plot
+      ? `<circle class="dg-mx-pt" cx="${r1((row.x + nameX) / 2)}" cy="${r1(row.y + row.h / 2)}" r="${S.dot.r}"/>`
+      : "";
+  const hit = readerParts()
+    ? `<rect data-detail-row-hit="" ${rectOf(row)} fill="transparent" pointer-events="all"/>`
+    : "";
+  return `<g data-matrix-row="${esc(row.id)}"${readerParts() ? ` data-detail-id="${esc(row.id)}"` : ""} style="${cs(row.color)}">${hit}${glow}${mark}${text(ctx, "dg-mx-td", nameX, y, row.name, T.td, "start")}${scores}</g>`;
 }
 
 /** 置く前の課題の表。地と題の帯と、列の見出しと、行 */

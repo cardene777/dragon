@@ -13,17 +13,18 @@
  * ajv の英語の文は書き出さないので、誤りの `message` は持たない。
  */
 import type { StageEvent, StageSpec } from "./stage";
+import type { BoxAppearance, PipeNumbers } from "./blocks/box/appearance";
 import type { UserBlocks } from "./user-blocks";
 import type { GitBranch } from "./blocks/branch/block";
-import type { ChartItem } from "./blocks/chart-item/block";
+import type { ChartItem, FillPattern } from "./blocks/chart-item/block";
 import type { ChartSet } from "./blocks/chart-set/block";
-import type { ChartShape, VennShape } from "./blocks/chart-shape/block";
+import type { ChartLook, ChartShape, VennShape } from "./blocks/chart-shape/block";
 import type { Carry } from "./blocks/carry/block";
-import { type Color, COLORS } from "./blocks/color/block";
+import { type Color, COLORS } from "./blocks/color/roles";
 import type { GitCommit } from "./blocks/commit/block";
 import type { GitDelete } from "./blocks/delete/block";
 import type { LabelSide } from "./blocks/edge-label/block";
-import { ICON_NAMES } from "./blocks/icon/block";
+import { ICON_NAMES } from "./blocks/icon/names";
 import type { LineupItem } from "./blocks/item/block";
 import type { LineupShape } from "./blocks/item/limits";
 import type { MindIdea } from "./blocks/idea/block";
@@ -61,7 +62,9 @@ import { DEFAULT_LANG, type NotationLang } from "./words";
 /** 色の役の型と一覧は色の役のブロック、アイコン名の一覧は絵のブロックが持つ (#3311、#3345) */
 export { type Color, COLORS, ICON_NAMES };
 
-export interface Region {
+import type { BoxPlacement, GroupPlacement, EdgePlacement, Placement } from "./layout/placement";
+
+export interface Region extends GroupPlacement {
   id: string;
   name: string;
   note?: string;
@@ -69,9 +72,10 @@ export interface Region {
   icon?: string;
 }
 
-export interface Box {
+export interface Box extends BoxAppearance, BoxPlacement {
   id: string;
   name: string;
+  main?: true;
   sub?: string;
   /** 札で見せる図 (根の `note` が `pop`) の札の下に、灰色の帯で出す例 (#3877)。`sub` を持つ箱だけが持てる */
   example?: string;
@@ -93,13 +97,30 @@ export interface Box {
   block?: string;
   /** 持ち主ごとのカードの図の列で出す印の語 (#3846)。カードの `mark` でこの列を選ぶと、この列に載るそのカードの写しにこの語の札を出す */
   mark?: string;
+  parent?: string;
+  amount?: string;
 }
 
 /** 見せ方。`fixed` は全体を止めて中だけ動かし、`follow` は寄って動かし全体図で今どこかを示す。 */
 export type ViewMode = "fixed" | "follow";
 
 export type DiagramEvent =
-  | { type: "edge"; from: string; to: string; label?: string; carry: Carry; op?: number; labelSide?: LabelSide; at?: number; into?: number; block?: string }
+  | (EdgePlacement & {
+      type: "edge";
+      from: string;
+      to: string;
+      label?: string;
+      carry: Carry;
+      main?: true;
+      async?: true;
+      reply?: true;
+      send?: true;
+      op?: number;
+      labelSide?: LabelSide;
+      at?: number;
+      into?: number;
+      block?: string;
+    })
   | { type: "action"; box: string; label: string }
   | { type: "swap"; box: string; text: string; color?: Color }
   | { type: "strip"; field: string; value?: string; tag?: string }
@@ -144,6 +165,11 @@ export type DiagramEvent =
   | CardRefuse
   | StockStepEvent
   | PairsStepEvent
+  | import("./blocks/numeric-tile/block").NumericTile
+  | import("./blocks/density/block").DensityValue
+  | import("./blocks/value-scale/block").GaugeReading
+  | import("./blocks/annotation/block").Annotation
+  | import("./blocks/comparison/block").GridRow
   | StageEvent;
 
 /**
@@ -208,15 +234,19 @@ export type { LineupShape };
 
 /** 列の図 (#3625) の見た目。列の図だけが書き、書かない列の図は箱を札にして横に並べる */
 export interface LineupLook {
-  shape: LineupShape;
+  shape?: LineupShape;
+  unit?: string;
 }
 
 /** 量の図 (#3560) の項目と見た目と、項目の値を変える出来事の型は、項目と見た目と値のブロックが持つ */
 export type { ChartItem, ChartSet, ChartShape, VennShape };
 
 /** 量の図の種類の欄 (#3560)。見た目と、宣言した順の項目 */
-export interface ChartSpec {
+export interface ChartSpec extends ChartLook {
+  pattern?: FillPattern;
   shape: ChartShape;
+  /** 値の直後へ添える単位。点の数の換算とは独立する。 */
+  unitLabel?: string;
   /** 点で数える見た目 (#3635) の 1 点の件数。書かなければ全体が最も大きい段で点が 100 個に近くなる数を選ぶ */
   unit?: number;
   items: ChartItem[];
@@ -224,8 +254,9 @@ export interface ChartSpec {
 
 /** 集合の重なりの図 (#3635) の見た目。`dots` は区画ごとの件数を点の数で数え、`unit` はその 1 点の件数 */
 export interface VennLook {
-  shape: VennShape;
+  shape?: VennShape;
   unit?: number;
+  unitLabel?: string;
 }
 
 /**
@@ -233,7 +264,7 @@ export interface VennLook {
  * `band` は手順を左から右へ山形で並べ、回ごとに帯を積む輪を開いた帯 (#3639) で、`turn` を持たない
  */
 export interface CycleLook {
-  shape: "clock" | "band";
+  shape: import("./blocks/ring/limits").CycleShape;
   turn?: "left";
 }
 
@@ -242,7 +273,7 @@ export interface CycleLook {
  * `treemap` (#3642) は全量を1つの四角にし、段ごとに切る線を引いて量の面積に割る
  */
 export interface SankeyLook {
-  shape: "rows" | "treemap";
+  shape: import("./blocks/band/limits").SankeyShape;
 }
 
 /** 試す図 (#3337) の、待ち行列 `part` の中身を `items` の並びにするか、機械の列 `part` に `items` を入れた新しいブロックを足す出来事 */
@@ -289,8 +320,22 @@ export type TryPart =
   | { type: "queue"; id: string; order?: string; accept?: string[] }
   | { type: "chain"; id: string; edit?: string }
   | { type: "log"; id: string; all?: TryVerdict }
-  | { type: "ask"; id: "ask"; fields: string[]; into: string; via?: string; choices?: Record<string, string[]> }
-  | { type: "press"; id: string; from: string | string[]; into: string; take: number | number[]; at?: string };
+  | {
+      type: "ask";
+      id: "ask";
+      fields: string[];
+      into: string;
+      via?: string;
+      choices?: Record<string, string[]>;
+    }
+  | {
+      type: "press";
+      id: string;
+      from: string | string[];
+      into: string;
+      take: number | number[];
+      at?: string;
+    };
 
 /** 記録の列の印の決め方 (#3441)。記録の中のチップの `field` の欄が全て `value` なら `yes`、1 つでも違えば `no` */
 export interface TryVerdict {
@@ -368,7 +413,42 @@ export interface DiagramScenes {
 }
 
 /** 図の種類。最初の行の頭の語で、原本の `kind` の欄 */
-export type DiagramKind = "checkout" | "sequence" | "architecture" | "state" | "git" | "time" | "tree" | "lineup" | "try" | "pipe" | "chart" | "flow" | "cycle" | "mind" | "er" | "matrix" | "venn" | "sankey" | "judge" | "cards" | "stock" | "pairs";
+export type DiagramKind =
+  | "checkout"
+  | "sequence"
+  | "architecture"
+  | "state"
+  | "git"
+  | "time"
+  | "tree"
+  | "lineup"
+  | "try"
+  | "pipe"
+  | "chart"
+  | "flow"
+  | "cycle"
+  | "mind"
+  | "er"
+  | "matrix"
+  | "venn"
+  | "sankey"
+  | "judge"
+  | "cards"
+  | "stock"
+  | "pairs"
+  | "layers"
+  | "match"
+  | "nest"
+  | "net"
+  | "steps"
+  | "compare"
+  | "table"
+  | "plan"
+  | "sum"
+  | "scale"
+  | "heat"
+  | "stat"
+  | "parts";
 
 /** 中身の帯。題と欄の名前の並び。物差しの欄は時間軸の図だけが書ける */
 export interface Strip {
@@ -383,6 +463,10 @@ export interface Strip {
  * 時間軸の図の目盛り `scale` と区切り `period` と印の列 `row` と作業 `task` と節目 `point` と拡大の範囲 `zoom`、列の図と試す図のチップ `item`、試す図の部品 `part` と関門 `check`)
  */
 export interface DiagramBlocks {
+  comparison?: import("./blocks/comparison/block").GridColumn[];
+  "value-scale"?: import("./blocks/value-scale/block").ValueScale;
+  density?: import("./blocks/density/block").DensityAxis[];
+  annotation?: string;
   [purchaseBlock: `purchase-${string}`]: import("./checkout/read").CheckoutBlock[] | undefined;
   group?: Region[];
   box?: Box[];
@@ -423,6 +507,11 @@ export interface DiagramBlocks {
  * 版1の原本は読む時に版2へ移す (`readDiagram`)
  */
 export interface Diagram {
+  operationShape?: "legacy";
+  about?: import("./blocks/pop/block").About[];
+  info?: import("./blocks/pop/block").Info[];
+  menu?: import("./blocks/pop/block").MenuPlace;
+  carry?: import("./blocks/carry/block").CarryPreference;
   version: number;
   kind: DiagramKind;
   checkout?: Omit<import("./checkout/read").CheckoutDefinition, "blocks">;
@@ -435,6 +524,8 @@ export interface Diagram {
   note?: "pop";
   /** パイプ図の置き方 (Tracelyth #165、#166、#168)。パイプ図だけが持つ */
   layout?: PipeLayoutName;
+  numbers?: PipeNumbers;
+  placement?: Placement;
   /** パイプ図の置き方が通り道を空ける、人から箱への呼び出しの組 (`route` の行、#3721)。パイプ図だけが持つ */
   routes?: { from: string; to: string }[];
   /** 図の頭に書いた、使う人が足すブロックの定義 (#3399) */
@@ -449,12 +540,15 @@ export interface Diagram {
   venn?: VennLook;
   /** 回り続ける図の見た目 (#3638)。回り続ける図だけが書き、手順の長さは `blocks` の箱 (`box`) の `time` に持つ */
   cycle?: CycleLook;
+  flowLayout?: "down";
+  architecture?: { shape: import("./kinds/architecture/kind").ArchitectureShape };
+  compare?: { shape: "side" };
   /** 量の行き先の図の見た目 (#3641)。量の行き先の図だけが書き、出どころと行き先は `blocks` の箱 (`box`) に持つ */
   sankey?: SankeyLook;
   /** 時系列図の見た目 (#3720)。時系列図だけが書き、書かない図は今の見た目で描く */
   sequence?: { shape: SequenceShape };
   /** 選べる図の見た目 (#3873)。選べる図だけが書き、書かない図は今の見た目で描く */
-  try?: { shape: TryShape };
+  try?: { shape?: TryShape; unit?: string };
   /** 判定の表 (#3879) の規則と例と判定の語。判定の表だけが書き、ブロックの宣言の欄 (`blocks`) を使わない */
   judge?: import("./judge/types").JudgeSpec;
   /** 物の集まりの図 (#4178) の宣言。物の集まりの図だけが書き、ブロックの宣言の欄 (`blocks`) を使わない */
@@ -474,6 +568,15 @@ export interface Diagram {
  * 原本からは `model.ts` の `toModel` が組み直す
  */
 export interface DiagramModel {
+  operationShape?: "legacy";
+  about?: import("./blocks/pop/block").About[];
+  info?: import("./blocks/pop/block").Info[];
+  menu?: import("./blocks/pop/block").MenuPlace;
+  carry?: import("./blocks/carry/block").CarryPreference;
+  columns?: import("./blocks/comparison/block").GridColumn[];
+  valueScale?: import("./blocks/value-scale/block").ValueScale;
+  density?: import("./blocks/density/block").DensityAxis[];
+  annotation?: string;
   version: 1;
   kind: DiagramKind;
   checkout?: import("./checkout/read").CheckoutDefinition;
@@ -483,6 +586,8 @@ export interface DiagramModel {
   note?: "pop";
   /** パイプ図の置き方 (Tracelyth #165、#166、#168)。パイプ図だけが持つ */
   layout?: PipeLayoutName;
+  numbers?: PipeNumbers;
+  placement?: Placement;
   /** パイプ図の置き方が通り道を空ける、人から箱への呼び出しの組 (`route` の行、#3721)。パイプ図だけが持つ */
   routes?: { from: string; to: string }[];
   /** 図の頭に書いた、使う人が足すブロックの定義 (#3399) */
@@ -501,9 +606,17 @@ export interface DiagramModel {
   git?: { branches: GitBranch[] };
   time?: TimeSpec;
   /** 列の図のチップと役と、見た目 (#3625)。見た目は版2の原本の根の `lineup` の欄から移す */
-  lineup?: { items: LineupItem[]; roles?: LineupRole[]; shape?: LineupShape };
+  lineup?: LineupLook & { items: LineupItem[]; roles?: LineupRole[] };
   /** 試す図 (#3337) の部品とチップと関門 (#3476)。版1の原本に無かった種類なので、版2の原本の `part` と `item` と `check` をそのまま持つ */
-  try?: { parts: TryPart[]; items: TryItem[]; sides?: string[][]; checks?: TryCheck[]; stage?: StageSpec; shape?: TryShape };
+  try?: {
+    parts: TryPart[];
+    items: TryItem[];
+    sides?: string[][];
+    checks?: TryCheck[];
+    stage?: StageSpec;
+    shape?: TryShape;
+    unit?: string;
+  };
   /**
    * 配管の図 (#3389) の始めの値と、`[fold]` の呼び出しを畳んだ箱。版1の原本に無かった種類なので、版2の原本の `hold` をそのまま持つ。
    * `folds` は描く処理が畳んだ図 (`kinds/pipe/layout.ts` の `foldPipe`) だけが持ち、原本は持たない
@@ -518,9 +631,12 @@ export interface DiagramModel {
   /** 2つの軸で置く図 (#3622) の軸と課題。版1の原本に無かった種類なので、版2の原本の根の `matrix` をそのまま持つ */
   matrix?: MatrixSpec;
   /** 集合の重なりの図 (#3620) の集まりと見た目 (#3635)。版1の原本に無かった種類なので、版2の原本の `circle` と根の `venn` の欄をそのまま持つ */
-  venn?: { sets: VennSet[]; shape?: VennShape; unit?: number };
+  venn?: { sets: VennSet[]; shape?: VennShape; unit?: number; unitLabel?: string };
   /** 回り続ける図の見た目 (#3638)。版1の原本に無かった欄なので、版2の原本の根の `cycle` の欄をそのまま持つ */
   cycle?: CycleLook;
+  flowLayout?: "down";
+  architecture?: { shape: import("./kinds/architecture/kind").ArchitectureShape };
+  compare?: { shape: "side" };
   /** 量の行き先の図の見た目 (#3641)。版1の原本に無かった欄なので、版2の原本の根の `sankey` の欄をそのまま持つ */
   sankey?: SankeyLook;
   /** 判定の表 (#3879) の規則と例と判定の語。版1の原本に無かった種類なので、版2の原本の根の `judge` の欄をそのまま持つ */
@@ -549,6 +665,7 @@ export interface FieldError {
   /** 誤った欄の場所 (JSON Pointer) */
   pointer: string;
   message: string;
+  fix?: string;
 }
 
 export type Checked = { ok: true } | { ok: false; errors: FieldError[] };
@@ -569,7 +686,16 @@ export interface CheckOptions {
  * パイプ図の置き方の名前 (Tracelyth #165、#166、#168)。`auto` は形を機械に任せる名前で、`top` と `bottom` と箱の並びから点数の低い組を選ぶ。
  * `ledger` (帳簿型) と `mesh` (網型) と `bus` (母線型) は、槽をトークンごとの行に並べる形
  */
-export const PIPE_LAYOUTS = ["top", "bottom", "ledger", "mesh", "bus", "auto"] as const;
+export const PIPE_LAYOUTS = [
+  "down",
+  "across",
+  "top",
+  "bottom",
+  "ledger",
+  "mesh",
+  "bus",
+  "auto",
+] as const;
 export type PipeLayoutName = (typeof PIPE_LAYOUTS)[number];
 
 /**

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 試す図の網の線がノードの名前を横切らない (#3524)。
+ * シミュレーション図の網の線がノードの名前を横切らない (#3524)。
  *
  * 見本 `tx-block` の段 1 と段 4 で、道 `node-1 - node-3` の線が真下へ走り、名前「node-1」と、`node-2` の丸と名前「node-2」の上を通っていた。
  * 網の列の決め方が道の中の何番目かだけを見るため、送る側でない節から始まる道の次の節 (`node-3`) が、道の前の節 (`node-1`) と同じ列に入っていた。
@@ -125,7 +125,14 @@ describe("試す図の網の線とノードの名前 (#3524)", () => {
     let links = 0;
     for (const { file, lang } of FILES)
       for (const width of WIDTHS) {
-        const doc = svgOf(renderDiagram(parsed(file, lang), { lang, ...(width === undefined ? {} : { width }) }).svg);
+        const doc = svgOf(
+          renderDiagram(parsed(file, lang), {
+            design: "classic",
+            line: "ruler",
+            lang,
+            ...(width === undefined ? {} : { width }),
+          }).svg,
+        );
         const list = nodeNames(doc);
         const lines = netLinks(doc);
         names += list.length;
@@ -149,7 +156,12 @@ describe("試す図の網の線とノードの名前 (#3524)", () => {
     expect(paths.length, "見本の網の道").toBe(4);
     const behind: string[] = [];
     for (const width of WIDTHS) {
-      const layout = renderDiagram(diagram, { lang: "ja", ...(width === undefined ? {} : { width }) }).layout as unknown as { routes: { nodes: { id: string; x: number }[] }[] };
+      const layout = renderDiagram(diagram, {
+        design: "classic",
+        line: "ruler",
+        lang: "ja",
+        ...(width === undefined ? {} : { width }),
+      }).layout as unknown as { routes: { nodes: { id: string; x: number }[] }[] };
       const x = new Map((layout.routes[0]?.nodes ?? []).map((n) => [n.id, n.x]));
       for (const path of paths)
         path.slice(1).forEach((node, i) => {
@@ -164,8 +176,16 @@ describe("試す図の網の線とノードの名前 (#3524)", () => {
     const met: string[] = [];
     for (const { file, lang } of FILES)
       for (const width of WIDTHS) {
-        const layout = renderDiagram(parsed(file, lang), { lang, ...(width === undefined ? {} : { width }) }).layout as unknown as {
-          routes: { nodes: { id: string; x: number; y: number }[]; links: { a: string; b: string }[] }[];
+        const layout = renderDiagram(parsed(file, lang), {
+          design: "classic",
+          line: "ruler",
+          lang,
+          ...(width === undefined ? {} : { width }),
+        }).layout as unknown as {
+          routes: {
+            nodes: { id: string; x: number; y: number }[];
+            links: { a: string; b: string }[];
+          }[];
         };
         const route = layout.routes[0];
         expect(route?.links.length, `${file} 幅 ${width ?? "既定"} の網の線`).toBe(9);
@@ -181,9 +201,16 @@ describe("試す図の網の線とノードの名前 (#3524)", () => {
 
   it("try-route-overlaps-name-line-across-name", () => {
     // 描いた網の線を、名前「node-1」の真ん中を通る形に置き換えて描くと、書き出しが知らせる字の重なりに線と名前の組が出る
-    const drawn = renderDiagram(parsed("tx-block.dragon", "ja"), { lang: "ja" });
+    const drawn = renderDiagram(parsed("tx-block.dragon", "ja"), {
+      design: "classic",
+      line: "ruler",
+      lang: "ja",
+    });
     const moved = structuredClone(drawn.layout) as unknown as {
-      routes: { nodes: { id: string; x: number; y: number }[]; links: { a: string; b: string; points: Point[] }[] }[];
+      routes: {
+        nodes: { id: string; x: number; y: number }[];
+        links: { a: string; b: string; points: Point[] }[];
+      }[];
     };
     const route = moved.routes[0];
     const name = nodeNames(svgOf(drawn.svg)).find((n) => n.id === "node-1");
@@ -192,8 +219,16 @@ describe("試す図の網の線とノードの名前 (#3524)", () => {
     if (!name || !link) return;
     const start = link.points[0] as Point;
     link.points = [start, [name.rect.x + name.rect.w / 2, name.rect.y + name.rect.h / 2]];
-    const rendered = renderLayout(drawn.diagram, moved as unknown as typeof drawn.layout, drawn.timeline);
-    const lines = rendered.overlaps.flatMap((o) => (o.kind === "line" ? [`${o.step + 1}:${o.line.from}->${o.line.to}|${o.text}`] : []));
-    expect(lines, "網の線が名前を横切っても字の重なりに出ない").toContain(`1:${link.a}->${link.b}|node-1`);
+    const rendered = renderLayout(
+      drawn.diagram,
+      moved as unknown as typeof drawn.layout,
+      drawn.timeline,
+    );
+    const lines = rendered.overlaps.flatMap((o) =>
+      o.kind === "line" ? [`${o.step + 1}:${o.line.from}->${o.line.to}|${o.text}`] : [],
+    );
+    expect(lines, "網の線が名前を横切っても字の重なりに出ない").toContain(
+      `1:${link.a}->${link.b}|node-1`,
+    );
   });
 });

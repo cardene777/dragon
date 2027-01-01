@@ -1,0 +1,22 @@
+// The dates until a new shoe goes on sale.
+plan Until the new running shoes go on sale
+scale 2027-01-01 2027-06-30
+task design as Design 2027-01-10 2027-02-10
+task sample as Make samples 2027-02-05 2027-03-10
+task test as Try on by 20 people 2027-03-10 2027-04-05
+task make as Factory run 2027-04-05 2027-05-25
+task photo as Photos 2027-04-20 2027-05-05
+task page as Build the page 2027-05-01 2027-06-05
+point ok as Go decision at 2027-04-05
+point open as On sale at 2027-06-15 [color: blue]
+about design: Under 200 grams, in three colors.
+about sample: The factory makes 10 pairs. Measure the firmness and the weight.
+about test: Runners and walkers wear them for two weeks each and report sore spots.
+about make: 600 pairs at first. Last year's sales decide how many per size.
+about photo: Shots of each color, worn and from below.
+about page: Photos, a size chart, and comments from the testers.
+about ok: The day to decide, based on the test.
+about open: The page opens at 10 in the morning.
+step Today
+  say The factory run is under way.
+  now -> 2027-04-28

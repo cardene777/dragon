@@ -13,14 +13,14 @@
       },
       {
         "id": "API",
-        "name": "API サーバー",
+        "name": "APIサーバー",
         "sub": "注文の一覧を返す",
         "color": "blue",
         "icon": "server"
       },
       {
         "id": "DB",
-        "name": "注文の DB",
+        "name": "注文のDB",
         "sub": "注文を持つ",
         "color": "violet",
         "icon": "db"
@@ -30,7 +30,7 @@
   "steps": [
     {
       "title": "一覧を頼む",
-      "body": "利用者が注文の画面を開くと、ブラウザが API サーバーに注文の一覧を頼む。",
+      "body": "利用者が注文の画面を開くと、ブラウザがAPIサーバーに注文の一覧を頼む。",
       "events": [
         {
           "type": "edge",
@@ -45,7 +45,7 @@
     },
     {
       "title": "注文を読む",
-      "body": "API サーバーが、その利用者の注文を DB から読む。",
+      "body": "APIサーバーが、その利用者の注文をDBから読む。",
       "events": [
         {
           "type": "edge",
@@ -60,13 +60,13 @@
     },
     {
       "title": "行が返る",
-      "body": "DB が当てはまる行を返す。戻りの線の名前は線の下に置き、行きの線の名前と見分ける。",
+      "body": "DBが当てはまる行を返す。戻りの線の名前は線の下に置き、行きの線の名前と見分ける。",
       "events": [
         {
           "type": "edge",
           "from": "DB",
           "to": "API",
-          "label": "12 行",
+          "label": "12行",
           "carry": {
             "kind": "envelope"
           },
@@ -76,7 +76,7 @@
     },
     {
       "title": "一覧を返す",
-      "body": "API サーバーが行を JSON にして、ブラウザに 200 OK で返す。",
+      "body": "APIサーバーが行をJSONにして、ブラウザに200 OKで返す。",
       "events": [
         {
           "type": "edge",

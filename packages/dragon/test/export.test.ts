@@ -237,18 +237,19 @@ describe("書き出し (#2986)", () => {
       const fonts = embeddedFonts(html);
       expect(new Set(fonts.map((font) => font.family))).toEqual(new Set(["Noto Sans JP Variable", "JetBrains Mono Variable"]));
 
-      const drawn = new Set(await drawnText(html));
-      const embedded = new Set<string>();
-      for (const font of fonts) {
-        const chars = await fontChars(font.woff2);
-        const extra = [...chars].filter((char) => !drawn.has(char));
-        expect(extra, `${font.family} の字の file に図で描かない字が入っている`).toEqual([]);
-        chars.forEach((char) => embedded.add(char));
-      }
-      const missing = [...drawn].filter((char) => char.trim() !== "" && bundledCovers(char) && !embedded.has(char));
-      expect(missing, "図で描く字が埋めた字の file に無い").toEqual([]);
-    },
-  );
+    const drawn = new Set(await drawnText(html, ["edge:", "box:a", "box:b"]));
+    const embedded = new Set<string>();
+    for (const font of fonts) {
+      const chars = await fontChars(font.woff2);
+      const extra = [...chars].filter((char) => !drawn.has(char));
+      expect(extra, `${font.family} の字の file に図で描かない字が入っている`).toEqual([]);
+      chars.forEach((char) => embedded.add(char));
+    }
+    const missing = [...drawn].filter(
+      (char) => char.trim() !== "" && bundledCovers(char) && !embedded.has(char),
+    );
+    expect(missing, "図で描く字が埋めた字の file に無い").toEqual([]);
+  });
 
   // 書き出した HTML に埋める script は全ての種類を持ち、部品を後から読まない (#3248)。頁の外を読めない形で全ての段を送る。
   // 種類ごとに 1 件 1 回の書き出しに分ける (#3410)。全ての種類を 1 件で書き出すと、混んだ機械で 1 件の上限 (10 秒) を超えた
@@ -380,16 +381,13 @@ describe("書き出しの件の分け方 (#3424)", () => {
 });
 
 describe("書き出した配管の図の畳んだ箱 (#3418)", () => {
-  it(
-    "export-pipe-opens-inner-steps",
-    async () => {
-      // 書き出しが内側の段を 1 段にまとめた後の原本を収めると、押しても段が分かれない。段の一覧と番号で確かめる。
-      // 配管の図の帯は段の番号と題を出す (#3450)
-      const html = readFileSync(done().aggregatorHtml as string, "utf8");
-      const seen = await unfoldedSteps(html, 1280, 2);
-      expect(seen.before, "畳んだ箱を押す前の段").toEqual({ count: 8, now: 2 });
-      expect(seen.after, "畳んだ箱を押した後の段").toEqual({ count: 14, now: 3 });
-      expect(seen.numberShown, "書き出した配管の図に段の番号が出ない").toBe(true);
-    },
-  );
+  it("export-pipe-opens-inner-steps", async () => {
+    // 書き出しが内側の段を 1 段にまとめた後の原本を収めると、押しても段が分かれない。段の一覧と番号で確かめる。
+    // お金の流れ図の帯は段の番号と題を出す (#3450)
+    const html = readFileSync(done().aggregatorHtml as string, "utf8");
+    const seen = await unfoldedSteps(html, 1280, 2);
+    expect(seen.before, "畳んだ箱を押す前の段").toEqual({ count: 8, now: 2 });
+    expect(seen.after, "畳んだ箱を押した後の段").toEqual({ count: 14, now: 3 });
+    expect(seen.numberShown, "書き出した配管の図に段の番号が出ない").toBe(true);
+  });
 });

@@ -9,7 +9,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   events: {
     press: {
-      description: "釦 press を押す。試す図だけが書ける。釦の待ち行列の上からチップを取り出し、機械の列の新しいブロックへ移す",
+      description: "ボタン press を押す。試す図だけが書ける。ボタンの待ち行列の上からチップを取り出し、機械の列の新しいブロックへ移す",
       type: "object",
       additionalProperties: false,
       required: ["type", "press"],

@@ -8,7 +8,7 @@
  * ブロックと図の種類の一覧は、置き場の dir から `scripts/build-blocks.mjs` が書き出し、手で書いた一覧を持たない。
  *
  * 置き場の決まりを見る関数はこの file が持ち、正しい置き場に当てて通ることと、崩した置き場に当てて名指すことの両方を確かめる。
- * 見本帳を開いた時に読まない図の種類 (状態遷移図と枝分かれの図と時間軸の図と木の図と列の図、#3248) は、
+ * 見本帳を開いた時に読まない図の種類 (状態遷移図とGitのブランチ図とタイムラインとツリー図と担当表、#3248) は、
  * 置き場の `kind.ts` が並べ方を読まずに `later: true` を名乗る (#3347、#3348)。
  * ブロックを使える図の種類は、図の種類が受け付ける付け方とブロックの付け方から導き、見本帳の部品の表に手で書かない (#3348)。
  */
@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { describe, expect, it } from "vitest";
 import * as WORDS from "../src/words";
+import { kindOf } from "../src/blocks/used";
 import { atLoad } from "./at-load";
 import { api } from "./diagram-support";
 import { casesNamed } from "./export-support";
@@ -33,8 +34,8 @@ const GENERATOR = "../scripts/build-blocks.mjs";
 const PARTS_TABLE = join(__dirname, "../../../apps/playground-spa/src/catalog/parts.ts");
 
 /**
- * 置き場へ移したブロックと図の種類。状態遷移図と枝分かれの図とその個別ブロックは #3347 で、
- * 時間軸の図と木の図と列の図とその個別ブロックは #3348 で移す
+ * 置き場へ移したブロックと図の種類。状態遷移図とGitのブランチ図とその個別ブロックは #3347 で、
+ * タイムラインとツリー図と担当表とその個別ブロックは #3348 で移す
  */
 const MOVED_BLOCKS = [
   ...["act", "box", "carry", "color", "edge", "edge-label", "group", "icon", "lifeline", "link", "note", "source", "step", "strip"],
@@ -46,8 +47,15 @@ const ALL_KINDS = [...WORDS.KINDS].sort();
 const MOVED_KINDS = ALL_KINDS;
 /** 見本帳を開いた時に読まず、描く時に後から読む図の種類 (#3248) */
 const LATER_KINDS = ["git", "lineup", "state", "time", "tree", "try"];
-/** 付け方の5つ。置く、つなぐ、線に乗る、箱に付く、図に付く */
-const ATTACH = ["place", "connect", "ride-on-line", "attach-to-box", "attach-to-figure"];
+/** 付け方。置く、つなぐ、線に乗る、箱に付く、図に付く、列に並べる */
+const ATTACH = [
+  "place",
+  "connect",
+  "ride-on-line",
+  "attach-to-box",
+  "attach-to-figure",
+  "arrange-columns",
+];
 /** ブロックの定義が持つ欄。中身が無い欄も `none` を置いて持つ */
 const BLOCK_FIELDS = ["name", "rank", "attach", "words", "read", "print", "messages"];
 /**
@@ -69,7 +77,7 @@ const KIND_EXTRA: Readonly<Record<string, readonly string[]>> = { try: ["scenes.
 interface Block {
   name: string;
   rank: number;
-  attach: { how: string; only?: string; except?: string[] };
+  attach: { how: string; only?: string; also?: string[]; except?: string[] };
   words: { heads?: string[] };
   messages: { none: string } | { ja: Record<string, unknown>; en: Record<string, unknown> };
   [field: string]: unknown;
@@ -92,18 +100,30 @@ const dirs = (path: string): string[] =>
         .sort()
     : [];
 
-const files = (path: string): string[] => (existsSync(path) ? readdirSync(path, { recursive: true, encoding: "utf8" }).sort() : []);
+const files = (path: string): string[] =>
+  existsSync(path) ? readdirSync(path, { recursive: true, encoding: "utf8" }).sort() : [];
 
 /** ブロックの原本の形の欠片 (`shape.ts` の `shape`) */
-type Shape = { none: string } | { field?: unknown; definitions?: Record<string, unknown>; events?: Record<string, unknown> };
+type Shape =
+  | { none: string }
+  | { field?: unknown; definitions?: Record<string, unknown>; events?: Record<string, unknown> };
 
 /**
  * 書き出した一覧 (`src/blocks/index.ts` と `src/blocks/shapes.ts` と `src/kinds/index.ts`) を読む。まだ無い時は空。
  * 決まりの関数は欄の在り無しを見るので、ブロックごとの型を広い形で受ける
  */
-async function registries(): Promise<{ blocks: Record<string, Block>; definitions: Record<string, Block>; shapes: Record<string, Shape>; kinds: Record<string, Kind> }> {
-  const definitions = await import("../src/blocks/index").then((m) => m.BLOCKS as unknown as Record<string, Block>).catch(() => ({}));
-  const readings: Record<string, object> = await import("../src/blocks/readings").then((m) => m.READINGS).catch(() => ({}));
+async function registries(): Promise<{
+  blocks: Record<string, Block>;
+  definitions: Record<string, Block>;
+  shapes: Record<string, Shape>;
+  kinds: Record<string, Kind>;
+}> {
+  const definitions = await import("../src/blocks/index")
+    .then((m) => m.BLOCKS as unknown as Record<string, Block>)
+    .catch(() => ({}));
+  const readings: Record<string, object> = await import("../src/blocks/readings")
+    .then((m) => m.READINGS)
+    .catch(() => ({}));
   // 定義と読み方を合わせたブロック。読み方を持たないブロックは定義の欄だけになり、決まりの関数が欠けた欄を名指す
   const blocks = Object.fromEntries(Object.entries(definitions).map(([name, block]) => [name, { ...block, ...readings[name] }]));
   const shapes = await import("../src/blocks/shapes").then((m) => m.SHAPES as unknown as Record<string, Shape>).catch(() => ({}));
@@ -194,7 +214,10 @@ export function laterKindProblems(root: string): string[] {
  * ブロックの `except` にその図の種類が無い
  */
 const fits = (block: Block, kind: Kind): boolean =>
-  kind.accepts.includes(block.attach.how) && (block.attach.only === undefined || block.attach.only === kind.name) && !(block.attach.except ?? []).includes(kind.name);
+  kind.accepts.includes(block.attach.how) &&
+  (block.attach.only === undefined ||
+    [block.attach.only, ...(block.attach.also ?? [])].includes(kind.name)) &&
+  !(block.attach.except ?? []).includes(kind.name);
 
 /**
  * 見本帳の部品の表 (`catalog/parts.ts` の `PARTS`) の行のうち、図の種類の一覧 (`kinds`) を手で書いた行の名札。
@@ -217,7 +240,13 @@ const figuresOf = (block: string, kind: string): string[] =>
   files(join(BLOCKS_DIR, block, "gallery")).filter((file) => file.endsWith(`.${kind}.dragon`));
 
 /** 付け方が合う組の部品の図を、日英の file ごとに `[ブロック/file, ブロック, file, 言葉]` で並べる */
-const matchingFigures = ({ blocks, kinds }: { blocks: Record<string, Block>; kinds: Record<string, Kind> }): (readonly [string, string, string, "ja" | "en"])[] =>
+const matchingFigures = ({
+  blocks,
+  kinds,
+}: {
+  blocks: Record<string, Block>;
+  kinds: Record<string, Kind>;
+}): (readonly [string, string, string, "ja" | "en"])[] =>
   Object.values(kinds)
     .flatMap((kind) =>
       Object.values(blocks)
@@ -256,7 +285,10 @@ export function shapeImports(root: string): string[] {
   const all = files(root).filter((file) => file.endsWith(".ts") && file !== "blocks/shapes.ts" && !/^blocks\/[^/]+\/shape\.ts$/u.test(file));
   const readsShape = (file: string, line: string): boolean => {
     const from = /from "(\.[^"]*)"/u.exec(line)?.[1];
-    return from !== undefined && /^blocks\/(?:[^/]+\/)?shapes?$/u.test(posix.normalize(posix.join(posix.dirname(file), from)));
+    return (
+      from !== undefined &&
+      /^blocks\/(?:[^/]+\/)?shapes?$/u.test(posix.normalize(posix.join(posix.dirname(file), from)))
+    );
   };
   return all.flatMap((file) =>
     readFileSync(join(root, file), "utf8")
@@ -342,9 +374,17 @@ describe("ブロックの置き場 (#3345)", () => {
   it("block-shape-matches-schema", async () => {
     // 書き出した原本の形 (`src/schemas/diagram.schema.json`) は形の欠片を束ねた物なので、ブロックの形の欠片は schema と同じ
     const { blocks, shapes } = await registries();
-    expect(Object.keys(shapes).sort(), "形の欠片の一覧とブロックの一覧の名前").toEqual(Object.keys(blocks).sort());
-    const schema = JSON.parse(readFileSync(join(SRC, "schemas/diagram.schema.json"), "utf8")) as { definitions: Record<string, unknown> };
-    const pieces = Object.entries(shapes).flatMap(([name, shape]) => ("none" in shape ? [] : Object.entries(shape.definitions ?? {}).map(([key, value]) => ({ name, key, value }))));
+    expect(Object.keys(shapes).sort(), "形の欠片の一覧とブロックの一覧の名前").toEqual(
+      Object.keys(blocks).sort(),
+    );
+    const schema = JSON.parse(readFileSync(join(SRC, "schemas/diagram.schema.json"), "utf8")) as {
+      definitions: Record<string, unknown>;
+    };
+    const pieces = Object.entries(shapes).flatMap(([name, shape]) =>
+      "none" in shape
+        ? []
+        : Object.entries(shape.definitions ?? {}).map(([key, value]) => ({ name, key, value })),
+    );
     expect(pieces.length, "形の欠片を持つブロックが無い").toBeGreaterThan(0);
     expect(pieces.filter(({ key, value }) => JSON.stringify(schema.definitions[key]) !== JSON.stringify(value)).map(({ name, key }) => `${name}.${key}`), "schema と違う形の欠片").toEqual([]);
   });
@@ -411,9 +451,20 @@ describe("図の種類の置き場 (#3345)", () => {
     expect(dirs(KINDS_DIR), "置き場の無い図の種類").toEqual(expect.arrayContaining(MOVED_KINDS));
     expect(kindFolderProblems(KINDS_DIR), "図の種類の置き場の決まり").toEqual([]);
     expect(Object.keys(kinds).sort(), "定義を読めない図の種類").toEqual(dirs(KINDS_DIR));
-    // 最初から持つ種類 (時系列図と構成図) の並べ方は、定義でなく種類の登録の file (`kind-use/<種類>.ts`) が登録簿へ登録する (#3763)
-    const laidOut = (kind: Kind): boolean => kind.layout === undefined && (kind.later === true || kindLoaded(kind.name));
-    expect(Object.entries(kinds).filter(([folder, kind]) => kind.name !== folder || !laidOut(kind) || (kind.accepts.length === 0 && !kind.fields?.length)).map(([folder]) => folder), "名前か並べ方か付け方を持たない図の種類").toEqual([]);
+    // 最初から持つ種類 (シーケンス図と構成図) の並べ方は、定義でなく種類の登録の file (`kind-use/<種類>.ts`) が登録簿へ登録する (#3763)
+    const laidOut = (kind: Kind): boolean =>
+      kind.layout === undefined && (kind.later === true || kindLoaded(kind.name));
+    expect(
+      Object.entries(kinds)
+        .filter(
+          ([folder, kind]) =>
+            kind.name !== folder ||
+            !laidOut(kind) ||
+            (kind.accepts.length === 0 && !kind.fields?.length),
+        )
+        .map(([folder]) => folder),
+      "名前か並べ方か付け方を持たない図の種類",
+    ).toEqual([]);
   });
 
   it("kind-check-flags-drawing-file", () => {
@@ -509,14 +560,21 @@ describe("付け方から導く図の種類 (#3348)", () => {
           ...new Set(
             files(join(BLOCKS_DIR, name, "gallery"))
               .filter((file) => file.endsWith(".dragon") && !file.endsWith(".en.dragon"))
-              .map((file) => file.split(".")[1] ?? ""),
+              .map((file) => {
+                const kind = kindOf(readFileSync(join(BLOCKS_DIR, name, "gallery", file), "utf8"));
+                if (posix.dirname(file) === ".") expect(kind, file).toBe(file.split(".")[1]);
+                return kind;
+              }),
           ),
         ].sort(),
       ]),
     );
     expect(drawn, "部品の図の図の種類が、付け方から導いた図の種類と違う").toEqual(derived);
     expect(
-      names.filter((name) => (blockKinds(name).length > 1) !== (blocks[name]?.attach.only === undefined)),
+      names.filter((name) => {
+        const { only, also } = blocks[name]!.attach;
+        return blockKinds(name).length > 1 !== (only === undefined || Boolean(also?.length));
+      }),
       "どの図でも使えるかが付け方の only と食い違うブロック",
     ).toEqual([]);
     expect(handWrittenKinds(readFileSync(PARTS_TABLE, "utf8")), "図の種類を手で書いた部品の表の行").toEqual([]);
@@ -527,8 +585,12 @@ describe("付け方から導く図の種類 (#3348)", () => {
 describe("置き場から導く一覧 (#3345)", () => {
   it("block-registry-derived-from-folders", async () => {
     // 一覧は置き場の dir から書き出した物で、書き出し直しても変わらない
-    const { generate } = (await import(GENERATOR).catch(() => ({}))) as { generate?: () => Record<string, string> };
-    expect(generate, "一覧を書き出す script (scripts/build-blocks.mjs) が無い").toBeTypeOf("function");
+    const { generate } = (await import(GENERATOR).catch(() => ({}))) as {
+      generate?: () => Record<string, string>;
+    };
+    expect(generate, "一覧を書き出す script (scripts/build-blocks.mjs) が無い").toBeTypeOf(
+      "function",
+    );
     const written = generate?.() ?? {};
     expect(Object.keys(written).length, "書き出す file が無い").toBeGreaterThanOrEqual(3);
     for (const [path, text] of Object.entries(written)) expect(existsSync(path) && readFileSync(path, "utf8") === text, `${path} を書き出し直していない`).toBe(true);
@@ -539,8 +601,12 @@ describe("置き場から導く一覧 (#3345)", () => {
 
   it("registry-check-flags-unlisted-folder", async () => {
     // 置き場を足して書き出し直すと、一覧にその名前が入る
-    const { generate } = (await import(GENERATOR).catch(() => ({}))) as { generate?: (root?: string) => Record<string, string> };
-    expect(generate, "一覧を書き出す script (scripts/build-blocks.mjs) が無い").toBeTypeOf("function");
+    const { generate } = (await import(GENERATOR).catch(() => ({}))) as {
+      generate?: (root?: string) => Record<string, string>;
+    };
+    expect(generate, "一覧を書き出す script (scripts/build-blocks.mjs) が無い").toBeTypeOf(
+      "function",
+    );
     const root = mkdtempSync(join(tmpdir(), "dragon-registry-"));
     try {
       for (const dir of ["blocks/aa", "blocks/bb", "kinds/kk"]) mkdirSync(join(root, dir), { recursive: true });

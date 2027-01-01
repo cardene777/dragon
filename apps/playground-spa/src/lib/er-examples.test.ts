@@ -13,9 +13,15 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { samplesOf } from "../catalog/catalog";
 import { sampleGroups } from "../editor/shelf-first";
-import { syntaxLines } from "../editor/shelf-items";
-import { EXAMPLE_KEYS, type ExampleKey, exampleInfo, exampleText, LATER_EXAMPLES } from "../examples";
-import type { Lang } from "../text";
+import { shelfSections } from "../docs/guide-rows";
+import {
+  EXAMPLE_KEYS,
+  type ExampleKey,
+  exampleInfo,
+  exampleText,
+  LATER_EXAMPLES,
+} from "../examples";
+import { type Lang, whenText } from "../text";
 import { root } from "./playground-support";
 import { atLoad } from "../../../../packages/dragon/test/at-load";
 import { whenReady } from "../site/later";
@@ -50,7 +56,9 @@ function shapeOf(text: string): unknown {
     for (const type of types) counts[type] = (counts[type] ?? 0) + 1;
     return counts;
   };
-  const tables = ((d.blocks as Record<string, unknown>).table ?? []) as { fields: { key?: boolean; ref?: string }[] }[];
+  const tables = ((d.blocks as Record<string, unknown>).table ?? []) as {
+    fields: { key?: boolean; ref?: string }[];
+  }[];
   return {
     kind: d.kind,
     blocks: Object.fromEntries(Object.entries(d.blocks as Record<string, unknown>).map(([name, list]) => [name, Array.isArray(list) ? list.length : Object.keys(list as object).length])),
@@ -61,7 +69,9 @@ function shapeOf(text: string): unknown {
 }
 
 // 後から読む塊は file を読み込む段で待つ。前処理で 25 ミリ秒ずつ見て待つと、混んだ機械で 1 件 10 秒の上限を超えた (#3759)
-const EXAMPLES_READY = await atLoad("見本帳の後から読む見本の塊を待つ", () => whenReady(LATER_EXAMPLES));
+const EXAMPLES_READY = await atLoad("見本帳の後から読む見本の塊を待つ", () =>
+  Promise.all([whenReady(LATER_EXAMPLES), whenText("en")]),
+);
 
 beforeAll(() => {
   EXAMPLES_READY.get();
@@ -121,9 +131,14 @@ describe("表どうしの関係の図の見本 (#3618)", () => {
 describe("表どうしの関係の図の棚 (#3618)", () => {
   it("er-shelf-template-reads", () => {
     for (const lang of LANGS) {
-      // 記法の早見の図の種類の行に、表どうしの関係の図の頭の行が在る
-      const kinds = syntaxLines(lang).find((s) => s.id === "kind")?.lines ?? [];
-      expect(kinds.some((line) => /^er <[^>]+>$/u.test(line)), `棚の記法の早見 (${lang}) に er の頭の行が無い: ${kinds.join(" / ")}`).toBe(true);
+      // 開いている図の種類が棚の先頭に来て、見本に使う行を説明する。
+      const section = shelfSections("er", lang)[0];
+      expect(section?.id).toBe("er");
+      const lines = section?.rows.map((row) => row.code) ?? [];
+      expect(
+        lines.some((line) => line.startsWith("table ")),
+        `棚の記法の早見 (${lang}) にtableの行が無い`,
+      ).toBe(true);
       // 見本の束に表どうしの関係の図の束が在り、どの雛形も誤り無く表どうしの関係の図として読める
       const group = sampleGroups(lang, true).find((g) => g.kind === ("er" as typeof g.kind));
       expect(group, `棚の見本の束 (${lang}) に表どうしの関係の図の束が無い`).toBeDefined();

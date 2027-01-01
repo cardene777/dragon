@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 判定の表 (`judge`、#3879)。
+ * 判定表 (`judge`、#3879)。
  *
  * 例を行に、規則を列に並べ、最後の列に行ごとの判定 (通すか止めるか) を置く表を、SVG でなく HTML の表で描く。字を縮めないため。
  * 記法は `judge <題>` で始め、`rule <名札> as <名前> [value: <値>]` で列の規則を、`case <名前> [note: <添え書き>]` で行の例を書く。
@@ -16,7 +16,7 @@
  * ✕のセルは外れた値 (`judge-value`) を持つ。判定のセル (`judge-verdict`) は判定の語 (`judge-word`、`data-verdict` は `pass` か `block`) だけを持つ (#3890)。
  * 再生の部品は段を送るたびに表の根へ `data-play` を、照らした列のセルへ `data-on` を書く。
  *
- * 検査は種類を登録しない入口 (`src/core.ts`) と、判定の表の種類の登録の file だけを読む (#3763)。
+ * 検査は種類を登録しない入口 (`src/core.ts`) と、判定表の種類の登録の file だけを読む (#3763)。
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -134,7 +134,11 @@ function mount(text: string): { host: HTMLElement; player: dragon.Player } | und
   if (diagram === undefined) return undefined;
   const host = document.createElement("div");
   document.body.append(host);
-  const player = dragon.mountDiagram(host, diagram, { lang: "ja" });
+  const player = dragon.mountDiagram(host, diagram, {
+    lang: "ja",
+    design: "classic",
+    controls: "full",
+  });
   mounted.push(player);
   return { host, player };
 }
@@ -464,7 +468,7 @@ describe("判定の表 (#3879)", () => {
 });
 
 /**
- * 判定の表の例の行から場面の図を追う (#3892)。
+ * 判定表の例の行から場面の図を追う (#3892)。
  * 例の行の`[scene: <場面の名前>]`は、説明の頁の同じ問いの節の場面の図の場面を名指す。頁の中で探して押した時の動きは`page-guide.test.ts`が確かめる
  */
 describe("判定の表の例の行から場面の図を追う (#3892)", () => {

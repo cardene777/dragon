@@ -1,36 +1,17 @@
 {
-  "version": 2,
-  "kind": "sequence",
-  "title": "ログインを頼む",
-  "blocks": {
-    "box": [
-      {
-        "id": "ブラウザ",
-        "name": "利用者のブラウザ",
-        "sub": "利用者が操作する"
-      },
-      {
-        "id": "アプリ",
-        "name": "アプリ",
-        "sub": "ログインを頼む側"
-      }
-    ]
-  },
+  "kind": "architecture",
+  "title": "靴の注文が届くまで",
+  "boxes": [
+    { "id": "app", "name": "注文の画面", "icon": "smartphone", "main": true },
+    { "id": "ware", "name": "倉庫", "icon": "package" },
+    { "id": "home", "name": "お客さんの家", "icon": "tabler:home" }
+  ],
   "steps": [
-    {
-      "title": "ログインを押す",
-      "body": "利用者がアプリのログインを押す。",
-      "events": [
-        {
-          "type": "edge",
-          "from": "ブラウザ",
-          "to": "アプリ",
-          "label": "GET /login",
-          "carry": {
-            "kind": "envelope"
-          }
-        }
-      ]
-    }
+    { "title": "知らせる", "lines": [
+      { "from": "app", "to": "ware", "text": "注文が入った" }
+    ] },
+    { "title": "届ける", "lines": [
+      { "from": "ware", "to": "home", "text": "靴を送る" }
+    ] }
   ]
 }

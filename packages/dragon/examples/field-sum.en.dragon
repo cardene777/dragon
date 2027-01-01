@@ -1,0 +1,5 @@
+sum Cost of delivery
+step Add
+  term order as Order: 1,200 yen
+  term shipping as Shipping: 500 yen [op: +]
+  term total as Total: 1,700 yen [op: =, main]

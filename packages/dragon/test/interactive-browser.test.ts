@@ -1,7 +1,7 @@
 /**
  * 読み手が値を入れて動かせる図を、実際の Chromium で触る (#3337)。
  *
- * 試す図を HTML に書き出し、`http://localhost/` に置いた頁で開く。
+ * シミュレーション図を HTML に書き出し、`http://localhost/` に置いた頁で開く。
  * 幅 390px の枠では、線の上に置いた釦も入力の帯へ移り、全ての操作が幅に収まって縦横 44px 以上の大きさを持つ。
  * 送る、作る、書き換えるを押す間、保存の道具 (`localStorage`、`sessionStorage`) を使わず、頁の外への通信をしない。
  * jsdom は配置を測れず通信も持たないので、この 2 つはここで確かめる。
@@ -37,7 +37,7 @@ const onLine = (): unknown =>
   );
 
 /** 原本を HTML に書き出した中身 */
-async function htmlOf(diagram: unknown): Promise<string> {
+async function htmlOf(diagram: unknown, design?: "classic"): Promise<string> {
   const exportDiagram = await exporter();
   const outDir = mkdtempSync(join(tmpdir(), "dragon-try-browser-"));
   const exported = await exportDiagram(diagram, {
@@ -45,6 +45,8 @@ async function htmlOf(diagram: unknown): Promise<string> {
     name: "try",
     formats: ["html"],
     lang: "ja",
+    design,
+    controls: "full",
   });
   expect(exported.files.html, "試す図を HTML に書き出していない").toBeDefined();
   return readFileSync(exported.files.html ?? "", "utf8");
@@ -109,6 +111,7 @@ async function withPage<T>(
     await page.goto(PAGE);
     await page
       .locator('[data-dragon="player"] svg[data-dragon="figure"]')
+      .filter({ visible: true })
       .waitFor({ state: "attached", timeout: ACTION_LIMIT_MS });
     const result = await run(page);
     // 読んだ時の URL を残す。後から届く通信は元の件も数えなかった
@@ -131,10 +134,18 @@ async function sendOn(page: Page, values: Record<string, string>): Promise<void>
 
 // 書き出しと頁で触るのを 1 件で済ませると、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。書き出しは file を読み込む段で済ませる。
 // 頁を開いて触る仕事も件の中で 1 件の上限を超えた (#3816)。頁の仕事も読み込む段で件ごと (同じ頁を測る件は組ごと) に済ませ、落ちた仕事はそれを読む件だけを落とす
-const ON_LINE_HTML = await atLoad("作る釦を機械の列の上に置いた図を HTML に書き出す", () => htmlOf(onLine()));
-const SMALL_HTML = await atLoad("小さな試す図を HTML に書き出す", () => htmlOf(parsedTry(smallTry())));
-const WIDE_HTML = await atLoad("欄が 6 つで長い候補を持つ試す図を HTML に書き出す", () => htmlOf(parsedTry(wideAskTry())));
-const LABELED_HTML = await atLoad("名前の長い 7 つの欄を持つ試す図を HTML に書き出す", () => htmlOf(parsedTry(labeledAskTry())));
+const ON_LINE_HTML = await atLoad("作る釦を機械の列の上に置いた図を HTML に書き出す", () =>
+  htmlOf(onLine(), "classic"),
+);
+const SMALL_HTML = await atLoad("小さな試す図を HTML に書き出す", () =>
+  htmlOf(parsedTry(smallTry()), "classic"),
+);
+const WIDE_HTML = await atLoad("欄が 6 つで長い候補を持つ試す図を HTML に書き出す", () =>
+  htmlOf(parsedTry(wideAskTry())),
+);
+const LABELED_HTML = await atLoad("名前の長い 7 つの欄を持つ試す図を HTML に書き出す", () =>
+  htmlOf(parsedTry(labeledAskTry())),
+);
 
 const FIT_390 = await atLoad("幅 390px の頁で、作る釦を線の上に置いた図の操作の大きさと位置を測る", () =>
   withPage(ON_LINE_HTML.get(), 390, (page) =>
@@ -285,7 +296,14 @@ describe("試す図を Chromium で触る (#3337)", () => {
 /** 入力の帯の欄と釦の並び。欄ごとの名前と下端と右端と幅と、選ぶ欄なら幅を縮めない時の幅 (`need`) を持つ。帯は欄と釦の下端を揃えて並べるので、同じ行の欄と釦は下端が同じ */
 interface StripBox {
   row: { left: number; right: number };
-  fields: { name: string; bottom: number; right: number; width: number; need?: number; least: string }[];
+  fields: {
+    name: string;
+    bottom: number;
+    right: number;
+    width: number;
+    need?: number;
+    least: string;
+  }[];
   send: { bottom: number; right: number } | undefined;
 }
 
@@ -568,7 +586,7 @@ const STAGE_PLAYED = await atLoad("舞台の見本を Chromium で触る", async
   if (!existsSync(STAGE_FILE)) return { failure: "", measured: [] };
   let html = "";
   try {
-    html = await htmlOf(parsedTry(readFileSync(STAGE_FILE, "utf8")));
+    html = await htmlOf(parsedTry(readFileSync(STAGE_FILE, "utf8")), "classic");
   } catch (error) {
     return { failure: error instanceof Error ? error.message : String(error), measured: [] };
   }
@@ -635,7 +653,7 @@ const INSPECT_PLAYED = await atLoad("検査の場面の見本を Chromium で触
   if (!existsSync(INSPECT_FILE)) return { failure: "", measured: [] };
   let html = "";
   try {
-    html = await htmlOf(parsedTry(readFileSync(INSPECT_FILE, "utf8")));
+    html = await htmlOf(parsedTry(readFileSync(INSPECT_FILE, "utf8")), "classic");
   } catch (error) {
     return { failure: error instanceof Error ? error.message : String(error), measured: [] };
   }
@@ -679,23 +697,41 @@ const INSPECT_PLAYED = await atLoad("検査の場面の見本を Chromium で触
 
 describe("検査の場面の見本を Chromium で触る (#3597)", () => {
   // 検査の場面の見本は、広い枠でも携帯の幅でも選ぶ欄と検査する釦と見た目の切替が枠に収まり、どの見た目でも押すと答えの一文が出る
-  it(
-    "inspect-export-plays-in-browser",
-    () => {
-      expect(existsSync(INSPECT_FILE), "packages/dragon/examples に canton-checks.dragon が無い").toBe(true);
-      if (!existsSync(INSPECT_FILE)) return;
-      const { failure, measured } = INSPECT_PLAYED.get();
-      expect(failure, "canton-checks.dragon を書き出せない").toBe("");
-      for (const { width, result } of measured) {
-        const names = result.controls.map((control) => control.name);
-        expect(names, `幅 ${width}px の選ぶ欄と釦`).toEqual(["View の問題", "検査する", "回路", "書類", "立体"]);
-        for (const control of result.controls) {
-          expect(control.left, `幅 ${width}px で ${control.name} が左にはみ出す`).toBeGreaterThanOrEqual(0);
-          expect(control.right, `幅 ${width}px で ${control.name} が右にはみ出す`).toBeLessThanOrEqual(result.viewport);
-          expect(Math.min(control.width, control.height), `幅 ${width}px で ${control.name} が 44px より小さい`).toBeGreaterThanOrEqual(44);
-        }
-        expect(result.answered, `幅 ${width}px で見た目ごとに検査するを押した後に答えの一文が出るか`).toEqual({ circuit: true, paper: true, iso: true });
+  it("inspect-export-plays-in-browser", () => {
+    expect(
+      existsSync(INSPECT_FILE),
+      "packages/dragon/examples に canton-checks.dragon が無い",
+    ).toBe(true);
+    if (!existsSync(INSPECT_FILE)) return;
+    const { failure, measured } = INSPECT_PLAYED.get();
+    expect(failure, "canton-checks.dragon を書き出せない").toBe("");
+    for (const { width, result } of measured) {
+      const names = result.controls.map((control) => control.name);
+      expect(names, `幅 ${width}px の選ぶ欄と釦`).toEqual([
+        "Viewの問題",
+        "検査する",
+        "回路",
+        "書類",
+        "立体",
+      ]);
+      for (const control of result.controls) {
+        expect(
+          control.left,
+          `幅 ${width}px で ${control.name} が左にはみ出す`,
+        ).toBeGreaterThanOrEqual(0);
+        expect(
+          control.right,
+          `幅 ${width}px で ${control.name} が右にはみ出す`,
+        ).toBeLessThanOrEqual(result.viewport);
+        expect(
+          Math.min(control.width, control.height),
+          `幅 ${width}px で ${control.name} が 44px より小さい`,
+        ).toBeGreaterThanOrEqual(44);
       }
-    },
-  );
+      expect(
+        result.answered,
+        `幅 ${width}px で見た目ごとに検査するを押した後に答えの一文が出るか`,
+      ).toEqual({ circuit: true, paper: true, iso: true });
+    }
+  });
 });

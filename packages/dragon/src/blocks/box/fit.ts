@@ -1,3 +1,4 @@
+import { boxLook } from "../../look/design";
 /**
  * 足した箱のブロックの形を測る処理 (#3520)。
  *
@@ -269,7 +270,7 @@ function place(added: UserBlock, rows: Row[], w: number, h: number, prefer: Poin
  * 名前と下の字の高さは、絵柄の行を持つ箱が図に 1 つでも在るかで決まる (`boxTextY`)
  */
 function rowsOf(diagram: DiagramModel, id: string, withActions: boolean, rooms?: Map<string, SlotRoom>): Row[] {
-  const B = LOOK.box;
+  const B = boxLook();
   const S = LOOK.slot;
   const box = diagram.boxes.find((b) => b.id === id);
   if (!box) return [];
@@ -354,6 +355,6 @@ const on = <R>(id: string, run: (added: UserBlock) => R | undefined): R | undefi
 export const BOX_SHAPES: BoxShapes = {
   draw: (id, cls, extra, rect) => on(id, (added) => draw(added, cls, extra, rect)),
   outline: (id, rect) => on(id, (added) => outline(added, rect)),
-  fit: (diagram, id, w, withActions, rooms) => on(id, (added) => fit(added, diagram, id, w, LOOK.box.h, withActions, rooms)),
+  fit: (diagram, id, w, withActions, rooms) => on(id, (added) => fit(added, diagram, id, w, boxLook().h, withActions, rooms)),
   corner: (id, rect) => on(id, (added) => corner(added, rect)),
 };

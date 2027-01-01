@@ -1,5 +1,5 @@
 /**
- * 時間軸の図の針と目盛りと字を、時間軸の囲みの枠の内側に収める (#3527)。
+ * タイムラインの針と目盛りと字を、時間軸の囲みの枠の内側に収める (#3527)。
  *
  * 見本`finality`の段3、段9、段10で、軸の右端の針の頭と終わりの点が囲みの枠を越え、右端の目盛りの字が枠に接していた。
  * 見本`withdraw`の段4でも、右端の目盛りの字と最後の目盛りの線が枠に接していた。
@@ -15,7 +15,12 @@ import "../src/kind-use/time";
 // 組み立てが本体に埋める共有のブロック集と絵柄集を、src を読む検査にも置く (#3763)
 import "./built-globals";
 
-const [{ LOOK, TYPE }, { textBox }, { findBreaks }] = await Promise.all([import("../src/look/values"), import("../src/layout/measure"), import("../src/render/breaks")]);
+const [{ LOOK, TYPE }, { textBox }, { findBreaks }, { withDesign }] = await Promise.all([
+  import("../src/look/values"),
+  import("../src/layout/measure"),
+  import("../src/render/breaks"),
+  import("../src/look/design"),
+]);
 
 const ROOT = process.cwd();
 const EXAMPLES = join(ROOT, "packages/dragon/examples");
@@ -103,7 +108,8 @@ function needleAt(rendered: TimeRendered, step: number): { head: Rect; dot: Rect
 }
 
 /** 目盛りの字が占める四角 */
-const tickRect = (tick: TimeRendered["layout"]["ticks"][number]): Rect => textBox(tick.text, tick.left, tick.y, TYPE.timeTick);
+const tickRect = (tick: TimeRendered["layout"]["ticks"][number]): Rect =>
+  withDesign(undefined, () => textBox(tick.text, tick.left, tick.y, TYPE.timeTick));
 
 describe("時間軸の部品が囲みの枠の内側に収まる (#3527)", () => {
   it("time-axis-needle-inside-panel", () => {

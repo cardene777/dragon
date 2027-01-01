@@ -6,6 +6,8 @@ import { type Attr, fail, ID, isOneOf, readAttrs, readName } from "../../read-ki
 import type { SourceLine } from "../../tokenize";
 import type { BlockReading, ParseState } from "../block";
 import { AT, type Color, COLORS, type TimePoint } from "../definition-values";
+import { attrs, shown } from "../../print-kit";
+import { dateAt } from "../scale/calendar";
 import { unitAt } from "../scale/read";
 
 /** 時間軸の図の宣言の行 `point <名札> at <目盛り>` */
@@ -23,6 +25,19 @@ function readPoint(source: SourceLine, state: ParseState): void {
   const { m } = state;
   const { rows, points, pending } = state.figure.time;
   state.beforeSteps(source);
+  if(state.rules?.calendar) {
+    const match=/^point\s+(\S+)(?:\s+as\s+(.+?))?\s+at\s+(\S+?)(?=\s|$)(?:\s+(\[.*\]))?$/u.exec(source.text);
+    if(!match)throw fail(source,0,m.pointShape);
+    const [,id,name,date]=match;
+    if(!id||!ID.test(id))throw fail(source,6,m.badId(id ?? ""));
+    state.declare(source,id,6);
+    const label=name?readName({...source,text:name},0,m).value:undefined;
+    const colorAt=source.text.indexOf("[",source.text.indexOf(date!)+date!.length);
+    const color=colorAt<0?undefined:readAttrs(source,colorAt,state.attrs.point ?? [],m).get("color");
+    if(color&&!isOneOf(COLORS,color.value))throw fail(source,color.at,m.badColor);
+    points.push({id,at:unitAt(source,source.text.indexOf(date!),date!,state),...(label?{name:label}:{}),...(color?{color:color.value as Color}:{})});
+    return;
+  }
   const found = POINT.exec(source.text);
   const id = found?.[1];
   const unit = found?.[2];
@@ -74,7 +89,9 @@ export const reading: BlockReading<PointMessages> = {
     // 節目の行は、印の列の塊の後ろに 1 つの塊で書く。節目の無い図は書かない
     lead: (diagram) => {
       const points = diagram.time?.points ?? [];
-      return points.length > 0 ? [points.map((p) => `point ${p.id} ${AT} ${p.at}`).join("\n")] : [];
+      return points.length > 0 ? [points.map((p) => diagram.time?.scale.calendar
+        ? `point ${p.id}${shown(p.id,p.name ?? p.id)} ${AT} ${dateAt(diagram.time.scale.calendar,p.at)}${attrs([["color",p.color]])}`
+        : `point ${p.id} ${AT} ${p.at}`).join("\n")] : [];
     },
   },
   messages: {

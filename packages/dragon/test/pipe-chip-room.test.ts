@@ -1,5 +1,5 @@
 /**
- * 配管の図で、戻り値の札が収まる長さまで管を伸ばす形と、丸の名札から出る管の位置 (#3607)。見本帳の図に残っていた崩れを直した形を確かめる。
+ * お金の流れ図で、戻り値の札が収まる長さまで管を伸ばす形と、丸の名札から出る管の位置 (#3607)。見本帳の図に残っていた崩れを直した形を確かめる。
  *
  * 返した値の札は呼び出しの管を伝って戻り、管の上で止まる。札が管より長いと、どこに止めても弁か箱に重なった。
  * `dragon check --layout` は重なりを知らせるだけで (#3523)、描く側は管を伸ばさなかった。札が収まらない呼び出しは、2 つの箱の間を札が収まる長さまで開ける。
@@ -46,6 +46,8 @@ function drawn(file: string): DrawnFigure {
   let figure: DrawnFigure | undefined;
   drawDiagram(parsed.diagram, {
     lang,
+    design: "classic",
+    line: "ruler",
     findBreaks: (input) => {
       figure = input;
       return [];
@@ -64,8 +66,10 @@ describe("戻り値の札が収まる長さまで管を伸ばす (#3607)", () =>
       const figure = drawn(file);
       const chip = piecesOf(figure, "chip").find((c) => c.text === "呼び出しの管のどこにも収まらないほど長い戻り値の札");
       expect(chip, `${file} に長い戻り値の札が無い`).toBeDefined();
-      // 配管の図は形を持つ箱を描かないので、形の輪郭は空で渡す
-      const covered = findBreaks({ ...figure, outlines: new Map() }).filter((b) => b.kind === "chip-over-part");
+      // お金の流れ図は形を持つ箱を描かないので、形の輪郭は空で渡す
+      const covered = findBreaks({ ...figure, outlines: new Map() }).filter(
+        (b) => b.kind === "chip-over-part",
+      );
       expect(covered, `${file} の札が弁か計器か箱に重なる`).toEqual([]);
       // 札は Alice の名札の右の縁と Router の名札の左の縁の間に収まる
       const alice = piecesOf(figure, "box").find((b) => b.name === "Alice");

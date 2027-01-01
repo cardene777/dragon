@@ -18,15 +18,15 @@
  * 読む処理は軽い入口を通らずに `light-load.ts` から読み、軽い入口が出す既定の入口の部品 (`api.ts`) を最初に読む file に入れない。
  */
 import "./kind-use/sequence";
+import { loadDiagramIcons } from "./blocks/icon/cdn-icons";
+import { loadDetailMenu } from "./blocks/pop/detail-store";
 import { loadCapture } from "./frame/capture-load.mjs";
-import { kindLoaded, partsOf } from "./kinds/registry";
-import { diagramKind, loadFor, loadReadings } from "./light-load";
-import { toModel } from "./model";
+import { kindLoaded } from "./kinds/registry";
+import { KIND_FOLDERS } from "./kinds/index";
+import { diagramKind, loadArtworkLogos, loadFor, loadReadings } from "./light-load";
 import { drawPageBlocks, type FramedBlock } from "./page-blocks";
-import { mountDiagram } from "./player";
-import { renderDiagram } from "./render/draw";
-import { withUserBlocks } from "./user-blocks";
-import { readDiagram } from "./version";
+import { layoutFold, renderDiagram } from "./render/draw";
+import { loadFigureExtras } from "./render/cdn-figure-extras";
 import { NOTATION_WORDS } from "./words";
 
 /** 図の字の package と版。build が依存の版を入れる (`tsup.config.ts`) */
@@ -34,9 +34,13 @@ declare const __DRAGON_FONT_VERSIONS__: Readonly<Record<string, string>>;
 
 /** 図の字の CSS を読む `<link>` を足す。同じ CSS を読む `<link>` が頁に在れば足さない */
 function addFontLinks(doc: Document): void {
-  for (const [name, version] of Object.entries(__DRAGON_FONT_VERSIONS__)) {
-    const href = `https://cdn.jsdelivr.net/npm/@fontsource-variable/${name}@${version}/index.css`;
-    if ([...doc.querySelectorAll("link")].some((link) => link.getAttribute("href") === href)) continue;
+  const inherited = Object.entries(__DRAGON_FONT_VERSIONS__).map(
+    ([name, version]) =>
+      `https://cdn.jsdelivr.net/npm/@fontsource-variable/${name}@${version}/index.css`,
+  );
+  for (const href of [...inherited, new URL("../fonts.css", import.meta.url).href]) {
+    if ([...doc.querySelectorAll("link")].some((link) => link.getAttribute("href") === href))
+      continue;
     const link = doc.createElement("link");
     link.rel = "stylesheet";
     link.href = href;
@@ -50,8 +54,15 @@ function addFontLinks(doc: Document): void {
  * HTMLの形の図 (#3908) から読んだ原本は、記法へ書き戻す前に書き戻すのに要る読み方だけを読み、原本の形の検査は読まない
  */
 async function prepare(source: string | object): Promise<void> {
-  const layout = diagramKind(source) === "architecture" && !kindLoaded("architecture") ? import("./kind-use/architecture") : undefined;
-  await Promise.all([typeof source === "string" ? loadFor(source) : loadReadings(source), layout]);
+  const layout =
+    diagramKind(source) === "architecture" && !kindLoaded("architecture")
+      ? import("./kind-use/architecture")
+      : undefined;
+  await Promise.all([
+    typeof source === "string" ? loadFor(source) : loadReadings(source),
+    typeof source === "string" ? undefined : loadArtworkLogos(source),
+    layout,
+  ]);
 }
 
 addFontLinks(document);
@@ -60,13 +71,34 @@ drawPageBlocks(
   prepare,
   // 帯のHTMLとGIFとMP4は、入口の隣の書き出す部品 (`dist/cdn/capture.js`) を読んで作る (#3786)
   () =>
-    import("./frame/framed").then(({ mountInFrame }): FramedBlock => (host, source, diagram, options) => {
-      // 判定の表の書き出す絵の形は、本体の描く処理で描く (#3945)
-      return mountInFrame(host, source, diagram, options, mountDiagram, NOTATION_WORDS, loadCapture, (shown, opts) => renderDiagram(shown, { ...opts, picture: true }));
-    }),
+    Promise.all([import("./frame/framed"), import("./player"), loadDetailMenu()]).then(
+      ([{ mountInFrame }, { mountDiagram }]): FramedBlock =>
+        (host, source, diagram, options) => {
+          // 判定の表の書き出す絵の形は、本体の描く処理で描く (#3945)
+          return mountInFrame(
+            host,
+            source,
+            diagram,
+            options,
+            mountDiagram,
+            NOTATION_WORDS,
+            loadCapture,
+            (shown, opts) => renderDiagram(shown, { ...opts, picture: true }),
+          );
+        },
+    ),
   // 配管の図は、描いた後の空いた時間に畳んだ箱を 1 つだけ開いた形を先に組み、箱を押した時に道を探さない (#3753)
   (diagram, options) => {
     if (diagram.kind === "pipe")
-      void import("./pipe-ahead").then(({ composeAhead }) => composeAhead(diagram, options, { readDiagram, toModel, partsOf, withUserBlocks }));
+      void import("./pipe-ahead").then(({ composeAhead }) =>
+        composeAhead(diagram, options, layoutFold),
+      );
+  },
+  async (diagram, blocks) => {
+    const hasExtras = KIND_FOLDERS[diagram.kind].imageNumbering || diagram.blocks.strip;
+    await Promise.all([
+      loadDiagramIcons(diagram, blocks),
+      hasExtras ? loadFigureExtras() : undefined,
+    ]);
   },
 );

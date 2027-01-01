@@ -1,0 +1,16 @@
+chart Best-selling shoes last month [shape: column, unit: pairs]
+
+item run as Running [color: green]
+item walk as Walking
+item kids as Kids
+item rain as Rain
+
+about run: A new color came out, and 80 more pairs sold.
+about rain: It rained little, so few were sold.
+
+step Compare
+  say Running shoes sold the most.
+  set run: 320
+  set walk: 210
+  set kids: 145
+  set rain: 90

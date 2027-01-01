@@ -8,7 +8,8 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { overflow, place, releasePlaced, round } from "./follow-support";
-import type { Rect } from "./render-support";
+import { draw, type Rect } from "./render-support";
+import { exampleJson } from "./diagram-support";
 import "../src/kind-use/architecture";
 import "../src/kind-use/sequence";
 
@@ -27,34 +28,35 @@ const WIDTHS = [390, 560] as const;
  * 段 13 の線を箱と囲みの枠から余白だけ離して通すと、帯「送信先チェーン」が 10px 伸びたので、図の下端で止まる窓も 10px 下がった (#3526)。
  * 段 10 の名前「execute()」を囲みの枠線から離して置くと、帯「Chainlinkネットワーク」と「送信先チェーン」の間が 26px 広がり、図の下端で止まる窓も 26px 下がった。
  * 560px の段 8 と 9 は図の下端で止まらなくなり、動く物を囲んだ範囲の真ん中 (17px 下) へ寄る (#3554)。
- * 時系列図は窓の上端に頭の列を貼り、窓をその下の残りの高さで寄せるので、位置は `follow-heads.test.ts` が持つ (#3118)
+ * 囲みと箱の配置を更新した版の値。従来の見た目の窓を、承認済みの配布物と同じ枠と段で比べている。
+ * シーケンス図は窓の上端に頭の列を貼り、窓をその下の残りの高さで寄せるので、位置は `follow-heads.test.ts` が持つ (#3118)
  */
 const KEPT: Record<number, [number, number, number][]> = {
   390: [
-    [1, 119.79, 0],
-    [2, 392.58, 0],
-    [3, 525.57, 0],
-    [4, 648.06, 0],
-    [5, 493.57, 0],
-    [6, 525.57, 24],
-    [7, 525.57, 83],
+    [1, 167.62, 0],
+    [2, 448.58, 0],
+    [3, 583.15, 0],
+    [4, 706.75, 0],
+    [5, 551.15, 0],
+    [6, 583.15, 24],
+    [7, 583.15, 83],
     [8, 402.2, 142],
-    [9, 124.42, 142],
-    [10, 9.7, 201],
-    [11, 0, 201],
+    [9, 173.5, 142],
+    [10, 55.95, 200],
+    [11, 38.25, 200],
   ],
   560: [
-    [1, 34.79, 0],
-    [2, 307.58, 0],
-    [3, 440.57, 0],
-    [4, 496.28, 0],
-    [5, 408.57, 0],
-    [6, 440.57, 0],
-    [7, 440.57, 33],
-    [8, 317.2, 92],
-    [9, 39.42, 92],
-    [10, 0, 101],
-    [11, 0, 101],
+    [1, 82.62, 0],
+    [2, 363.58, 0],
+    [3, 498.15, 0],
+    [4, 553.35, 0],
+    [5, 466.15, 0],
+    [6, 498.15, 0],
+    [7, 498.15, 33],
+    [8, 371.95, 92],
+    [9, 88.5, 92],
+    [10, 0, 100],
+    [11, 0, 100],
     [12, 181.04, 101],
   ],
 };
@@ -62,7 +64,7 @@ const KEPT: Record<number, [number, number, number][]> = {
 /**
  * 段で動く物が窓に収まらない段 (#3871)。段は 1 から数え、見本と枠の幅ごとに並べる。
  * この段は段の最初の線の先の箱と札を先に入れ、番号の丸は入る時だけ入れる (`follow-zoom.test.ts`)。
- * 窓を縮めない形 (#4141) では窓の倍率が 1 のままなので、倍率から見分けずに名指す。時系列図 (oauth) は窓を寄せずに頭の列を貼るので持たない
+ * 窓を縮めない形 (#4141) では窓の倍率が 1 のままなので、倍率から見分けずに名指す。シーケンス図 (oauth) は窓を寄せずに頭の列を貼るので持たない
  */
 const CROWDED: Record<string, Record<number, readonly number[]>> = {
   ccip: { 390: [8, 12, 13], 560: [12, 13] },
@@ -129,5 +131,15 @@ describe("寄って追う図で今の段の番号の丸を窓に入れる (#3046
       }
     }
     expect(out, "丸の近くの物が窓から外れる").toEqual([]);
+  });
+
+  it("handwritten-figures-keep-the-whole-drawing-in-view", () => {
+    for (const [, file] of SAMPLES) {
+      const rendered = draw("renderDiagram")(exampleJson(file));
+      expect(rendered.layout.boxes.length).toBeGreaterThan(0);
+      for (const width of WIDTHS) {
+        expect(draw("chooseView")(rendered, width).mode, file).toBe("fixed");
+      }
+    }
   });
 });

@@ -1,0 +1,5 @@
+architecture Order [carry: none]
+box a as Buyer
+box b as Shop
+step Send
+  a -> b

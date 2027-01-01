@@ -1,7 +1,7 @@
 {
   "version": 2,
   "kind": "pipe",
-  "title": "落ちた交換を別のPoolでやり直す",
+  "title": "失敗した交換を別のPoolでやり直す",
   "blocks": {
     "box": [
       {
@@ -208,7 +208,7 @@
     },
     {
       "title": "RouterがPool2で交換し直す",
-      "body": "RouterはPool1が落ちたことを受け止め、Pool2に同じ交換を頼む。元に戻ったのはPool1の内側の変更だけ。",
+      "body": "RouterはPool1の失敗を受け止め、Pool2に同じ交換を頼む。元に戻ったのはPool1の内側の変更だけ。",
       "gist": "元に戻ったのはPool1の内側の変更だけで、外側の変更は残る",
       "events": [
         {

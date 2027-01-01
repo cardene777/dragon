@@ -19,7 +19,8 @@ import { PAGE_LIMIT_MS, inOrder, readUntilEqual, within } from "../../../../pack
 import { fileChromium } from "../../../../packages/dragon/test/page-needs";
 import { codeBlocks, sectionOf } from "../../../../packages/dragon/test/markdown-sections";
 import { app, BASE, builtDir, root } from "./playground-support";
-import { DOCS, EXITS, SECTIONS } from "../docs/content";
+import { DOCS } from "../docs/content";
+import { TOOL_SECTIONS } from "../docs/guide";
 import { htmlToDiagram } from "../../../../packages/dragon/src/html-form/convert";
 import "../../../../packages/dragon/src/kind-use/sequence";
 
@@ -78,11 +79,22 @@ function sampleTitle(): string {
 async function withSite<T>(path: string, run: (page: Page) => Promise<T>): Promise<T> {
   const dir = builtDir();
   expect(existsSync(join(dir, "index.html")), "build した見本帳の index.html が無い").toBe(true);
-  const context = await (await fileChromium()).newContext({ viewport: { width: 1280, height: 1600 }, locale: "ja-JP" });
+  const context = await (
+    await fileChromium()
+  ).newContext({ viewport: { width: 1280, height: 1600 }, locale: "ja-JP" });
   try {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://localhost" });
-    await context.route(`${GALLERY}**`, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: "<!doctype html><title>gallery</title>" }));
-    await context.route("https://cdn.jsdelivr.net/**", (route) => route.fulfill({ contentType: "text/css", body: "" }));
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+      origin: "http://localhost",
+    });
+    await context.route(`${GALLERY}**`, (route) =>
+      route.fulfill({
+        contentType: "text/html; charset=utf-8",
+        body: "<!doctype html><title>gallery</title>",
+      }),
+    );
+    await context.route("https://cdn.jsdelivr.net/**", (route) =>
+      route.fulfill({ contentType: "text/css", body: "" }),
+    );
     await context.route("http://localhost/**", (route) => {
       const url = decodeURIComponent(new URL(route.request().url()).pathname);
       if (!url.startsWith(BASE)) return route.fulfill({ status: 404 });
@@ -153,14 +165,18 @@ const STANDALONE_FOLDER = await atLoad("build した見本帳にstandaloneのfil
 // file を読み込む段で頁を開いて節のコードと写した字と出口を読み、件はその中身を確かめる
 const EMBED_SECTION = await atLoad("使い方の頁を開き、組み込みの節を読む", () =>
   withSite("docs#embed", async (page) => {
-    const section = page.locator("section#embed");
+    const section = page.locator('[data-section="embed"]');
     await section.waitFor({ timeout: 6000 }).catch(() => undefined);
     const shown = await section.locator('pre[data-docs="command"] code').allTextContents();
     // 囲みのコピーのボタンを押し、写した字が届くまで待つ
     await section.locator('[data-docs="copy"]').first().click({ timeout: 2000 });
     await page.waitForFunction(async () => (await navigator.clipboard.readText()) !== "", undefined, { timeout: 2000 }).catch(() => undefined);
     const copied = await page.evaluate(() => navigator.clipboard.readText());
-    return { shown, copied, exit: await section.locator('[data-docs="section-cta"]').getAttribute("href") };
+    return {
+      shown,
+      copied,
+      exit: await section.locator('[data-docs="embedding-link"]').getAttribute("href"),
+    };
   }),
 );
 
@@ -281,9 +297,12 @@ const CATALOG_HTML_PAGE = await atLoad("カタログからHTMLの頁を開き、
 const DOCS_HTML = await atLoad("使い方のHTMLの節と例を読む", () =>
   within(
     withSite("docs#html", async (page) => {
-      const section = page.locator("section#html");
-      await section.first().waitFor({ timeout: 6000 }).catch(() => undefined);
-      if ((await section.count()) === 0) return { drawn: false };
+      const section = page.locator('[data-section="html"]');
+      await section
+        .first()
+        .waitFor({ timeout: 6000 })
+        .catch(() => undefined);
+      if ((await section.count()) === 0) return { drawn: false, exit: null };
       await page
         .waitForFunction(
           () => {
@@ -292,20 +311,21 @@ const DOCS_HTML = await atLoad("使い方のHTMLの節と例を読む", () =>
               [...root.querySelectorAll<HTMLElement>("*")].some(
                 (element) => element.shadowRoot !== null && has(element.shadowRoot),
               );
-            return has(document.querySelector("section#html") ?? document);
+            return has(document.querySelector('[data-section="html"]') ?? document);
           },
           undefined,
           { timeout: 6000 },
         )
         .catch(() => undefined);
       return {
+        exit: await section.locator('[data-docs="embedding-link"]').getAttribute("href"),
         drawn: await page.evaluate(() => {
           const has = (root: Document | ShadowRoot | Element): boolean =>
             root.querySelector('[data-dragon="player"] svg') !== null ||
             [...root.querySelectorAll<HTMLElement>("*")].some(
               (element) => element.shadowRoot !== null && has(element.shadowRoot),
             );
-          return has(document.querySelector("section#html") ?? document);
+          return has(document.querySelector('[data-section="html"]') ?? document);
         }),
       };
     }),
@@ -454,15 +474,10 @@ describe("見本帳の組み込みの説明 (#3701)", () => {
   });
 
   it("docs-html-section-follows-json", () => {
-    const ids = SECTIONS as readonly string[];
-    const docs = DOCS as unknown as Record<
-      string,
-      { sections: Record<string, { text: readonly string[] }> }
-    >;
-    const exits = EXITS as unknown as Record<string, unknown>;
+    const ids = TOOL_SECTIONS as readonly string[];
     expect(ids[ids.indexOf("json") + 1], "使い方のhtmlの節がjsonの直後に無い").toBe("html");
-    for (const lang of ["ja", "en"]) {
-      const paragraphs = docs[lang]?.sections.html?.text ?? [];
+    for (const lang of ["ja", "en"] as const) {
+      const paragraphs = DOCS[lang].text.html;
       expect(paragraphs.join("\n"), `${lang}のHTMLの節が<dg-のHTMLの形を説明しない`).toContain(
         "<dg-",
       );
@@ -475,7 +490,7 @@ describe("見本帳の組み込みの説明 (#3701)", () => {
           /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u,
         );
     }
-    expect(exits.html, "HTMLの節の出口がembeddingでない").toEqual({ screen: "embedding" });
+    expect(DOCS_HTML.get().exit, "HTMLの節の出口がembeddingでない").toBe(`${BASE}embedding`);
   });
 
   it("docs-html-example-draws", () => {
@@ -487,9 +502,16 @@ describe("見本帳の組み込みの説明 (#3701)", () => {
     expect(read.ok, "使い方のhtmlの節の例をhtmlToDiagramで読めない").toBe(true);
     expect(json.ok, "使い方のjsonの節の例をreadDiagramで読めない").toBe(true);
     if (!read.ok || !json.ok) return;
-    expect(read.diagram, "使い方のhtmlの節の例がjsonの節の例と同じ図に読めない").toEqual(
-      json.diagram,
-    );
+    expect(json.diagram.kind).toBe("architecture");
+    expect(read.diagram.kind).toBe("sequence");
+    expect(read.diagram.steps.flatMap(({ events }) => events)).toEqual([
+      expect.objectContaining({
+        type: "edge",
+        from: "ブラウザ",
+        to: "アプリ",
+        label: "GET /login",
+      }),
+    ]);
     expect(DOCS_HTML.get().drawn, "使い方のhtmlの節が図を描かない").toBe(true);
   });
 });

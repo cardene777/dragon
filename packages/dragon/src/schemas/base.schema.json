@@ -3,14 +3,39 @@
   "description": "図の宣言を blocks のブロックの名前ごとの欄に置き、段ごとに起きることを steps に置く。座標は持たない。ブロックの欄の形はブロックの置き場が持ち、build の時に scripts/build-validator.mjs がこの骨組みに束ねて diagram.schema.json を書き出す。箱は枝分かれの図と時間軸の図と木の図だけが持たなくてよく、試す図は持たない。列の図の箱は列になり、並べられる札の数の上限 (limit) を 1 から 12 まで持てて、見た目を根の lineup の欄に持てる。層の見た目 (layers) の列の図は箱を 8 つまで持ち、順番の無い置き場と上限と役と、封と開けると選ぶと札の出来事を持たない。流れの線の見た目 (stations) の列の図は封と開けると選ぶと札の出来事を持たない。階段の見た目 (stairs) の列の図は層の見た目と同じ決まりを持ち、層の時間 (time) を全ての箱に持つかどの箱にも持たない。ほかの列の図の箱は time を持たない。配管の図の箱は関係者になり、始めの値 (hold) は配管の図と、根の sequence の欄に見た目を書いたシーケンス図が持ち、置き方 (layout) は配管の図だけが持つ。シーケンス図は見た目を根の sequence の欄に持てる。量の図は箱を持たず、見た目と項目を根の chart の欄に持つ。表どうしの関係の図は箱を持たず、表を blocks.table に持つ。2つの軸で置く図は箱をちょうど 4 つ持ち、書いた順に左上、右上、左下、右下の区画にし、軸と課題を根の matrix の欄に持つ。集合の重なりの図は箱を持たず、集まりを blocks.circle に、見た目を根の venn の欄に持つ。判定の表は箱を持たず、規則と例を根の judge の欄に持ち、段を規則の列ごとに 1 つと判定の 1 つで持つ。物の集まりの図は箱を持たず、入れ物と物と出来事と規則と順番の帯と表を根の stock の欄に持ち、段の中で起きることを stock- で始まる出来事で持つ。部品の対応の図は箱を持たず、2 つの列と部品を根の pairs の欄に持ち、段の中で起きることを pairs- で始まる出来事で持つ。",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "version",
-    "kind",
-    "title",
-    "blocks",
-    "steps"
-  ],
+  "required": ["version", "kind", "title", "blocks", "steps"],
   "properties": {
+    "operationShape": { "const": "legacy" },
+    "menu": { "enum": ["auto", "right", "below", "inside"] },
+    "flowLayout": { "const": "down" },
+    "about": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "text"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "text": { "type": "string", "minLength": 1, "pattern": "^[^\\r\\n]+$" }
+        }
+      }
+    },
+    "info": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "text"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "title": { "type": "string", "minLength": 1, "pattern": "^[^:\\r\\n]+$" },
+          "text": { "type": "string", "minLength": 1, "pattern": "^[^\\r\\n]+$" }
+        }
+      }
+    },
+    "carry": { "$ref": "#/definitions/carryPreference" },
     "version": {
       "description": "形式の版",
       "type": "integer",
@@ -40,7 +65,20 @@
         "cards",
         "judge",
         "stock",
-        "pairs"
+        "pairs",
+        "layers",
+        "match",
+        "nest",
+        "net",
+        "steps",
+        "compare",
+        "table",
+        "plan",
+        "sum",
+        "scale",
+        "heat",
+        "stat",
+        "parts"
       ]
     },
     "title": {
@@ -48,27 +86,59 @@
     },
     "view": {
       "description": "見せ方。書かなければ字の大きさで選ぶ。fixed は全体を止めて中だけ動かし、follow は寄って動かし全体図で今どこかを示す",
-      "enum": [
-        "fixed",
-        "follow"
-      ]
+      "enum": ["fixed", "follow"]
     },
     "note": {
       "description": "箱の説明の見せ方 (#3877)。pop は箱の sub を名前の下に描かず、i の印の付いた箱を押すと箱のすぐ下に出る札で見せ、箱の example を札の下の例の帯にする。箱の札を描く図の種類 (時系列図、構成図、状態遷移図、枝分かれの図、時間軸の図、木の図、手順の図) と、規則の見出しと例の名前を押すと札を開く判定の表 (#3890) と、箱とチップの説明を札に移さず目盛りの内訳の札 (#4040) だけを持つ列の図が持てる。書かない図は名前の下の字で見せ、箱は example を持てない",
-      "enum": [
-        "pop"
-      ]
+      "enum": ["pop"]
     },
     "layout": {
-      "description": "パイプ図の置き方 (Tracelyth #165、#166、#168)。パイプ図だけが持てる。top は箱を人の列の上、bottom は下に集め、ledger と mesh と bus は槽をトークンごとの行に並べ、auto は top と bottom と箱の並びから点数の低い組を選ぶ。書いた図は呼び方を替えても箱と槽の置き場所を変えない",
-      "enum": [
-        "top",
-        "bottom",
-        "ledger",
-        "mesh",
-        "bus",
-        "auto"
-      ]
+      "description": "パイプ図の置き方。down は縦、across は横に帯と箱を並べる。 (Tracelyth #165、#166、#168)。パイプ図だけが持てる。top は箱を人の列の上、bottom は下に集め、ledger と mesh と bus は槽をトークンごとの行に並べ、auto は top と bottom と箱の並びから点数の低い組を選ぶ。書いた図は呼び方を替えても箱と槽の置き場所を変えない",
+      "enum": ["down", "across", "top", "bottom", "ledger", "mesh", "bus", "auto"]
+    },
+    "placement": {
+      "description": "書き手が決める行列と箱の間隔。",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["cells"],
+            "properties": {
+              "cells": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        },
+        "gap": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "across": { "type": "number", "minimum": 0, "maximum": 10000 },
+            "down": { "type": "number", "minimum": 0, "maximum": 10000 }
+          }
+        }
+      }
+    },
+    "numbers": {
+      "description": "お金の流れ図の残高と増減を、横並び、上下、または表で表示する。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["place"],
+      "properties": {
+        "place": { "enum": ["side", "under", "table"] },
+        "plus": { "$ref": "#/definitions/paintColor", "description": "増加の札の色。" },
+        "minus": { "$ref": "#/definitions/paintColor", "description": "減少の札の色。" }
+      }
     },
     "routes": {
       "description": "パイプ図の置き方が通り道を空ける、人から箱への呼び出しの組 (#3721)。パイプ図だけが持てる。書いた組の分だけ通り道を空けて置き場所を決めるので、段を減らしても箱と槽の置き場所を変えない。書かない図は段に出る人からの呼び出しの組だけを空ける",
@@ -76,10 +146,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "from",
-          "to"
-        ],
+        "required": ["from", "to"],
         "properties": {
           "from": {
             "$ref": "#/definitions/id"
@@ -113,6 +180,19 @@
     "cycle": {
       "description": "回り続ける図の見た目。回り続ける図だけが書け、手順の長さは blocks の box の time に書く。clock は全ての箱に、band は全ての箱かどの箱にも書かない",
       "$ref": "#/definitions/cycleLook"
+    },
+    "architecture": {
+      "description": "構成図の並べ方",
+      "type": "object",
+      "required": ["shape"],
+      "additionalProperties": false,
+      "properties": { "shape": { "enum": ["layers", "rooms"] } }
+    },
+    "compare": {
+      "type": "object",
+      "required": ["shape"],
+      "additionalProperties": false,
+      "properties": { "shape": { "const": "side" } }
     },
     "sankey": {
       "description": "量の行き先の図の見た目。量の行き先の図だけが書け、出どころと行き先は blocks の box に、量は段の中の線の名前に書く",
@@ -150,7 +230,7 @@
           }
         },
         "stage": {
-          "description": "試す図の舞台。読み手が選ぶ欄と押す釦と、帯に並べた箱と、選んだ値で成り立つ行を持つ段と、答えの一文を持つ。部品 (part) と一緒に書けない",
+          "description": "試す図の舞台。読み手が選ぶ欄と押すボタンと、帯に並べた箱と、選んだ値で成り立つ行を持つ段と、答えの一文を持つ。部品 (part) と一緒に書けない",
           "$ref": "#/definitions/stage"
         },
         "purchase-party": {
@@ -229,19 +309,13 @@
       }
     },
     "scenes": {
-      "description": "1 つの図の場面 (#3878)。手順の図と列の図だけが持て、steps は全ての場面に共通の段になる。場面は分かれる所から先のその場面だけの段を持ち、stop を持つ場面は最後の段で止まってその理由の文を出す。show は見せ方で、stack は場面を縦に並べて同じ段の送りで同時に動かし、pick は場面の名前の釦で選んだ 1 つの場面を追う。場面は 3 つまでで、名前は場面ごとに違う",
+      "description": "1 つの図の場面 (#3878)。手順の図と列の図だけが持て、steps は全ての場面に共通の段になる。場面は分かれる所から先のその場面だけの段を持ち、stop を持つ場面は最後の段で止まってその理由の文を出す。show は見せ方で、stack は場面を縦に並べて同じ段の送りで同時に動かし、pick は場面の名前のボタンで選んだ 1 つの場面を追う。場面は 3 つまでで、名前は場面ごとに違う",
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "show",
-        "list"
-      ],
+      "required": ["show", "list"],
       "properties": {
         "show": {
-          "enum": [
-            "stack",
-            "pick"
-          ]
+          "enum": ["stack", "pick"]
         },
         "list": {
           "type": "array",
@@ -250,10 +324,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "name",
-              "steps"
-            ],
+            "required": ["name", "steps"],
             "properties": {
               "name": {
                 "$ref": "#/definitions/text"
@@ -274,15 +345,10 @@
     },
     "checkout": {
       "type": "object",
-      "required": [
-        "format",
-        "kind",
-        "id",
-        "title",
-        "note"
-      ],
+      "required": ["format", "kind", "id", "title", "note"],
       "additionalProperties": false,
       "properties": {
+        "shape": { "const": "legacy" },
         "format": {
           "const": 1
         },
@@ -315,10 +381,72 @@
   },
   "allOf": [
     {
+      "if": { "required": ["kind"], "properties": { "kind": { "const": "architecture" } } },
+      "else": {
+        "properties": {
+          "architecture": { "$ref": "#/definitions/absent" },
+          "steps": {
+            "items": {
+              "properties": {
+                "events": {
+                  "items": {
+                    "if": { "required": ["type"], "properties": { "type": { "const": "edge" } } },
+                    "then": { "properties": { "main": { "$ref": "#/definitions/absent" } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "if": {
-        "required": [
-          "kind"
-        ],
+        "required": ["chart"],
+        "properties": {
+          "chart": {
+            "required": ["shape"],
+            "properties": {
+              "shape": {
+                "const": "waterfall"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "steps": {
+            "items": {
+              "properties": {
+                "events": {
+                  "items": {
+                    "if": {
+                      "required": ["type", "item"],
+                      "properties": {
+                        "type": {
+                          "const": "set"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "value": {
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["kind"],
         "properties": {
           "kind": {
             "const": "lineup"
@@ -351,9 +479,7 @@
     },
     {
       "if": {
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "properties": {
           "kind": {
             "const": "cycle"
@@ -370,9 +496,7 @@
     },
     {
       "if": {
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "properties": {
           "kind": {
             "const": "sankey"
@@ -389,14 +513,10 @@
     },
     {
       "if": {
-        "required": [
-          "cycle"
-        ],
+        "required": ["cycle"],
         "properties": {
           "cycle": {
-            "required": [
-              "shape"
-            ],
+            "required": ["shape"],
             "properties": {
               "shape": {
                 "const": "clock"
@@ -411,9 +531,7 @@
             "properties": {
               "box": {
                 "items": {
-                  "required": [
-                    "time"
-                  ],
+                  "required": ["time"],
                   "properties": {
                     "time": {
                       "$ref": "#/definitions/clockTime"
@@ -427,14 +545,10 @@
       },
       "else": {
         "if": {
-          "required": [
-            "cycle"
-          ],
+          "required": ["cycle"],
           "properties": {
             "cycle": {
-              "required": [
-                "shape"
-              ],
+              "required": ["shape"],
               "properties": {
                 "shape": {
                   "const": "band"
@@ -451,9 +565,7 @@
                   "anyOf": [
                     {
                       "items": {
-                        "required": [
-                          "time"
-                        ],
+                        "required": ["time"],
                         "properties": {
                           "time": {
                             "$ref": "#/definitions/clockTime"
@@ -478,14 +590,10 @@
         },
         "else": {
           "if": {
-            "required": [
-              "lineup"
-            ],
+            "required": ["lineup"],
             "properties": {
               "lineup": {
-                "required": [
-                  "shape"
-                ],
+                "required": ["shape"],
                 "properties": {
                   "shape": {
                     "const": "stairs"
@@ -502,9 +610,7 @@
                     "anyOf": [
                       {
                         "items": {
-                          "required": [
-                            "time"
-                          ]
+                          "required": ["time"]
                         }
                       },
                       {
@@ -544,20 +650,13 @@
     },
     {
       "if": {
-        "required": [
-          "lineup"
-        ],
+        "required": ["lineup"],
         "properties": {
           "lineup": {
-            "required": [
-              "shape"
-            ],
+            "required": ["shape"],
             "properties": {
               "shape": {
-                "enum": [
-                  "layers",
-                  "stairs"
-                ]
+                "enum": ["layers", "stairs"]
               }
             }
           }
@@ -591,14 +690,10 @@
     },
     {
       "if": {
-        "required": [
-          "lineup"
-        ],
+        "required": ["lineup"],
         "properties": {
           "lineup": {
-            "required": [
-              "shape"
-            ],
+            "required": ["shape"],
             "properties": {
               "shape": {
                 "const": "stations"
@@ -625,9 +720,7 @@
     },
     {
       "if": {
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "properties": {
           "kind": {
             "const": "chart"
@@ -635,9 +728,7 @@
         }
       },
       "then": {
-        "required": [
-          "chart"
-        ]
+        "required": ["chart"]
       },
       "else": {
         "properties": {
@@ -649,9 +740,7 @@
     },
     {
       "if": {
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "properties": {
           "kind": {
             "const": "er"
@@ -683,9 +772,7 @@
     },
     {
       "if": {
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "properties": {
           "kind": {
             "const": "matrix"
@@ -693,9 +780,7 @@
         }
       },
       "then": {
-        "required": [
-          "matrix"
-        ]
+        "required": ["matrix"]
       },
       "else": {
         "properties": {
@@ -707,9 +792,7 @@
     },
     {
       "if": {
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "properties": {
           "kind": {
             "const": "venn"
@@ -744,9 +827,7 @@
     },
     {
       "if": {
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "properties": {
           "kind": {
             "const": "cards"
@@ -787,9 +868,7 @@
     },
     {
       "if": {
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "properties": {
           "kind": {
             "const": "pipe"
@@ -801,6 +880,7 @@
           "layout": {
             "$ref": "#/definitions/absent"
           },
+          "numbers": { "$ref": "#/definitions/absent" },
           "routes": {
             "$ref": "#/definitions/absent"
           }
@@ -809,9 +889,7 @@
     },
     {
       "if": {
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "properties": {
           "kind": {
             "enum": [
@@ -839,9 +917,7 @@
     {
       "if": {
         "not": {
-          "required": [
-            "note"
-          ]
+          "required": ["note"]
         }
       },
       "then": {
@@ -886,9 +962,7 @@
     },
     {
       "if": {
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "properties": {
           "kind": {
             "const": "sequence"
@@ -898,9 +972,7 @@
       "then": {
         "if": {
           "not": {
-            "required": [
-              "sequence"
-            ]
+            "required": ["sequence"]
           }
         },
         "then": {
@@ -925,9 +997,7 @@
     },
     {
       "if": {
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "properties": {
           "kind": {
             "const": "try"
@@ -951,14 +1021,25 @@
     },
     {
       "if": {
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "properties": {
           "kind": {
             "enum": [
               "flow",
-              "lineup"
+              "lineup",
+              "layers",
+              "match",
+              "nest",
+              "net",
+              "steps",
+              "compare",
+              "table",
+              "plan",
+              "sum",
+              "scale",
+              "heat",
+              "stat",
+              "parts"
             ]
           }
         }
@@ -973,9 +1054,7 @@
     },
     {
       "if": {
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "properties": {
           "kind": {
             "const": "judge"
@@ -992,9 +1071,7 @@
     },
     {
       "if": {
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "properties": {
           "kind": {
             "const": "stock"
@@ -1022,9 +1099,7 @@
     },
     {
       "if": {
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "properties": {
           "kind": {
             "const": "pairs"
@@ -1042,6 +1117,93 @@
                 "events": {
                   "items": {
                     "$ref": "#/definitions/notPairsEvent"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "required": ["kind"], "properties": { "kind": { "const": "scale" } } },
+      "then": { "properties": { "blocks": { "required": ["value-scale"] } } },
+      "else": {
+        "properties": {
+          "blocks": { "properties": { "value-scale": { "$ref": "#/definitions/absent" } } }
+        }
+      }
+    },
+    {
+      "if": { "required": ["kind"], "properties": { "kind": { "const": "heat" } } },
+      "then": { "properties": { "blocks": { "required": ["density"] } } },
+      "else": {
+        "properties": {
+          "blocks": { "properties": { "density": { "$ref": "#/definitions/absent" } } }
+        }
+      }
+    },
+    {
+      "if": { "required": ["kind"], "properties": { "kind": { "const": "parts" } } },
+      "then": { "properties": { "blocks": { "required": ["annotation"] } } },
+      "else": {
+        "properties": {
+          "blocks": { "properties": { "annotation": { "$ref": "#/definitions/absent" } } }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["kind"],
+        "properties": {
+          "kind": {
+            "enum": ["compare", "table"]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocks": {
+            "required": ["comparison"]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "blocks": {
+            "properties": {
+              "comparison": {
+                "$ref": "#/definitions/absent"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["kind"],
+        "properties": {
+          "kind": {
+            "not": {
+              "const": "nest"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocks": {
+            "properties": {
+              "box": {
+                "items": {
+                  "properties": {
+                    "parent": {
+                      "$ref": "#/definitions/absent"
+                    },
+                    "amount": {
+                      "$ref": "#/definitions/absent"
+                    }
                   }
                 }
               }
@@ -1097,11 +1259,7 @@
               "properties": {
                 "type": {
                   "not": {
-                    "enum": [
-                      "commit",
-                      "branch",
-                      "delete"
-                    ]
+                    "enum": ["commit", "branch", "delete"]
                   }
                 },
                 "at": {
@@ -1203,11 +1361,7 @@
               "properties": {
                 "type": {
                   "not": {
-                    "enum": [
-                      "commit",
-                      "branch",
-                      "delete"
-                    ]
+                    "enum": ["commit", "branch", "delete"]
                   }
                 }
               }
@@ -1217,7 +1371,7 @@
       }
     },
     "treeSteps": {
-      "description": "木の図の段。枝分かれの図だけの出来事 (commit と branch) と、時間軸の図だけの出来事 (now と mark と span) と欄 (at と into と color) と、列の図だけの出来事 (line と seal と open と pick と stamp と role) と、試す図だけの出来事 (ask と press と item) と、配管の図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、配管の図だけの段の要点 (gist) と、量の図だけの出来事 (set) と、考えを広げる地図だけの出来事 (idea) を書けない",
+      "description": "木の図の段。枝分かれの図だけの出来事 (commit と branch) と、時間軸の図だけの出来事 (now と mark と span) と欄 (at と into)、節目の丸の色を変える note の color、列の図だけの出来事 (line と seal と open と pick と stamp と role)、試す図だけの出来事 (ask と press と item)、配管の図だけの出来事 (call と return と revert と move と write と check と emit と calc) と段の要点 (gist)、量の図だけの出来事 (set)、考えを広げる地図だけの出来事 (idea) は書けない",
       "items": {
         "properties": {
           "gist": {
@@ -1245,23 +1399,23 @@
                   "$ref": "#/definitions/notMindEvent"
                 }
               ],
+              "if": {
+                "required": ["type"],
+                "properties": { "type": { "const": "swap" } }
+              },
+              "then": {
+                "properties": { "color": { "$ref": "#/definitions/absent" } }
+              },
               "properties": {
                 "type": {
                   "not": {
-                    "enum": [
-                      "commit",
-                      "branch",
-                      "delete"
-                    ]
+                    "enum": ["commit", "branch", "delete"]
                   }
                 },
                 "at": {
                   "$ref": "#/definitions/absent"
                 },
                 "into": {
-                  "$ref": "#/definitions/absent"
-                },
-                "color": {
                   "$ref": "#/definitions/absent"
                 }
               }
@@ -1307,11 +1461,7 @@
               "properties": {
                 "type": {
                   "not": {
-                    "enum": [
-                      "commit",
-                      "branch",
-                      "delete"
-                    ]
+                    "enum": ["commit", "branch", "delete"]
                   }
                 },
                 "color": {
@@ -1322,9 +1472,7 @@
                 }
               },
               "if": {
-                "required": [
-                  "type"
-                ],
+                "required": ["type"],
                 "properties": {
                   "type": {
                     "const": "line"
@@ -1332,9 +1480,7 @@
                 }
               },
               "then": {
-                "required": [
-                  "box"
-                ]
+                "required": ["box"]
               }
             }
           }
@@ -1343,34 +1489,20 @@
     },
     "treeEvent": {
       "description": "木の図だけが書ける出来事",
-      "required": [
-        "type"
-      ],
+      "required": ["type"],
       "properties": {
         "type": {
-          "enum": [
-            "leaf",
-            "node"
-          ]
+          "enum": ["leaf", "node"]
         }
       }
     },
     "notLineupEvent": {
       "description": "列の図だけが書ける出来事を書けない",
       "not": {
-        "required": [
-          "type"
-        ],
+        "required": ["type"],
         "properties": {
           "type": {
-            "enum": [
-              "line",
-              "seal",
-              "open",
-              "pick",
-              "stamp",
-              "role"
-            ]
+            "enum": ["line", "seal", "open", "pick", "stamp", "role"]
           }
         }
       }
@@ -1378,31 +1510,20 @@
     "notWiredEvent": {
       "description": "箱と線の図の出来事を書けない",
       "not": {
-        "required": [
-          "type"
-        ],
+        "required": ["type"],
         "properties": {
           "type": {
-            "enum": [
-              "edge",
-              "action"
-            ]
+            "enum": ["edge", "action"]
           }
         }
       }
     },
     "timeEvent": {
       "description": "時間軸の図だけが書ける出来事",
-      "required": [
-        "type"
-      ],
+      "required": ["type"],
       "properties": {
         "type": {
-          "enum": [
-            "now",
-            "mark",
-            "span"
-          ]
+          "enum": ["now", "mark", "span"]
         }
       }
     },
@@ -1413,9 +1534,7 @@
     "event": {
       "description": "段の中で起きること。起きる順に並べる",
       "type": "object",
-      "required": [
-        "type"
-      ],
+      "required": ["type"],
       "discriminator": {
         "propertyName": "type"
       },
@@ -1424,10 +1543,7 @@
           "description": "舞台の押した回の初め。n は何回目に押したか",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "n"
-          ],
+          "required": ["type", "n"],
           "properties": {
             "type": {
               "const": "round"
@@ -1442,11 +1558,7 @@
           "description": "舞台の箱の名前を替える",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "id",
-            "name"
-          ],
+          "required": ["type", "id", "name"],
           "properties": {
             "type": {
               "const": "rename"
@@ -1463,12 +1575,7 @@
           "description": "舞台の札が箱から箱へ走る",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "from",
-            "to",
-            "label"
-          ],
+          "required": ["type", "from", "to", "label"],
           "properties": {
             "type": {
               "const": "pass"
@@ -1492,11 +1599,7 @@
           "description": "舞台の箱の台帳に行を足す",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "at",
-            "text"
-          ],
+          "required": ["type", "at", "text"],
           "properties": {
             "type": {
               "const": "ledger"
@@ -1517,11 +1620,7 @@
           "description": "舞台の箱の状態の字と色を替える",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "at",
-            "text"
-          ],
+          "required": ["type", "at", "text"],
           "properties": {
             "type": {
               "const": "status"
@@ -1537,14 +1636,7 @@
               "$ref": "#/definitions/text"
             },
             "color": {
-              "enum": [
-                "green",
-                "amber",
-                "slate",
-                "blue",
-                "violet",
-                "rose"
-              ]
+              "enum": ["green", "amber", "slate", "blue", "violet", "rose"]
             }
           }
         },
@@ -1552,10 +1644,7 @@
           "description": "舞台の答えの一文と理由",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "text"
-          ],
+          "required": ["type", "text"],
           "properties": {
             "type": {
               "const": "answer"
@@ -1575,20 +1664,13 @@
           "description": "検査の場面を読み手が選んだ見た目で描く",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "look"
-          ],
+          "required": ["type", "look"],
           "properties": {
             "type": {
               "const": "look"
             },
             "look": {
-              "enum": [
-                "circuit",
-                "paper",
-                "iso"
-              ]
+              "enum": ["circuit", "paper", "iso"]
             }
           }
         },
@@ -1596,9 +1678,7 @@
           "description": "検査の場面の物が送る箱から検査する箱へ届く",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type"
-          ],
+          "required": ["type"],
           "properties": {
             "type": {
               "const": "deliver"
@@ -1609,9 +1689,7 @@
           "description": "検査の場面の物を鍵で開ける",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type"
-          ],
+          "required": ["type"],
           "properties": {
             "type": {
               "const": "unseal"
@@ -1622,11 +1700,7 @@
           "description": "検査の場面の n 番目の検査を走らせ、通ったか (ok) を出す",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "n",
-            "ok"
-          ],
+          "required": ["type", "n", "ok"],
           "properties": {
             "type": {
               "const": "probe"
@@ -1644,11 +1718,7 @@
           "description": "検査の場面の応答 word を返す箱へ送る。ok は全ての検査が通ったか",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "ok",
-            "word"
-          ],
+          "required": ["type", "ok", "word"],
           "properties": {
             "type": {
               "const": "verdict"
@@ -1665,12 +1735,7 @@
           "description": "物の集まりの図の入力。出来事の中に現れ、指す物へ参照の線を伸ばす",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "id",
-            "event",
-            "item"
-          ],
+          "required": ["type", "id", "event", "item"],
           "properties": {
             "type": {
               "const": "stock-input"
@@ -1693,11 +1758,7 @@
           "description": "物の集まりの図の出来事から物への参照の線",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "event",
-            "items"
-          ],
+          "required": ["type", "event", "items"],
           "properties": {
             "type": {
               "const": "stock-point"
@@ -1718,10 +1779,7 @@
           "description": "物の集まりの図の入力の証明が、指す物の使える条件を満たす",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "input"
-          ],
+          "required": ["type", "input"],
           "properties": {
             "type": {
               "const": "stock-unlock"
@@ -1735,11 +1793,7 @@
           "description": "物の集まりの図の出来事が物を使い切る",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "event",
-            "items"
-          ],
+          "required": ["type", "event", "items"],
           "properties": {
             "type": {
               "const": "stock-use"
@@ -1760,12 +1814,7 @@
           "description": "物の集まりの図の出来事が新しい物を作る",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "event",
-            "id",
-            "name"
-          ],
+          "required": ["type", "event", "id", "name"],
           "properties": {
             "type": {
               "const": "stock-make"
@@ -1791,10 +1840,7 @@
           "description": "物の集まりの図の出来事を規則で確かめる",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "event"
-          ],
+          "required": ["type", "event"],
           "properties": {
             "type": {
               "const": "stock-check"
@@ -1808,10 +1854,7 @@
           "description": "物の集まりの図の規則が外れる。stop の後の規則は確かめない",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "rule"
-          ],
+          "required": ["type", "rule"],
           "properties": {
             "type": {
               "const": "stock-fail"
@@ -1831,11 +1874,7 @@
           "description": "物の集まりの図の出来事を断る",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "event",
-            "reason"
-          ],
+          "required": ["type", "event", "reason"],
           "properties": {
             "type": {
               "const": "stock-refuse"
@@ -1852,11 +1891,7 @@
           "description": "物の集まりの図の順番の帯の出来事を並べ直す",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "queue",
-            "events"
-          ],
+          "required": ["type", "queue", "events"],
           "properties": {
             "type": {
               "const": "stock-line"
@@ -1877,9 +1912,7 @@
           "description": "物の集まりの図の物か表の行に印を付ける。unused は今使われていない全ての物、sum は合計の札の名前",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type"
-          ],
+          "required": ["type"],
           "properties": {
             "type": {
               "const": "stock-pick"
@@ -1903,11 +1936,7 @@
           "description": "物の集まりの図の、入力が指す物と作った物の金額の差の札",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "event",
-            "name"
-          ],
+          "required": ["type", "event", "name"],
           "properties": {
             "type": {
               "const": "stock-diff"
@@ -1924,11 +1953,7 @@
           "description": "物の集まりの図の表の行の値を書き換える",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "row",
-            "value"
-          ],
+          "required": ["type", "row", "value"],
           "properties": {
             "type": {
               "const": "stock-set"
@@ -1948,11 +1973,7 @@
           "description": "物の集まりの図の入れ物か表の説明を書き換える",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "target",
-            "text"
-          ],
+          "required": ["type", "target", "text"],
           "properties": {
             "type": {
               "const": "stock-note"
@@ -1969,12 +1990,7 @@
           "description": "部品の対応の図の 2 つの部品を対で結ぶ",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "left",
-            "right",
-            "text"
-          ],
+          "required": ["type", "left", "right", "text"],
           "properties": {
             "type": {
               "const": "pairs-pair"
@@ -1994,12 +2010,7 @@
           "description": "部品の対応の図の部品の横に例の札の組を出す",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "part",
-            "before",
-            "after"
-          ],
+          "required": ["type", "part", "before", "after"],
           "properties": {
             "type": {
               "const": "pairs-example"
@@ -2019,12 +2030,7 @@
           "description": "部品の対応の図の違う所の帯を出す。of は関わる対の左の部品",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "name",
-            "left",
-            "right"
-          ],
+          "required": ["type", "name", "left", "right"],
           "properties": {
             "type": {
               "const": "pairs-differ"
@@ -2058,9 +2064,7 @@
     "notTryEvent": {
       "description": "試す図だけが書ける出来事を書けない",
       "not": {
-        "required": [
-          "type"
-        ],
+        "required": ["type"],
         "properties": {
           "type": {
             "enum": [
@@ -2117,9 +2121,7 @@
                 }
               },
               "if": {
-                "required": [
-                  "type"
-                ],
+                "required": ["type"],
                 "properties": {
                   "type": {
                     "const": "line"
@@ -2127,9 +2129,7 @@
                 }
               },
               "then": {
-                "required": [
-                  "part"
-                ]
+                "required": ["part"]
               }
             }
           }
@@ -2137,11 +2137,9 @@
       }
     },
     "part": {
-      "description": "試す図の部品。網 (route)、待ち行列 (queue)、機械の列 (chain)、入力の帯 (ask)、釦 (press)",
+      "description": "試す図の部品。網 (route)、待ち行列 (queue)、機械の列 (chain)、入力の帯 (ask)、ボタン (press)",
       "type": "object",
-      "required": [
-        "type"
-      ],
+      "required": ["type"],
       "discriminator": {
         "propertyName": "type"
       },
@@ -2150,13 +2148,7 @@
           "description": "網。paths は - でつないだ節の並びで、from の節から to の節へ最短の道でチップを運ぶ",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "id",
-            "paths",
-            "from",
-            "to"
-          ],
+          "required": ["type", "id", "paths", "from", "to"],
           "properties": {
             "type": {
               "const": "route"
@@ -2187,10 +2179,7 @@
           "description": "待ち行列。order の欄の値の高い順 (同じ値は入った順) にチップを上から並べる。order を書かなければ入った順。accept を書くと、その名前のチップだけを入れる (#3453)",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "id"
-          ],
+          "required": ["type", "id"],
           "properties": {
             "type": {
               "const": "queue"
@@ -2215,10 +2204,7 @@
           "description": "機械の列 (ブロックの鎖)。edit を書いた時だけ、読み手がブロックの中のチップのその欄を書き換えられる",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "id"
-          ],
+          "required": ["type", "id"],
           "properties": {
             "type": {
               "const": "chain"
@@ -2232,13 +2218,10 @@
           }
         },
         {
-          "description": "記録の列 (#3441)。釦が取り出したチップを番号の付いた記録にまとめ、機械の列と違って prev と hash を持たない。all を書くと、記録の中のチップの all.field の欄が全て all.value なら all.yes、1 つでも違えば all.no の印を記録に出す",
+          "description": "記録の列 (#3441)。ボタンが取り出したチップを番号の付いた記録にまとめ、機械の列と違って prev と hash を持たない。all を書くと、記録の中のチップの all.field の欄が全て all.value なら all.yes、1 つでも違えば all.no の印を記録に出す",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "id"
-          ],
+          "required": ["type", "id"],
           "properties": {
             "type": {
               "const": "log"
@@ -2249,12 +2232,7 @@
             "all": {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "field",
-                "value",
-                "yes",
-                "no"
-              ],
+              "required": ["field", "value", "yes", "no"],
               "properties": {
                 "field": {
                   "$ref": "#/definitions/id"
@@ -2276,12 +2254,7 @@
           "description": "入力の帯。図に 1 つまでで、id は常に ask。最初の欄の値がチップの名前になる。into の待ち行列へ、via の網を通って送る。into に欄を書くと、その欄の値と同じ名札の待ち行列へ送る (#3441)",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "id",
-            "fields",
-            "into"
-          ],
+          "required": ["type", "id", "fields", "into"],
           "properties": {
             "type": {
               "const": "ask"
@@ -2316,16 +2289,10 @@
           }
         },
         {
-          "description": "釦。from の待ち行列の上から take 件を、into の機械の列の新しいブロックか記録の列の新しい記録へ移す。at は釦を置く部品 (書かなければ入力の帯)。from に 2 つ以上の待ち行列を並べると、書いた順にそれぞれの上から take 件ずつを 1 つにまとめ、どれかが take 件に満たない間は押せない (#3453)。take に from と同じ順の件数の配列を書くと、それぞれの待ち行列からその件数を取り出し、どれかがその件数に満たない間は押せない (#4052)",
+          "description": "ボタン。from の待ち行列の上から take 件を、into の機械の列の新しいブロックか記録の列の新しい記録へ移す。at はボタンを置く部品 (書かなければ入力の帯)。from に 2 つ以上の待ち行列を並べると、書いた順にそれぞれの上から take 件ずつを 1 つにまとめ、どれかが take 件に満たない間は押せない (#3453)。take に from と同じ順の件数の配列を書くと、それぞれの待ち行列からその件数を取り出し、どれかがその件数に満たない間は押せない (#4052)",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "id",
-            "from",
-            "into",
-            "take"
-          ],
+          "required": ["type", "id", "from", "into", "take"],
           "properties": {
             "type": {
               "const": "press"
@@ -2379,10 +2346,7 @@
       "description": "試す図のチップ。名札がチップの名前 (入力の帯の最初の欄の値) になり、values の鍵は入力の帯の残りの欄",
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "id",
-        "values"
-      ],
+      "required": ["id", "values"],
       "properties": {
         "id": {
           "$ref": "#/definitions/id"
@@ -2402,21 +2366,10 @@
     "notPipeEvent": {
       "description": "配管の図だけが書ける出来事を書けない",
       "not": {
-        "required": [
-          "type"
-        ],
+        "required": ["type"],
         "properties": {
           "type": {
-            "enum": [
-              "call",
-              "return",
-              "revert",
-              "move",
-              "write",
-              "check",
-              "emit",
-              "calc"
-            ]
+            "enum": ["call", "return", "revert", "move", "write", "check", "emit", "calc"]
           }
         }
       }
@@ -2429,16 +2382,7 @@
             "items": {
               "properties": {
                 "type": {
-                  "enum": [
-                    "call",
-                    "return",
-                    "revert",
-                    "move",
-                    "write",
-                    "check",
-                    "emit",
-                    "calc"
-                  ]
+                  "enum": ["call", "return", "revert", "move", "write", "check", "emit", "calc"]
                 }
               }
             }
@@ -2449,14 +2393,10 @@
     "notChartEvent": {
       "description": "量の図だけが書ける出来事を書けない",
       "not": {
-        "required": [
-          "type"
-        ],
+        "required": ["type"],
         "properties": {
           "type": {
-            "enum": [
-              "set"
-            ]
+            "enum": ["set"]
           }
         }
       }
@@ -2472,9 +2412,7 @@
             "items": {
               "properties": {
                 "type": {
-                  "enum": [
-                    "set"
-                  ]
+                  "enum": ["set"]
                 }
               }
             }
@@ -2485,14 +2423,10 @@
     "notMindEvent": {
       "description": "考えを広げる地図だけが書ける出来事を書けない",
       "not": {
-        "required": [
-          "type"
-        ],
+        "required": ["type"],
         "properties": {
           "type": {
-            "enum": [
-              "idea"
-            ]
+            "enum": ["idea"]
           }
         }
       }
@@ -2508,9 +2442,7 @@
             "items": {
               "properties": {
                 "type": {
-                  "enum": [
-                    "idea"
-                  ]
+                  "enum": ["idea"]
                 }
               }
             }
@@ -2529,9 +2461,7 @@
             "items": {
               "properties": {
                 "type": {
-                  "enum": [
-                    "line"
-                  ]
+                  "enum": ["line"]
                 },
                 "part": {
                   "$ref": "#/definitions/absent"
@@ -2551,10 +2481,7 @@
       "description": "使う人が足すブロックの定義の並び。format は定義の形の版",
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "format",
-        "blocks"
-      ],
+      "required": ["format", "blocks"],
       "properties": {
         "format": {
           "const": 1
@@ -2568,14 +2495,52 @@
         }
       }
     },
+    "paintColor": {
+      "description": "箱の塗りや枠、増減の札に指定する色。",
+      "enum": ["amber", "green", "blue", "violet", "rose", "slate"]
+    },
+    "boxFill": {
+      "description": "箱を塗る範囲。枠だけ、名前の段、または箱全体。",
+      "enum": ["none", "head", "all"]
+    },
+    "boxPattern": {
+      "description": "箱に描く模様。無し、斜線、または点。",
+      "enum": ["none", "stripes", "dots"]
+    },
+    "boxBorder": {
+      "description": "箱の枠の色と、点線にするかを指定する。",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "color": { "$ref": "#/definitions/paintColor" },
+        "dashed": { "const": true }
+      }
+    },
+    "placedMove": {
+      "type": "object",
+      "required": ["x", "y"],
+      "additionalProperties": false,
+      "properties": {
+        "x": { "type": "number", "minimum": -10000, "maximum": 10000 },
+        "y": { "type": "number", "minimum": -10000, "maximum": 10000 }
+      }
+    },
+    "placedSize": {
+      "type": "object",
+      "required": ["width", "height"],
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": "number", "minimum": 1, "maximum": 10000 },
+        "height": { "type": "number", "minimum": 1, "maximum": 10000 }
+      }
+    },
+    "placementPort": { "enum": ["top", "right", "bottom", "left"] },
     "userBlock": {
       "description": "使う人が足すブロック 1 つ。元のブロック (box / edge / icon) の形と色の役を替える。box を元にしたブロックは箱の絵柄 (icon) も持てる。icon を元にしたブロックは、1 色の path の代わりに色付きの形 (paints) と元の表示の枠 (view) を持てる",
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "name",
-        "base"
-      ],
+      "required": ["name", "base"],
       "if": {
         "properties": {
           "base": {
@@ -2585,9 +2550,10 @@
       },
       "else": {
         "properties": {
-          "icon": {
-            "$ref": "#/definitions/absent"
-          }
+          "icon": { "$ref": "#/definitions/absent" },
+          "fill": { "$ref": "#/definitions/absent" },
+          "pattern": { "$ref": "#/definitions/absent" },
+          "border": { "$ref": "#/definitions/absent" }
         }
       },
       "properties": {
@@ -2595,23 +2561,10 @@
           "$ref": "#/definitions/userBlockName"
         },
         "base": {
-          "enum": [
-            "box",
-            "edge",
-            "icon"
-          ]
+          "enum": ["box", "edge", "icon"]
         },
         "shape": {
-          "enum": [
-            "round",
-            "circle",
-            "cylinder",
-            "diamond",
-            "hexagon",
-            "solid",
-            "dashed",
-            "dotted"
-          ]
+          "enum": ["round", "circle", "cylinder", "diamond", "hexagon", "solid", "dashed", "dotted"]
         },
         "path": {
           "description": "SVG の path の文法の字だけ",
@@ -2622,9 +2575,10 @@
         "color": {
           "$ref": "#/definitions/color"
         },
-        "icon": {
-          "$ref": "#/definitions/blockIcon"
-        },
+        "icon": { "$ref": "#/definitions/blockIcon" },
+        "fill": { "$ref": "#/definitions/boxFill" },
+        "pattern": { "$ref": "#/definitions/boxPattern" },
+        "border": { "$ref": "#/definitions/boxBorder" },
         "view": {
           "description": "色付きの絵柄の、元の SVG の表示の枠 (viewBox) の左上の x と y と幅と高さ。icon を元にしたブロックが paints と一緒に持つ",
           "type": "array",
@@ -2641,10 +2595,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "color",
-              "path"
-            ],
+            "required": ["color", "path"],
             "properties": {
               "color": {
                 "type": "string",
@@ -2675,20 +2626,13 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "field",
-          "op",
-          "values"
-        ],
+        "required": ["field", "op", "values"],
         "properties": {
           "field": {
             "$ref": "#/definitions/text"
           },
           "op": {
-            "enum": [
-              "=",
-              "!="
-            ]
+            "enum": ["=", "!="]
           },
           "values": {
             "type": "array",
@@ -2704,13 +2648,7 @@
       "description": "試す図の舞台 (#3593)",
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "picks",
-        "press",
-        "groups",
-        "script",
-        "answers"
-      ],
+      "required": ["picks", "press", "groups", "script", "answers"],
       "properties": {
         "picks": {
           "description": "選ぶ欄。not の欄と同じ値は選べず、start は初めに選んでおく値",
@@ -2719,10 +2657,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "field",
-              "values"
-            ],
+            "required": ["field", "values"],
             "properties": {
               "field": {
                 "$ref": "#/definitions/text"
@@ -2733,9 +2668,7 @@
                 "items": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": [
-                    "value"
-                  ],
+                  "required": ["value"],
                   "properties": {
                     "value": {
                       "$ref": "#/definitions/text"
@@ -2756,12 +2689,10 @@
           }
         },
         "press": {
-          "description": "押す釦。keep を持つ釦は押すたびに台帳を積み、やり直す釦を出す",
+          "description": "押すボタン。keep を持つボタンは押すたびに台帳を積み、やり直すボタンを出す",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "text"
-          ],
+          "required": ["text"],
           "properties": {
             "text": {
               "$ref": "#/definitions/text"
@@ -2779,10 +2710,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "name",
-              "boxes"
-            ],
+            "required": ["name", "boxes"],
             "properties": {
               "name": {
                 "$ref": "#/definitions/text"
@@ -2802,10 +2730,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "box",
-              "name"
-            ],
+            "required": ["box", "name"],
             "properties": {
               "box": {
                 "$ref": "#/definitions/id"
@@ -2824,10 +2749,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "title",
-              "lines"
-            ],
+            "required": ["title", "lines"],
             "properties": {
               "title": {
                 "$ref": "#/definitions/text"
@@ -2839,9 +2761,7 @@
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "required": [
-                    "type"
-                  ],
+                  "required": ["type"],
                   "discriminator": {
                     "propertyName": "type"
                   },
@@ -2849,12 +2769,7 @@
                     {
                       "type": "object",
                       "additionalProperties": false,
-                      "required": [
-                        "type",
-                        "from",
-                        "to",
-                        "label"
-                      ],
+                      "required": ["type", "from", "to", "label"],
                       "properties": {
                         "type": {
                           "const": "pass"
@@ -2880,11 +2795,7 @@
                     {
                       "type": "object",
                       "additionalProperties": false,
-                      "required": [
-                        "type",
-                        "at",
-                        "text"
-                      ],
+                      "required": ["type", "at", "text"],
                       "properties": {
                         "type": {
                           "const": "ledger"
@@ -2907,11 +2818,7 @@
                     {
                       "type": "object",
                       "additionalProperties": false,
-                      "required": [
-                        "type",
-                        "at",
-                        "text"
-                      ],
+                      "required": ["type", "at", "text"],
                       "properties": {
                         "type": {
                           "const": "status"
@@ -2927,14 +2834,7 @@
                           "$ref": "#/definitions/text"
                         },
                         "color": {
-                          "enum": [
-                            "green",
-                            "amber",
-                            "slate",
-                            "blue",
-                            "violet",
-                            "rose"
-                          ]
+                          "enum": ["green", "amber", "slate", "blue", "violet", "rose"]
                         },
                         "when": {
                           "$ref": "#/definitions/stageWhen"
@@ -2952,9 +2852,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "text"
-            ],
+            "required": ["text"],
             "properties": {
               "text": {
                 "$ref": "#/definitions/text"
@@ -2983,11 +2881,7 @@
           "description": "舞台の検査の場面 (#3597)。箱 at が届いた item を開け、tests を書いた順に走らせ、fail の条件が成り立つ検査で落ちる。全て通れば ok の字を、1 つでも落ちれば ng の字を to の箱へ返す。look は回路と信号 (circuit)、書類と判 (paper)、立体の検査場 (iso) のどれかの見た目",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "at",
-            "item",
-            "tests"
-          ],
+          "required": ["at", "item", "tests"],
           "properties": {
             "at": {
               "$ref": "#/definitions/id"
@@ -3011,11 +2905,7 @@
               "$ref": "#/definitions/text"
             },
             "look": {
-              "enum": [
-                "circuit",
-                "paper",
-                "iso"
-              ]
+              "enum": ["circuit", "paper", "iso"]
             },
             "tests": {
               "type": "array",
@@ -3023,10 +2913,7 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "name",
-                  "text"
-                ],
+                "required": ["name", "text"],
                 "properties": {
                   "name": {
                     "$ref": "#/definitions/text"
@@ -3050,9 +2937,7 @@
     "stageBox": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "properties": {
         "id": {
           "$ref": "#/definitions/id"
@@ -3078,16 +2963,10 @@
     "notErEvent": {
       "description": "表どうしの関係の図だけが書ける出来事を書けない",
       "not": {
-        "required": [
-          "type"
-        ],
+        "required": ["type"],
         "properties": {
           "type": {
-            "enum": [
-              "lookup",
-              "cell",
-              "formula"
-            ]
+            "enum": ["lookup", "cell", "formula"]
           }
         }
       }
@@ -3103,12 +2982,7 @@
             "items": {
               "properties": {
                 "type": {
-                  "enum": [
-                    "edge",
-                    "lookup",
-                    "cell",
-                    "formula"
-                  ]
+                  "enum": ["edge", "lookup", "cell", "formula"]
                 },
                 "label": {
                   "$ref": "#/definitions/absent"
@@ -3134,15 +3008,10 @@
     "notVennEvent": {
       "description": "集合の重なりの図だけが書ける出来事を書けない",
       "not": {
-        "required": [
-          "type"
-        ],
+        "required": ["type"],
         "properties": {
           "type": {
-            "enum": [
-              "count",
-              "none"
-            ]
+            "enum": ["count", "none"]
           }
         }
       }
@@ -3150,17 +3019,10 @@
     "notCardsEvent": {
       "description": "持ち主ごとのカードの図だけが書ける出来事を書けない",
       "not": {
-        "required": [
-          "type"
-        ],
+        "required": ["type"],
         "properties": {
           "type": {
-            "enum": [
-              "card",
-              "card-move",
-              "card-delete",
-              "refuse"
-            ]
+            "enum": ["card", "card-move", "card-delete", "refuse"]
           }
         }
       }
@@ -3176,10 +3038,7 @@
             "items": {
               "properties": {
                 "type": {
-                  "enum": [
-                    "count",
-                    "none"
-                  ]
+                  "enum": ["count", "none"]
                 }
               }
             }
@@ -3190,13 +3049,7 @@
     "purchaseBlock": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "kind",
-        "id",
-        "name",
-        "options",
-        "line"
-      ],
+      "required": ["kind", "id", "name", "options", "line"],
       "properties": {
         "kind": {
           "type": "string"
@@ -3223,17 +3076,20 @@
       "description": "判定の表の規則と例。例に書いた外れる規則 (fails) だけを✕にし、書かない規則を✓にする。dragon は値を比べない",
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "rules",
-        "cases"
-      ],
+      "required": ["rules", "cases"],
       "properties": {
         "pass": {
-          "description": "外れる規則を持たない例の判定の語。書かない時は頁の言葉の既定の語 (通す、pass)",
+          "description": "外れる規則を持たない例の判定の語。書かない時はページの言葉の既定の語 (通す、pass)",
           "$ref": "#/definitions/text"
         },
         "block": {
-          "description": "外れる規則を持つ例の判定の語。書かない時は頁の言葉の既定の語 (止める、block)",
+          "description": "外れる規則を持つ例の判定の語。書かない時はページの言葉の既定の語 (止める、block)",
+          "$ref": "#/definitions/text"
+        },
+        "caseLabel": {
+          "$ref": "#/definitions/text"
+        },
+        "resultLabel": {
           "$ref": "#/definitions/text"
         },
         "rules": {
@@ -3257,10 +3113,7 @@
     "judgeRule": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "id",
-        "name"
-      ],
+      "required": ["id", "name"],
       "properties": {
         "id": {
           "description": "外れる規則 (fails の rule) が名指す名札",
@@ -3275,7 +3128,7 @@
           "$ref": "#/definitions/text"
         },
         "note": {
-          "description": "規則の説明 (#3890)。札で見せる表 (note: pop) では見出しを押すと出る札の本文にし、札で見せない表では、頁でも書き出す絵でも表の下に番号と名前と一緒に並べる (#4008)",
+          "description": "規則の説明 (#3890)。札で見せる表 (note: pop) では見出しを押すと出る札の本文にし、札で見せない表では、ページでも書き出す絵でも表の下に番号と名前と一緒に並べる (#4008)",
           "$ref": "#/definitions/text"
         },
         "example": {
@@ -3287,9 +3140,7 @@
     "judgeCase": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "name"
-      ],
+      "required": ["name"],
       "properties": {
         "name": {
           "description": "例の名前",
@@ -3304,7 +3155,7 @@
           "$ref": "#/definitions/text"
         },
         "scene": {
-          "description": "説明の頁の同じ問い (###) の節の場面の図の場面の名前 (#3892)。例の行を押すと、場面の図がその場面を止まる段まで追う",
+          "description": "説明のページの同じ問い (###) の節の場面の図の場面の名前 (#3892)。例の行を押すと、場面の図がその場面を止まる段まで追う",
           "$ref": "#/definitions/text"
         },
         "fails": {
@@ -3320,9 +3171,7 @@
     "judgeFail": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "rule"
-      ],
+      "required": ["rule"],
       "properties": {
         "rule": {
           "description": "外れる規則の名札",
@@ -3345,23 +3194,16 @@
       "required": [],
       "properties": {
         "look": {
-          "enum": [
-            "zones"
-          ]
+          "enum": ["zones"]
         },
         "shape": {
-          "enum": [
-            "chain"
-          ]
+          "enum": ["chain", "legacy"]
         },
         "queue": {
           "description": "順番の帯",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "id",
-            "name"
-          ],
+          "required": ["id", "name"],
           "properties": {
             "id": {
               "$ref": "#/definitions/id"
@@ -3375,11 +3217,7 @@
           "description": "その場で書き換える 2 列の表",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "id",
-            "name",
-            "rows"
-          ],
+          "required": ["id", "name", "rows"],
           "properties": {
             "id": {
               "$ref": "#/definitions/id"
@@ -3405,10 +3243,7 @@
           "description": "入れ物",
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "id",
-            "name"
-          ],
+          "required": ["id", "name"],
           "properties": {
             "id": {
               "$ref": "#/definitions/id"
@@ -3427,10 +3262,7 @@
             "description": "規則。書いた順に 1 から番号を付ける",
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "id",
-              "name"
-            ],
+            "required": ["id", "name"],
             "properties": {
               "id": {
                 "$ref": "#/definitions/id"
@@ -3447,10 +3279,7 @@
             "description": "物。in は入れ物の名札で、入れ物の外の物は持たない",
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "id",
-              "name"
-            ],
+            "required": ["id", "name"],
             "properties": {
               "id": {
                 "$ref": "#/definitions/id"
@@ -3479,10 +3308,7 @@
             "description": "出来事。earlier はそれより前の履歴を省いた出来事",
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "id",
-              "name"
-            ],
+            "required": ["id", "name"],
             "properties": {
               "id": {
                 "$ref": "#/definitions/id"
@@ -3505,11 +3331,7 @@
       "description": "表の行",
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "id",
-        "name",
-        "value"
-      ],
+      "required": ["id", "name", "value"],
       "properties": {
         "id": {
           "$ref": "#/definitions/id"
@@ -3526,15 +3348,10 @@
       "description": "部品の対応の図の宣言。sides はちょうど 2 つで 1 つ目が左、look の middle は対の中身を真ん中の列に置く見え方",
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "sides",
-        "parts"
-      ],
+      "required": ["sides", "parts"],
       "properties": {
         "look": {
-          "enum": [
-            "middle"
-          ]
+          "enum": ["middle"]
         },
         "sides": {
           "type": "array",
@@ -3544,10 +3361,7 @@
             "description": "列",
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "id",
-              "name"
-            ],
+            "required": ["id", "name"],
             "properties": {
               "id": {
                 "$ref": "#/definitions/id"
@@ -3564,11 +3378,7 @@
             "description": "部品。side は列の名札",
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "id",
-              "name",
-              "side"
-            ],
+            "required": ["id", "name", "side"],
             "properties": {
               "id": {
                 "$ref": "#/definitions/id"
@@ -3581,6 +3391,9 @@
               },
               "note": {
                 "$ref": "#/definitions/text"
+              },
+              "icon": {
+                "$ref": "#/definitions/iconField"
               }
             }
           }
@@ -3590,9 +3403,7 @@
     "notStockEvent": {
       "description": "物の集まりの図だけが書ける出来事を書けない",
       "not": {
-        "required": [
-          "type"
-        ],
+        "required": ["type"],
         "properties": {
           "type": {
             "enum": [
@@ -3617,16 +3428,10 @@
     "notPairsEvent": {
       "description": "部品の対応の図だけが書ける出来事を書けない",
       "not": {
-        "required": [
-          "type"
-        ],
+        "required": ["type"],
         "properties": {
           "type": {
-            "enum": [
-              "pairs-pair",
-              "pairs-example",
-              "pairs-differ"
-            ]
+            "enum": ["pairs-pair", "pairs-example", "pairs-differ"]
           }
         }
       }
@@ -3638,29 +3443,19 @@
         "const": "checkout"
       }
     },
-    "required": [
-      "kind"
-    ]
+    "required": ["kind"]
   },
   "then": {
-    "required": [
-      "checkout"
-    ],
+    "required": ["checkout"],
     "properties": {
       "blocks": {
-        "required": [
-          "purchase-party",
-          "purchase-product",
-          "purchase-flow"
-        ]
+        "required": ["purchase-party", "purchase-product", "purchase-flow"]
       }
     }
   },
   "else": {
     "if": {
-      "required": [
-        "kind"
-      ],
+      "required": ["kind"],
       "properties": {
         "kind": {
           "const": "sequence"
@@ -3670,9 +3465,7 @@
     "then": {
       "properties": {
         "blocks": {
-          "required": [
-            "box"
-          ],
+          "required": ["box"],
           "properties": {
             "box": {
               "minItems": 1
@@ -3734,9 +3527,7 @@
     },
     "else": {
       "if": {
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "properties": {
           "kind": {
             "const": "state"
@@ -3746,9 +3537,7 @@
       "then": {
         "properties": {
           "blocks": {
-            "required": [
-              "box"
-            ],
+            "required": ["box"],
             "properties": {
               "box": {
                 "minItems": 1,
@@ -3757,10 +3546,7 @@
                     "id": {
                       "description": "始まりと終わりの印の名前は箱の名札に使えない",
                       "not": {
-                        "enum": [
-                          "start",
-                          "finish"
-                        ]
+                        "enum": ["start", "finish"]
                       }
                     }
                   }
@@ -3823,9 +3609,7 @@
       },
       "else": {
         "if": {
-          "required": [
-            "kind"
-          ],
+          "required": ["kind"],
           "properties": {
             "kind": {
               "const": "flow"
@@ -3842,10 +3626,7 @@
                       "id": {
                         "description": "始まりと終わりの印の名前は箱と判断の名札に使えない",
                         "not": {
-                          "enum": [
-                            "start",
-                            "finish"
-                          ]
+                          "enum": ["start", "finish"]
                         }
                       },
                       "region": {
@@ -3860,10 +3641,7 @@
                       "id": {
                         "description": "始まりと終わりの印の名前は箱と判断の名札に使えない",
                         "not": {
-                          "enum": [
-                            "start",
-                            "finish"
-                          ]
+                          "enum": ["start", "finish"]
                         }
                       }
                     }
@@ -3923,9 +3701,7 @@
         },
         "else": {
           "if": {
-            "required": [
-              "kind"
-            ],
+            "required": ["kind"],
             "properties": {
               "kind": {
                 "const": "cycle"
@@ -3935,14 +3711,10 @@
           "then": {
             "properties": {
               "blocks": {
-                "required": [
-                  "box"
-                ],
+                "required": ["box"],
                 "properties": {
                   "box": {
-                    "description": "輪の上に右回りに置く手順。2 つから 8 つ",
-                    "minItems": 2,
-                    "maxItems": 8,
+                    "description": "輪または段ごとの囲みに置く手順",
                     "items": {
                       "properties": {
                         "region": {
@@ -4010,13 +3782,52 @@
               "steps": {
                 "$ref": "#/definitions/plainSteps"
               }
+            },
+            "if": {
+              "required": ["cycle"],
+              "properties": {
+                "cycle": {
+                  "required": ["shape"],
+                  "properties": { "shape": { "const": "groups" } }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "blocks": { "properties": { "box": { "minItems": 3, "maxItems": 15 } } },
+                "steps": { "minItems": 2, "maxItems": 5 }
+              }
+            },
+            "else": {
+              "if": {
+                "required": ["cycle"],
+                "properties": {
+                  "cycle": {
+                    "properties": { "shape": { "const": "center" } },
+                    "required": ["shape"]
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "blocks": {
+                    "properties": {
+                      "box": { "minItems": 3, "maxItems": 8 },
+                      "strip": { "$ref": "#/definitions/absent" }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "blocks": { "properties": { "box": { "minItems": 2, "maxItems": 8 } } }
+                }
+              }
             }
           },
           "else": {
             "if": {
-              "required": [
-                "kind"
-              ],
+              "required": ["kind"],
               "properties": {
                 "kind": {
                   "const": "git"
@@ -4026,9 +3837,7 @@
             "then": {
               "properties": {
                 "blocks": {
-                  "required": [
-                    "branch"
-                  ],
+                  "required": ["branch"],
                   "properties": {
                     "strip": {
                       "$ref": "#/definitions/plainStrip"
@@ -4090,31 +3899,23 @@
             },
             "else": {
               "if": {
-                "required": [
-                  "kind"
-                ],
+                "required": ["kind"],
                 "properties": {
                   "kind": {
-                    "const": "time"
+                    "enum": ["time", "plan"]
                   }
                 }
               },
               "then": {
                 "properties": {
                   "blocks": {
-                    "required": [
-                      "scale"
-                    ],
+                    "required": ["scale"],
                     "anyOf": [
                       {
-                        "required": [
-                          "row"
-                        ]
+                        "required": ["row"]
                       },
                       {
-                        "required": [
-                          "task"
-                        ]
+                        "required": ["task"]
                       }
                     ],
                     "properties": {
@@ -4160,9 +3961,7 @@
               },
               "else": {
                 "if": {
-                  "required": [
-                    "kind"
-                  ],
+                  "required": ["kind"],
                   "properties": {
                     "kind": {
                       "const": "tree"
@@ -4236,9 +4035,7 @@
                 },
                 "else": {
                   "if": {
-                    "required": [
-                      "kind"
-                    ],
+                    "required": ["kind"],
                     "properties": {
                       "kind": {
                         "const": "lineup"
@@ -4248,18 +4045,12 @@
                   "then": {
                     "properties": {
                       "blocks": {
-                        "required": [
-                          "box",
-                          "item"
-                        ],
+                        "required": ["box", "item"],
                         "properties": {
                           "box": {
                             "minItems": 1,
                             "items": {
                               "properties": {
-                                "icon": {
-                                  "$ref": "#/definitions/absent"
-                                },
                                 "link": {
                                   "$ref": "#/definitions/absent"
                                 },
@@ -4328,9 +4119,7 @@
                   },
                   "else": {
                     "if": {
-                      "required": [
-                        "kind"
-                      ],
+                      "required": ["kind"],
                       "properties": {
                         "kind": {
                           "const": "try"
@@ -4342,14 +4131,10 @@
                         "blocks": {
                           "oneOf": [
                             {
-                              "required": [
-                                "part"
-                              ]
+                              "required": ["part"]
                             },
                             {
-                              "required": [
-                                "stage"
-                              ]
+                              "required": ["stage"]
                             }
                           ],
                           "properties": {
@@ -4412,9 +4197,7 @@
                     },
                     "else": {
                       "if": {
-                        "required": [
-                          "kind"
-                        ],
+                        "required": ["kind"],
                         "properties": {
                           "kind": {
                             "const": "pipe"
@@ -4424,16 +4207,14 @@
                       "then": {
                         "properties": {
                           "blocks": {
-                            "required": [
-                              "box"
-                            ],
+                            "required": ["box"],
                             "properties": {
                               "box": {
                                 "minItems": 1,
                                 "items": {
                                   "properties": {
                                     "color": {
-                                      "$ref": "#/definitions/absent"
+                                      "$ref": "#/definitions/paintColor"
                                     },
                                     "link": {
                                       "$ref": "#/definitions/absent"
@@ -4504,9 +4285,7 @@
                       },
                       "else": {
                         "if": {
-                          "required": [
-                            "kind"
-                          ],
+                          "required": ["kind"],
                           "properties": {
                             "kind": {
                               "const": "chart"
@@ -4583,9 +4362,7 @@
                         },
                         "else": {
                           "if": {
-                            "required": [
-                              "kind"
-                            ],
+                            "required": ["kind"],
                             "properties": {
                               "kind": {
                                 "const": "er"
@@ -4595,9 +4372,7 @@
                           "then": {
                             "properties": {
                               "blocks": {
-                                "required": [
-                                  "table"
-                                ],
+                                "required": ["table"],
                                 "properties": {
                                   "group": {
                                     "$ref": "#/definitions/absent"
@@ -4665,9 +4440,7 @@
                           },
                           "else": {
                             "if": {
-                              "required": [
-                                "kind"
-                              ],
+                              "required": ["kind"],
                               "properties": {
                                 "kind": {
                                   "const": "mind"
@@ -4744,9 +4517,7 @@
                             },
                             "else": {
                               "if": {
-                                "required": [
-                                  "kind"
-                                ],
+                                "required": ["kind"],
                                 "properties": {
                                   "kind": {
                                     "const": "venn"
@@ -4756,9 +4527,7 @@
                               "then": {
                                 "properties": {
                                   "blocks": {
-                                    "required": [
-                                      "circle"
-                                    ],
+                                    "required": ["circle"],
                                     "properties": {
                                       "group": {
                                         "$ref": "#/definitions/absent"
@@ -4829,9 +4598,7 @@
                               },
                               "else": {
                                 "if": {
-                                  "required": [
-                                    "kind"
-                                  ],
+                                  "required": ["kind"],
                                   "properties": {
                                     "kind": {
                                       "const": "matrix"
@@ -4841,9 +4608,7 @@
                                 "then": {
                                   "properties": {
                                     "blocks": {
-                                      "required": [
-                                        "box"
-                                      ],
+                                      "required": ["box"],
                                       "properties": {
                                         "box": {
                                           "minItems": 4,
@@ -4931,9 +4696,7 @@
                                 },
                                 "else": {
                                   "if": {
-                                    "required": [
-                                      "kind"
-                                    ],
+                                    "required": ["kind"],
                                     "properties": {
                                       "kind": {
                                         "const": "sankey"
@@ -4943,19 +4706,17 @@
                                   "then": {
                                     "properties": {
                                       "blocks": {
-                                        "required": [
-                                          "box"
-                                        ],
+                                        "required": ["box"],
                                         "properties": {
                                           "box": {
-                                            "description": "量の出どころと行き先。2 つ以上で、線の名前の量で幅を決めた棒にする。添え書きと絵と飛び先は持たない",
+                                            "description": "量の出どころと行き先。2 つ以上書く。名前、色、絵を持てる",
                                             "minItems": 2,
                                             "items": {
                                               "properties": {
                                                 "sub": {
                                                   "$ref": "#/definitions/absent"
                                                 },
-                                                "icon": {
+                                                "pattern": {
                                                   "$ref": "#/definitions/absent"
                                                 },
                                                 "link": {
@@ -5030,9 +4791,7 @@
                                   },
                                   "else": {
                                     "if": {
-                                      "required": [
-                                        "kind"
-                                      ],
+                                      "required": ["kind"],
                                       "properties": {
                                         "kind": {
                                           "const": "cards"
@@ -5042,9 +4801,7 @@
                                     "then": {
                                       "properties": {
                                         "blocks": {
-                                          "required": [
-                                            "box"
-                                          ],
+                                          "required": ["box"],
                                           "properties": {
                                             "box": {
                                               "description": "持ち主の列。1 つ以上で、書いた順に左から並べ、カードを列の中に上から積む。名前の脇の添え書きと印の語のほかを持たない",
@@ -5055,9 +4812,6 @@
                                                     "$ref": "#/definitions/absent"
                                                   },
                                                   "color": {
-                                                    "$ref": "#/definitions/absent"
-                                                  },
-                                                  "icon": {
                                                     "$ref": "#/definitions/absent"
                                                   },
                                                   "region": {
@@ -5144,9 +4898,7 @@
                                     },
                                     "else": {
                                       "if": {
-                                        "required": [
-                                          "kind"
-                                        ],
+                                        "required": ["kind"],
                                         "properties": {
                                           "kind": {
                                             "const": "judge"
@@ -5154,9 +4906,7 @@
                                         }
                                       },
                                       "then": {
-                                        "required": [
-                                          "judge"
-                                        ],
+                                        "required": ["judge"],
                                         "properties": {
                                           "blocks": {
                                             "description": "判定の表はブロックの宣言を持たず、規則と例を根の judge の欄に持つ",
@@ -5176,9 +4926,7 @@
                                       },
                                       "else": {
                                         "if": {
-                                          "required": [
-                                            "kind"
-                                          ],
+                                          "required": ["kind"],
                                           "properties": {
                                             "kind": {
                                               "const": "stock"
@@ -5186,9 +4934,7 @@
                                           }
                                         },
                                         "then": {
-                                          "required": [
-                                            "stock"
-                                          ],
+                                          "required": ["stock"],
                                           "properties": {
                                             "blocks": {
                                               "description": "物の集まりの図はブロックの宣言を持たず、入れ物と物と出来事を根の stock の欄に持つ",
@@ -5198,9 +4944,7 @@
                                         },
                                         "else": {
                                           "if": {
-                                            "required": [
-                                              "kind"
-                                            ],
+                                            "required": ["kind"],
                                             "properties": {
                                               "kind": {
                                                 "const": "pairs"
@@ -5208,9 +4952,7 @@
                                             }
                                           },
                                           "then": {
-                                            "required": [
-                                              "pairs"
-                                            ],
+                                            "required": ["pairs"],
                                             "properties": {
                                               "blocks": {
                                                 "description": "部品の対応の図はブロックの宣言を持たず、列と部品を根の pairs の欄に持つ",
@@ -5219,70 +4961,97 @@
                                             }
                                           },
                                           "else": {
-                                            "properties": {
-                                              "blocks": {
-                                                "required": [
-                                                  "box"
-                                                ],
-                                                "properties": {
-                                                  "box": {
-                                                    "minItems": 1
-                                                  },
-                                                  "strip": {
-                                                    "$ref": "#/definitions/plainStrip"
-                                                  },
-                                                  "path": {
-                                                    "$ref": "#/definitions/absent"
-                                                  },
-                                                  "branch": {
-                                                    "$ref": "#/definitions/absent"
-                                                  },
-                                                  "scale": {
-                                                    "$ref": "#/definitions/absent"
-                                                  },
-                                                  "period": {
-                                                    "$ref": "#/definitions/absent"
-                                                  },
-                                                  "row": {
-                                                    "$ref": "#/definitions/absent"
-                                                  },
-                                                  "task": {
-                                                    "$ref": "#/definitions/absent"
-                                                  },
-                                                  "point": {
-                                                    "$ref": "#/definitions/absent"
-                                                  },
-                                                  "zoom": {
-                                                    "$ref": "#/definitions/absent"
-                                                  },
-                                                  "item": {
-                                                    "$ref": "#/definitions/absent"
-                                                  },
-                                                  "role": {
-                                                    "$ref": "#/definitions/absent"
-                                                  },
-                                                  "part": {
-                                                    "$ref": "#/definitions/absent"
-                                                  },
-                                                  "hold": {
-                                                    "$ref": "#/definitions/absent"
-                                                  },
-                                                  "side": {
-                                                    "$ref": "#/definitions/absent"
-                                                  },
-                                                  "check": {
-                                                    "$ref": "#/definitions/absent"
-                                                  },
-                                                  "choice": {
-                                                    "$ref": "#/definitions/absent"
-                                                  },
-                                                  "gauge": {
-                                                    "$ref": "#/definitions/absent"
+                                            "if": {
+                                              "required": ["kind"],
+                                              "properties": {
+                                                "kind": {
+                                                  "enum": [
+                                                    "compare",
+                                                    "table",
+                                                    "sum",
+                                                    "stat",
+                                                    "scale",
+                                                    "heat",
+                                                    "parts"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "then": {
+                                              "properties": {
+                                                "blocks": {
+                                                  "properties": {
+                                                    "box": {
+                                                      "$ref": "#/definitions/absent"
+                                                    }
                                                   }
                                                 }
-                                              },
-                                              "steps": {
-                                                "$ref": "#/definitions/plainSteps"
+                                              }
+                                            },
+                                            "else": {
+                                              "properties": {
+                                                "blocks": {
+                                                  "required": ["box"],
+                                                  "properties": {
+                                                    "box": {
+                                                      "minItems": 1
+                                                    },
+                                                    "strip": {
+                                                      "$ref": "#/definitions/plainStrip"
+                                                    },
+                                                    "path": {
+                                                      "$ref": "#/definitions/absent"
+                                                    },
+                                                    "branch": {
+                                                      "$ref": "#/definitions/absent"
+                                                    },
+                                                    "scale": {
+                                                      "$ref": "#/definitions/absent"
+                                                    },
+                                                    "period": {
+                                                      "$ref": "#/definitions/absent"
+                                                    },
+                                                    "row": {
+                                                      "$ref": "#/definitions/absent"
+                                                    },
+                                                    "task": {
+                                                      "$ref": "#/definitions/absent"
+                                                    },
+                                                    "point": {
+                                                      "$ref": "#/definitions/absent"
+                                                    },
+                                                    "zoom": {
+                                                      "$ref": "#/definitions/absent"
+                                                    },
+                                                    "item": {
+                                                      "$ref": "#/definitions/absent"
+                                                    },
+                                                    "role": {
+                                                      "$ref": "#/definitions/absent"
+                                                    },
+                                                    "part": {
+                                                      "$ref": "#/definitions/absent"
+                                                    },
+                                                    "hold": {
+                                                      "$ref": "#/definitions/absent"
+                                                    },
+                                                    "side": {
+                                                      "$ref": "#/definitions/absent"
+                                                    },
+                                                    "check": {
+                                                      "$ref": "#/definitions/absent"
+                                                    },
+                                                    "choice": {
+                                                      "$ref": "#/definitions/absent"
+                                                    },
+                                                    "gauge": {
+                                                      "$ref": "#/definitions/absent"
+                                                    }
+                                                  }
+                                                },
+                                                "steps": {
+                                                  "$ref": "#/definitions/plainSteps"
+                                                }
                                               }
                                             }
                                           }

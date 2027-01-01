@@ -1,0 +1,32 @@
+cycle お店の仕事をひと回り [shape: ring]
+box stock as 仕入れる [icon: boxes]
+box check as 検品する [icon: clipboard-check]
+box shelf as 並べる [icon: package-open]
+box sell as 売る [main, icon: shopping-bag]
+box pack as 包む [icon: package]
+box ship as 送る [icon: truck]
+box count as 数える [icon: clipboard-list]
+box plan as 次を決める [icon: calendar]
+about stock: 店で売る品物を仕入れ、届いた品物を検品へ回す。
+about check: 届いた品物の数や傷を確かめる。問題のない品物を売り場へ回す。
+about shelf: 検品を通った品物を棚に出し、値札を付ける。
+about sell: お客さんの注文を受ける。買った品物を、お客さんに渡せるようにする。
+about pack: 注文の品物をそろえ、運ぶ時に傷つかないように包む。
+about ship: 包んだ品物を、お客さんのところへ送り出す。
+about count: 売れた数と、店に残った数を確かめる。
+about plan: 数えた結果を見て、次に仕入れる品物と数を決める。
+
+step 用意する
+  say 用意する。
+  stock -> check
+  check -> shelf
+  shelf -> sell
+step 送り出す
+  say お客さんに商品を渡す。
+  sell -> pack
+  pack -> ship
+  ship -> count
+step 振り返る
+  say 振り返る。
+  count -> plan
+  plan -> stock

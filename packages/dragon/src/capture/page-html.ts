@@ -6,6 +6,8 @@
  * 頁の組み方は命令の書き出し (`dragon export --format html`) と同じ処理 (`export/page.ts` と `export/html.ts`) を使う。
  * 字は頁が読み込んだ `@font-face` から、頁と再生の帯で描かれうる字の範囲に当たる字の file を丸ごと埋める (`fonts.ts`)。
  */
+import type { Info } from "../blocks/pop/block";
+import { infoLogo, infoLogoEntries, infoLogosElement } from "../blocks/pop/info-logos";
 import { pageHtml } from "../export/html";
 import { planPage } from "../export/page";
 import type { Theme } from "../look/values";
@@ -34,7 +36,7 @@ export interface HtmlOptions {
 const TEXT: Record<NotationLang, { notation: (errors: string[]) => string; page: string }> = {
   ja: {
     notation: (errors) => `記法を読めない (${errors.join("、")})`,
-    page: "字を読み込んだ頁が無い。captureHtml はブラウザの頁で呼ぶ",
+    page: "字を読み込んだページが無い。captureHtml はブラウザのページで呼ぶ",
   },
   en: {
     notation: (errors) => `Cannot read the notation (${errors.join("; ")})`,
@@ -46,13 +48,27 @@ const TEXT: Record<NotationLang, { notation: (errors: string[]) => string; page:
  * 記法 `source` の図を、外を読まずに開ける HTML の頁の文字列にする。
  * `player` は断りの文の言葉を受けて再生の script の中身を返し、読めない時はその言葉の断りの文で断る
  */
-export async function notationPage(source: string, options: HtmlOptions, player: (said: NotationLang) => Promise<string>): Promise<string> {
+export async function notationPage(
+  source: string,
+  options: HtmlOptions,
+  player: (said: NotationLang) => Promise<string>,
+  loadLogos?: (info: readonly Info[]) => Promise<void>,
+): Promise<string> {
   const said = options.lang ?? DEFAULT_LANG;
   if (typeof document === "undefined") throw new Error(TEXT[said].page);
   const blocks = options.blocks ? { blocks: options.blocks } : {};
   const parsed = parseNotation(source, { lang: said, ...blocks });
-  if (!parsed.ok) throw new Error(TEXT[said].notation(parsed.errors.map((e) => `${e.line}:${e.column} ${e.message}`)));
+  if (!parsed.ok)
+    throw new Error(
+      TEXT[said].notation(parsed.errors.map((e) => `${e.line}:${e.column} ${e.message}`)),
+    );
+  const info = parsed.diagram.info ?? [];
+  await loadLogos?.(info);
+  const logos = infoLogoEntries(info, (name) => infoLogo(document, name));
   const plan = planPage(parsed.diagram, options);
-  const [fontCss, script] = await Promise.all([pageFontCss(document, plan.texts, said), player(said)]);
-  return pageHtml(plan, fontCss, script);
+  const [fontCss, script] = await Promise.all([
+    pageFontCss(document, plan.texts, said),
+    player(said),
+  ]);
+  return pageHtml(plan, fontCss, script, infoLogosElement(logos));
 }

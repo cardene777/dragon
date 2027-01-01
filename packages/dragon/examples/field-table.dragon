@@ -1,0 +1,10 @@
+// 候補を列に並べ、行ごとに比べる。
+table 送り方を選ぶ
+column mail as 普通便
+column fast as 速達 [color: blue]
+column parcel as 宅配便
+step 比べる
+  row 届くまで: 3日, 1日, 2日
+  row 値段: 500円, 900円, 800円
+  row 追跡: 無い, 在る, 在る
+  row 大きい荷物: 送れない, 送れない, 送れる

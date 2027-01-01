@@ -6,6 +6,26 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ## [Unreleased]
 
+### Breaking changes
+
+- Handwritten is the default look. To keep the classic look, pass `--design classic` or set `design: "classic"`. Run `dragon redraw page.html` to update older exported HTML.
+- Short JSON uses fields such as `boxes`, `lines`, and `steps`, depending on the kind. Use `dragon schema <kind>` to check the names and migrate inputs that use older short-form keys. Versioned canonical JSON remains supported.
+
+### Changed
+
+- Display names match the site and documentation. Existing notation keywords still work.
+- Scene-based simulations show one diagram with a shared control strip and put the answer between the diagram and the controls.
+- The standalone script loads the font stylesheet next to it, including when opened through `file:`.
+
+### Added
+
+- `dragon redraw` regenerates exported diagrams from their embedded JSON and updates CDN scripts to the installed version range.
+- Layer, mapping, network, step, Gantt, formula, gauge, heat map, key figure, before-and-after, comparison, nesting and breakdown diagrams.
+- Layout controls, details that open on press, and short JSON input. Recognized technologies have logos in layers and details.
+- Tree diagrams can show an organization chart.
+- Line charts choose a tighter axis for close positive values. Set `axis: zero` to start the axis at zero.
+- Diagrams that do not need a narrated sequence, such as layer diagrams, networks, and Gantt charts, can omit explicit steps.
+
 ### Fixed
 
 - A guide page split into topic tabs no longer draws the row of topics under the overview figure, since the header tabs already list the topics; a page with one topic and the first page of a split page with no overview figure keep the row (#4185)
@@ -1615,10 +1635,12 @@ This version changes only the catalog; the code in `packages/dragon/` is the sam
   On a line that is passed only once, the step number stays after the step is done, outlined, as before.
   In a state diagram, when steps on the same line give it the same label, the label is also stacked in one spot, and the faded label of the earlier step disappears when the later step starts. The same label no longer stacks up vertically, and the diagram does not grow downward.
   Step numbers that are not visible can no longer be pressed, so numbers of steps still to come, stacked in the same spot, do not get in the way of pressing the visible number.
+
 - **English overlap messages now call box icons and carriers by English names** (#3184)
 
   A box icon is called `the icon of "<箱の名前>"`, and carriers are called `the coin` and `the envelope`. The Japanese messages do not change.
   Each overlapping text in `overlaps` (`spots`) carries the kind of part (`part`) when it is a part of the diagram.
+
 - **Architecture diagrams now draw a line back to the same box as a loop under the box** (#3186)
 
   Until now only an arrowhead showed on the right edge of the box, and the step number sat on the icon at the top left of the box, so the icon could not be read.
@@ -1626,11 +1648,13 @@ This version changes only the catalog; the code in `packages/dragon/` is the sam
   Below the row of a box with a loop, enough space is left for the loop and its label, so they touch neither the box directly below nor the edge of the region.
   Other lines into and out of that box do not pass under the loop; they leave from the side of the box into the gap between columns and go around. A line that goes around between columns passes outside the widest box in the same column (until now it was measured from the right edge of the box it leaves, so when a wider box was above or below, the line passed through that box).
   Arrows to self in sequence diagrams do not change.
+
 - **Step numbers no longer overlap on short lines that go back and forth between region bands or between rows** (#3189)
 
   Numbers on lines shorter than 44px were placed in the middle of the line, so on an out-and-back pair only 10px apart, the two numbers sat at the same height and overlapped.
   Short lines now also put the number at the start of the line (the radius of the number plus 1px from the edge of the box it leaves). On a single short line, such as steps 5 and 7 of the ccip example, the number also moves to the start.
   When lines gather on the same side of one box and a number cannot avoid an earlier number on its line, the number shifts beside the line, toward the side that does not touch other lines or arrowheads.
+
 - **Step numbers of steps without a line no longer overlap the icon at the top left of the box** (#3187)
 
   The numbers of steps that only write and steps that write nothing were placed 4px inside the top-left corner of the box, so they caught the corner of the icon at the top left. They overlapped in state diagrams and in architecture diagram boxes that have a frame for tags.
@@ -1648,6 +1672,7 @@ This version changes only the catalog; the code in `packages/dragon/` is the sam
   Where a line crosses text without a badge (faded line labels kept from earlier steps, labels of paths not taken, the text of marks, and the names and notes of regions and side paths), it also returns that text and the names at both ends of the line.
   Text inside a badge is not counted when a line crosses it, because the badge's background hides the line.
   Box icons (`<箱の名前> の絵柄`) and carriers while they wait to start running and while they rest after arriving (the text of a tag, `封筒`, `硬貨`) are counted too (#3176).
+
 - **Added a carrier slot to boxes that send or receive carriers** (#3176)
 
   In architecture and state diagrams, a box that sends or receives carriers moves its icon to the left and shows a dotted slot frame on the right from the first step.
@@ -1678,6 +1703,7 @@ This version changes only the catalog; the code in `packages/dragon/` is the sam
   When two steps pass the same line, the number of the later step sits next to the earlier number along the line.
   For two lines that run in parallel, out and back, each label goes on the outer side of its own line.
   In architecture and sequence diagrams, line labels no longer cut into step numbers visible at the same time.
+
 - **Fixed line labels on lines that go around under boxes in architecture diagrams overflowing the bottom edge of the diagram** (#3176)
 
   The height of the diagram and the position of the strip now take in the bottom edge of the line labels.

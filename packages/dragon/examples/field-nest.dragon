@@ -1,0 +1,5 @@
+// 大きな範囲から内側の範囲へ進む。
+nest 送料が変わる範囲
+box jp as 日本全国 [amount: 800円]
+box kanto as 関東 [in: jp, amount: 500円]
+box tokyo as 東京23区 [in: kanto, amount: 0円, color: blue]

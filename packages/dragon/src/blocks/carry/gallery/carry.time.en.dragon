@@ -9,8 +9,8 @@ box block [icon: box]
 box committee
 
 step Envelope
-  say Without carry, an envelope runs along the line.
-  proposer -> block [at: 0]
+  say carry: mail sends an envelope along the line.
+  proposer -> block [at: 0, carry: mail]
   now -> 0
 
 step Tag

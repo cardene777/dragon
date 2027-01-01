@@ -15,7 +15,7 @@ The table is an HTML table, not an SVG picture, so its text is never shrunk to f
 
 | Line | Meaning |
 |---|---|
-| `judge <title>` | The first line. A judge table. The verdict words are `pass` and `block` on an English page, and the Japanese words for them on a Japanese page |
+| `judge <title>` | The first line. A decision table. The verdict words are `pass` and `block` on an English page, and the Japanese words for them on a Japanese page |
 | `judge <title> [pass: <word>, block: <word>]` | The first line with your own verdict words, such as `[pass: allow, block: deny]`. There are only two verdicts |
 | `rule <id> as <name> [value: <value>]` | A rule column, written before the first `case`. The header shows the rule number, the name, and the value under it |
 | `case <name> [note: <note>]` | A case row. The note is shown under the name |
@@ -30,7 +30,7 @@ The table is an HTML table, not an SVG picture, so its text is never shrunk to f
 - A blocked case lists the number and the name of each failed rule under its verdict, so give the rules names a reader can follow without the header.
 - Use `[stop]` when the case cannot be read at all past a rule, such as a transaction whose chain cannot be read.
 - A `fail` naming a rule no `rule` line declares, the same rule failed twice in one case, a `fail` before the first `case`, and a table with no `rule` or no `case` line are refused with the line number.
-- The steps come from the rules, one per column and one for the verdicts, so a judge table takes no `step`, `box` or line.
+- The steps come from the rules, one per column and one for the verdicts, so a decision table takes no `step`, `box` or line.
 
 ## Example
 
@@ -47,4 +47,64 @@ case Ben [note: short password]
 case Cal [note: typo in the email]
   fail mail: cal.example.com
   fail age: 11
+```
+
+## The same diagram in JSON
+
+This short JSON draws the [judge example in the cheatsheet](../cheatsheet.md#judge).
+
+```json
+{
+  "kind": "judge",
+  "title": "Which sign-ups to refuse",
+  "steps": [
+    {
+      "title": "Email",
+      "say": "has @"
+    },
+    {
+      "title": "Password",
+      "say": "8 or more"
+    },
+    {
+      "title": "Which sign-ups to refuse",
+      "say": "Which sign-ups to refuse"
+    }
+  ],
+  "rules": [
+    {
+      "id": "mail",
+      "name": "Email",
+      "value": "has @"
+    },
+    {
+      "id": "pw",
+      "name": "Password",
+      "value": "8 or more"
+    }
+  ],
+  "cases": [
+    {
+      "name": "Ann",
+      "note": "all filled in"
+    },
+    {
+      "name": "Ben",
+      "note": "short password",
+      "fail": {
+        "pw": "5"
+      }
+    },
+    {
+      "name": "Cal",
+      "note": "no email",
+      "fail": {
+        "mail": {
+          "text": "empty",
+          "stop": true
+        }
+      }
+    }
+  ]
+}
 ```

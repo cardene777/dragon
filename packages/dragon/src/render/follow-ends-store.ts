@@ -5,7 +5,7 @@
  * 全部を持つ入口と頁の再生の script と書き出しは読み込みの時に置き (`look-all.ts`)、軽い入口は `loadFor` が構成図を描く前に後から読んで置く。
  * 置く前に描いた構成図は、窓を引いても切れた箱に名前の札を出さない。
  */
-import type { EndView, FollowEnds } from "../kinds/parts";
+import type { EndView, FollowEnds } from "../kinds/kind-parts";
 import type { Layout } from "../layout/scene";
 import type { DiagramModel } from "../schema";
 

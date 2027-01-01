@@ -1,0 +1,8 @@
+nest Where the shipping fee changes
+box world as Overseas [amount: $28, icon: globe]
+box jp as Japan [in: world, amount: $8, icon: map]
+strip Order: Status
+
+step Read
+  say Read the result.
+  set Status: Checked [tag: Done]

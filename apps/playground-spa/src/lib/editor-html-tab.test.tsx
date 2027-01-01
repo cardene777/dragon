@@ -6,8 +6,13 @@ import * as dragon from "@cardenelabs/dragon";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { atLoad } from "../../../../packages/dragon/test/at-load";
 
+import { FIRST_EXAMPLE, firstScreenText } from "../examples";
 import { Playground } from "../Playground";
+import { KIND_CHUNKS } from "../site/kinds";
+import { whenReady } from "../site/later";
+import { loadFor } from "@cardenelabs/dragon/light";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -31,6 +36,14 @@ window.matchMedia = (query: string) => ({
 
 let host: HTMLDivElement | undefined;
 let mounted: Root | undefined;
+
+const EDITOR_READY = await atLoad("編集画面で読む描画とHTMLの部品", () =>
+  Promise.all([
+    loadFor(firstScreenText(FIRST_EXAMPLE, "ja")),
+    ...KIND_CHUNKS.map(whenReady),
+    import("../editor/html-tab"),
+  ]),
+);
 
 const wait = async (ms: number): Promise<void> => {
   await act(async () => {
@@ -81,27 +94,46 @@ async function openHtml(): Promise<string> {
   return area().value;
 }
 
+function diagramText(): string {
+  const stage = host?.querySelector('[data-playground="figure"]');
+  const detail = stage?.querySelector(".dg-detail-view");
+  const figure =
+    detail?.shadowRoot?.querySelector('svg[data-dragon="figure"]') ??
+    stage?.querySelector('svg[data-dragon="figure"]');
+  return figure?.textContent ?? "";
+}
+
 function changedHtml(
   html: string,
   diagram: dragon.Diagram,
-  stageText: string,
-): { oldLabel: string; newLabel: string; html: string; oldLabelOccursOnceInStage: boolean } {
+): {
+  oldLabel: string;
+  newLabel: string;
+  html: string;
+  oldLabelOccursOnceInStage: boolean;
+} {
   const text = document.createElement("template");
   text.innerHTML = html;
-  const labels = [
-    ...(diagram.blocks.box ?? []).map((box) => box.name),
-    ...(diagram.blocks.part ?? []).map((part) => part.id),
-  ];
-  const oldLabel = labels.find(
-    (label) => stageText.includes(label) && text.content.textContent?.split(label).length === 2,
-  );
-  expect(oldLabel, "最初の見本にHTMLと図の両方で一度だけ出る名札が無い").toBeDefined();
+  const boxNames = new Set(diagram.blocks.box?.map((box) => box.name));
+  const label = [...text.content.querySelectorAll("dg-box")].find((box) => {
+    const name = box.textContent;
+    return (
+      name !== null &&
+      boxNames.has(name) &&
+      diagramText().includes(name) &&
+      html.split(box.outerHTML).length === 2
+    );
+  });
+  const oldLabel = label?.textContent;
+  if (!label || !oldLabel) throw new Error("最初の見本にHTMLと図の両方で出る名札が無い");
+  const oldElement = label.outerHTML;
   const newLabel = "HTMLで変えた名札";
+  label.textContent = newLabel;
   return {
-    oldLabel: oldLabel as string,
+    oldLabel,
     newLabel,
-    html: html.replace(oldLabel as string, newLabel),
-    oldLabelOccursOnceInStage: stageText.split(oldLabel as string).length === 2,
+    html: html.replace(oldElement, label.outerHTML),
+    oldLabelOccursOnceInStage: diagramText().split(oldLabel).length === 2,
   };
 }
 
@@ -115,7 +147,8 @@ afterEach(() => {
 });
 
 describe("編集画面のHTMLタブ (#4113)", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    EDITOR_READY.get();
     host = document.createElement("div");
     document.body.append(host);
     mounted = createRoot(host);
@@ -124,6 +157,7 @@ describe("編集画面のHTMLタブ (#4113)", () => {
         <Playground lang="ja" theme="light" palette="paper" onBeforeLang={() => undefined} />,
       ),
     );
+    await until(() => diagramText().length > 0, "最初の見本の図");
   });
 
   it("editor-html-tab-shows-html-form", async () => {
@@ -142,16 +176,10 @@ describe("編集画面のHTMLタブ (#4113)", () => {
 
   it("editor-html-tab-edits-redraw", async () => {
     const diagram = notationDiagram();
-    const stageText = host?.querySelector('[data-playground="stage"]')?.textContent ?? "";
-    const edit = changedHtml(await openHtml(), diagram, stageText);
+    const edit = changedHtml(await openHtml(), diagram);
     type(edit.html);
-    await until(
-      () =>
-        host?.querySelector('[data-playground="stage"]')?.textContent?.includes(edit.newLabel) ??
-        false,
-      "HTMLで替えた題の図",
-    );
-    const stage = host?.querySelector('[data-playground="stage"]')?.textContent ?? "";
+    await until(() => diagramText().includes(edit.newLabel), "HTMLで替えた題の図");
+    const stage = diagramText();
     expect(stage, "HTMLで替えた題が図に無い").toContain(edit.newLabel);
     // 同じ名札が図に複数あれば、前の名札が残らないことは確かめられない。
     if (edit.oldLabelOccursOnceInStage) {
@@ -169,23 +197,28 @@ describe("編集画面のHTMLタブ (#4113)", () => {
 
   it("editor-html-tab-page-edit-redraws", async () => {
     const diagram = notationDiagram();
-    const stageText = host?.querySelector('[data-playground="stage"]')?.textContent ?? "";
     const html = await openHtml();
-    expect(html.trimStart().startsWith("<!doctype html>"), "HTMLの書く欄が頁ごとのHTMLで始まらない").toBe(true);
-    const edit = changedHtml(html, diagram, stageText);
+    expect(
+      html.trimStart().startsWith("<!doctype html>"),
+      "HTMLの書く欄が頁ごとのHTMLで始まらない",
+    ).toBe(true);
+    const edit = changedHtml(html, diagram);
     type(edit.html);
-    await until(() => host?.querySelector('[data-playground="stage"]')?.textContent?.includes(edit.newLabel) ?? false, "頁のHTMLで替えた題の図");
-    expect(host?.querySelector('[data-playground="stage"]')?.textContent, "頁のHTMLで替えた題が図に無い").toContain(edit.newLabel);
+    await until(() => diagramText().includes(edit.newLabel), "頁のHTMLで替えた題の図");
+    expect(diagramText(), "頁のHTMLで替えた題が図に無い").toContain(edit.newLabel);
   });
 
   it("editor-html-tab-page-title-keeps-figure", async () => {
-    const before = host?.querySelector('[data-playground="stage"]')?.textContent ?? "";
+    const before = diagramText();
     const html = await openHtml();
     expect(html.trimStart().startsWith("<!doctype html>"), "HTMLの書く欄が頁ごとのHTMLで始まらない").toBe(true);
     type(html.replace(/<title>.*?<\/title>/u, "<title>替えた頁の題</title>"));
     await wait(100);
-    expect(host?.querySelector('[data-playground="stage"]')?.textContent, "頁の<title>だけを替えると図が変わる").toBe(before);
-    expect(host?.querySelectorAll('.pg-gutter > div.is-error').length, "頁の<title>だけを替えると誤りの印が付く").toBe(0);
+    expect(diagramText(), "頁の<title>だけを替えると図が変わる").toBe(before);
+    expect(
+      host?.querySelectorAll(".pg-gutter > div.is-error").length,
+      "頁の<title>だけを替えると誤りの印が付く",
+    ).toBe(0);
   });
 
   it("editor-html-tab-page-rebuilt-on-open", async () => {
@@ -202,8 +235,7 @@ describe("編集画面のHTMLタブ (#4113)", () => {
 
   it("editor-html-tab-returns-same-notation", async () => {
     const diagram = notationDiagram();
-    const stageText = host?.querySelector('[data-playground="stage"]')?.textContent ?? "";
-    const edit = changedHtml(await openHtml(), diagram, stageText);
+    const edit = changedHtml(await openHtml(), diagram);
     type(edit.html);
     const read = dragon.htmlToDiagram(edit.html);
     expect(read.ok, "書き替えたHTMLの形が読めない").toBe(true);

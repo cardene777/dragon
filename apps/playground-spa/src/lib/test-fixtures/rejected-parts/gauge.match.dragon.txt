@@ -1,0 +1,13 @@
+match 問い合わせをだれが受けるか
+group send as 送り手 [note: 問い合わせる, icon: box, color: slate]
+  box a as お客さん
+end
+group reply as 受け手 [note: 問い合わせに答える, icon: check, color: blue]
+  box b as 配送係
+end
+gauge amount as 量の目盛り [on: a, limit: 10, unit: 足, over: 上限]
+
+step 見る
+  say 結果を確かめる。
+  a -> b: 確かめる
+  set amount: 4

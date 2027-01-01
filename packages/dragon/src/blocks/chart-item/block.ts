@@ -11,12 +11,40 @@ import type { Color } from "../color/block";
 
 /** 1 つの量の図に書ける項目の数の上限。それより多い項目は「その他」にまとめず、誤りで止める */
 export const CHART_ITEMS_MOST = 8;
+export const WATERFALL_ITEMS_MOST = 10;
+
+/** 塗りの模様。順に、斜線、点、格子、横線、模様なし */
+export const FILL_PATTERNS = ["stripes", "dots", "grid", "lines", "none"] as const;
+export type FillPattern = (typeof FILL_PATTERNS)[number];
+
+export const PATTERN_CHART_SHAPES = [
+  "donut",
+  "line",
+  "bar",
+  "column",
+  "funnel",
+  "waterfall",
+] as const;
+
+/** 折れ線の図での項目の描き方。順に、線を上の辺に持つ面、線だけ、縁の付いたリボン、棒 */
+export const ITEM_DRAWS = ["area", "line", "ribbon", "bar"] as const;
+export type ItemDraw = (typeof ITEM_DRAWS)[number];
+
+/** 折れ線の図での点の形。順に、数を書いた丸、数を書いた札、点と数、小さい点、点なし */
+export const ITEM_MARKS = ["circle", "box", "text", "dot", "none"] as const;
+export type ItemMark = (typeof ITEM_MARKS)[number];
 
 /** 量の図の項目。`name` は凡例と棒の左に出す名前で、`color` を書かない項目は宣言した順に色の役を配る */
 export interface ChartItem {
   id: string;
   name: string;
   color?: Color;
+  main?: boolean;
+  icon?: string;
+  pattern?: FillPattern;
+  draw?: ItemDraw;
+  mark?: ItemMark;
+  in?: string;
 }
 
 export const block: Block = {

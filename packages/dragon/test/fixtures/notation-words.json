@@ -19,7 +19,22 @@
     "venn",
     "sankey",
     "cards",
-    "judge"
+    "judge",
+    "stock",
+    "pairs",
+    "layers",
+    "match",
+    "nest",
+    "net",
+    "steps",
+    "compare",
+    "table",
+    "plan",
+    "sum",
+    "scale",
+    "heat",
+    "stat",
+    "parts"
   ],
   "HEADS": [
     "group",
@@ -67,6 +82,7 @@
     "mint",
     "burn",
     "layout",
+    "numbers",
     "write",
     "return",
     "check",
@@ -78,28 +94,30 @@
     "idea",
     "table",
     "field",
+    "column",
     "axis",
+    "term",
+    "metric",
+    "range",
+    "band",
     "refuse",
+    "part",
+    "about",
+    "info",
     "scene",
     "stop"
   ],
   "ATTRS": {
-    "diagram": [
-      "view",
-      "shape",
-      "unit",
-      "turn",
-      "table",
-      "note",
-      "scenes"
-    ],
-    "group": [
-      "note",
-      "color",
-      "icon"
-    ],
+    "branch": ["note"],
+    "commit": ["hash", "note", "tag"],
+    "group": ["note", "color", "icon"],
     "box": [
       "note",
+      "in",
+      "amount",
+      "fill",
+      "pattern",
+      "border",
       "color",
       "icon",
       "link",
@@ -108,133 +126,60 @@
       "mark",
       "example"
     ],
-    "source": [
-      "url"
-    ],
-    "edge": [
+    "strip": ["meter"],
+    "set": ["tag"],
+    "gauge": ["on", "limit", "unit", "over"],
+    "diagram": [
+      "view",
       "carry",
-      "tag",
-      "op",
-      "side",
-      "at",
-      "into",
-      "call",
-      "value",
-      "fold"
-    ],
-    "note": [
-      "color"
-    ],
-    "set": [
-      "tag"
-    ],
-    "gauge": [
-      "on",
-      "limit",
-      "unit",
-      "over"
-    ],
-    "strip": [
-      "meter"
-    ],
-    "branch": [
-      "note"
-    ],
-    "commit": [
-      "hash",
-      "note"
-    ],
-    "leaf": [
-      "hash"
-    ],
-    "node": [
-      "hash"
-    ],
-    "idea": [
-      "color"
-    ],
-    "item": [
-      "color",
-      "label",
-      "note"
-    ],
-    "role": [
-      "note"
-    ],
-    "scale": [
-      "from"
-    ],
-    "period": [
-      "from"
-    ],
-    "row": [
-      "color",
-      "empty"
-    ],
-    "mark": [
-      "color"
-    ],
-    "task": [
-      "color"
-    ],
-    "span": [
       "shape",
-      "color"
+      "unit",
+      "unit-label",
+      "pattern",
+      "curve",
+      "tag",
+      "back",
+      "axis",
+      "align",
+      "mark",
+      "form",
+      "turn",
+      "table",
+      "note",
+      "scenes"
     ],
-    "route": [
-      "from",
-      "to"
-    ],
-    "queue": [
-      "order",
-      "accept"
-    ],
-    "chain": [
-      "edit"
-    ],
-    "log": [
-      "all",
-      "yes",
-      "no"
-    ],
-    "ask": [
-      "into",
-      "via"
-    ],
-    "press": [
-      "from",
-      "into",
-      "take",
-      "at"
-    ],
-    "check": [
-      "fail"
-    ],
-    "table": [
-      "color"
-    ],
-    "field": [
-      "key",
-      "ref"
-    ],
-    "axis": [
-      "from",
-      "to",
-      "reverse"
-    ]
+    "source": ["url"],
+    "edge": ["carry", "tag", "op", "side", "at", "into", "call", "value", "fold"],
+    "scale": ["from"],
+    "period": ["from"],
+    "span": ["shape", "color"],
+    "row": ["color", "empty"],
+    "mark": ["color"],
+    "task": ["color"],
+    "note": ["color"],
+    "point": ["color"],
+    "leaf": ["hash", "icon", "main", "note", "color"],
+    "node": ["hash", "icon", "main", "note", "color"],
+    "item": ["color", "label", "note"],
+    "role": ["note"],
+    "route": ["from", "to"],
+    "queue": ["order", "accept"],
+    "chain": ["edit"],
+    "log": ["all", "yes", "no"],
+    "ask": ["into", "via"],
+    "press": ["from", "into", "take", "at"],
+    "check": ["fail"],
+    "idea": ["color", "icon"],
+    "table": ["color", "icon"],
+    "field": ["key", "ref"],
+    "column": ["note", "color", "icon"],
+    "axis": ["from", "to", "reverse"],
+    "term": ["op", "note", "icon", "color"],
+    "metric": ["note", "past", "icon", "color"],
+    "band": ["color"],
+    "part": ["icon", "color"]
   },
-  "CARRIES": [
-    "coin",
-    "none"
-  ],
-  "VIEWS": [
-    "fixed",
-    "follow"
-  ],
-  "SIDES": [
-    "above",
-    "below",
-    "left",
-    "right"
-  ]
+  "CARRIES": ["coin", "none", "from"],
+  "VIEWS": ["fixed", "follow"],
+  "SIDES": ["above", "below", "left", "right"]
 }

@@ -1,0 +1,17 @@
+// 靴の送り方4つを、行ごとに比べる。
+table 靴の送り方を比べる
+column mail as 普通便 [icon: mail]
+column fast as 速達 [main, icon: bolt]
+column parcel as 宅配便 [icon: truck]
+column shop as 店で受け取る [icon: tabler:building-store]
+about mail: 郵便受けに入る。急がない人向け。
+about fast: いちばん早く届く。贈り物に選ぶ人が多い。
+about parcel: 手渡しで届く。時間を選べる。
+about shop: 駅前の店で受け取る。その場で履いて確かめられる。
+about 追跡: 荷物が今どこに在るかを、番号で見られるか。
+step 比べる
+  row 届くまで: 3日, 1日, 2日, 当日
+  row 送料: 500円, 900円, 800円, 0円
+  row 追跡: いいえ, はい, はい, いいえ
+  row 時間を選べる: いいえ, いいえ, はい, はい
+  row 手渡し: いいえ, はい, はい, はい

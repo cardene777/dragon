@@ -8,10 +8,7 @@
  */
 import type { Block } from "../block";
 
-export type Color = "blue" | "amber" | "green" | "violet" | "rose" | "slate" | "coin";
-
-/** 色の役の一覧。記法の `color:` に書ける値と、誤りの文に並べる値 */
-export const COLORS: readonly Color[] = ["blue", "amber", "green", "violet", "rose", "slate", "coin"];
+export type { Color } from "./roles";
 
 export const block: Block = {
   name: "color",

@@ -33,7 +33,7 @@ interface Playground {
   exampleText: (key: string, lang: Lang) => string | undefined;
   LATER_EXAMPLES: { start: () => void; state: () => { status: string } };
   sampleGroups: (lang: Lang, arrived: boolean) => { kind: string; samples: { key: string }[] }[];
-  syntaxLines: (lang: Lang) => { id: string; lines: string[] }[];
+  shelfSections: (kind: "chart" | "cycle" | "lineup" | "matrix" | "sankey" | "venn", lang: Lang) => { id: string; rows: { code: string }[] }[];
   samplesOf: (kind: string) => string[];
 }
 
@@ -43,9 +43,9 @@ interface Playground {
  */
 const playgroundFile = (path: string): Promise<object> => import(/* @vite-ignore */ join(ROOT, "apps/playground-spa/src", path));
 
-const { EXAMPLE_KEYS, exampleText, LATER_EXAMPLES, sampleGroups, syntaxLines, samplesOf } = Object.assign(
+const { EXAMPLE_KEYS, exampleText, LATER_EXAMPLES, sampleGroups, shelfSections, samplesOf } = Object.assign(
   {},
-  ...(await Promise.all(["examples.ts", "editor/shelf-first.ts", "editor/shelf-items.ts", "catalog/catalog.ts"].map(playgroundFile))),
+  ...(await Promise.all(["examples.ts", "editor/shelf-first.ts", "docs/guide-rows.ts", "catalog/catalog.ts"].map(playgroundFile))),
 ) as Playground;
 
 /** 点数で点を打つ見た目の見本 (#3637 の受入条件) */
@@ -201,8 +201,8 @@ describe("点数で点を打つ見た目の見本と雛形 (#3637)", () => {
   it("scatter-shelf-template-reads", () => {
     for (const lang of LANGS) {
       // 記法の早見の図の種類の行に、点数で点を打つ見た目の頭の行が在る
-      const kinds = syntaxLines(lang).find((s) => s.id === "kind")?.lines ?? [];
-      expect(kinds.some((line) => /^matrix <[^>]+> \[shape: scatter\]$/u.test(line)), `棚の記法の早見 (${lang}) に matrix の点数で点を打つ見た目の頭の行が無い: ${kinds.join(" / ")}`).toBe(true);
+      const kinds = shelfSections("matrix", lang)[0]?.rows.map((row) => row.code) ?? [];
+      expect(kinds.includes("[shape: scatter]"), `棚の記法の早見 (${lang}) に matrix の点数で点を打つ見た目の頭の行が無い: ${kinds.join(" / ")}`).toBe(true);
       // 図の種類の見本の束に点数で点を打つ見た目の見本が在り、雛形を誤り無く読める
       const group = sampleGroups(lang, true).find((g) => g.kind === "matrix");
       expect(group, `棚の見本の束 (${lang}) に matrix の束が無い`).toBeDefined();

@@ -91,6 +91,7 @@ export type LayoutBreakKind =
   | "label-on-frame"
   | "title-outside-ring"
   | "parts-overlap"
+  | "caption-room"
   | "line-over-text"
   | "empty-band"
   | "texts-overlap"
@@ -112,8 +113,24 @@ export type PipePiece =
   | { kind: "box"; name: string; rect: Rect; corner: number; shown: Shown[] }
   | { kind: "tank"; name: string; rect: Rect; shown: Shown[] }
   | { kind: "line"; name: string; points: Point[]; half: number; shown: Shown[] }
-  | { kind: "pipe"; from: string; to: string; step: number; points: Point[]; half: number; shown: Shown[] }
-  | { kind: "valve"; from: string; to?: string; step?: number; body: Rect; lever: Rect[]; shown: Shown[] }
+  | {
+      kind: "pipe";
+      from: string;
+      to: string;
+      step: number;
+      points: Point[];
+      half: number;
+      shown: Shown[];
+    }
+  | {
+      kind: "valve";
+      from: string;
+      to?: string;
+      step?: number;
+      body: Rect;
+      lever: Rect[];
+      shown: Shown[];
+    }
   | { kind: "gauge"; box: string; rects: Rect[]; shown: Shown[] }
   | { kind: "chip"; text: string; rect: Rect; shown: Shown[] }
   /** 字を字の記録 (`ink`) に残さない札。処理を借りる呼び出しの線の札、ログの札、呼び出しの札 (#3854) */
@@ -125,6 +142,8 @@ export interface LayoutBreak {
   step: number;
   width?: number;
   parts: [LayoutPart, LayoutPart];
+  placementHint?: "gap" | "side" | "via";
+  event?: number;
 }
 
 /** 囲み (#3526)。線が枠に沿って近すぎるかを見る。`name` は知らせる文で呼ぶ囲みの名前 */
@@ -279,7 +298,9 @@ function overlapsRing(ring: Point[], r: Rect): boolean {
     const length = Math.hypot(ax, ay);
     const shadow = (points: Point[]): number[] => points.map(([x, y]) => (x * ax + y * ay) / length);
     const [a, b] = [shadow(ring), shadow(box)];
-    return Math.min(Math.max(...a), Math.max(...b)) - Math.max(Math.min(...a), Math.min(...b)) > BITE;
+    return (
+      Math.min(Math.max(...a), Math.max(...b)) - Math.max(Math.min(...a), Math.min(...b)) > BITE
+    );
   });
 }
 
@@ -348,6 +369,30 @@ function tagsOf(layout: Layout): Tag[] {
   if (layout.kind === "pipe") {
     const pipe = layout as PipeLayout;
     const names = new Map(pipe.parties.map((p) => [p.id, p.name]));
+    if (pipe.presentation && "links" in pipe.presentation) {
+      const { links, picture } = pipe.presentation;
+      return links.flatMap((link, i): Tag[] => {
+        if (!link.label || link.movement !== "money") return [];
+        const part = picture.find((p) => p.edgeTarget === `edge:part:${i}` && !p.replayOnly);
+        const rect = part?.box;
+        if (!rect) return [];
+        return [
+          {
+            text: link.label,
+            rect,
+            step: link.step,
+            points: link.points,
+            line: {
+              kind: "line",
+              from: names.get(link.from) ?? link.from,
+              to: names.get(link.to) ?? link.to,
+              step: link.step + 1,
+            },
+            near: CHIP_GAP + rect.h,
+          },
+        ];
+      });
+    }
     return pipe.chips.flatMap((chip): Tag[] => {
       const flow = pipe.flows.find((f) => f.id === chip.flow && f.step === chip.step);
       if (!flow) return [];
@@ -488,14 +533,46 @@ export function findBreaks(input: BreakInput): LayoutBreak[] {
 
   // 線の段は、描いた線の点の並びを引いて、その線を描いた段から取る。段を持たない線 (状態遷移図の通らない道など) は見え始める段にする
   const edgeSteps = new Map(edges.map((e) => [e.points, e.step + 1]));
+  const segmented = new Map(
+    edges.filter((edge) => edge.sections?.length).map((edge) => [edge.points, edge]),
+  );
   traces.forEach((a, i) => {
     for (const b of traces.slice(i + 1)) {
+      // A fixed connector stays on the page while successive carries can travel either way.
+      if (
+        layout?.fixedWires &&
+        a.from === b.to &&
+        a.to === b.from &&
+        samePath(a.points, [...b.points].reverse())
+      )
+        continue;
       // 別々の箱へ向かう2本の線は、重なって走る (間が0の) 時も数える。重なった線は、どの線がどの箱へ向かうかが読めない (#3552)。
       // 同じ2つの箱を逆向きに結ぶ線も、頼みと答えの線が同じ道に重なると互いの番号の丸が相手の矢じりを隠すので数える (#3521)。
       // 同じ箱へ向かう線は数えない。同じ線を別の段でもう一度引くと同じ道に重なり、別々の箱から同じ箱へ入る線は入る前に合わさって走る (木の図の枝が親へ集まる形)。
       // どちらも、線が向かう箱は読める。
       // 同じ箱か commit の同じ所から出て重なって走り、その先で分かれる2本の線も数える。どちらの線がどこへ向かうかが読めない (#3547)
-      if (!runAlong(a.points, b.points, a.to !== b.to) && !(a.from === b.from && partAfterRun(a.points, b.points))) continue;
+      const splitA = segmented.get(a.points);
+      const splitB = segmented.get(b.points);
+      const partsA = splitA?.sections;
+      const partsB = splitB?.sections;
+      const parallelGap =
+        a.parallelGap !== undefined && b.parallelGap !== undefined
+          ? Math.min(a.parallelGap, b.parallelGap) - 1e-6
+          : LINE_GAP;
+      // The pen draws a shared section once. Check the separate sections for proximity.
+      const close =
+        partsA && partsB && splitA?.step === splitB?.step
+          ? partsA.some((p) =>
+              partsB.some(
+                (q) =>
+                  !samePath(p, q) &&
+                  !samePath(p, [...q].reverse()) &&
+                  runAlong(p, q, a.to !== b.to),
+              ),
+            )
+          : runAlong(a.points, b.points, a.to !== b.to, parallelGap) ||
+            (a.from === b.from && partAfterRun(a.points, b.points));
+      if (!close) continue;
       const seen = firstSeen(a, b);
       if (seen === undefined) continue;
       const stepA = edgeSteps.get(a.points) ?? firstSeen(a) ?? seen;
@@ -778,8 +855,9 @@ const samePath = (a: Point[], b: Point[]): boolean => a.length === b.length && a
  * 2本の線のどこかで、縦か横の区間どうしが間 `LINE_GAP` 未満で `LINE_ALONG` より長く並んで走るか。
  * 重なって走る (間が0の) 区間は `overlap` の時だけ数える。呼ぶ側は、2本が別々の箱へ向かう時に数えさせる (#3552)
  */
-function runAlong(a: Point[], b: Point[], overlap: boolean): boolean {
-  const segments = (points: Point[]): [Point, Point][] => points.slice(1).map((p, k) => [points[k] as Point, p]);
+function runAlong(a: Point[], b: Point[], overlap: boolean, minimum = LINE_GAP): boolean {
+  const segments = (points: Point[]): [Point, Point][] =>
+    points.slice(1).map((p, k) => [points[k] as Point, p]);
   for (const [a0, a1] of segments(a))
     for (const [b0, b1] of segments(b)) {
       for (const axis of [0, 1] as const) {
@@ -788,8 +866,9 @@ function runAlong(a: Point[], b: Point[], overlap: boolean): boolean {
         const gap = Math.abs(a0[axis] - b0[axis]);
         const other = axis === 0 ? 1 : 0;
         const along =
-          Math.min(Math.max(a0[other], a1[other]), Math.max(b0[other], b1[other])) - Math.max(Math.min(a0[other], a1[other]), Math.min(b0[other], b1[other]));
-        if ((gap > 0 || overlap) && gap < LINE_GAP && along > LINE_ALONG) return true;
+          Math.min(Math.max(a0[other], a1[other]), Math.max(b0[other], b1[other])) -
+          Math.max(Math.min(a0[other], a1[other]), Math.min(b0[other], b1[other]));
+        if ((gap > 0 || overlap) && gap < minimum && along > LINE_ALONG) return true;
       }
     }
   return false;

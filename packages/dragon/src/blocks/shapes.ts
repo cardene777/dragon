@@ -1,5 +1,6 @@
 // packages/dragon/scripts/build-blocks.mjs が置き場の dir から書き出した。手で直さない
 import { shape as actShape } from "./act/shape";
+import { shape as annotationShape } from "./annotation/shape";
 import { shape as askShape } from "./ask/shape";
 import { shape as axisShape } from "./axis/shape";
 import { shape as bandShape } from "./band/shape";
@@ -18,8 +19,10 @@ import { shape as choiceShape } from "./choice/shape";
 import { shape as circleShape } from "./circle/shape";
 import { shape as colorShape } from "./color/shape";
 import { shape as commitShape } from "./commit/shape";
+import { shape as comparisonShape } from "./comparison/shape";
 import { shape as copyShape } from "./copy/shape";
 import { shape as deleteShape } from "./delete/shape";
+import { shape as densityShape } from "./density/shape";
 import { shape as edgeShape } from "./edge/shape";
 import { shape as edgeLabelShape } from "./edge-label/shape";
 import { shape as emitShape } from "./emit/shape";
@@ -42,6 +45,7 @@ import { shape as matrixItemShape } from "./matrix-item/shape";
 import { shape as mergeShape } from "./merge/shape";
 import { shape as nodeShape } from "./node/shape";
 import { shape as noteShape } from "./note/shape";
+import { shape as numericTileShape } from "./numeric-tile/shape";
 import { shape as opShape } from "./op/shape";
 import { shape as orderShape } from "./order/shape";
 import { shape as pickShape } from "./pick/shape";
@@ -68,12 +72,14 @@ import { shape as stripShape } from "./strip/shape";
 import { shape as tableShape } from "./table/shape";
 import { shape as taskShape } from "./task/shape";
 import { shape as valueShape } from "./value/shape";
+import { shape as valueScaleShape } from "./value-scale/shape";
 import { shape as writeShape } from "./write/shape";
 import { shape as zoomShape } from "./zoom/shape";
 
 /** ブロックの原本の形の欠片の一覧。鍵は置き場の dir の名前。build の時の script と検査だけが読む */
 export const SHAPES = {
   "act": actShape,
+  "annotation": annotationShape,
   "ask": askShape,
   "axis": axisShape,
   "band": bandShape,
@@ -92,8 +98,10 @@ export const SHAPES = {
   "circle": circleShape,
   "color": colorShape,
   "commit": commitShape,
+  "comparison": comparisonShape,
   "copy": copyShape,
   "delete": deleteShape,
+  "density": densityShape,
   "edge": edgeShape,
   "edge-label": edgeLabelShape,
   "emit": emitShape,
@@ -116,6 +124,7 @@ export const SHAPES = {
   "merge": mergeShape,
   "node": nodeShape,
   "note": noteShape,
+  "numeric-tile": numericTileShape,
   "op": opShape,
   "order": orderShape,
   "pick": pickShape,
@@ -142,6 +151,7 @@ export const SHAPES = {
   "table": tableShape,
   "task": taskShape,
   "value": valueShape,
+  "value-scale": valueScaleShape,
   "write": writeShape,
   "zoom": zoomShape,
 } as const;

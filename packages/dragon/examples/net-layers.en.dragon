@@ -1,0 +1,23 @@
+// The four layers of the network, told as a letter.
+layers Four network layers, told as a letter
+box app as Application [note: writes the letter, color: green, icon: mail]
+box tcp as Transport [note: numbers pages and fixes gaps, icon: clipboard-check]
+box ip as Internet [note: reads the address, icon: map]
+box wire as Link [note: carries it by light and radio, icon: tabler:wifi]
+about app: Decides the content, such as opening a page, sending mail, or watching a video.
+about tcp: Splits the content and numbers each piece. Only the missing numbers are sent again.
+about ip: Reads the address on the envelope and picks the next relay.
+about wire: Radio at home, fiber in town, and cables under the sea carry the signal.
+
+info app Tech: HTTP, SMTP, DNS
+info app Passes on: Hands the content and the address to the layer below.
+info app If it fails: Shows a page that says it cannot open.
+info tcp Tech: TCP, UDP, QUIC
+info tcp Passes on: Numbers the pieces and puts them back in order.
+info tcp If it fails: Sends only the numbers that got no reply.
+info ip Tech: IPv4, IPv6
+info ip Passes on: Reads the address and hands it to the nearest relay.
+info ip If it fails: Picks another way around busy or broken routes.
+info wire Tech: Wi-Fi, Fiber, 5G
+info wire Passes on: Turns 0 and 1 into light and radio.
+info wire If it fails: Drops the broken signal. The layer above sends it again.

@@ -1,0 +1,5 @@
+architecture 注文 [carry: none]
+box a as 買い手
+box b as 売り場
+step 送る
+  a -> b

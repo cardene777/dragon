@@ -419,14 +419,20 @@ export function exampleJson(name: string): Json {
 }
 
 /** repo の file の中身。無ければ空 */
-export const repoText = (path: string): string => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "");
+export const repoText = (path: string): string =>
+  existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "";
 
 /** 描いた配管の図。`width` は描く枠の幅、`open` は開いた `[fold]` の呼び出しの番号。描けなければ断りの文を名指して落とす */
 export function render(diagram: Json, lang?: "ja" | "en", width?: number, open?: number[]): PipeRendered {
   let rendered: Rendered | undefined;
   let refusal = "";
   try {
-    rendered = draw("renderDiagram")(diagram, { ...(lang ? { lang } : {}), ...(width === undefined ? {} : { width }), ...(open ? { open } : {}) });
+    rendered = draw("renderDiagram")(diagram, {
+      design: "classic",
+      ...(lang ? { lang } : {}),
+      ...(width === undefined ? {} : { width }),
+      ...(open ? { open } : {}),
+    });
   } catch (error) {
     refusal = String(error);
   }
@@ -622,7 +628,13 @@ export const tankCount = (rendered: PipeRendered, motion: Motion, s: number, par
 export function countsFromTo(shown: readonly string[], from: string, to: string): boolean {
   const n = shown.map((v) => Number(v.replace(/,/gu, "")));
   const sign = Math.sign(Number(to.replace(/,/gu, "")) - Number(from.replace(/,/gu, "")));
-  return shown.length >= 3 && shown[0] === from && shown[shown.length - 1] === to && sign !== 0 && n.every((v, i) => i === 0 || Math.sign(v - (n[i - 1] as number)) === sign);
+  return (
+    shown.length >= 3 &&
+    shown[0] === from &&
+    shown[shown.length - 1] === to &&
+    sign !== 0 &&
+    n.every((v, i) => i === 0 || Math.sign(v - (n[i - 1] as number)) === sign)
+  );
 }
 
 /** 見本 aggregator の箱を全て開き、幅 1200 の枠で描いた図 */

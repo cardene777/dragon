@@ -1,0 +1,16 @@
+// This month's page figures on six cards.
+stat This month on the site
+about visit: Someone who comes twice counts once.
+about read: The share who read to the end. Longer posts score lower.
+about speed: How long until the page shows. People leave after 2 seconds.
+about error: Times the page did not open. The machine stopped once one night last month.
+about mail: People who get an email about new posts.
+about cost: The machine and the domain name together.
+step Sum up
+  say More visitors, and a shorter wait.
+  metric visit as Visitors: 18,420 [main, note: 12% more than last month, icon: user]
+  metric read as Read to the end: 46% [note: 3% more than last month, icon: doc]
+  metric speed as Page shows in: 1.4 s [note: 0.6 s faster, icon: bolt]
+  metric error as Failed to open: 7 [note: 21 fewer than last month, icon: x]
+  metric mail as Subscribers: 312 [note: 40 more than last month, icon: mail]
+  metric cost as Cost: $29 [note: same as last month, icon: coins]

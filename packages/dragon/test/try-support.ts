@@ -242,6 +242,11 @@ export function mountTry(
   return { host, player };
 }
 
+/** 従来の部品の属性と配置を読む検査で使う。 */
+export function mountClassicTry(diagram: unknown, width = 720, options: PlayerOptions = {}) {
+  return mountTry(diagram, width, { design: "classic", line: "ruler", ...options });
+}
+
 /** 押した後の原本。再生の部品が持っていなければ落とす */
 export function sessionOf(player: TryPlayer): unknown {
   expect(

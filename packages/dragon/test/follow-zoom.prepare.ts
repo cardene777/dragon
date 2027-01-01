@@ -11,6 +11,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import "./all-kinds";
 import { ISSUE_CASES } from "./follow-zoom-cases";
+import { withDesign } from "../src/look/design";
 import { DEFAULT_PALETTE } from "../src/look/values";
 import { parseNotation } from "../src/parser";
 import { followSvg, renderDiagram } from "../src/render/draw";
@@ -51,15 +52,13 @@ export function cameraScales(svg: string, name: string): number[] {
 function zoomOf(name: string, text: string, lang: NotationLang, width: number): Zoomed | undefined {
   const parsed = parseNotation(text, { lang });
   if (!parsed.ok) throw new Error(`${name} を読めない`);
-  const rendered = renderDiagram(parsed.diagram, { lang, width });
+  const rendered = renderDiagram(parsed.diagram, { lang, width, design: "classic" });
   if (chooseView(rendered, width).mode !== "follow") return undefined;
-  const svg = followSvg(
-    rendered.diagram,
-    rendered.layout,
-    rendered.timeline,
-    DEFAULT_PALETTE,
-    "light",
-    { width, lang },
+  const svg = withDesign("classic", () =>
+    followSvg(rendered.diagram, rendered.layout, rendered.timeline, DEFAULT_PALETTE, "light", {
+      width,
+      lang,
+    }),
   );
   return {
     name,

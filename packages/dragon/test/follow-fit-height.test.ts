@@ -10,6 +10,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { exampleJson, exampleSource, type Json } from "./diagram-support";
+import { CLASSIC_FOLLOW } from "./follow-support";
 import { draw, type Player } from "./render-support";
 import "../src/kind-use/architecture";
 import "../src/kind-use/sequence";
@@ -80,7 +81,9 @@ function mount(file: string, frame: { width: number; height: number }, options: 
   document.body.appendChild(host);
   const source = structuredClone(exampleSource(file)) as Diagramish;
   const diagram = options.view ? { ...source, view: options.view } : source;
-  players.push(draw("mountDiagram")(host, diagram, options.fitHeight === undefined ? {} : { fitHeight: options.fitHeight }));
+  players.push(
+    draw("mountDiagram")(host, diagram, { ...CLASSIC_FOLLOW, fitHeight: options.fitHeight }),
+  );
   const svg = host.querySelector<SVGSVGElement>('svg[data-dragon="figure"]');
   expect(svg, `${file} を描けない`).not.toBeNull();
   return svg as SVGSVGElement;
@@ -108,8 +111,9 @@ describe("寄って追う図を枠の中で見える高さに収める (#3047)",
     // 窓の高さは枠が低い時に縮むだけで、枠が高い時は幅から決めた高さで止まり、枠の下が空いていた (#3053)
     for (const [name, file, width] of CASES) {
       // 窓が見るのは、値の表を除いた図の高さ (#3270)
-      const { layout } = draw("renderDiagram")(exampleSource(file));
-      const worldHeight = (layout as unknown as { strip?: { y: number } }).strip?.y ?? layout.height;
+      const { layout } = draw("renderDiagram")(exampleSource(file), CLASSIC_FOLLOW);
+      const worldHeight =
+        (layout as unknown as { strip?: { y: number } }).strip?.y ?? layout.height;
       for (const height of TALL) {
         const label = `${name} / 枠 ${width} × ${height}px`;
         // 高さを頼まない時の窓と全体図が、今の寸法

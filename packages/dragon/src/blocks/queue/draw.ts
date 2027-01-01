@@ -4,6 +4,7 @@
  * 待ち行列の題と枠と、釦が上から何件を取り出すかの字を、動かさずに描く。中で待つチップは入力の帯のブロックの描き方が描く。
  * この file は試す図を描く部品 (`render/try.ts`) だけが読み、見本帳を開いた時に読む塊に入れない (#3248)。
  */
+import { partReveal } from "../../render/reveal";
 import { TRY_LOOK } from "../../look/try";
 import { TYPE } from "../../look/values";
 import { frameShape } from "../../render/corner";
@@ -36,7 +37,7 @@ export function queueFrames(k: TryKit): void {
         )
       : "";
     base.push(
-      `<g data-part="${esc(queue.id)}" data-most="${placed?.most ?? queue.slots.length}" style="${cs(T.color.part)}">${title(queue.title)}${box}${hint}</g>`,
+      partReveal(ctx, "queue", `<g data-part="${esc(queue.id)}" data-most="${placed?.most ?? queue.slots.length}" style="${cs(T.color.part)}">${title(queue.title)}${box}${hint}</g>`, ctx.t.steps[0]?.start ?? 0),
     );
   }
 }

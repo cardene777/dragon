@@ -25,6 +25,7 @@ export interface TimeScale {
   length: string;
   count: number;
   from?: number;
+  calendar?: string;
 }
 
 /** 時間軸の図の区切り。目盛り `length` 個ごとに `name` の区切りを置き、最初の区切りの番号を `from` にする */
@@ -52,7 +53,7 @@ export interface ScaleFieldMessages {
 export const block: Block<ScaleFieldMessages> = {
   name: "scale",
   rank: 90,
-  attach: { how: "attach-to-figure", only: "time" },
+  attach: { how: "attach-to-figure", only: "time", also: ["plan"] },
   words: { heads: ["scale", "period", "span"], headRanks: { span: 96 }, attrs: { scale: ["from"], period: ["from"], span: ["shape", "color"] } },
   // 時間軸の図の決まり (目盛りが要る、`now` を名札に使えない) を持ち、針を進める行 (`now -> <目盛り>`) は線と同じ形なので、行の形で読む
   always: true,

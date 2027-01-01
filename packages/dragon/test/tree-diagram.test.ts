@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 木の図 (#3233)。
+ * ツリー図 (#3233)。
  *
  * 親子で枝分かれする木を、葉から根へ組み上げたり、根と葉の間を辿ったりする様子を段で追う図。原本の JSON の `kind` は `tree` で、
  * 葉を出す出来事 (`leaf`) と、1 つ以上の子から親を組む出来事 (`node`) は段の中に置き、書いた段で箱が現れる。
@@ -9,12 +9,21 @@
  * 見た目の元は step 2 で本人が選んだ「根を上」の試作 (`.context/propose/merkle-look/`)。根を上の真ん中に置き、葉を下に並べる。
  *
  * 置き場所 (`layout`) と時刻の表 (`timeline`) は描く部品が返す値で確かめ、濃さは SVG の keyframes を jsdom で読んで確かめる。
- * 見本の file と、木の図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
+ * 見本の file と、ツリー図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { api, type Json, type LineError, patched, pointers, smallSequence } from "./diagram-support";
+import {
+  api,
+  type Json,
+  type LineError,
+  patched,
+  pointers,
+  smallSequence,
+} from "./diagram-support";
+import { drawOverview } from "../src/render/draw";
+import { parseNotation } from "../src/parser";
 import { place, releasePlaced } from "./follow-support";
 import { type Motion, motionFrom } from "./motion-support";
 import { covers, draw, gap, type LaidBox, type Layout, type Rect, type Rendered, sampleTimes } from "./render-support";
@@ -33,15 +42,15 @@ const MERKLE_STEPS = [
   "取引ごとに値を出す",
   "2つずつ組む",
   "さらに2つを組む",
-  "根ができる",
+  "ルートができる",
   "取引3の値を出す",
   "e5f8と組む",
   "7a21と組む",
-  "6f53と組んで根と照らす",
+  "6f53と組んでルートと照合する",
 ] as const;
 
 /** Merkle の図の段 8 で濃く出る木の箱 (証明で運ぶ物を送るか受けた箱) */
-const PROOF_BOXES = ["取引3", "取引4", "3から4", "1から2", "1から4", "5から8", "根"] as const;
+const PROOF_BOXES = ["取引3", "取引4", "3から4", "1から2", "1から4", "5から8", "ルート"] as const;
 
 /** Merkle の図の段 8 で薄く出る木の箱 */
 const FAINT_BOXES = ["取引1", "取引2", "取引5", "取引6", "取引7", "取引8", "5から6", "7から8"] as const;
@@ -50,7 +59,7 @@ const FAINT_BOXES = ["取引1", "取引2", "取引5", "取引6", "取引7", "取
 const PROOF_PATH: [number, string, string][] = [
   [5, "取引3", "3から4"],
   [6, "3から4", "1から4"],
-  [7, "1から4", "根"],
+  [7, "1から4", "ルート"],
 ];
 
 /** 仮名と漢字 */
@@ -133,7 +142,7 @@ function render(diagram: Json, lang?: "ja" | "en"): TreeRendered {
   let rendered: Rendered | undefined;
   let refusal = "";
   try {
-    rendered = draw("renderDiagram")(diagram, lang ? { lang } : {});
+    rendered = draw("renderDiagram")(diagram, { lang, design: "classic" });
   } catch (error) {
     refusal = String(error);
   }
@@ -309,9 +318,16 @@ describe("木の図の記法 (#3233)", () => {
         const parsed = parse(lines.join("\n"), { lang });
         const first: LineError | undefined = parsed.ok ? undefined : parsed.errors[0];
         expect(first?.line, `${name} が ${line} 行目の誤りにならない (${lang})`).toBe(line);
-        // 木の図の頭の語を名指して、その図でしか書けないことを示す
-        expect(first?.message ?? "", `${name} の誤りの文が木の図 (tree) を名指さない (${lang})`).toContain("tree");
-        if (lang === "en") expect(KANA.test(first?.message ?? ""), `${name} の英語の誤りの文に仮名か漢字がある: ${first?.message}`).toBe(false);
+        // ツリー図の頭の語を名指して、その図でしか書けないことを示す
+        expect(
+          first?.message ?? "",
+          `${name} の誤りの文が木の図 (tree) を名指さない (${lang})`,
+        ).toContain("tree");
+        if (lang === "en")
+          expect(
+            KANA.test(first?.message ?? ""),
+            `${name} の英語の誤りの文に仮名か漢字がある: ${first?.message}`,
+          ).toBe(false);
       }
     }
   });
@@ -381,7 +397,10 @@ describe("木の図の並べ方 (#3233)", () => {
     const merkle = render(exampleJson("merkle.json")).layout;
     const leaves = merkle.nodes.filter((n) => n.kind === "leaf");
     const span = (Math.min(...leaves.map(centerX)) + Math.max(...leaves.map(centerX))) / 2;
-    expect(Math.abs(centerX(nodeOf(merkle, "根")) - span), "Merkle の図の根が葉の並びの真ん中の上に無い").toBeLessThan(0.5);
+    expect(
+      Math.abs(centerX(nodeOf(merkle, "ルート")) - span),
+      "Merkle の図の根が葉の並びの真ん中の上に無い",
+    ).toBeLessThan(0.5);
     // 木の箱でない箱は木の右に、根と同じ高さから縦に並ぶ
     const small = render(smallTree()).layout;
     const right = Math.max(...small.nodes.map((n) => n.x + n.w));
@@ -514,7 +533,7 @@ describe("木の図の描き方 (#3233)", () => {
     // 段 1 で葉 8 つ、段 2 で親 4 つ、段 3 で親 2 つ、段 4 で根が現れる
     const appear = [0, 1, 2, 3].map((s) => layout.nodes.filter((n) => n.step === s).length);
     expect(appear, "段 1 から段 4 で現れる木の箱の数").toEqual([8, 4, 2, 1]);
-    expect(nodeOf(layout, "根").step, "根が現れる段").toBe(3);
+    expect(nodeOf(layout, "ルート").step, "根が現れる段").toBe(3);
     // 段 5 で確かめる取引が取引 3 になり、段 8 で結果が一致になる
     const strip = (s: number, field: string): string | undefined => source.steps[s]?.events.find((e) => e.type === "strip" && e.field === field)?.value;
     expect(strip(4, "確かめる取引"), "段 5 の中身の帯の確かめる取引").toBe("取引3");
@@ -545,7 +564,7 @@ describe("木の図の描き方 (#3233)", () => {
     const chosen = draw("chooseView")(rendered, narrow);
     expect(chosen.textPx, `${narrow}px の枠で全体を収めた字の大きさ`).toBeLessThan(10.5);
     expect(chosen.mode, `${narrow}px の枠の Merkle の図の見せ方`).toBe("follow");
-    const placed = place("merkle", "merkle.json", narrow);
+    const placed = place("merkle", "merkle.json", narrow, { design: "classic" });
     const layout = placed.layout as unknown as TreeLayout;
     const source = exampleJson("merkle.json") as unknown as Source;
     const inside = (win: Rect, x: number, y: number): boolean => x >= win.x && x <= win.x + win.w && y >= win.y && y <= win.y + win.h;
@@ -576,13 +595,13 @@ describe("木の図の描き方 (#3233)", () => {
 
 describe("後から現れる木の箱への線 (#3240)", () => {
   it("tree-edge-path-waits-for-node", () => {
-    // 線の点線は色の線を引く前に道を見せる部品だが、木の図の箱は段ごとに現れる。行き先の箱が無い間に点線を出すと、空中で止まった矢印になる
+    // 線の点線は色の線を引く前に道を見せる部品だが、ツリー図の箱は段ごとに現れる。行き先の箱が無い間に点線を出すと、空中で止まった矢印になる
     const rendered = render(exampleJson("merkle.json"));
     const { layout, timeline } = rendered;
     const motion = motionFrom(rendered);
     // Merkle の見本で木の線を走らない線は、ブロックの頭から根への 1 本だけ
     expect(motion.doc.querySelectorAll("path.dg-e").length, "木の線を走らない線の点線の数").toBe(1);
-    const root = nodeOf(layout, "根").step;
+    const root = nodeOf(layout, "ルート").step;
     expect(timeline.stills, "止め絵の数").toHaveLength(8);
     timeline.stills.forEach((t, s) => {
       for (const part of ["path.dg-e", "path.dg-eh"]) {
@@ -607,4 +626,25 @@ describe("木の図の見本の file (#3233)", () => {
     expect(shape(en.diagram as unknown as Source), "Merkle の英語版の葉と親と段と出来事の数が日本語版と違う").toEqual(shape(ja.diagram as unknown as Source));
     expect((ja.diagram as unknown as Source).kind, "Merkle の見本の図の種類").toBe("tree");
   });
+});
+
+it("lays out handwritten tree notes and draws their shared branch once", () => {
+  const parsed = parseNotation(`tree Teams
+step Teams
+  say Two teams do the work.
+  leaf Design [note: Sketches the work, color: violet]
+  leaf Delivery
+  node Company of Design, Delivery [color: blue]`);
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+  const diagram = drawOverview(parsed.diagram, { design: "handwritten" });
+  const { nodes, art } = diagram.layout as import("../src/kinds/tree/layout").TreeLayout;
+  const root = nodes.find((node) => node.id === "Company")!;
+  const children = nodes.filter((node) => node.parent === root.id);
+  expect(children).toHaveLength(2);
+  expect(root.x + root.w / 2).toBeCloseTo(
+    children.reduce((sum, node) => sum + node.x + node.w / 2, 0) / 2,
+  );
+  expect(children[0]?.reader?.texts.map((line) => line.text)).toContain("Sketches the work");
+  expect(art?.pieces.filter((piece) => piece.pairs.length === 2)).toHaveLength(1);
+  expect(diagram.svg).toContain("data-wire-layer");
 });

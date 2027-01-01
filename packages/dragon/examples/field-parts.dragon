@@ -1,0 +1,7 @@
+parts 注文番号の読み方
+code 2024-07-A-1024
+step 分ける
+  part 1-4 as 年: 2024年
+  part 6-7 as 月: 7月
+  part 9-9 as お店: A店 [color: blue]
+  part 11-14 as 順番: 1024件目

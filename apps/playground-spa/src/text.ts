@@ -7,10 +7,10 @@
  *
  * この file は最初に読む script に入るので、最初の画面と、後から読む塊が届く前と届かない時に出す字だけを持つ (#3565)。
  * カタログの頁だけが使う字 (図の種類の説明と、一覧と検索と拡大の字) は `catalog/text.ts` が、
- * 編集画面の棚の記法の早見の説明は `editor/syntax-text.ts` が持ち、どちらも後から読む塊に入る。
+ * 編集画面の棚の記法の早見は `docs/guide.ts` が持ち、どちらも後から読む塊に入る。
  * 英語の字は `english.ts` が持ち、英語で開いた時と英語に替えた時に読む英語の塊に入る (#3646)。
  * 頁は英語の塊が届くまで英語で描かない。開く言葉は `openLang`、替える言葉は `langChanger` が、届いてから描く側へ渡す。
- * 図の種類を足す時は、名前をここと `english.ts` の `shelf.kinds` に、説明を `catalog/text.ts` の `kinds` に、早見の説明を `editor/syntax-text.ts` に書く。
+ * 図の種類を足す時は、名前をここと `english.ts` の `shelf.kinds` に、説明を `catalog/text.ts` の `kinds` に、早見を `docs/guide.ts` に書く。
  */
 import { BLOCK_TEXT } from "./catalog/blocks.gen";
 import type { FirstScreenKey } from "./examples";
@@ -32,7 +32,14 @@ const JA = {
   tagline: "文章で書くと、動く図になる",
   language: "言葉",
   palette: "色味",
-  paletteNames: { clear: "澄んだ色", paper: "紙と墨", night: "夜の計器", arcade: "アーケードの画面", sea: "紺と生成り" } as Record<string, string>,
+  paletteNames: {
+    handwritten: "手書き風",
+    clear: "澄んだ色",
+    paper: "紙と墨",
+    night: "夜の計器",
+    arcade: "アーケードの画面",
+    sea: "紺と生成り",
+  } as Record<string, string>,
   site: {
     nav: { home: "概要", catalog: "カタログ", editor: "編集画面", docs: "使い方", "release-notes": "更新履歴" },
     navLabel: "行き先",
@@ -42,38 +49,73 @@ const JA = {
     toDark: "暗い表示にする",
     toLight: "明るい表示にする",
     home: {
-      chip: (kinds: readonly string[]) => [...kinds, "段ごとの再生"].join(" × "),
+      chip: (n: number) => `${n}種類の図`,
       /** 見出しを強める語の前と、強める語と、後ろ */
       title: ["より自由な", "図", "を"],
-      lead: "箱と線を書き、段ごとに動かす。型に合わせて諦めていた図が、文章のまま組み上がる。",
+      lead: "箱と線を1行ずつ書けば、並べ方と線の通り道は自動で決まる。\n直したい所は、あとから1行で動かせる。",
       readDocs: "使い方を読む",
+      demo: { pick: "見本を選ぶ", hint: "箱を押すと、説明と書いた行が出る" },
+      kinds: {
+        eyebrow: "図の種類",
+        title: "見せたい事から選べる",
+        lead: (n: number) => `${n}種類の図を、見せたい事で6つに分けた。`,
+        more: "カタログで全部見る →",
+      },
+      llm: {
+        eyebrow: "LLMと書く",
+        title: "頼んで書かせて1行で直す",
+        lead: "LLMが書きやすいJSONの形を持つ。\n書き間違えた時は、どこをどう直すかを返すので、LLMが自分で直せる。",
+        ask: "頼む",
+        request: "写真を上げてから見られるまでの構成図を描いて。主役は小さくする係。",
+        answer: "LLMが返すJSON",
+        figure: "そのまま図になる",
+        tune: "細かく直す時に足す1行",
+        words: [
+          ["row", "横に並べる順を決める"],
+          ["gap", "箱の間を広げる"],
+          ["size", "箱の大きさを決める"],
+          ["move", "箱を少し動かす"],
+          ["pad", "囲みの内側を空ける"],
+          ["out / in", "線が出る辺と入る辺を選ぶ"],
+          ["via", "線の通り道を選ぶ"],
+          ["side / along", "線の名前の場所を選ぶ"],
+        ],
+      },
       features: {
-        eyebrow: "なぜ dragon か",
-        title: "書く手間を、動く成果に。",
+        eyebrow: "なぜdragonか",
+        title: "図のままで話が伝わる",
         items: [
-          { title: "文章で書ける", text: "箱と線と段を 1 行ずつ書くだけ。座標も図の部品も組まない。" },
-          { title: "段ごとに動き出す", text: "段を切り替えると、線の上を封筒や札が走り、箱の中の処理が進む。順序と因果が目に見える。" },
-          { title: "URL と file で渡せる", text: "書いた記法は URL に載せて共有できる。CLI で mp4、GIF、HTML、PNG、SVG にも書き出せる。" },
+          {
+            title: "文章で書ける",
+            text: "箱と線と段を1行ずつ書くだけ。座標も図の部品も組まない。",
+          },
+          {
+            title: "押すと説明が開く",
+            text: "箱を押すと説明が開き、つながる線が光る。見る人は、知りたい所から読める。",
+          },
+          {
+            title: "URLとファイルで渡せる",
+            text: "書いた記法はURLに載せて共有できる。CLIでMP4、GIF、HTML、PNG、SVGにも書き出せる。",
+          },
         ],
       },
       steps: {
-        eyebrow: "3 手順",
-        title: "1 分で走り出す。",
+        eyebrow: "3つの手順",
+        title: "1分で書き始められる",
         items: [
           { title: "編集画面を開く", text: "ブラウザで編集画面を開く。導入作業は要らない。" },
-          { title: "記法を書く", text: "箱と線と段を 1 行ずつ書く。最初の行で図の種類を選ぶ。" },
-          { title: "図が動き出す", text: "右の実況表示に、段ごとに動く図が出る。URL で共有でき、file にも書き出せる。" },
+          { title: "記法を書く", text: "箱と線と段を1行ずつ書く。最初の行で図の種類を選ぶ。" },
+          { title: "図を渡す", text: "右に出た図を確かめて、URLかファイルで渡す。" },
         ],
       },
-      uses: { eyebrow: "使いどころ", title: "こんな図が書ける。", more: "カタログで図を見る →" },
-      closing: { title: "今すぐ、書いて動かす。", lead: "記法を 1 つ書くだけ。動く図を 1 分後に手に入れる。" },
+      closing: { title: "今すぐ書いてみる", lead: "記法を1つ書けば、1分後には図が手に入る。" },
     },
     // カタログの頁だけが使う字は `catalog/text.ts` が持つ。ここには頁の題が使う部品の名前と、待ちの一言と、塊を読めなかった時の案内だけを置く
     catalog: {
       parts: partTexts("ja"),
       loading: "読み込み中",
       loadFailed: "図を読み込めませんでした",
-      pageLoadFailed: "頁を読み込めませんでした",
+      pageLoadFailed: "ページを読み込めませんでした",
       reload: "読み直す",
     },
     screens: {
@@ -82,7 +124,7 @@ const JA = {
       docs: { title: "使い方" },
       "release-notes": { title: "更新履歴" },
       embedding: { title: "組み込みの見本" },
-      "not-found": { title: "そこは、まだ書かれていない。" },
+      "not-found": { title: "このページは見つかりません" },
     },
     // 更新履歴の頁と見つからない頁と組み込みの見本の頁だけが使う字は、各頁の `text.ts` が持つ (#3880)
   },
@@ -94,12 +136,21 @@ const JA = {
   unfold: "開く",
   split: { shelf: "棚と記法の欄の境目", code: "記法の欄と図の欄の境目" },
   readable: (part: CountedPart, count: number, steps: number) =>
-    `読めています — ${{ box: `箱 ${count} つ`, branch: `枝 ${count} 本`, row: `印の列 ${count} 本`, lane: `列 ${count} 本`, part: `部品 ${count} つ`, item: `項目 ${count} つ` }[part]}、段 ${steps}`,
-  notJson: (message: string) => `JSON として読めない — ${message}`,
+    `読めています — ${{ box: `箱${count}つ`, branch: `枝${count}本`, row: `印の列${count}本`, lane: `列${count}本`, part: `部品${count}つ`, item: `項目${count}つ` }[part]}、段${steps}`,
+  notJson: (message: string) => `JSONとして読めない — ${message}`,
   cannotDraw: (message: string) => `描けない — ${message}`,
   kept: "誤りがあるあいだは、最後に描けた図を出しています",
   exportLead: "同じ図を書き出す",
-  exportTail: "で mp4 / GIF / HTML / PNG / SVG",
+  exportTail: "でMP4、GIF、HTML、PNG、SVG",
+  /** 図の種類の組 (`kind-groups.ts`) の名前と、その組が答える問い */
+  kindGroups: {
+    build: { name: "つくり", about: "何でできていて、何が流れるか" },
+    order: { name: "手順", about: "どの順に進み、どこで分かれるか" },
+    link: { name: "つながり", about: "何と何が、どう結び付くか" },
+    number: { name: "時間と数", about: "いつ、いくつ、どれだけ" },
+    compare: { name: "比べる", about: "どこが同じで、どこが違うか" },
+    part: { name: "部分と持ち場", about: "どこを、だれが受け持つか" },
+  },
   shelf: {
     label: "棚",
     open: "棚を開く",
@@ -109,18 +160,53 @@ const JA = {
     filter: "絞り込む…",
     filterLabel: "一覧を絞り込む",
     nothing: "当てはまる物が無い",
-    kinds: { checkout: "購入を試す図", sequence: "時系列図", architecture: "構成図", state: "状態遷移図", git: "枝分かれの図", time: "時間軸の図", tree: "木の図", lineup: "列の図", try: "試す図", pipe: "配管の図", chart: "量の図", flow: "手順の図", cycle: "回り続ける図", mind: "考えを広げる地図", er: "表どうしの関係の図", matrix: "2つの軸で置く図", venn: "集合の重なりの図", sankey: "量の行き先の図", cards: "持ち主ごとのカードの図", judge: "判定の表", stock: "物の集まりの図", pairs: "部品の対応の図" },
+    kinds: {
+      architecture: "構成図",
+      pipe: "お金の流れ図",
+      layers: "レイヤー図",
+      flow: "フロー図",
+      sequence: "シーケンス図",
+      state: "状態遷移図",
+      steps: "ステップ図",
+      cycle: "循環図",
+      git: "Gitのブランチ図",
+      er: "ER図",
+      mind: "マインドマップ",
+      tree: "ツリー図",
+      match: "対応図",
+      net: "ネットワーク図",
+      chart: "グラフ",
+      time: "タイムライン",
+      plan: "ガントチャート",
+      sankey: "サンキー図",
+      sum: "計算式の図",
+      scale: "ゲージ",
+      heat: "ヒートマップ",
+      stat: "数字のカード",
+      judge: "判定表",
+      matrix: "4象限マトリクス",
+      compare: "ビフォーアフター図",
+      table: "比較表",
+      venn: "ベン図",
+      pairs: "対比図",
+      lineup: "担当表",
+      cards: "受け渡し図",
+      nest: "入れ子図",
+      parts: "分解図",
+      stock: "割り当て図",
+      try: "シミュレーション図",
+      checkout: "購入を試す図",
+    },
     partsHint: "押すと書く欄に足す。宣言の行は最初の段の前、段の中の行は最後の段に入る",
-    notationHint: "行の形。書く欄の記法と同じ言葉の語で出す",
-    // 記法の早見の説明は `editor/syntax-text.ts` が持ち、記法の見出しが後から読む
+    notationHint: "いま開いている図の書き方",
   },
   code: {
     file: "書類名",
-    import: "file を取り込む (.dragon か .json)",
-    export: "今の記法を .dragon の file に書き出す",
+    import: "ファイルを取り込む (.dragonか.json)",
+    export: "今の記法を.dragonのファイルに書き出す",
   },
   stage: {
-    live: "実況表示",
+    live: "プレビュー",
     fontDown: "語りの字を小さくする",
     fontUp: "語りの字を大きくする",
     grid: "格子を出す",
@@ -129,7 +215,7 @@ const JA = {
     zoomOut: "縮小する",
     zoomIn: "拡大する",
     zoom: "表示の倍率",
-    phase: (n: number, total: number, title: string) => `段 ${n} / ${total} · ${title}`,
+    phase: (n: number, total: number, title: string) => `段${n} / ${total} ${title}`,
     /** 今の図を書き出す釦と、書き出す形を選ぶ窓と、書き出せなかった時の文 (#3644) */
     export: "書き出す",
     exportMenu: "書き出す形",
@@ -139,21 +225,27 @@ const JA = {
     lineNames: { ruler: "定規", pen: "手描き" },
   },
   notices: {
-    line: (line: number) => `${line} 行目`,
-    count: (n: number) => `誤り ${n} 件`,
+    line: (line: number) => `${line}行目`,
+    count: (n: number) => `誤り${n}件`,
     /** 図を描いたまま出す知らせの数 (#3438) */
-    hints: (n: number) => `知らせ ${n} 件`,
-    goTo: (line: number) => `${line} 行目へ移る`,
+    hints: (n: number) => `知らせ${n}件`,
+    goTo: (line: number) => `${line}行目へ移る`,
   },
   overlaps: {
-    count: (n: number) => `字の重なり ${n} 件`,
-    step: (n: number) => `段 ${n}`,
-    goTo: (n: number) => `段 ${n} へ移る`,
+    count: (n: number) => `字の重なり${n}件`,
+    step: (n: number) => `段${n}`,
+    goTo: (n: number) => `段${n}へ移る`,
   },
 } as const;
 
 /** 字の値の型を、字の並び 1 つ 1 つから字の並び全般へ広げる。表の鍵と、関数の引数と、組の長さはそのまま残す */
-type Widen<T> = T extends string ? string : T extends (...args: infer A) => infer R ? (...args: A) => Widen<R> : T extends object ? { readonly [K in keyof T]: Widen<T[K]> } : T;
+type Widen<T> = T extends string
+  ? string
+  : T extends (...args: infer A) => infer R
+    ? (...args: A) => Widen<R>
+    : T extends object
+      ? { readonly [K in keyof T]: Widen<T[K]> }
+      : T;
 
 /** 頁の言葉の表の形。日本語の表から作り、英語の表 (`english.ts`) もこの形に合わせる */
 export type Text = Widen<typeof JA>;
@@ -175,13 +267,15 @@ export const TEXT: Readonly<Record<Lang, Text>> = {
   ja: JA,
   get en(): Text {
     const english = LATER_ENGLISH.state();
-    if (english.status !== "ready") throw new Error("英語の字がまだ届いていない。英語で描く前に whenText を待つ");
+    if (english.status !== "ready")
+      throw new Error("英語の字がまだ届いていない。英語で描く前にwhenTextを待つ");
     return english.value.text;
   },
 };
 
 /** 言葉の字が届くのを待つ。日本語は最初に読む script が持つので待たない。英語は英語の塊を読み、読めなかった時は断る */
-export const whenText = (lang: Lang): Promise<void> => (lang === "ja" ? Promise.resolve() : whenReady(LATER_ENGLISH).then(() => undefined));
+export const whenText = (lang: Lang): Promise<void> =>
+  lang === "ja" ? Promise.resolve() : whenReady(LATER_ENGLISH).then(() => undefined);
 
 /** 端末の言語が日本語なら日本語、それ以外は英語で開く */
 export function deviceLang(languages: readonly string[]): Lang {

@@ -116,12 +116,12 @@ export function lineOf(d: string): Omit<Line, "cls"> | undefined {
 /** 描いて読んだ SVG。同じ見本と色味と明暗を、検査ごとに描き直さない */
 const figures = new Map<string, Element>();
 
-export function figureOf(file: string, palette: string, theme: Theme): Element {
-  const key = `${file} ${palette} ${theme}`;
+export function figureOf(file: string, palette: string, theme: Theme, design?: "classic"): Element {
+  const key = `${file} ${palette} ${theme} ${design ?? "default"}`;
   const seen = figures.get(key);
   if (seen) return seen;
   const diagram = JSON.parse(readFileSync(join(EXAMPLES, file), "utf8")) as Record<string, unknown>;
-  const svg = draw("renderDiagram")(diagram, { palette, theme }).svg;
+  const svg = draw("renderDiagram")(diagram, { palette, theme, ...(design ? { design } : {}) }).svg;
   const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
   expect(doc.querySelector("parsererror"), `${file} の SVG を読めない`).toBeNull();
   figures.set(key, doc.documentElement);

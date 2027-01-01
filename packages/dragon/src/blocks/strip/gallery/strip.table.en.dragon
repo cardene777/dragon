@@ -1,0 +1,9 @@
+table Ways to ship the shoes
+column mail as Standard [icon: mail]
+column fast as Express [main, icon: bolt]
+strip Order: Status
+
+step Read
+  say Read the result.
+  row Arrives in: 3 days, 1 day
+  set Status: Checked [tag: Done]

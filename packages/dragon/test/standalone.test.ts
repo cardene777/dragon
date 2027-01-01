@@ -9,6 +9,7 @@ import {
   cpSync,
   existsSync,
   mkdtempSync,
+  mkdirSync,
   readFileSync,
   readdirSync,
   rmSync,
@@ -99,11 +100,12 @@ interface Seen {
   outside: string[];
   fontLoaded: boolean;
   fontFiles: string[];
+  stylesheetLinks: number;
   iconPaths: string[];
 }
 
 /** file の頁を開き、HTTP(S) を止めて見た結果。 */
-async function openFile(file: string, expected: number): Promise<Seen> {
+async function openFile(file: string, expected: number, withFonts = true): Promise<Seen> {
   const context = await (
     await fileChromium()
   ).newContext({ viewport: { width: 960, height: 720 } });
@@ -125,19 +127,20 @@ async function openFile(file: string, expected: number): Promise<Seen> {
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
         ),
     );
-    await page
-      .waitForFunction(
-        () =>
-          [...document.fonts].some(
-            (face) => face.family.includes("Noto Sans JP Variable") && face.status === "loaded",
-          ),
-        undefined,
-        { timeout: ACTION_LIMIT_MS },
-      )
-      .catch(() => undefined);
+    if (withFonts)
+      await page
+        .waitForFunction(
+          () =>
+            [...document.fonts].some(
+              (face) => face.family.includes("Yusei Magic") && face.status === "loaded",
+            ),
+          undefined,
+          { timeout: ACTION_LIMIT_MS },
+        )
+        .catch(() => undefined);
     const fontLoaded = await page.evaluate(() =>
       [...document.fonts].some(
-        (face) => face.family.includes("Noto Sans JP Variable") && face.status === "loaded",
+        (face) => face.family.includes("Yusei Magic") && face.status === "loaded",
       ),
     );
     const iconPaths = await page.evaluate(() =>
@@ -149,6 +152,7 @@ async function openFile(file: string, expected: number): Promise<Seen> {
       outside: requests.filter(outside),
       fontLoaded,
       fontFiles: requests.filter((url) => /^file:.*\/standalone\/fonts\/.*\.woff2$/u.test(url)),
+      stylesheetLinks: await page.locator('link[rel~="stylesheet"][href$="/dragon.css"]').count(),
       iconPaths,
     };
   } finally {
@@ -167,11 +171,17 @@ function filesUnder(dir: string, prefix = ""): string[] {
 }
 
 /** 入口を置いた頁を作る。 */
-function writePage(name: string, body: string, extra = "", lang = "ja"): string {
+function writePage(
+  name: string,
+  body: string,
+  extra = "",
+  lang = "ja",
+  script = "standalone/dragon.js",
+): string {
   const file = join(PLACE, name);
   writeFileSync(
     file,
-    `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><script src="standalone/dragon.js"></script>${extra}</head><body>${body}</body></html>`,
+    `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><script src="${script}"></script>${extra}</head><body>${body}</body></html>`,
   );
   return file;
 }
@@ -188,6 +198,21 @@ const FILE_PAGE = await atLoad("standalone の HTML と記法の頁を file で�
     writePage("both.html", `${HTML_FORM}<pre class="dragon">${escape(SEQUENCE)}</pre>`),
     2,
   );
+});
+
+const NO_CSS_PAGE = await atLoad("CSS を配らずに、standalone の頁を file で開く", async () => {
+  if (!COPIED.get()) return undefined;
+  const bare = join(PLACE, "without-css");
+  mkdirSync(bare);
+  cpSync(join(STANDALONE, "dragon.js"), join(bare, "dragon.js"));
+  const html = writePage(
+    "without-css/both.html",
+    `${HTML_FORM}<pre class="dragon">${escape(SEQUENCE)}</pre>`,
+    "",
+    "ja",
+    "dragon.js",
+  );
+  return openFile(html, 2, false);
 });
 
 const CSS_PAGE = await atLoad("standalone の CSS を置いた頁を file で開く", async () => {
@@ -370,6 +395,7 @@ describe("置くだけで描くscript (#4099)", () => {
     expect(css, "dragon.css に JetBrains Mono Variable の宣言が無い").toContain(
       "JetBrains Mono Variable",
     );
+    expect(css).toContain("Yusei Magic");
     expect(
       urls.every(
         (url) =>
@@ -403,22 +429,32 @@ describe("置くだけで描くscript (#4099)", () => {
   it("standalone-css-loads-bundled-fonts", () => {
     expect(built(), "dist/standalone/dragon.js が無い").toBe(true);
     const seen = CSS_PAGE.get();
+    expect(seen?.fontLoaded, "standalone の CSS が Yusei Magic を loaded にしなかった").toBe(true);
     expect(
-      seen?.fontLoaded,
-      "standalone の CSS が Noto Sans JP Variable を loaded にしなかった",
+      seen?.fontFiles.some((url) => /\/yusei-\d+\.woff2$/u.test(url)),
+      "standalone/fonts の書体を file: で読まなかった",
     ).toBe(true);
-    expect(
-      seen?.fontFiles.length,
-      "standalone/fonts の woff2 を file: で読まなかった",
-    ).toBeGreaterThan(0);
     expect(seen?.outside, "standalone の CSS が外へ通信した").toEqual([]);
   });
 
   it("standalone-draws-without-css", () => {
+    expect(NO_CSS_PAGE.get()).toMatchObject({
+      players: 2,
+      errors: [],
+      outside: [],
+      fontLoaded: false,
+      fontFiles: [],
+    });
+  });
+
+  it("standalone-loads-adjacent-css-once", () => {
     expect(built(), "dist/standalone/dragon.js が無い").toBe(true);
     const seen = FILE_PAGE.get();
-    expect(seen?.players, "CSS 無しの standalone が図を描かなかった").toBe(2);
-    expect(seen?.outside, "CSS 無しの standalone が外へ通信した").toEqual([]);
+    expect(seen?.players).toBe(2);
+    expect(seen?.fontLoaded).toBe(true);
+    expect(seen?.stylesheetLinks).toBe(1);
+    expect(CSS_PAGE.get()?.stylesheetLinks).toBe(1);
+    expect(seen?.outside).toEqual([]);
   });
 
   it("standalone-icons-file-draws-named-icons", () => {

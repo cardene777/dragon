@@ -14,7 +14,6 @@ export const shape: BlockShape = {
     description: "表どうしの関係の図の表。書いた順に左から右へ横 1 列に並べる",
     type: "array",
     minItems: ER_TABLES.least,
-    maxItems: ER_TABLES.most,
     items: { $ref: "#/definitions/erTable" },
   },
   definitions: {
@@ -24,9 +23,12 @@ export const shape: BlockShape = {
       additionalProperties: false,
       required: ["id", "name", "fields"],
       properties: {
+        size: { $ref: "#/definitions/placedSize" },
+        move: { $ref: "#/definitions/placedMove" },
         id: { type: "string", pattern: "^[^\\s\\[\\]「」=:.]+$" },
         name: { $ref: "#/definitions/text" },
         color: { $ref: "#/definitions/color" },
+        icon: { $ref: "#/definitions/iconField" },
         fields: { type: "array", minItems: 1, items: { $ref: "#/definitions/erField" } },
       },
     },

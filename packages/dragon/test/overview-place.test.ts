@@ -10,6 +10,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { atLoad } from "./at-load";
 import { exampleJson, exampleSource, type Json } from "./diagram-support";
+import { CLASSIC_FOLLOW } from "./follow-support";
 import { draw, gap, type Lang, type Player, type Rect } from "./render-support";
 import "../src/kind-use/architecture";
 import "../src/kind-use/sequence";
@@ -22,7 +23,7 @@ const SAMPLES = [
   ["ccip", "ccip.json"],
 ] as const;
 /**
- * 全体図を出す見本と枠の幅。時系列図 (oauth) は縦長の全体図を、構成図 (ccip) は横長の全体図を持つ。
+ * 全体図を出す見本と枠の幅。シーケンス図 (oauth) は縦長の全体図を、構成図 (ccip) は横長の全体図を持つ。
  * 縦長の全体図は枠の幅が 440px より狭いと出さない (#3055) ので、oauth は境目の 440px と、記法と並べた編集画面の図の枠の幅 560px で見る。
  * 横長の全体図は表を持たない図ならどの幅でも出す。表を持つ図は狭い枠で全体図を出さない (#3274) ので、ccip は表を外して携帯の幅 390px で、表を持ったまま 560px で見る
  */
@@ -52,7 +53,7 @@ function mountSource(name: string, source: Json, width: number, lang?: Lang): SV
   Object.defineProperty(host, "clientWidth", { value: width });
   document.body.appendChild(host);
   const diagram = { ...(structuredClone(source) as Diagramish), view: "follow" };
-  players.push(draw("mountDiagram")(host, diagram, lang === undefined ? undefined : { lang }));
+  players.push(draw("mountDiagram")(host, diagram, { ...CLASSIC_FOLLOW, lang }));
   const svg = host.querySelector<SVGSVGElement>('svg[data-dragon="figure"]');
   expect(svg?.getAttribute("data-view"), `${name} を寄って追う見せ方で描けない`).toBe("follow");
   return svg as SVGSVGElement;
@@ -156,7 +157,8 @@ describe("寄って追う図の全体図の置き場所 (#3042)", () => {
 
   it("follow-window-takes-figure-width", () => {
     // 窓と全体図を図の原寸の幅に収めていたため、枠が余っても窓は図より狭く、右端の登場する物の札が切れていた (#3053)
-    const figureWidth = draw("renderDiagram")(exampleJson("oauth.json")).layout.width;
+    const figureWidth = draw("renderDiagram")(exampleJson("oauth.json"), CLASSIC_FOLLOW).layout
+      .width;
     const { svg, window, overview } = parts("oauth.json", WIDE);
     expect(window.w + 1, `枠の幅 ${WIDE}px の oauth の窓の幅が、図の原寸の幅と違う`).toBeCloseTo(figureWidth, 5);
     expect(gap(window, overview), `枠の幅 ${WIDE}px の oauth の全体図が窓に重なる`).toBeGreaterThanOrEqual(0);
@@ -187,7 +189,7 @@ describe("寄って追う図の全体図の置き場所 (#3042)", () => {
 
   it("fixed-figure-has-no-overview", () => {
     for (const [name, file] of SAMPLES) {
-      const rendered = draw("renderDiagram")(exampleJson(file));
+      const rendered = draw("renderDiagram")(exampleJson(file), CLASSIC_FOLLOW);
       const holder = document.createElement("div");
       holder.innerHTML = rendered.svg;
       const svg = holder.querySelector("svg");

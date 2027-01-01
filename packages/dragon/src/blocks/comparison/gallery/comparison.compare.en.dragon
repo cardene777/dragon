@@ -1,0 +1,6 @@
+compare Redesign the order form
+column old as Before [icon: laptop]
+column new as After [note: Fewer fields, icon: laptop, color: blue]
+step Compare results
+  row Form fields: 12, 4
+  row Time needed: 5 min, 1 min

@@ -1,0 +1,10 @@
+steps 靴を返品して代金を受け取るまで [scenes: pick]
+box apply as 返品を申し込む [note: 注文の画面から, icon: clipboard-list]
+box pack as 箱に詰める [note: 届いた時の箱を使う, icon: package]
+
+step 見る
+  say 結果を確かめる。
+scene 保留
+  step 止める
+    stop 続ける前に確かめる。
+end

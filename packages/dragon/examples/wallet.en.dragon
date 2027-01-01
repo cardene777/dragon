@@ -1,4 +1,4 @@
-// Wallet signing example. The signed transaction runs as a tag, and each step shows the call it makes
+// Signing in with a wallet and sending a signed transaction.
 sequence Sign in the wallet and send
 
 box dapp as Exchange dApp [note: builds the transaction, color: blue, icon: app]

@@ -1,3 +1,6 @@
+import { paintBoxColor } from "../../look/color-role";
+import { currentDesign, readerParts } from "../../look/design";
+import { READER_LOOK } from "../../look/typography";
 /**
  * 2つの軸で置く図の置き場所 (#3622)。見た目の元は step 2 で本人が選んだ動く試作の案A (矢印の軸で 4 つの区画に分け、左に並べた札を段ごとに区画へ動かす)。
  *
@@ -23,10 +26,10 @@ import { textWidth } from "../../layout/measure";
 import { besideSameSpot, type Layout, type Point, type Rect, type SceneBadge } from "../../layout/scene";
 import { MATRIX_LOOK, MATRIX_TYPE } from "../../look/matrix";
 import { type ColorKey, LOOK } from "../../look/values";
-import { spotOf } from "../../blocks/matrix-item/spot";
+import { placementsOf } from "../../layout/matrix/placements";
 import type { DiagramModel } from "../../schema";
 import type { NotationLang } from "../../words";
-import type { KindOptions } from "../parts";
+import type { KindOptions } from "../kind-parts";
 
 /** 置く前の一覧の題 */
 const LIST_TITLE: Readonly<Record<NotationLang, string>> = { ja: "まだ置いていない", en: "Not placed yet" };
@@ -65,6 +68,7 @@ export interface MatrixAxisPlaced {
   line: [Point, Point];
   texts: MatrixAxisText[];
   ticks?: MatrixTick[];
+  horizontalText?: true;
 }
 
 /** 札を区画へ置く出来事。`step` と `event` は原本の出来事の番号、`x` と `y` は区画の中の札の左上 */
@@ -79,9 +83,11 @@ export interface MatrixMove {
 
 /** 課題の札。四角は置く前の一覧の席で、`moves` は区画へ置いた順の出来事 */
 export interface MatrixCard extends Rect {
+  seeded?: true;
   id: string;
   name: string;
   moves: MatrixMove[];
+  icon?: string;
 }
 
 /**
@@ -95,31 +101,6 @@ export interface MatrixLayout extends Layout, Partial<ScatterParts> {
   axes: MatrixAxisPlaced[];
   list?: Rect & { title: string };
   cards: MatrixCard[];
-}
-
-/** 課題を区画へ置く出来事 1 つ。区画を書かない行の課題は、点数から決まる区画にする */
-export interface MatrixPlacement {
-  step: number;
-  event: number;
-  area: string;
-  item: string;
-}
-
-/** 段の中の、課題を区画へ置く出来事を書いた順に並べる。区画を書かない行の課題は点数から区画を決め、決まらない課題は外す */
-export function placementsOf(diagram: DiagramModel): MatrixPlacement[] {
-  const axes = diagram.matrix?.axes ?? [];
-  const items = new Map((diagram.matrix?.items ?? []).map((item) => [item.id, item]));
-  return diagram.steps.flatMap((step, s) =>
-    step.events.flatMap((e, i) => {
-      if (e.type !== "line" || "part" in e) return [];
-      return e.items.flatMap((id) => {
-        const item = items.get(id);
-        const spot = item ? spotOf(item, axes) : undefined;
-        const area = "box" in e ? e.box : spot === undefined ? undefined : diagram.boxes[spot]?.id;
-        return area === undefined ? [] : [{ step: s, event: i, area, item: id }];
-      });
-    }),
-  );
 }
 
 /** 軸の字を、小さい側と大きい側の端に置く。`reverse` の軸は小さい側を右か上の端、大きい側を左か下の端にする */
@@ -153,6 +134,12 @@ export function layoutMatrix(diagram: DiagramModel, lang: NotationLang, options:
 
   // 区画へ置く出来事を書いた順に並べ、区画ごとに着いた順の席を数える
   const moves = placementsOf(diagram);
+  const design = currentDesign();
+  const compact =
+    design.composition &&
+    moves.length === items.length &&
+    new Set(moves.map((move) => move.item)).size === items.length &&
+    moves.every((move) => move.step === 0);
   const seats = new Map<string, number>(boxes.map((box) => [box.id, 0]));
   const seatOf = moves.map((move) => {
     const seat = seats.get(move.area) ?? 0;
@@ -162,32 +149,96 @@ export function layoutMatrix(diagram: DiagramModel, lang: NotationLang, options:
   const most = Math.max(0, ...seats.values());
 
   // 札の幅は一番広い名前に揃える。一覧でも区画でも同じ幅の札にし、動いても形を変えない
-  const cardW = Math.max(0, ...items.map((item) => textWidth(item.name, T.card))) + M.card.padL + M.card.padR;
-  const stack = (n: number): number => (n === 0 ? 0 : n * M.card.h + (n - 1) * M.card.gap);
+  const hand = design.composition?.matrix;
+  const unit = design.type?.unit ?? 1;
+  const reader = !!compact && readerParts();
+  const read = READER_LOOK.matrix;
+  const cardHeight = M.card.h;
+  const heights = new Map(
+    items.map((item) => [
+      item.id,
+      reader
+        ? (item.icon ? READER_LOOK.parts.box.height : read.row) / unit
+        : compact
+          ? (item.icon ? design.composition!.iconBox.height : hand!.cardHeight) / unit
+          : cardHeight,
+    ]),
+  );
+  const areaStack = new Map<string, number>();
+  const offsets = moves.map((move) => {
+    const offset = areaStack.get(move.area) ?? 0;
+    areaStack.set(move.area, offset + (heights.get(move.item) ?? cardHeight) + M.card.gap);
+    return offset;
+  });
+  const cardW =
+    Math.max(0, ...items.map((item) => textWidth(item.name, T.card))) + M.card.padL + M.card.padR;
+  const stack = (n: number): number => (n === 0 ? 0 : n * cardHeight + (n - 1) * M.card.gap);
   const badgeRoom = R * 2 + M.badge.inset;
   const title = LIST_TITLE[lang];
 
   // 区画の幅。札と、名前と段の番号と、下の字が収まる幅。横の軸の字が収まる幅
   const subbed = boxes.some((box) => box.sub !== undefined);
   const head = M.area.head + (subbed ? M.area.subH : 0);
+  const readPitch = Math.max(0, ...heights.values()) + M.card.gap;
   // 軸の長さの下限。名前を真ん中に、両端の字を端に置き、字どうしの間を `apart` だけ空ける
   const fit = (axis: { name: string; from?: string; to?: string }): number =>
-    widthOf(axis.name, T.axis) + 2 * Math.max(widthOf(axis.from, T.end), widthOf(axis.to, T.end)) + 4 * M.axis.apart;
+    widthOf(axis.name, T.axis) +
+    2 * Math.max(widthOf(axis.from, T.end), widthOf(axis.to, T.end)) +
+    4 * M.axis.apart;
+  const areaLimit =
+    (READER_LOOK.width - READER_LOOK.padding * 2 - read.label - read.gap) / (2 * unit);
+  const cardColumns = reader && cardW * 2 + M.area.padX * 2 + M.card.gap > areaLimit ? 1 : 2;
   const areaW = Math.max(
-    M.area.minW,
+    compact ? hand!.minWidth / unit : M.area.minW,
+    reader ? areaLimit : 0,
     cardW + M.area.padX * 2,
     ...boxes.map((box) => Math.max(textWidth(box.name, T.area), widthOf(box.sub, T.sub)) + M.area.padX * 2 + badgeRoom),
     (fit(xAxis) - M.area.gap) / 2,
   );
-  const listNeed = M.list.head + stack(items.length) + M.list.below;
-  const areaH = Math.max(M.area.minH, head + stack(most) + M.area.below, (listNeed - M.area.gap) / 2, (fit(yAxis) - M.area.gap) / 2);
-  const listW = Math.max(cardW + M.list.padX * 2, textWidth(title, T.list) + M.list.padX * 2 + badgeRoom);
+  const listNeed = compact ? 0 : M.list.head + stack(items.length) + M.list.below;
+  const compactHeight = (row: number) =>
+    Math.max(
+      (reader ? read.height : hand!.minHeight) / unit,
+      head +
+        Math.max(
+          0,
+          ...boxes
+            .slice(row * 2, row * 2 + 2)
+            .map((box) =>
+              reader
+                ? Math.ceil((seats.get(box.id) ?? 0) / cardColumns) * readPitch - M.card.gap
+                : (areaStack.get(box.id) ?? 0) - M.card.gap,
+            ),
+        ) +
+        M.area.below,
+    );
+  const areaH = compact
+    ? compactHeight(0)
+    : Math.max(
+        M.area.minH,
+        head + stack(most) + M.area.below,
+        (listNeed - M.area.gap) / 2,
+        (fit(yAxis) - M.area.gap) / 2,
+      );
+  const lowerH = compact ? compactHeight(1) : areaH;
+  const listW = Math.max(
+    cardW + M.list.padX * 2,
+    textWidth(title, T.list) + M.list.padX * 2 + badgeRoom,
+  );
 
   // 横に、置く前の一覧、縦の軸の字の列、縦の軸の線、区画の順に並べる
   const top = M.pad;
-  const list = { x: M.pad, y: top, w: listW, h: areaH * 2 + M.area.gap, title };
-  const columnX = list.x + list.w + M.axis.gap + M.axis.column / 2;
-  const lineX = columnX + M.axis.column / 2 + M.axis.text;
+  const list = { x: M.pad, y: top, w: listW, h: areaH + lowerH + M.area.gap, title };
+  const columnWidth = compact
+    ? Math.max(
+        M.axis.column,
+        widthOf(yAxis.name, T.axis),
+        widthOf(yAxis.from, T.end),
+        widthOf(yAxis.to, T.end),
+      )
+    : M.axis.column;
+  const columnX = list.x + (compact ? 0 : list.w + M.axis.gap) + columnWidth / 2;
+  const lineX = columnX + columnWidth / 2 + M.axis.text;
   const left = lineX + M.axis.gap;
   const right = left + areaW * 2 + M.area.gap;
   const bottom = top + list.h;
@@ -195,19 +246,27 @@ export function layoutMatrix(diagram: DiagramModel, lang: NotationLang, options:
     id: box.id,
     name: box.name,
     ...(box.sub !== undefined ? { sub: box.sub } : {}),
-    color: M.colors[k % M.colors.length] as ColorKey,
+    color: compact
+      ? box.main
+        ? "blue"
+        : (paintBoxColor(box) ?? "slate")
+      : (M.colors[k % M.colors.length] as ColorKey),
     spot: k,
     x: left + (k % 2) * (areaW + M.area.gap),
     y: top + Math.floor(k / 2) * (areaH + M.area.gap),
     w: areaW,
-    h: areaH,
+    h: k >= 2 ? lowerH : areaH,
   }));
   const areaOf = new Map(areas.map((a) => [a.id, a]));
 
   // 横の軸は区画の下を左から右へ、縦の軸は区画の左を下から上へ引く。字は軸の外に置く
   const lineY = bottom + M.axis.gap;
-  const rowY = lineY + M.axis.text + M.axis.row / 2;
-  const type = { name: T.axis, end: T.end };
+  const endGap = reader ? read.endGap / unit : 0;
+  const rowY = lineY + M.axis.text + M.axis.row / 2 + endGap;
+  const type = {
+    name: T.axis,
+    end: reader ? { ...T.end, size: read.end / unit } : T.end,
+  };
   // `reverse` の軸は矢印の向きを逆にし、大きい側の端を左か下にする
   const xLine: [Point, Point] = [
     [left, lineY],
@@ -226,10 +285,37 @@ export function layoutMatrix(diagram: DiagramModel, lang: NotationLang, options:
     },
     {
       dir: "y",
+      ...(compact ? { horizontalText: true as const } : {}),
       ...yAxis,
       line: yAxis.reverse ? [yLine[1], yLine[0]] : yLine,
       // 縦の軸の字は左へ 90 度回すので、回した後の字の真ん中を列の真ん中に揃え、回す前の始まりを下の端に置く
-      texts: axisTexts(yAxis, (anchor, size) => [baseOf(columnX, size), anchor === "start" ? bottom : anchor === "end" ? top : (top + bottom) / 2], type),
+      texts: axisTexts(
+        yAxis,
+        (anchor, size) =>
+          compact
+            ? [
+                lineX - M.axis.text - (reader ? endGap + M.axis.half : 0),
+                baseOf(
+                  reader
+                    ? anchor === "start"
+                      ? bottom - read.padding / unit
+                      : anchor === "end"
+                        ? top + read.padding / unit
+                        : (top + bottom) / 2
+                    : anchor === "start"
+                      ? bottom - lowerH / 2
+                      : anchor === "end"
+                        ? top + areaH / 2
+                        : top - hand!.axisTitleGap / unit,
+                  size,
+                ),
+              ]
+            : [
+                baseOf(columnX, size),
+                anchor === "start" ? bottom : anchor === "end" ? top : (top + bottom) / 2,
+              ],
+        type,
+      ),
     },
   ];
 
@@ -237,10 +323,11 @@ export function layoutMatrix(diagram: DiagramModel, lang: NotationLang, options:
   const cards: MatrixCard[] = items.map((item, k) => ({
     id: item.id,
     name: item.name,
+    ...(item.icon ? { icon: item.icon } : {}),
     x: list.x + M.list.padX,
-    y: list.y + M.list.head + k * (M.card.h + M.card.gap),
+    y: list.y + M.list.head + k * (cardHeight + M.card.gap),
     w: cardW,
-    h: M.card.h,
+    h: heights.get(item.id) ?? cardHeight,
     moves: [],
   }));
   const cardOf = new Map(cards.map((c) => [c.id, c]));
@@ -249,7 +336,19 @@ export function layoutMatrix(diagram: DiagramModel, lang: NotationLang, options:
     const card = cardOf.get(move.item);
     if (!area || !card) return;
     const seat = seatOf[k] ?? 0;
-    card.moves.push({ step: move.step, event: move.event, area: area.id, x: area.x + M.area.padX, y: area.y + head + seat * (M.card.h + M.card.gap), color: area.color });
+    const width = area.w - M.area.padX * 2;
+    const readWidth = (width - (cardColumns - 1) * M.card.gap) / cardColumns;
+    const x = area.x + M.area.padX + (reader ? (seat % cardColumns) * (readWidth + M.card.gap) : 0);
+    const y =
+      area.y +
+      head +
+      (reader
+        ? Math.floor(seat / cardColumns) * readPitch
+        : compact
+          ? offsets[k]!
+          : seat * (cardHeight + M.card.gap));
+    if (compact) Object.assign(card, { x, y, w: reader ? readWidth : width, seeded: true });
+    card.moves.push({ step: move.step, event: move.event, area: area.id, x, y, color: area.color });
   });
 
   // 段の番号。その段で最初に札を置いた区画の右上、札を置かない段は置く前の一覧の右上。同じ所の番号は入れ替える
@@ -264,6 +363,7 @@ export function layoutMatrix(diagram: DiagramModel, lang: NotationLang, options:
 
   return {
     kind: "matrix",
+    ...(reader ? { artworkTop: top - 1 } : {}),
     width: Math.ceil(right + M.pad),
     height: Math.ceil(rowY + M.axis.row / 2 + M.pad),
     regions: [],
@@ -277,7 +377,7 @@ export function layoutMatrix(diagram: DiagramModel, lang: NotationLang, options:
     ends: [],
     areas,
     axes,
-    list,
+    ...(compact ? { compact: true } : { list }),
     cards,
   };
 }
@@ -377,9 +477,22 @@ export function layoutScatter(diagram: DiagramModel, lang: NotationLang, width?:
   const text = TABLE_TEXT[lang];
 
   // 表の幅。段の番号の列、課題の名前の列、横と縦の点数の列
-  const scoreW = Math.max(S.table.score, textWidth(xAxis.name, T.th) + S.table.padX, textWidth(yAxis.name, T.th) + S.table.padX);
-  const nameW = Math.max(textWidth(text.item, T.th), ...items.map((item) => textWidth(item.name, T.td)));
-  const tableNeed = Math.max(S.table.padX + S.table.badge + nameW + S.table.padX + scoreW * 2, textWidth(text.title, T.table) + S.table.padX * 2 + R * 2 + M.badge.inset);
+  const scoreW = Math.max(
+    S.table.score,
+    textWidth(xAxis.name, T.th) + S.table.padX,
+    textWidth(yAxis.name, T.th) + S.table.padX,
+  );
+  const nameW = Math.max(
+    textWidth(text.item, T.th),
+    ...items.map((item) => textWidth(item.name, T.td)),
+  );
+  const read = readerParts();
+  const unit = currentDesign().type?.unit ?? 1;
+  const tableNeed = Math.max(
+    read ? READER_LOOK.matrix.tableWidth / unit : 0,
+    S.table.padX + S.table.badge + nameW + S.table.padX + scoreW * 2,
+    textWidth(text.title, T.table) + S.table.padX * 2 + R * 2 + M.badge.inset,
+  );
   const tableH = S.table.head + S.table.cols + items.length * S.table.row + S.table.below;
 
   // 縦の軸の名前の列と目盛りの数の列と目盛りの幅。向きを変えた横の軸の矢印は縦の軸の左へ伸びるので、数を矢印の分だけ左へ離す
@@ -406,10 +519,24 @@ export function layoutScatter(diagram: DiagramModel, lang: NotationLang, width?:
     if (showTable) table = { x: M.pad, y: M.pad, w: tableW, h: tableH, title: text.title, heads: [text.item, xAxis.name, yAxis.name], cols: [0, 0, 0] };
     const x = M.pad + (showTable ? tableW + S.table.gap : 0) + leftAxis;
     // 表を出さない狭い枠は、点の図の枠を枠の幅に合わせて縮める
-    const w = showTable ? S.plot.w : narrow ? Math.max(S.plot.minW, width - M.pad - rightRoom - x) : S.plot.w + tableNeed + S.table.gap;
-    plot = { x, y: M.pad + topRoom, w, h: narrow ? Math.round(w * S.plot.narrow) : Math.max(S.plot.h, showTable ? tableH - topRoom : 0) };
+    const w = read
+      ? Math.max(S.plot.minW, READER_LOOK.width / unit - M.pad - x - rightRoom)
+      : showTable
+        ? S.plot.w
+        : narrow
+          ? Math.max(S.plot.minW, width - M.pad - rightRoom - x)
+          : S.plot.w + tableNeed + S.table.gap;
+    plot = {
+      x,
+      y: M.pad + topRoom,
+      w,
+      h: narrow
+        ? Math.round(w * S.plot.narrow)
+        : Math.max(S.plot.h, showTable ? tableH - topRoom : 0),
+    };
   }
   if (table) {
+    if (read && !stacked) table.y = plot.y;
     const right = table.x + table.w - S.table.padX;
     table.cols = [table.x + S.table.padX + S.table.badge, right - scoreW * 1.5, right - scoreW / 2];
   }
@@ -490,7 +617,10 @@ export function layoutScatter(diagram: DiagramModel, lang: NotationLang, width?:
       [r.x + r.w - inset, r.y + r.h - inset],
       [r.x + inset, r.y + r.h - inset],
     ];
-    return corners.find((c) => ![...areaNames, ...dotBoxes].some((b) => hits(b, badgeBox(c)))) ?? (corners[0] as Point);
+    return (
+      corners.find((c) => ![...areaNames, ...dotBoxes].some((b) => hits(b, badgeBox(c)))) ??
+      (corners[0] as Point)
+    );
   };
   const stepArea = (s: number): MatrixArea | undefined => {
     const first = ordered.find((o) => o.at.step === s);
@@ -599,9 +729,17 @@ export function layoutScatter(diagram: DiagramModel, lang: NotationLang, width?:
     {
       dir: "y",
       ...yAxis,
+      ...(read ? { horizontalText: true as const } : {}),
       line: yLine,
       // 縦の軸の字は左へ 90 度回すので、回した後の字の真ん中を列の真ん中に揃え、回す前の始まりを下の端に置く
-      texts: axisTexts(yAxis, (anchor, size) => [baseOf(nameColX, size), anchor === "start" ? bottom : anchor === "end" ? plot.y : plot.y + plot.h / 2], type),
+      texts: axisTexts(
+        yAxis,
+        (anchor, size) => [
+          readerParts() ? plot.x - leftAxis / 2 : baseOf(nameColX, size),
+          anchor === "start" ? bottom : anchor === "end" ? plot.y : plot.y + plot.h / 2,
+        ],
+        type,
+      ),
       ticks: yTicks,
     },
   ];

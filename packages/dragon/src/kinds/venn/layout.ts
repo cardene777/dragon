@@ -1,3 +1,6 @@
+import { distinctColors, paintColorOf, partColor } from "../../look/color-role";
+import { currentDesign, readerParts } from "../../look/design";
+import { READER_LOOK } from "../../look/typography";
 /**
  * 集合の重なりの図 (`venn`、#3620) の並べ方。見た目の元は step 2 で本人が選んだ動く試作の案A。
  *
@@ -16,11 +19,11 @@ import { above, arrangeDots, below, clusterSpots, type DotArea, type DotGroup, t
 import { textWidth } from "../../layout/measure";
 import { besideSameSpot, type Layout, type Point, type Rect, type SceneBadge } from "../../layout/scene";
 import { DOTS_LOOK, DOTS_TYPE } from "../../look/dots";
-import { COLOR_ORDER, type ColorKey, LOOK } from "../../look/values";
+import { type ColorKey, LOOK } from "../../look/values";
 import { VENN_LOOK, VENN_TYPE } from "../../look/venn";
 import type { DiagramModel } from "../../schema";
 import { DEFAULT_LANG, type NotationLang } from "../../words";
-import type { OverviewShape } from "../parts";
+import type { OverviewShape } from "../kind-parts";
 
 /** 札の頭に付ける字。2 つの集まりの重なり、3 つ全ての重なり、どれにも入らない数 */
 const CHIP_WORDS: Record<NotationLang, { both: string; all: string; none: string }> = {
@@ -38,7 +41,7 @@ export interface VennCircle {
   r: number;
   appear: number;
   /** 円の外の名前と数。`x` は字の真ん中、`name` と `total` は 2 つの字の基準線、`rect` は 2 つの字を囲む四角 */
-  label: { x: number; name: number; total: number; rect: Rect };
+  label: { x: number; name: number; total: number; rect: Rect; anchor?: "start" | "end" };
 }
 
 /** 区画。`key` は宣言した順の名札を `&` で繋いだ名札、`x` と `y` は数の字の真ん中と基準線 */
@@ -72,6 +75,7 @@ export interface VennNonePlan {
 }
 
 export interface VennPlan {
+  unitLabel?: string;
   circles: VennCircle[];
   regions: VennRegion[];
   /** 集まりごと段ごとの全体の数。まだ書かない段は `undefined` */
@@ -107,7 +111,8 @@ function exitOf(circles: readonly { cx: number; cy: number; r: number }[], from:
  * どの角も `p` から見て向きの側に在るので、`p` が円の外なら四角も円の外に出る
  */
 function placeOut(p: Point, u: Point, w: number, h: number): Rect {
-  const along = (v: number, size: number): number => (Math.abs(v) < 0.3 ? -size / 2 : v < 0 ? -size : 0);
+  const along = (v: number, size: number): number =>
+    Math.abs(v) < 0.3 ? -size / 2 : v < 0 ? -size : 0;
   return { x: p[0] + along(u[0], w), y: p[1] + along(u[1], h), w, h };
 }
 
@@ -172,7 +177,8 @@ function stepValues(diagram: DiagramModel, order: readonly string[]): { values: 
 }
 
 /** 集まりの色。`color` を書かない集まりは宣言した順に色の役を配る */
-const colorsOf = (sets: readonly { color?: ColorKey }[]): ColorKey[] => sets.map((set, i) => set.color ?? (COLOR_ORDER[i % COLOR_ORDER.length] as ColorKey));
+const colorsOf = (diagram: DiagramModel, sets: readonly { color?: ColorKey }[]): ColorKey[] =>
+  sets.map((set, i) => partColor(diagram, set.color, i, "sets"));
 
 /** 集合の重なりの図を並べる。`lang` は札の頭に付ける字の言葉、`width` は点で数える見た目で箱を上に置くかを決める枠の幅 */
 export function layoutVenn(diagram: DiagramModel, lang: NotationLang = DEFAULT_LANG, width?: number): VennLayout {
@@ -181,8 +187,31 @@ export function layoutVenn(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
   const sets = diagram.venn?.sets ?? [];
   const order = sets.map((set) => set.id);
   const C = VENN_LOOK.circle;
-  const d = C.r * C.apart;
   const three = sets.length >= 3;
+  const design = currentDesign();
+  const look = design.composition?.compact;
+  const unitSize = design.type?.unit ?? 1;
+  const radius = look ? (three ? look.vennTripleRadius : look.vennRadius) / unitSize : C.r;
+  const { values, none, written } = stepValues(diagram, order);
+  const last = values.at(-1);
+  const pair = readerParts() && sets.length === 2;
+  const totalsNow = order.map((key) => last?.get(key) ?? 0);
+  const max = Math.max(...totalsNow);
+  const read = READER_LOOK.overlap;
+  const radii =
+    pair && max > 0
+      ? totalsNow.map(
+          (n) =>
+            (three ? radius : read.radius / unitSize) * Math.max(read.minimum, Math.sqrt(n / max)),
+        )
+      : order.map(() => radius);
+  const count = last?.get(order.join("&"));
+  const d =
+    pair && count !== undefined
+      ? overlapDistance(radii[0]!, radii[1]!, count / Math.max(1, Math.min(...totalsNow)))
+      : look
+        ? (three ? look.vennTripleSpread : look.vennSpread) / unitSize
+        : C.r * C.apart;
   // 円の真ん中。2 つは左右に、3 つは左上と右上と下に置き、後で枠の左上へずらす
   const centres: Point[] = three
     ? [
@@ -199,17 +228,25 @@ export function layoutVenn(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
   const labelDirs: Point[] = three
     ? [unit([-0.866, -0.5]), unit([0.866, -0.5]), unit([0.5, 0.866])]
     : [unit([-0.5, -0.866]), unit([0.5, -0.866])];
-  const { values, none, written } = stepValues(diagram, order);
-  const used = new Set(sets.flatMap((set) => (set.color ? [set.color] : [])));
-  const colors = colorsOf(sets);
+  const used = new Set(sets.flatMap((set) => (set.color ? [paintColorOf(set.color)] : [])));
+  const colors = look
+    ? sets.map((set) => paintColorOf(set.color) ?? "slate")
+    : colorsOf(diagram, sets);
   for (const c of colors) used.add(c);
   /** 3 つ全ての重なりの色。集まりが使っていない最初の色の役 */
-  const allColor = (COLOR_ORDER.find((c) => !used.has(c)) ?? "slate") as ColorKey;
+  const allColor = distinctColors().find((c) => !used.has(c)) ?? "slate";
 
   const totals = order.map((id) => values.map((v) => v.get(id)));
   const bare = sets.map((set, i) => {
     const [cx, cy] = centres[i] as Point;
-    return { id: set.id, name: set.name, color: colors[i] as ColorKey, cx, cy, r: C.r };
+    return {
+      id: set.id,
+      name: set.name,
+      color: colors[i] as ColorKey,
+      cx,
+      cy,
+      r: radii[i] ?? radius,
+    };
   });
   const circles: VennCircle[] = bare.map((c, i) => {
     const u = labelDirs[i] as Point;
@@ -219,16 +256,39 @@ export function layoutVenn(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
     const shownTotals = (totals[i] ?? []).flatMap((v) => (v === undefined ? [] : [vennNumber(v)]));
     const w = Math.max(textWidth(c.name, T.name), ...shownTotals.map((t) => textWidth(t, T.total)));
     const h = T.name.size * 0.8 + VENN_LOOK.label.row + T.total.size * 0.2;
-    const rect = placeOut(p, u, w, h);
+    const rect = pair
+      ? {
+          x:
+            i === 0
+              ? c.cx - c.r - read.labelGap / unitSize - w
+              : c.cx + c.r + read.labelGap / unitSize,
+          y: c.cy - h / 2,
+          w,
+          h,
+        }
+      : look && i < 2
+        ? { x: c.cx - w / 2, y: c.cy - c.r - h - 24 / unitSize, w, h }
+        : placeOut(p, u, w, h);
     const name = rect.y + T.name.size * 0.8;
-    return { ...c, appear: (totals[i] ?? []).findIndex((v) => v !== undefined), label: { x: rect.x + w / 2, name, total: name + VENN_LOOK.label.row, rect } };
+    return {
+      ...c,
+      appear: (totals[i] ?? []).findIndex((v) => v !== undefined),
+      label: {
+        x: pair ? rect.x + (i === 0 ? w : 0) : rect.x + w / 2,
+        name,
+        total: name + VENN_LOOK.label.row,
+        rect,
+        ...(pair ? { anchor: i === 0 ? ("end" as const) : ("start" as const) } : {}),
+      },
+    };
   });
 
   const spots = spotsOf(circles, order);
   const regionSets = regionsOf(order);
   const regions: VennRegion[] = regionSets.map((members) => {
     const key = members.join("&");
-    const spot = spots.get(key) ?? g;
+    const found = spots.get(key) ?? g;
+    const spot: Point = pair ? [found[0], centres[0]![1]] : found;
     return { key, members, x: spot[0], y: spot[1] + VENN_TYPE.region.size * 0.3, spot };
   });
   const counts = regionSets.map((members) => values.map((v) => exclusiveOf(order, members, (key) => v.get(key), (key) => written.has(key))));
@@ -251,8 +311,18 @@ export function layoutVenn(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
       // 点線は札の縁の、区画の数の所に近い点から、区画の数の字の外まで引く
       const to: Point = [Math.min(Math.max(spot[0], chip.x), chip.x + w), Math.min(Math.max(spot[1], chip.y), chip.y + h)];
       const dir = unit([to[0] - spot[0], to[1] - spot[1]]);
-      const textW = Math.max(0, ...(counts[regionSets.findIndex((m) => m.join("&") === key)] ?? []).flatMap((v) => (v === undefined ? [] : [textWidth(vennNumber(v), VENN_TYPE.region)])));
-      const half = Math.min(Math.abs(dir[0]) > 1e-6 ? (textW / 2 + 4) / Math.abs(dir[0]) : Number.POSITIVE_INFINITY, Math.abs(dir[1]) > 1e-6 ? (VENN_TYPE.region.size / 2 + 4) / Math.abs(dir[1]) : Number.POSITIVE_INFINITY);
+      const textW = Math.max(
+        0,
+        ...(counts[regionSets.findIndex((m) => m.join("&") === key)] ?? []).flatMap((v) =>
+          v === undefined ? [] : [textWidth(vennNumber(v), VENN_TYPE.region)],
+        ),
+      );
+      const half = Math.min(
+        Math.abs(dir[0]) > 1e-6 ? (textW / 2 + 4) / Math.abs(dir[0]) : Number.POSITIVE_INFINITY,
+        Math.abs(dir[1]) > 1e-6
+          ? (VENN_TYPE.region.size / 2 + 4) / Math.abs(dir[1])
+          : Number.POSITIVE_INFINITY,
+      );
       const from: Point = [spot[0] + dir[0] * half, spot[1] + dir[1] * half];
       const color = members.length >= 3 ? allColor : (colors[Math.max(...ids)] as ColorKey);
       const same = lits.findIndex((l) => l.step === s && l.key === key);
@@ -310,7 +380,11 @@ export function layoutVenn(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
   // 枠の左上を余白の所へずらす
   const P = VENN_LOOK.pad;
   const dx = P - frame.x;
-  const dy = P - frame.y;
+  const top =
+    look && !nonePlan && diagram.steps.length === 1
+      ? Math.max(0, P - look.vennTopTrim / unitSize)
+      : P;
+  const dy = top - frame.y - (look && three && !nonePlan ? look.tripleTopTrim / unitSize : 0);
   const mv = ([x, y]: Point): Point => [x + dx, y + dy];
   const texts = [...circles.map((c) => c.label.rect), ...lits.map((l) => l.chip)].map((r) => shift(r, dx, dy));
   const blocked = ([x, y]: Point): boolean => texts.some((r) => x > r.x - R && x < r.x + r.w + R && y > r.y - R && y < r.y + r.h + R);
@@ -319,11 +393,18 @@ export function layoutVenn(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
     blocked,
   );
   const plan: VennPlan = {
+    ...(diagram.venn?.unitLabel ? { unitLabel: diagram.venn.unitLabel } : {}),
     circles: circles.map((c) => ({
       ...c,
       cx: c.cx + dx,
       cy: c.cy + dy,
-      label: { x: c.label.x + dx, name: c.label.name + dy, total: c.label.total + dy, rect: shift(c.label.rect, dx, dy) },
+      label: {
+        ...c.label,
+        x: c.label.x + dx,
+        name: c.label.name + dy,
+        total: c.label.total + dy,
+        rect: shift(c.label.rect, dx, dy),
+      },
     })),
     regions: regions.map((r) => ({ ...r, x: r.x + dx, y: r.y + dy, spot: mv(r.spot) })),
     totals,
@@ -333,8 +414,12 @@ export function layoutVenn(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
   };
   return {
     kind: "venn",
+    ...(readerParts() && (pair || nonePlan)
+      ? { artworkTop: plan.none?.frame.y ?? Math.min(...plan.circles.map((c) => c.cy - c.r)) - 1 }
+      : {}),
+    ...(look ? { compact: true } : {}),
     width: frame.w + P * 2,
-    height: frame.h + P * 2,
+    height: frame.h + P + top,
     regions: [],
     boxes: [],
     lifelines: [],
@@ -346,6 +431,24 @@ export function layoutVenn(diagram: DiagramModel, lang: NotationLang = DEFAULT_L
     badges,
     venn: plan,
   };
+}
+
+export function overlapDistance(a: number, b: number, share: number): number {
+  let lo = Math.abs(a - b);
+  let hi = a + b;
+  if (share >= 1) return lo;
+  if (share <= 0) return hi;
+  const target = share * Math.PI * Math.min(a, b) ** 2;
+  for (let i = 0; i < 36; i++) {
+    const d = (lo + hi) / 2;
+    const aa = Math.acos(Math.max(-1, Math.min(1, (d * d + a * a - b * b) / (2 * d * a))));
+    const bb = Math.acos(Math.max(-1, Math.min(1, (d * d + b * b - a * a) / (2 * d * b))));
+    const area =
+      a * a * (aa - Math.sin(aa) * Math.cos(aa)) + b * b * (bb - Math.sin(bb) * Math.cos(bb));
+    if (area > target) lo = d;
+    else hi = d;
+  }
+  return (lo + hi) / 2;
 }
 
 /** 段の番号を置かない場所の四角 */
@@ -361,7 +464,7 @@ const square = ([x, y]: Point, r: number): Rect => ({ x: x - r, y: y - r, w: r *
 function layoutVennDots(diagram: DiagramModel, lang: NotationLang, width: number | undefined): VennLayout {
   const sets = diagram.venn?.sets ?? [];
   const order = sets.map((set) => set.id);
-  const colors = colorsOf(sets);
+  const colors = colorsOf(diagram, sets);
   const colorOf = new Map(order.map((id, i) => [id, colors[i] as ColorKey]));
   const regionSets = regionsOf(order);
   const keys = regionSets.map((members) => members.join("&"));
@@ -392,7 +495,8 @@ function layoutVennDots(diagram: DiagramModel, lang: NotationLang, width: number
     const has = (g: number): boolean => g >= 0 && (caps[g] ?? 0) > 0;
     const radius = (g: number): number => (has(g) ? (blobs[g]?.radius ?? 0) : 0);
     const textW = regionTexts.map((texts) => widest(texts, "region"));
-    const textH = (g: number): number => (has(g) && (textW[g] ?? 0) > 0 ? C.textGap + DOTS_TYPE.region.size : 0);
+    const textH = (g: number): number =>
+      has(g) && (textW[g] ?? 0) > 0 ? C.textGap + DOTS_TYPE.region.size : 0;
     const half = (g: number): number => (has(g) ? Math.max(radius(g), (textW[g] ?? 0) / 2) : 0);
     // 区画の件数の字は、段ごとの群れの一番下の点のすぐ下に書く
     const counts = dotCounts(values, unit);

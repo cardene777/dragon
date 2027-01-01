@@ -1,3 +1,4 @@
+import { penStroke } from "../edge/draw";
 /**
  * 考えと、親から考えへの線の描き方 (#3619)。
  *
@@ -9,14 +10,17 @@
  * この file は考えを広げる地図の描く部品 (`kinds/mind.ts`) が出し、見本帳を開いた時に読む塊に入れない
  */
 import type { MindLayout, MindLink, MindPlaced, MindTrunk } from "../../kinds/mind/layout";
-import { textBox } from "../../layout/measure";
+import { textBox, textWidth } from "../../layout/measure";
 import { MIND_LOOK, MIND_TYPE } from "../../look/mind";
-import { EASE, MOTION } from "../../look/values";
+import { EASE, MOTION, TYPE } from "../../look/values";
 import { partRadius } from "../../render/corner";
 import { ALWAYS } from "../../render/ink";
 import type { Frame } from "../../render/motion";
-import { type Ctx, esc, r1, write } from "../../render/parts";
+import { type Ctx, esc, pathOf, r1, svgIdPart, write } from "../../render/parts";
+import { partInk } from "../../render/reveal";
 import type { Span } from "../../timeline";
+import { currentDesign } from "../../look/design";
+import { glyph } from "../icon/draw";
 import { cs } from "../color/draw";
 
 const TYPES = [MIND_TYPE.centre, MIND_TYPE.branch, MIND_TYPE.leaf] as const;
@@ -31,7 +35,7 @@ function timeOf(ctx: Ctx, step: number, event: number): { start: number; drawn: 
 /** 書いた段より前は薄く、`start` から濃くなり、繰り返す前に薄さへ戻る濃さの点 */
 function brighten(ctx: Ctx, start: number): Frame[] {
   const { m } = ctx;
-  const faint = MIND_LOOK.faint;
+  const faint = currentDesign().reveal?.faint ?? MIND_LOOK.faint;
   return [
     [0, { opacity: faint }],
     [start, { opacity: faint }, EASE.out],
@@ -67,6 +71,18 @@ function forkedAt(ctx: Ctx, trunk: MindTrunk): number {
 function trunkOf(trunk: MindTrunk, ctx: Ctx): string {
   const { start, span } = timeOf(ctx, trunk.step, trunk.event);
   const path = `M${r1(trunk.start[0])} ${r1(trunk.start[1])}L${r1(trunk.fork[0])} ${r1(trunk.fork[1])}`;
+  if (ctx.paper)
+    return mindWire(
+      ctx,
+      `trunk-${trunk.from}-${trunk.side}`,
+      path,
+      trunk.level,
+      trunk.color,
+      start,
+      forkedAt(ctx, trunk),
+      span.end,
+      ` data-mind-trunk="${esc(trunk.from)}"`,
+    );
   return `<path class="dg-mind-ln dg-mind-l${trunk.level} dg-a" data-mind-trunk="${esc(trunk.from)}" pathLength="1" d="${path}" style="${cs(trunk.color)};${ctx.m.kf(drawing(ctx, span, start, forkedAt(ctx, trunk)))}"/>`;
 }
 
@@ -78,23 +94,84 @@ function linkOf(link: MindLink, trunk: MindTrunk | undefined, ctx: Ctx): string 
   const from = trunk && trunk.step === link.step ? Math.max(start, forkedAt(ctx, trunk)) : start;
   const [a, b, c, d] = link.curve;
   const path = `M${r1(a[0])} ${r1(a[1])}C${r1(b[0])} ${r1(b[1])} ${r1(c[0])} ${r1(c[1])} ${r1(d[0])} ${r1(d[1])}`;
+  if (ctx.paper)
+    return mindWire(
+      ctx,
+      `link-${link.to}`,
+      link.branch ? pathOf(link.branch, ctx.corner) : path,
+      link.level,
+      link.color,
+      from,
+      drawn,
+      span.end,
+      ` data-mind-link="${esc(link.from)}>${esc(link.to)}"`,
+    );
   return `<path class="dg-mind-ln dg-mind-l${link.level} dg-a" data-mind-link="${esc(link.from)}>${esc(link.to)}" pathLength="1" d="${path}" style="${cs(link.color)};${ctx.m.kf(drawing(ctx, span, from, drawn))}"/>`;
+}
+
+function mindWire(
+  ctx: Ctx,
+  key: string,
+  path: string,
+  level: 1 | 2,
+  color: MindLink["color"],
+  start: number,
+  end: number,
+  done: number,
+  attrs: string,
+): string {
+  const id = `dg-mind-pen-${ctx.id}-${svgIdPart(key)}`;
+  const design = currentDesign();
+  const width =
+    (readerParts()
+      ? READER_LOOK.mind[level === 1 ? "trunk" : "twig"]
+      : design.composition!.branchStroke) / (design.type?.unit ?? 1);
+  return penStroke(
+    ctx,
+    id,
+    path,
+    `dg-mind-ln dg-mind-l${level}`,
+    partInk(ctx, start, done),
+    start,
+    end,
+    width,
+    attrs,
+    cs(color),
+  );
 }
 
 /** 考えの枠と名前。地と縁と、書いた段の間だけ重ねる太い縁と、名前の字 */
 function ideaOf(p: MindPlaced, ctx: Ctx): string {
   const { m } = ctx;
   const { start, span } = timeOf(ctx, p.step, p.event);
-  const style = TYPES[p.level];
-  const rx = partRadius(ctx.corner, p.h / 2);
+  const style = ctx.paper ? TYPE.boxName : TYPES[p.level];
+  const design = currentDesign();
+  const rx = partRadius(
+    ctx.corner,
+    design.surface ? design.surface.corner / (design.type?.unit ?? 1) : p.h / 2,
+  );
+  const gap = (design.composition?.iconBox.gap ?? 0) / (design.type?.unit ?? 1);
+  const inline = readerParts() && p.level === 2 && p.icon;
+  const ix = inline ? p.cx - (textWidth(p.name, style) + gap) / 2 : p.cx;
+  const tx = inline ? p.cx + design.box.icon / 2 : p.cx;
+  const icon = p.icon
+    ? glyph(p.icon, ix, inline ? p.cy : p.cy - (style.size + gap) / 2, design.box.iconScale)
+    : "";
+  const decorated = p.icon ? design.box.icon / 2 : 0;
   const rect = `x="${r1(p.x)}" y="${r1(p.y)}" width="${r1(p.w)}" height="${p.h}" rx="${r1(rx)}"`;
-  const y = p.cy + style.size * MIND_LOOK.baseline;
-  ctx.ink.push({ text: p.name, rect: textBox(p.name, p.cx, y, style, "middle"), shown: ALWAYS, frame: { name: p.name, rect: { x: p.x, y: p.y, w: p.w, h: p.h } } });
-  const name = write(undefined, `dg-mind-t${p.level}`, p.cx, y, p.name, style, ALWAYS, "middle");
+  const y =
+    p.cy + (inline ? 0 : decorated + (p.icon ? gap / 2 : 0)) + style.size * MIND_LOOK.baseline;
+  ctx.ink.push({
+    text: p.name,
+    rect: textBox(p.name, tx, y, style, "middle"),
+    shown: ALWAYS,
+    frame: { name: p.name, rect: { x: p.x, y: p.y, w: p.w, h: p.h } },
+  });
+  const name = write(undefined, `dg-mind-t${p.level}`, tx, y, p.name, style, ALWAYS, "middle");
   const now = `<rect class="dg-mind-now dg-a" ${rect} style="${m.vis(start, span.end, { within: true })}"/>`;
   return (
-    `<g class="dg-a" data-mind-idea="${esc(p.id)}" style="${cs(p.color)};${m.kf(brighten(ctx, start))}">` +
-    `<rect class="dg-mind-card" ${rect} ${ctx.sh}/><rect class="dg-mind-ol${p.level === 2 ? " dg-mind-o2" : ""}" ${rect}/>${now}${name}</g>`
+    `<g class="dg-a" data-mind-idea="${esc(p.id)}"${readerParts() && p.level && p.color !== "slate" ? ` data-mind-tone="${p.level}"` : ""} style="${cs(p.color)};${m.kf(brighten(ctx, start))}">` +
+    `<rect class="dg-mind-card" ${rect} ${ctx.sh}/><rect class="dg-mind-ol${p.level === 2 ? " dg-mind-o2" : ""}" ${rect}/>${now}${icon}${name}</g>`
   );
 }
 
@@ -107,3 +184,5 @@ export function drawIdeas(layout: MindLayout, ctx: Ctx): { base: string; node: s
     node: layout.ideas.map((p) => ideaOf(p, ctx)).join(""),
   };
 }
+import { readerParts } from "../../look/design";
+import { READER_LOOK } from "../../look/typography";

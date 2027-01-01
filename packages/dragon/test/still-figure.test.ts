@@ -3,12 +3,12 @@
  *
  * レポートや説明の頁は、図を段で送らずに最後の段の形を 1 枚で置きたい。
  * `renderDiagram` に `figure: true` を渡すと、止め絵の時刻を図の中に書き込み、再生の部品が無くても最後の段の形を描く。
- * 段の番号の丸を出さず、量の図は段の名前の所に図の題を出し、字の並びは一般の sans-serif に落ちる。
+ * 段の番号の丸を出さず、グラフは段の名前の所に図の題を出し、字の並びは一般の sans-serif に落ちる。
  * 色は頁の `data-theme` と `prefers-color-scheme` に従って暗い色に変わる。
  *
  * 頁の塊は属性 `data-still` を持つ時、再生の部品を置かずにこの SVG に置き換わる。
  * 頁の塊と `dragon embed` の件は、組み立てた1行の入口と命令を回す `script-entry.test.ts` が確かめる。
- * 1行の入口は時系列図を最初から読み、埋める処理は全ての種類を読むので、ここで回すと、どの種類を変えてもこの検査が選ばれる (#3763)。
+ * 1行の入口はシーケンス図を最初から読み、埋める処理は全ての種類を読むので、ここで回すと、どの種類を変えてもこの検査が選ばれる (#3763)。
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -40,7 +40,9 @@ function read(source: string) {
   return parsed.diagram;
 }
 
-const figure = (source: string) => renderDiagram(read(source), { lang: "ja", still: true, figure: true });
+const classic = { lang: "ja", design: "classic" } as const;
+const figure = (source: string) =>
+  renderDiagram(read(source), { ...classic, still: true, figure: true });
 const styleOf = (svg: string): string => /<style>([\s\S]*?)<\/style>/u.exec(svg)?.[1] ?? "";
 const idOf = (svg: string): string => /class="dg dg-([A-Za-z0-9_-]+)"/u.exec(svg)?.[1] ?? "";
 /** 図の根の規則 (`.dg-<id>{...}`) の中身を全て繋げた字 */
@@ -175,9 +177,23 @@ describe("止めて置く図を描く", () => {
   });
 
   it("still-figure-off-keeps-render", () => {
-    const { svg } = renderDiagram(read(FLOW), { lang: "ja" });
+    const { svg } = renderDiagram(read(FLOW), classic);
     expect(svg).toMatch(/class="dg-bd"/u);
     expect(varOf(rootRules(svg), "play")).toBeUndefined();
+  });
+
+  it("still-figure-default-keeps-chart-titles-and-the-last-step", () => {
+    for (const source of [BAR, DONUT]) {
+      const diagram = read(source);
+      const { svg, timeline } = renderDiagram(diagram, { lang: "ja", still: true, figure: true });
+      expect(svg).toContain(`aria-label="${diagram.title}"`);
+      expect(svg).toContain(`>${diagram.title}</text>`);
+      expect(svg).not.toMatch(/class="dg-bd"/u);
+      const vars = rootRules(svg);
+      expect(varOf(vars, "at")).toBe(String(timeline.stills.at(-1)));
+      expect(varOf(vars, "play")).toBe("paused");
+      expect(varOf(vars, "sans")).toMatch(/^"Yusei Magic",/u);
+    }
   });
 });
 
@@ -207,7 +223,7 @@ describe("ドーナツの真ん中の名前を輪の内側に収める (#3809)",
     for (const [svg, title] of [
       [figure(LONG_DONUT).svg, "売り上げの割合"],
       [figure(LONG_DONUT_EN).svg, "Share of sales"],
-      [renderDiagram(read(LONG_STEP_DONUT), { lang: "ja" }).svg, "今週の売り上げ"],
+      [renderDiagram(read(LONG_STEP_DONUT), classic).svg, "今週の売り上げ"],
     ] as const) {
       const { lines, size } = titleLines(svg, title);
       expect(lines.map((l) => l.text), `${title} の行`).toHaveLength(2);
@@ -237,7 +253,7 @@ describe("ドーナツの真ん中の名前を輪の内側に収める (#3809)",
 describe("止めて置く手順の帯 (#3809)", () => {
   it("still-figure-band-drops-badge-room", () => {
     const still = segmentsOf(figure(BAND).svg).get("weigh");
-    const moving = segmentsOf(renderDiagram(read(BAND), { lang: "ja" }).svg).get("weigh");
+    const moving = segmentsOf(renderDiagram(read(BAND), classic).svg).get("weigh");
     expect(still, "止めて置いた帯の最初の山形").toBeDefined();
     expect(moving, "動く帯の最初の山形").toBeDefined();
     expect((moving?.top ?? 0) - (still?.top ?? 0), "番号の丸の空きの分だけ上に在る").toBeCloseTo(BAND_LOOK.badgeAt + LOOK.badge.r, 0);

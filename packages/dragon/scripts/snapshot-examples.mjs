@@ -48,7 +48,7 @@ function partFigures() {
 const sha = (text) => createHash("sha256").update(text).digest("hex").slice(0, 16);
 
 /** 見本の file の名前と、その原本 (記法の見本は読んだ結果) */
-export function sources(api) {
+export function sources(api, include = () => true) {
   const files = [
     ...readdirSync(EXAMPLES)
       .filter((file) => file.endsWith(".json") || file.endsWith(".dragon"))
@@ -57,7 +57,9 @@ export function sources(api) {
       .filter((file) => file.endsWith(".dragon"))
       .map((file) => join("test/fixtures", file)),
   ].sort();
-  return [...files.map((file) => ({ file, path: join(here, "..", file) })), ...partFigures()].map(({ file, path }) => {
+  return [...files.map((file) => ({ file, path: join(here, "..", file) })), ...partFigures()]
+    .filter(({ file }) => include(file))
+    .map(({ file, path }) => {
       const text = readFileSync(path, "utf8");
       if (file.endsWith(".json")) return { file, diagram: JSON.parse(text) };
       const parsed = api.parseNotation(text, { lang: file.endsWith(".en.dragon") ? "en" : "ja" });
@@ -70,9 +72,9 @@ export function sources(api) {
  * 見本ごと、描き方ごとの指紋。鍵は `<file>|<描き方>|<svg か layout か timeline か json>`。
  * 記法の見本の `json` は、読んだ原本から組み直した描く処理の形 (`rendered.diagram`) の字の並び。図の id はこの形の字から作る (#3346)
  */
-export function fingerprints(api) {
+export function fingerprints(api, include) {
   const out = {};
-  for (const { file, diagram } of sources(api)) {
+  for (const { file, diagram } of sources(api, include)) {
     for (const [name, options] of Object.entries(VARIANTS)) {
       const rendered = api.renderDiagram(diagram, options);
       if (file.endsWith(".dragon") && name === "default") out[`${file}|parsed|json`] = sha(JSON.stringify(rendered.diagram));
@@ -86,7 +88,20 @@ export function fingerprints(api) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const api = await import(pathToFileURL(join(here, "../dist/index.js")).href);
-  const out = fingerprints(api);
+  const selected = process.argv[2] === "--examples" ? process.argv.slice(3) : undefined;
+  if (
+    selected &&
+    (!selected.length ||
+      selected.some(
+        (name) => !/^[\w.-]+\.dragon$/u.test(name) || !existsSync(join(EXAMPLES, name)),
+      ))
+  ) {
+    throw new Error("--examples requires names of existing .dragon example files");
+  }
+  const existing = selected ? JSON.parse(readFileSync(OUT, "utf8")) : {};
+  const include = selected && ((file) => selected.some((name) => file === `examples/${name}`));
+  const snapshots = fingerprints(api, include);
+  const out = { ...existing, ...snapshots };
   writeFileSync(OUT, `${JSON.stringify(out, null, 2)}\n`);
-  console.log(`${Object.keys(out).length} 件の指紋を ${OUT} に書いた`);
+  console.log(`${Object.keys(snapshots).length} 件の指紋を ${OUT} に書いた`);
 }

@@ -38,13 +38,15 @@ const git = (...args: string[]): string[] => execFileSync("git", args, { cwd: RO
 function patternOf(path: string): RegExp {
   const source = path
     .split(/(<[^>]+>)/u)
-    .map((part) => (/^<[^>]+>$/u.test(part) ? "[^/]+" : part.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")))
+    .map((part) =>
+      /^<[^>]+>$/u.test(part) ? "[^/]+" : part.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"),
+    )
     .join("");
   return new RegExp(`^${source}${path.endsWith("/") ? "" : "$"}`, "u");
 }
 
-/** 登録先の一覧の、見出し `## <title>` の節の表の行の、最初の欄の path */
-function rowsOf(title: string): string[] {
+/** 登録先の表で、ひとつの行に並べて書いた登録先の path をまとめて返す */
+function registryRows(title: string): string[][] {
   const text = read(REGISTRY);
   const start = text.indexOf(`## ${title}`);
   if (start < 0) return [];
@@ -53,11 +55,11 @@ function rowsOf(title: string): string[] {
   return (end < 0 ? rest : rest.slice(0, end))
     .split("\n")
     .filter((line) => line.startsWith("|") && !/^\|\s*-/u.test(line))
-    .flatMap((line) => {
-      const found = /`([^`]+)`/u.exec(line.split("|")[1] ?? "");
-      return found?.[1] ? [found[1]] : [];
-    });
+    .map((line) => [...(line.split("|")[1] ?? "").matchAll(/`([^`]+)`/gu)].map((m) => m[1]!))
+    .filter((row) => row.length > 0);
 }
+
+const rowsOf = (title: string): string[] => registryRows(title).flat();
 
 /** 取り込みで変えた file のうち、一覧のどの行にも当てはまらない物 */
 /**
@@ -95,10 +97,22 @@ function premiseSection(title: string): string {
  */
 function handLists(): string[] {
   // ブロックの置き場は file を読み込む時に読む。件の中で読むと、全てのブロックを組み立てる手間で混んだ機械の 1 件の上限 (10 秒) を超えた (#3733)
-  const { BLOCKS } = blockIndex as unknown as { BLOCKS: Record<string, { name: string; attach: { only?: string } }> };
-  const individual = Object.values(BLOCKS).filter((block) => block.attach.only !== undefined).map((block) => block.name);
-  return git("ls-files", "packages/dragon/src", "packages/dragon/scripts", "packages/dragon/test", "apps/playground-spa/src")
-    .filter((file) => /\.(?:ts|tsx|mjs)$/u.test(file) && !file.startsWith("packages/dragon/src/blocks/"))
+  const { BLOCKS } = blockIndex as unknown as {
+    BLOCKS: Record<string, { name: string; attach: { only?: string } }>;
+  };
+  const individual = Object.values(BLOCKS)
+    .filter((block) => block.attach.only !== undefined)
+    .map((block) => block.name);
+  return git(
+    "ls-files",
+    "packages/dragon/src",
+    "packages/dragon/scripts",
+    "packages/dragon/test",
+    "apps/playground-spa/src",
+  )
+    .filter(
+      (file) => /\.(?:ts|tsx|mjs)$/u.test(file) && !file.startsWith("packages/dragon/src/blocks/"),
+    )
     .filter((file) => {
       const text = read(join(ROOT, file));
       if (GENERATED.test(text.split("\n")[0] ?? "")) return false;
@@ -183,11 +197,17 @@ describe("記法と図の種類とブロックを足す skill (#3245)", () => {
   it("extend-skill-names-existing-paths", () => {
     const tracked = TRACKED.get();
     const named = skillTexts().flatMap(([file, text]) =>
-      [...text.matchAll(/`([^`\s]+)`/gu)].flatMap((m) => (m[1] && PATH_HEAD.test(m[1]) ? [[file, m[1]] as [string, string]] : [])),
+      [...text.matchAll(/`([^`\s]+)`/gu)].flatMap((m) =>
+        m[1] && PATH_HEAD.test(m[1]) ? [[file, m[1]] as [string, string]] : [],
+      ),
     );
     expect(named.length, "SKILL.md と references/ が名指す repo の path の数").toBeGreaterThan(0);
     const absent = named
-      .filter(([, path]) => (/<[^>]+>/u.test(path) ? !tracked.some((file) => patternOf(path).test(file)) : !existsSync(join(ROOT, path))))
+      .filter(([, path]) =>
+        /<[^>]+>/u.test(path)
+          ? !tracked.some((file) => patternOf(path).test(file))
+          : !existsSync(join(ROOT, path)),
+      )
       .map(([file, path]) => `${file.slice(ROOT.length + 1)}: ${path}`);
     expect(absent, "skill が名指すが repo に無い path").toEqual([]);
   });
@@ -202,8 +222,17 @@ describe("記法と図の種類とブロックを足す skill (#3245)", () => {
     const rows = [...rowsOf(KIND_TABLE), ...rowsOf(BLOCK_TABLE)];
     expect(rows.length, "登録先の一覧の表の行の数").toBeGreaterThan(0);
     // 名前の変わる所より前の、決まった dir の段の数。dir の行は 3 段、名前の変わる所を持つ行は 2 段より浅くしない
-    const fixedDepth = (path: string): number => path.split(/<[^>]+>/u)[0]?.split("/").slice(0, -1).filter(Boolean).length ?? 0;
-    const wide = rows.filter((path) => (path.endsWith("/") ? path.split("/").filter(Boolean).length < 3 : /<[^>]+>/u.test(path) && fixedDepth(path) < 2));
+    const fixedDepth = (path: string): number =>
+      path
+        .split(/<[^>]+>/u)[0]
+        ?.split("/")
+        .slice(0, -1)
+        .filter(Boolean).length ?? 0;
+    const wide = rows.filter((path) =>
+      path.endsWith("/")
+        ? path.split("/").filter(Boolean).length < 3
+        : /<[^>]+>/u.test(path) && fixedDepth(path) < 2,
+    );
     expect(wide, "浅い dir を名指して漏れを隠す行").toEqual([]);
   });
 });
@@ -212,9 +241,15 @@ describe("ブロックを足す時の登録先 (#3350)", () => {
   it("extend-registry-block-rows-shrink", () => {
     const rows = rowsOf(BLOCK_TABLE);
     expect(rows.length, `登録先の一覧に「${BLOCK_TABLE}」の表の行が無い`).toBeGreaterThan(0);
-    expect(rows.length, "ブロックを足す時の表の行の数").toBeLessThanOrEqual(BLOCK_ROWS_MOST);
+    expect(registryRows(BLOCK_TABLE).length, "ブロックを足す時の表の行の数").toBeLessThanOrEqual(
+      BLOCK_ROWS_MOST,
+    );
     const tracked = TRACKED.get();
-    const absent = rows.filter((path) => (/<[^>]+>/u.test(path) ? !tracked.some((file) => patternOf(path).test(file)) : !existsSync(join(ROOT, path))));
+    const absent = rows.filter((path) =>
+      /<[^>]+>/u.test(path)
+        ? !tracked.some((file) => patternOf(path).test(file))
+        : !existsSync(join(ROOT, path)),
+    );
     expect(absent, "ブロックを足す時の表が名指すが repo に無い path").toEqual([]);
     // 個別ブロックを並べて持つ file は、ブロックを足す時に触るので、表のどれかの行に当たる
     const lists = HAND_LISTS.get();

@@ -22,8 +22,8 @@ describe("書き方の文書 (#3441)", () => {
       return text.slice(start, next < 0 ? undefined : next);
     };
     for (const [path, heading, intoField] of [
-      ["packages/dragon/examples/quick-start.md", "### 試す図", "`into` に欄"],
-      ["packages/dragon/examples/quick-start.en.md", "### Try diagram", "`into` names a field"],
+      ["packages/dragon/examples/quick-start.md", "### シミュレーション図", "`into` に欄"],
+      ["packages/dragon/examples/quick-start.en.md", "### Simulation", "`into` names a field"],
     ] as const) {
       const section = sectionOf(readRepo(path), heading);
       expect(section, `${path} に試す図の小節 (${heading}) が無い`).not.toBe("");
@@ -32,6 +32,7 @@ describe("書き方の文書 (#3441)", () => {
       expect(section, `${path} の試す図の小節に into に欄を書く書き方が無い`).toContain(intoField);
     }
     const docs = readRepo("apps/playground-spa/src/docs/content.ts");
-    for (const words of ["log <", "all:", "`into` に欄", "`into` names a field"]) expect(docs, `使い方の頁に ${words} が無い`).toContain(words);
+    for (const words of ["log <", "all:", "`into`に欄", "`into` names a field"])
+      expect(docs, `使い方の頁に ${words} が無い`).toContain(words);
   });
 });

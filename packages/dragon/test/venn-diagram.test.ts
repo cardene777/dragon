@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 集合の重なりの図 (#3620)。
+ * ベン図 (#3620)。
  *
  * 2 つか 3 つの集まりの重なりと、重なった区画ごとの数を段ごとに見せる図。原本の JSON の `kind` は `venn` で、
  * 集まりは最初の `step` より前の `item <名札> as <名前>` で宣言し、原本では `blocks.circle` に宣言した順に持つ。
@@ -11,7 +11,7 @@
  *
  * 描いた部品は検査と読み上げの道具が引けるよう `data-venn-*` に集まりか区画の名札を持ち、区画の名札は宣言した順の名札を `&` で繋ぐ。
  * 見え方は SVG の keyframes を jsdom で読んで確かめる。
- * 見本の file と集合の重なりの図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
+ * 見本の file とベン図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -64,11 +64,11 @@ function parsed(text: string, lang: "ja" | "en" = "ja"): Json {
 }
 
 /** 描いた図。描けなければ断りの文を名指して落とす */
-function render(diagram: Json, lang?: "ja" | "en"): Rendered {
+function render(diagram: Json, lang?: "ja" | "en", design?: "classic"): Rendered {
   let rendered: Rendered | undefined;
   let refusal = "";
   try {
-    rendered = draw("renderDiagram")(diagram, lang ? { lang } : {});
+    rendered = draw("renderDiagram")(diagram, { lang, design });
   } catch (error) {
     refusal = String(error);
   }
@@ -287,10 +287,22 @@ describe("集合の重なりの図の記法 (#3620)", () => {
     for (const kind of ["sequence", "architecture", "state"] as const) {
       const text = [`${kind} 重なりの語の名札`, "box venn as 重なり", "box none as 無し", "step 送る", "  say 送る。", "  venn -> none: 送る", "  none -> venn: 戻す"].join("\n");
       const read = parse(text);
-      expect(read.ok, `${kind} で venn と none を名札にした箱が読めない: ${read.ok ? "" : JSON.stringify(read.errors)}`).toBe(true);
-      const diagram = (read.ok ? read.diagram : {}) as unknown as { blocks?: { box?: { id: string }[] }; steps?: { events: { type: string; from?: string; to?: string }[] }[] };
-      expect(diagram.blocks?.box?.map((b) => b.id), `${kind} の箱の名札`).toEqual(["venn", "none"]);
-      expect(diagram.steps?.[0]?.events.map((e) => ({ type: e.type, from: e.from, to: e.to })), `${kind} の venn と none を結ぶ線`).toEqual([
+      expect(
+        read.ok,
+        `${kind} で venn と none を名札にした箱が読めない: ${read.ok ? "" : JSON.stringify(read.errors)}`,
+      ).toBe(true);
+      const diagram = (read.ok ? read.diagram : {}) as unknown as {
+        blocks?: { box?: { id: string }[] };
+        steps?: { events: { type: string; from?: string; to?: string }[] }[];
+      };
+      expect(
+        diagram.blocks?.box?.map((b) => b.id),
+        `${kind} の箱の名札`,
+      ).toEqual(["venn", "none"]);
+      expect(
+        diagram.steps?.[0]?.events.map((e) => ({ type: e.type, from: e.from, to: e.to })),
+        `${kind} の venn と none を結ぶ線`,
+      ).toEqual([
         { type: "edge", from: "venn", to: "none" },
         { type: "edge", from: "none", to: "venn" },
       ]);
@@ -310,7 +322,7 @@ describe("集合の重なりの図の並べ方と動き (#3620)", () => {
     for (const [name, diagram, lang] of sources) {
       const source = diagram as unknown as Source;
       const sets = source.blocks.circle ?? [];
-      const rendered = render(diagram, lang);
+      const rendered = render(diagram, lang, "classic");
       const motion = motionFrom(rendered);
       const circles = circlesOf(motion, sets.map((s) => s.id), name);
       const first = firstSteps(source);
@@ -349,9 +361,15 @@ describe("集合の重なりの図の並べ方と動き (#3620)", () => {
       const diagram = parsed(text);
       const source = diagram as unknown as Source;
       const order = (source.blocks.circle ?? []).map((s) => s.id);
-      const rendered = render(diagram);
+      const rendered = render(diagram, "ja", "classic");
       const motion = motionFrom(rendered);
-      const overlaps = source.steps.flatMap((step, s) => step.events.flatMap((e) => (e.type === "count" && (e.sets?.length ?? 0) > 1 ? [{ step: s, sets: e.sets as string[] }] : [])));
+      const overlaps = source.steps.flatMap((step, s) =>
+        step.events.flatMap((e) =>
+          e.type === "count" && (e.sets?.length ?? 0) > 1
+            ? [{ step: s, sets: e.sets as string[] }]
+            : [],
+        ),
+      );
       expect(overlaps.length, `${name} に重なりの数を書いた行が無い`).toBeGreaterThan(0);
       for (const { step, sets } of overlaps) {
         const key = order.filter((id) => sets.includes(id)).join("&");
@@ -365,6 +383,26 @@ describe("集合の重なりの図の並べ方と動き (#3620)", () => {
         const next = rendered.timeline.steps[step + 1];
         if (next) expect(motion.opacity(lit, (next.start + next.end) / 2), `${name} の重なり ${key} が次の段でも光ったまま残る`).toBeLessThan(0.1);
       }
+    }
+  });
+
+  it("handwritten-circles-change-from-guide-to-full-color", () => {
+    const diagram = parsed(SMALL);
+    const rendered = render(diagram);
+    const motion = motionFrom(rendered);
+    const source = diagram as unknown as Source;
+    const sets = source.blocks.circle ?? [];
+    const first = firstSteps(source);
+    expect(sets.length).toBe(3);
+    for (const set of sets) {
+      const step = first.get(set.id);
+      expect(step, set.id).toBeDefined();
+      const circle = motion.doc.querySelector(`[data-venn-set="${set.id}"]`)!;
+      expect(circle, set.id).not.toBeNull();
+      if (step! > 0) {
+        expect(motion.opacity(circle, endOf(rendered, step! - 1)), set.id).toBeCloseTo(0.22);
+      }
+      expect(motion.opacity(circle, endOf(rendered, step!)), set.id).toBeGreaterThan(0.9);
     }
   });
 

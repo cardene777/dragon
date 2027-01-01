@@ -11,7 +11,7 @@ export function purchaseNotation(definition: CheckoutDefinition): string {
     if (!Number.isSafeInteger(block.line) || block.line < 2 || block.line > MAX_CHECKOUT_LINES) throw new Error(`checkout block line must be an integer from 2 to ${MAX_CHECKOUT_LINES}`);
   }
   const attrs = (o: Readonly<Record<string,string>>) => Object.entries(o).map(([k,v]) => `${k}: ${JSON.stringify(v)}`).join(", ");
-  const lines = [`checkout ${definition.id} as ${JSON.stringify(definition.title)} [version: 1, note: ${JSON.stringify(definition.note)}]`];
+  const lines = [`checkout ${definition.id} as ${JSON.stringify(definition.title)} [version: 1, note: ${JSON.stringify(definition.note)}${definition.shape ? ", shape: legacy" : ""}]`];
   // Preserve source positions stored in the semantic blocks across notation/JSON round trips.
   for (const b of [...definition.blocks].sort((a,b) => a.line-b.line)) {
     while (lines.length < b.line-1) lines.push("");

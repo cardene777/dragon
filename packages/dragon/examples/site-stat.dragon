@@ -1,0 +1,16 @@
+// 今月のページの数字を6つのカードで見せる。
+stat 今月のサイトの数字
+about visit: 同じ人が2回来ても、1人と数える。
+about read: 最後まで読んだ人の割合。長い記事ほど下がる。
+about speed: ページが見えるまでの時間。2秒を超えると帰る人が増える。
+about error: 開けなかった回数。先月の夜に1回、機械が止まった。
+about mail: 新しい記事を知らせるメールに登録した人。
+about cost: 機械と名前の代金の合計。
+step まとめる
+  say 来た人は増え、待つ時間は短くなった。
+  metric visit as 来た人: 18,420人 [main, note: 先月より12%増えた, icon: user]
+  metric read as 最後まで読んだ人: 46% [note: 先月より3%増えた, icon: doc]
+  metric speed as 見えるまで: 1.4秒 [note: 先月より0.6秒早い, icon: bolt]
+  metric error as 開けなかった: 7回 [note: 先月より21回減った, icon: x]
+  metric mail as メールの登録: 312人 [note: 先月より40人増えた, icon: mail]
+  metric cost as 掛かったお金: 2,900円 [note: 先月と同じ, icon: yen]

@@ -1,0 +1,12 @@
+match 問い合わせをだれが受けるか
+group send as 送り手 [note: 問い合わせる, icon: box, color: slate]
+  box a as お客さん
+end
+group reply as 受け手 [note: 問い合わせに答える, icon: check, color: blue]
+  box b as 配送係
+end
+
+step 見る
+  say 結果を確かめる。
+  a -> b: 確かめる
+  source 使い方 [url: https://github.com/cardene777/dragon]

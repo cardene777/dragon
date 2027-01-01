@@ -73,6 +73,7 @@ import {
 import { textWidth } from "../layout/measure";
 import type { Point, Rect } from "../layout/scene";
 import { FLOW_MOVE, LIQUID_WAVE, PIPE_LOOK, PIPE_PAINT, PIPE_TYPE } from "../look/pipe";
+import { currentDesign } from "../look/design";
 import { type ColorKey, EASE, LOOK, MOTION, type TextStyle } from "../look/values";
 import { Shifter } from "../pipe-shift";
 import { valveRects } from "../pipe-valve";
@@ -80,6 +81,7 @@ import type { Timeline } from "../timeline";
 import { frameShape, partRadius } from "./corner";
 import { ALWAYS, type Shown } from "./ink";
 import type { Frame } from "./motion";
+import { activityInk, partInk, sceneInk } from "./reveal";
 import { type Ctx, esc, cssFont as font, nodeAttr, r1, write } from "./parts";
 import { far, gapOf, gridOf, PathPoints, SpotGrid } from "./pipe-spot";
 
@@ -258,7 +260,15 @@ const PIPE_CSS = [
 
 /** 図の中の札の色の役。流れた量は印の色、計器の式は確かめる色か落ちた色、入力と出力の印は暫定の印の色、戻り値は呼び出しの色 */
 const chipColor = (c: PipeChip): ColorKey =>
-  c.kind === "amount" ? STATE_COLOR[c.state ?? "none"] : c.kind === "formula" ? (c.ok === false ? "rose" : "violet") : c.kind === "io" ? "slate" : "blue";
+  c.kind === "amount"
+    ? STATE_COLOR[c.state ?? "none"]
+    : c.kind === "formula"
+      ? c.ok === false
+        ? "rose"
+        : "violet"
+      : c.kind === "io"
+        ? "slate"
+        : "blue";
 
 /** 図の中の札。角の丸みは並べ方が決め (#3418)、字は並べ方が決めた大きさで書く */
 function chipPart(c: PipeChip, ctx: Ctx, shown: Shown[], attrs: string): string {
@@ -359,7 +369,8 @@ type PipeLink = NonNullable<PipeLayout["links"]>[number];
 type CallCard = NonNullable<PipeLayout["callCards"]>[number];
 
 /** 槽の縁の色。確定した槽は確定の縁、取り消した槽は取り消しの縁 */
-const edgeOf = (lv: PipeLevel | undefined): "final" | "rolled" | "" => (lv?.state === "final" ? "final" : lv?.state === "rolled" ? "rolled" : "");
+const edgeOf = (lv: PipeLevel | undefined): "final" | "rolled" | "" =>
+  lv?.state === "final" ? "final" : lv?.state === "rolled" ? "rolled" : "";
 
 export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { base: string; css: string } {
   const { m } = ctx;
@@ -377,17 +388,117 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
   /** 段ごとの見える間 */
   const spanOf = (s: number): { a: number; b: number } => ({
     a: s === 0 ? 0 : (timeline.steps[s]?.start ?? 0),
-    b: s === lastStep ? timeline.last : (timeline.steps[s]?.end ?? 0) + f,
+    b: ctx.paper
+      ? (timeline.steps[s + 1]?.start ?? m.finish)
+      : s === lastStep
+        ? timeline.last
+        : (timeline.steps[s]?.end ?? 0) + f,
   });
+  const stepInk = (a: number, b: number): string =>
+    ctx.paper ? sceneInk(ctx, [[a, b]]) : m.vis(a, b);
   const attrsOf = (s: number, attrs: Record<string, string | number>): string =>
     Object.entries({ ...attrs, step: s })
       .map(([k, v]) => ` data-pipe-${k}="${String(v).replace(/&/gu, "&amp;").replace(/"/gu, "&quot;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;")}"`)
       .join("");
   /** その段で動かなかった部品を薄く描く */
-  const dimmed = (lit: boolean, markup: string): string => (lit ? markup : `<g opacity="${ctx.dark ? P.dimDark : P.dim}" style="filter:grayscale(1)">${markup}</g>`);
+  const rest = currentDesign().reveal;
+  const firstCall = Math.max((rest?.lead ?? 0) * m.clockScale, timeline.steps[0]?.start ?? 0);
+  const activeInk = ctx.paper ? partInk(ctx, firstCall) : undefined;
+  const restingInk =
+    ctx.paper && rest
+      ? m.kf([
+          [0, { opacity: rest.faint }],
+          [m.restoring, { opacity: rest.faint }, EASE.inOut],
+          [m.finish, { opacity: rest.full }],
+        ])
+      : undefined;
+  const dimmed = (lit: boolean, markup: string): string =>
+    lit
+      ? activeInk
+        ? `<g class="dg-a" style="${activeInk}">${markup}</g>`
+        : markup
+      : restingInk
+        ? `<g class="dg-a" style="${restingInk}">${markup}</g>`
+        : `<g opacity="${ctx.dark ? P.dimDark : P.dim}" style="filter:grayscale(1)">${markup}</g>`;
+  const partyWindows = new Map<string, [number, number][]>();
+  const callWindow = (call: (typeof layout.calls)[number]): [number, number] => {
+    const { a, b } = spanOf(call.step);
+    const from = timeOf(call.step, call.event) ?? a;
+    const to = call.close ? (timeOf(call.close.step, call.close.event) ?? b) : b;
+    return [from, to];
+  };
+  const work = (ids: readonly string[], from: number, to: number): void => {
+    for (const id of new Set(ids)) {
+      const windows = partyWindows.get(id) ?? [];
+      windows.push([from, to]);
+      partyWindows.set(id, windows);
+    }
+  };
+  if (ctx.paper) {
+    for (const call of layout.calls) {
+      work([call.from, call.to], ...callWindow(call));
+    }
+    for (const flow of layout.flows) {
+      if (!flow.fresh) continue;
+      const { a, b } = spanOf(flow.step);
+      const from = timeOf(flow.step, flow.event) ?? a;
+      work(
+        [flow.from, flow.to, flow.token],
+        from,
+        Math.min(b, from + FLOW_MOVE.travel + FLOW_MOVE.pause),
+      );
+    }
+    for (const change of [...layout.levels, ...layout.plates]) {
+      const from = timeOf(change.step, change.event);
+      if (from === undefined) continue;
+      work([change.party], from, Math.min(spanOf(change.step).b, from + MOTION.pipe.level));
+    }
+  }
+  const partyInk = new Map(
+    [...parties.keys()].map((id) => [
+      id,
+      ctx.paper ? activityInk(ctx, partyWindows.get(id) ?? []) : "",
+    ]),
+  );
+  const partyPart = (id: string, markup: string): string =>
+    ctx.paper
+      ? `<g class="dg-a" data-reveal="pipe-member" style="${partyInk.get(id) ?? activityInk(ctx, partyWindows.get(id) ?? [])}">${markup}</g>`
+      : markup;
+  const member = (id: string, lit: boolean, markup: string): string =>
+    ctx.paper ? partyPart(id, markup) : dimmed(lit, markup);
   /** 流れた分が通る値の管の番号 */
   const pipeOfFlow = (fl: { token: string; from: string; to: string }): number =>
-    layout.valuePipes.findIndex((p) => p.token === fl.token && ((p.from === fl.from && p.to === fl.to) || (p.from === fl.to && p.to === fl.from)));
+    layout.valuePipes.findIndex(
+      (p) =>
+        p.token === fl.token &&
+        ((p.from === fl.from && p.to === fl.to) || (p.from === fl.to && p.to === fl.from)),
+    );
+  const usesPipe = (fl: PipeFlow, k: number): boolean => {
+    const v = layout.valuePipes[k];
+    if (layout.fixed === undefined || !v) return pipeOfFlow(fl) === k;
+    if (parties.get(v.to)?.shape !== "token")
+      return (
+        fl.token === v.token &&
+        ((fl.from === v.from && fl.to === v.to) || (fl.from === v.to && fl.to === v.from))
+      );
+    return fl.token === v.token && (fl.from === v.holder || fl.to === v.holder);
+  };
+  const valueWindows = ctx.paper ? layout.flows.flatMap(flow => {
+    if (!flow.fresh && flow.event === undefined) return [];
+    const { a, b } = spanOf(flow.step);
+    const from = timeOf(flow.step, flow.event) ?? a;
+    return [{flow, range: [from, Math.min(b, from + FLOW_MOVE.travel + FLOW_MOVE.pause)] as [number, number]}];
+  }) : [];
+  const tubeInk = new Map<string, string>();
+  const flowPart = (key: string, lit: boolean, match: (flow: PipeFlow) => boolean, markup: string): string => {
+    if (!ctx.paper) return dimmed(lit, markup);
+    let style = tubeInk.get(key);
+    if (!style) {
+      style = activityInk(ctx, valueWindows.filter(({flow}) => match(flow)).map(({range}) => range));
+      tubeInk.set(key, style);
+    }
+    return `<g class="dg-a" data-reveal="pipe-value" style="${style}">${markup}</g>`;
+  };
   const LF = LOG_TYPE;
   // 記録の札の見出しと状態の語は、組んだ図が描く言葉の語に呼ぶ側が渡した語を重ねて持つ (#3584、#3720)
   const LOG_STATE: Record<PipeEventChip["state"], string> = { ...layout.logWords.states, none: "" };
@@ -400,10 +511,22 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
     const color = e.state === "none" ? "rose" : STATE_COLOR[e.state];
     const tagW = textWidth(LOG_HEAD, LF.tag) + 14;
     const base = (yy: number, size: number): number => r1(yy + size * 0.36);
-    return `<g${attrs} class="dg-pp-log dg-pp-log-${e.state}" style="${cs(color)}"><rect class="box" x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" rx="${partRadius(ctx.corner, 10)}"/>` + `<rect class="tag" x="${r1(x + 10)}" y="${r1(y + 7)}" width="${r1(tagW)}" height="18" rx="${partRadius(ctx.corner, 9)}"/><text class="tagt" x="${r1(x + 10 + tagW / 2)}" y="${base(y + 16, 11)}" text-anchor="middle">${esc(LOG_HEAD)}</text>` + `<text x="${r1(x + 10 + tagW + 8)}" y="${base(y + 16, 13)}"><tspan class="k">${esc(party)}.</tspan><tspan class="f">${esc(e.name)}</tspan></text>` + `<text class="st" x="${r1(x + w - 12)}" y="${base(y + 16, 11)}" text-anchor="end">${esc(LOG_STATE[e.state] ?? "")}</text>` + (rows.length > 0 ? `<path class="hr" d="M ${r1(x + 1)} ${r1(y + 32)} H ${r1(x + w - 1)}"/>` : "") + rows.map((r, i) => {
-      const yy = y + 32 + 4 + 21 * i + 10.5;
-      return `<text x="${r1(x + 12)}" y="${base(yy, 12)}"><tspan class="n">${esc(r.name)}</tspan></text><text x="${r1(x + w - 12)}" y="${base(yy, 12)}" text-anchor="end"><tspan class="v">${esc(r.value)}</tspan></text>`;
-    }).join("") + `</g>`;
+    return (
+      `<g${attrs} class="dg-pp-log dg-pp-log-${e.state}" style="${cs(color)}"><rect class="box" x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" rx="${partRadius(ctx.corner, 10)}"/>` +
+      `<rect class="tag" x="${r1(x + 10)}" y="${r1(y + 7)}" width="${r1(tagW)}" height="18" rx="${partRadius(ctx.corner, 9)}"/><text class="tagt" x="${r1(x + 10 + tagW / 2)}" y="${base(y + 16, 11)}" text-anchor="middle">${esc(LOG_HEAD)}</text>` +
+      `<text x="${r1(x + 10 + tagW + 8)}" y="${base(y + 16, 13)}"><tspan class="k">${esc(party)}.</tspan><tspan class="f">${esc(e.name)}</tspan></text>` +
+      `<text class="st" x="${r1(x + w - 12)}" y="${base(y + 16, 11)}" text-anchor="end">${esc(LOG_STATE[e.state] ?? "")}</text>` +
+      (rows.length > 0
+        ? `<path class="hr" d="M ${r1(x + 1)} ${r1(y + 32)} H ${r1(x + w - 1)}"/>`
+        : "") +
+      rows
+        .map((r, i) => {
+          const yy = y + 32 + 4 + 21 * i + 10.5;
+          return `<text x="${r1(x + 12)}" y="${base(yy, 12)}"><tspan class="n">${esc(r.name)}</tspan></text><text x="${r1(x + w - 12)}" y="${base(yy, 12)}" text-anchor="end"><tspan class="v">${esc(r.value)}</tspan></text>`;
+        })
+        .join("") +
+      `</g>`
+    );
   };
   // ログの札の大きさを、描く時の大きさ (引数を1つ1行で足した札) に揃える。並べる時の札は引数の行を数えない狭い幅なので、
   // そのままでは呼び出しの札と札を置き直す所が、描いた札より狭い札を避ける (Tracelyth #215)
@@ -418,7 +541,10 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
   const RANK: CardKind[] = ["formula", "amount", "event"];
   // トークンの箱。槽をトークンごとの行に並べる形 (Tracelyth #168) は箱にトークンを持たせ、ほかの形は箱へ入る値のパイプから引く
   const tokenHome = (token: string | undefined): PipeParty | undefined =>
-    token === undefined ? undefined : boxes0.find((b) => b.token === token) ?? boxes0.find((b) => layout.valuePipes.some((v) => v.to === b.id && v.token === token));
+    token === undefined
+      ? undefined
+      : (boxes0.find((b) => b.token === token) ??
+        boxes0.find((b) => layout.valuePipes.some((v) => v.to === b.id && v.token === token)));
   // 固定した形の図で箱を持たないトークン (ETH) の額の札は、札入れに入れず流れのパイプの下に置いたままにする
   const looseAmount = (c: PipeChip): boolean => layout.fixed !== undefined && c.kind === "amount" && tokenHome(c.token) === undefined;
   const itemsOf = (s: number): CardItem[] => [
@@ -502,7 +628,9 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
         ...meshGaugeRects(),
         ...taken,
       ];
-      const calls = (layout.calls ?? []).flatMap((c) => (Array.isArray(c.points) && c.points.length > 1 ? segsOf(c.points) : []));
+      const calls = (layout.calls ?? []).flatMap((c) =>
+        Array.isArray(c.points) && c.points.length > 1 ? segsOf(c.points) : [],
+      );
       const usable = lefts.filter((L) => L.x >= P.margin && !others.some((o) => overlap(L, o)));
       const free = usable.find((L) => !calls.some((o) => overlap(L, o)));
       if (free) {
@@ -588,9 +716,20 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
       const wires: Rect[] =
         layout.fixed === undefined
           ? []
-          : [...(layout.calls ?? []), ...(layout.links ?? []).filter((l) => !l.label?.ticket), ...(meshBox ? (layout.valuePipes ?? []) : [])]
-              .flatMap((l) => (Array.isArray(l.points) && l.points.length > 1 ? segs(l.points) : []))
-              .map(([a, b]) => ({ x: Math.min(a[0], b[0]) - 3, y: Math.min(a[1], b[1]) - 3, w: Math.abs(b[0] - a[0]) + 6, h: Math.abs(b[1] - a[1]) + 6 }));
+          : [
+              ...(layout.calls ?? []),
+              ...(layout.links ?? []).filter((l) => !l.label?.ticket),
+              ...(meshBox ? (layout.valuePipes ?? []) : []),
+            ]
+              .flatMap((l) =>
+                Array.isArray(l.points) && l.points.length > 1 ? segs(l.points) : [],
+              )
+              .map(([a, b]) => ({
+                x: Math.min(a[0], b[0]) - 3,
+                y: Math.min(a[1], b[1]) - 3,
+                w: Math.abs(b[0] - a[0]) + 6,
+                h: Math.abs(b[1] - a[1]) + 6,
+              }));
       // 網型は箱ごとの札入れを箱の並びの同じ側に出すので、同じ段に先に置いた札入れと額の札も避ける (Tracelyth #225)
       const blockers: Rect[] = [
         ...(layout.housings ?? []),
@@ -704,69 +843,117 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
     const movedKeys = new Set<object>();
     const cardsAll: Card[] = [];
     const rebuild = (): void => {
-    obst.length = 0;
-    movedKeys.clear();
-    cardsAll.length = 0;
-    stacks.clear();
-    const keep = (x: number, y: number, w: number, h: number): void => {
-      if ([x, y, w, h].every((v) => Number.isFinite(v))) obst.push({ x, y, w, h });
-    };
-    const seg = (pts: readonly Point[], half: number): void =>
-      pts.slice(1).forEach((q, i) => {
-        const p = pts[i] as Point;
-        keep(Math.min(p[0], q[0]) - half, Math.min(p[1], q[1]) - half, Math.abs(q[0] - p[0]) + half * 2, Math.abs(q[1] - p[1]) + half * 2);
-      });
-    for (const p of layout.parties) {
-      keep(p.x, p.y, p.w, p.h);
-      if (p.label) keep(p.label.x, p.label.y, p.label.w, p.label.h);
-    }
-    for (const r of [...layout.housings ?? [], ...layout.glasses ?? [], ...layout.plates ?? [], ...layout.gauges ?? [], ...layout.folds ?? [], ...layout.callTags ?? [], ...layout.revertTags ?? []]) keep(r.x, r.y, r.w, r.h);
-    timeline.steps.forEach((_, s) => {
-      const st = stackOf(s);
-      for (const k of st.map.keys()) movedKeys.add(k);
-      for (const c of st.cards) {
-        keep(c.x, c.y, c.w, c.h);
-        cardsAll.push(c);
+      obst.length = 0;
+      movedKeys.clear();
+      cardsAll.length = 0;
+      stacks.clear();
+      const keep = (x: number, y: number, w: number, h: number): void => {
+        if ([x, y, w, h].every((v) => Number.isFinite(v))) obst.push({ x, y, w, h });
+      };
+      const seg = (pts: readonly Point[], half: number): void =>
+        pts.slice(1).forEach((q, i) => {
+          const p = pts[i] as Point;
+          keep(
+            Math.min(p[0], q[0]) - half,
+            Math.min(p[1], q[1]) - half,
+            Math.abs(q[0] - p[0]) + half * 2,
+            Math.abs(q[1] - p[1]) + half * 2,
+          );
+        });
+      for (const p of layout.parties) {
+        keep(p.x, p.y, p.w, p.h);
+        if (p.label) keep(p.label.x, p.label.y, p.label.w, p.label.h);
       }
-    });
-    for (const c of [...layout.chips, ...layout.events]) if (!movedKeys.has(c) && !("kind" in c && c.kind === "return")) keep(c.x, c.y, c.w, c.h);
-    for (const l of layout.lanes) seg(l.points, 13);
-    // 移す額の札が通る道も避ける
-    for (const fl of layout.flows ?? []) seg(fl.points, 24);
-    for (const l of layout.mains ?? []) seg(l.points, 13);
-    for (const l of [...layout.valuePipes ?? [], ...layout.stubs ?? []]) seg(l.points, 15);
-    for (const l of layout.writes ?? []) seg(l.points, 4);
-    for (const t of layout.ties ?? []) keep(t.x - 4, Math.min(t.y1, t.y2), 8, Math.abs(t.y2 - t.y1));
-    for (const bu of layout.buses ?? []) keep(Math.min(bu.x1, bu.x2), bu.y - 15, Math.abs(bu.x2 - bu.x1), 30);
-    for (const tk of layout.tanks ?? []) keep(tk.x, tk.y, tk.w, tk.h);
-    // 券で描く値は線を描かず、券の置き場は後で決めるので、呼び出しの札が避ける物に数えない (Tracelyth #221)
-    for (const l of (layout.links ?? []).filter((x) => !x.label?.ticket)) {
-      seg(l.points, 3);
-      for (const r of l.delta ? [l.label, l.delta] : [l.label]) keep(r.x, r.y, r.w, r.h);
-    }
+      for (const r of [
+        ...(layout.housings ?? []),
+        ...(layout.glasses ?? []),
+        ...(layout.plates ?? []),
+        ...(layout.gauges ?? []),
+        ...(layout.folds ?? []),
+        ...(layout.callTags ?? []),
+        ...(layout.revertTags ?? []),
+      ])
+        keep(r.x, r.y, r.w, r.h);
+      timeline.steps.forEach((_, s) => {
+        const st = stackOf(s);
+        for (const k of st.map.keys()) movedKeys.add(k);
+        for (const c of st.cards) {
+          keep(c.x, c.y, c.w, c.h);
+          cardsAll.push(c);
+        }
+      });
+      for (const c of [...layout.chips, ...layout.events])
+        if (!movedKeys.has(c) && !("kind" in c && c.kind === "return")) keep(c.x, c.y, c.w, c.h);
+      for (const l of layout.lanes) seg(l.points, 13);
+      // 移す額の札が通る道も避ける
+      for (const fl of layout.flows ?? []) seg(fl.points, 24);
+      for (const l of layout.mains ?? []) seg(l.points, 13);
+      for (const l of [...(layout.valuePipes ?? []), ...(layout.stubs ?? [])]) seg(l.points, 15);
+      for (const l of layout.writes ?? []) seg(l.points, 4);
+      for (const t of layout.ties ?? [])
+        keep(t.x - 4, Math.min(t.y1, t.y2), 8, Math.abs(t.y2 - t.y1));
+      for (const bu of layout.buses ?? [])
+        keep(Math.min(bu.x1, bu.x2), bu.y - 15, Math.abs(bu.x2 - bu.x1), 30);
+      for (const tk of layout.tanks ?? []) keep(tk.x, tk.y, tk.w, tk.h);
+      // 券で描く値は線を描かず、券の置き場は後で決めるので、呼び出しの札が避ける物に数えない (Tracelyth #221)
+      for (const l of (layout.links ?? []).filter((x) => !x.label?.ticket)) {
+        seg(l.points, 3);
+        for (const r of l.delta ? [l.label, l.delta] : [l.label]) keep(r.x, r.y, r.w, r.h);
+      }
     };
     rebuild();
     const GAP = 8;
     // 呼び出しごとの時間。開いてから戻るまでのうち、子の呼び出しが開いていない間がその呼び出しの「今」
     const calls1 = [...layout.calls].filter((c) => c.label).sort((u, v) => u.index - v.index);
-    const laneOf = (c: PipeCallLane): PipeLane | undefined => layout.lanes.find((x) => x.call === c.index && x.step === c.step) ?? layout.lanes.find((x) => x.call === c.index);
-    const TIMES = new Map(calls1.map((c): [number, { open: number; close: number }] => {
-      const lane = laneOf(c);
-      const open = (lane ? timeOf(lane.step, lane.opened) : undefined) ?? spanOf(c.step).a;
-      const close = c.close ? timeOf(c.close.step, c.close.event) ?? spanOf(c.close.step).b : timeline.last;
-      return [c.index, { open, close }];
-    }));
-    const timesOf = (i: number): { open: number; close: number } => TIMES.get(i) ?? { open: 0, close: 0 };
-    const kidsOf = (c: PipeCallLane): PipeCallLane[] => calls1.filter((k) => (k.depth ?? 0) === (c.depth ?? 0) + 1 && timesOf(k.index).open >= timesOf(c.index).open && timesOf(k.index).open < timesOf(c.index).close);
-    const minus = (win: [number, number], holes: readonly [number, number][]): [number, number][] => holes.reduce((acc: [number, number][], [h0, h1]) => acc.flatMap(([u, v]) => h1 <= u || h0 >= v ? ([[u, v]] as [number, number][]) : [...(h0 > u ? [[u, h0] as [number, number]] : []), ...(h1 < v ? [[h1, v] as [number, number]] : [])]), [win]);
-    const NOW = new Map(calls1.map((c): [number, [number, number][]] => {
-      const { open, close } = timesOf(c.index);
-      const holes = kidsOf(c).map((k): [number, number] => [timesOf(k.index).open, timesOf(k.index).close]);
-      const all = minus([open, close], holes).filter(([u, v]) => v - u > 0.05);
-      // 子の呼び出しの後に戻った時間が短い時は、親の札を出し直さない
-      return [c.index, all.filter(([u, v], i) => i === 0 || v - u >= 1.2)];
-    }));
-    const meets = (w1: readonly [number, number][], w2: readonly [number, number][]): boolean => w1.some(([u1, v1]) => w2.some(([u2, v2]) => u1 < v2 && u2 < v1));
+    const laneOf = (c: PipeCallLane): PipeLane | undefined =>
+      layout.lanes.find((x) => x.call === c.index && x.step === c.step) ??
+      layout.lanes.find((x) => x.call === c.index);
+    const TIMES = new Map(
+      calls1.map((c): [number, { open: number; close: number }] => {
+        const lane = laneOf(c);
+        const open = (lane ? timeOf(lane.step, lane.opened) : undefined) ?? spanOf(c.step).a;
+        const close = c.close
+          ? (timeOf(c.close.step, c.close.event) ?? spanOf(c.close.step).b)
+          : timeline.last;
+        return [c.index, { open, close }];
+      }),
+    );
+    const timesOf = (i: number): { open: number; close: number } =>
+      TIMES.get(i) ?? { open: 0, close: 0 };
+    const kidsOf = (c: PipeCallLane): PipeCallLane[] =>
+      calls1.filter(
+        (k) =>
+          (k.depth ?? 0) === (c.depth ?? 0) + 1 &&
+          timesOf(k.index).open >= timesOf(c.index).open &&
+          timesOf(k.index).open < timesOf(c.index).close,
+      );
+    const minus = (win: [number, number], holes: readonly [number, number][]): [number, number][] =>
+      holes.reduce(
+        (acc: [number, number][], [h0, h1]) =>
+          acc.flatMap(([u, v]) =>
+            h1 <= u || h0 >= v
+              ? ([[u, v]] as [number, number][])
+              : [
+                  ...(h0 > u ? [[u, h0] as [number, number]] : []),
+                  ...(h1 < v ? [[h1, v] as [number, number]] : []),
+                ],
+          ),
+        [win],
+      );
+    const NOW = new Map(
+      calls1.map((c): [number, [number, number][]] => {
+        const { open, close } = timesOf(c.index);
+        const holes = kidsOf(c).map((k): [number, number] => [
+          timesOf(k.index).open,
+          timesOf(k.index).close,
+        ]);
+        const all = minus([open, close], holes).filter(([u, v]) => v - u > 0.05);
+        // 子の呼び出しの後に戻った時間が短い時は、親の札を出し直さない
+        return [c.index, all.filter(([u, v], i) => i === 0 || v - u >= 1.2)];
+      }),
+    );
+    const meets = (w1: readonly [number, number][], w2: readonly [number, number][]): boolean =>
+      w1.some(([u1, v1]) => w2.some(([u2, v2]) => u1 < v2 && u2 < v1));
     const items: CallItem[] = [];
     for (const c of calls1) {
       const lane = laneOf(c);
@@ -807,7 +994,21 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
         return { x: x0, y: y0, w: Math.max(p.x + p.w, p.label.x + p.label.w) - x0, h: Math.max(p.y + p.h, p.label.y + p.label.h) - y0 };
       };
       // 札入れは箱の位置から作り直すため、箱の手前と後ろを広げる切れ目を探す時は札入れを外す (cards を false にする)
-      const rigid = (cards = true): Rect[] => [...layout.parties.map(unite), ...layout.housings ?? [], ...layout.tanks ?? [], ...layout.plates ?? [], ...layout.chips ?? [], ...layout.events ?? [], ...layout.folds ?? [], ...layout.gauges ?? [], ...(layout.links ?? []).filter((l) => !l.label?.ticket).flatMap((l) => l.delta ? [l.label, l.delta] : [l.label]), ...cards ? cardsAll : []].filter((r) => [r.x, r.y, r.w, r.h].every((v) => Number.isFinite(v)));
+      const rigid = (cards = true): Rect[] =>
+        [
+          ...layout.parties.map(unite),
+          ...(layout.housings ?? []),
+          ...(layout.tanks ?? []),
+          ...(layout.plates ?? []),
+          ...(layout.chips ?? []),
+          ...(layout.events ?? []),
+          ...(layout.folds ?? []),
+          ...(layout.gauges ?? []),
+          ...(layout.links ?? [])
+            .filter((l) => !l.label?.ticket)
+            .flatMap((l) => (l.delta ? [l.label, l.delta] : [l.label])),
+          ...(cards ? cardsAll : []),
+        ].filter((r) => [r.x, r.y, r.w, r.h].every((v) => Number.isFinite(v)));
       const gapsOf = (axis: "x" | "y", cards = true): [number, number][] => {
         const ivs = rigid(cards).map((r): [number, number] => (axis === "y" ? [r.y, r.y + r.h] : [r.x, r.x + r.w])).sort((u, v) => u[0] - v[0]);
         const out2: [number, number][] = [];
@@ -858,8 +1059,14 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
               ...(layout.enclosures ?? []),
               ...meshGaugeRects(),
               ...layout.chips.filter((x) => x.kind === "return" && x.w > 0).map(restOf),
-              ...timeline.steps.flatMap((_, s) => (shownWith(spanOf(s).a, spanOf(s).b) ? stackOf(s).cards : [])),
-              ...(layout.events ?? []).filter((e) => !timeline.steps.some((_, s) => stackOf(s).map.has(e)) && shownWith(spanOf(e.step).a, spanOf(e.step).b)),
+              ...timeline.steps.flatMap((_, s) =>
+                shownWith(spanOf(s).a, spanOf(s).b) ? stackOf(s).cards : [],
+              ),
+              ...(layout.events ?? []).filter(
+                (e) =>
+                  !timeline.steps.some((_, s) => stackOf(s).map.has(e)) &&
+                  shownWith(spanOf(e.step).a, spanOf(e.step).b),
+              ),
             ];
             // 札は管の縁からも離す。管は16pxの太さで描くので、線の真ん中から8外を管の縁とする (Tracelyth #209)
             const lineBoxes: Rect[] = [...(layout.calls ?? []), ...(layout.valuePipes ?? []), ...(layout.links ?? []), ...(layout.writes ?? [])].flatMap((l) =>
@@ -976,13 +1183,23 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
         }
         for (const c of timeline.steps.flatMap((_, s) => stackOf(s).cards)) if (c.x + c.w + P.margin > layout.width) layout.width = c.x + c.w + P.margin;
       }
-      for (const fl of layout.fixed !== undefined ? [] : layout.flows ?? []) {
+      for (const fl of layout.fixed !== undefined ? [] : (layout.flows ?? [])) {
         const pts = fl.points;
         if (pts.length < 2) continue;
-        const box = layout.parties.find((p) => p.shape === "token" && pts.slice(1).some((q, i) => {
-          const p0 = pts[i] as Point;
-          return Math.abs(q[1] - p0[1]) < 1 && q[1] > p.y && q[1] < p.y + p.h && Math.min(p0[0], q[0]) < p.x && Math.max(p0[0], q[0]) > p.x + p.w;
-        }));
+        const box = layout.parties.find(
+          (p) =>
+            p.shape === "token" &&
+            pts.slice(1).some((q, i) => {
+              const p0 = pts[i] as Point;
+              return (
+                Math.abs(q[1] - p0[1]) < 1 &&
+                q[1] > p.y &&
+                q[1] < p.y + p.h &&
+                Math.min(p0[0], q[0]) < p.x &&
+                Math.max(p0[0], q[0]) > p.x + p.w
+              );
+            }),
+        );
         if (!box) continue;
         const chip = layout.chips.find((c) => c.step === fl.step && c.kind === "amount" && c.token === fl.token);
         const label = chip?.text ?? `${fl.amount} ${fl.token}`;
@@ -999,7 +1216,16 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
             continue;
           }
           // 図の全体を通る縦の切れ目が無い時は、段の間の高さで切れ目を折り、上の段と下の段で別の位置を切る
-          const segsAll = [...layout.lanes, ...layout.calls, ...layout.valuePipes ?? [], ...layout.flows ?? [], ...layout.writes ?? [], ...(layout.mains ?? []).flatMap((x) => x.branches ?? [])].flatMap((l) => (l.points ?? []).slice(1).map((q, i): [Point, Point] => [l.points[i] as Point, q]));
+          const segsAll = [
+            ...layout.lanes,
+            ...layout.calls,
+            ...(layout.valuePipes ?? []),
+            ...(layout.flows ?? []),
+            ...(layout.writes ?? []),
+            ...(layout.mains ?? []).flatMap((x) => x.branches ?? []),
+          ].flatMap((l) =>
+            (l.points ?? []).slice(1).map((q, i): [Point, Point] => [l.points[i] as Point, q]),
+          );
           // 動かない物は切れ目を探す間に変わらないので 1 度だけ集める (#3751)
           const still = rigid(false);
           const clearAt = (x: number, keep2: (r: Rect) => boolean): boolean => !still.some((r) => keep2(r) && r.x < x && r.x + r.w > x);
@@ -1017,7 +1243,7 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
             const b = Math.max(cl, ct);
             const crossing = segsAll.some(([p, q]) => (p[1] - jog) * (q[1] - jog) < 0 && Math.max(p[0], q[0]) > a && Math.min(p[0], q[0]) < b) || (layout.ties ?? []).some((t) => (t.y1 - jog) * (t.y2 - jog) < 0 && t.x > a && t.x < b);
             if (crossing) continue;
-            shifter.shift("x", (y) => y < jog ? ct : cl, need - (hi - lo), []);
+            shifter.shift("x", (y) => (y < jog ? ct : cl), need - (hi - lo), []);
             rebuild();
             break;
           }
@@ -1198,7 +1424,11 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
       ].filter((r) => r && [r.x, r.y, r.w, r.h].every((v) => Number.isFinite(v)));
       // 呼び出しの線と値のパイプは太い管で描くので、管の太さの半分を足して離す
       const lines: [Point, Point, number][] = [
-        ...[...(layout.calls ?? []), ...(layout.valuePipes ?? [])].flatMap((o) => (Array.isArray(o.points) && o.points.length > 1 ? segs(o.points).map(([a, b]): [Point, Point, number] => [a, b, PIPE_PAD]) : [])),
+        ...[...(layout.calls ?? []), ...(layout.valuePipes ?? [])].flatMap((o) =>
+          Array.isArray(o.points) && o.points.length > 1
+            ? segs(o.points).map(([a, b]): [Point, Point, number] => [a, b, PIPE_PAD])
+            : [],
+        ),
         ...(layout.ties ?? []).map((t): [Point, Point, number] => [[t.x, t.y1], [t.x, t.y2], 6]),
       ];
       const crosses = (r: Rect): boolean =>
@@ -1274,8 +1504,16 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
       // 呼び出しの線と値のパイプと2人を結ぶ線にも札を重ねない。線が札の上を通ると、線が札の縁に被って見える (Tracelyth #221)
       // 呼び出しの線と値のパイプは太い管で描くので、管の太さの半分を足して離す
       const lineSegs: [Point, Point, number][] = [
-        ...[...(layout.calls ?? []), ...(layout.valuePipes ?? [])].flatMap((l) => (Array.isArray(l.points) && l.points.length > 1 ? segs(l.points).map(([a, b]): [Point, Point, number] => [a, b, PIPE_PAD]) : [])),
-        ...(layout.links ?? []).flatMap((l) => (Array.isArray(l.points) && l.points.length > 1 ? segs(l.points).map(([a, b]): [Point, Point, number] => [a, b, 4]) : [])),
+        ...[...(layout.calls ?? []), ...(layout.valuePipes ?? [])].flatMap((l) =>
+          Array.isArray(l.points) && l.points.length > 1
+            ? segs(l.points).map(([a, b]): [Point, Point, number] => [a, b, PIPE_PAD])
+            : [],
+        ),
+        ...(layout.links ?? []).flatMap((l) =>
+          Array.isArray(l.points) && l.points.length > 1
+            ? segs(l.points).map(([a, b]): [Point, Point, number] => [a, b, 4])
+            : [],
+        ),
       ];
       const onLine = (r: Rect): boolean =>
         lineSegs.some(([a, b, pad]) => Math.min(a[0], b[0]) - pad < r.x + r.w && r.x < Math.max(a[0], b[0]) + pad && Math.min(a[1], b[1]) - pad < r.y + r.h && r.y < Math.max(a[1], b[1]) + pad);
@@ -1366,11 +1604,27 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
       .filter((h) => !h.enclosed)
       .map((h) => {
         const attrs = ` class="dg-pp-housing" data-pipe-housing="${h.party}"`;
-        return frameShape(ctx.corner, attrs, h, `<rect${attrs} x="${r1(h.x)}" y="${r1(h.y)}" width="${r1(h.w)}" height="${r1(h.h)}" rx="${P.tank.radius + P.housing.pad / 2}"/>`);
+        const housing = frameShape(
+          ctx.corner,
+          attrs,
+          h,
+          `<rect${attrs} x="${r1(h.x)}" y="${r1(h.y)}" width="${r1(h.w)}" height="${r1(h.h)}" rx="${P.tank.radius + P.housing.pad / 2}"/>`,
+        );
+        return partyPart(h.party, housing);
       }),
-    ...layout.mains.map((main) => callCase(main, ctx.corner)),
+    ...layout.mains.map(main => callCase(main, ctx.corner, ctx.paper ? (part, to) => {
+      const windows = layout.calls.filter(c => c.from === main.from && (to === undefined || c.to === to)).map(callWindow);
+      return `<g class="dg-a" data-reveal="pipe-run" style="${activityInk(ctx, windows)}">${part}</g>`;
+    } : undefined)),
     // 名前のすぐ下に入れ物が在る時の短い線は、切れ端に見えるので描かない (Tracelyth #221)
-    ...layout.ties.filter((t) => t.y2 - t.y1 >= 24).map((t) => `<path class="dg-pp-tie" d="M ${r1(t.x)} ${r1(t.y1)} V ${r1(t.y2)}"/>`),
+    ...layout.ties
+      .filter((t) => t.y2 - t.y1 >= 24)
+      .map((t) =>
+        partyPart(
+          t.party,
+          `<path class="dg-pp-tie"${ctx.paper ? ` data-pipe-tie="${esc(t.party)}"` : ""} d="M ${r1(t.x)} ${r1(t.y1)} V ${r1(t.y2)}"/>`,
+        ),
+      ),
   ];
 
   // 光る呼び出しの管。全ての段の分を値の管より先に描き、値の管の下をくぐらせる
@@ -1396,7 +1650,20 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
     // 一番外の呼び出しが戻って全てが確定した段は、送り手から出る管を確定の色で光らせる
     for (const c of layout.calls.filter((x) => x.depth === 0 && x.close?.how === "return" && x.close.step === s)) {
       const t = timeOf(s, c.close?.event) ?? a;
-      parts.push(litPipe({ kind: c.kind, width: c.width, points: c.lit }, ctx.corner, on({ branch: `${c.from}>${c.to}`, call: c.index, pipe: "done" }), m.vis(t, b), true));
+      parts.push(
+        litPipe(
+          { kind: c.kind, width: c.width, points: c.lit },
+          ctx.corner,
+          on({ branch: `${c.from}>${c.to}`, call: c.index, pipe: "done" }),
+          ctx.paper
+            ? m.kf([
+                [0, { opacity: 0 }, "step-end"],
+                [t, { opacity: rest!.done }],
+              ])
+            : m.vis(t, b),
+          true,
+        ),
+      );
     }
     // 内側の呼び出しは、戻った後もその段の間は管を落ち着いた色で残す。
     // 地の細い線だけになると、外側の呼び出しの管より細く平らに見えるため (Tracelyth #209)
@@ -1404,10 +1671,19 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
       const t = timeOf(s, c.close?.event) ?? a;
       const d = pipeLine(c.lit ?? c.points, ctx.corner);
       parts.push(
-        `<g class="dg-a" style="${m.vis(t, b)}"><g${on({ branch: `${c.from}>${c.to}`, call: c.index, pipe: "back" })} class="dg-pp-cstream" style="${cs("blue")}"><path class="dg-pp-ctrack" d="${d}"/></g>${kindCore({ kind: c.kind, width: c.width }, d)}</g>`,
+        `<g class="dg-a" style="${
+          ctx.paper
+            ? m.kf([
+                [0, { opacity: 0 }, "step-end"],
+                [t, { opacity: rest!.done }],
+              ])
+            : m.vis(t, b)
+        }"><g${on({ branch: `${c.from}>${c.to}`, call: c.index, pipe: "back" })} class="dg-pp-cstream" style="${cs("blue")}"><path class="dg-pp-ctrack" d="${d}"/></g>${kindCore({ kind: c.kind, width: c.width }, d)}</g>`,
       );
     }
-    out.push(`<g class="dg-a" data-pipe-frame="${s}" data-pipe-layer="calls" style="${m.vis(a, b)}">${parts.join("")}</g>`);
+    out.push(
+      `<g class="dg-a" data-pipe-frame="${s}" data-pipe-layer="calls" style="${stepInk(a, b)}">${parts.join("")}</g>`,
+    );
   });
   // くぐる所。値の管の縁で呼び出しの管を切る
   const half = P.bus.case / 2 + 2;
@@ -1425,22 +1701,19 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
     const since = (t: number | undefined): Shown[] => (t === undefined ? whole : [[t, b + f]]);
     const until = (t: number): Shown[] => [[a, t + f]];
     /** 時刻 `t` に出る部品。時刻を持たない部品は段の絵と一緒に出る */
-    const appear = (t: number | undefined, markup: string): string => (t === undefined ? markup : `<g class="dg-a" style="${m.vis(t, b)}">${markup}</g>`);
+    const appear = (t: number | undefined, markup: string): string =>
+      t === undefined ? markup : `<g class="dg-a" style="${stepInk(t, b)}">${markup}</g>`;
     /** 段の始まりから時刻 `t` まで見える部品 */
-    const vanish = (t: number, markup: string): string => `<g class="dg-a" style="${m.vis(a, t)}">${markup}</g>`;
+    const vanish = (t: number, markup: string): string =>
+      `<g class="dg-a" style="${stepInk(a, t)}">${markup}</g>`;
     const on = (attrs: Record<string, string | number>): string => attrsOf(s, attrs);
     const pillOf = (party: string) => layout.pills.find((p) => p.step === s && p.party === party);
     const parts: string[] = [];
     const here = layout.flows.filter((x) => x.step === s);
     // 固定した形の図 (Tracelyth #165) は槽ごとにトークンの箱へパイプを引くので、送る人と受ける人の両方のパイプを濃くする
     // 2人の槽を結ぶパイプ (Tracelyth #168) は、その2人の間の流れで濃くする
-    const usesPipe = (fl: PipeFlow, k: number): boolean => {
-      const v = layout.valuePipes[k];
-      if (layout.fixed === undefined || !v) return pipeOfFlow(fl) === k;
-      if (parties.get(v.to)?.shape !== "token") return fl.token === v.token && ((fl.from === v.from && fl.to === v.to) || (fl.from === v.to && fl.to === v.from));
-      return fl.token === v.token && (fl.from === v.holder || fl.to === v.holder);
-    };
-    const moved = (k: number): boolean => here.some((fl) => usesPipe(fl, k) && (fl.fresh || fl.event !== undefined));
+    const moved = (k: number): boolean =>
+      here.some((fl) => usesPipe(fl, k) && (fl.fresh || fl.event !== undefined));
     // 帳簿型の分配管と母線型の母線 (Tracelyth #168) は、枝より先に壁を、枝の後に空洞を描き、枝とのつなぎ目を開ける
     const trunks = [
       ...(layout.busLines ?? []).map((x) => ({ token: x.token, d: `M ${r1(x.x1)} ${r1(x.y)} H ${r1(x.x2)}`, len: x.x2 - x.x1 })),
@@ -1449,12 +1722,38 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
     const trunkLit = (x: { token: string }): boolean => here.some((fl) => fl.token === x.token && (fl.fresh || fl.event !== undefined));
 
     // 値の管。その段で流れた管と、流れた分の印が替わった管だけを濃く描く
-    for (const x of trunks) parts.push(dimmed(trunkLit(x), `<g data-pipe-trunk="${esc(x.token)}"><path class="dg-pp-pcase" d="${x.d}"/></g>`));
+    for (const x of trunks)
+      parts.push(
+        flowPart(
+          x.token, trunkLit(x), flow => flow.token === x.token,
+          `<g data-pipe-trunk="${esc(x.token)}"><path class="dg-pp-pcase" d="${x.d}"/></g>`,
+        ),
+      );
     layout.valuePipes.forEach((pipe, k) =>
-      parts.push(dimmed(moved(k), valuePipe(pipe.points, ctx.corner, on({ value: pipe.token, pipe: k, ...(pipe.holder !== undefined ? { holder: pipe.holder } : {}) })))),
+      parts.push(
+        flowPart(
+          String(k), moved(k), flow => usesPipe(flow,k),
+          valuePipe(
+            pipe.points,
+            ctx.corner,
+            on({
+              value: pipe.token,
+              pipe: k,
+              ...(pipe.holder !== undefined ? { holder: pipe.holder } : {}),
+            }),
+          ),
+        ),
+      ),
     );
-    for (const x of trunks) parts.push(dimmed(trunkLit(x), `<g data-pipe-trunk="${esc(x.token)}"><path class="dg-pp-pbore" d="${x.d}"/></g>`));
-    for (const stub of layout.stubs) parts.push(dimmed(false, valuePipe(stub.points, ctx.corner, on({ stub: stub.token }))));
+    for (const x of trunks)
+      parts.push(
+        flowPart(
+          x.token, trunkLit(x), flow => flow.token === x.token,
+          `<g data-pipe-trunk="${esc(x.token)}"><path class="dg-pp-pbore" d="${x.d}"/></g>`,
+        ),
+      );
+    for (const stub of layout.stubs)
+      parts.push(flowPart(stub.token, false, flow => flow.token === stub.token, valuePipe(stub.points, ctx.corner, on({ stub: stub.token }))));
     // 移す額の札がトークンの箱に入って出る図 (固定した形を持たない図) の、札を飲み込む箱
     const gulpOf = (path: readonly Point[]): PipeParty | undefined =>
       layout.fixed !== undefined
@@ -1464,7 +1763,13 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
               p.shape === "token" &&
               path.slice(1).some((q, i) => {
                 const p0 = path[i] as Point;
-                return Math.abs(q[1] - p0[1]) < 1 && q[1] > p.y && q[1] < p.y + p.h && Math.min(p0[0], q[0]) < p.x && Math.max(p0[0], q[0]) > p.x + p.w;
+                return (
+                  Math.abs(q[1] - p0[1]) < 1 &&
+                  q[1] > p.y &&
+                  q[1] < p.y + p.h &&
+                  Math.min(p0[0], q[0]) < p.x &&
+                  Math.max(p0[0], q[0]) > p.x + p.w
+                );
               }),
           );
     // 移す額の札と流れの先は、同じ時刻に同じ角を通る (Tracelyth #168)。道の頭から進んだ割合と時刻の組を返す
@@ -1525,17 +1830,28 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
         if (!fl.fresh || t === undefined) return [`${head}<path class="dg-pp-tpast" d="${d}"/></g>`];
         return [appear(timeAt(planOf(fl, t), frac), `${head}<path class="dg-pp-mtrack" d="${d}"/></g>`)];
       });
-      const holder: Record<string, string> = over.holder !== undefined ? { holder: over.holder } : {};
-      parts.push(dimmed(moved(br.over), `<g${on({ ...holder, bridge: `${br.over}-${br.under}` })}><path class="dg-pp-gap" d="${d}"/><path class="dg-pp-pcase" d="${d}"/><path class="dg-pp-pbore" d="${d}"/>${liquid.join("")}</g>`));
+      const holder: Record<string, string> =
+        over.holder !== undefined ? { holder: over.holder } : {};
+      parts.push(
+        flowPart(
+          String(br.over), moved(br.over), flow => usesPipe(flow,br.over),
+          `<g${on({ ...holder, bridge: `${br.over}-${br.under}` })}><path class="dg-pp-gap" d="${d}"/><path class="dg-pp-pcase" d="${d}"/><path class="dg-pp-pbore" d="${d}"/>${liquid.join("")}</g>`,
+        ),
+      );
     }
     // 帳簿型の枝の弁 (Tracelyth #168)。値がその枝を通る段は、流れが始まる時から弁を開いた色で描く。弁は移す額の札より前に描き、札を弁の上に通す
     for (const [k, v] of layout.valuePipes.entries()) {
       if (!v.valve) continue;
       const fl = here.find((x) => x.fresh && x.points.length > 1 && usesPipe(x, k));
-      const t = fl ? timeOf(s, fl.event) ?? a : undefined;
+      const t = fl ? (timeOf(s, fl.event) ?? a) : undefined;
       const holder = v.holder ?? "";
       // 帳簿型の枝は縦に走るので、弁は縦の管の弁で描く
-      parts.push(dimmed(moved(k), `<g${on({ holder })}>${valve(v.valve.x, v.valve.y, true, on({ valve: holder }), t === undefined ? "" : m.vis(t, b))}</g>`));
+      parts.push(
+        flowPart(
+          String(k), moved(k), flow => usesPipe(flow,k),
+          `<g${on({ holder })}>${valve(v.valve.x, v.valve.y, true, on({ valve: holder }), t === undefined ? "" : m.vis(t, b))}</g>`,
+        ),
+      );
     }
     // 額の札は管を進ませず描かない (Tracelyth #221)。額は槽と箱の行の数え上げと、槽の下の差の文字が見せる。
     // 箱を通り抜ける流れだけは、箱が額を呑んでから吐くまでの間に箱を囲む輪を描き、その間を受け手に渡す
@@ -1560,8 +1876,22 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
       // 帳簿型 (Tracelyth #168) の箱は囲みの張り出しが箱の形になるので、箱の枠を描かず名前だけを描く
       const bare = (layout.ledgers ?? []).some((l) => l.box === p.id);
       // 前の値と今の値を並べて見せる行を持つ段は、その段に呼ばれなくても箱を薄くしない (#3721)
-      const changed = layout.plates.some((x) => x.party === p.id && x.step === s && x.boxed && x.was !== undefined);
-      parts.push((bare ? "" : frame(ctx, "dg-pp-tokbg", p, P.token.radius)) + dimmed(involved || changed, tokenBox(p, involved, undefined, ctx, whole, on({ party: p.id, role: p.role }) + nodeAttr(p.id), bare)));
+      const changed = layout.plates.some(
+        (x) => x.party === p.id && x.step === s && x.boxed && x.was !== undefined,
+      );
+      const shell = bare ? "" : frame(ctx, "dg-pp-tokbg", p, P.token.radius);
+      const box = tokenBox(
+        p,
+        involved,
+        undefined,
+        ctx,
+        whole,
+        on({ party: p.id, role: p.role }) + nodeAttr(p.id),
+        bare,
+      );
+      parts.push(
+        ctx.paper ? partyPart(p.id, shell + box) : shell + dimmed(involved || changed, box),
+      );
     }
     // 槽と水。水と数は、変わった出来事の時刻に段の始まりの値から今の値へ替わる
     for (const g of layout.glasses.filter((x) => x.step === s)) {
@@ -1593,8 +1923,16 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
               ? level(lv, g, ctx, whole, attrs)
               : vanish(t, level(prev, g, ctx, until(t), "")) + appear(t, level(lv, g, ctx, since(t), attrs, lv.from ? t : undefined));
       }
-      const lit = lv?.event !== undefined || layout.converters.some((c) => c.step === s && c.party === g.party && c.active);
-      parts.push(dimmed(lit, tank(g, edgeOf(lv), inside, ctx, whole, on({ tank: g.party, token: g.token }))));
+      const lit =
+        lv?.event !== undefined ||
+        layout.converters.some((c) => c.step === s && c.party === g.party && c.active);
+      parts.push(
+        member(
+          g.party,
+          lit,
+          tank(g, edgeOf(lv), inside, ctx, whole, on({ tank: g.party, token: g.token })),
+        ),
+      );
     }
     for (const c of layout.converters.filter((x) => x.step === s)) parts.push(dimmed(c.active, converter(c, on({ converter: c.party }))));
     // 値の札と書き込む管
@@ -1626,7 +1964,7 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
       }
       const lit = p.event !== undefined || p.boxed;
       if (t === undefined || !prev) {
-        parts.push(dimmed(lit, plate(p, ctx, whole, attrs) + beforeOf(p, whole)));
+        parts.push(member(p.party, lit, plate(p, ctx, whole, attrs) + beforeOf(p, whole)));
         continue;
       }
       const counts = p.boxed ? countSteps(prev.text?.text, p.text?.text) : [];
@@ -1640,12 +1978,43 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
         const nums = [
           `<g class="dg-pp-tplate dg-pp-tplate-${prev.state}" style="${cs(STATE_COLOR[prev.state])}"><g class="dg-a" style="${countShown(m, a, t, false)}">${write(ctx.ink, `dg-pp-tval${was ? " dg-pp-tval-on" : ""}${wide(prev.text.text)}`, prev.text.x, prev.text.base, prev.text.text, was ? T.rowNow : T.rowValue, until(t))}</g></g>`,
         ];
-        counts.forEach((v, k) => nums.push(row(write(undefined, cls, p.text.x, p.text.base, v, T.rowNow), t + slice * k, t + slice * (k + 1), false)));
-        nums.push(row(write(ctx.ink, cls, p.text.x, p.text.base, p.text.text, T.rowNow, since(t)), t + slice * counts.length, b, true));
-        parts.push(dimmed(lit, vanish(t, plate(prev, ctx, until(t), "", true) + beforeOf(prev, until(t))) + appear(t, plate(p, ctx, since(t), attrs, true) + beforeOf(p, since(t))) + nums.join("")));
+        counts.forEach((v, k) =>
+          nums.push(
+            row(
+              write(undefined, cls, p.text.x, p.text.base, v, T.rowNow),
+              t + slice * k,
+              t + slice * (k + 1),
+              false,
+            ),
+          ),
+        );
+        nums.push(
+          row(
+            write(ctx.ink, cls, p.text.x, p.text.base, p.text.text, T.rowNow, since(t)),
+            t + slice * counts.length,
+            b,
+            true,
+          ),
+        );
+        parts.push(
+          member(
+            p.party,
+            lit,
+            vanish(t, plate(prev, ctx, until(t), "", true) + beforeOf(prev, until(t))) +
+              appear(t, plate(p, ctx, since(t), attrs, true) + beforeOf(p, since(t))) +
+              nums.join(""),
+          ),
+        );
         continue;
       }
-      parts.push(dimmed(lit, vanish(t, plate(prev, ctx, until(t), "") + beforeOf(prev, until(t))) + appear(t, plate(p, ctx, since(t), attrs) + beforeOf(p, since(t)))));
+      parts.push(
+        member(
+          p.party,
+          lit,
+          vanish(t, plate(prev, ctx, until(t), "") + beforeOf(prev, until(t))) +
+            appear(t, plate(p, ctx, since(t), attrs) + beforeOf(p, since(t))),
+        ),
+      );
     }
     // 計器。確かめた段は、確かめた時刻に針が振れて通ったかの印が付く。計器は薄くしない
     for (const g of layout.gauges.filter((x) => x.step === s)) {
@@ -1672,7 +2041,8 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
       const involved = pillOf(p.id)?.involved ?? false;
       const attrs = on({ party: p.id, role: p.role }) + nodeAttr(p.id);
       parts.push(
-        dimmed(
+        member(
+          p.id,
           involved,
           p.shape === "round"
             ? avatar(p, involved, ctx, whole, attrs, look, `url(#${defId(ctx, "av")})`)
@@ -1691,7 +2061,8 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
     // 札入れ (Tracelyth #168)。札入れへ動かした札は、段ごとに決めた札入れの中の所へずらして描く
     const offs = stackOf(s);
     const offPrev: Stack = s > 0 ? stackOf(s - 1) : { map: new Map(), cards: [] };
-    const shifted = (o: { dx: number; dy: number } | undefined, markup: string): string => (o ? `<g transform="translate(${r1(o.dx)} ${r1(o.dy)})">${markup}</g>` : markup);
+    const shifted = (o: { dx: number; dy: number } | undefined, markup: string): string =>
+      o ? `<g transform="translate(${r1(o.dx)} ${r1(o.dy)})">${markup}</g>` : markup;
     for (const card of offs.cards) {
       const rect = `<rect class="dg-pp-lcard" x="${r1(card.x)}" y="${r1(card.y)}" width="${r1(card.w)}" height="${r1(card.h)}" rx="${partRadius(ctx.corner, 10)}"/>`;
       parts.push(card.until === undefined ? appear(card.t, rect) : vanish(card.until, appear(card.t, rect)));
@@ -1809,8 +2180,11 @@ export function drawPipe(layout: PipeLayout, timeline: Timeline, ctx: Ctx): { ba
       ctx.pieces?.push({ kind: "card", text: t.text, rect: { x: t.x, y: t.y, w: t.w, h: t.h }, shown: since(at) });
     }
     // 畳んだ箱
-    for (const fold of layout.folds.filter((x) => x.step === s)) parts.push(foldBox(fold, ctx, whole, ` data-pipe-step="${s}"`));
-    out.push(`<g class="dg-a" data-pipe-frame="${s}" style="${m.vis(a, b)}">${parts.join("")}</g>`);
+    for (const fold of layout.folds.filter((x) => x.step === s))
+      parts.push(foldBox(fold, ctx, whole, ` data-pipe-step="${s}"`));
+    out.push(
+      `<g class="dg-a" data-pipe-frame="${s}" style="${stepInk(a, b)}">${parts.join("")}</g>`,
+    );
   });
   out.push(...GULPS);
   out.push(...TAGS);

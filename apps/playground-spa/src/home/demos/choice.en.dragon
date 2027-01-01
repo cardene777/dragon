@@ -1,0 +1,17 @@
+flow Accept the return or not
+
+box ask as Return request [icon: clipboard-list]
+choice day as Within 14 days?
+choice worn as Worn outside?
+box no as Not accepted [color: rose, icon: ban]
+box back as Refund [color: blue, icon: hand-coins]
+
+about day: Counted from the day the parcel arrived.
+about worn: Checked on a photo of the soles.
+
+step Check
+  ask -> day
+  day -> worn: yes
+  day -> no: no
+  worn -> back: no
+  worn -> no: yes

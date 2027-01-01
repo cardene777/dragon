@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * 列の図の層の見た目 (#3625)。
+ * 担当表の層の見た目 (#3625)。
  *
- * 列の図 (`lineup`) の見た目に `[shape: layers]` を足す。新しい図の種類は足さず、今の `box` と `item` と `line` と `note` をそのまま使う。
+ * 担当表 (`lineup`) の見た目に `[shape: layers]` を足す。新しい図の種類は足さず、今の `box` と `item` と `line` と `note` をそのまま使う。
  * 箱 (`box`) を書いた順に上から横の帯に重ね、帯の左に層の名前と説明 (`box` の `[note: ]`) を出す。
  * 段の中に `line <層>: <札>` を書くと、その段で札がその層の帯へ下り、`note <層>: <文>` を書くと、その段でその層の帯に印を出して後の段でも残す。
  * 層と層の間に矢印は描かない。9つ以上の層と、層の見た目で描かない行 (`[order: none]`、`seal`、`open`、`pick`、`stamp`、`role`) は読む時に断る。
@@ -111,7 +111,7 @@ const noteEvent = (box: string, text: string): Json => ({ type: "swap", box, tex
 
 /**
  * 3 つの層を上から重ね、取引の札 1 枚が段ごとに 1 つずつ下りる最小の層の図。段 1 と段 2 で、札が下りた層に印を出す。
- * `shape` を外すと、同じ箱とチップと段の今の列の図になる
+ * `shape` を外すと、同じ箱とチップと段の今の担当表になる
  */
 function smallLayers(shape: string | null = "layers"): Json {
   return {
@@ -190,7 +190,7 @@ describe("層の見た目の原本の JSON (#3625)", () => {
     // 層の見た目のほかの綴りは、見た目の欄を指して断る
     const wrong = validate(smallLayers("stack"));
     expect(pointers(wrong), "層の見た目のほかの綴りの誤りの場所").toContain("/lineup/shape");
-    // 列の図の見た目の欄は、列の図のほかの種類の図には書けない
+    // 担当表の見た目の欄は、担当表のほかの種類の図には書けない
     const chart = { version: 2, kind: "chart", title: "量", lineup: { shape: "layers" }, chart: { shape: "bar", items: [{ id: "a", name: "甲" }] }, blocks: {}, steps: [{ title: "一", body: "甲。", events: [{ type: "set", item: "a", value: 1 }] }] };
     expect(pointers(validate(chart)), "量の図に書いた列の図の見た目の誤りの場所").toContain("/lineup");
     // 見本の記法から作った原本も検査を通る
@@ -316,7 +316,7 @@ describe("層の見た目の描き方 (#3625)", () => {
       expect(seat?.from, `段 ${s + 1} の札が前の層の席から滑らない`).toEqual(before ? [before.x, before.y] : undefined);
       expect((seat?.y ?? 0) > (before?.y ?? 0), `段 ${s + 1} の札が前の層より下に下りない`).toBe(true);
     }
-    // 列の図の見た目を書かない同じ図は、今どおり札を横に並べ、層の見た目で並べない
+    // 担当表の見た目を書かない同じ図は、今どおり札を横に並べ、層の見た目で並べない
     const plain = render(smallLayers(null)).layout;
     expect(plain.arrangement, "見た目を書かない列の図の並べ方").toBe("row");
     expect(plain.bands ?? [], "見た目を書かない列の図の帯").toEqual([]);
@@ -368,7 +368,7 @@ describe("層の見た目の描き方 (#3625)", () => {
       for (const width of [undefined, 390]) {
         const rendered = render(source, lang, width);
         const layout = layersOf(rendered, `${where} (幅 ${width ?? "既定"})`);
-        // 層と層の間に矢印を置かず、列の図の矢印 (置き場と札の間、名前の下の向き、「この先」の帯の間) も描かない
+        // 層と層の間に矢印を置かず、担当表の矢印 (置き場と札の間、名前の下の向き、「この先」の帯の間) も描かない
         expect(layout.arrows ?? [], `${where} (幅 ${width ?? "既定"}) の矢印 (layout.arrows)`).toEqual([]);
         const motion = motionFrom(rendered as unknown as Rendered);
         expect(partsOf(motion, ".dg-ln-arrow, .dg-ln-ha, .dg-ln-aa, [data-lineup-ahead-arrow]").length, `${where} (幅 ${width ?? "既定"}) の描いた矢印`).toBe(0);
@@ -407,7 +407,7 @@ describe("層の見た目で描けない列の図 (#3625)", () => {
       ["選ぶ", ["lineup Layers [shape: layers]", ...boxes(2), ...tail, "  pick L1"], 7, at("  pick L1", "pick")],
       ["札", ["lineup Layers [shape: layers]", ...boxes(2), ...tail, "  stamp L1: Done"], 7, at("  stamp L1: Done", "stamp")],
       ["役の宣言", ["lineup Layers [shape: layers]", ...boxes(2), "role Seller", ...tail], 3, at("role Seller", "role")],
-      // 列の図の見た目は layers だけで、列の図と量の図のほかの種類の図には見た目を書けない
+      // 担当表の見た目は layers だけで、担当表とグラフのほかの種類の図には見た目を書けない
       ["ほかの綴りの見た目", ["lineup Layers [shape: stack]", ...boxes(2), ...tail], 0, -1],
       ["時系列図の見た目", ["sequence Layers [shape: layers]", "box a", "box b", "step One", "  say Sends.", "  a -> b: Send"], 0, -1],
     ];
@@ -421,7 +421,7 @@ describe("層の見た目で描けない列の図 (#3625)", () => {
         expect(KANA.test(first?.message ?? ""), `${name} の誤りの文の言葉 (${lang}): ${first?.message}`).toBe(lang === "ja");
       }
     }
-    // 8つの層は層の見た目で読み、見た目を書かない列の図は 9 つの箱でも今どおり読む
+    // 8つの層は層の見た目で読み、見た目を書かない担当表は 9 つの箱でも今どおり読む
     const accepted: [string, string[]][] = [
       ["8つの層", ["lineup Layers [shape: layers]", ...boxes(MOST_LAYERS), ...tail]],
       ["見た目を書かない 9 つの箱", ["lineup Lanes", ...boxes(MOST_LAYERS + 1), ...tail]],

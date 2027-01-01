@@ -1,0 +1,8 @@
+nest Where the shipping fee changes
+box world as Overseas [amount: $28, icon: globe]
+box jp as Japan [in: world, amount: $8, icon: map]
+gauge amount as Count [on: world, limit: 10, unit: pairs, over: Limit]
+
+step Read
+  say Read the result.
+  set amount: 4

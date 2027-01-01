@@ -2,5 +2,6 @@
 import type { BlockUses } from "../../gallery";
 
 export const uses = {
+  "head:numbers": (v) => v.diagram.numbers !== undefined,
   "attr:edge.call": (v) => v.events.some((e) => e.type === "call" && e.call !== undefined),
 } satisfies BlockUses;

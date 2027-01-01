@@ -9,4 +9,7 @@ export interface SnapshotApi {
 }
 
 /** 見本ごと、描き方ごとの指紋。鍵は `<file>|<描き方>|<svg か layout か timeline か json>` */
-export declare function fingerprints(api: SnapshotApi): Record<string, string>;
+export declare function fingerprints(
+  api: SnapshotApi,
+  include?: (file: string) => boolean,
+): Record<string, string>;

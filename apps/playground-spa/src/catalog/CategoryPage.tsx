@@ -15,8 +15,24 @@
  */
 import { diagramToHtml } from "@cardenelabs/dragon/light";
 import { createFigureHeader, type FigureHeader } from "@cardenelabs/dragon/header";
-import { type Diagram, NOTATION_WORDS, PALETTES, parseNotation, readDiagram, renderDiagram, type Theme } from "@cardenelabs/dragon/light";
-import { type CSSProperties, Fragment, type ReactElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type Diagram,
+  NOTATION_WORDS,
+  parseNotation,
+  readDiagram,
+  renderDiagram,
+  type Theme,
+} from "@cardenelabs/dragon/light";
+import {
+  type CSSProperties,
+  Fragment,
+  type ReactElement,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 
 import { type ExportFigure, ExportMenu, exportFigureIn } from "../editor/ExportMenu";
@@ -24,11 +40,14 @@ import { ZOOM_RANGE, ZOOM_STEP, zoomed } from "../editor/fit";
 import { paintHtml } from "../editor/highlight-html";
 import { paintJson, paintNotation, type Span } from "../editor/highlight";
 import { useFittedFigure } from "../editor/useFittedFigure";
-import { type ExampleKey, exampleInfo, exampleText, LATER_EXAMPLES } from "../examples";
+import { EXAMPLE_TEXTS, type ExampleKey, exampleInfo, exampleText } from "../examples";
+import { kindSection } from "../kind-groups";
 import { toHash } from "../share";
 import { useLater } from "../site/later";
 import { KindState } from "../site/KindState";
+import { useReadings } from "../site/kinds";
 import { follow, PATHS } from "../site/routes";
+import { SITE_PALETTES } from "../site/site-colors";
 import { usePhone } from "../site/usePhone";
 import { useRoom } from "../site/useRoom";
 import { type Lang, TEXT } from "../text";
@@ -83,12 +102,24 @@ interface Props {
  * 届く前は道筋と名前と説明と、右の図の枠だけを出し、枠の高さを先に取って届いた時に頁が跳ねないようにする
  */
 export function CategoryPage(props: Props): ReactElement {
-  const later = useLater(LATER_EXAMPLES);
-  return later.status === "ready" ? <CategoryContent {...props} /> : <CategoryPending kind={props.kind} lang={props.lang} failed={later.status === "failed"} />;
+  const later = useLater(EXAMPLE_TEXTS);
+  return later.status === "ready" ? (
+    <CategoryContent {...props} />
+  ) : (
+    <CategoryPending kind={props.kind} lang={props.lang} failed={later.status === "failed"} />
+  );
 }
 
 /** 道筋と分類の名前と説明。見本の数は届いた後だけ出す */
-function CategoryHero({ kind, lang, counts }: { kind: Kind; lang: Lang; counts: { total: number; shown: number } | null }): ReactElement {
+function CategoryHero({
+  kind,
+  lang,
+  counts,
+}: {
+  kind: Kind;
+  lang: Lang;
+  counts: { total: number; shown: number } | null;
+}): ReactElement {
   const t = TEXT[lang];
   const c = CATALOG_TEXT[lang];
   const kindName = t.shelf.kinds[kind];
@@ -117,20 +148,38 @@ function CategoryHero({ kind, lang, counts }: { kind: Kind; lang: Lang; counts: 
             <span className="catalog-count" data-catalog="count">
               {c.total(counts.total)}
             </span>
-            {counts.shown !== counts.total && <span className="catalog-count catalog-count-filter">{c.showing(counts.shown)}</span>}
+            {counts.shown !== counts.total && (
+              <span className="catalog-count catalog-count-filter">{c.showing(counts.shown)}</span>
+            )}
           </>
         ) : (
           <span className="catalog-count" aria-hidden="true" style={{ visibility: "hidden" }}>
             {c.total(0)}
           </span>
         )}
+        <a
+          className="catalog-docs"
+          data-catalog="docs"
+          href={`${PATHS.docs}#${kindSection(kind)}`}
+          onClick={(e) => follow(e)}
+        >
+          {c.howTo}
+        </a>
       </div>
     </div>
   );
 }
 
 /** 後から読む見本が届く前の分類の頁。読めなかった時は図の枠に読み直す釦を出す */
-function CategoryPending({ kind, lang, failed }: { kind: Kind; lang: Lang; failed: boolean }): ReactElement {
+function CategoryPending({
+  kind,
+  lang,
+  failed,
+}: {
+  kind: Kind;
+  lang: Lang;
+  failed: boolean;
+}): ReactElement {
   const c = CATALOG_TEXT[lang];
   return (
     <div className="catalog-page" data-catalog="category" data-later={failed ? "failed" : "loading"}>
@@ -152,6 +201,8 @@ function CategoryPending({ kind, lang, failed }: { kind: Kind; lang: Lang; faile
 function CategoryContent({ kind, lang, theme, palette: sitePalette }: Props): ReactElement {
   const c = CATALOG_TEXT[lang];
   const keys = samplesOf(kind);
+  const parts = partsOf(kind);
+  const inputs = inputsOf(kind);
   const [query, setQuery] = useState("");
   // 部品の頁の見本の札から来た時は、`#` の後ろの見本を選んだ状態で開く。分類を移ると頁ごと置き直すので、開いた時に 1 度だけ読む
   const [picked, setPicked] = useState<ExampleKey | null>(() => sampleFromHash(keys));
@@ -235,23 +286,31 @@ function CategoryContent({ kind, lang, theme, palette: sitePalette }: Props): Re
         </section>
       </div>
 
-      <section className="catalog-section catalog-uses" data-catalog="uses" aria-label={c.uses}>
-        <header className="catalog-section-head">
-          <h2 className="catalog-section-title">{c.uses}</h2>
-          <p className="catalog-section-lead">{c.usesLead}</p>
-        </header>
-        <div className="catalog-part-grid">
-          {partsOf(kind).map((part) => (
-            <PartCard key={part.id} part={part} lang={lang} name="uses-part" />
-          ))}
-          {inputsOf(kind).map((block) => (
-            <article className="catalog-part-card" key={block.name}>
-              <h3><code>{block.name}</code></h3>
-              <p>{Object.keys(block.fields).map(field => <code key={field}>{field} </code>)}</p>
-            </article>
-          ))}
-        </div>
-      </section>
+      {parts.length + inputs.length > 0 && (
+        <section className="catalog-section catalog-uses" data-catalog="uses" aria-label={c.uses}>
+          <header className="catalog-section-head">
+            <h2 className="catalog-section-title">{c.uses}</h2>
+            <p className="catalog-section-lead">{c.usesLead}</p>
+          </header>
+          <div className="catalog-part-grid">
+            {parts.map((part) => (
+              <PartCard key={part.id} part={part} lang={lang} name="uses-part" />
+            ))}
+            {inputs.map((block) => (
+              <article className="catalog-part-card" key={block.name}>
+                <h3>
+                  <code>{block.name}</code>
+                </h3>
+                <p>
+                  {Object.keys(block.fields).map((field) => (
+                    <code key={field}>{field} </code>
+                  ))}
+                </p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       {expanded && current !== undefined && (
         <Overlay sample={current} lang={lang} theme={theme} palette={palette} onClose={() => setExpanded(false)} />
@@ -284,20 +343,35 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
   const info = exampleInfo(sample, lang);
   const title = info?.title ?? sample;
   // 言葉を替えると見本の記法も替わるので、記法が替わった時だけ読み直して描き直す
-  const diagram = useMemo(() => diagramOf(text), [text]);
+  const ready = useReadings(text).status === "ready";
+  const diagram = useMemo(() => (ready ? diagramOf(text) : null), [text, ready]);
   const host = useRef<HTMLDivElement>(null);
-  const [controls, setControls] = useState<HTMLDivElement | null>(null);
-  const [step, setStep] = useState(0);
   const [factor, setFactor] = useState(1);
   const [copied, setCopied] = useState(false);
   const phone = usePhone();
   const stage = useRef<HTMLDivElement>(null);
   const room = useRoom();
+  const fullHeight = diagram?.try?.shape === "scenes";
   // 決めた高さの枠に収まらなかった図の扱いと、決めた時の図と画面の高さ (#3250)。
   // 図か画面の高さが替わったら決めた高さの枠に戻し、測り直して決め直す
-  const [tall, setTall] = useState<{ diagram: Diagram | null; room: number; shape: "grow" | "follow" } | null>(null);
-  const shape = tall !== null && tall.diagram === diagram && tall.room === room ? tall.shape : null;
-  const fit = useFittedFigure(host, diagram, { palette, theme, lang, onStep: setStep, controls, fitHeight: shape === "follow" });
+  const [tall, setTall] = useState<{
+    diagram: Diagram | null;
+    room: number;
+    shape: "grow" | "follow";
+  } | null>(null);
+  const shape = fullHeight
+    ? "grow"
+    : tall !== null && tall.diagram === diagram && tall.room === room
+      ? tall.shape
+      : null;
+  const fit = useFittedFigure(host, diagram, {
+    palette,
+    theme,
+    lang,
+    onStep: () => undefined,
+    fitHeight: shape === "follow",
+    grow: fullHeight,
+  });
 
   // 決めた高さの枠で測った倍率の図が枠に収まらない時、伸ばした枠が上の帯を除いた画面に収まるなら
   // 枠を図の高さまで伸ばし、収まらないなら決めた高さの枠で寄って追う図にする。
@@ -307,7 +381,7 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
     const frame = el?.querySelector<HTMLElement>(".dg-frame");
     if (shape !== null || !fit || fit.diagram !== diagram || !el || !frame || frame.offsetHeight === 0) return;
     if (fit.frame <= frame.offsetHeight) return;
-    // 枠の外 (再生の釦の帯と上の罫) の高さは見せ方で変わらない
+    // 上の罫の高さは見せ方で変わらない
     const needed = fit.frame + el.offsetHeight - frame.offsetHeight;
     // 横に送る図 (配管の図、#3398) は寄って追う図に替わらないので、画面より高くても枠を伸ばす
     setTall({ diagram, room, shape: needed <= room || fit.pan ? "grow" : "follow" });
@@ -319,9 +393,6 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
     return () => window.clearTimeout(timer);
   }, [copied]);
 
-  const count = diagram?.steps.length ?? 0;
-  const now = diagram?.steps[Math.min(step, count - 1)];
-  const phased = count > 1 && now !== undefined;
   const scale = fit ? zoomed(fit.scale, factor) : null;
   // 倍率の釦は図を見ている間だけ押せる。コードの見出しでは図が隠れていて、押しても変わって見えない
   const zoomable = fit !== null && view === "figure";
@@ -350,7 +421,13 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
     window.setTimeout(() => URL.revokeObjectURL(blob), 30_000);
   };
   /** 今描いている図の SVG か、判定の表の書き出す絵の形 (#3891)。帯の書き出す窓と画像のコピーが撮る */
-  const figure = (): ExportFigure | null => exportFigureIn(host.current, () => (diagram ? renderDiagram(diagram, { picture: true, palette, theme, lang }).svg : undefined));
+  const figure = (film = false): ExportFigure | null =>
+    exportFigureIn(
+      host.current,
+      () =>
+        diagram ? renderDiagram(diagram, { picture: true, palette, theme, lang }).svg : undefined,
+      film,
+    );
 
   // 帯の頭は図を組み込んだ先と同じ物を package に作らせ、印と題を描かせる。ボタンと 2 行目の中身は下で差し込む (#3713)
   const barHost = useRef<HTMLDivElement>(null);
@@ -370,7 +447,6 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
   return (
     <article className="catalog-preview-card">
       <div className="catalog-bar" data-catalog="bar" ref={barHost} />
-      <button type="button" className="catalog-open-html" data-catalog="open-html" onClick={openHtml}>{c.openHtml}</button>
       {bar &&
         createPortal(
           <>
@@ -382,12 +458,19 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
               <span className="pg-icon" data-icon="open" aria-hidden="true" />
               {c.editor}
             </a>
+            <button type="button" data-action="html" data-catalog="open-html" onClick={openHtml}>
+              <span className="pg-icon" data-icon="html" aria-hidden="true" />
+              {c.openHtml}
+            </button>
             <CopyMenu lang={lang} text={text} editorHref={editorHref} figure={figure} />
             <ExportMenu
               t={t.stage}
               lang={lang}
               figure={figure}
-              timeline={() => (diagram ? renderDiagram(diagram, { palette, theme, lang }).timeline : undefined)}
+              diagram={() => diagram ?? null}
+              timeline={() =>
+                diagram ? renderDiagram(diagram, { palette, theme, lang }).timeline : undefined
+              }
               source={() => text}
               palette={palette}
               theme={theme}
@@ -403,13 +486,12 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
       {bar &&
         createPortal(
           <>
-            {diagram && <div className="catalog-playback" data-catalog="playback" ref={setControls} />}
             <label className="catalog-option">
               <span className="catalog-option-label">{t.palette}</span>
               <span className="catalog-select-field">
                 <select className="catalog-select" data-catalog="palette" value={choice} onChange={(e) => onChoice(e.target.value)}>
                   <option value={SAME}>{c.sameAsSite}</option>
-                  {Object.values(PALETTES).map((p) => (
+                  {SITE_PALETTES.map((p) => (
                     <option key={p.id} value={p.id}>
                       {t.paletteNames[p.id] ?? p.name}
                     </option>
@@ -417,8 +499,14 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
                 </select>
               </span>
             </label>
-            <div className="catalog-zoom" role="group" aria-label={t.stage.zoom}>
-              <ZoomButton name="zoom-out" icon="zoom-out" label={t.stage.zoomOut} disabled={!zoomable || scale === ZOOM_RANGE[0]} onClick={() => zoomBy(1 / ZOOM_STEP)} />
+            <div className="catalog-zoom" role="group" aria-label={t.stage.zoom} hidden={!zoomable}>
+              <ZoomButton
+                name="zoom-out"
+                icon="zoom-out"
+                label={t.stage.zoomOut}
+                disabled={!zoomable || scale === ZOOM_RANGE[0]}
+                onClick={() => zoomBy(1 / ZOOM_STEP)}
+              />
               {phone ? (
                 <button
                   type="button"
@@ -436,8 +524,22 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
                   {level}
                 </span>
               )}
-              <ZoomButton name="zoom-in" icon="zoom-in" label={t.stage.zoomIn} disabled={!zoomable || scale === ZOOM_RANGE[1]} onClick={() => zoomBy(ZOOM_STEP)} />
-              {!phone && <ZoomButton name="fit" icon="fit" label={t.stage.fit} disabled={!zoomable} onClick={() => setFactor(1)} />}
+              <ZoomButton
+                name="zoom-in"
+                icon="zoom-in"
+                label={t.stage.zoomIn}
+                disabled={!zoomable || scale === ZOOM_RANGE[1]}
+                onClick={() => zoomBy(ZOOM_STEP)}
+              />
+              {!phone && (
+                <ZoomButton
+                  name="fit"
+                  icon="fit"
+                  label={t.stage.fit}
+                  disabled={!zoomable}
+                  onClick={() => setFactor(1)}
+                />
+              )}
             </div>
           </>,
           bar.settings,
@@ -448,24 +550,17 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
         className="catalog-preview-stage pg-figure"
         data-catalog="stage"
         data-kind={diagram?.kind}
-        data-phased={phased ? "on" : undefined}
         data-tall={shape ?? undefined}
         hidden={view !== "figure"}
         style={fit && scale !== null ? ({ "--fig-w": `${fit.width * scale}px`, "--frame-h": `${fit.frame}px` } as CSSProperties) : undefined}
       >
-        {phased && (
-          <p className="pg-phase" data-catalog="phase-badge">
-            <span className="pg-phase-dot" aria-hidden="true" />
-            {t.stage.phase(step + 1, count, now.title)}
-          </p>
-        )}
         <KindState kind={diagram?.kind} lang={lang} />
         <div className="pg-player" ref={host} />
       </div>
-      {view === "figure" && now?.body && (
+      {view === "figure" && info?.about && (
         <div className="catalog-preview-note">
-          <p className="catalog-step-note" data-catalog="step-note">
-            {now.body}
+          <p className="catalog-step-note" data-catalog="about">
+            {info.about}
           </p>
         </div>
       )}
@@ -644,7 +739,8 @@ interface OverlayProps {
 function Overlay({ sample, lang, theme, palette, onClose }: OverlayProps): ReactElement {
   const text = sampleText(sample, lang);
   const info = exampleInfo(sample, lang);
-  const diagram = useMemo(() => diagramOf(text), [text]);
+  const ready = useReadings(text).status === "ready";
+  const diagram = useMemo(() => (ready ? diagramOf(text) : null), [text, ready]);
   const host = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   // 札を画面いっぱいに取り、図は送らずに全体が見えるよう枠の幅と高さに収める。高さに収めると字が読めない図は寄って追う図になる (#3047)

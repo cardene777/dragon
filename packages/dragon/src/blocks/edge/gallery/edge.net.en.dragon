@@ -1,0 +1,7 @@
+net What sells together with shoes
+box shoe as Running shoes [main, note: 320 pairs a month]
+box sock as Socks
+
+step Read
+  say Read the result.
+  shoe -> sock: Check

@@ -3,6 +3,7 @@
  *
  * 外の頁がiframeで`/embed#z=<縮めた記法>`か`/embed#n=<記法>`を開くと、記法をSDKの`mountDragon`で帯つきの図にする。
  * 帯と再生の部品の言葉は`?lang=ja`か`?lang=en`で決め、無い時は英語にする。iframeの中からは置いた頁の`lang`属性を読めないため。
+ * 再生の操作を置く時は、URLに `controls=one` または `controls=full` を指定する。
  * 記法の形はエディタで開くURLと同じで、`#`の後ろは頁を配るサーバーへ送られない。
  *
  * 描けた・描けなかった (`dragon-render`)、段が変わった (`dragon-step`)、エクスポートした (`dragon-export`)、
@@ -36,8 +37,11 @@ function showError(root: HTMLElement, message: string): void {
 
 /** 埋め込みの頁を`root`に置く */
 export async function openEmbed(root: HTMLElement): Promise<void> {
-  const asked = new URLSearchParams(location.search).get("lang");
+  const query = new URLSearchParams(location.search);
+  const asked = query.get("lang");
   const lang = asked === "ja" || asked === "en" ? asked : undefined;
+  const playback = query.get("controls");
+  const controls = playback === "one" || playback === "full" ? playback : undefined;
   const html = document.documentElement;
   html.dataset.embed = "";
   if (lang) html.lang = lang;
@@ -58,7 +62,7 @@ export async function openEmbed(root: HTMLElement): Promise<void> {
     return;
   }
   try {
-    mountDragon(root, source, { lang });
+    mountDragon(root, source, { lang, ...(controls ? { controls } : {}) });
   } catch (error) {
     // 描けなかった知らせは mountDragon が送った
     showError(root, error instanceof Error ? error.message : String(error));

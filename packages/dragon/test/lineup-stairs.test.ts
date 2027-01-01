@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * 列の図の階段の層の見た目 (#3640)。
+ * 担当表の階段の層の見た目 (#3640)。
  *
- * 列の図 (`lineup`) の見た目に `[shape: stairs]` を足す。層の見た目 (`[shape: layers]`) と同じ `box` と `item` と `line` と `note` の行のまま、
+ * 担当表 (`lineup`) の見た目に `[shape: stairs]` を足す。層の見た目 (`[shape: layers]`) と同じ `box` と `item` と `line` と `note` の行のまま、
  * 層を `box` を書いた順に上から置き、下の層ほど同じ幅だけ右へずらした階段にする。段の中の `line <層>: <札>` で札がその層の段へ下り、層と層の間に札が歩く線を描かない。
  * 層の箱に `[time: <長さ>]` を書くと、その層で掛かった時間にする。全ての箱に書くか、どの箱にも書かない。時間が掛からない層には `0s` を書ける。
  * 長さを書いた図は経った時間の目盛りを置き、数字を 1、2、5 に 10 の累乗を掛けた間隔で 0 から置き、単位を箱に書いた中で一番大きい単位にする。
@@ -154,7 +154,7 @@ const SMALL_TIMES = ["20s", "1min", "0s"];
 
 /**
  * 3 つの層を階段に置き、動画の札 1 枚が段ごとに 1 つずつ下りる最小の階段の図。段 1 と段 2 で、札が下りた層に印を出す。
- * `times` を `null` にすると長さを書かない。`shape` を外すと、同じ箱とチップと段の今の列の図になる
+ * `times` を `null` にすると長さを書かない。`shape` を外すと、同じ箱とチップと段の今の担当表になる
  */
 function smallStairs(
   times: readonly (string | undefined)[] | null = SMALL_TIMES,
@@ -302,7 +302,7 @@ describe("階段の見た目の原本の JSON (#3640)", () => {
       validate(smallStairs(["20s", undefined, "0s"])).ok,
       "一部の箱にだけ長さを書いた階段の見た目が検査を通る",
     ).toBe(false);
-    // 階段の見た目でない列の図の箱の長さは、箱を指して断る
+    // 階段の見た目でない担当表の箱の長さは、箱を指して断る
     for (const [where, shape] of [
       ["見た目を書かない列の図", null],
       ["層の見た目の列の図", "layers"],
@@ -513,7 +513,7 @@ describe("階段の見た目の描き方 (#3640)", () => {
       });
       expect(crossing.length, `${k} 番目と ${k + 1} 番目の段の間の線`).toBe(0);
     }
-    // 列の図の見た目を書かない同じ図は、今どおり札を横に並べる
+    // 担当表の見た目を書かない同じ図は、今どおり札を横に並べる
     const plain = render(smallStairs(null, null)).layout;
     expect(plain.arrangement, "見た目を書かない列の図の並べ方").toBe("row");
   });

@@ -1,5 +1,5 @@
 /**
- * 配管の図の組んだ並べ方を生成物に収め、描く時に道を探さずに使う (#3748)。
+ * お金の流れ図の組んだ並べ方を生成物に収め、描く時に道を探さずに使う (#3748)。
  *
  * 収めた並べ方は鍵に、原本 (畳んだ箱を開いた後の図) と言葉と code の指紋を持つ。鍵が合う並べ方だけを使い、合わない時はその場で組む。
  * 重い描き比べ (配管の原本の全てと、新しい process の 1 回目) は準備の file (`pipe-stored-layout.prepare.ts`) が済ませる。
@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import { planPage } from "../src/export/page";
 import { pageHtml } from "../src/export/html";
 import { renderDiagram } from "../src/core";
+import { withDesign } from "../src/look/design";
 import { parts } from "../src/kinds/pipe";
 import * as pipeLayout from "../src/kinds/pipe/layout";
 import { parseNotation } from "../src/parser";
@@ -134,8 +135,20 @@ describe("収めた並べ方で描く (#3748)", () => {
     const [first] = stored;
     expect(first, "並べ方を集められない").toBeDefined();
     const withKey = (key: string): Stored[] => [{ key, layout: (first as Stored).layout }];
-    expect(usedStored(render(source, { lang: "ja", layouts: withKey(keyOf(model, { lang: "ja" })) })), "今の code の指紋の鍵の並べ方を使わない").toBe(true);
-    expect(usedStored(render(source, { lang: "ja", layouts: withKey(keyOf(model, { lang: "ja" }, "another-src")) })), "別の code の指紋の鍵の並べ方を使った").toBe(false);
+    const same = withDesign("handwritten", () => keyOf(model, { lang: "ja" }));
+    expect(
+      usedStored(render(source, { lang: "ja", layouts: withKey(same) })),
+      "今の code の指紋の鍵の並べ方を使わない",
+    ).toBe(true);
+    expect(
+      usedStored(
+        render(source, {
+          lang: "ja",
+          layouts: withKey(keyOf(model, { lang: "ja" }, "another-src")),
+        }),
+      ),
+      "別の code の指紋の鍵の並べ方を使った",
+    ).toBe(false);
   });
 
   it("src-fingerprint-covers-every-src-file", async () => {
@@ -170,22 +183,32 @@ describe("収めた並べ方で描く (#3748)", () => {
     }
     expect(fingerprint(join(REPO, "packages/dragon/src")), "package の src の指紋").toMatch(/^[0-9a-f]{64}$/u);
     const config = readFileSync(join(REPO, "packages/dragon/tsup.config.ts"), "utf8");
-    expect(config, "build が src の指紋を `__DRAGON_SRC_FINGERPRINT__` に埋めない").toMatch(/__DRAGON_SRC_FINGERPRINT__:\s*JSON\.stringify\(srcFingerprint\(/u);
+    expect(config, "build が src の指紋を `__DRAGON_SRC_FINGERPRINT__` に埋めない").toMatch(
+      /__DRAGON_SRC_FINGERPRINT__:\s*JSON\.stringify\(\s*srcFingerprint\(/u,
+    );
   });
 });
 
 describe("書き出しに収める並べ方 (#3748)", () => {
+  const options = { lang: "ja", design: "classic" } as const;
   /** `source` を最初に見える形と、`opens` の組で開いた形に描いた時の並べ方の鍵 */
   const keysOf = (source: unknown, opens: number[][]): string[] =>
     collect()(() => {
-      for (const open of opens) render(source, { lang: "ja", open });
+      for (const open of opens) render(source, { ...options, open });
     }).layouts.map((s) => s.key);
-  const foldsOf = (source: unknown): number[] => (render(source, { lang: "ja" }).layout.folds ?? []).map((f) => f.call);
+  const foldsOf = (source: unknown): number[] =>
+    (render(source, options).layout.folds ?? []).map((f) => f.call);
 
   it("export-stores-pipe-layouts", () => {
-    const one = planPage(read(ONE_FOLD), { lang: "ja" }) as unknown as { layouts?: Stored[]; source: unknown };
+    const one = planPage(read(ONE_FOLD), options) as unknown as {
+      layouts?: Stored[];
+      source: unknown;
+    };
     expect(one.layouts?.length, "畳んだ箱を 1 つ持つ図で収めた並べ方の数").toBe(2);
-    const two = planPage(read(TWO_FOLDS), { lang: "ja" }) as unknown as Parameters<typeof pageHtml>[0] & { layouts?: Stored[]; source: unknown };
+    const two = planPage(read(TWO_FOLDS), options) as unknown as Parameters<typeof pageHtml>[0] & {
+      layouts?: Stored[];
+      source: unknown;
+    };
     expect(two.layouts?.length, "畳んだ箱を 2 つ持つ図で収めた並べ方の数").toBe(3);
     const folds = foldsOf(two.source);
     expect(folds.length, "見本の図の畳んだ箱の数").toBe(2);
@@ -199,7 +222,10 @@ describe("書き出しに収める並べ方 (#3748)", () => {
   });
 
   it("export-skips-multi-open-layouts", () => {
-    const two = planPage(read(TWO_FOLDS), { lang: "ja" }) as unknown as { layouts?: Stored[]; source: unknown };
+    const two = planPage(read(TWO_FOLDS), options) as unknown as {
+      layouts?: Stored[];
+      source: unknown;
+    };
     expect(two.layouts?.length, "畳んだ箱を 2 つ持つ図で収めた並べ方の数").toBe(3);
     const folds = foldsOf(two.source);
     const [both] = keysOf(two.source, [folds]);

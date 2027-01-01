@@ -44,7 +44,7 @@ export const BASE = "/dragon/";
 /** この回の準備の段 (`site-setup.ts`) が build した頁の dir。呼ぶ検査の file があると準備の段が build する */
 export function builtDir(): string {
   const built = inject("dragonSites")[DEFAULT_SITE];
-  if (!built) throw new Error("見本帳の頁が build されていない (site-setup.ts)");
+  if (!built) throw new Error("見本帳のページが build されていない (site-setup.ts)");
   return built.dir;
 }
 

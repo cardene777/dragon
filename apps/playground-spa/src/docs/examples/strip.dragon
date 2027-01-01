@@ -1,17 +1,17 @@
-sequence 注文の状態を追う
+architecture 注文の状態を追う
 
-box 客 [note: 注文する人, color: slate, icon: user]
-box 店 as 店のアプリ [note: 注文を受ける, color: blue, icon: app]
+box app as 注文の画面 [icon: smartphone]
+box shop as 靴の店 [main, icon: store]
+box ware as 倉庫 [icon: package]
 
 strip 注文: 番号, 状態
 
 step 注文する
-  say 客が注文を送り、店のアプリが番号を振る。
-  客 -> 店: 注文する
+  say 店が注文を受けて、番号を振る。
+  app -> shop: 注文する
   set 番号: 42
   set 状態: 受付
-
 step 送る
-  say 店のアプリが品物を送り、注文を送った状態にする。
-  店 -> 客: 品物を送る
-  set 状態 [tag: 送った]
+  say 倉庫が靴を送ると、状態が替わる。
+  shop -> ware: 靴を頼む
+  set 状態: 発送済み [tag: 今日]

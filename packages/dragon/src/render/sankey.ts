@@ -8,7 +8,14 @@
  */
 import { drawBands, drawNodes, drawRows, drawTreemap } from "../blocks/band/draw";
 import type { SankeyLayout } from "../kinds/sankey/layout";
-import { SANKEY_ROWS, SANKEY_ROWS_TYPE, SANKEY_TREEMAP, SANKEY_TREEMAP_TYPE, SANKEY_TYPE } from "../look/sankey";
+import { quantityValueInk } from "../look/hand-drawing";
+import {
+  SANKEY_ROWS,
+  SANKEY_ROWS_TYPE,
+  SANKEY_TREEMAP,
+  SANKEY_TREEMAP_TYPE,
+  SANKEY_TYPE,
+} from "../look/sankey";
 import { type Ctx, cssFont as font } from "./parts";
 
 /** 量の行き先の図の見た目の規則。帯、棒、名前、棒の右の量、棒の上の量 */
@@ -60,7 +67,18 @@ const TREEMAP_CSS = [
  * 面積で割る四角の見た目は、区画と切る線と図の四角の下の名前を 1 つの層に入れ、帯の図の見た目の規則に面積で割る四角の規則を足す
  */
 export function drawSankey(layout: SankeyLayout, ctx: Ctx): { base: string; css: string } {
-  if (layout.arrangement === "rows") return { base: `<g class="dg-sk">${drawRows(layout, ctx)}</g>`, css: SANKEY_CSS + ROWS_CSS };
-  if (layout.arrangement === "treemap") return { base: `<g class="dg-sk">${drawTreemap(layout, ctx)}</g>`, css: SANKEY_CSS + TREEMAP_CSS };
-  return { base: `<g class="dg-sk">${drawBands(layout, ctx)}</g>${drawNodes(layout, ctx)}`, css: SANKEY_CSS };
+  if (ctx.paper) ctx = { ...ctx, quantityPigment: true };
+  if (layout.arrangement === "rows")
+    return { base: `<g class="dg-sk">${drawRows(layout, ctx)}</g>`, css: SANKEY_CSS + ROWS_CSS };
+  if (layout.arrangement === "treemap")
+    return {
+      base: `<g class="dg-sk">${drawTreemap(layout, ctx)}</g>`,
+      css: SANKEY_CSS + TREEMAP_CSS,
+    };
+  return {
+    base: `<g class="dg-sk">${drawBands(layout, ctx)}</g>${drawNodes(layout, ctx)}`,
+    css:
+      SANKEY_CSS +
+      (ctx.paper ? `.dg-sk-amt.dg-sk-pigment.dg-sk-pigment{fill:${quantityValueInk}}` : ""),
+  };
 }

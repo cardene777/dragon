@@ -16,14 +16,14 @@ interface NotFoundText {
 
 export const NOT_FOUND_TEXT: Readonly<Record<Lang, NotFoundText>> = {
   ja: {
-    em: "そこは",
-    lead: (entries) => `お探しの頁は移動または削除されたか、そもそも存在しません。dragon の ${entries} つの入口から探してみてください。`,
+    em: "このページ",
+    lead: (entries) => `アドレスが変わったか、ページが無くなりました。下の${entries}つから開き直せます。`,
     catalog: "カタログを見る",
     docs: "使い方を読む",
   },
   en: {
-    em: "That page",
-    lead: (entries) => `The page you are looking for was moved, deleted, or never existed. Try one of dragon's ${entries} entry points.`,
+    em: "This page",
+    lead: (entries) => `The address has changed or the page is gone. Start again from one of the ${entries} links below.`,
     catalog: "Browse the catalog",
     docs: "Read the docs",
   },

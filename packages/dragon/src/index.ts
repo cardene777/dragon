@@ -15,7 +15,12 @@ import "./render/pen-all";
 import "./render/look-all";
 // 絵柄集の絵柄 (`tabler:<名前>`) の表 (#3493)。全部を持つ入口は待たずに描けるよう、読み込みの時に登録する
 import "./blocks/icon/sets-all";
+import { registerInfoLogoLoader } from "./blocks/pop/info-logos";
+import { loadInfoLogos } from "./export/load-info-logos";
+
+registerInfoLogoLoader(loadInfoLogos);
 
 export * from "./core";
+export { loadInfoLogos };
 // 配管の図の置き場所の決まりの表と、違反を数える処理 (#3418)。配管の図の部品と同じく、全部を持つ入口だけが出す
 export { type PipeBreakage, PIPE_RULES, type PipeRule, type PipeViolation, pipeViolations } from "./pipe-rules";

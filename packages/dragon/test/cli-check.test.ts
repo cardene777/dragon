@@ -27,9 +27,12 @@ const PACKAGE = join(process.cwd(), "packages/dragon/package.json");
 const lines = (...rows: string[]): string => `${rows.join("\n")}\n`;
 const outputLines = (text: string): string[] => text.trimEnd().split("\n").filter((line) => line !== "");
 const scratch = (): string => mkdtempSync(join(tmpdir(), "dragon-check-"));
-const parse = (text: string, lang: "ja" | "en" = "en"): Parsed => api("parseNotation")(text, { lang });
-const firstError = (parsed: Parsed): LineError | undefined => (parsed.ok ? undefined : parsed.errors[0]);
-const firstNotice = (parsed: Parsed): LineError | undefined => (parsed.ok ? parsed.notices?.[0] : undefined);
+const parse = (text: string, lang: "ja" | "en" = "en"): Parsed =>
+  api("parseNotation")(text, { lang });
+const firstError = (parsed: Parsed): LineError | undefined =>
+  parsed.ok ? undefined : parsed.errors[0];
+const firstNotice = (parsed: Parsed): LineError | undefined =>
+  parsed.ok ? parsed.notices?.[0] : undefined;
 
 /** 読める短い図 */
 const GOOD = lines("sequence", "", "Browser -> App: GET /login", "App -> Browser: send to the sign-in page");
@@ -316,7 +319,7 @@ describe("矢印の先を書き忘れた線の行 (#3468)", () => {
   });
 
   it("check-lineup-missing-target-says-no-edge-lines", () => {
-    // 列の図は線の行を持たないので、先の無い線の行にも線の行の形でなく、先を書いた線の行と同じ文を返す
+    // 担当表は線の行を持たないので、先の無い線の行にも線の行の形でなく、先を書いた線の行と同じ文を返す
     const ran = LINEUP_CHECKED.get();
     expect(ran.code, ran.stderr).toBe(1);
     const messages = outputLines(ran.stdout).map((line) => line.replace(/^.*?:\d+:\d+ error /u, ""));
@@ -330,26 +333,59 @@ describe("矢印の先を書き忘れた線の行 (#3468)", () => {
 
 const SHARED = join(process.cwd(), "packages/dragon/blocks");
 /** 共有のブロック集に無い箱のブロックの定義。頭に何のブロックかの注釈を置く */
-const VAULT = lines("// A vault that holds deposited tokens", "blocks 1", "block +vault", "  base box", "  color amber", "end");
+const VAULT = lines(
+  "// A vault that holds deposited tokens",
+  "blocks 1",
+  "block +vault",
+  "  base box",
+  "  color amber",
+  "end",
+);
 /** 定義を書かずに +vault を使う見本 */
-const VAULT_EXAMPLE = lines("architecture Deposit into a vault", "", "box user as User", "+vault v as Vault", "", "step Deposit", "  user -> v: deposit");
+const VAULT_EXAMPLE = lines(
+  "architecture Deposit into a vault",
+  "",
+  "box user as User",
+  "+vault v as Vault",
+  "",
+  "step Deposit",
+  "  user -> v: deposit",
+);
 /** 4 行目に dragon が知らない base を書いた定義 */
-const BAD_BASE = lines("// A block with a base dragon does not know", "blocks 1", "block +vault", "  base car", "end");
+const BAD_BASE = lines(
+  "// A block with a base dragon does not know",
+  "blocks 1",
+  "block +vault",
+  "  base car",
+  "end",
+);
 
-const DEFINITIONS_PASSED = await atLoad("読める定義の file と、共有のブロック集の定義の file を確かめる", async () => {
-  const file = place("vault.dragon", VAULT);
-  const ran = await runCli(["check", file]);
-  // 共有のブロック集の定義の file を全て
-  const shared = readdirSync(SHARED)
-    .filter((name) => name.endsWith(".dragon"))
-    .map((name) => join(SHARED, name));
-  return { ran, shared, all: await runCli(["check", ...shared]) };
-});
+const DEFINITIONS_PASSED = await atLoad(
+  "読める定義の file と、共有のブロック集の定義の file を確かめる",
+  async () => {
+    const file = place("vault.dragon", VAULT);
+    const ran = await runCli(["check", file]);
+    // 共有のブロック集の定義の file を全て
+    const shared = readdirSync(SHARED)
+      .filter((name) => name.endsWith(".dragon"))
+      .map((name) => join(SHARED, name));
+    return { ran, shared, all: await runCli(["check", ...shared]) };
+  },
+);
 
-const DEFINITION_ERROR = await atLoad("知らない base を書いた定義の file を 2 つの言葉で確かめる", async () => {
-  const file = place("bad.dragon", BAD_BASE);
-  return { file, runs: { en: await runCli(["check", file, "--lang", "en"]), ja: await runCli(["check", file, "--lang", "ja"]) } };
-});
+const DEFINITION_ERROR = await atLoad(
+  "知らない base を書いた定義の file を 2 つの言葉で確かめる",
+  async () => {
+    const file = place("bad.dragon", BAD_BASE);
+    return {
+      file,
+      runs: {
+        en: await runCli(["check", file, "--lang", "en"]),
+        ja: await runCli(["check", file, "--lang", "ja"]),
+      },
+    };
+  },
+);
 
 const BLOCKS_OPTION_USED = await atLoad("--blocks で定義を渡して見本を確かめる", async () => {
   const definitions = place("vault.dragon", VAULT);
@@ -393,7 +429,11 @@ const BLOCKS_OPTION_REFUSED = await atLoad("誤った --blocks の check と、c
 describe("定義の file と --blocks (#3508)", () => {
   type ReadBlocks = { ok: true; blocks: unknown } | { ok: false; errors: LineError[] };
   const readBlocks = (text: string, lang: "ja" | "en" = "en"): ReadBlocks => {
-    const fn = (dragon as unknown as { readBlocks?: (input: unknown, options?: { lang?: "ja" | "en" }) => ReadBlocks }).readBlocks;
+    const fn = (
+      dragon as unknown as {
+        readBlocks?: (input: unknown, options?: { lang?: "ja" | "en" }) => ReadBlocks;
+      }
+    ).readBlocks;
     expect(fn, "readBlocks が @cardenelabs/dragon から出ていない").toBeDefined();
     return fn ? fn(text, { lang }) : { ok: false, errors: [] };
   };
@@ -527,17 +567,23 @@ const figureArgs = (files: Record<"notationJa" | "notationEn" | "markdown" | "ht
     ["check", file, "--layout", "--json"],
     ["check", file, "--layout", "--json", "--lang", "ja"],
   ]),
-  ["check", files.notationEn, "--layout"],
-  ["check", files.notationJa, "--layout", "--lang", "en"],
+  ["check", files.notationEn, "--layout", "--design", "classic"],
+  ["check", files.notationJa, "--layout", "--design", "classic", "--lang", "en"],
 ];
 
 const FIGURE_LANG_CHECKED = await atLoad("図の言語の違う状態の図を、--lang を付けずと ja と en で形まで確かめる", () => runEach(figureArgs(FIGURE_FILES.get())));
 
 /** `--json` の出力の崩れの一覧 (`layout` の欄) */
-const breaksOf = (ran: Ran): unknown[] => (JSON.parse(ran.stdout) as { layout?: unknown }[]).flatMap((found) => (found.layout === undefined ? [] : [found.layout]));
+const breaksOf = (ran: Ran): unknown[] =>
+  (JSON.parse(ran.stdout) as { layout?: unknown }[]).flatMap((found) =>
+    found.layout === undefined ? [] : [found.layout],
+  );
 
 /** `file` を `--lang` を付けずと `--lang ja` で確かめた `--json` の崩れ */
-function breaksByLang(name: "notationJa" | "markdown" | "html"): { none: unknown[]; ja: unknown[] } {
+function breaksByLang(name: "notationJa" | "markdown" | "html"): {
+  none: unknown[];
+  ja: unknown[];
+} {
   const file = FIGURE_FILES.get()[name];
   const runs = FIGURE_LANG_CHECKED.get();
   return {
@@ -560,17 +606,34 @@ describe("dragon check --layout が描く図の言語 (#3943)", () => {
 
   it("check-layout-draws-html-in-page-lang", () => {
     const { none, ja } = breaksByLang("html");
-    expect(none, "--lang を付けない時に、<html lang=\"ja\"> の頁の図を頁の言語で描いて測らない").toEqual(ja);
+    expect(
+      none,
+      '--lang を付けない時に、<html lang="ja"> の頁の図を頁の言語で描いて測らない',
+    ).toEqual(ja);
   });
 
   it("check-layout-keeps-english-figures-and-text", () => {
-    const text = ranWith(FIGURE_LANG_CHECKED.get(), ["check", FIGURE_FILES.get().notationEn, "--layout"]);
+    const text = ranWith(FIGURE_LANG_CHECKED.get(), [
+      "check",
+      FIGURE_FILES.get().notationEn,
+      "--layout",
+      "--design",
+      "classic",
+    ]);
     expect(text.code, `英語の図の確かめが通らない ${text.stderr}`).toBe(0);
     expect(outputLines(text.stdout), "英語の図を英語の始まりの札で測り、英語の文で返さない").toEqual([expect.stringMatching(/:\d+:1 warning Step 1: The line CREATED → unsupported crosses "Start"$/u)]);
   });
 
   it("check-layout-draws-in-given-lang", () => {
-    const en = ranWith(FIGURE_LANG_CHECKED.get(), ["check", FIGURE_FILES.get().notationJa, "--layout", "--lang", "en"]);
+    const en = ranWith(FIGURE_LANG_CHECKED.get(), [
+      "check",
+      FIGURE_FILES.get().notationJa,
+      "--layout",
+      "--design",
+      "classic",
+      "--lang",
+      "en",
+    ]);
     expect(en.code, `--lang en の確かめが通らない ${en.stderr}`).toBe(0);
     expect(outputLines(en.stdout), "--lang en を付けた時に、日本語の図も英語の字で描いて測らない").toEqual([expect.stringMatching(/:\d+:1 warning Step 1: The line CREATED → unsupported crosses "Start"$/u)]);
   });

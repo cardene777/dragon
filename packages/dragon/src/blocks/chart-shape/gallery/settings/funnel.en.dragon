@@ -1,0 +1,6 @@
+chart Buying [shape: funnel, align: center]
+item see as Visit
+item buy as Buy
+step Count
+  set see: 150
+  set buy: 90

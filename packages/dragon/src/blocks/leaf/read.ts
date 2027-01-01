@@ -2,14 +2,13 @@
  * `leaf` のブロックの読み方 (#3349)。読む処理と書き戻す処理と日英の誤りの文を、入口に置く定義 (`block.ts`) と分けて持つ。
  * 軽い入口は、後から読む図の種類の個別ブロックの読み方を、書いた図が使う時に読む
  */
-import { attrs } from "../../print-kit";
-import { fail, HASH, ID, readAttrs, skipSpaces } from "../../read-kit";
+import { attrs, shown } from "../../print-kit";
+import { fail, HASH, isOneOf, readAttrs, readDeclared } from "../../read-kit";
 import type { SourceLine } from "../../tokenize";
 import type { BlockReading, ParseState } from "../block";
+import { type Color, COLORS } from "../definition-values";
 import type { TreeLeaf } from "./block";
-
-/** 木の図の `leaf` の行の名札 */
-const LEAF = /^leaf\s+([^\s[]+)/du;
+import { readIcon } from "../icon/read";
 
 export interface LeafMessages {
   noLeaves: string;
@@ -17,28 +16,49 @@ export interface LeafMessages {
 }
 
 /** 葉と親の行の名札の後ろの `[hash: <hash>]`。`at` は `[` か行の終わりで、`keys` はその行に書ける属性の鍵 */
-export function treeHash(source: SourceLine, at: number, keys: readonly string[], state: ParseState): string | undefined {
-  if (at >= source.text.length) return undefined;
-  const hash = readAttrs(source, at, keys, state.m).get("hash");
+export function treeAttributes(
+  source: SourceLine,
+  at: number,
+  keys: readonly string[],
+  state: ParseState,
+): Pick<TreeLeaf, "hash" | "icon" | "main" | "note" | "color"> {
+  if (at >= source.text.length) return {};
+  return checkedTreeAttributes(source, readAttrs(source, at, keys, state.m, ["main"]), state);
+}
+
+function checkedTreeAttributes(
+  source: SourceLine,
+  fields: ReturnType<typeof readAttrs>,
+  state: ParseState,
+): Pick<TreeLeaf, "hash" | "icon" | "main" | "note" | "color"> {
+  const hash = fields.get("hash");
   if (hash && !HASH.test(hash.value)) throw fail(source, hash.at, state.m.badHash);
-  return hash?.value;
+  const icon = readIcon(source, fields, state.m);
+  const note = fields.get("note");
+  const color = fields.get("color");
+  if (color && !isOneOf(COLORS, color.value)) throw fail(source, color.at, state.m.badColor);
+  return {
+    ...(hash ? { hash: hash.value } : {}),
+    ...(icon ? { icon: icon.value } : {}),
+    ...(fields.has("main") ? { main: true } : {}),
+    ...(note ? { note: note.value } : {}),
+    ...(color ? { color: color.value as Color } : {}),
+  };
 }
 
 /** 木の図の `leaf <名札> [hash: <hash>]` の行 */
 function readLeaf(source: SourceLine, state: ParseState): TreeLeaf {
-  const { m } = state;
-  const text = source.text;
-  const found = LEAF.exec(text);
-  const id = found?.[1];
-  if (!found || id === undefined) throw fail(source, 0, m.leafShape);
-  const idAt = found.indices?.[1]?.[0] ?? 0;
-  if (!ID.test(id)) throw fail(source, idAt, m.badId(id));
+  const { id, idAt, name, attrs } = readDeclared(source, "leaf", state.attrs.leaf ?? [], state.m, [
+    "main",
+  ]);
   state.declare(source, id, idAt);
   state.figure.tree.boxes.set(id, { source, at: idAt });
-  const rest = skipSpaces(text, found[0].length);
-  if (rest < text.length && text[rest] !== "[") throw fail(source, rest, m.leafShape);
-  const hash = treeHash(source, rest, state.attrs.leaf ?? [], state);
-  return { type: "leaf", id, ...(hash !== undefined ? { hash } : {}) };
+  return {
+    type: "leaf",
+    id,
+    ...(name !== undefined ? { name } : {}),
+    ...checkedTreeAttributes(source, attrs, state),
+  };
 }
 
 export const reading: BlockReading<LeafMessages> = {
@@ -55,7 +75,16 @@ export const reading: BlockReading<LeafMessages> = {
   },
   print: {
     events: {
-      leaf: (e) => `leaf ${e.id}${attrs([["hash", e.hash]])}`,
+      leaf: (e) =>
+        `leaf ${e.id}${shown(e.id, e.name ?? e.id)}${attrs(
+          [
+            ["hash", e.hash],
+            ["icon", e.icon],
+            ["note", e.note],
+            ["color", e.color],
+          ],
+          e.main ? ["main"] : [],
+        )}`,
     },
   },
   messages: {

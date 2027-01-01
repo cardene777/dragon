@@ -2,7 +2,7 @@
 // The amounts are sample values to show the shape, not numbers from a real household.
 sankey Where the pay goes
 
-box pay as Take-home pay 300k yen [color: slate]
+box pay as Take-home pay [color: slate]
 box fixed as Fixed costs [color: blue]
 box food as Food [color: amber]
 box fun as Fun [color: rose]

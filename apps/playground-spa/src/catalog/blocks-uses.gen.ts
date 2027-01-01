@@ -1,5 +1,6 @@
 // packages/dragon/scripts/build-blocks.mjs が置き場の dir から書き出した。手で直さない
 import { uses as actUses } from "../../../../packages/dragon/src/blocks/act/gallery/uses";
+import { uses as annotationUses } from "../../../../packages/dragon/src/blocks/annotation/gallery/uses";
 import { uses as askUses } from "../../../../packages/dragon/src/blocks/ask/gallery/uses";
 import { uses as axisUses } from "../../../../packages/dragon/src/blocks/axis/gallery/uses";
 import { uses as bandUses } from "../../../../packages/dragon/src/blocks/band/gallery/uses";
@@ -18,8 +19,10 @@ import { uses as choiceUses } from "../../../../packages/dragon/src/blocks/choic
 import { uses as circleUses } from "../../../../packages/dragon/src/blocks/circle/gallery/uses";
 import { uses as colorUses } from "../../../../packages/dragon/src/blocks/color/gallery/uses";
 import { uses as commitUses } from "../../../../packages/dragon/src/blocks/commit/gallery/uses";
+import { uses as comparisonUses } from "../../../../packages/dragon/src/blocks/comparison/gallery/uses";
 import { uses as copyUses } from "../../../../packages/dragon/src/blocks/copy/gallery/uses";
 import { uses as deleteUses } from "../../../../packages/dragon/src/blocks/delete/gallery/uses";
+import { uses as densityUses } from "../../../../packages/dragon/src/blocks/density/gallery/uses";
 import { uses as edgeUses } from "../../../../packages/dragon/src/blocks/edge/gallery/uses";
 import { uses as edgeLabelUses } from "../../../../packages/dragon/src/blocks/edge-label/gallery/uses";
 import { uses as emitUses } from "../../../../packages/dragon/src/blocks/emit/gallery/uses";
@@ -42,6 +45,7 @@ import { uses as matrixItemUses } from "../../../../packages/dragon/src/blocks/m
 import { uses as mergeUses } from "../../../../packages/dragon/src/blocks/merge/gallery/uses";
 import { uses as nodeUses } from "../../../../packages/dragon/src/blocks/node/gallery/uses";
 import { uses as noteUses } from "../../../../packages/dragon/src/blocks/note/gallery/uses";
+import { uses as numericTileUses } from "../../../../packages/dragon/src/blocks/numeric-tile/gallery/uses";
 import { uses as opUses } from "../../../../packages/dragon/src/blocks/op/gallery/uses";
 import { uses as orderUses } from "../../../../packages/dragon/src/blocks/order/gallery/uses";
 import { uses as pickUses } from "../../../../packages/dragon/src/blocks/pick/gallery/uses";
@@ -68,12 +72,14 @@ import { uses as stripUses } from "../../../../packages/dragon/src/blocks/strip/
 import { uses as tableUses } from "../../../../packages/dragon/src/blocks/table/gallery/uses";
 import { uses as taskUses } from "../../../../packages/dragon/src/blocks/task/gallery/uses";
 import { uses as valueUses } from "../../../../packages/dragon/src/blocks/value/gallery/uses";
+import { uses as valueScaleUses } from "../../../../packages/dragon/src/blocks/value-scale/gallery/uses";
 import { uses as writeUses } from "../../../../packages/dragon/src/blocks/write/gallery/uses";
 import { uses as zoomUses } from "../../../../packages/dragon/src/blocks/zoom/gallery/uses";
 
 /** 部品の頁が、見本がブロックの語を使ったかを決める関数。鍵はブロックの置き場の dir の名前 */
 export const BLOCK_USES = {
   "act": actUses,
+  "annotation": annotationUses,
   "ask": askUses,
   "axis": axisUses,
   "band": bandUses,
@@ -92,8 +98,10 @@ export const BLOCK_USES = {
   "circle": circleUses,
   "color": colorUses,
   "commit": commitUses,
+  "comparison": comparisonUses,
   "copy": copyUses,
   "delete": deleteUses,
+  "density": densityUses,
   "edge": edgeUses,
   "edge-label": edgeLabelUses,
   "emit": emitUses,
@@ -116,6 +124,7 @@ export const BLOCK_USES = {
   "merge": mergeUses,
   "node": nodeUses,
   "note": noteUses,
+  "numeric-tile": numericTileUses,
   "op": opUses,
   "order": orderUses,
   "pick": pickUses,
@@ -142,6 +151,7 @@ export const BLOCK_USES = {
   "table": tableUses,
   "task": taskUses,
   "value": valueUses,
+  "value-scale": valueScaleUses,
   "write": writeUses,
   "zoom": zoomUses,
 } as const;

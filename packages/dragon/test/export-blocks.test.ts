@@ -24,7 +24,8 @@ vi.mock("../src/export/capture", async (importOriginal) => {
   return {
     ...real,
     launch: () => Promise.resolve({ close: () => Promise.resolve() }),
-    stage: (_browser: unknown, svg: string) => Promise.resolve({ svg }),
+    stage: (_browser: unknown, svg: string) =>
+      Promise.resolve({ svg, width: 1100, height: 600, page: { close: () => Promise.resolve() } }),
     still: (stage: { svg: string }) => {
       shots.still.push(stage.svg);
       return Promise.resolve(Buffer.from("png"));
@@ -46,9 +47,24 @@ const scratch = (): string => mkdtempSync(join(tmpdir(), "dragon-export-blocks-"
 const firstLine = (text: string): string => text.trimStart().split("\n")[0] ?? "";
 
 /** 足したブロックの定義の file。金庫の箱を琥珀の色で描く */
-const VAULT = lines("// A vault that holds deposited tokens", "blocks 1", "block +vault", "  base box", "  color amber", "end");
+const VAULT = lines(
+  "// A vault that holds deposited tokens",
+  "blocks 1",
+  "block +vault",
+  "  base box",
+  "  color amber",
+  "end",
+);
 /** 定義を頭に書かずに `+vault` を使う見本 */
-const VAULT_EXAMPLE = lines("architecture Deposit into a vault", "", "box user as User", "+vault v as Vault", "", "step Deposit", "  user -> v: deposit");
+const VAULT_EXAMPLE = lines(
+  "architecture Deposit into a vault",
+  "",
+  "box user as User",
+  "+vault v as Vault",
+  "",
+  "step Deposit",
+  "  user -> v: deposit",
+);
 
 /** file を新しい dir に置いて path を返す */
 function place(name: string, text: string): string {
@@ -57,7 +73,9 @@ function place(name: string, text: string): string {
   return path;
 }
 
-type ReadBlocks = { ok: true; blocks: { format: 1; blocks: { name: string }[] } } | { ok: false; errors: LineError[] };
+type ReadBlocks =
+  | { ok: true; blocks: { format: 1; blocks: { name: string }[] } }
+  | { ok: false; errors: LineError[] };
 
 const readBlocks = (text: string): ReadBlocks => {
   const fn = (dragon as unknown as { readBlocks?: (input: unknown) => ReadBlocks }).readBlocks;
@@ -139,9 +157,26 @@ describe("dragon export --blocks (#3606)", () => {
   });
 
   // 寄って見せる図の動画は、書き出しが窓の幅で描き直した絵を撮る。描き直しにも足したブロックの定義を渡さないと、足した線が点線でなく素の線で撮られる
-  it("export-video-draws-added-blocks", async () => {
-    const definitions = lines("blocks 1", "block +deposit", "  base edge", "  shape dashed", "  color amber", "end");
-    const body = lines("", "box user as User", "box vault as Vault", "", "step Deposit", "  user +deposit vault: deposit");
+  it.each([
+    { design: "classic", view: "follow" },
+    { design: undefined, view: "fixed" },
+  ] as const)("export-video-draws-added-blocks ($view)", async ({ design, view }) => {
+    const definitions = lines(
+      "blocks 1",
+      "block +deposit",
+      "  base edge",
+      "  shape dashed",
+      "  color amber",
+      "end",
+    );
+    const body = lines(
+      "",
+      "box user as User",
+      "box vault as Vault",
+      "",
+      "step Deposit",
+      "  user +deposit vault: deposit",
+    );
     const head = "architecture Deposit into a vault [view: follow]";
     const read = readBlocks(definitions);
     expect(read.ok, "線のブロックの定義を読めない").toBe(true);
@@ -157,10 +192,19 @@ describe("dragon export --blocks (#3606)", () => {
     ] as const) {
       shots.still.length = 0;
       shots.film.length = 0;
-      const result = await exportSource(diagram, { outDir: scratch(), formats: ["png", "gif"], ...options });
-      expect(result.view, `${said}の図が寄って見せる図にならない`).toBe("follow");
-      expect(shots.still[0] ?? "", `${said}の図の止め絵で、足した線を点線で描かない`).toContain(dashed);
-      expect(shots.film[0] ?? "", `${said}の図の動画で、足した線を点線で描かない`).toContain(dashed);
+      const result = await exportSource(diagram, {
+        outDir: scratch(),
+        formats: ["png", "gif"],
+        ...(design === undefined ? {} : { design }),
+        ...options,
+      });
+      expect(result.view, `${said}の図が ${view} で出ない`).toBe(view);
+      expect(shots.still[0] ?? "", `${said}の図の止め絵で、足した線を点線で描かない`).toContain(
+        dashed,
+      );
+      expect(shots.film[0] ?? "", `${said}の図の動画で、足した線を点線で描かない`).toContain(
+        dashed,
+      );
     }
   });
 

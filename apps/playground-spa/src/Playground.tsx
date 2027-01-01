@@ -37,9 +37,30 @@ import { MIN_WIDTHS, type Pane, readWidths, resizeTo, saveWidths, shownWidths, t
 import { SplitHandle } from "./editor/SplitHandle";
 import { Stage } from "./editor/Stage";
 import { useEditorBand } from "./editor/useEditorBand";
-import { type ExampleKey, exampleText, FIRST_EXAMPLE, firstScreenText, LATER_EXAMPLES, NEW_FILE_NAME, TEMPLATE, whichExample } from "./examples";
+import {
+  type ExampleKey,
+  exampleText,
+  FIRST_EXAMPLE,
+  firstScreenText,
+  EXAMPLE_TEXTS,
+  NEW_FILE_NAME,
+  TEMPLATE,
+  whichExample,
+} from "./examples";
 import { fromHash, fromPackedHash, hashKind, toHash } from "./share";
-import { definitionsFailed, definitionsReady, kindFailed, kindReady, onDefinitionsSettled, onKindSettled, onValidatorSettled, validatorFailed, validatorReady } from "./site/kinds";
+import {
+  definitionsFailed,
+  definitionsReady,
+  kindFailed,
+  kindReady,
+  tablerPending,
+  onDefinitionsSettled,
+  onValidatorSettled,
+  useKind,
+  useTabler,
+  validatorFailed,
+  validatorReady,
+} from "./site/kinds";
 import { useLater } from "./site/later";
 import { type CountedPart, type Lang, TEXT } from "./text";
 
@@ -83,7 +104,8 @@ function mainParts(diagram: Diagram): [CountedPart, number] {
   }
 }
 
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
 /**
  * 図の種類の塊 (描く部品と、その種類の個別ブロックの読み方、#3349) が届くまで、読まずに待つ。
@@ -134,6 +156,7 @@ function check(input: unknown, lang: Lang, json?: string): Outcome {
 function fromNotation(text: string, pageLang: Lang): Outcome {
   const waiting = waitKind(diagramKind(text), pageLang) ?? waitDefinitions(text, pageLang);
   if (waiting) return waiting;
+  if (tablerPending(text)) return { ok: false, problem: KIND_WAITING };
   const parsed = parseNotation(text, { lang: pageLang });
   if (!parsed.ok) return { ok: false, problem: { lang: pageLang, notices: lineNotices(parsed.errors) } };
   return check(parsed.diagram, pageLang);
@@ -153,6 +176,8 @@ function fromJson(text: string, pageLang: Lang): Outcome {
   const defines = typeof value === "object" && value !== null && "define" in value;
   const waiting = waitValidator(pageLang) ?? (defines ? waitDefinitions("blocks 1", pageLang) : undefined);
   if (waiting) return waiting;
+  if (typeof value === "object" && value !== null && tablerPending(value))
+    return { ok: false, problem: KIND_WAITING };
   return check(value, pageLang, text);
 }
 
@@ -191,7 +216,8 @@ function revealLine(area: HTMLTextAreaElement, line: number): void {
   area.scrollTop = Math.max(0, (line - 1) * height - area.clientHeight / 2);
 }
 
-const asJson = (diagram: Diagram | null): string => (diagram ? JSON.stringify(diagram, null, 2) : "");
+const asJson = (diagram: Diagram | null): string =>
+  diagram ? JSON.stringify(diagram, null, 2) : "";
 
 const share = (text: string | undefined): void => {
   history.replaceState(null, "", `${location.pathname}${location.search}${text === undefined ? "" : toHash(text)}`);
@@ -265,7 +291,7 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
    * 共有の link で開いた中身が後から読む見本そのままの時は、開いた時にはまだ見本と分からない (#3246)。
    * 見本が届いた時に 1 度だけ見本と照らし、見本ならその見本として扱い、書類名も見本の名前にする
    */
-  const later = useLater(LATER_EXAMPLES);
+  const later = useLater(EXAMPLE_TEXTS);
   const [seenLater, setSeenLater] = useState(later);
   if (seenLater !== later) {
     setSeenLater(later);
@@ -339,7 +365,9 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
 
   /** 描けた図を受け取る。中身が同じなら置き直さず、動きを最初から数え直さない */
   const accept = (diagram: Diagram): void => {
-    setDrawn((before) => (before && JSON.stringify(before) === JSON.stringify(diagram) ? before : diagram));
+    setDrawn((before) =>
+      before && JSON.stringify(before) === JSON.stringify(diagram) ? before : diagram,
+    );
     setBlocked(null);
   };
 
@@ -515,7 +543,26 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
       else setBlocked(outcome.problem);
     };
   });
-  useEffect(() => onKindSettled(() => reread.current()), []);
+  const activeSource = useMemo((): string | object => {
+    if (tab === "html") {
+      const result = htmlTabModule?.htmlToDiagram(html, { lang });
+      return result?.ok ? result.diagram : text;
+    }
+    if (tab === "json") {
+      try {
+        const value: unknown = JSON.parse(json);
+        if (value && typeof value === "object") return value;
+      } catch {
+        return text;
+      }
+    }
+    return text;
+  }, [tab, json, html, text, lang]);
+  const activeKind = useKind(diagramKind(activeSource)).status;
+  const tabler = useTabler(activeSource).status;
+  useEffect(() => {
+    if (activeKind !== "loading" && tabler !== "loading") reread.current();
+  }, [activeKind, tabler]);
   // 原本の形の検査の塊は、編集画面を開いた後に裏で読み、届いたら原本の JSON の欄を読み直す (#3400)
   useEffect(() => onValidatorSettled(() => reread.current()), []);
   // 足したブロックの定義を読む処理の塊も裏で読み、届いたら定義の行を持つ記法を読み直す (#3407)
@@ -566,7 +613,14 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
         onSample={closing((key: ExampleKey) => load(key, lang))}
         onPart={addPart}
       />
-      {shelfOpen && <button type="button" className="pg-shelf-scrim" aria-label={t.shelf.close} onClick={() => setShelfOpen(false)} />}
+      {shelfOpen && (
+        <button
+          type="button"
+          className="pg-shelf-scrim"
+          aria-label={t.shelf.close}
+          onClick={() => setShelfOpen(false)}
+        />
+      )}
       {band === "wide" && splitHandle("shelf")}
 
       <section className="pg-code" data-playground="editor-pane" data-folded={folded}>
@@ -654,7 +708,11 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
               spellCheck={false}
               wrap="off"
               value={value}
-              onChange={(e) => (tab === "notation" ? writeNotation(e.target.value) : writeSource(e.target.value, tab))}
+              onChange={(e) =>
+                tab === "notation"
+                  ? writeNotation(e.target.value)
+                  : writeSource(e.target.value, tab)
+              }
               onScroll={(e) => {
                 if (gutter.current) gutter.current.scrollTop = e.currentTarget.scrollTop;
                 if (paint.current) {
@@ -697,7 +755,8 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
           ) : (
             <>
               <p className="pg-ok">
-                <span aria-hidden="true">✓</span> {drawn ? t.readable(...mainParts(drawn), drawn.steps.length) : ""}
+                <span aria-hidden="true">✓</span>{" "}
+                {drawn ? t.readable(...mainParts(drawn), drawn.steps.length) : ""}
               </p>
               {hints.length > 0 && (
                 <div className="pg-hints" data-playground="hints">

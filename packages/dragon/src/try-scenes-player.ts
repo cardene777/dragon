@@ -5,14 +5,20 @@
  * 場面を選んで送ると、その場面のやり取りだけを書いた順に 1 つずつ引き (矢印は `SCENES_TIME.draw`、注記は `SCENES_TIME.note`)、
  * 最後のやり取りの後に場面の答えの一文と理由を図の下に出す。場面を選び直すと、やり取りと答えを消して物だけの図に戻す。
  * 再生の帯は置かず、段を送る操作 (`next` や `play`) は何もしない。動きを減らす設定の頁では動きを飛ばし、送った時に結果を出す。
- * 図は枠の幅で描き直し、`SCENES_LOOK.narrowBelow` より狭い枠では物の名前の札とやり取りの札を縦に積む形にする。
+ * 紙の図では狭い枠でも広い並べ方で描き、読める幅のまま横に送る。
  * この file は選べる図の描く部品と同じ塊 (`kinds/try.ts`) に入り、軽い入口が最初に読む量に入れない
  */
 import type { Styles } from "./adopt-css";
+import { operationBoard, withOperation } from "./blocks/box/operation";
+import { mountDetail } from "./blocks/pop/detail-menu";
+import { fitReadablePane, readableWidth } from "./blocks/pop/detail-scroll";
+import { designOf, withDesign } from "./look/design";
 import { layoutScenes } from "./kinds/try/layout";
 import { pickScene, readScenes } from "./kinds/try/scenes";
 import { SCENES_LOOK, SCENES_TIME, SCENES_TYPE } from "./look/scenes";
-import { EASE, FONT_VARS, type Palette, paletteVars } from "./look/values";
+import { READER_LOOK } from "./look/typography";
+import { DETAIL_MENU } from "./look/detail-menu";
+import { EASE, FONT_VARS, LOOK, type Palette, paletteVars } from "./look/values";
 import type { Player, PlayerOptions } from "./player";
 import { type Rendered, renderLayout } from "./render/draw";
 import { cssFont as font } from "./render/parts";
@@ -26,6 +32,14 @@ const px = (v: number): string => `${v}px`;
 const scenesCss = (): string =>
   [
     `.dg-sc-ans{display:flex;flex-direction:column;gap:${px(SCENES_LOOK.wide.whyGap)};margin:0;padding:0 ${px(SCENES_LOOK.margin)}}`,
+    `[data-try-paper] .dg-sc-ans{max-width:${px(READER_LOOK.width)};box-sizing:border-box;width:100%;margin-inline:auto;padding:${px(READER_LOOK.padding)};background:var(--surf)}`,
+    `[data-try-paper]>.dg-try{box-sizing:border-box;width:min(100%,${px(READER_LOOK.width)});margin-inline:auto}`,
+    // 欄は場面の名前の長さに合わせる。幅を決め打ちすると、長い名前が矢印とボタンに重なる
+    "[data-scenes][data-operation-reader] .dg-field{flex:0 0 auto}",
+    `[data-scenes][data-operation-reader] .dg-try-title{${font(SCENES_TYPE.answerHead)};font-size:${px(READER_LOOK.type.name)}}`,
+    "[data-scenes] [data-dragon-detail-play][hidden]{display:none!important}",
+    "[data-scenes] [data-dragon-detail-play]>svg{display:block;width:100%;height:auto}",
+    `@container dg-ask (width < ${px(LOOK.player.narrow)}){[data-scenes] .dg-ask-row{grid-template-columns:minmax(0,1fr) max-content}[data-scenes] .dg-try-title{grid-column:1/-1}[data-scenes] .dg-field select.dg-in{width:auto}[data-scenes][data-operation-reader] .dg-field select.dg-in{flex:1}}`,
     `.dg-sc-ah{margin:0;${font(SCENES_TYPE.answerHead)};line-height:1.45;color:var(--t-green)}`,
     `.dg-sc-aw{margin:0;${font(SCENES_TYPE.answerWhy)};line-height:1.55;color:var(--ink)}`,
   ].join("");
@@ -56,6 +70,8 @@ export function mountTryScenes(
   const win = doc.defaultView;
   const reduce = Boolean(win?.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   const { styles } = options;
+  const design = designOf(options.design);
+  const paper = design.surface !== undefined;
   const model = rendered.diagram;
   const read = readScenes(source);
   const words = TRY_TEXT[lang];
@@ -67,7 +83,11 @@ export function mountTryScenes(
   root.dataset.dragon = "player";
   root.dataset.try = "";
   root.dataset.scenes = "";
-  root.setAttribute("style", `${FONT_VARS};${paletteVars(palette, rendered.theme)}`);
+  root.dataset.theme = rendered.theme;
+  root.setAttribute(
+    "style",
+    `${design.fonts ?? FONT_VARS};${paletteVars(palette, rendered.theme)}`,
+  );
   if (palette.corner === "cut") root.dataset.corner = "cut";
 
   // 入力の帯は場面の欄 1 つと送る釦だけを持つ。置いた頁の言葉と違っても、釦の字を渡した言葉の声で読ませる
@@ -109,16 +129,29 @@ export function mountTryScenes(
 
   const frame = doc.createElement("div");
   frame.className = "dg-frame";
-  root.append(tools, frame);
+  frame.dataset.dragonDetailPlay = "";
+  if (paper) {
+    root.dataset.detailFit = "";
+    root.dataset.tryPaper = "";
+    root.dataset.operationReader = "";
+    const title = doc.createElement("span");
+    title.className = "dg-try-title";
+    title.textContent = lang === "ja" ? "自分で試す" : "Try it";
+    row.prepend(title);
+    root.append(frame, tools);
+  } else root.append(tools, frame);
   host.append(root);
 
   /** 今の場面と、その場面を送ったか */
   let scene = select.value;
   let sent = false;
+  let preview = true;
   /** 送るたびに増やす番号。古い動きの続きを止める */
   let run = 0;
   let drawnWidth = -1;
   let answer: HTMLElement | undefined;
+  let detail: ReturnType<typeof mountDetail> | undefined;
+  let detailFigure: Rendered | undefined;
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const later = (at: number, then: () => void): void => {
     const id = setTimeout(() => {
@@ -134,27 +167,88 @@ export function mountTryScenes(
     send.disabled = false;
   };
 
-  const frameWidth = (): number => Math.floor(frame.clientWidth || host.clientWidth || 0);
+  const frameWidth = (): number =>
+    Math.floor((paper ? host.clientWidth : frame.clientWidth || host.clientWidth) || 0);
+
+  const showDetail = (): void => {
+    if (!detailFigure || !win) return;
+    detail = mountDetail(
+      root,
+      detailFigure,
+      { headings: "trial", targets: ["box", "edge"] },
+      undefined,
+      lang,
+      styles,
+      options.menu,
+      { scroll: { nameSize: READER_LOOK.type.name } },
+    );
+    frame.hidden = true;
+    frame.replaceChildren();
+    detail.show(true);
+  };
 
   /** 物だけか (`rows` が偽)、今の場面のやり取りも描いた図を枠の幅で描き、やり取りの組を返す */
   const draw = (rows: boolean): Element[] => {
+    detail?.destroy();
+    detail = undefined;
+    detailFigure = undefined;
+    frame.hidden = false;
     const width = frameWidth();
     drawnWidth = width;
-    const layout = layoutScenes(model, {
-      ...(width > 0 ? { width } : {}),
-      scene,
-      rows,
-      answer: false,
-    });
+    const layout = withDesign(options.design, () =>
+      layoutScenes(model, {
+        ...(width > 0 && !paper ? { width } : {}),
+        scene,
+        rows,
+        answer: false,
+      }),
+    );
     const out = renderLayout(model, layout, rendered.timeline, {
       ...options,
       palette: rendered.palette,
       theme: rendered.theme,
+      ...(paper ? { figure: true, still: true, reader: true } : {}),
       lang,
     });
+    const scenes = layout.scenes;
+    if (paper && scenes) {
+      const facts = scenes.lanes.map((lane) => ({ id: lane.name, name: lane.name }));
+      const links = scenes.rows.flatMap((row, event) =>
+        row.arrow
+          ? [
+              {
+                from: row.from,
+                to: row.to,
+                points: [
+                  [row.arrow.x0, row.arrow.y],
+                  [row.arrow.x1, row.arrow.y],
+                ] as [number, number][],
+                step: 0,
+                event,
+                label: row.lines.map((line) => line.text).join(lang === "ja" ? "" : " "),
+              },
+            ]
+          : [],
+      );
+      const presentation = operationBoard(
+        model,
+        layout.width,
+        layout.height,
+        [],
+        model.steps.length,
+        facts,
+        links,
+      );
+      detailFigure = { ...out, layout: withOperation(layout, presentation), fitContents: true };
+    }
     frame.innerHTML = styles ? styles.markup(out.svg) : out.svg;
-    const svg = frame.querySelector("svg");
+    const svg = frame.querySelector<SVGSVGElement>("svg") ?? undefined;
     svg?.style.setProperty("--dg-w", `${svg.getAttribute("width") ?? ""}px`);
+    if (paper) {
+      const narrow = width > 0 && width < DETAIL_MENU.narrow;
+      const readable = narrow ? readableWidth(svg, READER_LOOK.type.name) : 0;
+      fitReadablePane(frame, readable, narrow && readable > width);
+    }
     options.onResize?.(root.getBoundingClientRect().height);
     return [...frame.querySelectorAll("[data-scene-row]")];
   };
@@ -177,6 +271,7 @@ export function mountTryScenes(
   const showAnswer = (animate: boolean): void => {
     clearAnswer();
     const picked = pickScene(read, scene).answer;
+    showDetail();
     if (picked.head === "") return;
     const box = doc.createElement("div");
     box.className = "dg-sc-ans";
@@ -195,7 +290,8 @@ export function mountTryScenes(
       why.textContent = picked.why;
       box.append(why);
     }
-    root.append(box);
+    if (paper) tools.before(box);
+    else root.append(box);
     answer = box;
     if (animate && typeof box.animate === "function")
       box.animate([{ opacity: 0 }, { opacity: 1 }], {
@@ -231,9 +327,18 @@ export function mountTryScenes(
           [{ transform: `translateY(${px(-SCENES_LOOK.tall.card.gap)})` }, { transform: "none" }],
           { ...timing, duration: long },
         );
-      one
-        .querySelector(".dg-sc-ln")
-        ?.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], {
+      one.querySelector(".dg-sc-ln")?.animate(
+        paper
+          ? [
+              {
+                clipPath: one.hasAttribute("data-scene-return")
+                  ? "inset(0 0 0 100%)"
+                  : "inset(0 100% 0 0)",
+              },
+              { clipPath: "inset(0)" },
+            ]
+          : [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
+        {
           ...timing,
           duration: long,
         });
@@ -267,20 +372,24 @@ export function mountTryScenes(
   select.addEventListener("change", () => {
     stop();
     scene = select.value;
+    preview = false;
     sent = false;
     clearAnswer();
     draw(false);
+    showDetail();
   });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     stop();
     scene = select.value;
+    preview = false;
     sent = true;
     clearAnswer();
     reveal(draw(true));
   });
 
-  draw(false);
+  draw(true);
+  if (paper) showAnswer(false);
   // 枠の幅が変わった時だけ描き直す。送った場面は動きを飛ばした結果で描き直し、答えは残す
   const observer =
     typeof ResizeObserver === "function"
@@ -289,12 +398,13 @@ export function mountTryScenes(
           const wasSent = sent;
           const shown = answer !== undefined;
           stop();
-          const rows = draw(wasSent);
+          const rows = draw(wasSent || preview);
           if (wasSent) markNow(rows, rows.length - 1);
           if (wasSent && !shown) showAnswer(false);
+          else showDetail();
         })
       : undefined;
-  observer?.observe(frame);
+  observer?.observe(paper ? host : frame);
   let gone = false;
   options.onStep?.(0);
 
@@ -328,6 +438,7 @@ export function mountTryScenes(
       if (gone) return;
       gone = true;
       stop();
+      detail?.destroy();
       observer?.disconnect();
       root.remove();
     },

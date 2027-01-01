@@ -172,7 +172,9 @@ const themeState = (page: Page) =>
         const area = (el: Element): number =>
           el.getBoundingClientRect().width * el.getBoundingClientRect().height;
         const svg = [
-          ...(f.querySelector(".dragon-frame")?.shadowRoot ?? f).querySelectorAll("svg"),
+          ...(f.querySelector(".dragon-frame")?.shadowRoot ?? f).querySelectorAll(
+            'svg[data-dragon="figure"]',
+          ),
         ].sort((a, b) => area(b) - area(a))[0];
         if (!svg) return { kind: "none", bg: -1, ink: -1, frame: null };
         const probe = document.createElementNS("http://www.w3.org/2000/svg", "rect");

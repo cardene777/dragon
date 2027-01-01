@@ -4,8 +4,8 @@ box 財布
 box 店
 
 step 封筒
-  say 何も書かなければ、線の上を封筒が走る。
-  財布 -> 店: 注文
+  say carry: mail で線の上を封筒が走る。
+  財布 -> 店: 注文 [carry: mail]
 
 step 札
   say tag で、線の上を走る札に値を書く。

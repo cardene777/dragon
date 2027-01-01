@@ -6,10 +6,13 @@
  * 図は自分の幅より広く伸ばさず、枠が狭い時は縦横の比を保って縮める。
  */
 import { PALETTES } from "./look/values";
-import { type RenderOptions, renderDiagram } from "./render/draw";
+import { type RenderOptions, drawDiagram } from "./render/draw";
 
 /** 止めて置く図を選ぶ塊の属性 */
 export const STILL_ATTR = "data-still";
+
+/** 頁の見出しに図の題を付けた時の属性。 */
+export const TITLE_OUTSIDE_ATTR = "data-title-outside";
 
 /** 止めて置く図で、飛び先 (`link:`) がこの属性の値の箱だけに色を残す塊の属性 (#3991) */
 export const FOCUS_ATTR = "data-focus";
@@ -26,7 +29,12 @@ export const stillPalette = (value: string | null | undefined): string | undefin
 
 /** 止めて置く図を描いた HTML。`div.dragon-figure.dragon-still` の中に SVG を 1 つ置く */
 export function stillFigureHtml(diagram: unknown, options: RenderOptions = {}): string {
-  const { svg, layout } = renderDiagram(diagram, { ...options, still: true, figure: true });
+  const { svg, layout } = drawDiagram(diagram, {
+    ...options,
+    still: true,
+    figure: true,
+    freezeFigure: true,
+  });
   // 全ての図に入る `.dg{width:100%}` は枠の幅まで拡げるので、元の幅を上限にして真ん中に置く (#3934)
   const style = `display:block;max-width:min(100%,${Math.ceil(layout.width)}px);height:auto;margin-inline:auto`;
   return `<div class="dragon-figure dragon-still">${svg.replace("<svg ", `<svg style="${style}" `)}</div>`;

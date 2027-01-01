@@ -1,0 +1,12 @@
+// 先月の店の数字を4つのカードで見せる。
+stat 先月の靴の店
+about sales: 送料を除いた、靴とほかの品物の代金の合計。
+about orders: 取り消された注文は入れていない。
+about back: 大きさが合わない物が28件で、いちばん多い。
+about wait: 注文を受けた日から、家に届いた日までの平均。
+step まとめる
+  say 売上は先月より2割増えた。
+  metric sales as 売上: 728万円 [main, note: 前の月より20%増えた, past: 480 510 498 562 607 728, icon: banknote]
+  metric orders as 注文: 827件 [note: 前の月より96件増えた, past: 590 640 612 688 731 827, icon: clipboard-list]
+  metric back as 返品: 41件 [note: 前の月より6件減った, past: 38 44 41 52 47 41, icon: undo]
+  metric wait as 届くまで: 3.2日 [note: 前の月と同じ, past: 4.1 3.8 3.9 3.4 3.2 3.2, icon: truck]

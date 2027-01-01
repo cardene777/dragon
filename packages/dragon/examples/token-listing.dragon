@@ -12,7 +12,7 @@ box check as 調べ直す
 
 item stable as 監査済みのステーブルコイン
 item vote as 大手DAOの投票トークン
-item gas as 新しいL2の手数料トークン
+item gas as 新しいL2のガストークン
 item game as ゲームの中の通貨
 item meme as 急に伸びたミームトークン
 item copy as 有名な名前を真似たトークン
@@ -29,7 +29,7 @@ step 様子を見る
   line wait: gas, game
 
 step 調べ直す
-  say 取引は多いが信頼の低いトークンは、契約と持ち主の偏りを調べ直す。
+  say 取引は多いが信頼の低いトークンは、コントラクトと持ち主の偏りを調べ直す。
   line check: meme
 
 step 断る

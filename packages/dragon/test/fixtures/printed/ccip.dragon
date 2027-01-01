@@ -1,55 +1,94 @@
-architecture Chainlink CCIP でトークンを別のチェーンへ送る
+architecture Chainlink CCIPでトークンを別のチェーンへ送る
 
-group 送信元 as 送信元チェーン [note: 例 Ethereum, color: blue, icon: chain]
+group 送信元 as 送信元チェーン [note: Ethereumなど, color: blue, icon: chain]
   box 送るアプリ as 送る側のアプリ [note: メッセージを作る, icon: app]
-  box 送信元Router as Router [note: ただ 1 つの入口, icon: router]
+  box 送信元Router as Router [note: ただ1つの入口, icon: router]
   box OnRamp [note: 確かめて送り出す, icon: on]
-  box 送信元Pool as Token Pool [note: 預かるか焼く, icon: pool]
+  box 送信元Pool as Token Pool [note: ロックかバーン, icon: pool]
   box ブロック [note: 送信元チェーンの記録, icon: block]
 end
 
-group 網 as Chainlink ネットワーク [note: DON, color: amber, icon: net]
+group 網 as Chainlinkネットワーク [note: DON, color: amber, icon: net]
   box Verifier as Committee Verifier [note: 署名を集めて証明を作る, icon: sign]
   box Indexer [note: 証明を置く, icon: idx]
   box Executor [note: 実行を頼む, icon: exe]
 end
 
-group 送信先 as 送信先チェーン [note: 例 Arbitrum, color: green, icon: chain]
+group 送信先 as 送信先チェーン [note: Arbitrumなど, color: green, icon: chain]
   box OffRamp [note: 確かめて実行する, icon: off]
-  box 送信先Router as Router [note: ただ 1 つの入口, icon: router]
-  box 送信先Pool as Token Pool [note: 解放するか発行, icon: pool]
+  box 送信先Router as Router [note: ただ1つの入口, icon: router]
+  box 送信先Pool as Token Pool [note: アンロックかミント, icon: pool]
   box 受けるアプリ as 受け取る側のアプリ [note: 受け取って処理する, icon: app]
 end
 
 strip メッセージ: ID, 宛先, 受け取る側, データ, トークン, 署名, 状態
 
+about 送るアプリ: 受け取る側や送るデータ、トークンを入れたメッセージを作る。できたメッセージを入口のRouterに渡す。
+about 送信元Router: 送る側のアプリが使う、ただ1つの入口。メッセージを宛先に合ったOnRampへ渡す。
+about OnRamp: 送るトークンやデータ、宛先を確かめる。通ったメッセージの番号を決める。
+about 送信元Pool: 送るトークンを預かるか、使えないようにする。トークンは送信元チェーンから出ていく。
+about ブロック: 送信元チェーンにメッセージを記録する。記録が巻き戻らない状態になるまで待つ。
+about Verifier: 送信元の記録とメッセージが合っているかを確かめて署名する。必要な数の署名がそろうと証明になる。
+about Indexer: メッセージの番号と、その証明を結び付けて置く。証明は誰でも取り出せる。
+about Executor: メッセージと必要な証明をIndexerから集める。送信先のOffRampへ実行を頼む。
+about OffRamp: 送信先で必要な証明を確かめる。必要な証明が1つでも通らなければ実行しない。
+about 送信先Router: OffRampからの呼び出しを、受け取る側のアプリに渡す。
+about 送信先Pool: トークンを預かりから出すか新しく発行する。トークンは受け取る側に直接渡る。
+about 受けるアプリ: 送信先でメッセージとトークンを受け取って処理する。
+about 送信元: メッセージを作り、送り出したことを記録する側のチェーン。
+about 網: 送信元の記録を確かめ、証明をそろえて送信先へ渡す仕組み。
+about 送信先: 証明を確かめ、メッセージやトークンを受け取る側のチェーン。
+about 送るアプリ->送信元Router: 宛先、データ、トークンを入れたメッセージをRouterに渡す。
+about 送信元Router->OnRamp: Routerが、宛先に合う送り出し口へメッセージを渡す。
+about OnRamp->送信元Pool: 送るトークンをロックするか、バーンする。
+about OnRamp->ブロック: メッセージを送ったことを、送信元チェーンのブロックに記録する。
+about ブロック->Verifier: 確定した記録をもとに、メッセージが記録と合っているかを確かめる。
+about Verifier->Indexer: そろえた署名を証明にし、メッセージの番号と結び付けて置く。
+about Indexer->Executor: 送信先から求められる証明とメッセージを集める。
+about Executor->OffRamp: Executorが、送信先のOffRampに実行を頼む。
+about OffRamp->送信先Pool: Token Poolに、トークンのアンロックかミントを頼む。
+about 送信先Pool->受けるアプリ: アンロックされたか新しくミントされたトークンを、受け取る側に直接渡す。
+about OffRamp->送信先Router: OffRampが、受け取る側への呼び出しをRouterに渡す。
+about 送信先Router->受けるアプリ: 受け取る側のアプリを呼び出す。最後まで通ると成功として記録する。
+info 送信元Pool 持っているデータ: 預かったトークン
+info OnRamp 止まった時: 新しいメッセージを送り出せない。送り終えた分は届く。
+info Verifier 止まった時: 必要な数の署名がそろうまで、証明ができない。
+info Indexer 持っているデータ: メッセージの番号, 証明
+info Executor 止まった時: 実行の呼び出しはだれでもできるので、ほかの人が代わりに頼める。
+info OffRamp 止まった時: 証明が1つでも通らなければ、実行しない。
+info 送信先Pool 持っているデータ: 渡すためのトークン
+info 送るアプリ->送信元Router 渡し方: ccipSend()を呼び、手数料をLINKかそのチェーンの通貨で払う。
+info ブロック->Verifier 渡し方: 記録が確定した後に、各ノードが見に来る。送る側は待たない。
+info Executor->OffRamp 渡し方: execute()を呼ぶ。だれでも呼べる。
+info Executor->OffRamp うまくいかない時: 証明がそろっていれば、もう一度呼び直せる。
+
 step 送る
-  say 送る側のアプリがメッセージを作り、Router の ccipSend() を呼ぶ。メッセージには受け取る側、データ、送るトークンを入れ、手数料を LINK かそのチェーンの通貨で払う。
+  say 送る側のアプリがメッセージを作り、RouterのccipSend()を呼ぶ。メッセージには受け取る側、データ、送るトークンを入れ、手数料をLINKかそのチェーンの通貨で払う。
   code ccipSend(宛先チェーン, メッセージ)
   set ID: まだ無い
   set 宛先: Arbitrum
   set 受け取る側: 0x7a1c…3f
   set データ: 注文 #42
   set トークン: 100 USDC
-  送るアプリ -> 送信元Router: ccipSend() [side: below]
+  送るアプリ -> 送信元Router: ccipSend() [side: above]
 
 step 受け付ける
-  say Router が宛先に合った OnRamp へ渡す。Router はアプリから見たただ 1 つの入口で、どのチェーンでも同じ形をしている。
+  say Routerが宛先に合ったOnRampへ渡す。Routerはアプリから見たただ1つの入口で、どのチェーンでも同じ形をしている。
   送信元Router -> OnRamp
 
 step 中身を確かめる
-  say OnRamp がトークンの数、ガスの上限、データの長さを確かめ、宛先が緊急停止されていないことも確かめる。通ったメッセージの ID が決まる。
+  say OnRampがトークンの数、ガスの上限、データの長さを確かめ、宛先が緊急停止されていないことも確かめる。通ったメッセージのIDが決まる。
   act OnRamp: 中身を確かめる
   set ID: 0x9f3c…a1
 
 step トークンを預ける
-  say OnRamp が Token Pool の lockOrBurn() を呼ぶ。トークンは預かられるか焼かれ、送信元チェーンから出ていく。一度に送れる量の上限もここで効く。
+  say OnRampがToken PoolのlockOrBurn()を呼ぶ。トークンはロックされるかバーンされ、送信元チェーンから出ていく。一度に送れる量の上限もここで効く。
   code lockOrBurn()
   OnRamp -> 送信元Pool: lockOrBurn() [carry: coin, side: below]
   note 送信元Pool: −100 USDC
 
 step 出来事を残す
-  say OnRamp が CCIPMessageSent を出し、メッセージは送信元チェーンのブロックに記録される。
+  say OnRampがCCIPMessageSentを出し、メッセージは送信元チェーンのブロックに記録される。
   code CCIPMessageSent
   OnRamp -> ブロック: CCIPMessageSent [side: left]
 
@@ -58,48 +97,48 @@ step 確定を待つ
   act ブロック: 確定を待つ
 
 step 検証して署名する
-  say Committee Verifier (Chainlink の DON) の各ノードが、送信元チェーンの記録とメッセージが合っているかを確かめて署名する。定足数の署名がそろうと、そのメッセージの証明になる。
-  ブロック -> Verifier
+  say Committee Verifier (ChainlinkのDON)の各ノードが、送信元チェーンの記録とメッセージが合っているかを確かめて署名する。定足数の署名がそろうと、そのメッセージの証明になる。
+  ブロック -> Verifier [async]
   act Verifier: 署名を集める
-  set 署名 [tag: 証明]
+  set 署名 [tag: 証明できた]
 
 step 証明を置く
-  say 証明はメッセージの ID に結び付けて Indexer に置かれ、誰でも取り出せる。
+  say 証明はメッセージのIDに結び付けてIndexerに置かれ、誰でも取り出せる。
   code VerifierResult
   Verifier -> Indexer: VerifierResult [tag: 証明, side: above]
   note Indexer: 証明を置いた
 
 step 証明をそろえる
-  say Executor がメッセージと、送信先が求める全ての証明を Indexer から集め、送信先チェーンへ運ぶ。
+  say Executorがメッセージと、送信先が求める全ての証明をIndexerから集め、送信先チェーンへ運ぶ。
   Indexer -> Executor
 
 step 実行を頼む
-  say Executor が送信先チェーンの OffRamp の execute() を呼ぶ。この呼び出しは誰でもでき、Executor は代わりに打っているだけ。
+  say Executorが送信先チェーンのOffRampのexecute()を呼ぶ。この呼び出しは誰でもでき、Executorは代わりに打っているだけ。
   code OffRamp.execute()
   Executor -> OffRamp: execute() [side: right]
   set 状態: UNTOUCHED
 
 step 証明を確かめる
-  say OffRamp が各 CCV に証明を確かめさせる。求められた CCV が 1 つでも通らなければ実行しない。
+  say OffRampが各CCVに証明を確かめさせる。求められたCCVが1つでも通らなければ実行しない。
   act OffRamp: 証明を確かめる
-  note OffRamp: CCV で確かめる
-  set 署名 [tag: 検証済]
+  note OffRamp: CCVで確かめる
+  set 署名 [tag: 検証済み]
 
 step トークンを渡す
-  say OffRamp が Token Pool の releaseOrMint() を呼ぶ。トークンは解放されるか新しく発行され、受け取る側へ直接渡る。
+  say OffRampがToken PoolのreleaseOrMint()を呼ぶ。トークンはアンロックされるか新しくミントされ、受け取る側へ直接渡る。
   code releaseOrMint()
   note OffRamp: 確かめて実行する
   OffRamp -> 送信先Pool: releaseOrMint() [carry: none, side: above]
-  note 送信先Pool: 100 USDC を発行
+  note 送信先Pool: 100 USDCを発行
   送信先Pool -> 受けるアプリ [carry: coin]
   note 受けるアプリ: +100 USDC
 
 step 届ける
-  say OffRamp が Router を通して受け取る側の ccipReceive() を呼ぶ。最後まで通ると、メッセージは SUCCESS として記録される。
+  say OffRampがRouterを通して受け取る側のccipReceive()を呼ぶ。最後まで通ると、メッセージはSUCCESSとして記録される。
   code ccipReceive()
   OffRamp -> 送信先Router
   送信先Router -> 受けるアプリ
   note 受けるアプリ: ccipReceive()
   set 状態: SUCCESS
-  note 受けるアプリ: 注文 #42 と 100 USDC
-  note OffRamp: SUCCESS を記録
+  note 受けるアプリ: 注文 #42と100 USDC
+  note OffRamp: SUCCESSを記録

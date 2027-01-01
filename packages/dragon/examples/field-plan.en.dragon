@@ -1,0 +1,6 @@
+plan Furniture delivery
+scale 2027-01-01 2027-02-28
+task ship as Shipping 2027-01-05 2027-02-02
+point pickup as Pickup at 2027-02-17 [color: green]
+step Today
+  now -> 2027-01-21

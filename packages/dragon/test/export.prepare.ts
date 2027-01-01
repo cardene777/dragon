@@ -10,7 +10,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as dragon from "@cardenelabs/dragon";
 import { exportIn, runCli, scratch } from "../../../test-support/prepare-tools";
-import { exampleJson, exampleText, type Json, patched, smallArchitecture, smallSequence } from "./diagram-data";
+import { aboutTargets } from "../src/blocks/pop/about";
+import {
+  exampleJson,
+  exampleText,
+  type Json,
+  smallArchitecture,
+  smallSequence,
+} from "./diagram-data";
 // 既定の入口 (`dist`) で全ての種類の図を書き出すので、全ての種類を読む助けの file に型だけでつなぐ (#3763)。
 // 関係する検査を選ぶ命令は、どの種類の描く所を変えてもこの準備の段の検査を選ぶ。型だけなので、準備の段で src を読み込まない
 import type {} from "./all-kinds";
@@ -21,6 +28,10 @@ function mixed(): Json {
     version: 1,
     kind: "sequence",
     title: "API と字の図",
+    about: [
+      { id: "a", text: "問い合わせを送る。" },
+      { id: "a->b", text: "商品の内容を問い合わせる。" },
+    ],
     boxes: [
       { id: "a", name: "Web アプリ" },
       { id: "b", name: "API v2" },
@@ -29,7 +40,10 @@ function mixed(): Json {
       {
         title: "問い合わせる",
         body: "Web アプリが API に問い合わせる。\n結果は JSON で返る。",
-        events: [{ type: "edge", from: "a", to: "b", label: "GET /items", carry: { kind: "envelope" } }],
+        code: "GET /items",
+        events: [
+          { type: "edge", from: "a", to: "b", label: "GET /items", carry: { kind: "envelope" } },
+        ],
       },
     ],
     sequence: { lifelines: ["a", "b"] },
@@ -63,6 +77,8 @@ function twoSteps(): Json {
  * 混んだ機械では 1 コマに 0.3 秒から 0.5 秒かかるので、コマの数は数えて比べられる最小にする (コマの数は 0 より大きい数を受ける、#3410)
  */
 export const RATES = { fps: 1, gifFps: 0.5 } as const;
+const classic = { design: "classic" } as const;
+const fullControls = { controls: "full" } as const;
 /** 動画で撮る図。コマの数を数えるだけなので 2 段の図の最初の段だけを撮り、コマの数を半分にする (#3410) */
 const oneStep = (): Json => {
   const two = twoSteps() as { steps: Json[] };
@@ -73,10 +89,20 @@ const oneStep = (): Json => {
  * CCIP の最初の段。図の箱と絵柄は最初の段から全て描くので、GIF の色の表は最初の段で上限まで埋まる。
  * 段を 3 つ撮ると、混んだ機械で 1 件の上限 (10 秒) を超えた (#3381、#3410)
  */
-const ccipHead = (): Json => {
-  const ccip = exampleJson("ccip.json") as { steps: Json[] };
-  return { ...ccip, steps: ccip.steps.slice(0, 1) };
-};
+function ccipSteps(
+  select: (steps: dragon.Diagram["steps"]) => dragon.Diagram["steps"],
+): dragon.Diagram {
+  const read = dragon.readDiagram(exampleJson("ccip.json"));
+  if (!read.ok) throw new Error(`CCIP の原本を読めない: ${JSON.stringify(read.errors)}`);
+  const { about, info, ...source } = read.diagram;
+  const shortened = { ...source, steps: select(source.steps) };
+  const remaining = aboutTargets(shortened);
+  return {
+    ...shortened,
+    ...(about ? { about: about.filter(({ id }) => remaining.has(id)) } : {}),
+    ...(info ? { info: info.filter(({ id }) => remaining.has(id)) } : {}),
+  };
+}
 
 /** 線を 1 本だけ持つ最小の時系列図。4 つの形式を書き出すことだけを確かめる検査が使う (#3410) */
 const oneEdge = (): Json => {
@@ -113,8 +139,17 @@ async function kindHtml(file: string): Promise<{ parsed: boolean; kind?: string;
   const parsed = dragon.parseNotation(exampleText(file));
   if (!parsed.ok) return { parsed: false, steps: 0 };
   const diagram = parsed.diagram as { kind?: string; steps: unknown[] };
-  const result = await exportIn(parsed.diagram, { outDir: outDir(), formats: ["html"] });
-  return { parsed: true, kind: diagram.kind ?? "architecture", steps: diagram.steps.length, ...(result.files.html ? { html: result.files.html } : {}) };
+  const result = await exportIn(parsed.diagram, {
+    outDir: outDir(),
+    formats: ["html"],
+    ...fullControls,
+  });
+  return {
+    parsed: true,
+    kind: diagram.kind ?? "architecture",
+    steps: diagram.steps.length,
+    ...(result.files.html ? { html: result.files.html } : {}),
+  };
 }
 
 /** 同じ図を 2 回、別の dir へ PNG に書き出す */
@@ -130,27 +165,56 @@ async function twice(): Promise<(string | undefined)[]> {
 
 export default async function prepare() {
   // 寄って見せると決めた CCIP の最初の段と最後の段。全ての段を撮ると 45 秒の図になるので、見る範囲の離れた 2 段だけを撮る (#3381)
-  const full = exampleJson("ccip.json") as { steps: Json[] };
-  const ccipFollow = patched({ ...full, steps: [full.steps[0], full.steps.at(-1)].filter((step): step is Json => step !== undefined) }, ["view"], "follow");
-  const [video, png, palette, fourFormats, notationHtml, deterministic, camera, fontSubset, kinds, oauthHtml, aggregatorHtml] = await Promise.all([
-    exportIn(oneStep(), { outDir: outDir(), formats: ["mp4", "gif"], ...RATES }),
-    exportIn(twoSteps(), { outDir: outDir(), formats: ["png"], ...RATES }),
+  const ccipFollow = {
+    ...ccipSteps((steps) => [...steps.slice(0, 1), ...steps.slice(-1)]),
+    view: "follow" as const,
+  };
+  const [
+    video,
+    png,
+    palette,
+    fourFormats,
+    notationHtml,
+    deterministic,
+    camera,
+    fontSubset,
+    kinds,
+    oauthHtml,
+    aggregatorHtml,
+  ] = await Promise.all([
+    exportIn(oneStep(), { outDir: outDir(), formats: ["mp4", "gif"], ...RATES, ...classic }),
+    exportIn(twoSteps(), { outDir: outDir(), formats: ["png"], ...RATES, ...classic }),
     // GIF の色の表は 1 コマごとに作るので、4 秒に 1 コマで撮り、コマを 3 つに絞る (#3410)
-    exportIn(ccipHead(), { outDir: outDir(), formats: ["gif"], gifFps: 0.25 }),
+    exportIn(
+      ccipSteps((steps) => steps.slice(0, 1)),
+      { outDir: outDir(), formats: ["gif"], gifFps: 0.25 },
+    ),
     // 4 つの形式に書かれることだけを見るので、2 秒に 1 コマで撮る (#3410)
     cliExport("small.json", JSON.stringify(oneEdge()), ["--fps", "0.5", "--gif-fps", "0.5"]),
     cliExport("small-notation.dragon", dragon.printNotation(oneEdge() as unknown as Parameters<typeof dragon.printNotation>[0]), ["--format", "html"]),
     twice(),
     // 比べるのは最初と途中の 2 コマなので、2 秒に 1 コマで撮る (#3410)
-    exportIn(ccipFollow, { outDir: outDir(), formats: ["mp4", "html"], fps: 0.5 }),
-    exportIn(mixed(), { outDir: outDir(), formats: ["html"] }),
+    exportIn(ccipFollow, { outDir: outDir(), formats: ["mp4", "html"], fps: 0.5, ...classic }),
+    exportIn(mixed(), { outDir: outDir(), formats: ["html"], ...classic, controls: "one" }),
     Promise.all(EVERY_KIND.map(({ file }) => kindHtml(file))),
     // 帯と釦の件は、`oauth.json` を HTML に 1 度だけ書き出して使い回す (#3421)
-    exportIn(exampleJson("oauth.json"), { outDir: outDir(), formats: ["html"] }),
-    exportIn(exampleJson("aggregator.json"), { outDir: outDir(), formats: ["html"] }),
+    exportIn(exampleJson("oauth.json"), {
+      outDir: outDir(),
+      formats: ["html"],
+      ...classic,
+      ...fullControls,
+    }),
+    exportIn(exampleJson("aggregator.json"), {
+      outDir: outDir(),
+      formats: ["html"],
+      ...classic,
+      ...fullControls,
+    }),
   ]);
-  const { layout } = dragon.renderDiagram(twoSteps()) as unknown as { layout: { width: number; badges: { x: number; y: number }[] } };
-  const videoDrawn = dragon.renderDiagram(oneStep());
+  const { layout } = dragon.renderDiagram(twoSteps(), classic) as unknown as {
+    layout: { width: number; badges: { x: number; y: number }[] };
+  };
+  const videoDrawn = dragon.renderDiagram(oneStep(), classic);
   const videoBox = videoDrawn.layout.boxes[0];
   const videoPalette = dragon.PALETTES[videoDrawn.palette]?.[videoDrawn.theme] as { bg: string; surf: string } | undefined;
   if (!videoBox || !videoPalette) throw new Error("動画の色を比べる場所を作れない");
@@ -158,7 +222,7 @@ export default async function prepare() {
     video,
     videoColors: { ground: { x: 2, y: 2, color: videoPalette.bg }, box: { x: videoBox.x + videoBox.w / 2, y: videoBox.y + videoBox.h - 12, color: videoPalette.surf } },
     /** 動画で撮った図の 1 周の秒数 */
-    videoTotal: (dragon.renderDiagram(oneStep()) as unknown as { timeline: { total: number } }).timeline.total,
+    videoTotal: videoDrawn.timeline.total,
     png,
     /** PNG に撮った 2 段の図の幅と、段の番号の丸の所 */
     pngLayout: { width: layout.width, badges: layout.badges.map(({ x, y }) => ({ x, y })) },

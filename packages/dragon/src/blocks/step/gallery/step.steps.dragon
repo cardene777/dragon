@@ -1,0 +1,7 @@
+steps 靴を返品して代金を受け取るまで [view: fixed]
+box apply as 返品を申し込む [note: 注文の画面から, icon: clipboard-list]
+box pack as 箱に詰める [note: 届いた時の箱を使う, icon: package]
+
+step 見る
+  say 結果を確かめる。
+  code dragon check

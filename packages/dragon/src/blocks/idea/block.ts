@@ -12,6 +12,7 @@ import type { Block } from "../block";
 
 /** 考えを広げる地図の考え。書いた段で現れ、親 (`parent`) から考えへの枝の線が引かれる。親の無い考えが真ん中の題 */
 export interface MindIdea {
+  icon?: string;
   type: "idea";
   id: string;
   name: string;
@@ -23,7 +24,7 @@ export const block: Block = {
   name: "idea",
   rank: 146,
   attach: { how: "place", only: "mind" },
-  words: { heads: ["idea"], attrs: { idea: ["color"] } },
+  words: { heads: ["idea"], attrs: { idea: ["color", "icon"] } },
   // 真ん中の題がちょうど 1 つの決まりを持つ
   always: true,
 };

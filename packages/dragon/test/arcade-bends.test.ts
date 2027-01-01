@@ -18,7 +18,7 @@ import {
   STROKES,
   THEMES,
   byClass,
-  figureOf,
+  figureOf as renderedFigureOf,
   isGlyph,
   linePrint,
   linesOf,
@@ -32,6 +32,8 @@ import { atLoad } from "./at-load";
 import { changelogEntry } from "./changelog-support";
 
 const ROOT = process.cwd();
+const figureOf = (...args: [string, string, (typeof THEMES)[number]]) =>
+  renderedFigureOf(...args, "classic");
 const at = ([x, y]: Point): string => `(${x}, ${y})`;
 const length = (a: Point, b: Point): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
@@ -112,6 +114,18 @@ const DRAWN = await atLoad("全ての見本を paper と arcade の明暗で描�
 );
 
 describe.for(THEMES)("arcade の線 (%s)", (theme) => {
+  it("default-lineup-keeps-its-heading-clipped-in-an-svg-document", () => {
+    const svg = renderedFigureOf("auction.json", "arcade", theme);
+    const clipped = [...svg.querySelectorAll(".dg-lb-heading[data-dg-fixed]")];
+    expect(clipped.length).toBeGreaterThan(0);
+    for (const heading of clipped) {
+      const reference = heading.parentElement?.getAttribute("clip-path");
+      const id = /^url\(#([^)]+)\)$/u.exec(reference ?? "")?.[1];
+      expect(id, "見出しを切り抜く輪郭の参照").toBeDefined();
+      expect(svg.querySelector(`clipPath[id="${id}"] [data-dg-clip]`)).not.toBeNull();
+    }
+  });
+
   // 検査は見本ごとに分ける (#3571)。全ての見本を 1 件で描くと、混んだ機械で 1 件の上限 (10 秒) を超える。角の検査の #3410 と同じ形
   describe.for(FILES)("%s", (file) => {
     it("arcade-draws-square-line-bends", () => {
@@ -192,7 +206,7 @@ const OTHER_CASES = OTHERS.flatMap((palette) => THEMES.map((theme) => ({ palette
 
 /**
  * 線の形を変える前の記録。
- * 競りの見本 (`auction.json`) の値は、#4060 で列の図のボードの帯の間の印 (`dg-lb-chev`) を描かなくした描き方で取り直した (#4076)。
+ * 競りの見本 (`auction.json`) の値は、#4060 で担当表のボードの帯の間の印 (`dg-lb-chev`) を描かなくした描き方で取り直した (#4076)。
  * 取り直す前と後で比べた線は、減った帯の間の印の4本の外は、道筋も継ぎ目も端も同じだった
  */
 const before = JSON.parse(

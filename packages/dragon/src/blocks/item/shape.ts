@@ -30,9 +30,10 @@ export const shape: BlockShape = {
         "列の図の見た目。layers は箱を書いた順に上から横の帯に重ね、札が段ごとに帯を下りて、帯ごとの note を印に残す。stations は箱を書いた順に 1 本の流れの線の上の駅にし、札を駅の下に積んで、札が線の上を次の駅へ走る。stairs は layers の帯を下の層ほど右へずらした階段にし、箱の time を層の時間にして経った時間の目盛りと針を添える",
       type: "object",
       additionalProperties: false,
-      required: ["shape"],
+      anyOf: [{ required: ["shape"] }, { required: ["unit"] }],
       properties: {
         shape: { description: "列の図の見た目の名前", enum: [...LINEUP_SHAPES] },
+        unit: { description: "列にいる物を数える単位", $ref: "#/definitions/text" },
       },
     },
     // 層の見た目と階段の見た目 (#3640) の列の図の箱と出来事。層の見た目で描かない物を、受け付けたまま描かずに捨てないよう断る

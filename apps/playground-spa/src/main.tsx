@@ -1,16 +1,29 @@
-import { FONTS, type Theme } from "@cardenelabs/dragon/light";
-import { type ReactElement, StrictMode, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { Theme } from "@cardenelabs/dragon/light";
+import {
+  type ReactElement,
+  StrictMode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createRoot } from "react-dom/client";
 
-import { isKind } from "./catalog/catalog";
-import { LATER_SNIPPETS } from "./catalog/later-snippets";
+import { FONTS } from "@cardenelabs/dragon/site";
+import { isKind } from "./catalog/kind-ids";
 import { isPartId } from "./catalog/part-ids";
 import { Home } from "./home/Home";
-import { Playground } from "./Playground";
 import { fontsSeen, loadFonts } from "./site/fonts";
-import { KIND_CHUNKS } from "./site/kinds";
-import { laterChunk, startWhenIdle } from "./site/later";
-import { LATER_CATALOG, LATER_DOCS, LATER_NOT_FOUND, LATER_RELEASE_NOTES, LaterPage } from "./site/pages";
+import { laterChunk } from "./site/later";
+import {
+  LATER_CATALOG,
+  LATER_DOCS,
+  LATER_NOT_FOUND,
+  LATER_RELEASE_NOTES,
+  LaterPage,
+} from "./site/pages";
 import { redirectSharedLink, type Route, routeOf, usePath } from "./site/routes";
 import { paintSite, storedPalette, storePalette } from "./site/site-colors";
 import { SiteHeader } from "./site/SiteHeader";
@@ -38,6 +51,13 @@ const DARK = "(prefers-color-scheme: dark)";
 
 /** 組み込みの見本の頁。図を置くSDKの部品ごと後から読み、最初に読む script に入れない (#3701) */
 const LATER_EMBEDDING = laterChunk(() => import("./embed/EmbedSample"));
+const LATER_PLAYGROUND = laterChunk(async () => {
+  const [editor] = await Promise.all([
+    import("./Playground"),
+    import("@cardenelabs/dragon/light").then(({ loadLine }) => loadLine("pen")),
+  ]);
+  return editor;
+});
 
 function subscribeDevice(listener: () => void): () => void {
   const media = matchMedia(DARK);
@@ -96,8 +116,8 @@ function Site({ firstLang }: { firstLang: Lang }): ReactElement {
 
   // 初めて開く端末は最初の画面を描いた後に字の CSS を読む (#3292)
   useEffect(() => {
-    void loadFonts();
-  }, []);
+    if (route.screen !== "home") void loadFonts();
+  }, [route.screen]);
 
   const name = screenName(route, lang);
   useLayoutEffect(() => {
@@ -140,9 +160,13 @@ function Site({ firstLang }: { firstLang: Lang }): ReactElement {
       />
       <main className="site-main" data-site-screen={route.screen}>
         {route.screen === "home" ? (
-          <Home lang={lang} theme={theme} palette={palette} />
+          <Home lang={lang} theme={theme} palette={palette} onReady={() => void loadFonts()} />
         ) : route.screen === "editor" ? (
-          <Playground lang={lang} theme={theme} palette={palette} onBeforeLang={onBeforeLang} />
+          <LaterPage chunk={LATER_PLAYGROUND} lang={lang}>
+            {({ Playground }) => (
+              <Playground lang={lang} theme={theme} palette={palette} onBeforeLang={onBeforeLang} />
+            )}
+          </LaterPage>
         ) : route.screen === "catalog" ? (
           <LaterPage chunk={LATER_CATALOG} lang={lang}>
             {({ CatalogIndex }) => <CatalogIndex lang={lang} theme={theme} palette={palette} />}
@@ -150,12 +174,28 @@ function Site({ firstLang }: { firstLang: Lang }): ReactElement {
         ) : route.screen === "category" && category ? (
           <LaterPage chunk={LATER_CATALOG} lang={lang}>
             {/* 分類を移ると検索と選んだ見本を持ち越さないよう、分類ごとに置き直す */}
-            {({ CategoryPage }) => <CategoryPage key={category} kind={category} lang={lang} theme={theme} palette={palette} />}
+            {({ CategoryPage }) => (
+              <CategoryPage
+                key={category}
+                kind={category}
+                lang={lang}
+                theme={theme}
+                palette={palette}
+              />
+            )}
           </LaterPage>
         ) : route.screen === "part" && partId !== undefined ? (
           <LaterPage chunk={LATER_CATALOG} lang={lang}>
             {/* 部品を移ると段を持ち越さないよう、部品ごとに置き直す */}
-            {({ PartPage, partOf }) => <PartPage key={partId} part={partOf(partId)} lang={lang} theme={theme} palette={palette} />}
+            {({ PartPage, partOf }) => (
+              <PartPage
+                key={partId}
+                part={partOf(partId)}
+                lang={lang}
+                theme={theme}
+                palette={palette}
+              />
+            )}
           </LaterPage>
         ) : route.screen === "docs" ? (
           <LaterPage chunk={LATER_DOCS} lang={lang}>
@@ -202,20 +242,6 @@ async function openSite(): Promise<void> {
       <Site firstLang={firstLang} />
     </StrictMode>,
   );
-  // 見本と部品の図の記法は最初の画面を描いた後に裏で読み始め、見本帳を開く頃には届いているようにする (#3246)。
-  // 後から読む見本は記法だけを裏で読む。見本が使う個別ブロックの読み方は種類の塊も読み、残る足したブロックの定義の読み方と
-  // 絵柄集の表 (gzip で約 225KB) は、見本を並べる所 (棚と見本の一覧) を開いた時に読む (#3505)。
-  // 使い方の頁とカタログの頁も同じで、初めて頁を開く時に待たせない (#3280)
-  // 更新履歴の頁と見つからない頁も同じで、使い方の頁とカタログの頁の後に読む (#3832)
-  startWhenIdle([
-    { start: () => void import("./examples-later") },
-    LATER_SNIPPETS,
-    ...KIND_CHUNKS,
-    LATER_DOCS,
-    LATER_CATALOG,
-    LATER_RELEASE_NOTES,
-    LATER_NOT_FOUND,
-  ]);
 }
 
 redirectSharedLink();

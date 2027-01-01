@@ -15,6 +15,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type { Browser, Page } from "playwright-core";
 import type { NotationLang } from "../words";
+import { rewindAnimations } from "../render/seek";
 import { FILM_SCALE, type FilmBox, type FilmPlan, type FilmSize, makeFilm, stepAt } from "./film";
 
 const require_ = createRequire(import.meta.url);
@@ -57,7 +58,7 @@ export async function launch(lang: NotationLang): Promise<Browser> {
     throw new Error(`${text.missing}${text.install}`);
   }
   try {
-    return await chromium.launch();
+    return await chromium.launch({ args: ["--disable-gpu", "--disable-threaded-animation"] });
   } catch (error) {
     throw new Error(`${text.cannotLaunch}${text.install} (${String(error).split("\n")[0]})`);
   }
@@ -65,7 +66,8 @@ export async function launch(lang: NotationLang): Promise<Browser> {
 
 /** 図の SVG の大きさ (CSS の px) */
 export function sizeOf(svg: string): { width: number; height: number } {
-  const [, width = "0", height = "0"] = /^<svg\b[^>]*?\swidth="(\d+)"\s+height="(\d+)"/.exec(svg) ?? [];
+  const [, width = "0", height = "0"] =
+    /^<svg\b[^>]*?\swidth="(\d+(?:\.\d+)?)"\s+height="(\d+(?:\.\d+)?)"/.exec(svg) ?? [];
   return { width: Number(width), height: Number(height) };
 }
 
@@ -85,6 +87,11 @@ export interface Stage {
   html?: HtmlFigure;
 }
 
+type CaptureWindow = Window & {
+  __rewind: typeof rewindAnimations;
+  __animatedSvg?: SVGElement;
+};
+
 /** HTML で描く図を置く頁の地。中身の幅に縮めて描いた大きさを測り、印の移り変わりを止める */
 const HTML_STAGE = "body{width:max-content}*{transition:none!important}";
 
@@ -94,11 +101,30 @@ const HTML_STAGE = "body{width:max-content}*{transition:none!important}";
  * 字の file を 1 つでも読めない時は、読めない file を `lang` の言葉で名指して断る。
  * HTML で描く図 (`figure` を渡した時) は、字を読み込んだ後に描いた大きさを測り、窓をその大きさにする (#3923)
  */
-export async function stage(browser: Browser, svg: string, fontCss: string, body: string, lang: NotationLang, figure?: HtmlFigure): Promise<Stage> {
+export async function stage(
+  browser: Browser,
+  svg: string,
+  fontCss: string,
+  body: string,
+  lang: NotationLang,
+  figure?: HtmlFigure,
+  viewport?: { width: number; height: number },
+): Promise<Stage> {
   // HTML の図は窓の幅に依らず中身の幅で描くので、測るまでの窓の大きさは描き方を変えない
-  const { width, height } = figure ? { width: 800, height: 600 } : sizeOf(svg);
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: FILM_SCALE });
-  const paused = figure ? svg : svg.replace(/^<svg\b/, '<svg style="--play:paused;--at:0"');
+  const size = viewport ?? (figure ? { width: 800, height: 600 } : sizeOf(svg));
+  const width = Math.ceil(size.width);
+  const height = Math.ceil(size.height);
+  const page = await browser.newPage({
+    viewport: { width, height },
+    deviceScaleFactor: FILM_SCALE,
+  });
+  const paused = figure
+    ? svg
+    : svg.replace(/^<svg\b[^>]*>/u, (open) =>
+        /\sstyle="/u.test(open)
+          ? open.replace(/\sstyle="/u, ' style="--play:paused;--at:0;')
+          : open.replace(/^<svg\b/u, '<svg style="--play:paused;--at:0"'),
+      );
   const html =
     `<!doctype html><html><head><meta charset="utf-8"><style>${fontCss}html,body{margin:0}body{${body}}svg{display:block}${figure ? HTML_STAGE : ""}</style>` +
     `<script type="module">import * as mb from "/mediabunny.js";import * as gif from "/gifenc.js";window.__tools={mb,gif};</script></head><body>${paused}</body></html>`;
@@ -110,6 +136,7 @@ export async function stage(browser: Browser, svg: string, fontCss: string, body
   });
   await page.goto("http://localhost/");
   await page.waitForFunction(() => "__tools" in window);
+  await page.evaluate(`window.__rewind = ${rewindAnimations.toString()};`);
   const unreadable = await page.evaluate(async () => {
     const faces: FontFace[] = [];
     document.fonts.forEach((face) => faces.push(face));
@@ -135,16 +162,61 @@ export async function stage(browser: Browser, svg: string, fontCss: string, body
  * 止めてある図の時刻を `t` 秒に動かし、描き終わるまで待つ。
  * HTML で描く図は時刻で動かないので、段 `step` を図に書く。`step` が無い時は段を書かず、全ての段を見せた形で描く
  */
-async function at(stage: Stage, t: number, step?: number): Promise<void> {
+export async function seekStage(
+  stage: Stage,
+  t: number,
+  step?: number,
+  freshFrame = false,
+): Promise<void> {
   await stage.page.evaluate(
-    ([t, step, html]) =>
+    ([t, step, html, fresh]) =>
       new Promise<void>((done) => {
+        const host = window as unknown as CaptureWindow;
         const figure = document.body.firstElementChild as HTMLElement | SVGElement;
-        if (!html) figure.style.setProperty("--at", String(t));
-        else if (step !== undefined) (window as unknown as { __show: (figure: HTMLElement | SVGElement, step: number) => void }).__show(figure, step);
+        if (fresh && figure instanceof SVGElement) {
+          // Invalidate the entire SVG paint after seeking. Otherwise Chromium can
+          // reuse composited tiles from the preceding frame and leave holes.
+          host.__animatedSvg = figure;
+        }
+        if (!html || figure instanceof SVGElement) {
+          figure.style.setProperty("--play", "paused");
+          figure.style.setProperty("--at", String(t));
+          host.__rewind(figure);
+        }
+        if (html && step !== undefined)
+          (
+            window as unknown as {
+              __show: (figure: HTMLElement | SVGElement, step: number) => void;
+            }
+          ).__show(figure, step);
+        if (fresh && figure instanceof SVGElement) {
+          const frame = figure.cloneNode(true) as SVGElement;
+          const original = [figure, ...figure.querySelectorAll<SVGElement>("*")];
+          const copy = [frame, ...frame.querySelectorAll<SVGElement>("*")];
+          const copies = new Map(original.map((node, i) => [node, copy[i]!]));
+          for (const animation of figure.getAnimations({ subtree: true })) {
+            if (!(animation.effect instanceof KeyframeEffect)) continue;
+            const node = animation.effect.target;
+            if (!(node instanceof SVGElement)) continue;
+            const part = copies.get(node);
+            if (!part) continue;
+            part.style.setProperty("animation", "none", "important");
+            const computed = getComputedStyle(node);
+            const properties = new Set(animation.effect.getKeyframes().flatMap(Object.keys));
+            for (const property of properties) {
+              if (["offset", "computedOffset", "easing", "composite"].includes(property)) continue;
+              const css = property.startsWith("--")
+                ? property
+                : property.replace(/[A-Z]/g, (letter) => "-" + letter.toLowerCase());
+              const value = computed.getPropertyValue(css);
+              if (value) part.style.setProperty(css, value);
+            }
+          }
+          figure.replaceWith(frame);
+        }
         requestAnimationFrame(() => requestAnimationFrame(() => done()));
       }),
-    [t, step, stage.html !== undefined] as const,
+    [t, step, stage.html !== undefined, freshFrame] as const,
   );
 }
 
@@ -153,7 +225,7 @@ async function at(stage: Stage, t: number, step?: number): Promise<void> {
  * HTML で描く図は段 `step` (0 から数える) を書いた形を撮り、`step` が無い時は全ての段を見せた形を撮る (#3923)
  */
 export async function still(stage: Stage, t: number, step?: number): Promise<Buffer> {
-  await at(stage, t, step);
+  await seekStage(stage, t, step);
   return stage.page.screenshot({ type: "png", omitBackground: true });
 }
 
@@ -170,18 +242,30 @@ type FilmWindow = Window & { __film: FilmBox };
  * 計画 (`planFilm`) のとおりに 1 周を撮り、mp4 と GIF に詰める。GIF の色の表は計画の `samples` 秒の絵から作る。
  * 詰める処理は書き出す入口と同じ物 (`makeFilm`) を、字の並びにして撮る頁へ送って動かす (#3644)
  */
-export async function film(stage: Stage, plan: FilmPlan): Promise<Film> {
+export async function film(
+  stage: Stage,
+  plan: FilmPlan,
+  finish?: number,
+  overview?: Buffer,
+): Promise<Film> {
   const { page, width, height } = stage;
   const size: FilmSize = { width, height, scale: FILM_SCALE, fps: plan.fps, mp4: plan.mp4, gifFrames: plan.gifFrames };
   await page.evaluate(`(async () => { window.__film = await (${makeFilm.toString()})(window.__tools, ${JSON.stringify(size)}); })()`);
 
-  // コマは CDP で撮る (止め絵の撮り方の半分ほどの時間で済む)。
-  // CDP は頁の画素の細かさを見ないので、撮る範囲に倍率を付けて止め絵と同じ細かさにする
-  const cdp = await page.context().newCDPSession(page);
-  const clip = { x: 0, y: 0, width, height, scale: FILM_SCALE };
+  const ending = overview?.toString("base64");
   const shoot = async (t: number): Promise<string> => {
-    await at(stage, t, stage.html ? stepAt(stage.html.starts, t) : undefined);
-    return (await cdp.send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true, clip })).data;
+    if (ending && plan.holdFrom !== undefined && t >= plan.holdFrom) return ending;
+    await seekStage(stage, t, stage.html ? stepAt(stage.html.starts, t) : undefined, true);
+    try {
+      return (await page.screenshot({ type: "png" })).toString("base64");
+    } finally {
+      await page.evaluate(() => {
+        const host = window as unknown as CaptureWindow;
+        if (!host.__animatedSvg) return;
+        document.body.firstElementChild?.replaceWith(host.__animatedSvg);
+        delete host.__animatedSvg;
+      });
+    }
   };
   /** 撮った PNG を頁の中で絵に戻し、箱に色の表の元 (`sample`) かコマ (`push`) として渡す */
   const feed = (png: string, i: number | undefined): Promise<void> =>
@@ -202,7 +286,13 @@ export async function film(stage: Stage, plan: FilmPlan): Promise<Film> {
     for (const t of plan.samples) await feed(await shoot(t), undefined);
     await page.evaluate(() => (window as unknown as FilmWindow).__film.seal());
   }
-  for (let i = 0; i < plan.frames; i++) await feed(await shoot(i / plan.fps), i);
+  for (let i = 0; i < plan.frames; i++) {
+    const at =
+      plan.holdFrom === undefined && i === plan.frames - 1 && finish !== undefined
+        ? finish
+        : i / plan.fps;
+    await feed(await shoot(at), i);
+  }
   const out = await page.evaluate(async () => {
     const base64 = (bytes: Uint8Array): string => {
       let text = "";

@@ -21,24 +21,4 @@
  */
 // 時系列図と構成図の並べ方は初めから持つ。種類の登録の file が読み込みの時に登録簿へ登録する (#3763)
 import "./kind-use/architecture";
-import "./kind-use/sequence";
-
-export * from "./api";
-export { type ConvertOptions, diagramToHtml, type FormError, type HtmlFormOptions, htmlToDiagram } from "./html-form/convert";
-// 読む処理は script の1行の入口も直に使うので、別の file に置く (#3782)
-export {
-  blockLoaded,
-  definesBlocks,
-  diagramKind,
-  iconSetLoaded,
-  kindLoaded,
-  LATER_BLOCKS,
-  LATER_KINDS,
-  type LaterKind,
-  loadFor,
-  loadKind,
-  loadLine,
-  loadLook,
-  loadReadings,
-  loadValidator,
-} from "./light-load";
+export * from "./light-browser";

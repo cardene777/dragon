@@ -64,7 +64,7 @@ function samples(): Sample[] {
   const byKind = new Map<string, string>();
   for (const name of readdirSync(EXAMPLES).filter((f) => f.endsWith(".dragon") && !f.endsWith(".en.dragon")).sort()) {
     const word = kindWord(readFileSync(join(EXAMPLES, name), "utf8"));
-    // HTML の表で描く種類 (判定の表、#3879) は SVG の線と字を持たず、手描きの線で揺らす形が無いので外す
+    // HTML の表で描く種類 (判定表、#3879) は SVG の線と字を持たず、手描きの線で揺らす形が無いので外す
     if (HTML_KINDS.includes(word)) continue;
     if (!byKind.has(word)) byKind.set(word, join(EXAMPLES, name));
   }
@@ -79,7 +79,12 @@ function samples(): Sample[] {
 
 /** 見本を線の描き方 `line` で描く。`line` を渡さない時は指定を書かずに描く */
 function render(sample: { diagram: unknown; lang: Lang; palette?: string }, line?: Line): Rendered {
-  return draw("renderDiagram")(sample.diagram, { lang: sample.lang, ...(sample.palette ? { palette: sample.palette } : {}), ...(line ? { line } : {}) });
+  return draw("renderDiagram")(sample.diagram, {
+    design: "classic",
+    lang: sample.lang,
+    ...(sample.palette ? { palette: sample.palette } : {}),
+    line: line ?? "ruler",
+  });
 }
 
 const svgDoc = (svg: string): Document => new DOMParser().parseFromString(svg, "image/svg+xml");
@@ -235,7 +240,11 @@ function outlineOf(e: Element): { points: Point[]; closed: boolean }[] {
 function keptPoints(e: Element): { index: number; points: Point[]; open: boolean }[] {
   if (e.tagName === "rect" && (num(e, "rx") > 0 || num(e, "ry") > 0)) return [];
   if (e.tagName === "path")
-    return subpaths(e.getAttribute("d") ?? "").flatMap((sub, index) => (sub.straight && sub.points.length > 1 ? [{ index, points: sub.points, open: !sub.closed }] : []));
+    return subpaths(e.getAttribute("d") ?? "").flatMap((sub, index) =>
+      sub.straight && sub.points.length > 1
+        ? [{ index, points: sub.points, open: !sub.closed }]
+        : [],
+    );
   return outlineOf(e).map((sub, index) => ({ index, points: sub.points, open: !sub.closed }));
 }
 
@@ -334,7 +343,11 @@ describe("手描きの線で描く (#3643)", () => {
 
 /** 崩れの検査の入口。線の描き方を受ける */
 function checker(): (text: string, options: { lang: Lang; line?: Line }) => Break[] {
-  const found = (dragon as unknown as { checkLayoutText?: (text: string, options: { lang: Lang; line?: Line }) => Break[] }).checkLayoutText;
+  const found = (
+    dragon as unknown as {
+      checkLayoutText?: (text: string, options: { lang: Lang; line?: Line }) => Break[];
+    }
+  ).checkLayoutText;
   expect(found, "checkLayoutText が @cardenelabs/dragon から出ていない").toBeDefined();
   return found ?? (() => []);
 }
@@ -427,7 +440,11 @@ describe("手描きの線を選ぶ所 (#3643)", () => {
     for (const view of ["fixed", "follow"] as const) {
       const host = document.createElement("div");
       document.body.appendChild(host);
-      const player = draw("mountDiagram")(host, { ...diagramOf("ccip.json"), view }, { line: "pen", pausedAt: 0 });
+      const player = draw("mountDiagram")(
+        host,
+        { ...diagramOf("ccip.json"), view },
+        { design: "classic", line: "pen", pausedAt: 0 },
+      );
       placed.push(player);
       const figure = host.querySelector('svg[data-dragon="figure"]');
       expect(figure?.getAttribute("data-view"), `${view} で置いた図の見せ方`).toBe(view);

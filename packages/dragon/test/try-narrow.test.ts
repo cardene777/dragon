@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * 狭い枠の試す図 (#3366)。
+ * 狭い枠のシミュレーション図 (#3366)。
  *
- * 試す図は網と待ち行列とブロックの鎖を上から積み、ブロックの鎖はブロック 3 つを横に並べるため、図の幅が 740px ある。
+ * シミュレーション図は網と待ち行列とブロックの鎖を上から積み、ブロックの鎖はブロック 3 つを横に並べるため、図の幅が 740px ある。
  * 携帯の幅の枠 (324px) に縮めると字が 5.7px になり、寄って追うの窓では網と作ったブロックが同時に見えない。
  * 狭い枠では縮めずに全体で描く並べ方を足す。網はノードを枠の幅に詰め、待ち行列は枠の幅いっぱいに置き、ブロックは上から縦に積む。
  * 見た目の元は `docs/design/interactive/tx-block-narrow.pen` の案A (本人が選んだ、全てのブロックを縦に積む形)。
@@ -16,7 +16,14 @@ import { TYPE } from "../src/look/values";
 import { TRY_LOOK } from "../src/look/try";
 import type { Json } from "./diagram-support";
 import { draw, type Rendered } from "./render-support";
-import { mountTry, parsedTry, press, releaseTry, send, sessionOf } from "./try-support";
+import {
+  mountClassicTry as mountTry,
+  parsedTry,
+  press,
+  releaseTry,
+  send,
+  sessionOf,
+} from "./try-support";
 
 afterEach(releaseTry);
 
@@ -24,7 +31,7 @@ afterEach(releaseTry);
 const PHONE = 324;
 /** 字が読める大きさの下限 (`READABLE_PX`) */
 const READABLE = 10.5;
-const CHAIN = "機械の列";
+const CHAIN = "チェーン";
 
 /** 見本 `tx-block.dragon` を読んだ原本 */
 const example = (): Json =>
@@ -40,7 +47,12 @@ interface Narrow {
 
 /** 枠の幅 `width` で描いた図 */
 const rendered = (diagram: unknown, width?: number): Rendered =>
-  draw("renderDiagram")(diagram, { lang: "ja", ...(width === undefined ? {} : { width }) });
+  draw("renderDiagram")(diagram, {
+    design: "classic",
+    line: "ruler",
+    lang: "ja",
+    ...(width === undefined ? {} : { width }),
+  });
 
 const layoutOf = (r: Rendered): Narrow => r.layout as unknown as Narrow;
 

@@ -11,7 +11,7 @@
       {
         "id": "done",
         "name": "ログイン",
-        "color": "green"
+        "color": "blue"
       },
       {
         "id": "err",

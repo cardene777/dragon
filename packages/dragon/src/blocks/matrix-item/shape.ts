@@ -18,6 +18,7 @@ export const shape: BlockShape = {
       properties: {
         id: { $ref: "#/definitions/id" },
         name: { $ref: "#/definitions/text" },
+        icon: { $ref: "#/definitions/iconField" },
         x: { type: "number", minimum: 0, maximum: SCORE_MAX },
         y: { type: "number", minimum: 0, maximum: SCORE_MAX },
       },

@@ -4,9 +4,9 @@ stock 出荷が棚のロットを組み替える
 
 pool shelf as 棚Aの在庫 [note: 出荷できるロット]
 
-item l1 as ロットL-101 in shelf [amount: 120 箱, lock: 3月末まで]
-item l2 as ロットL-102 in shelf [amount: 80 箱, lock: 4月末まで]
-item l3 as ロットL-103 in shelf [amount: 50 箱, lock: 5月末まで]
+item l1 as ロットL-101 in shelf [amount: 120箱, lock: 3月末まで]
+item l2 as ロットL-102 in shelf [amount: 80箱, lock: 4月末まで]
+item l3 as ロットL-103 in shelf [amount: 50箱, lock: 5月末まで]
 
 event ship as 出荷#2041 [note: 150箱を出す]
 
@@ -20,7 +20,7 @@ step 期限の早いロットから使う
 
 step 余りを新しいロットにする
   say 出荷で使わなかった50箱は、新しいロットL-104として棚に戻る。
-  make ship: l4 as ロットL-104 [amount: 50 箱, lock: 4月末まで]
+  make ship: l4 as ロットL-104 [amount: 50箱, lock: 4月末まで]
 
 step 棚の在庫を数え直す
   say 棚Aの在庫は、残ったロットを足した数になる。

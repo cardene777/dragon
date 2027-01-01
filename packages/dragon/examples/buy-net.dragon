@@ -1,0 +1,24 @@
+// 一緒に買われた物を、回数の多さで結ぶ。
+net 靴と一緒に買われる物
+box shoe as 運動靴 [main, icon: tabler:shoe, note: 1か月に320足]
+box sock as 靴下 [icon: tabler:sock]
+box sole as 中敷き [icon: layers]
+box lace as 靴ひも [icon: tabler:needle-thread]
+box spray as 防水の薬 [icon: tabler:umbrella]
+box brush as 靴の洗い道具 [icon: tabler:brush]
+box bag as 靴の袋 [icon: package]
+about shoe: 1か月に320足売れた。買う人の半分が、ほかの物も一緒に買う。
+about sock: 靴といちばん一緒に買われる。3足組がよく出る。
+about sole: 大きさが少し合わない時に買われる。
+about lace: 色を替えて楽しむ人が買う。
+about spray: 雨の多い6月に増える。
+about brush: 防水の薬と一緒に買われる事が多い。
+about bag: 旅行や部活で使う人が買う。
+step 一緒に買われた回数を数える
+  say 1か月の注文から、一緒に買われた回数を数える。
+  shoe -> sock: 96回
+  shoe -> sole: 58回
+  shoe -> lace: 31回
+  shoe -> spray: 44回
+  spray -> brush: 27回
+  shoe -> bag: 18回

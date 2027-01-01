@@ -9,13 +9,16 @@
  * この file は回り続ける図の描く部品 (`kinds/cycle.ts`) が出し、見本帳を開いた時に読む塊に入れない。
  * 見た目の規則は回り続ける図の SVG にだけ書き、回り続ける図だけが使う class に付ける
  */
+import { partReveal } from "./reveal";
 import { drawArcs } from "../blocks/ring/draw";
 import type { FieldChange } from "../blocks/strip/draw";
 import { cs } from "../blocks/color/draw";
 import { cycleValueStyle, type CycleLayout } from "../kinds/cycle/layout";
 import { hasWide, textBox } from "../layout/measure";
-import { CYCLE_LOOK, CYCLE_TYPE } from "../look/cycle";
-import { MOTION } from "../look/values";
+import { CYCLE_ELLIPSE_LOOK as E, CYCLE_LOOK, CYCLE_TYPE, cycleText } from "../look/cycle";
+import { currentDesign, readerParts } from "../look/design";
+import { MOTION, TYPE } from "../look/values";
+import type { Frame } from "./motion";
 import { type Ctx, cssFont as font, esc, r1, write } from "./parts";
 
 const S = CYCLE_LOOK.stroke;
@@ -47,12 +50,33 @@ function litSteps(layout: CycleLayout): Map<string, number[]> {
  * 輪の真ん中の字。帯の題と、欄ごとの値の移り変わり (`changes`)。値は欄ごとに 1 つの部品 (`data-field`) にまとめる。
  * 時計の文字盤の見た目 (#3638) も、輪の真ん中と字の置き場所を渡してこの処理で書く
  */
-export function centre(layout: Pick<CycleLayout, "ring" | "centre">, changes: ReadonlyMap<string, FieldChange[]>, ctx: Ctx): string {
+export function centre(
+  layout: Pick<CycleLayout, "ring" | "centre" | "phases">,
+  changes: ReadonlyMap<string, FieldChange[]>,
+  ctx: Ctx,
+): string {
   const { m } = ctx;
   const { cx } = layout.ring;
   const c = layout.centre;
   const parts: string[] = [];
-  if (c.title) parts.push(write(ctx.ink, "dg-cy-t", cx, c.title.y, c.title.text, CYCLE_TYPE.title, undefined, "middle"));
+  if (c.title)
+    parts.push(
+      partReveal(
+        ctx,
+        "caption",
+        write(
+          ctx.ink,
+          "dg-cy-t",
+          cx,
+          c.title.y,
+          c.title.text,
+          CYCLE_TYPE.title,
+          undefined,
+          "middle",
+        ),
+        ctx.t.steps[0]?.start ?? 0,
+      ),
+    );
   for (const row of c.rows) {
     const list = (changes.get(row.field) ?? []).flatMap((change) => {
       const text = change.value ?? change.tag;
@@ -76,7 +100,26 @@ export function centre(layout: Pick<CycleLayout, "ring" | "centre">, changes: Re
               [m.total, { fill: base }],
             ])}"`;
       const text = `<text${attrs} x="${r1(cx)}" y="${r1(row.y)}" text-anchor="middle">${esc(change.text)}</text>`;
-      parts.push(`<g data-field="${esc(row.field)}" class="dg-a" style="${m.rise(change.at, until)}">${text}</g>`);
+      const hold = ctx.paper && layout.phases !== undefined;
+      // 止めて置く図は始まりの値を出し、押した所の段の値へは押した時の処理が替える
+      const visibility = ctx.settled && hold
+        ? `opacity:${k === 0 ? 1 : 0}`
+        : hold
+        ? m.kf([
+            [0, { opacity: 0 }],
+            [Math.max(0, change.at - 0.002), { opacity: 0 }],
+            [change.at, { opacity: 1 }],
+            ...(next === undefined
+              ? []
+              : ([
+                  [Math.max(change.at, next - 0.002), { opacity: 1 }],
+                  [next, { opacity: 0 }],
+                ] satisfies Frame[])),
+          ])
+        : m.rise(change.at, until);
+      parts.push(
+        `<g data-field="${esc(row.field)}" data-field-step="${String(change.step)}" class="${ctx.settled && hold ? "" : "dg-a"}" style="${visibility}">${text}</g>`,
+      );
     });
   }
   return parts.join("");
@@ -86,6 +129,63 @@ export function centre(layout: Pick<CycleLayout, "ring" | "centre">, changes: Re
  * 回り続ける図の弧と輪の真ん中の字と、段ごとに光らせる箱。中身の帯の値の移り変わり (`changes`) は描く所 (`render/draw.ts`) が出して渡す。
  * この部品が中身の帯を描く処理を読むと、1行の入口でその処理が本体から最初に読む別の file に分かれ、最初に読む量が増える (#3657)
  */
-export function drawCycle(layout: CycleLayout, changes: ReadonlyMap<string, FieldChange[]>, ctx: Ctx): { base: string; on: Map<string, number[]>; css: string } {
-  return { base: `${drawArcs(layout, ctx)}${centre(layout, changes, ctx)}`, on: litSteps(layout), css: CYCLE_CSS };
+export function drawCycle(
+  layout: CycleLayout,
+  changes: ReadonlyMap<string, FieldChange[]>,
+  ctx: Ctx,
+  title: string,
+): {
+  base: string;
+  top: string;
+  on: Map<string, number[]>;
+  css: string;
+  stepTitleInside?: boolean;
+} {
+  const ellipse = ctx.paper && layout.phases !== undefined;
+  const unit = currentDesign().type?.unit ?? 1;
+  const type = readerParts() ? TYPE.boxName : cycleText(E.card.name, unit);
+  if (ellipse) {
+    ctx.boxNameSize = type.size;
+    if (!readerParts()) ctx.boxNoteSize = cycleText(E.card.note, unit).size;
+    ctx.boxName = (box, ink, x, y, centered) =>
+      write(
+        ink,
+        "dg-ellipse-box-name",
+        x,
+        y + (box.icon && !readerParts() ? E.card.baseline / unit : 0),
+        box.name,
+        type,
+        undefined,
+        "middle",
+        centered ? "central" : undefined,
+      );
+  }
+  const paper = ellipse && !readerParts() && currentDesign().surface;
+  const cell = paper ? paper.grid / unit : 0;
+  const pattern = `${ctx.id}-ellipse-paper`;
+  const background = paper
+    ? `<defs><pattern id="${pattern}" width="${cell}" height="${cell}" patternUnits="userSpaceOnUse"><rect width="${cell}" height="${cell}" fill="var(--bg)"/><path d="M0 ${cell}V0H${cell}" fill="none" stroke="var(--hair)" stroke-opacity="${E.grid.opacity}" stroke-width="${E.grid.stroke / unit}"/></pattern></defs><rect width="${layout.width}" height="${layout.height}" fill="url(#${pattern})"/>`
+    : "";
+  const heading =
+    ellipse && !ctx.titleOutside && !readerParts()
+      ? write(
+          ctx.ink,
+          "dg-ellipse-title",
+          E.title.x / unit,
+          E.title.y / unit,
+          title,
+          cycleText(E.title, unit),
+        )
+      : "";
+  const styles = ellipse
+    ? `.dg-ellipse-box-name{font-family:var(--sans);font-size:${type.size}px;font-weight:${type.weight};fill:var(--ink)}.dg-ellipse-title{font-family:var(--sans);font-size:${E.title.size / unit}px;font-weight:${E.title.weight};fill:var(--ink)}`
+    : "";
+  const { base, top } = drawArcs(layout, ctx);
+  return {
+    base: `${background}${heading}${base}${centre(layout, changes, ctx)}`,
+    top,
+    on: litSteps(layout),
+    css: CYCLE_CSS + styles,
+    ...(ellipse ? { stepTitleInside: true } : {}),
+  };
 }

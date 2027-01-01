@@ -1,5 +1,5 @@
 /**
- * 配管の図を送る枠を実際の Chromium で開き、axe-core の送れる領域の規則を通す (#4142)。
+ * お金の流れ図を送る枠を実際の Chromium で開き、axe-core の送れる領域の規則を通す (#4142)。
  */
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
@@ -57,7 +57,7 @@ const CHECKED = await atLoad("日本語と英語の配管の図を axe-core で�
       try {
         await page.goto(PAGE);
         await page.waitForFunction(
-          () => document.querySelector('[data-dragon="pan"]') !== null,
+          () => document.querySelector('[data-detail-scroll], [data-dragon="pan"]') !== null,
           undefined,
           { timeout: SETTLE },
         );

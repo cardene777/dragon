@@ -1,5 +1,5 @@
 /**
- * 埋め込んだ頁の帯の書き出す窓で、判定の表 (#3879) を帯の形の絵にする (#3945)。
+ * 埋め込んだ頁の帯の書き出す窓で、判定表 (#3879) を帯の形の絵にする (#3945)。
  *
  * 帯の形の絵は、例の名前と添え書きを行の上の帯に置いた幅 728px 以下の SVG で (#3891、`docs/adr/0015-judge-pictures-put-cases-on-bands.md`)、
  * 帯の書き出す窓の SVG、PNG、GIF、mp4 と、コピーの窓の画像と、帯を出さずに置いた図の `export` がこの形を使う。
@@ -54,7 +54,7 @@ const FACTS = (() => {
   return {
     rules: spec.rules.length,
     verdicts: spec.cases.map((one) => ((one.fails?.length ?? 0) > 0 ? "block" : "pass")),
-    colors: colorsOf(renderDiagram(parsed.diagram).svg),
+    colors: colorsOf(renderDiagram(parsed.diagram, { design: "classic" }).svg),
   };
 })();
 
@@ -132,20 +132,25 @@ function opened<T>(one: Opened<T>, entry: string): T {
 }
 
 /** `#host` に帯つきの判定の表を置き、再生の部品を `window.framed` に持つ */
-async function mountFramed(page: Page): Promise<void> {
-  await page.evaluate((source) => {
-    const entry = (
-      window as unknown as {
-        entry: { mountFramedDiagram(host: HTMLElement, source: string, options: object): unknown };
-      }
-    ).entry;
-    (window as unknown as { framed: unknown }).framed = entry.mountFramedDiagram(
-      document.getElementById("host")!,
-      source,
-      {},
-    );
-  }, SOURCE);
-  // 判定の表の部品の塊が届き、帯の内側に表を描くまで待つ
+async function mountFramed(page: Page, design?: "classic"): Promise<void> {
+  await page.evaluate(
+    ([source, design]) => {
+      const entry = (
+        window as unknown as {
+          entry: {
+            mountFramedDiagram(host: HTMLElement, source: string, options: object): unknown;
+          };
+        }
+      ).entry;
+      (window as unknown as { framed: unknown }).framed = entry.mountFramedDiagram(
+        document.getElementById("host")!,
+        source,
+        design ? { design, pausedAt: 0 } : {},
+      );
+    },
+    [SOURCE, design] as const,
+  );
+  // 判定表の部品の塊が届き、帯の内側に表を描くまで待つ
   await page.waitForFunction(
     () =>
       document
@@ -211,6 +216,13 @@ function gifFrames(page: Page, gif: Buffer): Promise<Frames> {
 
 const SVG = await atLoad("帯つきの判定の表を置き、帯の書き出す窓で SVG を保存する", () =>
   withEntry("/frame.js", async (page) => {
+    await mountFramed(page, "classic");
+    return (await exported(page, "svg")).toString("utf8");
+  }),
+);
+
+const READER_SVG = await atLoad("既定の判定の表を帯の書き出す窓で SVG に保存する", () =>
+  withEntry("/frame.js", async (page) => {
     await mountFramed(page);
     return (await exported(page, "svg")).toString("utf8");
   }),
@@ -220,7 +232,7 @@ const PNG_SHOT = await atLoad(
   "帯つきの判定の表を 2 番目の段まで送り、帯の書き出す窓で PNG を 2 倍の大きさで保存する",
   () =>
     withEntry("/frame.js", async (page) => {
-      await mountFramed(page);
+      await mountFramed(page, "classic");
       await page.evaluate(() =>
         (
           window as unknown as { framed: { player: { goTo(step: number): void } } }
@@ -232,7 +244,7 @@ const PNG_SHOT = await atLoad(
 
 const COPY = await atLoad("帯つきの判定の表を置き、帯のコピーの窓で画像を写す", () =>
   withEntry("/frame.js", async (page) => {
-    await mountFramed(page);
+    await mountFramed(page, "classic");
     await page.locator('.dg-header-actions > [data-action="copy"] > button').click();
     await page.locator('[data-menu="copy"] [data-copy="image"]').click();
     // 画像はクリップボードに書き終えるまで読めないので、PNG が届くまで読み直す
@@ -258,14 +270,14 @@ const GIF = await atLoad(
   "帯つきの判定の表を置き、帯の書き出す窓で GIF を保存して最初と最後のコマを読む",
   () =>
     withEntry("/frame.js", async (page) => {
-      await mountFramed(page);
+      await mountFramed(page, "classic");
       return gifFrames(page, await exported(page, "gif", {}, FILM_WAIT));
     }),
 );
 
 const MP4 = await atLoad("帯つきの判定の表を置き、帯の書き出す窓で mp4 を保存する", () =>
   withEntry("/frame.js", async (page) => {
-    await mountFramed(page);
+    await mountFramed(page, "classic");
     const mp4 = await exported(page, "mp4", {}, FILM_WAIT);
     return mp4.subarray(4, 8).toString("latin1");
   }),
@@ -285,8 +297,11 @@ const HEADLESS = await atLoad("帯を出さずに判定の表を置き、export 
           };
         }
       ).entry;
-      const embed = entry.mountDragon(document.getElementById("host")!, source, { header: false });
-      // 判定の表の部品の塊が届き、表を描くまで待つ
+      const embed = entry.mountDragon(document.getElementById("host")!, source, {
+        header: false,
+        design: "classic",
+      });
+      // 判定表の部品の塊が届き、表を描くまで待つ
       for (let i = 0; i < 100 && !document.querySelector('#host [data-dragon="judge"]'); i++)
         await new Promise((done) => setTimeout(done, 50));
       return (await embed.export("svg")).text();
@@ -312,6 +327,17 @@ function expectBandPng(picture: Picture, scale: number, what: string): void {
 }
 
 describe("埋め込んだ頁の帯で書き出す判定の表 (#3945)", () => {
+  it("frame-judge-svg-draws-reader-table", () => {
+    const svg = opened(READER_SVG.get(), "/frame.js");
+    expect([...svg.matchAll(/data-mark="(?:pass|fail|skip)"/gu)]).toHaveLength(
+      FACTS.rules * FACTS.verdicts.length,
+    );
+    expect([...svg.matchAll(/data-dragon="judge-word"/gu)]).toHaveLength(FACTS.verdicts.length);
+    expect(svg).toContain('data-dragon="judge"');
+    expect(svg).not.toContain("<foreignObject");
+    expect(/--play:\s*paused\b/u.test(svg), "書き出した図の再生を止める値").toBe(true);
+    expect(svg).toContain("data:font/");
+  });
   it("frame-judge-svg-draws-band-table", () => {
     const svg = opened(SVG.get(), "/frame.js");
     expect(svg.startsWith("<svg"), "保存した SVG の頭").toBe(true);

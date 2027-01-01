@@ -1,0 +1,13 @@
+match Who answers each request
+group send as Sender [note: Sends a request, icon: box, color: slate]
+  box a as Buyer
+end
+group reply as Receiver [note: Answers requests, icon: check, color: blue]
+  box b as Desk
+end
+gauge amount as Count [on: a, limit: 10, unit: pairs, over: Limit]
+
+step Read
+  say Read the result.
+  a -> b: Check
+  set amount: 4

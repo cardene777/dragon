@@ -7,7 +7,9 @@
 /** 部品の行の頭の語。部品の行を持つ試す図は舞台でない */
 const PART_HEADS = /^(route|queue|chain|log|ask|side|check|item)(\s|$)/u;
 /** 舞台だけが持つ行の頭の語 */
-const STAGE_HEADS = /^(group|box|answer|wait|inspect)(\s|$)/u;
+const STAGE_MARKERS = ["group", "box", "answer", "wait", "inspect"] as const;
+export const STAGE_HEADS = [...STAGE_MARKERS, "test", "name"] as const;
+const stageHead = new RegExp(`^(${STAGE_MARKERS.join("|")})(\\s|$)`, "u");
 
 /** 記法が舞台の図か。空の行と注記の行を除いた最初の行が `try` で始まり、部品の行を持たず、`group`、`box`、`answer`、`wait`、`inspect` のどれかの行を持つ */
 export function isStageText(notation: string): boolean {
@@ -17,5 +19,5 @@ export function isStageText(notation: string): boolean {
     .filter((line) => line !== "" && !line.startsWith("//"));
   if (body[0]?.split(/\s/u)[0] !== "try") return false;
   const rest = body.slice(1);
-  return !rest.some((line) => PART_HEADS.test(line)) && rest.some((line) => STAGE_HEADS.test(line));
+  return !rest.some((line) => PART_HEADS.test(line)) && rest.some((line) => stageHead.test(line));
 }

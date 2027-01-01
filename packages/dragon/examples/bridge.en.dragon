@@ -1,4 +1,4 @@
-// Add blocks based on a box, a line, and an icon, and draw a bridge handing a token to another chain
+// How a bridge hands tokens to another chain.
 architecture Draw a bridge with added blocks
 
 blocks 1

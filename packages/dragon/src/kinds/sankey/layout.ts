@@ -1,3 +1,4 @@
+import { currentDesign } from "../../look/design";
 /**
  * 量の行き先の図の置き場所 (#3626)。見た目の元は step 2 で本人が選んだ動く試作の案A (全量の棒から幅を保った帯が右へ枝分かれし、量の札が帯を渡る)。
  *
@@ -10,19 +11,21 @@
  * 段の番号は、その段の最初の線の行き先の名前と量の右に置き、線の無い段は前の段の所に、線の無い最初の段は左の列の最初の棒の左に置く
  */
 import { amountOf } from "../../blocks/band/limits";
+import { amountWriter } from "../../blocks/band/writer";
 import { textWidth } from "../../layout/measure";
 import { besideSameSpot, boxColors, carrierHalf, edgesOf, type Layout, type Point, type Rect, type SceneBadge, type SceneEdge } from "../../layout/scene";
 import { SANKEY_LOOK, SANKEY_ROWS, SANKEY_ROWS_TYPE, SANKEY_TREEMAP, SANKEY_TREEMAP_TYPE, SANKEY_TYPE } from "../../look/sankey";
 import { type ColorKey, LOOK, READABLE_PX } from "../../look/values";
 import type { DiagramModel } from "../../schema";
 import type { NotationLang } from "../../words";
-import type { OverviewShape } from "../parts";
+import type { OverviewShape } from "../kind-parts";
 
 /** 量の字。`lead` を立てた字は棒の上に名前と同じ行で書く */
 export interface SankeyText {
   text: string;
   x: number;
   y: number;
+  anchor?: "end";
 }
 
 /** 箱の名前と量の置き場所。`place` が `above` なら棒の上に 1 行、`beside` なら棒の右に 2 行。`rect` は字の固まりの四角 */
@@ -88,12 +91,6 @@ const T = SANKEY_TYPE;
 const ascent = (size: number): number => size * 0.8;
 const descent = (size: number): number => size * 0.2;
 
-/** 小数の桁の数 */
-const decimals = (lead: string): number => (lead.includes(".") ? (lead.split(".")[1] ?? "").length : 0);
-
-/** 線の名前の初めの数の字 */
-const leadOf = (label: string): string => /^\d[\d,]*(?:\.\d+)?/u.exec(label)?.[0] ?? "";
-
 /**
  * 2 本以上の線が入る箱の量の字。入る量の和を、線の名前の桁の区切りと小数の桁で書き、どの線の名前も同じ単位なら単位を後ろに付ける
  */
@@ -106,12 +103,7 @@ function sumText(labels: readonly string[]): string {
  * 段ごとの帯の見た目 (#3641) の出どころの無い箱と残りの量も、同じ書き方で書く
  */
 export function amountText(total: number, labels: readonly string[]): string {
-  const leads = labels.map(leadOf);
-  const units = new Set(labels.map((label, i) => label.slice((leads[i] ?? "").length)));
-  const digits = Math.max(...leads.map(decimals));
-  const [whole = "0", part] = total.toFixed(digits).split(".");
-  const grouped = leads.some((lead) => lead.includes(",")) ? whole.replace(/\B(?=(\d{3})+(?!\d))/gu, ",") : whole;
-  return `${grouped}${part === undefined ? "" : `.${part}`}${units.size === 1 ? ([...units][0] ?? "") : ""}`;
+  return amountWriter(labels)(total);
 }
 
 /** 帯の真ん中の曲線の、`t` (出どころの縁 0 から行き先の縁 1) の所 */
@@ -165,10 +157,31 @@ export function layoutSankey(diagram: DiagramModel): SankeyLayout {
     return (ins.length > 0 ? ins : outOf(id)).reduce((s, f) => s + f.amount, 0);
   };
   const last = Math.max(0, ...column.values());
-  const totals = Array.from({ length: last + 1 }, (_, c) => ids.filter((id) => column.get(id) === c).reduce((s, id) => s + amountOfBox(id), 0));
+  const totals = Array.from({ length: last + 1 }, (_, c) =>
+    ids.filter((id) => column.get(id) === c).reduce((s, id) => s + amountOfBox(id), 0),
+  );
+  const design = currentDesign();
+  const simple =
+    design.composition &&
+    last === 1 &&
+    [...column.values()].filter((rank) => rank === 0).length === 1;
+  const compact = simple ? design.composition?.compact : undefined;
+  const unit = design.type?.unit ?? 1;
   const most = Math.max(0, ...totals);
   /** 量 1 あたりの棒の高さ */
-  const k = most > 0 ? S.height / most : 0;
+  const simpleLook = compact ? design.composition!.sankey : undefined;
+  const labelRow = simpleLook ? simpleLook.labelRow / unit : S.label.row;
+  const reader = readerParts() && !!simpleLook;
+  const reach = simpleLook
+    ? (reader ? READER_LOOK.distribution.reach : simpleLook.reach) / unit
+    : S.reach;
+  const barW = simpleLook ? 0 : S.bar.w;
+  const k =
+    most > 0
+      ? (simpleLook
+          ? (reader ? READER_LOOK.distribution.height : simpleLook.height) / unit
+          : S.height) / most
+      : 0;
 
   // 段の番号を置く箱。段ごとの最初の線の行き先
   const firsts = diagram.steps.map((_, s) => flows.find((f) => f.step === s));
@@ -180,17 +193,36 @@ export function layoutSankey(diagram: DiagramModel): SankeyLayout {
   const sizes = new Map(
     diagram.boxes.map((box) => {
       const ins = into(box.id);
-      const amount = ins.length === 0 ? undefined : ins.length === 1 ? (ins[0] as Flow).label : sumText(ins.map((f) => f.label));
+      const total = ins[0] ? amountOfBox(ins[0].from) : 0;
+      const share =
+        reader && ins.length === 1 && total && total !== 100
+          ? " (" + Math.round((ins[0]!.amount / total) * 100) + "%)"
+          : "";
+      const amount =
+        ins.length === 0
+          ? undefined
+          : ins.length === 1
+            ? (ins[0] as Flow).label + share
+            : sumText(ins.map((f) => f.label));
       const above = ins.length === 0 || outOf(box.id).length > 0;
       const nameW = textWidth(box.name, T.name);
       const amountW = amount === undefined ? 0 : textWidth(amount, above ? T.lead : T.amount);
-      const w = above ? nameW + (amount === undefined ? 0 : S.label.apart + amountW) : Math.max(nameW, amountW);
-      const h = above || amount === undefined ? T.name.size : ascent(T.name.size) + S.label.row + descent(T.amount.size);
+      const w =
+        above || reader
+          ? nameW + (amount === undefined ? 0 : S.label.apart + amountW)
+          : Math.max(nameW, amountW);
+      const h =
+        above || reader || amount === undefined
+          ? T.name.size
+          : ascent(T.name.size) + labelRow + descent(T.amount.size);
       return [box.id, { name: box.name, amount, above, nameW, w, h }];
     }),
   );
   const sizeOf = (id: string) => sizes.get(id) as NonNullable<ReturnType<typeof sizes.get>>;
   const height = (id: string): number => amountOfBox(id) * k;
+  const destinationTextWidth = reader
+    ? Math.max(0, ...ids.filter((id) => column.get(id) === last).map((id) => sizeOf(id).w))
+    : 0;
   /** 棒の上と下に名前と量が出る分 */
   const topRoom = (id: string): number => {
     const size = sizeOf(id);
@@ -208,9 +240,11 @@ export function layoutSankey(diagram: DiagramModel): SankeyLayout {
       .filter((id) => column.get(id) === c)
       .map((id) => {
         const size = sizeOf(id);
-        return (size.above ? size.w - S.bar.w : S.label.gap + size.w) + badgeRoom(id) + S.label.clear;
+        return (
+          (size.above ? size.w - S.bar.w : S.label.gap + size.w) + badgeRoom(id) + S.label.clear
+        );
       });
-    xs.push((xs[c] as number) + S.bar.w + Math.max(S.reach, ...need));
+    xs.push((xs[c] as number) + barW + Math.max(reach, ...need));
   }
 
   // 棒の縦の所。左の列から順に、出どころの帯の所から目指す高さを決め、同じ列の上の箱と重ならない所まで下げる
@@ -249,8 +283,18 @@ export function layoutSankey(diagram: DiagramModel): SankeyLayout {
       const slot = Math.max(top, cursor);
       const bar = slot + topRoom(id);
       tops.set(id, bar);
-      cursor = bar + height(id) + bottomRoom(id) + S.gap;
+      cursor = bar + height(id) + bottomRoom(id) + (simpleLook ? simpleLook.gap / unit : S.gap);
       place(id);
+    }
+  }
+  if (simpleLook) {
+    const root = ids.find((id) => column.get(id) === 0);
+    const targets = ids.filter((id) => column.get(id) === 1);
+    if (root && targets.length) {
+      const top = Math.min(...targets.map((id) => tops.get(id) ?? 0));
+      const bottom = Math.max(...targets.map((id) => (tops.get(id) ?? 0) + height(id)));
+      tops.set(root, (top + bottom - height(root)) / 2);
+      place(root);
     }
   }
 
@@ -262,7 +306,27 @@ export function layoutSankey(diagram: DiagramModel): SankeyLayout {
     const h = height(id);
     const size = sizeOf(id);
     let label: SankeyLabel;
-    if (size.above) {
+    if (compact && c === 0) {
+      const text = amountText(
+        amountOfBox(id),
+        outOf(id).map((flow) => flow.label),
+      );
+      const amountW = textWidth(text, T.amount);
+      const reserve = Math.max(size.nameW, amountW);
+      const base = y + h / 2 - labelRow / 2;
+      const right = x - S.label.gap;
+      label = {
+        place: "beside",
+        name: { text: box.name, x: right - size.nameW, y: base },
+        amount: { text, x: right - amountW, y: base + labelRow },
+        rect: {
+          x: right - reserve,
+          y: base - ascent(T.name.size),
+          w: reserve,
+          h: labelRow + T.amount.size,
+        },
+      };
+    } else if (size.above) {
       const base = y - S.label.above;
       label = {
         place: "above",
@@ -271,17 +335,38 @@ export function layoutSankey(diagram: DiagramModel): SankeyLayout {
         rect: { x, y: base - ascent(T.name.size), w: size.w, h: T.name.size },
       };
     } else {
-      const lx = x + S.bar.w + S.label.gap;
+      const lx = x + barW + S.label.gap;
       const top = y + h / 2 - size.h / 2;
       const base = top + ascent(T.name.size);
       label = {
         place: "beside",
         name: { text: box.name, x: lx, y: base },
-        ...(size.amount === undefined ? {} : { amount: { text: size.amount, x: lx, y: base + S.label.row } }),
-        rect: { x: lx, y: top, w: size.w, h: size.h },
+        ...(size.amount === undefined
+          ? {}
+          : {
+              amount: {
+                text: size.amount,
+                x: reader ? lx + destinationTextWidth : lx,
+                y: reader ? base : base + labelRow,
+                ...(reader ? { anchor: "end" as const } : {}),
+              },
+            }),
+        rect: { x: lx, y: top, w: reader ? destinationTextWidth : size.w, h: size.h },
       };
     }
-    return { id, name: box.name, column: c, amount: amountOfBox(id), root: into(id).length === 0, color: colors.get(id) ?? "slate", x, y, w: S.bar.w, h, label };
+    return {
+      id,
+      name: box.name,
+      column: c,
+      amount: amountOfBox(id),
+      root: into(id).length === 0,
+      color: colors.get(id) ?? "slate",
+      x,
+      y,
+      w: barW,
+      h,
+      label,
+    };
   });
   const byId = new Map(nodes.map((n) => [n.id, n]));
 
@@ -311,7 +396,7 @@ export function layoutSankey(diagram: DiagramModel): SankeyLayout {
     to: band.to,
     points: Array.from({ length: S.samples + 1 }, (_, i) => bandPoint(band, S.chip.from + ((S.chip.to - S.chip.from) * i) / S.samples)),
     color: band.color,
-    carry: { kind: "tag", text: band.label },
+    carry: compact ? { kind: "none" } : { kind: "tag", text: band.label },
   }));
 
   // 段の番号。段の最初の線の行き先の字の右。線の無い段は前の段の所、線の無い最初の段は左の列の最初の棒の左
@@ -342,13 +427,20 @@ export function layoutSankey(diagram: DiagramModel): SankeyLayout {
   const top = Math.min(...parts.map((p) => p.y));
   const right = Math.max(...parts.map((p) => p.x + p.w));
   const bottom = Math.max(...parts.map((p) => p.y + p.h));
-  const dx = S.pad - left;
+  const dx = simpleLook ? Math.max(simpleLook.lead / unit, S.pad - left) : S.pad - left;
   const dy = S.pad - top;
   const move = ([x, y]: Point): Point => [x + dx, y + dy];
   const shift = (t: SankeyText): SankeyText => ({ ...t, x: t.x + dx, y: t.y + dy });
   return {
     kind: "sankey",
-    width: right - left + S.pad * 2,
+    ...(reader ? { artworkTop: S.pad - 1 } : {}),
+    ...(compact ? { compact: true } : {}),
+    width: simpleLook
+      ? Math.max(
+          (reader ? READER_LOOK.width : design.composition!.width) / unit,
+          right + dx + S.pad,
+        )
+      : right - left + S.pad * 2,
     height: bottom - top + S.pad * 2,
     regions: [],
     boxes: [],
@@ -464,8 +556,12 @@ const empty = (amount: number, whole: number): boolean => amount <= Math.max(who
 /**
  * 段ごとの帯の見た目を並べる。`frame` は図の幅を枠の幅にする時の枠の幅で、`undefined` なら既定の幅で描く
  */
-function arrangeRows(diagram: DiagramModel, lang: NotationLang, frame: number | undefined): SankeyLayout {
-  const colors = boxColors(diagram);
+function arrangeRows(
+  diagram: DiagramModel,
+  lang: NotationLang,
+  frame: number | undefined,
+): SankeyLayout {
+  const colors = boxColors(diagram, "rows");
   const flows = flowsOf(diagram);
   const boxNames = new Map(diagram.boxes.map((b) => [b.id, b.name]));
   const into = (id: string): Flow[] => flows.filter((f) => f.to === id);
@@ -726,8 +822,12 @@ interface Space {
 /**
  * 面積で割る四角の見た目を並べる。`frameWidth` は図の幅を枠の幅にする時の枠の幅で、`undefined` なら既定の幅で描く
  */
-function arrangeTreemap(diagram: DiagramModel, lang: NotationLang, frameWidth: number | undefined): SankeyLayout {
-  const colors = boxColors(diagram);
+function arrangeTreemap(
+  diagram: DiagramModel,
+  lang: NotationLang,
+  frameWidth: number | undefined,
+): SankeyLayout {
+  const colors = boxColors(diagram, "treemap");
   const flows = flowsOf(diagram);
   const boxNames = new Map(diagram.boxes.map((b) => [b.id, b.name]));
   const into = (id: string): Flow[] => flows.filter((f) => f.to === id);
@@ -965,3 +1065,5 @@ export function sankeyOverview(layout: SankeyLayout): OverviewShape[] {
     ...layout.nodes.map((n): OverviewShape => ({ rect: n, band: false, color: n.color })),
   ];
 }
+import { readerParts } from "../../look/design";
+import { READER_LOOK } from "../../look/typography";

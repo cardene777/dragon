@@ -8,7 +8,7 @@ import { flowCss, flowHooks, flowTimes, stepMarks } from "../render/flow";
 import { renderScenes } from "../blocks/scene/draw";
 import { mountScenes } from "../scene-player";
 import { layoutFlow } from "./flow/layout";
-import type { KindParts } from "./parts";
+import type { KindParts } from "./kind-parts";
 
 export const parts: KindParts = {
   layout: layoutFlow,

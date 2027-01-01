@@ -1,5 +1,6 @@
 // packages/dragon/scripts/build-blocks.mjs が置き場の dir から書き出した。手で直さない
 import { docs as actDocs } from "../../../../packages/dragon/src/blocks/act/gallery/docs";
+import { docs as annotationDocs } from "../../../../packages/dragon/src/blocks/annotation/gallery/docs";
 import { docs as askDocs } from "../../../../packages/dragon/src/blocks/ask/gallery/docs";
 import { docs as axisDocs } from "../../../../packages/dragon/src/blocks/axis/gallery/docs";
 import { docs as bandDocs } from "../../../../packages/dragon/src/blocks/band/gallery/docs";
@@ -18,8 +19,10 @@ import { docs as choiceDocs } from "../../../../packages/dragon/src/blocks/choic
 import { docs as circleDocs } from "../../../../packages/dragon/src/blocks/circle/gallery/docs";
 import { docs as colorDocs } from "../../../../packages/dragon/src/blocks/color/gallery/docs";
 import { docs as commitDocs } from "../../../../packages/dragon/src/blocks/commit/gallery/docs";
+import { docs as comparisonDocs } from "../../../../packages/dragon/src/blocks/comparison/gallery/docs";
 import { docs as copyDocs } from "../../../../packages/dragon/src/blocks/copy/gallery/docs";
 import { docs as deleteDocs } from "../../../../packages/dragon/src/blocks/delete/gallery/docs";
+import { docs as densityDocs } from "../../../../packages/dragon/src/blocks/density/gallery/docs";
 import { docs as edgeDocs } from "../../../../packages/dragon/src/blocks/edge/gallery/docs";
 import { docs as edgeLabelDocs } from "../../../../packages/dragon/src/blocks/edge-label/gallery/docs";
 import { docs as emitDocs } from "../../../../packages/dragon/src/blocks/emit/gallery/docs";
@@ -42,6 +45,7 @@ import { docs as matrixItemDocs } from "../../../../packages/dragon/src/blocks/m
 import { docs as mergeDocs } from "../../../../packages/dragon/src/blocks/merge/gallery/docs";
 import { docs as nodeDocs } from "../../../../packages/dragon/src/blocks/node/gallery/docs";
 import { docs as noteDocs } from "../../../../packages/dragon/src/blocks/note/gallery/docs";
+import { docs as numericTileDocs } from "../../../../packages/dragon/src/blocks/numeric-tile/gallery/docs";
 import { docs as opDocs } from "../../../../packages/dragon/src/blocks/op/gallery/docs";
 import { docs as orderDocs } from "../../../../packages/dragon/src/blocks/order/gallery/docs";
 import { docs as pickDocs } from "../../../../packages/dragon/src/blocks/pick/gallery/docs";
@@ -68,12 +72,14 @@ import { docs as stripDocs } from "../../../../packages/dragon/src/blocks/strip/
 import { docs as tableDocs } from "../../../../packages/dragon/src/blocks/table/gallery/docs";
 import { docs as taskDocs } from "../../../../packages/dragon/src/blocks/task/gallery/docs";
 import { docs as valueDocs } from "../../../../packages/dragon/src/blocks/value/gallery/docs";
+import { docs as valueScaleDocs } from "../../../../packages/dragon/src/blocks/value-scale/gallery/docs";
 import { docs as writeDocs } from "../../../../packages/dragon/src/blocks/write/gallery/docs";
 import { docs as zoomDocs } from "../../../../packages/dragon/src/blocks/zoom/gallery/docs";
 
 /** 使い方の頁の段落。鍵はブロックの置き場の dir の名前 */
 export const BLOCK_DOCS = {
   "act": actDocs,
+  "annotation": annotationDocs,
   "ask": askDocs,
   "axis": axisDocs,
   "band": bandDocs,
@@ -92,8 +98,10 @@ export const BLOCK_DOCS = {
   "circle": circleDocs,
   "color": colorDocs,
   "commit": commitDocs,
+  "comparison": comparisonDocs,
   "copy": copyDocs,
   "delete": deleteDocs,
+  "density": densityDocs,
   "edge": edgeDocs,
   "edge-label": edgeLabelDocs,
   "emit": emitDocs,
@@ -116,6 +124,7 @@ export const BLOCK_DOCS = {
   "merge": mergeDocs,
   "node": nodeDocs,
   "note": noteDocs,
+  "numeric-tile": numericTileDocs,
   "op": opDocs,
   "order": orderDocs,
   "pick": pickDocs,
@@ -142,6 +151,7 @@ export const BLOCK_DOCS = {
   "table": tableDocs,
   "task": taskDocs,
   "value": valueDocs,
+  "value-scale": valueScaleDocs,
   "write": writeDocs,
   "zoom": zoomDocs,
 } as const;

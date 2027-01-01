@@ -8,6 +8,7 @@
  * 色と字の大きさは値の表 (`look/pairs.ts` と `look/values.ts`) から読み、見た目の規則はこの図の SVG にだけ書く。
  * この file は後から読む部品の対応の図の塊 (`kinds/pairs.ts`) だけが読む
  */
+import { partInk, partReveal, penInk } from "./reveal";
 import { MIDDLE, say } from "../blocks/card/draw";
 import { cs } from "../blocks/color/draw";
 import type {
@@ -165,6 +166,12 @@ function partCard(
     );
     y += L.part.noteH;
   }
+  if (ctx.paper) {
+    const begin =
+      part.paired === undefined ? ctx.m.restoring : eventAt(ctx, part.paired, part.event);
+    const opacity = partInk(ctx, begin);
+    return `<g class="dg-a" data-pairs-part="${esc(part.id)}" data-state="${paired ? "paired" : "waiting"}" style="${cs("slate")};${opacity}"><rect class="dg-pr-part" ${box(part, L.part.radius, ctx)} ${ctx.sh}/>${words.join("")}</g>`;
+  }
   const ring = paired
     ? `<g${now ? ` class="dg-a" style="${ctx.m.vis(at)}"` : ""}><rect class="dg-pr-halo" ${box(part, L.part.radius, ctx)}/><rect class="dg-pr-on" ${box(part, L.part.radius, ctx)}/></g>`
     : "";
@@ -191,6 +198,17 @@ function pairLine(
   const d = pathOf(join.points, ctx.corner);
   const first = join.points[0] ?? [0, 0];
   const last = join.points.at(-1) ?? first;
+  if (ctx.paper) {
+    const begin = eventAt(ctx, join.step, join.event);
+    const arrival = begin + MOTION.draw;
+    const done = ctx.t.steps[join.step + 1]?.start;
+    const dots = [first, last]
+      .map(([x, y]) => `<circle class="dg-pr-end" cx="${r1(x)}" cy="${r1(y)}" r="${L.dot}"/>`)
+      .join("");
+    if (lit)
+      return `<g data-pairs-line="${esc(join.left)}" data-state="lit" style="${cs("amber")}"><path class="dg-pr-glow" d="${d}"/><path class="dg-pr-line" d="${d}"/>${dots}</g>`;
+    return `<g data-pairs-line="${esc(join.left)}" data-state="joined" style="${cs("slate")}"><path class="dg-pr-line dg-a" pathLength="1" d="${d}" style="stroke-dasharray:1;${penInk(ctx, begin, arrival, done)}"/>${partReveal(ctx, "tip", dots, arrival, done)}</g>`;
+  }
   const ends = [first, last]
     .map(
       ([x, y]) =>
@@ -378,7 +396,7 @@ export function drawPairs(
     );
   }
   return {
-    base: `<g class="dg-pr">${heads(layout, ctx)}${steps.join("")}</g>`,
+    base: `<g class="dg-pr">${partReveal(ctx, "headings", heads(layout, ctx), ctx.t.steps[0]?.start ?? 0)}${steps.join("")}</g>`,
     css: PAIRS_CSS,
     attrs: ' data-diagram="pairs"',
   };

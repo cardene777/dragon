@@ -5,15 +5,15 @@
  * 形を選ばない書き出しは今どおり mp4、GIF、HTML、PNG の 4 つを書き、SVG は `--format svg` を選んだ時だけ書く。
  * 書き出しの説明 (README と使い方の頁と編集画面の案内) は、書ける形に SVG を並べる。
  *
- * 場面を持つ列の図も、場面ごとの図を並べた止めた形で書き出せる (#4018)。
+ * 場面を持つ担当表も、場面ごとの図を並べた止めた形で書き出せる (#4018)。
  *
  * 書き出しと命令は file を読み込む段 (`at-load.ts`) で済ませ、件は書いた file を読んで確かめる。
  */
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseNotation, renderDiagram } from "../src/core";
+import { drawOverview, parseNotation, renderDiagram } from "../src/core";
 import "../src/kind-use/lineup";
 import "../src/kind-use/sequence";
 import { atLoad } from "./at-load";
@@ -36,12 +36,30 @@ const SVG = await atLoad("時系列図を SVG に書き出す", async () => {
   const exportDiagram = await exporter();
   const outDir = mkdtempSync(join(tmpdir(), "dragon-export-svg-"));
   const diagram = smallSequence();
-  const result = await exportDiagram(diagram, { outDir, name: "small", formats: ["svg"] });
-  const file = result.files.svg;
-  return {
-    svg: file ? readFileSync(file, "utf8") : "",
-    stills: renderDiagram(diagram).timeline.stills,
-  };
+  const lang = "ja" as const;
+  try {
+    const classic = await exportDiagram(diagram, {
+      design: "classic",
+      lang,
+      outDir,
+      name: "classic",
+      formats: ["svg"],
+    });
+    const current = await exportDiagram(diagram, {
+      lang,
+      outDir,
+      name: "current",
+      formats: ["svg"],
+    });
+    return {
+      svg: classic.files.svg ? readFileSync(classic.files.svg, "utf8") : "",
+      current: current.files.svg ? readFileSync(current.files.svg, "utf8") : "",
+      stills: renderDiagram(diagram, { design: "classic", lang }).timeline.stills,
+      overview: drawOverview(diagram, { lang }).svg,
+    };
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
 });
 
 const DEFAULT = await atLoad("形を選ばずに命令で書き出す", async () => {
@@ -74,6 +92,17 @@ describe("命令の SVG の書き出し (#3891)", () => {
       urls.filter((url) => !url.startsWith("data:font/")),
       "data: でない字の書体の参照",
     ).toEqual([]);
+  });
+
+  it("export-svg-default-uses-the-page-overview-still", () => {
+    const { current, overview } = SVG.get();
+    const time = overview.match(/--at:([\d.]+)/u)?.[1];
+    expect(time).toBeDefined();
+    expect(formatOf(Buffer.from(current))).toBe("svg");
+    expect(current).toContain("--play:paused");
+    expect(current).toContain(`--at:${time}`);
+    for (const word of ["送る側", "受ける側"]) expect(current).toContain(`>${word}</text>`);
+    expect(current).toContain("data:font/");
   });
 
   it("export-default-writes-no-svg", () => {
@@ -188,7 +217,7 @@ const sceneTried = (names: string[]): [string, string, string[], string][] =>
     .map((t) => [t.name, t.error ?? "", t.files, t.view ?? ""]);
 
 describe("場面を持つ列の図は止めた形で書き出す (#4018)", () => {
-  // 書き出しは枠で段を追う絵を描き直さず、場面ごとの図を並べた止めた形 (`fixed`) で書く。描き直していた時は、列の図の帯を読めずに落ちていた
+  // 書き出しは枠で段を追う絵を描き直さず、場面ごとの図を並べた止めた形 (`fixed`) で書く。描き直していた時は、担当表の帯を読めずに落ちていた
   it("scene-lineup-sample-exports", () => {
     expect(sceneTried(["parts/scene.lineup.dragon", "parts/scene.lineup.en.dragon"]), "列の図の場面の見本を書き出した形と見せ方").toEqual([
       ["parts/scene.lineup.dragon", "", ["html", "png", "svg"], "fixed"],

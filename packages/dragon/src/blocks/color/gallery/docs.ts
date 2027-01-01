@@ -4,4 +4,4 @@
  */
 import type { BlockDocs, None } from "../../gallery";
 
-export const docs: BlockDocs | None = { none: "使い方の頁は色の役を絵と同じ段落の中で書き、色の役だけの段落が無い。段落は箱と区画の節が持つ" };
+export const docs: BlockDocs | None = { none: "使い方のページは色の役を絵と同じ段落の中で書き、色の役だけの段落が無い。段落は箱と区画の節が持つ" };

@@ -15,8 +15,8 @@ export const shape: BlockShape = {
       description: "選べる図の見た目。scenes は場面を選ぶとやり取りの順が替わる図で、物を網の 1 本の道の節に、やり取りと答えを blocks.item に書く。書かない図は網と待ち行列で描く",
       type: "object",
       additionalProperties: false,
-      required: ["shape"],
       properties: {
+        unit: { type: "string", minLength: 1 },
         shape: { description: "選べる図の見た目の名前", enum: [...TRY_SHAPES] },
       },
     },

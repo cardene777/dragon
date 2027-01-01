@@ -25,6 +25,9 @@ const EXAMPLES = ["api", "ccip", "intro", "merge", "oauth", "order", "payment", 
 const FULL = 0.99;
 const GONE = 0.01;
 
+const classic = (diagram: unknown, still = false): Rendered =>
+  draw("renderDiagram")(diagram, { design: "classic", ...(still ? { still } : {}) });
+
 interface Source {
   kind: string;
   steps: { events: { type: string; box?: string; label?: string }[] }[];
@@ -41,7 +44,7 @@ function subOpacity(rendered: Rendered, cls: string, text: string, t: number): n
 }
 
 /**
- * 箱の下の 1 行に処理を出す図 (構成図、状態遷移図、枝分かれの図) で、最後の段の止め絵に出る処理。
+ * 箱の下の 1 行に処理を出す図 (構成図、状態遷移図、Gitのブランチ図) で、最後の段の止め絵に出る処理。
  * 処理の後に同じ箱の字を書き換える箱は、書き換えた字が 1 行を取るので数えない
  */
 function lastActions(source: Source): Map<string, string> {
@@ -81,10 +84,19 @@ function twoActionsInBox(): Json {
 }
 
 describe("止め絵を選んだ図 (#3200)", () => {
+  it("handwritten-still-includes-past-edge-labels", () => {
+    const rendered = draw("renderDiagram")(exampleJson("api.json"), { still: true });
+    const motion = motionFrom(rendered);
+    const labels = [...motion.doc.querySelectorAll("text")].filter(
+      (el) => el.textContent === "GET /orders",
+    );
+    expect(labels.some((el) => motion.opacity(el, stillOf(rendered)) > FULL)).toBe(true);
+  });
+
   it("render-still-shows-all-labels", () => {
     for (const name of EXAMPLES) {
       const source = exampleJson(`${name}.json`) as unknown as Source;
-      const rendered = draw("renderDiagram")(source, { still: true });
+      const rendered = classic(source, true);
       const motion = motionFrom(rendered);
       const t = stillOf(rendered);
       const { layout } = rendered;
@@ -93,8 +105,11 @@ describe("止め絵を選んだ図 (#3200)", () => {
       for (const label of labels.filter((l) => l.until === undefined))
         expect(tagOpacity(motion, "dg-cap", label, t), `${name} の段 ${label.step + 1} の線の名前「${label.text}」が最後の段の止め絵で最後の段と同じ濃さに出ない`).toBeGreaterThan(FULL);
       for (const past of motion.doc.querySelectorAll("g.dg-cap-past"))
-        expect(motion.opacity(past, t), `${name} の線の名前「${past.textContent}」が最後の段の止め絵で薄い灰のまま残る`).toBeLessThan(GONE);
-      // 時系列図は処理を生存線の上の札に出し、ほかの図は箱の下の 1 行に出す
+        expect(
+          motion.opacity(past, t),
+          `${name} の線の名前「${past.textContent}」が最後の段の止め絵で薄い灰のまま残る`,
+        ).toBeLessThan(GONE);
+      // シーケンス図は処理を生存線の上の札に出し、ほかの図は箱の下の 1 行に出す
       for (const action of layout.actions as Action[])
         expect(tagOpacity(motion, "dg-act", action, t), `${name} の段 ${action.step + 1} の処理「${action.text}」が最後の段の止め絵に出ない`).toBeGreaterThan(FULL);
       if (source.kind !== "sequence")
@@ -104,7 +119,7 @@ describe("止め絵を選んだ図 (#3200)", () => {
   });
 
   it("render-still-box-last-action", () => {
-    const rendered = draw("renderDiagram")(twoActionsInBox(), { still: true });
+    const rendered = classic(twoActionsInBox(), true);
     const t = stillOf(rendered);
     expect(subOpacity(rendered, "dg-ss-act", "確かめる", t), "最後の段の止め絵の検査の箱に、後の段の処理「確かめる」が出ない").toBeGreaterThan(FULL);
     expect(subOpacity(rendered, "dg-ss-act", "受け取る", t), "最後の段の止め絵の検査の箱に、前の段の処理「受け取る」が重ねて出る").toBeLessThan(GONE);
@@ -114,12 +129,17 @@ describe("止め絵を選んだ図 (#3200)", () => {
     type Overlap = { kind: string; step: number; texts?: [string, string] };
     const overlapsOf = (rendered: Rendered): Overlap[] => (rendered as Rendered & { overlaps: Overlap[] }).overlaps;
     const rebase = exampleJson("rebase.json");
-    const names = draw("renderDiagram")(rebase).layout.labels.map((l) => l.text).sort();
+    const names = classic(rebase)
+      .layout.labels.map((l) => l.text)
+      .sort();
     expect(names, "rebase の線の名前が 2 つでない").toHaveLength(2);
     const pairOf = (o: Overlap): string => [...(o.texts ?? [])].sort().join("|");
-    const plain = overlapsOf(draw("renderDiagram")(rebase));
-    expect(plain.filter((o) => o.kind === "texts" && pairOf(o) === names.join("|")), "止め絵を選ばない rebase で、違う段の線の名前どうしが重なる").toEqual([]);
-    const rendered = draw("renderDiagram")(rebase, { still: true });
+    const plain = overlapsOf(classic(rebase));
+    expect(
+      plain.filter((o) => o.kind === "texts" && pairOf(o) === names.join("|")),
+      "止め絵を選ばない rebase で、違う段の線の名前どうしが重なる",
+    ).toEqual([]);
+    const rendered = classic(rebase, true);
     const last = rendered.timeline.steps.length - 1;
     const both = overlapsOf(rendered).filter((o) => o.kind === "texts" && pairOf(o) === names.join("|"));
     expect(
@@ -130,7 +150,9 @@ describe("止め絵を選んだ図 (#3200)", () => {
 });
 
 /** 線の名前の時刻。段の後に薄く残す間 (`after`) を持つ */
-type LabelSpan = Rendered["timeline"]["labels"][number] & { after?: { start: number; end: number } };
+type LabelSpan = Rendered["timeline"]["labels"][number] & {
+  after?: { start: number; end: number };
+};
 
 /** 見本のうち種類が `kind` の物の名前 */
 const examplesOf = (kind: string): string[] => EXAMPLES.filter((name) => (exampleJson(`${name}.json`) as unknown as Source).kind === kind);
@@ -143,7 +165,7 @@ function expectPastNamesFaint(kind: string): void {
   const names = examplesOf(kind);
   expect(names.length, `${kind} の見本が無い`).toBeGreaterThan(0);
   for (const name of names) {
-    const rendered = draw("renderDiagram")(exampleJson(`${name}.json`));
+    const rendered = classic(exampleJson(`${name}.json`));
     const { timeline } = rendered;
     const labels = timeline.labels as LabelSpan[];
     const leaving = labels.filter((label) => label.end < timeline.last - 1e-9);
@@ -173,11 +195,11 @@ describe("過ぎた段の線の名前を薄く残す (#3831)", () => {
 
   it("past-line-names-sit-on-figure-ground", () => {
     for (const name of [...examplesOf("sequence"), ...examplesOf("architecture")]) {
-      const motion = motionFrom(draw("renderDiagram")(exampleJson(`${name}.json`)));
+      const motion = motionFrom(classic(exampleJson(`${name}.json`)));
       const past = [...motion.doc.querySelectorAll("g.dg-cap-past")];
       expect(past.length, `${name} に薄く残す線の名前が無い`).toBeGreaterThan(0);
       for (const group of past) {
-        // 字の下に図の地の色の四角を敷き、後ろを通る線 (時系列図の縦の点線など) を字の後ろに隠す
+        // 字の下に図の地の色の四角を敷き、後ろを通る線 (シーケンス図の縦の点線など) を字の後ろに隠す
         const [ground, text] = [...group.children];
         expect(ground?.tagName, `${name} の薄い字「${group.textContent}」の下に四角が無い`).toBe("rect");
         expect(ground?.getAttribute("style") ?? "", `${name} の薄い字「${group.textContent}」の下の四角が図の地の色で塗られない`).toContain("fill:var(--bg)");
