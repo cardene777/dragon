@@ -203,7 +203,6 @@ interface DocsText {
   /** 箱の節から、使える絵柄を全て並べた部品「絵」の頁へ移る案内 (#3172) */
   iconLink: string;
   /** 組み込みの節の囲みのコピーのボタンと、写した後の字 (#3701) */
-  copy: { label: string; done: string; failed: string };
   /** 書き出しの設定の表。`palettes` は色味の名前の並び、`fallback` は既定の色味 */
   options: {
     head: readonly [string, string];
@@ -221,7 +220,6 @@ interface DocsText {
 export const DOCS: Record<Lang, DocsText> = {
   ja: {
     iconLink: "使える絵柄を部品「絵」のページで全て見る →",
-    copy: { label: "コピー", done: "コピーしました", failed: "コピーできませんでした" },
     text: {
       short: [
         "シーケンス図と構成図と状態遷移図は、箱の宣言と段を省いて書ける。最初の行は図の種類の語だけでよく、箱どうしを`->`で結ぶ行を並べると、線1本が1段になり、書いた順に光る。",
@@ -388,7 +386,6 @@ export const DOCS: Record<Lang, DocsText> = {
   },
   en: {
     iconLink: "See every icon on the Icon part page →",
-    copy: { label: "Copy", done: "Copied", failed: "Could not copy" },
     text: {
       short: [
         "Sequence, architecture and state diagrams can leave out the box declarations and the steps. The first line can be just the diagram kind, and when you list lines joining boxes with `->`, each line becomes one step that lights up in the order written.",

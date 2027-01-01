@@ -25,7 +25,6 @@ import {
 } from "@cardenelabs/dragon/light";
 import {
   type CSSProperties,
-  Fragment,
   type ReactElement,
   useEffect,
   useLayoutEffect,
@@ -47,6 +46,7 @@ import { useLater } from "../site/later";
 import { KindState } from "../site/KindState";
 import { useReadings } from "../site/kinds";
 import { follow, PATHS } from "../site/routes";
+import { Painted } from "../site/Painted";
 import { SITE_PALETTES } from "../site/site-colors";
 import { usePhone } from "../site/usePhone";
 import { useRoom } from "../site/useRoom";
@@ -583,20 +583,7 @@ function Preview({ sample, lang, theme, palette, choice, onChoice, view, onView,
         </div>
         <pre className="catalog-source-code" data-catalog="source-code">
           <code>
-            {painted.map((spans, i) => (
-              <Fragment key={i}>
-                {i > 0 && "\n"}
-                {spans.map((span, j) =>
-                  span.role ? (
-                    <span key={j} data-syn={span.role}>
-                      {span.text}
-                    </span>
-                  ) : (
-                    <Fragment key={j}>{span.text}</Fragment>
-                  ),
-                )}
-              </Fragment>
-            ))}
+            <Painted lines={painted} />
           </code>
         </pre>
       </div>

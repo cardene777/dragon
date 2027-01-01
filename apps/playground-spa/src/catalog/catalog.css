@@ -444,8 +444,7 @@
   color: var(--d-text-muted);
 }
 
-.catalog-part-setting-code,
-.catalog-part-source {
+.catalog-part-setting-code {
   margin: 0;
   padding: 12px 14px;
   white-space: pre-wrap;

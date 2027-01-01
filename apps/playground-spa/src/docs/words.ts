@@ -13,7 +13,6 @@ interface DocsWords {
   lines: readonly [string, string];
   more: string;
   shapes: string;
-  source: string;
   editor: string;
   samples: (kind: string) => string;
   embedding: string;
@@ -50,7 +49,6 @@ export const DOCS_WORDS: Record<Lang, DocsWords> = {
     lines: ["書く字", "図に出る物"],
     more: "ほかに書ける事",
     shapes: "形を選ぶ",
-    source: "この図の全文",
     editor: "編集画面で開く",
     samples: (kind) => `${kind}の見本をもっと見る →`,
     embedding: "組み込んだページの見本を見る →",
@@ -85,7 +83,6 @@ export const DOCS_WORDS: Record<Lang, DocsWords> = {
     lines: ["You write", "You get"],
     more: "Other things you can write",
     shapes: "Pick a shape",
-    source: "The whole notation",
     editor: "Open in the editor",
     samples: (kind) => `More samples: ${kind} →`,
     embedding: "See the embedded samples →",

@@ -14,23 +14,26 @@ import {
   PALETTES,
   type Theme,
 } from "@cardenelabs/dragon/light";
-import { Fragment, type ReactElement, type ReactNode, useState } from "react";
+import { Fragment, type ReactElement, type ReactNode } from "react";
 
-import { paintJson, paintNotation, type Span } from "../editor/highlight";
+import { paintJson, paintNotation } from "../editor/highlight";
 import { paintHtml } from "../editor/highlight-html";
+import { paintJavaScript, paintTerminal } from "../editor/highlight-script";
 import { exampleInfo, type ExampleKey, exampleText } from "../examples";
 import { toHash } from "../share";
+import { CodeBlock } from "../site/CodeBlock";
 import { FigureFace } from "../site/FigureFace";
 import { LiveFigure } from "../site/LiveFigure";
+import { Painted } from "../site/Painted";
 import { EMBEDDING_PATH, follow, PATHS } from "../site/routes";
 import type { Lang } from "../text";
 import { COMMANDS, DOCS, type SectionId, SECTIONS } from "./content";
-
-const defaultDesign = DESIGNS[DEFAULT_DESIGN];
-const exportPalette = "palette" in defaultDesign ? defaultDesign.palette : DEFAULT_PALETTE;
 import { type Guide, type GuideSection, kindOfSection, TOOL_SECTIONS } from "./guide";
 import { exampleOf, guideOf, lineRows, moreRows, titleOf } from "./guide-rows";
 import { DOCS_WORDS } from "./words";
+
+const defaultDesign = DESIGNS[DEFAULT_DESIGN];
+const exportPalette = "palette" in defaultDesign ? defaultDesign.palette : DEFAULT_PALETTE;
 
 /** 手順の文を畳まずに出す節 */
 const OPEN = new Set<string>(TOOL_SECTIONS);
@@ -49,54 +52,16 @@ function inline(text: string): ReactNode[] {
     .map((part, i) => <Fragment key={i}>{i % 2 === 1 ? <code>{part}</code> : part}</Fragment>);
 }
 
-/** 囲みのコードを写すボタン (#3701)。写せたかをボタンの字で知らせる */
-function CopyButton({ code, lang }: { code: string; lang: Lang }): ReactElement {
-  const words = DOCS[lang].copy;
-  const [state, setState] = useState<"idle" | "done" | "failed">("idle");
-  const copy = (): void => {
-    if (!navigator.clipboard) {
-      setState("failed");
-      return;
-    }
-    void navigator.clipboard.writeText(code).then(
-      () => setState("done"),
-      () => setState("failed"),
-    );
-  };
-  return (
-    <button type="button" className="docs-copy" data-docs="copy" onClick={copy} aria-live="polite">
-      {state === "done" ? words.done : state === "failed" ? words.failed : words.label}
-    </button>
-  );
-}
-
-function Painted({ lines }: { lines: Span[][] }): ReactElement {
-  return (
-    <>
-      {lines.map((spans, i) => (
-        // 行は並びで決まり、入れ替わらない
-        <Fragment key={i}>
-          {i > 0 && "\n"}
-          {spans.map((span, j) => (
-            <span key={j} data-syn={span.role}>
-              {span.text}
-            </span>
-          ))}
-        </Fragment>
-      ))}
-    </>
-  );
-}
-
 /** 表に出す1行の字。1行目だけは図の種類の語として色が付くので、ほかの行は2行目として塗る */
 function Line({ code, id }: { code: string; id: GuideSection }): ReactElement {
-  if (code.startsWith("[") || id === "json") return <code className="docs-code">{code}</code>;
   const first = code.split(" ")[0] === (kindOfSection(id) ?? "sequence");
-  const lines = first
-    ? paintNotation(code, NOTATION_WORDS)
-    : paintNotation(`x\n${code}`, NOTATION_WORDS).slice(1);
+  const lines = id === "json"
+    ? paintJson(code)
+    : first
+      ? paintNotation(code, NOTATION_WORDS)
+      : paintNotation(`x\n${code}`, NOTATION_WORDS).slice(1);
   return (
-    <code className="docs-code">
+    <code>
       <Painted lines={lines} />
     </code>
   );
@@ -160,7 +125,9 @@ function Shapes({
           <a href={sampleHref(key, lang)} onClick={(e) => follow(e)}>
             <FigureFace text={exampleText(key, lang)} {...look} />
             <span className="docs-shape-text">
-              <code>{code}</code>
+              <code>
+                <Painted lines={paintNotation(code, NOTATION_WORDS)} />
+              </code>
               <span>{inline(text[lang === "ja" ? 0 : 1])}</span>
             </span>
           </a>
@@ -177,18 +144,22 @@ function Article({ id, lang }: { id: SectionId; lang: Lang }): ReactElement {
     <>
       {DOCS[lang].text[id].map((p, i) => {
         const command = commands[i];
+        const language = id === "export" ? "terminal" : command?.startsWith("<") ? "html" : "javascript";
+        const paint = language === "terminal" ? paintTerminal : language === "html" ? paintHtml : paintJavaScript;
         return (
           <Fragment key={p}>
             <p className="docs-sec-text" data-docs="text">
               {inline(p)}
             </p>
             {command != null && (
-              <div className="docs-command-wrap">
-                <pre className="docs-command" data-docs="command">
-                  <code>{command}</code>
-                </pre>
-                <CopyButton code={command} lang={lang} />
-              </div>
+              <CodeBlock
+                lang={lang}
+                language={language}
+                text={command}
+                lines={paint(command)}
+                pre={{ className: "docs-command", "data-docs": "command" }}
+                copyAttributes={{ "data-docs": "copy" }}
+              />
             )}
           </Fragment>
         );
@@ -200,33 +171,31 @@ function Article({ id, lang }: { id: SectionId; lang: Lang }): ReactElement {
 /** 見本の全文。写すボタンと、編集画面で開くリンクを上に置く */
 function Source({ id, text, lang }: { id: GuideSection; text: string; lang: Lang }): ReactElement {
   const words = DOCS_WORDS[lang];
-  const notation = id !== "json" && id !== "html";
-  const painted: Span[][] = notation
-    ? paintNotation(text, NOTATION_WORDS)
-    : id === "json"
-      ? paintJson(text)
-      : paintHtml(text);
+  const language = id === "json" || id === "html" ? id : "notation";
+  const lines = language === "json" ? paintJson(text)
+    : language === "html" ? paintHtml(text)
+    : paintNotation(text, NOTATION_WORDS);
   return (
-    <div className="docs-source" data-docs="example">
-      <div className="docs-source-bar">
-        <span>{words.source}</span>
-        <CopyButton key={text} code={text} lang={lang} />
-        {notation && (
+    <div data-docs="example">
+      <CodeBlock
+        key={text}
+        lang={lang}
+        language={language}
+        lines={lines}
+        text={text}
+        pre={{ "data-docs": "example-code" }}
+        copyAttributes={{ "data-docs": "copy" }}
+        link={language === "notation" ? (
           <a
-            className="docs-open"
+            className="site-code-action"
             data-docs="open-editor"
             href={`${PATHS.editor}${toHash(text)}`}
             onClick={(e) => follow(e)}
           >
             {words.editor}
           </a>
-        )}
-      </div>
-      <pre className="docs-code" data-docs="example-code">
-        <code>
-          <Painted lines={painted} />
-        </code>
-      </pre>
+        ) : undefined}
+      />
     </div>
   );
 }
@@ -328,7 +297,13 @@ export function Section({ id, ...look }: Look & { id: GuideSection }): ReactElem
           rows={options
             .rows(palettes, exportPalette)
             .map(
-              ([option, meaning]) => [<code key="option">{option}</code>, inline(meaning)] as const,
+              ([option, meaning]) =>
+                [
+                  <code key="option">
+                    <Painted lines={paintTerminal(option)} />
+                  </code>,
+                  inline(meaning),
+                ] as const,
             )}
         />
       )}

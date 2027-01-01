@@ -6,7 +6,7 @@
  * 記法は図の種類の名前、行の頭の語、`as`、線の `->`、設定の鍵、設定の値、注釈、`code` の命令の 8 つの役、
  * JSON は鍵、字の列、数、真偽と `null`、括弧の 5 つの役に分ける。
  * 行の頭の語と図の種類の名前は記法の読み取りが持つ語の一覧 (`@cardenelabs/dragon` の `NOTATION_WORDS`) から引く。
- * 役ごとの色はサイトの意匠の明暗の値から引き、書く欄の地との濃さの比が足りない時だけ字の色へ寄せる。
+ * 役ごとの色は、書く欄の地との濃さの比が 4.5 以上の値を明暗ごとに持つ。
  *
  * 色の層の部品と色の表が無い間も file を読み込めるよう、どちらも名前を値にして後から読む。
  */
@@ -18,7 +18,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { Playground } from "../Playground";
-import * as siteColors from "../site/site-colors";
+import { paintSite, SYNTAX_COLORS } from "../site/site-colors";
 import { root as REPO } from "./playground-support";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -69,17 +69,9 @@ function readerWords(): { kinds: readonly string[]; heads: readonly string[] } {
   return words ?? { kinds: [], heads: [] };
 }
 
-/** 役ごとの色の表。名前は役、値は色 */
-function colorsOf(palette: string, theme: "light" | "dark"): Record<string, string> {
-  const make = (siteColors as { syntaxColors?: (p: string, t: "light" | "dark") => Record<string, string> }).syntaxColors;
-  expect(make, "役ごとの色を引く関数 (`site/site-colors.ts` の `syntaxColors`) が無い").toBeTypeOf("function");
-  return make?.(palette, theme) ?? {};
-}
-
-const NOTATION_ROLES = ["kind", "head", "as", "arrow", "key", "value", "comment", "code"] as const;
-const JSON_ROLES = ["json-key", "json-string", "json-number", "json-literal"] as const;
+const NOTATION_ROLES = ["kind", "head", "as", "arrow", "key", "value", "comment", "code", "punct"] as const;
+const JSON_ROLES = ["json-key", "json-string", "json-number", "json-literal", "json-punct"] as const;
 const THEMES = ["light", "dark"] as const;
-const PALETTE_NAMES = Object.keys(dragon.PALETTES);
 const HTML_SAMPLE = '<dg-sequence title="ログインを頼む">\n  <dg-box id="ブラウザ" color="slate">利用者のブラウザ</dg-box>\n</dg-sequence>';
 
 interface CssRule {
@@ -143,7 +135,7 @@ function selectorBranches(selectors: string): string[] {
 }
 
 function syntaxCssRules(): CssRule[] {
-  return ["apps/playground-spa/src/playground.css", "apps/playground-spa/src/catalog/catalog.css"].flatMap((path) => cssRules(readFileSync(join(REPO, path), "utf8")));
+  return cssRules(readFileSync(join(REPO, "apps/playground-spa/src/site/site.css"), "utf8"));
 }
 
 async function paintedHtmlRoles(): Promise<string[]> {
@@ -228,13 +220,10 @@ describe("書く欄の色付け (#3613)", () => {
   });
 
   it("syntax-notation-colors-differ", () => {
-    for (const palette of PALETTE_NAMES) {
-      for (const theme of THEMES) {
-        const colors = colorsOf(palette, theme);
-        const values = NOTATION_ROLES.map((role) => colors[role]?.toLowerCase());
-        expect(values.every(Boolean), `${palette} ${theme} に色の無い役が在る`).toBe(true);
-        expect(new Set(values).size, `${palette} ${theme} の記法の役の色が重なる: ${values.join(" ")}`).toBe(NOTATION_ROLES.length);
-      }
+    for (const theme of THEMES) {
+      const colors = SYNTAX_COLORS[theme];
+      const values = NOTATION_ROLES.map((role) => colors[role]);
+      expect(new Set(values).size, theme).toBe(NOTATION_ROLES.length);
     }
   });
 
@@ -248,12 +237,10 @@ describe("書く欄の色付け (#3613)", () => {
     expect(roleOf("true")).toBe("json-literal");
     expect(roleOf("null")).toBe("json-literal");
     expect(roleOf("{")).toBe("json-punct");
-    for (const palette of PALETTE_NAMES) {
-      for (const theme of THEMES) {
-        const colors = colorsOf(palette, theme);
-        const three = ["json-key", "json-string", "json-number"].map((role) => colors[role]?.toLowerCase());
-        expect(new Set(three).size, `${palette} ${theme} の JSON の鍵と字の列と数の色が重なる: ${three.join(" ")}`).toBe(3);
-      }
+    for (const theme of THEMES) {
+      const colors = SYNTAX_COLORS[theme];
+      const values = ["json-key", "json-string", "json-number", "json-punct"].map((role) => colors[role as keyof typeof colors]);
+      expect(new Set(values).size, theme).toBe(values.length);
     }
     act(() => host.querySelector<HTMLButtonElement>('[data-playground="tab-json"]')?.click());
     expect(spansOf("json-key").length, "JSON の欄の色の層に鍵が無い").toBeGreaterThan(0);
@@ -287,13 +274,13 @@ describe("書く欄の色付け (#3613)", () => {
       (role) =>
         !rules.some(
           (rule) =>
-            selectorBranches(rule.selectors).some((selector) => selector.includes(".pg-paint") && selector.includes(`[data-syn="${role}"]`)) && /\bcolor\s*:/u.test(rule.declarations),
+            selectorBranches(rule.selectors).some((selector) => selector === `[data-syn="${role}"]`) && /\bcolor\s*:/u.test(rule.declarations),
         ),
     );
     expect(missing, `色の層に色の決まりが無い役: ${missing.join(", ")}`).toEqual([]);
   });
 
-  it("catalog-html-colors-unchanged", () => {
+  it("maps HTML tokens to the shared syntax colors", () => {
     const expected = {
       "html-tag": ["color: var(--d-syn-head)", "font-weight: 600"],
       "html-attr": ["color: var(--d-syn-json-key)"],
@@ -303,7 +290,7 @@ describe("書く欄の色付け (#3613)", () => {
     for (const [role, declarations] of Object.entries(expected)) {
       const matched = rules.some(
         (rule) =>
-          selectorBranches(rule.selectors).some((selector) => selector.includes(".catalog-source-code") && selector.includes(`[data-syn="${role}"]`)) &&
+          selectorBranches(rule.selectors).some((selector) => selector === `[data-syn="${role}"]`) &&
           declarations.every((declaration) => rule.declarations.includes(declaration)),
       );
       expect(matched, `見本帳の ${role} の色が元の値と違う`).toBe(true);
@@ -375,14 +362,15 @@ describe("書く欄の色付け (#3613)", () => {
   });
 
   it("syntax-colors-readable", () => {
-    for (const palette of PALETTE_NAMES) {
-      for (const theme of THEMES) {
-        const colors = colorsOf(palette, theme);
-        const ground = dragon.resolvePalette(palette)[theme].sunk ?? "";
-        for (const role of [...NOTATION_ROLES, ...JSON_ROLES]) {
-          const color = colors[role] ?? "";
-          expect(contrast(color || "#888888", ground), `${palette} ${theme} の ${role} (${color}) と地 (${ground}) の濃さの比`).toBeGreaterThanOrEqual(4.5);
-        }
+    for (const theme of THEMES) {
+      paintSite(theme);
+      const { style } = document.documentElement;
+      const ground = style.getPropertyValue("--d-code-bg");
+      expect(ground).toBe(theme === "light" ? "#f0ecdf" : "#2c2d30");
+      for (const role of [...NOTATION_ROLES, ...JSON_ROLES]) {
+        const color = style.getPropertyValue(`--d-syn-${role}`);
+        expect(color).toBe(SYNTAX_COLORS[theme][role]);
+        expect(contrast(color, ground), `${theme} / ${role} (${color})`).toBeGreaterThanOrEqual(4.5);
       }
     }
   });

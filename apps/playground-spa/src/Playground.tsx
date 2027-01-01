@@ -26,7 +26,7 @@ import {
   renderDiagram,
   type Theme,
 } from "@cardenelabs/dragon/light";
-import { type CSSProperties, Fragment, type ReactElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { paintJson, paintNotation, type Span } from "./editor/highlight";
 import { fieldNotices, jsonErrorLine, lineNotices, type Notice } from "./editor/notices";
@@ -61,6 +61,7 @@ import {
   validatorFailed,
   validatorReady,
 } from "./site/kinds";
+import { Painted } from "./site/Painted";
 import { useLater } from "./site/later";
 import { type CountedPart, type Lang, TEXT } from "./text";
 
@@ -680,20 +681,7 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
           </div>
           <div className="pg-field">
             <pre ref={paint} className="pg-paint" data-playground="paint" aria-hidden="true">
-              {painted.map((spans, i) => (
-                <Fragment key={i}>
-                  {i > 0 && "\n"}
-                  {spans.map((span, j) =>
-                    span.role ? (
-                      <span key={j} data-syn={span.role}>
-                        {span.text}
-                      </span>
-                    ) : (
-                      <Fragment key={j}>{span.text}</Fragment>
-                    ),
-                  )}
-                </Fragment>
-              ))}
+              <Painted lines={painted} />
             </pre>
             <textarea
               ref={area}

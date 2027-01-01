@@ -80,27 +80,6 @@
   color: var(--d-text-primary);
 }
 
-.embedding-notation pre,
-.embedding-code {
-  padding: 16px 20px;
-  border: 1px solid var(--d-border);
-  border-radius: 4px;
-  background: var(--d-code-bg);
-  overflow-x: auto;
-  box-sizing: border-box;
-}
-
-.embedding-notation code,
-.embedding-code code {
-  font-family: var(--mono), monospace;
-  font-size: 12.5px;
-  line-height: 1.85;
-  color: var(--d-text-primary);
-  white-space: pre;
-}
-
-/* ── 4 つの置き方の札 ── */
-
 .embedding-ways {
   display: flex;
   flex-direction: column;
@@ -139,13 +118,9 @@
 
 .embedding-way-body {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
-}
-
-.embedding-code {
-  min-width: 0;
 }
 
 .embedding-figure {
@@ -166,6 +141,13 @@
 
 /* ── 狭い画面。札の中のコードの下に図を積む ── */
 
+/* 図の枠を幅 600 以上に保つ。狭い枠では再生の部品が図を横へ送る */
+@media (max-width: 1240px) {
+  .embedding-way-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 860px) {
   .embedding-hero {
     padding: 36px 0 28px;
@@ -173,10 +155,6 @@
 
   .embedding {
     padding-bottom: 64px;
-  }
-
-  .embedding-way-body {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
