@@ -32,7 +32,7 @@ interface Props {
   notation: string;
   lang: Lang;
   theme: Theme;
-  /** 図の色味。上の帯で選んだ色味を受け取る (#3033) */
+  /** 図に使う色味 */
   palette: string;
   /** 線の描き方 (#3643)。書かなければ定規の線 */
   line?: LineStyle;

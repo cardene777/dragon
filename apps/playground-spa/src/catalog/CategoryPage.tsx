@@ -8,7 +8,7 @@
  * 倍率を縮小と拡大の間の釦にして、押すと全体に合わせる (#3067)。
  * 図とコードはどちらも残したまま、帯のコードのボタンで表示だけを入れ替え、切り替えるたびに図を描き直さない。
  * コードの側は記法と JSON の切替と写す釦と本文を持ち、帯の拡大のボタンは画面を覆う重ね窓に同じ図を大きく出す。
- * 色味の切替は「サイトと同じ」と色味の表の全ての色味で、この頁の図だけを替える。帯の色味が替わると「サイトと同じ」に戻る。
+ * 色味の切替は「サイトと同じ」と色味の表の全ての色味で、この頁の図だけを替える。
  * 前の頁にあった cdl だけの道具 (パターン、描き方、速さ) は、今の記法に無いので置かない。
  * 2 面の下には、この図の種類で使える部品の札を部品の表の並びで置き、部品の頁へ飛べるようにする (#3166)。
  * 経路の `#` の後ろに分類の見本の名前がある時 (`/catalog/sequence#payment`) は、その見本を選んだ状態で開く (#3167)。
@@ -93,7 +93,7 @@ interface Props {
   kind: Kind;
   lang: Lang;
   theme: Theme;
-  /** 上の帯で選んだ色味 */
+  /** 「サイトと同じ」で図に使う色味 */
   palette: string;
 }
 
@@ -208,13 +208,8 @@ function CategoryContent({ kind, lang, theme, palette: sitePalette }: Props): Re
   const [picked, setPicked] = useState<ExampleKey | null>(() => sampleFromHash(keys));
   const [view, setView] = useState<View>("figure");
   const [source, setSource] = useState<Source>("notation");
-  /*
-   * この頁で選んだ色味を、選んだ時の帯の色味と組で持つ。
-   * 帯の色味が替わると組が食い違うので、戻す処理を別に書かずに「サイトと同じ」へ戻る。
-   */
-  const [chosen, setChosen] = useState<{ site: string; palette: string } | null>(null);
+  const [choice, setChoice] = useState<string>(SAME);
   const [expanded, setExpanded] = useState(false);
-  const choice = chosen?.site === sitePalette ? chosen.palette : SAME;
   const palette = choice === SAME ? sitePalette : choice;
   const filtered = keys.filter((key) => matches(key, lang, query));
   // 検索で一覧から外れても、選んだ見本は右に残す
@@ -275,7 +270,7 @@ function CategoryContent({ kind, lang, theme, palette: sitePalette }: Props): Re
               theme={theme}
               palette={palette}
               choice={choice}
-              onChoice={(id) => setChosen(id === SAME ? null : { site: sitePalette, palette: id })}
+              onChoice={setChoice}
               view={view}
               onView={setView}
               source={source}

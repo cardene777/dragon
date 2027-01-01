@@ -14,6 +14,7 @@ import { FigureFace } from "../site/FigureFace";
 import { useLaterWhen } from "../site/later";
 import { DeferredFigure } from "../site/DeferredFigure";
 import { follow, PATHS, REPO } from "../site/routes";
+import { SITE_PALETTE } from "../site/site-colors";
 import { VERSION } from "../site/version";
 import { type Lang, TEXT } from "../text";
 import askedEn from "./demos/asked.en.json?raw";
@@ -82,19 +83,17 @@ const MOBILE_DEMOS = {
 };
 
 function mobileAsked(text: string): string {
-  const { kind, title, boxes, ...diagram } = JSON.parse(text) as {
+  const { kind, title, boxes, steps } = JSON.parse(text) as {
     title: string;
     boxes: { id: string; name: string }[];
     kind: Diagram["kind"];
+    steps: unknown[];
   };
   const displayedTitle = title
     .replace("写真を上げてから見られるまで", "写真を公開する")
     .replace("From upload to viewing", "Sharing a photo");
   const rows = [["phone"], ["store"], ["small"], ["page"]];
   const boxesJson = boxes.map((box) => `    ${JSON.stringify(box)}`).join(",\n");
-  const properties = Object.entries(diagram).map(
-    ([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`,
-  );
   return [
     "{",
     `  "kind": ${JSON.stringify(kind)},`,
@@ -103,7 +102,7 @@ function mobileAsked(text: string): string {
     boxesJson,
     "  ],",
     `  "rows": ${JSON.stringify(rows)},`,
-    properties.join(",\n"),
+    `  "steps": ${JSON.stringify(steps, (key, value: unknown) => (key === "side" ? undefined : value))}`,
     "}",
   ].join("\n");
 }
@@ -136,14 +135,13 @@ const linesOf = (lines: readonly string[], id: string | undefined): ReadonlySet<
       : lines.flatMap((line, i) => (i > 0 && line.split(/[\s:,[\]]+/u).includes(id) ? [i] : [])),
   );
 
-/** 概要の頁が受け取る言葉と明暗と、上の帯で選んだ色味 */
+/** 概要の見本に使う言葉と明暗 */
 interface Look {
   lang: Lang;
   theme: Theme;
-  palette: string;
 }
 
-function Demo({ lang, theme, palette, onReady }: Look & { onReady: () => void }): ReactElement {
+function Demo({ lang, theme, onReady }: Look & { onReady: () => void }): ReactElement {
   const t = TEXT[lang];
   const { pick, hint } = t.site.home.demo;
   const [at, setAt] = useState(0);
@@ -204,7 +202,7 @@ function Demo({ lang, theme, palette, onReady }: Look & { onReady: () => void })
             compact={compact}
             lang={lang}
             theme={theme}
-            palette={palette}
+            palette={SITE_PALETTE}
             onPick={setPicked}
             onReady={onReady}
             still
@@ -215,7 +213,7 @@ function Demo({ lang, theme, palette, onReady }: Look & { onReady: () => void })
   );
 }
 
-function Kinds({ lang, theme, palette, ready }: Look & { ready: boolean }): ReactElement {
+function Kinds({ lang, theme, ready }: Look & { ready: boolean }): ReactElement {
   const t = TEXT[lang];
   const home = t.site.home.kinds;
   // 組の絵は後から読む見本なので、届いてから記法を引く
@@ -235,7 +233,7 @@ function Kinds({ lang, theme, palette, ready }: Look & { ready: boolean }): Reac
               text={exampleText(GROUP_FACES[group], lang)}
               lang={lang}
               theme={theme}
-              palette={palette}
+              palette={SITE_PALETTE}
             />
             <div className="home-group-body">
               <h3>{t.kindGroups[group].name}</h3>
@@ -265,7 +263,7 @@ function Kinds({ lang, theme, palette, ready }: Look & { ready: boolean }): Reac
   );
 }
 
-function Llm({ lang, theme, palette, ready }: Look & { ready: boolean }): ReactElement {
+function Llm({ lang, theme, ready }: Look & { ready: boolean }): ReactElement {
   const home = TEXT[lang].site.home.llm;
   const compact = useCompact();
   const text = compact ? mobileAsked(ASKED[lang]) : ASKED[lang];
@@ -291,10 +289,10 @@ function Llm({ lang, theme, palette, ready }: Look & { ready: boolean }): ReactE
             <DeferredFigure
               className="home-llm-stage"
               notation={text}
-              compact={compact}
+              compact
               lang={lang}
               theme={theme}
-              palette={palette}
+              palette={SITE_PALETTE}
               json
               still
             />
@@ -320,16 +318,11 @@ function Llm({ lang, theme, palette, ready }: Look & { ready: boolean }): ReactE
   );
 }
 
-export function Home({
-  lang,
-  theme,
-  palette,
-  onReady,
-}: Look & { onReady?: () => void }): ReactElement {
+export function Home({ lang, theme, onReady }: Look & { onReady?: () => void }): ReactElement {
   const t = TEXT[lang].site;
   const home = t.home;
   const [before, em, after] = home.title;
-  const look = { lang, theme, palette };
+  const look = { lang, theme };
   const [ready, setReady] = useState(false);
   return (
     <div className="home">

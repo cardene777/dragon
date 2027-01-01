@@ -3,7 +3,7 @@
  *
  * 道筋、部品の名前と説明、使える図の種類 (その図の頁への飛び先) と受け持つ記法の語の下に、
  * 部品を図の種類ごとに描いた図を並べる。どの図でも使える部品は時系列図と構成図の 2 つ、図の種類だけの部品は 1 つ。
- * 図はどれも部品の記法の file (`parts/<名札>.<図の種類>.dragon`) を再生の部品で描き、記法の本文と編集画面で開くを添える。
+ * 図の種類ごとに題、記法、編集画面へのリンクを左に、部品の図を右に置く。幅 1200 以下では記法を図の上に置く。
  * 部品の図は箱 2 つから 4 つの小さな図なので、使い方の頁の記法の例と同じく全体を止めて見せる。
  * 図の下には、その部品の語を使う見本の札を並べ、押すと図の頁でその見本を選んだ状態で開く (#3167)。
  * 部品「絵」の頁だけは、図の下に使える絵柄を全て形と名前で並べる。一覧は package の絵柄の表 (`ICONS`) から作り、形は package の `iconSvg` が描く (#3172)。
@@ -30,7 +30,7 @@ interface Props {
   part: Part;
   lang: Lang;
   theme: Theme;
-  /** 上の帯で選んだ色味 */
+  /** 図に使う色味 */
   palette: string;
 }
 
@@ -88,7 +88,7 @@ export function PartPage({ part, lang, theme, palette }: Props): ReactElement {
         <PartSettings part={part} lang={lang} theme={theme} palette={palette} />
       )}
 
-      <div className="catalog-part-figures" data-count={part.kinds.length}>
+      <div className="catalog-part-figures">
         {part.kinds.map((kind) => (
           <PartFigure key={kind} part={part} kind={kind} lang={lang} theme={theme} palette={palette} />
         ))}
@@ -150,10 +150,6 @@ function IconList({ lang }: { lang: Lang }): ReactElement {
   );
 }
 
-/**
- * 部品を 1 つの図の種類で描いた図と、その記法と、編集画面で開く。
- * 部品の図の記法は後から読む塊にあるので、届く前は図の枠だけを置き、読めなかった時は枠に読み直す釦を出す (#3246)
- */
 /** 書き方の違いの節。設定ごとに、設定を書いた記法の行と、その行を初めて書いた段で止めた図を 1 行に並べる (#3616) */
 function PartSettings({ part, lang, theme, palette }: Props): ReactElement {
   const t = TEXT[lang];
@@ -190,31 +186,52 @@ function PartSettings({ part, lang, theme, palette }: Props): ReactElement {
   );
 }
 
+/** 図の種類ごとに題、記法、編集画面へのリンクと図を並べる。 */
 function PartFigure({ part, kind, lang, theme, palette }: Props & { kind: Kind }): ReactElement {
   const t = TEXT[lang];
   const c = CATALOG_TEXT[lang];
   const later = useLater(LATER_SNIPPETS);
   const notation = later.status === "ready" ? snippetOf(part.id, kind, lang) : undefined;
-  if (notation === undefined) {
-    return (
-      <section className="catalog-part-figure" data-catalog="part-figure" data-kind={kind} aria-label={t.shelf.kinds[kind]} aria-busy={later.status === "loading"}>
+  return (
+    <section
+      className="catalog-part-figure"
+      data-catalog="part-figure"
+      data-kind={kind}
+      aria-label={t.shelf.kinds[kind]}
+      aria-busy={later.status === "loading"}
+    >
+      <div className="catalog-part-figure-text">
         <h2 className="catalog-part-figure-title">{t.shelf.kinds[kind]}</h2>
-        <div className="catalog-part-stage pg-figure" data-catalog="stage">
+        {notation !== undefined && (
+          <>
+            <pre className="catalog-part-source" data-catalog="part-source" aria-label={c.source}>
+              <code>{notation}</code>
+            </pre>
+            <a
+              className="catalog-preview-link catalog-part-open"
+              data-catalog="part-open-editor"
+              href={`${PATHS.editor}${toHash(notation)}`}
+              onClick={(e) => follow(e)}
+            >
+              {c.openEditor}
+            </a>
+          </>
+        )}
+      </div>
+      {notation === undefined ? (
+        <div className="catalog-part-stage" data-catalog="stage">
           {later.status === "failed" && <LaterFailed lang={lang} />}
         </div>
-      </section>
-    );
-  }
-  return (
-    <section className="catalog-part-figure" data-catalog="part-figure" data-kind={kind} aria-label={t.shelf.kinds[kind]}>
-      <h2 className="catalog-part-figure-title">{t.shelf.kinds[kind]}</h2>
-      <LiveFigure className="catalog-part-stage" notation={notation} lang={lang} theme={theme} palette={palette} whole />
-      <pre className="catalog-part-source" data-catalog="part-source" aria-label={c.source}>
-        <code>{notation}</code>
-      </pre>
-      <a className="catalog-preview-link catalog-part-open" data-catalog="part-open-editor" href={`${PATHS.editor}${toHash(notation)}`} onClick={(e) => follow(e)}>
-        {c.openEditor}
-      </a>
+      ) : (
+        <LiveFigure
+          className="catalog-part-stage"
+          notation={notation}
+          lang={lang}
+          theme={theme}
+          palette={palette}
+          whole
+        />
+      )}
     </section>
   );
 }

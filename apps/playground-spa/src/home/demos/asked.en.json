@@ -3,17 +3,22 @@
   "title": "From upload to viewing",
   "boxes": [
     { "id": "phone", "name": "Phone", "icon": "smartphone" },
-    { "id": "store", "name": "Photo storage", "icon": "image" },
-    { "id": "small", "name": "Resizer", "icon": "bolt", "main": true },
+    { "id": "store", "name": "Storage", "icon": "image" },
+    { "id": "small", "name": "Resizer",
+      "icon": "bolt", "main": true },
     { "id": "page", "name": "Photo page", "icon": "globe" }
   ],
+  "rows": [["phone", "store"], ["page", "small"]],
   "steps": [
     { "title": "Upload", "lines": [
-      { "from": "phone", "to": "store", "text": "send photo" }
+      { "from": "phone", "to": "store",
+        "text": "send photo" }
     ] },
     { "title": "Show", "lines": [
-      { "from": "store", "to": "small", "text": "arrived" },
-      { "from": "small", "to": "page", "text": "light photo" }
+      { "from": "store", "to": "small",
+        "text": "arrived", "side": "left" },
+      { "from": "small", "to": "page",
+        "text": "light photo" }
     ] }
   ]
 }

@@ -1,19 +1,18 @@
 /**
  * サイトの色の値 (#3033)。
  *
- * サイトの地と面と字と線と差し色を、図の色味の表 (`@cardenelabs/dragon` の `PALETTES`) から色味と明暗で引く。
- * 色の値を写して持たないので、サイトと図はいつも同じ色味になる。
- * 差し色は色味ごとに決めた色相の字の色 (`t-*`) で、釦の上の字は図の色味の表が持つ差し色の上の字 (`on-c`)。
+ * サイトの地と面と字と線は、図の色味の表 (`@cardenelabs/dragon` の `PALETTES`) の手書き風から引く。
+ * 差し色は主役の箱と同じ緑で、釦の上の字は図の色味の表が持つ差し色の上の字 (`on-c`)。
  * `main.tsx` がこの値を html に置き、部品は `--d-*` の変数だけを読む。
  */
 import { type Palette, PALETTES, resolvePalette, type Theme } from "@cardenelabs/dragon/site";
 
-/** 選ぶまでの色味。図の既定の見た目 (手書き風) と同じ色味にし、ほかの色味は帯で選べる */
+/** サイトと図の既定の色味 */
 export const SITE_PALETTE = "handwritten";
 /** 手書き風の図が暗い画面で使う色味 (暗い灰) */
 const HAND_DARK = "hand-dark-charcoal";
 
-/** 帯に並べる色味。選ぶまでの色味を先頭に置く */
+/** 図の色味の選択肢。既定の色味を先頭に置く */
 export const SITE_PALETTES: readonly Palette[] = Object.values(PALETTES).sort(
   (a, b) => Number(b.id === SITE_PALETTE) - Number(a.id === SITE_PALETTE),
 );
@@ -21,25 +20,6 @@ export const SITE_PALETTES: readonly Palette[] = Object.values(PALETTES).sort(
 /** 色味と明暗の色の値。暗い手書き風は、図と同じ暗い灰から引く */
 const valuesOf = (palette: string, theme: Theme): Record<string, string> =>
   resolvePalette(palette === SITE_PALETTE && theme === "dark" ? HAND_DARK : palette)[theme];
-
-/** 色味ごとの差し色の色相。手書き風の `blue` の枠は、主役の箱と同じ緑を持つ。紙と墨は朱、澄んだ色と夜の計器と紺と生成り (#3398) は青、アーケードの画面は bitsumi の強調と同じ緑 (#3341) */
-const ACCENT_HUE: Readonly<Record<string, string>> = {
-  handwritten: "blue",
-  paper: "rose",
-  clear: "blue",
-  night: "blue",
-  arcade: "green",
-  sea: "blue",
-};
-
-/** 選んだ色味を残す鍵 */
-const STORE = "dragon-site-palette";
-
-/** 色味の差し色。帯の色味の切替の見本にも使う */
-export function accentOf(palette: string, theme: Theme): string {
-  const values = valuesOf(palette, theme);
-  return values[`t-${ACCENT_HUE[palette] ?? "blue"}`] ?? values.ink ?? "";
-}
 
 /**
  * 書く欄の字の役ごとの色の元 (#3613)。値は図の色味の表の名前。
@@ -107,7 +87,11 @@ export function syntaxColors(
   const ground = values.sunk ?? "";
   const ink = values.ink ?? "";
   const out = {} as Record<keyof typeof SYNTAX_SOURCES, string>;
-  for (const [role, source] of Object.entries(SYNTAX_SOURCES) as [keyof typeof SYNTAX_SOURCES, string][]) out[role] = readable(values[source] ?? ink, ground, ink);
+  for (const [role, source] of Object.entries(SYNTAX_SOURCES) as [
+    keyof typeof SYNTAX_SOURCES,
+    string,
+  ][])
+    out[role] = readable(values[source] ?? ink, ground, ink);
   const used = new Set<string>();
   for (const role of DISTINCT_ROLES) {
     let color = out[role];
@@ -118,9 +102,9 @@ export function syntaxColors(
   return out;
 }
 
-/** 色味と明暗のサイトの値。名前は `site.css` などの部品が読む `--d-*` の変数 */
-export function siteColors(palette: string, theme: Theme): Record<string, string> {
-  const values = valuesOf(palette, theme);
+/** 手書き風のサイトの値。名前は `site.css` などの部品が読む `--d-*` の変数 */
+function siteColors(theme: Theme): Record<string, string> {
+  const values = valuesOf(SITE_PALETTE, theme);
   const v = (name: string): string => values[name] ?? "";
   return {
     "--d-bg": v("page"),
@@ -132,40 +116,26 @@ export function siteColors(palette: string, theme: Theme): Record<string, string
     "--d-text-primary": v("ink"),
     "--d-text-secondary": v("ink2"),
     "--d-text-muted": v("mute"),
-    "--d-accent": accentOf(palette, theme),
+    "--d-accent": values["t-blue"] ?? v("ink"),
     "--d-on-accent": v("on-c"),
     "--d-code-bg": v("sunk"),
     "--d-err": v("t-rose"),
     "--d-ok": v("t-green"),
     "--d-warn": v("t-amber"),
-    ...Object.fromEntries(Object.entries(syntaxColors(palette, theme)).map(([role, color]) => [`--d-syn-${role}`, color])),
+    ...Object.fromEntries(
+      Object.entries(syntaxColors(SITE_PALETTE, theme)).map(([role, color]) => [
+        `--d-syn-${role}`,
+        color,
+      ]),
+    ),
   };
 }
 
 /** html にサイトの値と明暗を置く。描く前に呼び、最初の 1 回だけ違う色で描かれるのを避ける */
-export function paintSite(palette: string, theme: Theme): void {
+export function paintSite(theme: Theme): void {
   const root = document.documentElement;
   root.dataset.scheme = theme;
   root.style.colorScheme = theme;
-  for (const [name, value] of Object.entries(siteColors(palette, theme))) root.style.setProperty(name, value);
-}
-
-/** 前に選んだ色味。残っていないか、表に無い名前なら手書き風 */
-export function storedPalette(): string {
-  try {
-    const id = localStorage.getItem(STORE);
-    return id !== null && Object.hasOwn(PALETTES, id) ? id : SITE_PALETTE;
-  } catch {
-    // 保存を止めた browser では、選んだ色味を残さない
-    return SITE_PALETTE;
-  }
-}
-
-/** 選んだ色味を残す。残せない browser では今の頁の間だけ効く */
-export function storePalette(palette: string): void {
-  try {
-    localStorage.setItem(STORE, palette);
-  } catch {
-    // 残せなくても、今の頁の色味は替わる
-  }
+  for (const [name, value] of Object.entries(siteColors(theme)))
+    root.style.setProperty(name, value);
 }

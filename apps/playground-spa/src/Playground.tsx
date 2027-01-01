@@ -2,8 +2,8 @@
  * 編集画面 (#2995、#3030、#3031)。前の編集画面と同じ 3 列で、左に棚、中に書く欄、右に動く図を置く。
  *
  * 図は `@cardenelabs/dragon` の再生の部品 (`mountDiagram`) で描き、頁の側では SVG を組まない (`editor/Stage.tsx`)。
- * 言葉と明暗と色味はサイトの上の帯が持ち、ここは受け取って図に当てる (#3033)。
- * 図の側の色味の釦はこの図だけの色味を選び、帯の色味が替わると帯の色味に戻る。
+ * 言葉と明暗はサイトの上の帯から受け取り、図に当てる。
+ * 図の側の色味の釦は編集中の図の色味を替える。
  * 記法と JSON のどちらの側でも書け、書いた側から図ともう一方へ反映する。
  * 誤りがあるあいだは、誤りを行番号付きで欄の下の知らせの欄に並べ、図は最後に描けた物を残す。
  * 行番号を押すと、書く欄がその行を選ぶ。
@@ -246,7 +246,7 @@ interface Props {
   lang: Lang;
   /** 頁の明暗。図にも同じ明暗を当てる */
   theme: Theme;
-  /** 上の帯で選んだ色味。図の側で選ぶまで図に当てる */
+  /** 図の側で選ぶまで図に当てる色味 */
   palette: string;
   /**
    * 言葉を替える前に呼ぶ処理を帯の側へ渡す口。
@@ -266,12 +266,8 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
   const [blocked, setBlocked] = useState<Problem | typeof KIND_WAITING | null>(first.outcome.ok ? null : first.outcome.problem);
   const waitingKind = blocked === KIND_WAITING;
   const problem = waitingKind ? null : blocked;
-  /*
-   * 図の側で選んだ色味を、選んだ時の帯の色味と組で持つ。
-   * 帯の色味が替わると組が食い違うので、戻す処理を別に書かずに帯の色味へ戻る。
-   */
-  const [chosen, setChosen] = useState<{ site: string; palette: string } | null>(null);
-  const palette = chosen?.site === sitePalette ? chosen.palette : sitePalette;
+  const [chosen, setChosen] = useState<string>();
+  const palette = chosen ?? sitePalette;
   const [folded, setFolded] = useState(false);
   const [fileName, setFileName] = useState(shownName(first.example === null ? NEW_FILE_NAME : `${first.example}.dragon`));
   const [shelfOpen, setShelfOpen] = useState(false);
@@ -815,7 +811,7 @@ export function Playground({ lang, theme, palette: sitePalette, onBeforeLang }: 
       <Stage
         diagram={drawn}
         palette={palette}
-        onPalette={(id) => setChosen({ site: sitePalette, palette: id })}
+        onPalette={setChosen}
         theme={theme}
         lang={lang}
         kept={problem !== null && drawn !== null}

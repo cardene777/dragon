@@ -134,7 +134,7 @@ function Table({ head, rows, docs }: TableProps): ReactElement {
   );
 }
 
-/** 使い方の頁が受け取る言葉と明暗と、上の帯で選んだ色味 */
+/** 使い方の頁が受け取る言葉と明暗、図に使う色味 */
 export interface Look {
   lang: Lang;
   theme: Theme;
