@@ -1,9 +1,10 @@
 /* ================================================================
  * カタログの一覧と分類の頁と拡大の重ね窓 (#3033)。
  *
- * 配置と見た目は 0.35.0 より前のサイトの `styles/catalog-new.css` を写し、色と字面はサイトの値 (`--d-*`) だけを読む。
+ * 色と字面はサイトの値 (`--d-*`) から引く。
  * 図の枠と段の札は、編集画面の図の側と同じ部品の見た目 (`playground.css` の `.pg-figure` など) を使う。
  * 幅 860 以下では一覧を見本の上に積む。
+ * 部品の頁では、幅 1200 以下で記法を図の上に積む。
  * ================================================================ */
 
 .catalog-page {
@@ -402,16 +403,18 @@
   gap: 16px;
 }
 
-.catalog-part-setting {
+.catalog-part-setting,
+.catalog-part-figure {
   display: grid;
-  grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+  grid-template-columns: 340px minmax(0, 1fr);
   overflow: hidden;
   background: var(--d-surface);
   border: 1px solid var(--d-border);
   border-radius: var(--d-r-2);
 }
 
-.catalog-part-setting-text {
+.catalog-part-setting-text,
+.catalog-part-figure-text {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -441,10 +444,12 @@
   color: var(--d-text-muted);
 }
 
-.catalog-part-setting-code {
+.catalog-part-setting-code,
+.catalog-part-source {
   margin: 0;
   padding: 12px 14px;
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   background: var(--d-code-bg);
   border-radius: var(--d-r-1);
   font-family: var(--mono), monospace;
@@ -454,78 +459,36 @@
 }
 
 .catalog-part-setting-figure {
-  min-width: 0;
+  display: grid;
 }
 
 .catalog-part-figures {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
-  align-items: start;
-}
-
-.catalog-part-figures[data-count="1"] {
-  grid-template-columns: minmax(0, 720px);
-}
-
-.catalog-part-figure {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow: hidden;
-  background: var(--d-surface);
-  border: 1px solid var(--d-border);
-  border-radius: var(--d-r-2);
 }
 
 .catalog-part-figure-title {
   margin: 0;
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--d-border);
-  font-family: var(--mono), monospace;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--d-text-secondary);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .catalog-part-stage {
   display: flex;
+  align-items: center;
   justify-content: center;
-  padding: 22px;
+  min-width: 0;
+  padding: 16px;
 }
 
 .catalog-part-stage .dg-player {
   width: 100%;
-  max-width: 560px;
-}
-
-/*
- * 部品の図は箱が 2 つの物もあり、枠の幅に広げると箱と字が大きくなりすぎるので、描いた大きさのまま枠の幅で止める。
- * 描画の package は図に `width:100%` を当てるので、`width: auto` で `svg` の `width` 属性 (描いた幅) に戻す (#3305)
- */
-.catalog-part-stage svg[data-dragon="figure"] {
-  display: block;
-  width: auto;
-  max-width: 100%;
-  height: auto;
-  margin: 0 auto;
-}
-
-.catalog-part-source {
-  margin: 0;
-  padding: 14px 18px;
-  overflow-x: auto;
-  background: var(--d-code-bg);
-  border-top: 1px solid var(--d-border);
-  font-family: var(--mono), monospace;
-  font-size: 12.5px;
-  line-height: 1.8;
-  color: var(--d-text-primary);
+  max-width: 860px;
 }
 
 .catalog-part-open {
   align-self: flex-start;
-  padding: 12px 18px;
 }
 
 /* ── 分類の頁の 2 面 ── */
@@ -1180,6 +1143,18 @@
 
 /* ── 狭い画面 ── */
 
+@media (max-width: 1200px) {
+  .catalog-part-setting,
+  .catalog-part-figure {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .catalog-part-setting-text,
+  .catalog-part-figure-text {
+    border-right: 0;
+    border-bottom: 1px solid var(--d-border);
+  }
+}
+
 @media (max-width: 1100px) {
   .catalog-index-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1188,16 +1163,6 @@
 
 @media (max-width: 860px) {
   .catalog-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .catalog-part-setting {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .catalog-part-setting-text {
-    border-right: 0;
-    border-bottom: 1px solid var(--d-border);
-  }
-  .catalog-part-figures {
     grid-template-columns: minmax(0, 1fr);
   }
   .catalog-sidebar {

@@ -25,7 +25,7 @@ import {
   LaterPage,
 } from "./site/pages";
 import { redirectSharedLink, type Route, routeOf, usePath } from "./site/routes";
-import { paintSite, storedPalette, storePalette } from "./site/site-colors";
+import { paintSite, SITE_PALETTE } from "./site/site-colors";
 import { SiteHeader } from "./site/SiteHeader";
 import { deviceLang, type Lang, langChanger, openLang, TEXT } from "./text";
 import "./site/site.css";
@@ -42,9 +42,8 @@ import "./catalog/catalog.css";
  * カタログの部品の頁は `catalog/PartPage.tsx` (#3166) が持つ。知らない分類と部品の経路は見つからない頁にする。
  * 外の頁がiframeで開く埋め込みの頁 (`embed/embed-page.ts`、#3700) は、上の帯とサイトを描かずに図だけを置く。
  * 4つの置き方で同じ図を置いた組み込みの見本の頁 (`embed/EmbedSample.tsx`、#3701) は、使い方の頁と同じく後から読む塊で描く。
- * 言葉と明暗と色味はサイト全体で 1 つ持ち、帯の切替で替える。明暗は選ぶまで端末の設定に従う。
+ * 言葉と明暗は帯の切替で替える。明暗は選ぶまで端末の設定に従い、サイトの色味は手書き風にする。
  * 英語の字は後から読む英語の塊が持つので、英語で開く頁は塊が届いてから描き、英語に替える時は塊が届くまで今の言葉で描く (#3646)。
- * 色味は選ぶまで紙と墨で、選んだ色味は次に開いた時にも残す (#3033)。
  * 頁の色は色味と明暗から `site/site-colors.ts` で引いて html に置き、図も同じ色味で描く。
  */
 const DARK = "(prefers-color-scheme: dark)";
@@ -93,7 +92,6 @@ function Site({ firstLang }: { firstLang: Lang }): ReactElement {
   const category = isKind(route.category) ? route.category : undefined;
   const [lang, setLang] = useState<Lang>(firstLang);
   const [choice, setChoice] = useState<Theme | null>(null);
-  const [palette, setPalette] = useState(storedPalette);
   const device = useSyncExternalStore(subscribeDevice, deviceTheme);
   const theme = choice ?? device;
   /** 編集画面が言葉を替える前に済ませる処理 (見本を英語版に替えるなど)。編集画面が置く */
@@ -111,8 +109,8 @@ function Site({ firstLang }: { firstLang: Lang }): ReactElement {
   }, [lang]);
 
   useLayoutEffect(() => {
-    paintSite(palette, theme);
-  }, [palette, theme]);
+    paintSite(theme);
+  }, [theme]);
 
   // 初めて開く端末は最初の画面を描いた後に字の CSS を読む (#3292)
   useEffect(() => {
@@ -141,11 +139,6 @@ function Site({ firstLang }: { firstLang: Lang }): ReactElement {
     changer.current(next);
   };
 
-  const changePalette = (next: string): void => {
-    setPalette(next);
-    storePalette(next);
-  };
-
   return (
     <div className="site">
       <SiteHeader
@@ -153,23 +146,28 @@ function Site({ firstLang }: { firstLang: Lang }): ReactElement {
         route={route}
         lang={lang}
         theme={theme}
-        palette={palette}
         onLang={changeLang}
         onTheme={() => setChoice(theme === "dark" ? "light" : "dark")}
-        onPalette={changePalette}
       />
       <main className="site-main" data-site-screen={route.screen}>
         {route.screen === "home" ? (
-          <Home lang={lang} theme={theme} palette={palette} onReady={() => void loadFonts()} />
+          <Home lang={lang} theme={theme} onReady={() => void loadFonts()} />
         ) : route.screen === "editor" ? (
           <LaterPage chunk={LATER_PLAYGROUND} lang={lang}>
             {({ Playground }) => (
-              <Playground lang={lang} theme={theme} palette={palette} onBeforeLang={onBeforeLang} />
+              <Playground
+                lang={lang}
+                theme={theme}
+                palette={SITE_PALETTE}
+                onBeforeLang={onBeforeLang}
+              />
             )}
           </LaterPage>
         ) : route.screen === "catalog" ? (
           <LaterPage chunk={LATER_CATALOG} lang={lang}>
-            {({ CatalogIndex }) => <CatalogIndex lang={lang} theme={theme} palette={palette} />}
+            {({ CatalogIndex }) => (
+              <CatalogIndex lang={lang} theme={theme} palette={SITE_PALETTE} />
+            )}
           </LaterPage>
         ) : route.screen === "category" && category ? (
           <LaterPage chunk={LATER_CATALOG} lang={lang}>
@@ -180,7 +178,7 @@ function Site({ firstLang }: { firstLang: Lang }): ReactElement {
                 kind={category}
                 lang={lang}
                 theme={theme}
-                palette={palette}
+                palette={SITE_PALETTE}
               />
             )}
           </LaterPage>
@@ -193,13 +191,13 @@ function Site({ firstLang }: { firstLang: Lang }): ReactElement {
                 part={partOf(partId)}
                 lang={lang}
                 theme={theme}
-                palette={palette}
+                palette={SITE_PALETTE}
               />
             )}
           </LaterPage>
         ) : route.screen === "docs" ? (
           <LaterPage chunk={LATER_DOCS} lang={lang}>
-            {({ Docs }) => <Docs lang={lang} theme={theme} palette={palette} />}
+            {({ Docs }) => <Docs lang={lang} theme={theme} palette={SITE_PALETTE} />}
           </LaterPage>
         ) : route.screen === "embedding" ? (
           <LaterPage chunk={LATER_EMBEDDING} lang={lang}>
@@ -235,7 +233,9 @@ async function openSite(): Promise<void> {
   // 2 度目からは字の CSS を読み終えてから描く。字の file が cache に在れば端末の字を挟まない (#3292)
   if (fontsSeen()) await loadFonts();
   // 英語で開く頁は英語の塊が届いてから描き、日本語の字を挟まない (#3646)
-  const firstLang = await openLang(deviceLang(navigator.languages.length > 0 ? navigator.languages : [navigator.language]));
+  const firstLang = await openLang(
+    deviceLang(navigator.languages.length > 0 ? navigator.languages : [navigator.language]),
+  );
 
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
@@ -246,5 +246,5 @@ async function openSite(): Promise<void> {
 
 redirectSharedLink();
 // React が最初に描く前に色を置き、最初の 1 回だけ色の無い地が出るのを避ける
-paintSite(storedPalette(), deviceTheme());
+paintSite(deviceTheme());
 void openSite();
