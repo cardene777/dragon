@@ -70,7 +70,11 @@ describe("プラグインのスキルを3つに揃える", () => {
     const sources = fences(read(join(SKILLS, "convert/SKILL.md")), "dragon");
     expect(sources.length).toBeGreaterThan(0);
     for (const source of sources)
-      expect(checkText("example.dragon", source, "notation", "en", { layout: true })).toEqual([]);
+      expect(
+        checkText("example.dragon", source, "notation", "en", {
+          layout: (step, said) => `Step ${step}: ${said}`,
+        }),
+      ).toEqual([]);
   });
 
   it("html-examples-read-as-diagrams", () => {
