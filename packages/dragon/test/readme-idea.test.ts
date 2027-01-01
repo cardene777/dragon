@@ -217,8 +217,8 @@ const LEAD = {
   en: { says: "people and AI write", old: /AI (can )?writes? (the same diagram )?as JSON/u },
 } as const;
 
-/** skill の入れ方。Claude Code のプラグインの命令と、ほかの AI に写す skill の dir (#3455) */
-const SKILL_INSTALL = ["/plugin marketplace add cardene777/dragon", "/plugin install dragon@dragon", "plugins/dragon/skills/dragon"];
+/** skill の入れ方。Claude Code のプラグインの命令と、ほかの AI に写す 3 つの skill の dir (#3455、#4210) */
+const SKILL_INSTALL = ["/plugin marketplace add cardene777/dragon", "/plugin install dragon@dragon", "`plugins/dragon/skills`"];
 
 describe("AI が記法で図を書く skill (#3455)", () => {
   it("readme-lead-says-ai-writes-notation", () => {

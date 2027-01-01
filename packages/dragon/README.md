@@ -86,7 +86,15 @@ In Claude Code, add the GitHub repository cardene777/dragon as a plugin marketpl
 /plugin install dragon@dragon
 ```
 
-For other AI agents, copy the `plugins/dragon/skills/dragon` directory from the cardene777/dragon repository on GitHub into the folder where the agent loads its skills.
+The plugin has three skills.
+
+| Skill | What it does |
+|---|---|
+| `dragon` | Draws a diagram or a page of diagrams from your words |
+| `convert` | Rewrites Mermaid, HTML, or a picture as notation, and turns notation into HTML, JSON, an image, or a video |
+| `html` | Writes diagrams and pages with HTML tags only |
+
+For other AI agents, copy the three directories in `plugins/dragon/skills` from the cardene777/dragon repository on GitHub into the folder where the agent loads its skills.
 The agent starts from `SKILL.md` and reads only the reference file for the kind of diagram it draws.
 The plugin version matches the npm version of `@cardenelabs/dragon`, and the skill checks the installed version with `dragon --version`.
 

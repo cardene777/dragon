@@ -4,13 +4,13 @@
     "name": "cardene777"
   },
   "metadata": {
-    "description": "The dragon plugin teaches AI to write animated diagrams in the dragon notation and to check them with dragon check."
+    "description": "The dragon plugin teaches AI to write animated diagrams in the dragon notation or in HTML, to convert diagrams from other forms, and to check them with dragon check."
   },
   "plugins": [
     {
       "name": "dragon",
       "source": "./plugins/dragon",
-      "description": "Write animated diagrams in the dragon notation, check them with dragon check, and show them on a page, in a README, or in an app."
+      "description": "Write animated diagrams in the dragon notation or in HTML, convert diagrams from other forms, check them with dragon check, and show them on a page, in a README, or in an app."
     }
   ]
 }

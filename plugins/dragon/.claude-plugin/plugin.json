@@ -1,7 +1,7 @@
 {
   "name": "dragon",
   "version": "0.97.0",
-  "description": "Write animated diagrams in the dragon notation, check them with dragon check, and show them on a page, in a README, or in an app.",
+  "description": "Write animated diagrams in the dragon notation or in HTML, convert diagrams from other forms, check them with dragon check, and show them on a page, in a README, or in an app.",
   "author": {
     "name": "cardene777"
   },
