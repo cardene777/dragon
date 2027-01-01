@@ -4,8 +4,8 @@ import type { BlockDocs } from "../../gallery";
 export const docs: BlockDocs = {
   section: "mind",
   ja: [
-    "1 つの題から考えを枝と葉に広げていく時は、最初の行を `mind <題>` にする。考えは段の中に `idea <名札> as <名前> of <親>` と書き、書いた段で考えが濃く現れて、親からの枝の線が伸びる。`of` の無い `idea` が真ん中の題で、1 つの図にちょうど 1 つ置く。親は前に書いた考えに限り、題、枝、葉の 3 段まで書ける。",
-    "題の子の枝は左右に分かれ、書いた順に左上、右上、右下、左下の四方へ曲線で伸び、枝の子の葉は枝の外側に縦に並ぶ。枝に書いた `[color: <色>]` はその枝の線と葉の枠に引き継ぎ、色の無い枝には書いた順に色を配る。`as <名前>` を省くと名札がそのまま名前になり、語の `of` を含む名前は `\"` で囲む。箱と線と中身の帯の行は書けない。",
+    "1つのテーマから考えを広げるには、最初の行を`mind <タイトル>`にします。考えは、ステップの中に`idea <ID> as <名前> of <親>`と書きます。`of`のない`idea`が中心のテーマで、1つの図に1つだけ置きます。親には、先に書いた考えを指定します。テーマ、枝、葉の3階層まで書けます。",
+    "中心から出る枝は、書いた順に左上、右上、右下、左下へ伸びます。`[color: <色>]`は、その枝の線と先の考えにも引き継がれます。省くと、書いた順に色が付きます。`as <名前>`を省くと、IDがそのまま名前になります。単語の`of`を含む名前は`\"`で囲みます。箱、矢印、`strip`の行は書けません。",
   ],
   en: [
     "To grow ideas out of one title into branches and leaves, start the first line with `mind <title>`. Write each idea inside a step as `idea <id> as <name> of <parent>`; the idea comes into full colour in that step and a branch line grows from its parent. The `idea` without `of` is the centre, and a map has exactly one. A parent must be an idea written earlier, and ideas go three levels deep: the centre, branches and leaves.",

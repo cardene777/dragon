@@ -1,13 +1,13 @@
-flow 飛び先
+flow リンク
 
 box order as 注文を受ける
 box pay as 支払いを確かめる [link: https://github.com/cardene777/dragon]
 
 step 受ける
-  say link で手順の箱に飛び先を書くと、描いた図でその箱を押して飛び先へ移れる。
+  say linkで手順の箱にリンク先を書くと、箱を押した時にリンク先へ移れる。
   start -> order
 
 step 確かめる
-  say 確かめ方を別の図に描いた時は、その図のページを飛び先にする。
+  say 確かめ方を別の図に描いた時は、その図のページをリンク先にする。
   order -> pay: 払った
   pay -> finish

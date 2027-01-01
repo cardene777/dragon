@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "時系列図だけの部品。箱の下に縦の線が伸び、上から下へ時が進む。",
+  ja: "シーケンス図で、箱の下に伸びる縦の線です。上から下へ時間が進みます。",
   en: "Sequence diagrams only. A line runs down from each box, and time moves down the page.",
 };

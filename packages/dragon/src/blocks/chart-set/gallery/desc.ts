@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "量の図だけの部品。段の中の set <項目>: <値> で、その段の項目の値を書く。段を送ると弧と棒が前の段の値から動き、書かない項目は前の段の値を保つ。",
+  ja: "項目の値です。ステップを進めると、棒や線が新しい値へ動きます。",
   en: "Charts only. set <item>: <value> in a step writes the value of the item for that step. Going to the next step moves the arcs and bars from the previous values, and an item not written keeps its previous value.",
 };

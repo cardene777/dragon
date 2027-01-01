@@ -4,7 +4,7 @@ cards 証書で100 USDCを送る
 
 box alice as Alice [note: 送る人]
 box bob as Bob [note: 受け取る人]
-box carol as Carol [note: まだ証書が無い]
+box carol as Carol [note: まだ証書がない]
 box usdc as USDCの台帳 [mark: 署名]
 
 item n1 as 証書#1 in alice, usdc [amount: 1000 USDC, mark: usdc]
@@ -24,4 +24,4 @@ step Bobが500を送ろうとする
 
 step Carolへ送ろうとする
   say Carolは台帳に口座を開いていないので、証書を受け取れない。
-  refuse carol: 口座が無い
+  refuse carol: 口座がない

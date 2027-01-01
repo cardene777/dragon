@@ -4,7 +4,7 @@ import type { BlockDocs } from "../../gallery";
 export const docs: BlockDocs = {
   section: "edges",
   ja: [
-    "時系列図の線の行に `[op: <番号>]` を足すと、線を起こした操作の番号を線に持たせる。描いた線は `data-op` に段と番号を持ち、図を置いた画面が線と記録やコードの行を結ぶのに使う。ほかの種類の図の線には書けない。",
+    "シーケンス図の矢印に`[op: <番号>]`を付けると、どの操作で起きたかを記録できます。描いた矢印は`data-op`にステップと番号を持つので、ログやコードの行と結び付けられます。シーケンス図以外では使えません。",
   ],
   en: [
     "Adding `[op: <number>]` to a line of a sequence diagram gives the line the number of the operation that raised it. The drawn line carries the step and the number in `data-op`, and the page that shows the diagram uses it to link the line to a record or a line of code. Lines of other kinds of diagrams cannot take it.",

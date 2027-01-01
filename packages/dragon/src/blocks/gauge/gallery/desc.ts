@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "上限のある量を、量を持つ箱の下の横の棒で見せる。段ごとに総量を書くと棒が動き、上限を超えた分は赤で伸びる。",
+  ja: "上限のある量を、箱の下の横棒で見せます。上限を超えた分は赤くなります。",
   en: "A bar under the box that holds an amount with a limit. Each step sets the total, and the part over the limit grows in red.",
 };

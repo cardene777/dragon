@@ -9,6 +9,6 @@ step 量を確かめる
   check pool: 0.05 WETH >= 0.04 WETH
 
 step 持ち主を確かめる
-  say 数でない確認は、fail の印を書いた時だけ落ちる。
+  say 数でない確認は、failを書いた時だけ不合格になる。
   check pool: owner == alice [fail]
   revert pool: 持ち主でない

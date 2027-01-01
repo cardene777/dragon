@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "箱と区画の名前に添える絵。user や db などの名前で選ぶ。",
+  ja: "箱とグループの名前に添えるアイコンです。userやdbなどの名前で選びます。",
   en: "A picture beside the name of a box or a group, chosen by a name such as user or db.",
 };

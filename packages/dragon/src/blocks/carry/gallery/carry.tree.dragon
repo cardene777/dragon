@@ -1,4 +1,4 @@
-tree 運ぶ物
+tree 矢印の上を動くもの
 
 step 組む
   say 葉を2つ出して、親を組む。
@@ -6,18 +6,18 @@ step 組む
   leaf 取引2 [hash: 8b04]
   node 根 of 取引1, 取引2 [hash: 7a21]
 
-step 封筒
-  say carry: mail で封筒が線の上を走る。
+step 手紙
+  say carry: mailで、手紙が線の上を動く。
   取引1 -> 根 [carry: mail]
 
-step 札
-  say tag で、線の上を走る札に値を書く。
+step タグ
+  say tagで、線の上を動くタグに値を書く。
   取引2 -> 根 [tag: 8b04]
 
-step 硬貨
-  say carry: coin で、線の上に硬貨を走らせる。
+step コイン
+  say carry: coinで、線の上にコインを動かす。
   根 -> 取引1 [carry: coin]
 
 step 運ばない
-  say carry: none で、線だけを引いて何も走らせない。
+  say carry: noneで、何も動かさずに線だけを引く。
   根 -> 取引2 [carry: none]

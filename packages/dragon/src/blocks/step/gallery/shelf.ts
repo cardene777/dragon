@@ -4,13 +4,13 @@ import type { BlockShelf } from "../../gallery";
 
 /** 足す段の仮の題と本文と線の名前。記法の語ではなく、書き手が書き換える前提の字 */
 const WORDS = {
-  ja: { newStep: "新しい段", stepBody: "この段で起きることを書く。", call: "呼ぶ" },
+  ja: { newStep: "新しいステップ", stepBody: "このステップで起きることを書く。", call: "呼ぶ" },
   en: { newStep: "New step", stepBody: "Write what happens in this step.", call: "call" },
 } as const;
 
 export const shelf = {
   step: {
-    ja: "段",
+    ja: "ステップ",
     en: "Step",
     build: (d, kit) => {
       const words = WORDS[kit.lang];

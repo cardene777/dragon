@@ -1,5 +1,5 @@
 // #318の問い合わせが受け付けられ、担当が決まって解決した後、同じ件の連絡で再開してから閉じるまでの状態。
-// 最初の段より前の線は、返事が来ないまま自動で閉じる、今回は通らない道。
+// 最初のステップより前の線は、返事が来ないまま自動で閉じる、今回は通らない道。
 state 問い合わせの対応が閉じるまでの状態
 
 box 受付 [note: 番号を付ける, color: blue, icon: doc]
@@ -8,7 +8,7 @@ box 回答待ち [note: 返事を待つ, color: amber, icon: clock]
 box 解決済み [note: 直ったと分かった, color: blue, icon: check]
 box 再開 [note: 同じ件が再び起きた, color: violet, icon: refresh]
 box 完了 [note: 記録に残す, color: blue, icon: lock]
-box 自動で閉じた [note: 返事が無かった, color: rose, icon: x]
+box 自動で閉じた [note: 返事がなかった, color: rose, icon: x]
 
 strip 問い合わせ #318: 担当, 返事, 経過
 

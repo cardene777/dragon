@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "線に添える名前。side で、上、下、左、右のどこに置くかを選ぶ。",
+  ja: "矢印に付ける名前です。線の上、下、左、右のどこに置くかを選べます。",
   en: "The name beside an edge. side puts it above, below, left or right.",
 };

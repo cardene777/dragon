@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "構成図だけの部品。group から end までの箱を 1 つの区画に囲み、仕組みの境目を見せる。",
+  ja: "箱を囲んで1つにまとめ、システムや組織の境目を見せます。",
   en: "Architecture diagrams only. The boxes between group and end sit inside one region that marks a boundary in the system.",
 };

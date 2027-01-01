@@ -44,11 +44,11 @@ step squashでまとめる
   set mainの履歴: `S, E, D, B, A` [tag: 一直線]
 
 step 機能ブランチを消す
-  say squashしたfeatureのcommitはmainから辿れないので、-dでは消せず-Dで消す。リモートリポジトリのブランチも消す。featureの札が消え、どのブランチからも辿れなくなったC1からC3は点線の丸になる。
+  say squashしたfeatureのcommitはmainからたどれないので、-dでは消せず-Dで消す。リモートリポジトリのブランチも消す。featureの名前が消え、どのブランチからもたどれなくなったC1からC3は点線の丸になる。
   code git branch -D feature → git push origin --delete feature
   delete feature
   note 遠く: featureを消した
 
 step 1本の履歴
-  say mainを先端から辿ると、S、E、D、B、Aの1本になる。C1からC3はどのブランチからも辿れなくなり、reflogの期限が過ぎると掃除される。
+  say mainを先端からたどると、S、E、D、B、Aの1本になる。C1からC3はどのブランチからもたどれなくなり、reflogの期限が過ぎると掃除される。
   code git log --oneline main

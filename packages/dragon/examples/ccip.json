@@ -301,7 +301,7 @@
         {
           "type": "strip",
           "field": "ID",
-          "value": "まだ無い"
+          "value": "まだない"
         },
         {
           "type": "strip",

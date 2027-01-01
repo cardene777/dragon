@@ -2,6 +2,6 @@
 import type { BlockText } from "../../gallery";
 
 export const text: BlockText = {
-  ja: { name: "横に並べる" },
+  ja: { name: "部品の横並び" },
   en: { name: "Side by side" },
 };

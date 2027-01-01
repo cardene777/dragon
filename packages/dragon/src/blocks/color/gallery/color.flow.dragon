@@ -1,4 +1,4 @@
-flow 色の役
+flow 色
 
 box draft as 下書き [color: slate]
 choice ok as 審査を通る？
@@ -8,9 +8,9 @@ box fix as 直す [color: rose]
 ok -> fix: いいえ
 
 step 出す
-  say color で、手順の箱に 7 つの役から色を選ぶ。判断は琥珀で描く。
+  say colorで、手順の箱に7色から色を選ぶ。分かれ道の色は決まっている。
   draft -> ok: 審査に出す
 
 step 通る
-  say 役は意味で選ぶ。終えた手順は green、戻す手順は rose のように揃える。
+  say 色は意味で選ぶ。終えた手順はgreen、戻す手順はroseのようにそろえる。
   ok -> live: はい

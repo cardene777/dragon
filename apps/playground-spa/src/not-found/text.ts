@@ -17,7 +17,7 @@ interface NotFoundText {
 export const NOT_FOUND_TEXT: Readonly<Record<Lang, NotFoundText>> = {
   ja: {
     em: "このページ",
-    lead: (entries) => `アドレスが変わったか、ページが無くなりました。下の${entries}つから開き直せます。`,
+    lead: (entries) => `アドレスが変わったか、ページが削除された可能性があります。次の${entries}つのページから移動できます。`,
     catalog: "カタログを見る",
     docs: "使い方を読む",
   },

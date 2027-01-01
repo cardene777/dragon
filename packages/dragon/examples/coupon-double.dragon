@@ -6,7 +6,7 @@ queue order as 注文の順番
 
 pool valid as 使えるクーポン
 
-rule r1 as クーポンが使える側に在る
+rule r1 as クーポンが使える側にある
 rule r2 as 期限が切れていない
 
 item c1 as SPRING10 in valid [amount: 1,000円, lock: 4月30日まで]
@@ -29,7 +29,7 @@ step 注文#18を確かめる
   use o1: c1
 
 step 注文#19を確かめる
-  say クーポンはもう使える側に無いので、注文#19は1つ目の規則で止まって断られる。
+  say クーポンはもう使える側にないので、注文#19は1つ目の規則で止まって断られる。
   check o2
   fail r1: SPRING10は使用済み [stop]
   refuse o2: 二重の使用

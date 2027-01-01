@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "配管の図だけの部品。hold <持つ Contract>: <名前> <値> で宣言した値を、段の中の write <者>: <名前> <値> で書き替える。前の値は消し線で残る。",
+  ja: "スマートコントラクトが覚えている値の書き換えです。前の値は消し線で残ります。",
   en: "Pipe diagrams only. A value declared with hold <contract>: <name> <value> is rewritten with write <writer>: <name> <value> in a step, and the old value stays struck through.",
 };

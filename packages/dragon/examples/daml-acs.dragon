@@ -10,7 +10,7 @@ item iou2 as Iou#2 in acs [amount: 40 USD, lock: ownerはCarol]
 event transfer as Transferの実行 [note: AliceからBobへ]
 
 step 有効なコントラクト
-  say active contract setには、Bankが出したIouのコントラクトが2つ在る。
+  say active contract setには、Bankが出したIouのコントラクトが2つある。
 
 step choiceがコントラクトをアーカイブする
   say AliceがIou#1のTransferを実行すると、Iou#1はアーカイブされて有効なコントラクトから外れる。

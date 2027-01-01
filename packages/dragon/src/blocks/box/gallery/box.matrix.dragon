@@ -11,11 +11,11 @@ box watch as 見張る
 item leak as 鍵の漏れ
 item slow as 画面が遅い
 
-step 区画を置く
-  say box の行で区画を置く。ちょうど 4 つ書き、書いた順に左上、右上、左下、右下に並ぶ。
-    as の後ろの名前は区画の左上に出る。
+step マスを置く
+  say boxの行でマスを置く。ちょうど4つ書き、書いた順に左上、右上、左下、右下に並ぶ。
+    asの後ろの名前は、マスの左上に出る。
 
-step 区画へ置く
-  say 課題を置く line の行は、区画を box の名札で名指す。
+step マスへ置く
+  say lineの行では、項目を置くマスをboxのIDで書く。
   line act: leak
   line watch: slow

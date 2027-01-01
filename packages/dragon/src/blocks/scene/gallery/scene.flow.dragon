@@ -6,7 +6,7 @@ box send as 送る
 box back as 差し戻す
 
 step 頼む
-  say 利用者が送金を頼む。ここまではどの場面も同じ段を通る。
+  say 利用者が送金を頼む。ここまでは、どの場面も同じステップを通る。
   start -> ask
 
 step 確かめる

@@ -3,7 +3,7 @@ import type { BlockDocs } from "../../gallery";
 
 export const docs: BlockDocs = {
   section: "tree",
-  ja: ["`node <名札> of <子>, <子> [hash: <値>]` が親で、`of` の後ろに組む子を並べる。親は子の真ん中の上に置かれ、親と子を木の線が結ぶ。どの親にも組まれなかった箱が根で、上の真ん中に置かれる。根は1つにする。"],
+  ja: ["`node <ID> of <子>, <子> [hash: <値>]`が親で、`of`の後ろに子を並べます。親は子の上に置かれ、線で結ばれます。どの親にも入らない箱が根になります。根は1つだけにします。"],
   en: [
     "`node <id> of <child>, <child> [hash: <value>]` is a parent, and the children to join follow `of`. A parent sits above the middle of its children, and tree lines join them. The box that no parent takes is the root and sits at the top in the middle. Keep to one root.",
   ],

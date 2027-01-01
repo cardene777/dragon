@@ -2,6 +2,6 @@
 import type { BlockText } from "../../gallery";
 
 export const text: BlockText = {
-  ja: { name: "拡大の帯" },
+  ja: { name: "期間の拡大" },
   en: { name: "Zoom band" },
 };

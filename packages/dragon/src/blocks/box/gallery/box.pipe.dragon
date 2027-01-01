@@ -7,9 +7,9 @@ box usdc as USDC
 hold alice: 10 USDC
 
 step AliceがRouterを呼ぶ
-  say 関係者は出てきた順に左から並び、種類は行から決まる。
+  say 登場する人や仕組みは、出てきた順に左から並ぶ。
   alice -> router: 交換
 
 step Routerが戻る
-  say 呼ばれた側が戻ると、呼び出しの管が閉じる。
+  say 呼ばれた側が戻ると、呼び出しが終わる。
   return router: ok

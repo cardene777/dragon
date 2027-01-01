@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "配管の図だけの部品。呼び出しの行に [fold] を付けると、その呼び出しの内側の段が 1 つの箱に畳まれる。箱を押すと開く。",
+  ja: "長い呼び出しの中身を1つの箱にまとめます。箱を押すと開きます。",
   en: "Pipe diagrams only. Add [fold] to a call line and the steps inside that call fold into one box. Click the box to open it.",
 };

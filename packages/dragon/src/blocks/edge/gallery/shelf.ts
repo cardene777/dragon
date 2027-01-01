@@ -6,7 +6,7 @@ const WORDS = { ja: { call: "呼ぶ" }, en: { call: "call" } } as const;
 
 export const shelf = {
   edge: {
-    ja: "線 (封筒が走る)",
+    ja: "矢印 (手紙が動く)",
     en: "Edge (an envelope runs)",
     build: (d, kit) => kit.withEdge(d, { label: WORDS[kit.lang].call, carry: { kind: "envelope" } }),
   },

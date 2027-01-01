@@ -12,7 +12,7 @@ const WORDS = {
 
 export const shelf = {
   strip: {
-    ja: "帯の値",
+    ja: "値の変更",
     en: "Strip value",
     build: (d, kit) => {
       const words = WORDS[kit.lang];

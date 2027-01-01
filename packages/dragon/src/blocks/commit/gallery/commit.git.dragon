@@ -3,10 +3,10 @@ git commit
 branch main
 
 step 積む
-  say commit <名札> on <枝> で枝に commit を積む。積んだ枝の札が新しい commit へ進む。
+  say commit <ID> on <ブランチ>で、ブランチにcommitを積む。ブランチの先が新しいcommitへ進む。
   commit A on main
   commit B on main
 
-step 字を添える
-  say hash と note で、丸の外に hash と一言を添える。
+step 説明を添える
+  say hashとnoteで、丸の外にハッシュと短い説明を添える。
   commit C on main [hash: c41d0e5, note: 価格を丸める]

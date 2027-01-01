@@ -3,6 +3,6 @@ import type { BlockDocs } from "../../gallery";
 
 export const docs: BlockDocs = {
   section: "git",
-  ja: ["`<枝> from <commit>` でその commit から枝を切る。`<札> -> <commit>` は commit を作らずに枝の札か `HEAD` を動かし、`HEAD` を動かすと枝から離れる。どの札からも辿れなくなった commit (例の C) は点線の丸に変わる。"],
+  ja: ["`<ブランチ> from <commit>`で、そのコミットからブランチを切ります。`<ブランチ> -> <commit>`と`HEAD -> <commit>`は、コミットを作らずにブランチか`HEAD`の位置を動かします。`HEAD`をコミットへ動かすと、ブランチから離れた状態になります。どのブランチからもたどれなくなったコミットは、点線の丸になります。"],
   en: ["`<branch> from <commit>` cuts a branch at that commit. `<ref> -> <commit>` moves a branch ref or `HEAD` without making a commit, and moving `HEAD` detaches it from its branch. A commit that no ref can reach any more (C in the example) turns into a dotted circle."],
 };

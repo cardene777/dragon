@@ -171,7 +171,7 @@ describe("使い方の節と、棚で使う行", () => {
   });
 
   it("keeps the Japanese editor counts together", () => {
-    expect(TEXT.ja.readable("box", 4, 2)).toBe("読めています — 箱4つ、段2");
+    expect(TEXT.ja.readable("box", 4, 2)).toBe("問題ありません (箱4個、ステップ2個)");
   });
 
   it("reads all home demos in both languages", () => {

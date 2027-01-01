@@ -1,12 +1,12 @@
-pipe 絵
+pipe アイコン
 
 box alice as Alice
 box vault as Vault [icon: shield]
 
 step AliceがVaultを呼ぶ
-  say 形を書いた関係者は、その形で描く。
+  say 形を書いた箱は、その形で描く。
   alice -> vault: 預ける
 
 step Vaultが戻る
-  say 呼ばれた側が戻ると、呼び出しの管が閉じる。
+  say 呼ばれた側が戻ると、呼び出しが終わる。
   return vault: ok

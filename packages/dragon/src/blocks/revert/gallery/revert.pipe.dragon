@@ -8,10 +8,10 @@ hold alice: 100 USDC
 hold pool: 0 USDC
 
 step 移す
-  say USDCがAliceの100をPoolへ移す。変更はまだ暫定。
+  say USDCがAliceの100をPoolへ移す。変更はまだ確定していない。
   alice -> usdc: 送る
   move usdc: 100 alice -> pool
 
 step 落ちる
-  say USDCが落ち、内側の変更が全て元へ戻る。
+  say USDCの処理が失敗し、中で行った変更がすべて元へ戻る。
   revert usdc: 失敗

@@ -101,7 +101,7 @@ export function comparisonFacts(
       const spot = diagram.boxes.findIndex((box) => box.id === area);
       add(item.id, item.name, {
         linked: area ? [area] : [],
-        neighbors: area ? [group(w("区画", "Quadrant"), [area])] : [],
+        neighbors: area ? [group(w("マス", "Quadrant"), [area])] : [],
         fields:
           spot < 0
             ? []
@@ -252,7 +252,7 @@ export function comparisonFacts(
         linked: location,
         neighbors: [
           group(
-            diagram.steps.length > 1 ? w("現在の列", "Current column") : w("持ち場", "Station"),
+            diagram.steps.length > 1 ? w("現在の列", "Current column") : w("担当", "Station"),
             location,
           ),
         ],

@@ -333,7 +333,7 @@ describe("見本の運ぶ物が隠さない (#3176)", () => {
   it("icon-state-example-describes-slot", () => {
     const ja = readFileSync(partFigure("icon.state.dragon"), "utf8");
     const en = readFileSync(partFigure("icon.state.en.dragon"), "utf8");
-    expect(ja, "日本語の見本が、運ぶ物は絵柄の横の置き場に留まると書いていない").toContain("絵柄の横の置き場に留まる");
+    expect(ja, "日本語の見本が、運ぶ物はアイコンの横に留まると書いていない").toContain("アイコンの横に留まる");
     expect(ja, "日本語の見本が、まだ絵の上に留まると書いている").not.toContain("絵の上に留まる");
     expect(en, "英語の見本が、運ぶ物は絵柄の横の置き場に留まると書いていない").toContain("slot beside the icon");
     expect(en, "英語の見本が、まだ絵の上に留まると書いている").not.toContain("rests on the icon");

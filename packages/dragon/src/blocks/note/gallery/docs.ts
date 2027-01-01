@@ -3,7 +3,7 @@ import type { BlockDocs } from "../../gallery";
 
 export const docs: BlockDocs = {
   section: "steps",
-  ja: ["`note <名札>: <字>` は、その段から箱の下の字を書き換える。残高や状態のように、段を追って替わる値を箱の上で見せる。"],
+  ja: ["`note <ID>: <文字>`と書くと、そのステップから箱の下の文字が変わります。残高や状態のように、途中で変わる値を見せる時に使います。"],
   en: [
     "`note <id>: <text>` rewrites the caption under a box from that step on. Use it to show a value that changes step by step, such as a balance or a state, right on the box.",
   ],

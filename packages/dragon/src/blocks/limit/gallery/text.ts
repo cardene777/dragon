@@ -2,6 +2,6 @@
 import type { BlockText } from "../../gallery";
 
 export const text: BlockText = {
-  ja: { name: "上限" },
+  ja: { name: "カードの上限" },
   en: { name: "Limit" },
 };

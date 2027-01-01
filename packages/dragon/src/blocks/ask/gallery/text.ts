@@ -2,6 +2,6 @@
 import type { BlockText } from "../../gallery";
 
 export const text: BlockText = {
-  ja: { name: "入力の帯" },
+  ja: { name: "入力欄" },
   en: { name: "Input strip" },
 };

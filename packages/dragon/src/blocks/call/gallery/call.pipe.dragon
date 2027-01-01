@@ -9,13 +9,13 @@ box oracle as Oracle
 hold proxy: count 0
 
 step 処理を借りる
-  say ProxyがLogicの処理を借り、Proxyの値を書き替える。
+  say ProxyがLogicの処理を借り、Proxyの値を書き換える。
   alice -> proxy: 数える
   proxy -> logic: 数える [call: delegate]
   write logic: count 1
 
 step 読むだけの呼び出し
-  say Logicが価格を読む。この呼び出しの内側では何も書き替えられない。
+  say Logicが価格を読む。この呼び出しの中では、何も書き換えられない。
   logic -> oracle: 価格 [call: static]
   return oracle: 3200
 

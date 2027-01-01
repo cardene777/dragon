@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "配管の図だけの部品。呼び出しの行に [value: <量> ETH] を付けると、呼び出しに ETH を添えて送る。",
+  ja: "呼び出しと一緒に送るETHです。呼び出しが失敗すると、元に戻ります。",
   en: "Pipe diagrams only. Add [value: <amount> ETH] to a call line to send ETH along with the call.",
 };

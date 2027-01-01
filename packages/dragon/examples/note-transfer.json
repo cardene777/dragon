@@ -17,7 +17,7 @@
       {
         "id": "carol",
         "name": "Carol",
-        "sub": "まだ証書が無い"
+        "sub": "まだ証書がない"
       },
       {
         "id": "usdc",
@@ -125,7 +125,7 @@
         {
           "type": "refuse",
           "target": "carol",
-          "reason": "口座が無い"
+          "reason": "口座がない"
         }
       ]
     }

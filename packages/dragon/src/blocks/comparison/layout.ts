@@ -20,9 +20,9 @@ import { paintColorOf } from "../../look/color-role";
 
 type Mode = "paired" | "columns";
 const markOf = (value: string): "pass" | "fail" | undefined =>
-  /^(在る|送れる|はい|yes)$/iu.test(value)
+  /^(ある|在る|送れる|はい|yes)$/iu.test(value)
     ? "pass"
-    : /^(無い|送れない|いいえ|no)$/iu.test(value)
+    : /^(ない|無い|送れない|いいえ|no)$/iu.test(value)
       ? "fail"
       : undefined;
 

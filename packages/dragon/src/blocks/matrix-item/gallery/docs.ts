@@ -4,9 +4,9 @@ import type { BlockDocs } from "../../gallery";
 export const docs: BlockDocs = {
   section: "matrix",
   ja: [
-    "分ける課題は最初の `step` より前に `item <名札> as <名前>` と書き、区画の左の「まだ置いていない」の一覧に書いた順に並ぶ。段の中に `line <区画>: <課題>` と書くと、その段で課題の札が一覧から区画へ滑り、区画が光る。`,` で区切って 1 行に何枚でも置け、置いた札は次の段も区画に残る。後の段で別の区画へ書くと置き直せる。",
-    "課題の行に `[x: <横>, y: <縦>]` で 0 から 10 の点数を小数 1 桁まで書くと、段の中の `line: <課題>` で区画を書かずに、点数から決まる区画へ置ける。軸ごとに 5 以上を大きい側に数える。点数を持つ課題を `line <区画>: <課題>` で置く行は、点数の区画と同じ時だけ読む。",
-    "`line` に書いた区画か課題が無い時と、1 行に同じ課題を 2 度書いた時は、その名前の位置を示して断る。`as <名前>` を省くと名札がそのまま名前になる。",
+    "分ける項目は、最初の`step`より前に`item <ID> as <名前>`で書き、「まだ置いていない」の一覧に並べます。ステップの中に`line <マス>: <項目>`と書くと、項目がそのマスへ移ります。`,`で区切ると、1行で複数の項目を置けます。後のステップで別のマスへ移すこともできます。",
+    "項目の行に`[x: <横>, y: <縦>]`で0から10の点数を書くと、ステップの中の`line: <項目>`だけで、点数に合うマスに入ります。点数は小数第1位まで書けます。どちらの軸も、5以上が大きい側になります。点数のある項目を`line <マス>: <項目>`で置く時は、点数に合うマスを書きます。",
+    "`line`に書いたマスや項目がない時と、1行に同じ項目を2度書いた時は、その位置を示すエラーになります。`as <名前>`を省くと、IDがそのまま名前になります。",
   ],
   en: [
     "Declare the items to sort before the first `step` as `item <id> as <name>`; they wait in the \"Not placed yet\" list left of the areas in written order. Write `line <area>: <item>` in a step and the item's card slides from the list into that area while the area lights up. List several items with `,` on one line; a placed card stays in its area in later steps, and writing it to another area in a later step moves it there.",

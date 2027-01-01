@@ -1,4 +1,4 @@
-architecture 色の役
+architecture 色
 
 group 手元 as 手元の端末 [color: slate]
   box 利用者 [color: slate]
@@ -10,9 +10,9 @@ group 店 as 店の仕組み [color: blue]
 end
 
 step 頼む
-  say 箱と区画は同じ 7 つの役から色を選ぶ。
+  say 箱とグループは、同じ7色から選ぶ。
   利用者 -> アプリ: 買う
 
 step 払う
-  say 区画の中の箱にも、区画と違う役を付けられる。
+  say グループの中の箱には、グループと違う色を付けられる。
   アプリ -> 決済: 請求

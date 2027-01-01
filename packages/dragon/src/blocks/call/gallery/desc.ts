@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "配管の図だけの部品。呼び出しの行に [call: delegate] を付けると処理を借りる呼び出し、[call: static] を付けると書き込めない呼び出しになる。",
+  ja: "スマートコントラクトの呼び出し方です。処理だけを借りる呼び出しと、値を書き換えられない呼び出しを区別します。",
   en: "Pipe diagrams only. Add [call: delegate] to a call line for a call that borrows code, or [call: static] for a call that cannot write.",
 };

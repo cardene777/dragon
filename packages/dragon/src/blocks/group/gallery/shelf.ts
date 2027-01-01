@@ -3,13 +3,13 @@ import type { BlockShelf } from "../../gallery";
 
 /** 足す区画の仮の名札の頭と名前。記法の語ではなく、書き手が書き換える前提の字 */
 const WORDS = {
-  ja: { region: "区画", newRegion: "新しい区画" },
+  ja: { region: "グループ", newRegion: "新しいグループ" },
   en: { region: "zone", newRegion: "New region" },
 } as const;
 
 export const shelf = {
   region: {
-    ja: "区画と箱",
+    ja: "グループと箱",
     en: "Region with a box",
     build: (d, kit) => {
       const words = WORDS[kit.lang];

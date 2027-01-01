@@ -244,7 +244,7 @@ describe("編集画面の図を書き出す (#3644)", () => {
   it("editor-export-keeps-cli-hint", async () => {
     await open();
     const hint = host.querySelector(".pg-hint");
-    expect(hint?.textContent ?? "", "図の下の書き出しの案内").toContain("同じ図を書き出す");
+    expect(hint?.textContent ?? "", "図の下の書き出しの案内").toContain("を実行すると、MP4、GIF、HTML、PNGを書き出せます");
     expect(hint?.querySelector("code")?.textContent ?? "", "案内の命令").toMatch(/^dragon export \S+\.dragon$/u);
   });
 });

@@ -211,7 +211,7 @@ The script loads from jsDelivr, with the URL pinned to the minor version.
 Later patch releases with fixes reach the page, but a release that changes the notation does not.
 It loads the `sequence` renderer up front.
 It loads the renderer for any other kind, `architecture` included, only when a block on the page uses that kind.
-It adds one `<link>` to the page that loads the CSS for the two bundled fonts from jsDelivr.
+It adds one `<link>` to the page that loads the CSS for the three bundled fonts from jsDelivr.
 It draws every block on the page once the page has loaded.
 It does not watch for blocks added later.
 A block that has no width at that point, such as one in a tab hidden with `display: none`, is drawn when it first gets a width.
@@ -652,7 +652,7 @@ if (host === null) throw new Error("#figure not found");
 const player = mountDiagram(host, parsed.diagram);
 ```
 
-The font entry only loads the CSS for the two bundled fonts (Noto Sans JP and JetBrains Mono) and exports nothing.
+The font entry only loads the CSS for the three bundled fonts (Yusei Magic, Noto Sans JP, and JetBrains Mono) and exports nothing.
 dragon lays out diagrams using character widths measured from the bundled fonts.
 Without the font entry, diagrams use the device's sans-serif fonts listed after the bundled fonts, and text can be a few pixels wider than measured.
 Your bundler (Vite, for example) ships the CSS and font files with the page.

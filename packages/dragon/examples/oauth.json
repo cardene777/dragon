@@ -227,7 +227,7 @@
     },
     {
       "title": "トークンを返す",
-      "body": "通ればアクセストークンとリフレッシュトークンを返す。コードだけを盗んだ者はcode_verifierを知らないので、前の段で弾かれる。",
+      "body": "通ればアクセストークンとリフレッシュトークンを返す。コードだけを盗んだ者はcode_verifierを知らないので、前のステップで弾かれる。",
       "code": "access_token, refresh_token, expires_in",
       "events": [
         {

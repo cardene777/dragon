@@ -5,13 +5,13 @@ branch main
 box 作業ツリー
 
 step 積む
-  say main に A を積む。
+  say mainにAを積む。
   commit A on main
 
 step 確かめる
-  say act で、commit を積まずに箱の中で起きる処理を見せる。
+  say actで、commitを積まずに箱の中で起きる処理を見せる。
   act 作業ツリー: 検査を回す
 
 step 続ける
-  say 処理の後に commit を続けられる。
+  say 処理の後にcommitを続けられる。
   commit B on main

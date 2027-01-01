@@ -1,6 +1,6 @@
 // 修正ブランチfixと作業ブランチfeatureを、merge commitでmainへ取り込むまで。
 // 上の帯がmain、その下にfixとfeature。merge commitは取り込む先の先端と取り込むブランチの先端の2つを親に持つ。
-// 取り込む先の札だけがmerge commitへ進み、取り込んだブランチの札は元のcommitに残る。
+// 取り込む先のブランチのラベルだけがmerge commitへ進み、取り込んだブランチのラベルは元のcommitに残る。
 git 2本のブランチをmerge commitでmainへ取り込む
 
 branch main [note: 取り込む先]
@@ -42,7 +42,7 @@ step 直しを取り込む
   set main: M1 9a1c3e4
 
 step 作業を取り込む
-  say 続けてfeatureを取り込むと、M1とDを親に持つM2ができる。fixとfeatureの札は元のcommitに残る。
+  say 続けてfeatureを取り込むと、M1とDを親に持つM2ができる。fixとfeatureは元のcommitに残る。
   code git merge feature
   commit M2 on main merge feature [hash: 4e8f0b2, note: featureを取り込む]
   set main: M2 4e8f0b2

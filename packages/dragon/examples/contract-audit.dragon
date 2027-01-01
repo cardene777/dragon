@@ -37,7 +37,7 @@ step 重い指摘が出たら差し戻す
   note submitted: 指摘2件
 
 step 通ったコントラクトを監査済みにする
-  say 指摘の無かったTokenを監査済みにし、Routerを読み始める。
+  say 指摘のなかったTokenを監査済みにし、Routerを読み始める。
   role 監査人
   line done: Token
   line audit: Router

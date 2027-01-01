@@ -2,6 +2,6 @@
 import type { BlockText } from "../../gallery";
 
 export const text: BlockText = {
-  ja: { name: "量の目盛り" },
+  ja: { name: "上限のある量" },
   en: { name: "Gauge" },
 };

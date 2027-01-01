@@ -1,4 +1,4 @@
-tree 組んだ親
+tree ツリーの親
 
 step 葉を出す
   say 親を組む前に、子になる葉を書く。
@@ -8,7 +8,7 @@ step 葉を出す
   leaf 取引4 [hash: e5f8]
 
 step 親を組む
-  say node の行で、of の後ろに書いた子から親を組む。親は子の真ん中の上に置かれる。
+  say nodeの行で、ofの後ろに書いた子をまとめる親を作る。親は子の上に置かれる。
   node 左 of 取引1, 取引2 [hash: 7a21]
   node 右 of 取引3, 取引4 [hash: b9e4]
 

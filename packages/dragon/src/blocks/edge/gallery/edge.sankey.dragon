@@ -1,4 +1,4 @@
-sankey 線
+sankey 矢印
 
 box fee as 手数料
 box pool as 預けた人
@@ -8,6 +8,6 @@ step 集める
   say 取引ごとに手数料を集める。
 
 step 分ける
-  say 線は出どころの名札から行き先の名札へ -> で引き、: の後ろに量を書く。
+  say 線は、元のIDから先のIDへ->で引き、:の後ろに量を書く。
   fee -> pool: 80%
   fee -> team: 20%

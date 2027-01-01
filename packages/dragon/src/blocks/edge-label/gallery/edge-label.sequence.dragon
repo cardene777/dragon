@@ -1,4 +1,4 @@
-sequence 線の名前
+sequence 矢印の名前
 
 box 甲
 box 乙
@@ -8,5 +8,5 @@ step 上に置く
   甲 -> 乙: 上の名前
 
 step 下に置く
-  say side で名前を置く側を選ぶ。横の線は above か below。
+  say sideで名前を置く側を選ぶ。横の線はaboveかbelow。
   乙 -> 甲: 下の名前 [side: below]

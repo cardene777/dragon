@@ -4,7 +4,7 @@ import type { BlockDocs } from "../../gallery";
 export const docs: BlockDocs = {
   section: "pipe",
   ja: [
-    "呼び出しの行に `[fold]` を付けると、その呼び出しの内側の段を 1 つの箱に畳み、内側の段の数と、内側にしか出ない関係者の数を出す。畳んだ間はその関係者の列を描かない。箱を押すと内側の段を開く。",
+    "呼び出しの行に`[fold]`を付けると、その呼び出しの中のステップを1つの箱にまとめます。箱には、中のステップの数と、中にだけ登場する人や仕組みの数を表示します。箱を押すと中身が開きます。",
   ],
   en: [
     "Add `[fold]` to a call line and the steps inside that call fold into one box that shows how many steps are inside and how many parties appear only there. Those parties get no column while the box is closed. Click the box to open those steps.",

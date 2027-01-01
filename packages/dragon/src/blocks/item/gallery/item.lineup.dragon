@@ -1,4 +1,4 @@
-lineup チップ
+lineup 担当表のカード
 
 box 待ち
 
@@ -7,9 +7,9 @@ item 丙
 item 済1, 済2 [color: green, label: ✓]
 
 step 並べる
-  say item で、列に並べるチップを最初の step より前に宣言する。color で色を付ける。
+  say itemで、列に並べるカードを最初のstepより前に宣言する。colorで色を付ける。
   line 待ち: 甲, 乙, 丙
 
-step 字を載せる
-  say label で、チップに4字までの字を載せる。
+step 文字を載せる
+  say labelで、カードに4文字まで載せる。
   line 待ち: 甲, 乙, 丙, 済1, 済2

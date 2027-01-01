@@ -5,8 +5,8 @@ item rest as 休み
 item move as 移動
 
 step 平日
-  say 最初の行の shape で見た目を選ぶ。
-    dots は件数を点の数で数え、unit で1点が表す時間を決める。donut は割合を弧の角度で、bar は量を横棒の長さで描く。
+  say 最初の行のshapeで形を選ぶ。
+    dotsは件数を点の数で数え、unitで1点が表す時間を決める。donutは割合を弧の角度で、barは量を横棒の長さで描く。
   set work: 9
   set rest: 13
   set move: 2
