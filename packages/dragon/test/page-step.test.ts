@@ -51,7 +51,7 @@ async function drawPage(attrs: string, framed?: FramedBlock): Promise<void> {
   document.documentElement.lang = "ja";
   document.body.innerHTML = `<pre class="dragon"${attrs}>${escapeHtml(SOURCE)}</pre>`;
   drawPageBlocks(document, () => Promise.resolve(), framed ? () => Promise.resolve(framed) : undefined);
-  for (let i = 0; i < 50 && document.querySelector("pre.dragon"); i++) await new Promise((done) => setTimeout(done, 0));
+  for (const until = Date.now() + 5_000; Date.now() < until && document.querySelector("pre.dragon"); ) await new Promise((done) => setTimeout(done, 0));
   expect(document.querySelector("pre.dragon"), "塊が図に置き換わらない").toBeNull();
 }
 

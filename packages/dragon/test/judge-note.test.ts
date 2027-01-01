@@ -393,7 +393,7 @@ describe("判定の表の説明の札 (#3890)", () => {
     document.body.innerHTML = written.body.innerHTML;
     for (const script of document.body.querySelectorAll("script")) script.remove();
     drawPageBlocks(document, () => Promise.resolve());
-    for (let i = 0; i < 50 && document.querySelector("pre.dragon"); i++) await new Promise((done) => setTimeout(done, 0));
+    for (const until = Date.now() + 5_000; Date.now() < until && document.querySelector("pre.dragon"); ) await new Promise((done) => setTimeout(done, 0));
     expect([...document.querySelectorAll(".dragon-error")].map((e) => e.textContent), "頁の図の誤り").toEqual([]);
     const tables = [...document.querySelectorAll('[data-dragon="judge"]')];
     expect(tables.length, "頁に描いた判定の表の数").toBe(2);

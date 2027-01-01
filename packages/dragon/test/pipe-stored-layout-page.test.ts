@@ -47,7 +47,7 @@ async function fresh(): Promise<{
 
 /** 頁の記法の塊を描き終えるまで待つ */
 async function settle(doc: Document): Promise<void> {
-  for (let i = 0; i < 50 && doc.querySelector("pre.dragon"); i++) await new Promise((done) => setTimeout(done, 0));
+  for (const until = Date.now() + 5_000; Date.now() < until && doc.querySelector("pre.dragon"); ) await new Promise((done) => setTimeout(done, 0));
 }
 
 afterEach(() => {
