@@ -12,6 +12,7 @@
  * カタログの見本の札の帯では、図を組み込んだ先の帯と同じく、絵と字の釦を窓と一緒に`data-action="export"`の入れ物に入れる (#3713)。
  */
 import {
+  figureRoot,
   visibleFigure,
   drawExportPlayback,
   drawOverview,
@@ -49,7 +50,7 @@ export function exportFigureIn(
   film = false,
 ): ExportFigure | null {
   const shown = film
-    ? ((host?.shadowRoot ?? host)?.querySelector<ExportFigure>(
+    ? ((host && figureRoot(host))?.querySelector<ExportFigure>(
         'svg[data-dragon="figure"],[data-dragon="judge"]',
       ) ?? visibleFigure(host))
     : visibleFigure(host);

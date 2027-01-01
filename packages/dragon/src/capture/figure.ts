@@ -1,5 +1,9 @@
 const FIGURE = 'svg[data-dragon="figure"],[data-dragon="judge"]';
 
+/** 図を描いている根。購入を試す図は、置き場の中に作った要素の影の木に描く */
+export const figureRoot = (host: Element): Element | ShadowRoot =>
+  host.querySelector("[data-dragon-input]")?.shadowRoot ?? host;
+
 /** Find the artwork the reader sees, including the overview in its shadow root. */
 export function visibleFigure(root: Element | null): SVGSVGElement | HTMLElement | null {
   if (!root) return null;

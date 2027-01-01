@@ -367,7 +367,7 @@ const CHECKOUTS_IN_NODE = await atLoad("記法から読んだ購入を試す図�
         const result = { file: sample.file, parsed: parsed.ok };
         if (parsed.ok) {
           player = light.mountDiagram(host, parsed.diagram, { onStep: (step) => steps.push(step) });
-          result.mounted = host.shadowRoot?.querySelector("svg") !== null;
+          result.mounted = Boolean((host.querySelector("[data-dragon-input]")?.shadowRoot ?? host).querySelector("svg"));
           result.steps = steps;
         }
         out.results.push(result);

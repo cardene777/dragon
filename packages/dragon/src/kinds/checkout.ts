@@ -78,8 +78,13 @@ export const parts: KindParts<PurchaseLayout> = {
         : `<g ${CHECKOUT_MARKER}="">${layout.boxes.map((b) => card(b, ctx, [], subs.get(b.id) ?? [])).join("")}</g>`,
     };
   },
-  mountInput(host, diagram, options) {
-    mounted.get(host)?.destroy();
+  mountInput(place, diagram, options) {
+    mounted.get(place)?.destroy();
+    // 影の木は付けた要素から外せない。置き場に直に付けると、片付けた後に置いた別の図が表示されない
+    const host = place.ownerDocument.createElement("div");
+    host.dataset.dragonInput = "";
+    host.style.inlineSize = "100%";
+    place.append(host);
     const definition = definitionOf(diagram);
     const { label } = checkoutWords(options.lang);
     const design = designOf(options.design);
@@ -244,9 +249,10 @@ export const parts: KindParts<PurchaseLayout> = {
       destroy() {
         detail?.destroy();
         input.destroy();
+        host.remove();
       },
     };
-    mounted.set(host,player);
+    mounted.set(place, player);
     options.onStep?.(0);
     return player;
   },
