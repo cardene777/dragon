@@ -5,7 +5,7 @@
  * package の `files` から `gallery/` を外し、入口からも読まないので、npm に出す file に見本帳の字は入らない。
  * `npm pack --dry-run` が出す file の一覧と、その file の中身の両方を見る。一覧だけを見ると、見本帳の字を別の file へ写した形を捕まえられない。
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, inject, it } from "vitest";
 
@@ -45,10 +45,15 @@ function stringsOf(value: unknown): string[] {
 }
 
 /**
- * 字で探す file。地図 (`.map`) は束ねた file の元の source の写しで、束に入った字は束ねた file にも在るので読まない (#3381)。
- * 地図は npm に出す file の大きさの 6 割を占め、読まないと探す手間が半分より小さくなる
+ * 字で探す file。画像と字の file は読まない (#3381)
  */
 const TEXT = /\.(?:[cm]?js|[cm]?ts|json|md)$/u;
+
+/**
+ * jsDelivr が配る package の大きさの上限 (展開した byte 数)。超えると、README の script の 1 行が 403 になる (#4199)。
+ * 0.79.0 の 155,711,257 byte は配られ、0.80.0 の約 173MB から止まった
+ */
+const CDN_LIMIT = 150 * 1024 * 1024;
 
 /** 束ねた JS は日本語の字を `\uXXXX` の形で書く (esbuild の既定の `charset`)。字で探せるように戻す (#3381) */
 const unescaped = (text: string): string =>
@@ -63,6 +68,15 @@ describe("npm に出す package の file (#3350)", () => {
     // npm の起動は 1 件の上限 (10 秒) の中で数秒かかり、混んだ機械で上限を超えたので、検査の中では起こさない
     const source = readFileSync(join(__dirname, "package-files.test.ts"), "utf8");
     expect(/execFileSync\(\s*"npm"|spawn(?:Sync)?\(\s*"npm"/u.test(source), "package-files.test.ts が検査の中で npm を起こす").toBe(false);
+  });
+
+  it("package-fits-the-cdn-limit", () => {
+    const files = packedFiles();
+    expect(files.length, "npm に出す file が無い (走査の空振り)").toBeGreaterThan(0);
+    // `.map` は元の source の写しで、図を描く時には読まない。build には残し、npm には出さない
+    expect(files.filter((path) => path.endsWith(".map")), "npm に出す file に入った .map").toEqual([]);
+    const bytes = files.reduce((sum, path) => sum + statSync(join(PACKAGE, path)).size, 0);
+    expect(bytes, "npm に出す file の合計が jsDelivr の上限を超え、script の 1 行が配られない").toBeLessThanOrEqual(CDN_LIMIT);
   });
 
   it("package-excludes-catalog-material", async () => {

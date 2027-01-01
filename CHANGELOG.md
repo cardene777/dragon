@@ -32,6 +32,7 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 ### Fixed
 
 - A guide page split into topic tabs no longer draws the row of topics under the overview figure, since the header tabs already list the topics; a page with one topic and the first page of a split page with no overview figure keep the row (#4185)
+- The npm package no longer ships source maps. It had grown past the 150 MB limit of jsDelivr, which answered the one-line script with 403 since 0.80.0 (#4199)
 
 ## [0.96.0] - 2026-12-02
 
