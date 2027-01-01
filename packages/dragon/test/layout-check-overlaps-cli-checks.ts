@@ -100,9 +100,9 @@ describe("字に重なる印と囲みと針 (#3631)", () => {
     const runs = OVERLAPS_CHECKED.get();
     for (const ran of runs) expect(ran.code, ran.stderr).toBe(0);
     const [stampJa, spanJa, needleJa, stampEn, spanEn, needleEn] = runs.map((ran) => ran.stdout);
-    expect(stampJa, "日本語の行が印と一言を名指さない").toContain("warning 段 2: 印「支払い済み」が「付き添いの家族は3番目」に重なる");
-    expect(spanJa, "日本語の行が範囲の囲みと期間の字を名指さない").toContain("warning 段 2: 範囲の囲み「重なる日」が「1〜12日」を横切る");
-    expect(needleJa, "日本語の行が針と期間の字を名指さない").toContain("warning 段 1: 針が「1〜12日」を横切る");
+    expect(stampJa, "日本語の行が印と一言を名指さない").toContain("warning ステップ2: 印「支払い済み」が「付き添いの家族は3番目」に重なる");
+    expect(spanJa, "日本語の行が範囲の囲みと期間の字を名指さない").toContain("warning ステップ2: 範囲の囲み「重なる日」が「1〜12日」を横切る");
+    expect(needleJa, "日本語の行が針と期間の字を名指さない").toContain("warning ステップ1: 針が「1〜12日」を横切る");
     // 英語の字で描くと一言と期間の字も英語になるので、字は形だけを見る
     expect(stampEn, "英語の行が印と一言を名指さない").toMatch(/warning Step 2: The stamp "支払い済み" covers "[^"]+"/u);
     expect(spanEn, "英語の行が範囲の囲みと期間の字を名指さない").toMatch(/warning Step 2: The span frame "重なる日" crosses "[^"]+"/u);

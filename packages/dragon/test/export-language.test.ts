@@ -38,7 +38,7 @@ const done = (): Awaited<ReturnType<typeof prepare>> => prepared(import.meta.url
 function expected(lang: "ja" | "en", title: string): Omit<PlayerWords, "overviewFits"> {
   return lang === "en"
     ? { htmlLang: "en", prev: "Previous step", pause: "Pause", play: "Play", next: "Next step", steps: `Steps of ${title}`, overview: "Overview" }
-    : { htmlLang: "ja", prev: "前の段", pause: "止める", play: "動かす", next: "次の段", steps: `${title}の段`, overview: "全体図" };
+    : { htmlLang: "ja", prev: "前のステップ", pause: "止める", play: "動かす", next: "次のステップ", steps: `${title}のステップ`, overview: "全体図" };
 }
 
 /** 命令で HTML だけを書き出した結果を、狭い枠で開いて読む */

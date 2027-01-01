@@ -282,7 +282,7 @@ const CLI_TEXT: Record<NotationLang, CliText> = {
     cannotWrite: (path, detail) => `書き出せない: ${path} (${detail})`,
     badValue: (option, value, allowed) => `使えない値: ${option} ${value} (${allowed})`,
     allowed: { lang: "ja か en", theme: "light か dark", positive: "0 より大きい数", format: `${FORMATS.join(" / ")} を , で区切る`, step: "1 以上の整数", steps: (count) => `図の段は 1 から ${count}` },
-    overlap: (step, text) => `段 ${step}: ${text}`,
+    overlap: (step, text) => `ステップ${step}: ${text}`,
     pageOptions: (names) => `md の書き出しは --out と --lang だけを受ける。使えない設定: ${names.join(" ")}`,
   },
   en: {

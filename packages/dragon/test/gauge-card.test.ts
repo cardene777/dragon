@@ -520,7 +520,7 @@ describe("目盛りの内訳の札 (#3896)", () => {
 
   it("gauge-card-docs", () => {
     const docs: readonly [string, RegExp][] = [
-      ["packages/dragon/src/blocks/gauge/gallery/docs.ts", /目盛りを押すと/u],
+      ["packages/dragon/src/blocks/gauge/gallery/docs.ts", /棒を押すと/u],
       ["packages/dragon/src/blocks/gauge/gallery/docs.ts", /click(?:ing)? (?:a|the) gauge/iu],
       ["packages/dragon/examples/quick-start.md", /目盛りを押すと/u],
       ["packages/dragon/examples/quick-start.en.md", /click(?:ing)? (?:a|the) gauge/iu],

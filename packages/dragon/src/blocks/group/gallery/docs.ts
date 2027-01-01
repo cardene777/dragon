@@ -7,7 +7,7 @@ export const docs: BlockDocs = {
     "構成図では、箱をグループにまとめられます。`group <ID> as <名前> [note: <説明>]`と`end`の間に書いた箱が、グループの中に置かれます。",
     "グループにも`color:`と`icon:`を付けられます。店と倉庫、チェーンとネットワークのように、持ち主や置き場所の境目を見せる時に使います。",
     "同じグループの箱を離して書く時は、同じ`group <ID>`をもう一度書きます。2度目はIDだけを書きます。",
-    "クラウドサービスのアイコンを使う時は、提供元の最新のアイコンと正式な名前を使ってください。色付きのSVGは、`dragon icon <file.svg>`でブロックの定義に変換し、図の先頭に書くと、元の色のまま使えます。",
+    "クラウドサービスのアイコンを使う時は、提供元の最新のアイコンと正式な名前を使ってください。色付きのSVGは、`dragon icon <file.svg>`でブロックの定義に変換し、図の先頭に書くと、元の色のまま使えます。箱の名前は、最初に出る時は略さずに書き、2回目からは短い名前にします。",
   ],
   en: [
     "In an architecture diagram, boxes can be placed in regions. Open a region with a `group <id> as <name> [note: <note>]` line and close it with an `end` line, and the boxes on the `box` lines in between go inside it.",

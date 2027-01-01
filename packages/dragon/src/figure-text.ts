@@ -131,7 +131,7 @@ export const FIGURE_TEXT: Record<NotationLang, FigureText> = {
     envelope: "「手紙」",
     textsOverlap: (a, b) => `${spaced(a)}と${spaced(b)}が重なる`,
     lineCrosses: (from, to, text) => `線 ${from} → ${to} が${spaced(text)}を横切る`,
-    lineOf: (from, to, step) => `線 ${from} → ${to} (ステップ ${step})`,
+    lineOf: (from, to, step) => `線 ${from} → ${to} (ステップ${step})`,
     atWidth: (width) => `(幅 ${width} の時)`,
     timeUnits: { ms: "ミリ秒", s: "秒", min: "分", h: "時間", d: "日" },
     zoom: "拡大",

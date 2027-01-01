@@ -213,7 +213,7 @@ describe("判断から同じ段に書いた 2 本の線 (#3579)", () => {
 
   it("docs-describe-fork", () => {
     const docs = repoText("packages/dragon/src/blocks/choice/gallery/docs.ts");
-    expect(docs, "使い方の頁に同じ段に 2 本書く形が日本語で無い").toContain("同じ段に 2 本");
+    expect(docs, "使い方の頁に同じ段に 2 本書く形が日本語で無い").toContain("同じステップに2本");
     expect(docs, "使い方の頁に同じ段に 2 本書く形が英語で無い").toContain("in the same step");
     expect(repoText("plugins/dragon/skills/dragon/references/kinds/flow.md"), "AI の skill に同じ段に 2 本書く形が無い").toContain("in the same step");
     for (const path of ["CHANGELOG.md", "CHANGELOG.ja.md"]) expect(changelogEntry(join(ROOT, path), 3579), `${path} に #3579 の項が無い`).not.toBe("");

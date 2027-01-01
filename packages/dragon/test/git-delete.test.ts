@@ -241,7 +241,7 @@ describe("見本と書き方の文書 (#3632)", () => {
       .map((name) => repoText(`packages/dragon/src/blocks/${name}/gallery/docs.ts`))
       .filter((text) => text.includes('section: "git"'));
     expect(paragraphs.length, "使い方の頁の git の節に置くブロックの段落を数えられない").toBeGreaterThan(0);
-    expect(paragraphs.some((text) => text.includes("`delete <枝>`")), "使い方の頁の枝分かれの図の日本語の段落に delete <枝> の行が無い").toBe(true);
+    expect(paragraphs.some((text) => text.includes("`delete <ブランチ>`")), "使い方の頁のGitのブランチ図の日本語の段落に delete <ブランチ> の行が無い").toBe(true);
     expect(paragraphs.some((text) => text.includes("`delete <branch>`")), "使い方の頁の枝分かれの図の英語の段落に delete <branch> の行が無い").toBe(true);
 
     // 種類ごとの書き方は README から記法の手引きへ移した (#3881)

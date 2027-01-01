@@ -141,7 +141,7 @@ const JA = {
   cannotDraw: (message: string) => `図を描けません — ${message}`,
   kept: "エラーがある間は、最後に描けた図を表示しています",
   exportLead: "ターミナルで",
-  exportTail: "を実行すると、MP4、GIF、HTML、PNGを書き出せます",
+  exportTail: "を実行すると、MP4、GIF、HTML、PNG、SVGを書き出せます",
   /** 図の種類の組 (`kind-groups.ts`) の名前と、その組が答える問い */
   kindGroups: {
     build: { name: "構成", about: "何でできていて、何が流れるか" },

@@ -198,8 +198,8 @@ describe("repo の README の最初の図と、できることの表 (#3391)", (
     const ja = read("README.ja.md");
     const en = read("README.md");
     expect(
-      /^\| 原本 \| (.+) \|$/mu.exec(ja)?.[1] ?? "",
-      "README.ja.md の原本の欄が、ブロックを並べる欄 (`blocks`) を書いていない",
+      /^\| 図のデータ \| (.+) \|$/mu.exec(ja)?.[1] ?? "",
+      "README.ja.md の図のデータの欄が、ブロックを並べる欄 (`blocks`) を書いていない",
     ).toContain("`blocks`");
     expect(
       /^\| Source \| (.+) \|$/mu.exec(en)?.[1] ?? "",
@@ -213,7 +213,7 @@ const leadOf = (text: string): string => text.split(/^## /mu)[0] ?? "";
 
 /** 冒頭が AI も記法で書くと書いたと読める字と、前の形 (AI は JSON で書く) の字。言葉ごとに持つ (#3455) */
 const LEAD = {
-  ja: { says: "人も AI も", old: /AI は(同じ図を )?JSON で書/u },
+  ja: { says: "人もAIも", old: /AI ?は ?(同じ図を ?)?JSON ?で書/u },
   en: { says: "people and AI write", old: /AI (can )?writes? (the same diagram )?as JSON/u },
 } as const;
 

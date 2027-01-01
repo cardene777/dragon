@@ -213,9 +213,9 @@ describe("書き手が改行で分けた所で行を替え、分けた行ごと�
   it("wrap-breaks-at-newlines", () => {
     const cases: [string, number, string[]][] = [
       [
-        "段は1つずつ送って見る。\nview で、枠が段を追うか全体を止めて見せるかを選ぶ。",
+        "ステップは1つずつ順に進む。\nviewで、図の全体を見せるか、動いている所を追うかを選ぶ。",
         SAY_LEAST,
-        ["段は1つずつ送って見る。", "view で、枠が段を追うか全体を止", "めて見せるかを選ぶ。"],
+        ["ステップは1つずつ順に進む。", "viewで、図の全体を見せるか、動", "いている所を追うかを選ぶ。"],
       ],
       [
         "step separates steps, and say writes the body of a step.\ncode writes the command typed in that step.",
@@ -308,8 +308,8 @@ describe("列が 1 つの列の図は段の題と本文を 16 字以上の幅で
 /** 段の部品の図で、書き手が `say` を 2 行に分けた段の文と、図の上に描く行 */
 const SAY_LINES: Record<string, string[][]> = {
   "parts/step.lineup.dragon": [
-    ["step で段を区切り、say で段の本", "文を書く。", "その段で打つ命令は code で書く。"],
-    ["段は1つずつ送って見る。", "view で、枠が段を追うか全体を止", "めて見せるかを選ぶ。"],
+    ["stepでステップを区切り、sayで説", "明を書く。", "そのステップで実行するコマンドは", "codeで書く。"],
+    ["ステップは1つずつ順に進む。", "viewで、図の全体を見せるか、動", "いている所を追うかを選ぶ。"],
   ],
   "parts/step.lineup.en.dragon": [
     [

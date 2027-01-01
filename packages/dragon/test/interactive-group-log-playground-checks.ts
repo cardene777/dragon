@@ -32,7 +32,7 @@ describe("書き方の文書 (#3441)", () => {
       expect(section, `${path} の試す図の小節に into に欄を書く書き方が無い`).toContain(intoField);
     }
     const docs = readRepo("apps/playground-spa/src/docs/content.ts");
-    for (const words of ["log <", "all:", "`into`に欄", "`into` names a field"])
+    for (const words of ["log <", "all:", "`into`に項目", "`into` names a field"])
       expect(docs, `使い方の頁に ${words} が無い`).toContain(words);
   });
 });

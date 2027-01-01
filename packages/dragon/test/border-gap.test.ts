@@ -383,7 +383,7 @@ describe("崩れの確かめが線と字の枠への近さを見る (#3526)", ()
     const nearGroup = { kind: "line-near-border", step: 13, parts: [line, { kind: "group", name: "送信先チェーン" }] };
     const touching = { kind: "text-touches-border", step: 9, parts: [{ kind: "text", text: "deposits[alice]", box: "deposits[alice]" }, { kind: "box", name: "deposits[alice]" }] };
     const jaBox = describe_(nearBox, "ja");
-    expect(jaBox, "日本語の文が線と箱を名指さない").toContain("線 OffRamp → Router (段 13)");
+    expect(jaBox, "日本語の文が線と箱を名指さない").toContain("線 OffRamp → Router (ステップ13)");
     expect(jaBox).toContain("「Token Pool」の枠");
     expect(jaBox, "日本語の文が並んだ 2 本の線の文になる").not.toContain("並んで");
     expect(describe_(nearGroup, "ja"), "日本語の文が囲みを名指さない").toContain("囲み「送信先チェーン」の枠");

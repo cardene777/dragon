@@ -573,12 +573,12 @@ describe("列の図の目盛りの内訳の札 (#4040)", () => {
 
   it("lineup-gauge-card-docs", () => {
     const docs: readonly [string, RegExp][] = [
-      ["packages/dragon/src/blocks/gauge/gallery/docs.ts", /列の図[^。]*目盛りを押すと/u],
+      ["packages/dragon/src/blocks/gauge/gallery/docs.ts", /担当表では[^。]*。棒を押すと/u],
       [
         "packages/dragon/src/blocks/gauge/gallery/docs.ts",
         /lineup[^.]*click(?:ing)? (?:a|the) gauge/iu,
       ],
-      ["packages/dragon/src/blocks/pop/gallery/docs.ts", /列の図[^。]*目盛りだけ/u],
+      ["packages/dragon/src/blocks/pop/gallery/docs.ts", /担当表では[^。]*。上限のある量の内訳だけが、押すと開く/u],
       ["packages/dragon/src/blocks/pop/gallery/docs.ts", /lineup[^.]*only (?:the )?gauges?/iu],
       ["packages/dragon/examples/quick-start.md", /担当表[^。]*目盛りを押すと/u],
       ["packages/dragon/examples/quick-start.md", /担当表[^。]*目盛りだけ/u],

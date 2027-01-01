@@ -119,7 +119,7 @@ describe("字の重なりを知らせる (#3178)", () => {
   it("overlap-message-in-both-languages", () => {
     expect(typeof dragon.describeOverlap, "知らせる文の関数 describeOverlap が package の入口から出ていない").toBe("function");
     const say = dragon.describeOverlap;
-    expect(cornerOverlaps().map((o) => [o.step, say(o, "ja"), say(o, "en")])).toEqual([[1, "「支払い待ち の絵柄」と段の番号 2 が重なる", 'The icon of "支払い待ち" and step number 2 overlap']]);
+    expect(cornerOverlaps().map((o) => [o.step, say(o, "ja"), say(o, "en")])).toEqual([[1, "「支払い待ちのアイコン」とステップ番号2 が重なる", 'The icon of "支払い待ち" and step number 2 overlap']]);
 
     // 字どうしの重なりと、線が字を横切る所も、日本語と英語で書く。段の番号でない字は鉤括弧か引用符で囲む
     const rect = { x: 0, y: 0, w: 10, h: 10 };
@@ -127,12 +127,12 @@ describe("字の重なりを知らせる (#3178)", () => {
     const mixed = { kind: "texts", step: 1, texts: ["確かめる", "2"], spots: [{ text: "確かめる", rect, badge: false }, { text: "2", rect, badge: true }] } as unknown as Overlap;
     const line = { kind: "line", step: 1, text: "受け付ける", line: { from: "受付", to: "発送" }, spots: [{ text: "受け付ける", rect, badge: false }] } as unknown as Overlap;
     const badges = { kind: "texts", step: 4, texts: ["1", "5"], spots: [{ text: "1", rect, badge: true }, { text: "5", rect, badge: true }] } as unknown as Overlap;
-    expect([texts, mixed, line, badges].map((o) => say(o, "ja"))).toEqual(["「確かめる」と「返す」が重なる", "「確かめる」と段の番号 2 が重なる", "線 受付 → 発送 が「受け付ける」を横切る", "段の番号 1 と段の番号 5 が重なる"]);
+    expect([texts, mixed, line, badges].map((o) => say(o, "ja"))).toEqual(["「確かめる」と「返す」が重なる", "「確かめる」とステップ番号2 が重なる", "線 受付 → 発送 が「受け付ける」を横切る", "ステップ番号1 とステップ番号5 が重なる"]);
     expect([texts, mixed, line, badges].map((o) => say(o, "en"))).toEqual(['"確かめる" and "返す" overlap', '"確かめる" and step number 2 overlap', 'The line 受付 → 発送 crosses "受け付ける"', "Step number 1 and step number 5 overlap"]);
   });
 
   it("overlap-names-parts-in-japanese", () => {
-    expect(partMessages("ja")).toEqual(["「決済 の絵柄」と「封筒」が重なる", "「決済 の絵柄」と「硬貨」が重なる", "「決済 の絵柄」と段の番号 1 が重なる"]);
+    expect(partMessages("ja")).toEqual(["「決済のアイコン」と「手紙」が重なる", "「決済のアイコン」と「コイン」が重なる", "「決済のアイコン」とステップ番号1 が重なる"]);
   });
 
   it("overlap-names-parts-in-english", () => {
