@@ -23,6 +23,7 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 ### Added
 
 - Allocation diagrams (`stock`) show items being used up to make new ones, and contrast diagrams (`pairs`) line up the parts of two systems (#4178)
+- The plugin has two more skills: `convert` rewrites Mermaid, HTML, or a picture as notation and turns notation into other forms, and `html` writes diagrams with HTML tags only (#4210)
 - `dragon redraw` regenerates exported diagrams from their embedded JSON and updates CDN scripts to the installed version range (#4194)
 - Layer, mapping, network, step, Gantt, formula, gauge, heat map, key figure, before-and-after, comparison, nesting and breakdown diagrams (#4194)
 - Layout controls, details that open on press, and short JSON input. Recognized technologies have logos in layers and details (#4194)

@@ -90,7 +90,15 @@ Claude Codeでは、このリポジトリをプラグインの入手先に追加
 /plugin install dragon@dragon
 ```
 
-ほかのAIでは、このリポジトリのスキルのフォルダー (`plugins/dragon/skills/dragon`) を、そのAIがスキルを読み込む場所へコピーします。
+プラグインには3つのスキルがあります。
+
+| スキル | できること |
+|---|---|
+| `dragon` | 頼んだ言葉から、図や、図を並べたページを作る |
+| `convert` | MermaidやHTMLや画像の図をdragon記法に直し、dragon記法をHTML、JSON、画像、動画に変える |
+| `html` | HTMLのタグだけで図やページを作る |
+
+ほかのAIでは、このリポジトリの`plugins/dragon/skills`にある3つのフォルダを、そのAIがスキルを読み込む場所へコピーします。
 AIは`SKILL.md`から読み始め、描く図の種類の説明だけを読みます。
 プラグインのバージョンは、npmの`@cardenelabs/dragon`と同じです。スキルは、インストールされたバージョンを`dragon --version`で確かめます。
 
