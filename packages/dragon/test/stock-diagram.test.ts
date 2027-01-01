@@ -1276,7 +1276,7 @@ it("player-global-draws-stock-and-pairs", () => {
       refusal = String(error);
     }
     expect(refusal, `1 file の再生の script が ${kind} の図を置けない`).toBe("");
-    const root: ParentNode = host.shadowRoot ?? host;
+    const root: ParentNode = host.querySelector("[data-dragon-input]")?.shadowRoot ?? host;
     expect(
       root.querySelector(`[data-diagram="${kind}"]`),
       `1 file の再生の script が置いた図に data-diagram="${kind}" が無い`,

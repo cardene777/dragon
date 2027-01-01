@@ -1,6 +1,6 @@
 import { EDITOR_URL_LIMIT, editorPasteUrl, packedEditorUrl } from "../editor-url";
 import { snapshotDiagram, snapshotText, snapshotCanvas } from "./dragon-snapshot.mjs";
-import { visibleFigure } from "../capture/figure";
+import { figureRoot, visibleFigure } from "../capture/figure";
 import { KIND_FOLDERS } from "../kinds/index";
 
 /** 地を塗る時の色。図の地と同じ */
@@ -44,7 +44,7 @@ export function createDiagramActions(document, host, source, diagram, notify, lo
    * 根は頁の文書の要素にし、書き出す部品が頁の読み込んだ字を絵に埋められるようにする
    */
   const pictureOf = () => {
-    if (!drawPicture || !(host.shadowRoot ?? host).querySelector('[data-dragon="judge"]')) return undefined;
+    if (!drawPicture || !figureRoot(host).querySelector('[data-dragon="judge"]')) return undefined;
     const drawn = drawPicture();
     const root = new environment.DOMParser()
       .parseFromString(drawn.svg, "image/svg+xml")
@@ -205,7 +205,7 @@ export function createDiagramActions(document, host, source, diagram, notify, lo
         if (queued || disposed || busy) return; queued = true;
         environment.requestAnimationFrame(() => { queued = false; record(); });
       });
-      observer.observe(host.shadowRoot ?? host, { subtree: true, childList: true, characterData: true, attributes: true });
+      observer.observe(figureRoot(host), { subtree: true, childList: true, characterData: true, attributes: true });
     },
     destroy() {
       if (disposed) return; disposed = true; controller.abort();

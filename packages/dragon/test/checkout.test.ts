@@ -94,7 +94,7 @@ test("light-notation-path-mounts-checkout", async () => {
       const player = mountDiagram(host, parsed.diagram);
       players.push(player);
       expect(
-        host.shadowRoot?.querySelector("svg"),
+        host.querySelector("[data-dragon-input]")?.shadowRoot?.querySelector("svg") ?? null,
         `${sample.file}を軽い入口で置けない`,
       ).not.toBeNull();
     }
@@ -104,4 +104,16 @@ test("light-notation-path-mounts-checkout", async () => {
   expect(validatorLoaded(), "記法から読んだ購入を試す図を置くために原本の形の検査を読んだ").toBe(
     false,
   );
+});
+
+test("別の図を後から置いた時に見えるよう、片付けた購入を試す図は置き場に何も残さない", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const before = host.outerHTML;
+  const player = mountDiagram(host, await parsedExample());
+  expect(host.querySelector("[data-dragon-input]")?.shadowRoot, "図を置き場の中の要素に描かない").toBeTruthy();
+  // 影の木が置き場に付くと外せず、次の図は影の木に隠れる
+  expect(host.shadowRoot, "置き場そのものに影の木を付けた").toBeNull();
+  player.destroy();
+  expect(host.outerHTML, "片付けた後の置き場に何かが残る").toBe(before);
 });
