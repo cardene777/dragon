@@ -237,12 +237,13 @@ const CLI_TEXT: Record<NotationLang, CliText> = {
     notBlocksFile: (path) => `足したブロックの定義のファイルでない: ${path} (注釈の後の最初の行を blocks 1 にする)`,
     versionUsage: "使い方: dragon --version (バージョンを出す)",
     convertUsage: [
-      "使い方: dragon convert <file (.dragonか.mdか.html)> [設定]",
-      "  .dragonの記法はHTMLの形の図に、.mdのページは<dragon-page>のHTMLのページに、.htmlは記法かmdのページに変える",
+      "使い方: dragon convert <ファイル (.dragon か .html か .json か .md)> [設定]",
+      "  記法 (.dragon) はHTMLの形の図に、HTMLと JSON は記法に、md のページは <dragon-page> のHTMLのページに変える。<dragon-page> のHTMLは md のページに戻す",
+      "  --to <形>          変える先 (html / notation / json)。渡さなければ上の組み合わせで変える",
       "  --out <file>       書き出すファイル (既定は標準出力)",
       "  --lang <言葉>      エラーの文の言葉 (ja か en)。既定は en",
     ].join("\n"),
-    cannotConvert: (path) => `変えられないfile: ${path} (.dragonか.mdか.htmlのfileを渡す)`,
+    cannotConvert: (path) => `変えられないファイル: ${path} (.dragon か .html か .json か .md のファイルを渡す)`,
     iconUsage: [
       "使い方: dragon icon <SVG の file> [設定]",
       "  手元の色付きの SVG を、色付きのアイコンのブロックの定義 (blocks 1 から end まで) にして出す",
@@ -355,12 +356,13 @@ const CLI_TEXT: Record<NotationLang, CliText> = {
     notBlocksFile: (path) => `Not a block definitions file: ${path} (start it with blocks 1 after any comments)`,
     versionUsage: "Usage: dragon --version (prints the version)",
     convertUsage: [
-      "Usage: dragon convert <file (.dragon, .md or .html)> [options]",
-      "  Turns .dragon notation into an HTML-form diagram, an .md page into a <dragon-page> HTML page, and .html back into notation or an .md page",
+      "Usage: dragon convert <file (.dragon, .html, .json or .md)> [options]",
+      "  Turns .dragon notation into an HTML-form diagram, .html and .json into notation, and an .md page into a <dragon-page> HTML page and back",
+      "  --to <form>        What to write (html / notation / json). Without it, the pairs above are used",
       "  --out <file>       Where to write (default: standard output)",
       "  --lang <lang>      Language of the error messages (ja or en). Defaults to en",
     ].join("\n"),
-    cannotConvert: (path) => `Cannot convert this file: ${path} (pass a .dragon, .md or .html file)`,
+    cannotConvert: (path) => `Cannot convert this file: ${path} (pass a .dragon, .html, .json or .md file)`,
     iconUsage: [
       "Usage: dragon icon <SVG file> [options]",
       "  Print a colored SVG you have as the definition lines of a colored icon block (from blocks 1 to end)",
