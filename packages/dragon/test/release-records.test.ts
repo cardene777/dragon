@@ -116,7 +116,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-38-0-releases-fixes", () => {
-    // 0.37.0 を手元で見て受けた 3 つの指摘の直し (字の重なり #3175、運ぶ物の置き場 #3176、時系列図の縦の長さ #3177) は 0.38.0 で出す (#3182)
+    // 0.37.0 を手元で見て受けた 3 つの指摘の直し (字の重なり #3175、運ぶ物の置き場 #3176、シーケンス図の縦の長さ #3177) は 0.38.0 で出す (#3182)
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 38, `package の版 ${version()} が 0.38.0 より前`).toBe(true);
     const released = section(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8").replace(/^## \[0\.38\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.38.0"), "0.38.0");
@@ -134,7 +134,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-40-0-releases-git", () => {
-    // 枝分かれの図 (#3164) と、その書き方を使い方と README に載せた変更 (#3202) は 0.40.0 で出す
+    // Gitのブランチ図 (#3164) と、その書き方を使い方と README に載せた変更 (#3202) は 0.40.0 で出す
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 40, `package の版 ${version()} が 0.40.0 より前`).toBe(true);
     const released = section(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8").replace(/^## \[0\.40\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.40.0"), "0.40.0");
@@ -161,7 +161,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-42-0-releases-time-colors-still-links", () => {
-    // 時間軸の図 (#3165)、色の値 (#3198)、箱の飛び先と段の出典 (#3199)、止め絵と 1 度だけ流す設定 (#3200) は 0.42.0 で出す (#3222)
+    // タイムライン (#3165)、色の値 (#3198)、箱の飛び先と段の出典 (#3199)、止め絵と 1 度だけ流す設定 (#3200) は 0.42.0 で出す (#3222)
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 42, `package の版 ${version()} が 0.42.0 より前`).toBe(true);
     const released = section(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8").replace(/^## \[0\.42\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.42.0"), "0.42.0");
@@ -170,7 +170,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-56-0-adds-try-choices", () => {
-    // 試す図の入力の帯の欄に選択肢を書く行 (choose) を足す変更 (#3422) は 0.56.0 で npm に出す
+    // シミュレーション図の入力の帯の欄に選択肢を書く行 (choose) を足す変更 (#3422) は 0.56.0 で npm に出す
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 56, `package の版 ${version()} が 0.56.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -182,7 +182,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-57-0-adds-try-side", () => {
-    // 試す図の部品を横に並べる行 (side) を足す変更 (#3429) は 0.57.0 で npm に出す
+    // シミュレーション図の部品を横に並べる行 (side) を足す変更 (#3429) は 0.57.0 で npm に出す
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 57, `package の版 ${version()} が 0.57.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -194,7 +194,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-64-0-adds-pipe-gist", () => {
-    // 配管の図の段に要点を書く gist の行 (#3464) は 0.64.0 で出す (#3474)
+    // お金の流れ図の段に要点を書く gist の行 (#3464) は 0.64.0 で出す (#3474)
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 64, `package の版 ${version()} が 0.64.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -209,7 +209,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-65-0-adds-try-gate", () => {
-    // 試す図の網の節に check の行で関門を置き、送ったチップを止めて記録に残す変更 (#3476) は 0.65.0 で出す
+    // シミュレーション図の網の節に check の行で関門を置き、送ったチップを止めて記録に残す変更 (#3476) は 0.65.0 で出す
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 65, `package の版 ${version()} が 0.65.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -242,7 +242,7 @@ describe("版の記録 (#3151)", () => {
 
   it("changelog-0-91-0-lists-every-merged-issue", () => {
     // 0.90.0 の後に取り込んだ課題の項を 0.91.0 で出す (#4062)。紙と墨の青緑 (#4057) は、止め絵の data-palette の項 (Added) と青緑の項 (Changed) の2つを持つ
-    // 列の図の目盛りの札 (#4040) は初めに決めた後に既定の枝へ入り、出す枝へ取り込んだ時に 0.91.0 の節へ入った
+    // 担当表の目盛りの札 (#4040) は初めに決めた後に既定の枝へ入り、出す枝へ取り込んだ時に 0.91.0 の節へ入った
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 91, `package の版 ${version()} が 0.91.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -264,7 +264,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-96-0-lists-every-merged-issue", () => {
-    // 0.95.0 の後に取り込んだ課題の項を 0.96.0 で出す (#4168)。試す図の舞台 (#3593)、検査の場面 (#3597)、直し10個 (#4135から#4144) はそれぞれ1つの項を、頁ごとのHTML (#4124) は2つの項を持つ。#3597 は 0.70.0 の節から、#4124 は 0.95.0 の節から移した
+    // 0.95.0 の後に取り込んだ課題の項を 0.96.0 で出す (#4168)。シミュレーション図の舞台 (#3593)、検査の場面 (#3597)、直し10個 (#4135から#4144) はそれぞれ1つの項を、頁ごとのHTML (#4124) は2つの項を持つ。#3597 は 0.70.0 の節から、#4124 は 0.95.0 の節から移した
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 96, `package の版 ${version()} が 0.96.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -321,7 +321,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-95-0-lists-every-merged-issue", () => {
-    // 0.94.0 の後に取り込んだ課題の項を 0.95.0 で出す (#4125)。guideの目次の概要の行 (#4117)、編集画面のHTMLの札 (#4113)、見本帳のコードの欄の構文色 (#4111)、購入を試す図の札の絵の直し (#4112)、携帯の幅の図の頁のヘッダーの下段の直し (#4121) はそれぞれ1つの項を、再生の操作の共通ヘッダー (#4114) はAddedとChangedの2つの項を持つ
+    // 0.94.0 の後に取り込んだ課題の項を 0.95.0 で出す (#4125)。guideの目次の概要の行 (#4117)、編集画面のHTMLの札 (#4113)、見本帳のコードの欄の構文色 (#4111)、購入をシミュレーション図の札の絵の直し (#4112)、携帯の幅の図の頁のヘッダーの下段の直し (#4121) はそれぞれ1つの項を、再生の操作の共通ヘッダー (#4114) はAddedとChangedの2つの項を持つ
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 95, `package の版 ${version()} が 0.95.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -343,7 +343,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-94-0-lists-every-merged-issue", () => {
-    // 0.93.1 の後に取り込んだ課題の項を 0.94.0 で出す (#4098)。試す図の待ち行列ごとの件数 (#4052)、置いた頁の指定が試す図のボタンに効く不具合の直し (#3965)、置くだけで描くfolder (#4099)、HTMLの3つ目の書き方 (#4100) は、それぞれ1つの項を持つ
+    // 0.93.1 の後に取り込んだ課題の項を 0.94.0 で出す (#4098)。シミュレーション図の待ち行列ごとの件数 (#4052)、置いた頁の指定がシミュレーション図のボタンに効く不具合の直し (#3965)、置くだけで描くfolder (#4099)、HTMLの3つ目の書き方 (#4100) は、それぞれ1つの項を持つ
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 94, `package の版 ${version()} が 0.94.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -384,7 +384,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-92-0-lists-every-merged-issue", () => {
-    // 0.91.0 の後に取り込んだ課題の項を 0.92.0 で出す (#4082)。寄って追う窓の印と列の図のボードの細い印の直し (#4060) は、ボードの項と寄って追う窓の項の2つを持つ
+    // 0.91.0 の後に取り込んだ課題の項を 0.92.0 で出す (#4082)。寄って追う窓の印と担当表のボードの細い印の直し (#4060) は、ボードの項と寄って追う窓の項の2つを持つ
     // 場面の見た目の後始末 (#4083) は、まだ出していない変更を直しただけなので項を持たない
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 92, `package の版 ${version()} が 0.92.0 より前`).toBe(true);
@@ -404,7 +404,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-89-0-lists-docs-menu-and-judge-notes", () => {
-    // 説明の頁の左の目次を3段にする変更 (#4010) と判定の表の note を札で見せる変更 (#3890) を 0.89.0 で出す (#4012)
+    // 説明の頁の左の目次を3段にする変更 (#4010) と判定表の note を札で見せる変更 (#3890) を 0.89.0 で出す (#4012)
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 89, `package の版 ${version()} が 0.89.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -481,7 +481,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("readme-images-redrawn-after-faint-line-names", () => {
-    // 過ぎた段の線の名前を薄く残す変更 (#3831) の後、README の先頭の絵と時系列図と構成図の絵を描き直す (#3989)。
+    // 過ぎた段の線の名前を薄く残す変更 (#3831) の後、README の先頭の絵とシーケンス図と構成図の絵を描き直す (#3989)。
     // 0.86.0 で描き直すと絵が変わると分かったが、範囲の外として戻したため、npm の頁に前の描き方の絵が残った
     const { faint, images } = FAINT_LINE_COMMITS.get();
     expect(faint, "薄い線の名前の変更の commit を git から読めない").toBeGreaterThan(0);
@@ -567,7 +567,7 @@ describe("版の記録 (#3151)", () => {
 
   it("changelog-0-81-0-lists-delegate-tag-fix-once", () => {
     // パイプ図の delegatecall() の札の直し (#3949) と、v0.80.1 の後に既定の枝へ入った未公開の項を全て 0.81.0 で出す (#3955)。
-    // SVG の書き出しと判定の表の帯の形 (#3891) は 2 項、埋め込んだ図の帯の書き出し (#3945) と 2 つの直し (#3943、#3944) は 1 項ずつ持つ
+    // SVG の書き出しと判定表の帯の形 (#3891) は 2 項、埋め込んだ図の帯の書き出し (#3945) と 2 つの直し (#3943、#3944) は 1 項ずつ持つ
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 81, `package の版 ${version()} が 0.81.0 より前`).toBe(true);
     const counts: [string, number][] = [
@@ -589,7 +589,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-80-1-lists-width-fixes-once", () => {
-    // 判定の表の PNG の直し (#3923) と書き出す窓の直し (#3937) と、止めて見せる図 (#3934) と場面の図 (#3938) を元の幅で止める直しを 0.80.1 で出す (#3940)
+    // 判定表の PNG の直し (#3923) と書き出す窓の直し (#3937) と、止めて見せる図 (#3934) と場面の図 (#3938) を元の幅で止める直しを 0.80.1 で出す (#3940)
     const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
     expect(major > 0 || minor > 80 || (minor === 80 && patch >= 1), `package の版 ${version()} が 0.80.1 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -604,7 +604,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-80-0-lists-cards-once", () => {
-    // 持ち主ごとのカードの図 (#3846) と、v0.79.7 の後に既定の枝へ入った未公開の項を全て 0.80.0 で出す (#3904)
+    // 受け渡し図 (#3846) と、v0.79.7 の後に既定の枝へ入った未公開の項を全て 0.80.0 で出す (#3904)
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 80, `package の版 ${version()} が 0.80.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -632,7 +632,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-79-6-lists-follow-heads-once", () => {
-    // 窓に図の高さが収まる寄って追う時系列図で、頭の列と図の頭の箱の行を2重に映さない直し (#3834) を 0.79.6 で出す (#3862)
+    // 窓に図の高さが収まる寄って追うシーケンス図で、頭の列と図の頭の箱の行を2重に映さない直し (#3834) を 0.79.6 で出す (#3862)
     const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
     expect(major > 0 || minor > 79 || (minor === 79 && patch >= 6), `package の版 ${version()} が 0.79.6 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -688,7 +688,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-79-2-lists-pipe-top-look", () => {
-    // Tracelyth のトップページの図の良い所を配管の図へ取り込んだ変更 (#3783) を 0.79.2 で出す (#3793)
+    // Tracelyth のトップページの図の良い所をお金の流れ図へ取り込んだ変更 (#3783) を 0.79.2 で出す (#3793)
     const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
     expect(major > 0 || minor > 79 || (minor === 79 && patch >= 2), `package の版 ${version()} が 0.79.2 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -732,7 +732,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-78-0-lists-page-export", () => {
-    // md から頁を書き出す命令と入口 (#3755) と、書き出した頁と埋めた頁に配管の図の並べ方を収めた変更 (#3748) を 0.78.0 で出す (#3760)
+    // md から頁を書き出す命令と入口 (#3755) と、書き出した頁と埋めた頁にお金の流れ図の並べ方を収めた変更 (#3748) を 0.78.0 で出す (#3760)
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 78, `package の版 ${version()} が 0.78.0 より前`).toBe(true);
     const named = [
@@ -754,7 +754,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-77-1-lists-frame-fixes", () => {
-    // 帯つきの図の字の縁取りと再生の帯の余白の直し (#3744) と、箱を開いた配管の図で札の置き場所を探す仕事を速くした直し (#3737) を 0.77.1 で出す (#3747)
+    // 帯つきの図の字の縁取りと再生の帯の余白の直し (#3744) と、箱を開いたお金の流れ図で札の置き場所を探す仕事を速くした直し (#3737) を 0.77.1 で出す (#3747)
     const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
     expect(major > 0 || minor > 77 || (minor === 77 && patch >= 1), `package の版 ${version()} が 0.77.1 より前`).toBe(true);
     const named = [
@@ -811,7 +811,7 @@ describe("版の記録 (#3151)", () => {
 
   it("changelog-0-75-0-lists-nine-changes", () => {
     // 外のツールに図を組み込む 6 件 (#3695、#3697、#3698、#3699、#3700、#3701) と 1 行の入口を軽くした #3706 と、
-    // 項の無かった購入操作図の直し (#3691) と見本帳のカタログの 2 件の直し (#3693, #3696) を 0.75.0 で出す (#3711)
+    // 項の無かった購入をシミュレーション図の直し (#3691) と見本帳のカタログの 2 件の直し (#3693, #3696) を 0.75.0 で出す (#3711)
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 75, `package の版 ${version()} が 0.75.0 より前`).toBe(true);
     const issues = ["(#3695)", "(#3697)", "(#3698)", "(#3699)", "(#3700)", "(#3701)", "(#3706)", "(#3691)", "(#3693, #3696)"];
@@ -845,7 +845,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-73-0-lists-four-changes", () => {
-    // ブラウザで HTML の頁を作る captureHtml (#3667) と、列の図の作り直し (#3624)、点の見た目 (#3635)、手描きの線 (#3643) を 0.73.0 で出す (#3669)
+    // ブラウザで HTML の頁を作る captureHtml (#3667) と、担当表の作り直し (#3624)、点の見た目 (#3635)、手描きの線 (#3643) を 0.73.0 で出す (#3669)
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 73, `package の版 ${version()} が 0.73.0 より前`).toBe(true);
     const issues = ["(#3667)", "(#3624)", "(#3635)", "(#3643)"];
@@ -879,7 +879,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-71-0-lists-export-blocks", () => {
-    // 書き出しの --blocks (#3606) と、線が箱の上を通る崩れと見本帳の崩れの直し (#3607) と、配管の図の速さの直し (#3603) を 0.71.0 で出す (#3610)
+    // 書き出しの --blocks (#3606) と、線が箱の上を通る崩れと見本帳の崩れの直し (#3607) と、お金の流れ図の速さの直し (#3603) を 0.71.0 で出す (#3610)
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 71, `package の版 ${version()} が 0.71.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -895,7 +895,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-70-0-lists-pipe-words", () => {
-    // 配管の図の語を呼ぶ側が渡せるようにした変更 (#3584) を 0.70.0 で出す (#3596)
+    // お金の流れ図の語を呼ぶ側が渡せるようにした変更 (#3584) を 0.70.0 で出す (#3596)
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 70, `package の版 ${version()} が 0.70.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -960,7 +960,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-67-0-side-log", () => {
-    // 試す図の side の行で記録の列も横に並べる直し (#3506) と、main に入っていたブロックの定義の絵柄 (#3489) も 0.67.0 で出す
+    // シミュレーション図の side の行で記録の列も横に並べる直し (#3506) と、main に入っていたブロックの定義の絵柄 (#3489) も 0.67.0 で出す
     for (const [file, word] of [
       ["CHANGELOG.md", /\blog\b/iu],
       ["CHANGELOG.ja.md", /記録の列/u],
@@ -978,7 +978,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-67-0-ja-space", () => {
-    // 試す図の日本語の自動の文から英字の前後の空白を外す直し (#3509) も 0.67.0 で出す
+    // シミュレーション図の日本語の自動の文から英字の前後の空白を外す直し (#3509) も 0.67.0 で出す
     for (const [file, word] of [
       ["CHANGELOG.md", /\bspaces?\b/iu],
       ["CHANGELOG.ja.md", /空白/u],
@@ -993,7 +993,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-67-0-figure-ja-space", () => {
-    // 試す図以外の図の日本語の字から和文と英数字の間の空白を外す直し (#3517) も 0.67.0 で出す
+    // シミュレーション図以外の図の日本語の字から和文と英数字の間の空白を外す直し (#3517) も 0.67.0 で出す
     for (const [file, word] of [
       ["CHANGELOG.md", /\bspaces?\b/iu],
       ["CHANGELOG.ja.md", /空白/u],
@@ -1008,7 +1008,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-67-0-try-line-name", () => {
-    // 試す図の網の線がノードの名前を横切らないようにし、横切る線を `dragon check --layout` が知らせる直し (#3524) も 0.67.0 で出す
+    // シミュレーション図の網の線がノードの名前を横切らないようにし、横切る線を `dragon check --layout` が知らせる直し (#3524) も 0.67.0 で出す
     for (const [file, word] of [
       ["CHANGELOG.md", /\bnode names?\b/iu],
       ["CHANGELOG.ja.md", /ノードの名前/u],
@@ -1043,7 +1043,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-66-1-draws-ask-arrow", () => {
-    // 試す図の選ぶ欄の矢印を dragon が描いて左右の余白を揃え、次の行へ送った選ぶ欄を伸ばさない直し (#3492) は、別の会話が出す 0.66.0 (#3490) の後に 0.66.1 で出す
+    // シミュレーション図の選ぶ欄の矢印を dragon が描いて左右の余白を揃え、次の行へ送った選ぶ欄を伸ばさない直し (#3492) は、別の会話が出す 0.66.0 (#3490) の後に 0.66.1 で出す
     const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
     expect(major > 0 || minor > 66 || (minor === 66 && patch >= 1), `package の版 ${version()} が 0.66.1 より前`).toBe(true);
     for (const [file, word] of [
@@ -1061,7 +1061,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-65-3-fits-ask-choices", () => {
-    // 試す図の入力の帯で、選ぶ欄を一番長い候補が収まる幅より縮めず、1 行に入らない欄を次の行へ送る直し (#3485) は 0.65.3 で出す
+    // シミュレーション図の入力の帯で、選ぶ欄を一番長い候補が収まる幅より縮めず、1 行に入らない欄を次の行へ送る直し (#3485) は 0.65.3 で出す
     const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
     expect(major > 0 || minor > 65 || (minor === 65 && patch >= 3), `package の版 ${version()} が 0.65.3 より前`).toBe(true);
     for (const [file, word] of [
@@ -1079,7 +1079,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-66-0-adds-readable-zoom", () => {
-    // 狭い枠で配管の図を箱の名前が読める大きさから始める設定 (#3483) と、描いた図の崩れの確かめ (#3484) は 0.66.0 で出す (#3490)
+    // 狭い枠でお金の流れ図を箱の名前が読める大きさから始める設定 (#3483) と、描いた図の崩れの確かめ (#3484) は 0.66.0 で出す (#3490)
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 66, `package の版 ${version()} が 0.66.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -1097,7 +1097,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-65-2-splits-gate-records", () => {
-    // 試す図の関門の記録で止まった節の行とエラーの名前の行を分け、記録が増えても図の幅を 740 と 324 に収める直し (#3478) は、別の会話が先に 0.65.2 を出したので 0.65.2 で出す
+    // シミュレーション図の関門の記録で止まった節の行とエラーの名前の行を分け、記録が増えても図の幅を 740 と 324 に収める直し (#3478) は、別の会話が先に 0.65.2 を出したので 0.65.2 で出す
     const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
     expect(major > 0 || minor > 65 || (minor === 65 && patch >= 2), `package の版 ${version()} が 0.65.2 より前`).toBe(true);
     for (const [file, word] of [
@@ -1115,7 +1115,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-65-1-draws-opened-pipes-faster", () => {
-    // 開いた箱を持つ配管の図を、どの管の道も変えずに速く描く直し (#3472) は 0.65.1 で出す (#3480)
+    // 開いた箱を持つお金の流れ図を、どの管の道も変えずに速く描く直し (#3472) は 0.65.1 で出す (#3480)
     const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
     expect(major > 0 || minor > 65 || (minor === 65 && patch >= 1), `package の版 ${version()} が 0.65.1 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -1145,7 +1145,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-63-1-keeps-try-chip-names", () => {
-    // 試す図のチップの名前を切らずに出し、入力の帯の打つ欄を 12 字までにした直し (#3458) は 0.63.1 で出す
+    // シミュレーション図のチップの名前を切らずに出し、入力の帯の打つ欄を 12 字までにした直し (#3458) は 0.63.1 で出す
     const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
     expect(major > 0 || minor > 63 || (minor === 63 && patch >= 1), `package の版 ${version()} が 0.63.1 より前`).toBe(true);
     const words = { "CHANGELOG.md": "12 characters", "CHANGELOG.ja.md": "12 字" };
@@ -1168,7 +1168,7 @@ describe("版の記録 (#3151)", () => {
       const text = readFileSync(join(ROOT, file), "utf8");
       const released = section(text.replace(/^## \[0\.63\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.63.0"), "0.63.0");
       expect(released, `${file} に日付付きの ## [0.63.0] の節が無い`).not.toBe("");
-      // 版上げの後に入った配管の図の直し (#3450) も 0.63.0 で出す (#3466)
+      // 版上げの後に入ったお金の流れ図の直し (#3450) も 0.63.0 で出す (#3466)
       for (const issue of ["(#3455)", "(#3450)"]) expect(released, `${file} の 0.63.0 の節に ${issue} の項が無い`).toContain(issue);
       for (const name of ["`dragon check`", "`dragon --version`", "`+bridge`", "`<pre><code class=\"language-dragon\">`"]) {
         expect(released, `${file} の 0.63.0 の節が ${name} を名指さない`).toContain(name);
@@ -1178,7 +1178,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-62-0-adds-accept-gather", () => {
-    // 試す図の待ち行列に入れてよい名前を書く accept と、釦の from に 2 つ以上の待ち行列を書いて集める形 (#3453) は 0.62.0 で npm に出す
+    // シミュレーション図の待ち行列に入れてよい名前を書く accept と、釦の from に 2 つ以上の待ち行列を書いて集める形 (#3453) は 0.62.0 で npm に出す
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 62, `package の版 ${version()} が 0.62.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -1194,7 +1194,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-61-0-releases-pipe-and-player", () => {
-    // 配管の図の重なりの直し (#3418) と段を送る時に図を写し直さない変更 (#3445) は、変更の一覧に項を書かずに取り込まれたので、0.61.0 の節で書いて npm に出す (#3452)
+    // お金の流れ図の重なりの直し (#3418) と段を送る時に図を写し直さない変更 (#3445) は、変更の一覧に項を書かずに取り込まれたので、0.61.0 の節で書いて npm に出す (#3452)
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 61, `package の版 ${version()} が 0.61.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -1210,7 +1210,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-60-0-adds-try-log", () => {
-    // 試す図の into に欄を書いて行き先を選ぶ形と、鎖でない記録の列 log (#3441) は 0.60.0 で npm に出す
+    // シミュレーション図の into に欄を書いて行き先を選ぶ形と、鎖でない記録の列 log (#3441) は 0.60.0 で npm に出す
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 60, `package の版 ${version()} が 0.60.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -1240,7 +1240,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-58-0-moves-try-caption", () => {
-    // 試す図の段の説明とゲージの帯を図の枠のすぐ下、入力の帯の上へ移す変更 (#3437) は 0.58.0 で npm に出す
+    // シミュレーション図の段の説明とゲージの帯を図の枠のすぐ下、入力の帯の上へ移す変更 (#3437) は 0.58.0 で npm に出す
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 58, `package の版 ${version()} が 0.58.0 より前`).toBe(true);
     const words = { "CHANGELOG.md": "input strip", "CHANGELOG.ja.md": "入力の帯" };
@@ -1253,7 +1253,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-56-0-lists-pipe-redesign", () => {
-    // 全ての図の再生の操作の並べ替えと配管の図の描き直し (#3398) も 0.56.0 で npm に出すため、2 つの変更履歴の 0.56.0 の節に項を置く (#3426)
+    // 全ての図の再生の操作の並べ替えとお金の流れ図の描き直し (#3398) も 0.56.0 で npm に出すため、2 つの変更履歴の 0.56.0 の節に項を置く (#3426)
     const controls = { "CHANGELOG.md": "player controls", "CHANGELOG.ja.md": "再生の操作" };
     for (const [file, words] of Object.entries(controls)) {
       const released = section(readFileSync(join(ROOT, file), "utf8").replace(/^## \[0\.56\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.56.0"), "0.56.0");
@@ -1264,7 +1264,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-55-1-releases-try-on-light-entry", () => {
-    // 軽い入口で記法から読んだ試す図を置けるようにした直し (#3416) は 0.55.1 で npm に出す
+    // 軽い入口で記法から読んだシミュレーション図を置けるようにした直し (#3416) は 0.55.1 で npm に出す
     const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
     expect(major > 0 || minor > 55 || (minor === 55 && patch >= 1), `package の版 ${version()} が 0.55.1 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -1297,7 +1297,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-53-0-releases-pipe-and-user-blocks", () => {
-    // 配管の図 (#3389) と、使う人が手元でブロックを足す口 (#3399) は 0.53.0 で npm に出す (#3402)
+    // お金の流れ図 (#3389) と、使う人が手元でブロックを足す口 (#3399) は 0.53.0 で npm に出す (#3402)
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 53, `package の版 ${version()} が 0.53.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -1341,7 +1341,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-49-0-releases-narrow-frames", () => {
-    // 軽い入口の読み方 (#3349)、縦に組んだ列の図の窓 (#3365)、狭い枠の試す図 (#3366) は 0.49.0 で npm に出す (#3370)
+    // 軽い入口の読み方 (#3349)、縦に組んだ担当表の窓 (#3365)、狭い枠のシミュレーション図 (#3366) は 0.49.0 で npm に出す (#3370)
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 49, `package の版 ${version()} が 0.49.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -1352,7 +1352,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-48-0-releases-try-and-arcade", () => {
-    // 試す図 (#3337)、色味 arcade (#3341) と角の形 (#3344)、原本の版 2 (#3346) は 0.48.0 で npm に出す (#3362)
+    // シミュレーション図 (#3337)、色味 arcade (#3341) と角の形 (#3344)、原本の版 2 (#3346) は 0.48.0 で npm に出す (#3362)
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 48, `package の版 ${version()} が 0.48.0 より前`).toBe(true);
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
@@ -1454,7 +1454,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-45-5-releases-time-window-fix", () => {
-    // 時間軸の図で針が止まる段の出来事へ窓を寄せる直し (#3284) は 0.45.5 で npm と見本帳に出す (#3286)
+    // タイムラインで針が止まる段の出来事へ窓を寄せる直し (#3284) は 0.45.5 で npm と見本帳に出す (#3286)
     const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
     expect(major > 0 || minor > 45 || (minor === 45 && patch >= 5), `package の版 ${version()} が 0.45.5 より前`).toBe(true);
     const released = section(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8").replace(/^## \[0\.45\.5\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.45.5"), "0.45.5");
@@ -1510,7 +1510,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-44-0-releases-lineup-and-tree-fixes", () => {
-    // 列の図 (#3239) と、木の図の点線と見本の説明の直し (#3240) は 0.44.0 で出す (#3243)
+    // 担当表 (#3239) と、ツリー図の点線と見本の説明の直し (#3240) は 0.44.0 で出す (#3243)
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 44, `package の版 ${version()} が 0.44.0 より前`).toBe(true);
     const released = section(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8").replace(/^## \[0\.44\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.44.0"), "0.44.0");
@@ -1519,7 +1519,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-0-43-0-releases-tree", () => {
-    // 木の図 (#3233) と、その書き方を載せた変更 (#3235) は 0.43.0 で出す (#3237)
+    // ツリー図 (#3233) と、その書き方を載せた変更 (#3235) は 0.43.0 で出す (#3237)
     const [major = 0, minor = 0] = version().split(".").map(Number);
     expect(major > 0 || minor >= 43, `package の版 ${version()} が 0.43.0 より前`).toBe(true);
     const released = section(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8").replace(/^## \[0\.43\.0\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.43.0"), "0.43.0");
@@ -1537,12 +1537,12 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-records-tree-docs", () => {
-    // 木の図の書き方を使い方の頁と README と書き方の手引きに載せた変更 (#3235) を更新履歴に残す。版を切っても項は残るので節を問わない
+    // ツリー図の書き方を使い方の頁と README と書き方の手引きに載せた変更 (#3235) を更新履歴に残す。版を切っても項は残るので節を問わない
     expect(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8"), "CHANGELOG.md に #3235 の項が無い").toContain("(#3235)");
   });
 
   it("changelog-0-42-1-releases-time-docs", () => {
-    // 時間軸の図の書き方を使い方の頁と README と書き方の手引きに載せた変更 (#3221) は 0.42.1 で出す (#3225)
+    // タイムラインの書き方を使い方の頁と README と書き方の手引きに載せた変更 (#3221) は 0.42.1 で出す (#3225)
     const [major = 0, minor = 0, patch = 0] = version().split(".").map(Number);
     expect(major > 0 || minor > 42 || (minor === 42 && patch >= 1), `package の版 ${version()} が 0.42.1 より前`).toBe(true);
     const released = section(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8").replace(/^## \[0\.42\.1\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.42.1"), "0.42.1");
@@ -1551,7 +1551,7 @@ describe("版の記録 (#3151)", () => {
   });
 
   it("changelog-lists-time-docs", () => {
-    // 時間軸の図の書き方を使い方と README に載せた変更 (#3221) を更新履歴に載せる。版は #3222 が切るので、どの版の節に移っても通る形で見る
+    // タイムラインの書き方を使い方と README に載せた変更 (#3221) を更新履歴に載せる。版は #3222 が切るので、どの版の節に移っても通る形で見る
     const items = readFileSync(join(ROOT, "CHANGELOG.md"), "utf8")
       .split("\n")
       .filter((line) => line.startsWith("- **"));

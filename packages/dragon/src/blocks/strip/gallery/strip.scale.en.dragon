@@ -1,0 +1,10 @@
+scale White running shoes in stock [unit: pairs]
+range 0 100
+band Too few: 0 20 [color: rose]
+band Just right: 20 70 [color: green]
+strip Order: Status
+
+step Read
+  say Read the result.
+  set now: 12
+  set Status: Checked [tag: Done]

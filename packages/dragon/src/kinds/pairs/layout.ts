@@ -10,11 +10,12 @@
 import { textWidth } from "../../layout/measure";
 import type { Layout, Point, Rect } from "../../layout/scene";
 import { wrap } from "../../layout/wrap";
+import { WRAP } from "../../look/values";
 import { PAIRS_LOOK, PAIRS_TYPE } from "../../look/pairs";
 import type { PairsPart, PairsSpec, PairsStepEvent } from "../../pairs/types";
 import type { DiagramModel } from "../../schema";
 import type { NotationLang } from "../../words";
-import type { KindOptions } from "../parts";
+import type { KindOptions } from "../kind-parts";
 
 const L = PAIRS_LOOK;
 const T = PAIRS_TYPE;
@@ -279,7 +280,7 @@ export function layoutPairs(
   );
   const colW = Math.ceil(
     Math.min(
-      L.part.maxW,
+      Math.max(L.part.maxW, Math.ceil(T.part.size * WRAP.least + L.part.padX * 2)),
       Math.max(
         L.part.minW,
         sideW,
@@ -294,7 +295,7 @@ export function layoutPairs(
       ),
     ),
   );
-  const labelRoom0 = L.gap.labelW + L.label.padX * 2;
+  const labelRoom0 = Math.max(L.gap.labelW, T.label.size * WRAP.least) + L.label.padX * 2;
   const labelW = Math.max(0, ...joins.map((j) => labelBox(j.text, labelRoom0).w));
   const middleW = look === "middle" ? textWidth(words.middle, T.middle) : 0;
   const gapOf = (pad: number): number =>

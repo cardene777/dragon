@@ -14,5 +14,5 @@ case 0xc3…9e [note: bought on Mar 5]
   fail since: from Mar 5
 case 0xd4…2c [note: signed with another key]
   fail sign: signed by 0x77…41
-case 0xa1…f3 [note: second claim from one address]
+case 0xa1…f3 [note: same address again]
   fail once: already claimed

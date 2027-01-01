@@ -13,7 +13,7 @@ export { CHART_ITEMS_MOST, type ChartItem } from "./chart-item/block";
 export { CHART_SHAPES, VENN_SHAPES, type VennShape } from "./chart-shape/block";
 export { CHECK_OP, type CheckOp, type PipeCheck } from "./check/block";
 export { CHOICE_WAYS, type FlowLine, walkLine } from "./choice/block";
-export { COLORS, type Color } from "./color/block";
+export { COLORS, type Color } from "./color/roles";
 export { HEAD, ON, type GitCommit } from "./commit/block";
 export { COPY } from "./copy/block";
 export { EDGE, type EdgeEvent } from "./edge/block";

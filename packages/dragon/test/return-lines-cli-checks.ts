@@ -51,10 +51,20 @@ function layoutOf(file: string): Layout {
 }
 
 /** `dragon check --layout --json`が出した崩れ */
-async function breaksOf(file: string): Promise<LayoutBreak[]> {
-  const ran = await runCli(["check", file, "--layout", "--json", "--lang", "ja"]);
+async function breaksOf(file: string, classic = false): Promise<LayoutBreak[]> {
+  const ran = await runCli([
+    "check",
+    file,
+    "--layout",
+    "--json",
+    "--lang",
+    "ja",
+    ...(classic ? ["--design", "classic"] : []),
+  ]);
   expect(ran.code, `${file} の確かめが終わり方0で終わらない ${ran.stderr}`).toBe(0);
-  return (JSON.parse(ran.stdout) as { layout?: LayoutBreak }[]).flatMap((p) => (p.layout ? [p.layout] : []));
+  return (JSON.parse(ran.stdout) as { layout?: LayoutBreak }[]).flatMap((p) =>
+    p.layout ? [p.layout] : [],
+  );
 }
 
 const closeKinds = (breaks: LayoutBreak[]): LayoutBreak[] => breaks.filter((b) => b.kind === "lines-close" || b.kind === "badges-close");
@@ -90,8 +100,8 @@ const PAYMENT_CHECKED = await atLoad("評価の支払いの図を描き、命令
   evalLayout: layoutOf(PAYMENT_EVAL),
   bentLayout: layoutOf(PAYMENT_BENT),
   breaks: [
-    [PAYMENT_EVAL, await breaksOf(PAYMENT_EVAL)],
-    [PAYMENT_BENT, await breaksOf(PAYMENT_BENT)],
+    [PAYMENT_EVAL, await breaksOf(PAYMENT_EVAL, true)],
+    [PAYMENT_BENT, await breaksOf(PAYMENT_BENT, true)],
   ] as const,
 }));
 

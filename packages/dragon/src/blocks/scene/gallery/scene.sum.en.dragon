@@ -1,0 +1,11 @@
+sum How the price is worked out [scenes: pick]
+
+step Read
+  say Read the result.
+  term shoe as Shoes: $85 [icon: shopping-bag]
+  term ship as Shipping: $8 [op: +, icon: truck]
+  term total as You pay: $88 [op: =, main, icon: wallet]
+scene Hold
+  step Stop
+    stop Check before continuing.
+end

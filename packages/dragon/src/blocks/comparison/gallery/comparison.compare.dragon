@@ -1,0 +1,6 @@
+compare 注文画面の見直し
+column old as 前 [icon: laptop]
+column new as 後 [note: 入力欄を整理, icon: laptop, color: blue]
+step 結果を比べる
+  row 入力欄: 12個, 4個
+  row 所要時間: 5分, 1分

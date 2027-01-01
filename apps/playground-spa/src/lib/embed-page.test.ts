@@ -149,69 +149,118 @@ const PLAIN_EXPORTED = [{ format: "dragon" }];
 const PLAIN_SHARED = [{ via: "editor" }];
 
 // 頁は件ごとに 1 つずつ開き、落ちた仕事はそれを読む件だけを落とす。押す件は押す前に読んだ値も残し、件は元の件と同じ順に確かめる
-const HASH_PAGES = await atLoad("縮めた記法のURLと記法の無いURLの埋め込みの頁をiframeで開く", async () => {
-  const packed = new URL(await packedEditorUrl(SOURCE)).hash;
-  // URLの形が違う時は件が先に判定で落ちるので開かない
-  if (!packed.startsWith("#z=")) return { packed, opened: undefined };
-  const opened = await withParent(
-    [
-      { id: "packed", src: `${SITE}embed?lang=ja${packed}` },
-      { id: "empty", src: `${SITE}embed` },
-    ],
-    async (page) => {
-      const step = inOrder();
-      const shape = await step("縮めた記法の埋め込みの頁が図を描くのを待つ", () => readUntilEqual(async () => shapeOf(await frameOf(page, "packed")), PACKED_SHAPE, 6000));
-      const empty = await step("記法の無い埋め込みの頁を読む", async () => shapeOf(await frameOf(page, "empty")));
-      return { shape, empty };
-    },
-  );
-  return { packed, opened };
-});
+const HASH_PAGES = await atLoad(
+  "縮めた記法のURLと記法の無いURLの埋め込みの頁をiframeで開く",
+  async () => {
+    const packed = new URL(await packedEditorUrl(SOURCE)).hash;
+    // URLの形が違う時は件が先に判定で落ちるので開かない
+    if (!packed.startsWith("#z=")) return { packed, opened: undefined };
+    const opened = await withParent(
+      [
+        { id: "packed", src: `${SITE}embed?lang=ja${packed}` },
+        { id: "empty", src: `${SITE}embed` },
+      ],
+      async (page) => {
+        const step = inOrder();
+        const shape = await step("縮めた記法の埋め込みの頁が図を描くのを待つ", () =>
+          readUntilEqual(async () => shapeOf(await frameOf(page, "packed")), PACKED_SHAPE, 6000),
+        );
+        const playback = await step("既定では再生の操作を置かない", async () =>
+          (await frameOf(page, "packed")).locator('[data-dragon="playback"]').count(),
+        );
+        const empty = await step("記法の無い埋め込みの頁を読む", async () =>
+          shapeOf(await frameOf(page, "empty")),
+        );
+        return { shape, playback, empty };
+      },
+    );
+    return { packed, opened };
+  },
+);
 
-const POSTED = await atLoad("縮めていない記法のURLと記法の無いURLの埋め込みの頁を開き、帯を押して知らせを読む", async () => {
-  const plain = new URL(editorUrl(SOURCE)).hash;
-  // URLの形が違う時は件が先に判定で落ちるので開かない
-  if (!plain.startsWith("#n=")) return { plain, opened: undefined };
-  const opened = await withParent(
-    [
-      { id: "plain", src: `${SITE}embed${plain}` },
-      { id: "empty", src: `${SITE}embed` },
-    ],
-    async (page) => {
-      const from = async (frame: string, type: string): Promise<unknown[]> =>
-        (await received(page)).filter((m) => m.frame === frame && m.type === type).map((m) => m.detail);
-      const step = inOrder();
-      // 描けた知らせと描けなかった知らせ
-      const rendered = await step("縮めていない記法の頁の描けた知らせを待つ", () => readUntilEqual(() => from("plain", "dragon-render"), PLAIN_RENDERED, 6000));
-      const emptyRenders = await step("記法の無い頁の描けなかった知らせを待つ", () => readUntil(async () => (await from("empty", "dragon-render")).length, (count) => count === 1, 3000));
-      const failed = await step("記法の無い頁の描けなかった知らせを読む", async () => (await from("empty", "dragon-render"))[0] as { ok: boolean; errors?: string[] });
-      // ?lang の無い頁の帯は英語
-      const code = await step("?lang の無い埋め込みの頁の帯の言葉を読む", async () => (await shapeOf(await frameOf(page, "plain"))).code);
-      // 段が変わった知らせ
-      const stepped = await step("次の段の釦を押して段が変わった知らせを待つ", async () => {
-        await (await frameOf(page, "plain")).locator('button[data-dragon="next"]').click();
-        return readUntil(async () => (await from("plain", "dragon-step")).some((d) => (d as { step: number }).step === 1), (seen) => seen, 3000);
-      });
-      // エクスポートした知らせ
-      const exported = await step("帯のエクスポートの窓から記法を保存し、エクスポートした知らせを待つ", async () => {
-        const frame = await frameOf(page, "plain");
-        await frame.locator(".export-toggle").click();
-        await Promise.all([page.waitForEvent("download", { timeout: 4000 }), frame.locator('[data-menu="export"] [data-format="dragon"]').click()]);
-        return readUntilEqual(() => from("plain", "dragon-export"), PLAIN_EXPORTED, 3000);
-      });
-      // エディタで開いた知らせ
-      const shared = await step("帯のエディタのボタンを押し、エディタで開いた知らせを待つ", async () => {
-        const frame = await frameOf(page, "plain");
-        await Promise.all([page.context().waitForEvent("page", { timeout: 4000 }), frame.locator(".dg-header-actions > a.editor").click()]);
-        return readUntilEqual(() => from("plain", "dragon-share"), PLAIN_SHARED, 3000);
-      });
-      // 知らせは見本帳の置き場から届く
-      const origins = await step("知らせを送った置き場を読む", async () => [...new Set((await received(page)).map((m) => m.origin))]);
-      return { rendered, emptyRenders, failed, code, stepped, exported, shared, origins };
-    },
-  );
-  return { plain, opened };
-});
+const POSTED = await atLoad(
+  "縮めていない記法のURLと記法の無いURLの埋め込みの頁を開き、帯を押して知らせを読む",
+  async () => {
+    const plain = new URL(editorUrl(SOURCE)).hash;
+    // URLの形が違う時は件が先に判定で落ちるので開かない
+    if (!plain.startsWith("#n=")) return { plain, opened: undefined };
+    const opened = await withParent(
+      [
+        { id: "plain", src: `${SITE}embed?controls=full${plain}` },
+        { id: "empty", src: `${SITE}embed` },
+      ],
+      async (page) => {
+        const from = async (frame: string, type: string): Promise<unknown[]> =>
+          (await received(page))
+            .filter((m) => m.frame === frame && m.type === type)
+            .map((m) => m.detail);
+        const step = inOrder();
+        // 描けた知らせと描けなかった知らせ
+        const rendered = await step("縮めていない記法の頁の描けた知らせを待つ", () =>
+          readUntilEqual(() => from("plain", "dragon-render"), PLAIN_RENDERED, 6000),
+        );
+        const emptyRenders = await step("記法の無い頁の描けなかった知らせを待つ", () =>
+          readUntil(
+            async () => (await from("empty", "dragon-render")).length,
+            (count) => count === 1,
+            3000,
+          ),
+        );
+        const failed = await step(
+          "記法の無い頁の描けなかった知らせを読む",
+          async () =>
+            (await from("empty", "dragon-render"))[0] as { ok: boolean; errors?: string[] },
+        );
+        // ?lang の無い頁の帯は英語
+        const code = await step(
+          "?lang の無い埋め込みの頁の帯の言葉を読む",
+          async () => (await shapeOf(await frameOf(page, "plain"))).code,
+        );
+        // 段が変わった知らせ
+        const stepped = await step("次の段の釦を押して段が変わった知らせを待つ", async () => {
+          await (await frameOf(page, "plain")).locator('button[data-dragon="next"]').click();
+          return readUntil(
+            async () =>
+              (await from("plain", "dragon-step")).some((d) => (d as { step: number }).step === 1),
+            (seen) => seen,
+            3000,
+          );
+        });
+        // エクスポートした知らせ
+        const exported = await step(
+          "帯のエクスポートの窓から記法を保存し、エクスポートした知らせを待つ",
+          async () => {
+            const frame = await frameOf(page, "plain");
+            await frame.locator(".export-toggle").click();
+            await Promise.all([
+              page.waitForEvent("download", { timeout: 4000 }),
+              frame.locator('[data-menu="export"] [data-format="dragon"]').click(),
+            ]);
+            return readUntilEqual(() => from("plain", "dragon-export"), PLAIN_EXPORTED, 3000);
+          },
+        );
+        // エディタで開いた知らせ
+        const shared = await step(
+          "帯のエディタのボタンを押し、エディタで開いた知らせを待つ",
+          async () => {
+            const frame = await frameOf(page, "plain");
+            await Promise.all([
+              page.context().waitForEvent("page", { timeout: 4000 }),
+              frame.locator(".dg-header-actions > a.editor").click(),
+            ]);
+            return readUntilEqual(() => from("plain", "dragon-share"), PLAIN_SHARED, 3000);
+          },
+        );
+        // 知らせは見本帳の置き場から届く
+        const origins = await step("知らせを送った置き場を読む", async () => [
+          ...new Set((await received(page)).map((m) => m.origin)),
+        ]);
+        return { rendered, emptyRenders, failed, code, stepped, exported, shared, origins };
+      },
+    );
+    return { plain, opened };
+  },
+);
 
 describe("見本帳の埋め込みの頁 (#3700)", () => {
   it("embed-page-renders-hash-notation", () => {
@@ -221,6 +270,7 @@ describe("見本帳の埋め込みの頁 (#3700)", () => {
     const seen = parented(opened);
     // 縮めた記法を帯つきの図にし、帯の言葉は ?lang=ja に従い、見本帳の上の帯を出さない
     expect(seen.shape.get()).toEqual(PACKED_SHAPE);
+    expect(seen.playback.get()).toBe(0);
     // 記法の無いURLは図を置かず、誤りの文を出す
     const empty = seen.empty.get();
     expect({ buttons: empty.buttons, drawn: empty.drawn, siteHeader: empty.siteHeader }, "記法の無い埋め込みの頁").toEqual({ buttons: [], drawn: false, siteHeader: false });

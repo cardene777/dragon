@@ -19,7 +19,7 @@ state States of a ticket
 
 box open as Open [color: amber]
 box working as In progress [color: blue]
-box solved as Solved [color: green]
+box solved as Solved [color: blue]
 box closed as Closed [color: slate]
 
 open -> closed: No reply in 7 days

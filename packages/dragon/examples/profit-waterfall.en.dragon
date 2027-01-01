@@ -1,0 +1,22 @@
+// From sales to what is left, one cost at a time.
+chart What is left of the sales, in $1000s [shape: waterfall]
+item sales as Sales [color: blue, icon: tabler:building-store]
+item buy as Stock [icon: tabler:package]
+item ship as Shipping [icon: tabler:truck]
+item pay as Wages [icon: tabler:users]
+item ad as Ads [icon: tabler:speakerphone]
+item left as Left over [color: green, icon: tabler:pig-money]
+about sales: Money received for shoes and other items last month.
+about buy: What the shop paid the factory for the shoes it sold.
+about ship: Parcels to customers and returns.
+about pay: Two shop staff and one helper.
+about ad: Ads on the search page.
+about left: Goes to next month's stock and to savings.
+step Take away
+  say Of 728 in sales, 154 is left.
+  set sales: 728
+  set buy: -380
+  set ship: -84
+  set pay: -70
+  set ad: -40
+  set left: 154

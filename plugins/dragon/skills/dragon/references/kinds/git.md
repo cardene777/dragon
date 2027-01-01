@@ -14,7 +14,7 @@ Each branch gets its own band. Steps add commits and move refs.
 | `branch <name> [note: <note>]` | Before the first step | A band. Bands stack from the top in the order declared. Declare the target branch first |
 | `box <id> as <name> [note: ...]` | Before the first step | Optional. Something that changes outside commits, such as the worktree or a remote |
 | `strip <title>: <field>, ...` | Before the first step | Optional. Where each ref points, for example `strip Refs: main, feature, HEAD` |
-| `commit <id> on <branch> [hash: <hash>, note: <note>]` | In a step | A commit at the tip of the branch. The branch ref moves to it |
+| `commit <id> on <branch> [hash: <hash>, note: <note>, tag: <version>]` | In a step | A commit at the tip of the branch. The branch ref moves to it. `tag` adds a version label to the commit |
 | `commit <id> on <branch> merge <other> [...]` | In a step | A merge commit with two parents: the tip of `<branch>` and the tip of `<other>` |
 | `commit <id> on <branch> copy <source> [...]` | In a step | A replayed copy of `<source>` (rebase, cherry-pick). It does not move the branch ref |
 | `<branch> from <commit>` | In a step | Cuts a branch at a commit. `HEAD` moves to that branch |
@@ -64,4 +64,54 @@ step Fast-forward main
   code git switch main && git merge --ff-only feature
   main -> D: fast-forward
   set main: D
+```
+
+## The same diagram in JSON
+
+This short JSON draws the [git example in the cheatsheet](../cheatsheet.md#git).
+
+```json
+{
+  "kind": "git",
+  "title": "Merge a feature",
+  "branches": [
+    {
+      "id": "main"
+    },
+    {
+      "id": "feature"
+    }
+  ],
+  "steps": [
+    {
+      "title": "Work on a branch",
+      "say": "feature is cut from A and gets commit B.",
+      "lines": [
+        {
+          "commit": "A",
+          "on": "main"
+        },
+        {
+          "branch": "feature",
+          "from": "A"
+        },
+        {
+          "commit": "B",
+          "on": "feature"
+        }
+      ]
+    },
+    {
+      "title": "Merge",
+      "say": "main takes feature with a merge commit.",
+      "lines": [
+        {
+          "commit": "M",
+          "merge": "feature",
+          "on": "main"
+        }
+      ]
+    }
+  ]
+}
 ```

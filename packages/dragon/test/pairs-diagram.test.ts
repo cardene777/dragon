@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /**
- * 部品の対応の図 (`pairs`、#4178)。
+ * 対比図 (`pairs`、#4178)。
  *
  * 2 つの仕組みの部品を左右の列に並べ、同じ役の部品を 1 組ずつ結び、最後に違う所を並べる。原本の JSON の `kind` は `pairs`。
  * 既定の見え方は、2 つの列を両端に丸の印の付いた矢印の無い線で結び、線の中ほどに対の中身を出す形 (step 2 の案D)。
  * 頭の行の `[look: middle]` で、対の中身を真ん中の列の札に置く形 (案E) を選べる。
  * 記法の細部と、描いた結果が持つ物 (並べた所の欄と SVG の印) は `docs/design/specs/stock-pairs.md` が持つ。
- * 原本の形、見本、手引き、1 file の再生の script、軽い入口は、物の集まりの図と共に `stock-diagram.test.ts` が確かめる。
+ * 原本の形、見本、手引き、1 file の再生の script、軽い入口は、割り当て図と共に `stock-diagram.test.ts` が確かめる。
  * 種類の登録の file がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
  */
 import { expect, it } from "vitest";

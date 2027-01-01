@@ -12,10 +12,21 @@
  * 段を 2 つ以上持つ図は、左上に今の段の札を出す。
  * 字の重なりがある時は、今の段で重なる字を再生の部品に点線で囲ませ、知らせの欄の段の札で頼まれた段へ移って止める (#3178)。
  */
-import { type Diagram, LINE_STYLES, type LineStyle, type Overlap, PALETTES, type Player, printNotation, renderDiagram, type Theme, type Timeline } from "@cardenelabs/dragon/light";
+import {
+  type Diagram,
+  LINE_STYLES,
+  type LineStyle,
+  type Overlap,
+  type Player,
+  printNotation,
+  renderDiagram,
+  type Theme,
+  type Timeline,
+} from "@cardenelabs/dragon/light";
 import { type CSSProperties, type ReactElement, useEffect, useRef, useState } from "react";
 
-import { FigureWaiting } from "../site/KindState";
+import { FigureWaiting } from "../site/FigureWaiting";
+import { SITE_PALETTES } from "../site/site-colors";
 import { usePhone } from "../site/usePhone";
 import { type Lang, TEXT } from "../text";
 import { type ExportFigure, ExportMenu, exportFigureIn } from "./ExportMenu";
@@ -77,7 +88,7 @@ export function Stage({ diagram, palette, onPalette, theme, lang, kept, fileName
   const [say, setSay] = useState(1);
   const [full, setFull] = useState(false);
   // 線の描き方は色味と同じく描く時に選び、記法には書かない (#3643)
-  const [line, setLine] = useState<LineStyle>("ruler");
+  const [line, setLine] = useState<LineStyle>("pen");
   const phone = usePhone();
   const player = useRef<Player | null>(null);
   const fit = useFittedFigure(host, diagram, {
@@ -125,9 +136,16 @@ export function Stage({ diagram, palette, onPalette, theme, lang, kept, fileName
     setFactor(zoomed(fit.scale, factor * by) / fit.scale);
   };
   /** 今置いている図の SVG か、HTML で描く図 (判定の表) の根の要素。書き出す釦が書き出す入口へ渡す */
-  const figure = (): ExportFigure | null => exportFigureIn(host.current, () => (diagram ? renderDiagram(diagram, { picture: true, palette, theme, lang }).svg : undefined));
+  const figure = (film = false): ExportFigure | null =>
+    exportFigureIn(
+      host.current,
+      () =>
+        diagram ? renderDiagram(diagram, { picture: true, palette, theme, lang }).svg : undefined,
+      film,
+    );
   /** 今の図の 1 周の秒と段ごとの止め絵の時刻。GIF の色の表を `dragon export` と同じ絵から作るために渡す */
-  const figureTimeline = (): Timeline | undefined => (diagram ? renderDiagram(diagram, { palette, theme, lang }).timeline : undefined);
+  const figureTimeline = (): Timeline | undefined =>
+    diagram ? renderDiagram(diagram, { palette, theme, lang }).timeline : undefined;
   const figureStyle = {
     ...(fit && scale !== null ? { "--fig-w": `${fit.width * scale}px` } : {}),
     "--say": String(say),
@@ -142,7 +160,7 @@ export function Stage({ diagram, palette, onPalette, theme, lang, kept, fileName
         </span>
         {/* 釦と見本の丸を分け、指で触る時は丸の大きさのまま釦だけを 44px にする (#3077) */}
         <div className="pg-swatches" role="group" aria-label={t.palette}>
-          {Object.values(PALETTES).map((p) => (
+          {SITE_PALETTES.map((p) => (
             <button
               key={p.id}
               type="button"
@@ -184,26 +202,50 @@ export function Stage({ diagram, palette, onPalette, theme, lang, kept, fileName
         <Tool name="grid" icon="grid" label={t.stage.grid} pressed={grid} onClick={() => setGrid(!grid)} />
         <Tool name="fullscreen" icon="fullscreen" label={t.stage.fullscreen} pressed={full} onClick={toggleFull} />
         <span className="pg-tool-sep" aria-hidden="true" />
-        {!phone && <Tool name="fit" icon="fit" label={t.stage.fit} disabled={!fit} onClick={() => setFactor(1)} />}
-        <Tool name="zoom-out" icon="zoom-out" label={t.stage.zoomOut} disabled={!fit || scale === ZOOM_RANGE[0]} onClick={() => zoomBy(1 / ZOOM_STEP)} />
-        {phone && (
-          <button
-            type="button"
-            className="pg-tool pg-zoom-fit"
-            data-playground="zoom-level"
-            aria-label={`${t.stage.fit} (${level})`}
-            title={t.stage.fit}
-            disabled={!fit}
-            onClick={() => setFactor(1)}
-          >
-            {level}
-          </button>
-        )}
-        <Tool name="zoom-in" icon="zoom-in" label={t.stage.zoomIn} disabled={!fit || scale === ZOOM_RANGE[1]} onClick={() => zoomBy(ZOOM_STEP)} />
-        {!phone && (
-          <span className="pg-zoom" data-playground="zoom-level" aria-label={t.stage.zoom}>
-            {level}
-          </span>
+        {fit && (
+          <>
+            {!phone && (
+              <Tool
+                name="fit"
+                icon="fit"
+                label={t.stage.fit}
+                disabled={!fit}
+                onClick={() => setFactor(1)}
+              />
+            )}
+            <Tool
+              name="zoom-out"
+              icon="zoom-out"
+              label={t.stage.zoomOut}
+              disabled={!fit || scale === ZOOM_RANGE[0]}
+              onClick={() => zoomBy(1 / ZOOM_STEP)}
+            />
+            {phone && (
+              <button
+                type="button"
+                className="pg-tool pg-zoom-fit"
+                data-playground="zoom-level"
+                aria-label={`${t.stage.fit} (${level})`}
+                title={t.stage.fit}
+                disabled={!fit}
+                onClick={() => setFactor(1)}
+              >
+                {level}
+              </button>
+            )}
+            <Tool
+              name="zoom-in"
+              icon="zoom-in"
+              label={t.stage.zoomIn}
+              disabled={!fit || scale === ZOOM_RANGE[1]}
+              onClick={() => zoomBy(ZOOM_STEP)}
+            />
+            {!phone && (
+              <span className="pg-zoom" data-playground="zoom-level" aria-label={t.stage.zoom}>
+                {level}
+              </span>
+            )}
+          </>
         )}
         {/* 今の図を PNG、SVG、GIF、MP4、HTML に書き出す (#3644、#3667)。道具の列の右端に置き、携帯の幅では区切りを省いて列を短く保つ。HTML には描けた図を記法に戻して渡す */}
         {!phone && <span className="pg-tool-sep" aria-hidden="true" />}
@@ -211,6 +253,7 @@ export function Stage({ diagram, palette, onPalette, theme, lang, kept, fileName
           t={t.stage}
           lang={lang}
           figure={figure}
+          diagram={() => diagram ?? null}
           timeline={figureTimeline}
           source={() => (diagram ? printNotation(diagram) : null)}
           palette={palette}

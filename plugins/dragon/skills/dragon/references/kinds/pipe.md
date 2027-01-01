@@ -54,13 +54,15 @@ Pick `architecture` instead when the explanation is about which contracts exist 
 - Inside a `[call: static]` call, no balance, value, event or ETH can change.
 - `note`, `act`, `strip`, `set` and `color` do not exist in pipe.
 
+A recipient needs a `hold` declaration only if it starts with a balance you want to show; an unlisted starting balance is zero. A `move` to a person does not open a call, so it does not require `return`. Close an actual call with `return` or `revert`.
+
 ## How to write it well
 
 - One step per call or effect reads best. Put a `move` with its `emit`, or a call with its `return`, in one step when they explain one thing.
 - Call the token contract before moving its balance (`router -> usdc: transferFrom`, then `move usdc: ...`).
 - Show the user's limit with a `check` (`check pool: 0.05 WETH >= 0.04 WETH`).
 - Fold long inner call chains with `[fold]` so the outer story stays short.
-- The player does not show the `say` body under a pipe diagram. Put a point the reader must not miss in `gist`, such as the step where every change becomes final.
+- The player does not show the `say` body under a money flow. Put a point the reader must not miss in `gist`, such as the step where every change becomes final.
 
 ## Example
 
@@ -98,4 +100,56 @@ step The payment is final
   write shop: "paid[alice]" 80
   emit shop: Paid(alice, 80)
   return shop: true
+```
+
+## The same diagram in JSON
+
+This short JSON draws the [pipe example in the cheatsheet](../cheatsheet.md#pipe).
+
+```json
+{
+  "kind": "pipe",
+  "title": "Pay a shop",
+  "boxes": [
+    {
+      "id": "alice",
+      "name": "Alice"
+    },
+    {
+      "id": "shop",
+      "name": "Shop"
+    },
+    {
+      "id": "usdc",
+      "name": "USDC"
+    }
+  ],
+  "steps": [
+    {
+      "title": "Pay",
+      "say": "Alice asks USDC to send 30 to the shop.",
+      "lines": [
+        {
+          "from": "alice",
+          "to": "usdc",
+          "text": "transfer shop 30"
+        },
+        {
+          "move": "usdc",
+          "amount": "30",
+          "from": "alice",
+          "to": "shop"
+        },
+        {
+          "return": "usdc",
+          "value": "true"
+        }
+      ]
+    }
+  ],
+  "hold": {
+    "alice": "100 USDC",
+    "shop": "0 USDC"
+  }
+}
 ```

@@ -23,7 +23,7 @@ import { cs } from "../color/draw";
  */
 export interface ChartTextOptions {
   shown?: Shown[];
-  anchor?: "start" | "middle";
+  anchor?: "start" | "middle" | "end";
   motion?: string;
   ring?: Ink["ring"];
   size?: number;

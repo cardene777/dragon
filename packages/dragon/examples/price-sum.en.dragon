@@ -1,0 +1,12 @@
+// The price to pay, shown as adding and subtracting.
+sum How the price is worked out
+about shoe: The price of one pair of white running shoes, tax included.
+about ship: From Tokyo to Osaka. Free when the order is over $100.
+about off: For the first order only.
+about total: The amount charged to the card.
+step Add and subtract
+  say Add shipping to the shoes, then take the discount off.
+  term shoe as Shoes: $85 [icon: shopping-bag]
+  term ship as Shipping: $8 [op: +, icon: truck]
+  term off as First order: $5 [op: −, icon: tag]
+  term total as You pay: $88 [op: =, main, icon: wallet]

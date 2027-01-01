@@ -2,6 +2,8 @@
  * `group` のブロックの読み方 (#3349)。読む処理と書き戻す処理と日英の誤りの文を、入口に置く定義 (`block.ts`) と分けて持つ。
  * 軽い入口は、後から読む図の種類の個別ブロックの読み方を、書いた図が使う時に読む
  */
+import { groupPlacement } from "../../layout/placement-read";
+import { moveText } from "../../layout/placement";
 import { attrs, shown } from "../../print-kit";
 import { fail, readDeclared } from "../../read-kit";
 import type { Region } from "../../schema";
@@ -16,7 +18,6 @@ export interface GroupMessages {
   regionReopened: (id: string) => string;
   gitNoGroup: string;
   treeNoGroup: string;
-  lineupNoGroup: string;
 }
 
 /** 区画を開く行。名前と見た目の属性は、名札と違う物と書いた物だけを書く */
@@ -25,6 +26,8 @@ export const declareRegion = (r: Region): string =>
     ["note", r.note],
     ["color", r.color],
     ["icon", r.icon],
+    ["pad", r.pad === undefined ? undefined : String(r.pad)],
+    ["move", moveText(r.move)],
   ])}`;
 
 export const reading: BlockReading<GroupMessages> = {
@@ -35,16 +38,33 @@ export const reading: BlockReading<GroupMessages> = {
       state.beforeSteps(source);
       if (state.kind === "git") throw fail(source, 0, m.gitNoGroup);
       if (state.kind === "tree") throw fail(source, 0, m.treeNoGroup);
-      if (state.kind === "lineup") throw fail(source, 0, m.lineupNoGroup);
-      if (figure.group) throw fail(source, 0, m.nestedGroup);
+      const placement = state.rules?.placement;
+      if (figure.group && (!placement || placement.groups === false))
+        throw fail(source, 0, m.nestedGroup);
       const declared = readDeclared(source, "group", state.attrs.group ?? [], m);
-      if (figure.regions.some((region) => region.id === declared.id)) {
-        if (declared.name !== undefined || declared.attrs.size > 0) throw fail(source, 0, m.regionReopened(declared.id));
+      const existing = figure.regions.find((region) => region.id === declared.id);
+      if (existing) {
+        if (
+          declared.name !== undefined ||
+          declared.attrs.size > 0 ||
+          existing.parent !== figure.group?.id
+        )
+          throw fail(source, 0, m.regionReopened(declared.id));
       } else {
         state.claim(source, declared.id, declared.idAt);
-        figure.regions.push({ id: declared.id, name: declared.name ?? declared.id, ...readLook(source, declared.attrs, m) });
+        figure.regions.push({
+          id: declared.id,
+          name: declared.name ?? declared.id,
+          ...readLook(source, declared.attrs, m),
+          ...groupPlacement(source, declared.attrs, state),
+          ...(figure.group ? { parent: figure.group.id } : {}),
+        });
       }
-      figure.group = { source, id: declared.id };
+      figure.group = {
+        source,
+        id: declared.id,
+        ...(figure.group ? { previous: figure.group } : {}),
+      };
     },
     // `end` は開いた区画を閉じ、区画を開いていない時は書いている場面を閉じる (#3878)
     end: (source, state) => {
@@ -54,7 +74,7 @@ export const reading: BlockReading<GroupMessages> = {
         return;
       }
       if (!state.figure.group) throw fail(source, 0, state.m.strayEnd);
-      state.figure.group = undefined;
+      state.figure.group = state.figure.group.previous;
     },
   },
   print: none("区画の行は書き戻すと箱の行と同じ並びに入るので、箱のブロックの宣言を書く処理が declareRegion で書く"),
@@ -67,7 +87,6 @@ export const reading: BlockReading<GroupMessages> = {
       regionReopened: (id) => `group ${id} は宣言済み。もう一度開く時は group ${id} だけを書き、名前と属性は最初の宣言に書く`,
       gitNoGroup: "git (枝分かれの図) には group を書けない。枝は branch の行で宣言する",
       treeNoGroup: "tree (木の図) には group を書けない。木の箱は leaf と node の行で書く",
-      lineupNoGroup: "lineup (列の図) には group を書けない。列は box の行で宣言する",
     },
     en: {
       nestedGroup: "A group cannot hold another group. Close it with end first",
@@ -77,7 +96,6 @@ export const reading: BlockReading<GroupMessages> = {
       regionReopened: (id) => `group ${id} is already declared. To open it again, write only group ${id}; put the name and attributes on the first one`,
       gitNoGroup: "A git diagram takes no group. Declare branches with branch lines",
       treeNoGroup: "A tree diagram takes no group. Write the tree boxes with leaf and node lines",
-      lineupNoGroup: "A lineup diagram takes no group. Declare the lanes with box lines",
     },
   },
 };

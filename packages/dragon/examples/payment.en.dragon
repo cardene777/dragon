@@ -1,4 +1,4 @@
-// Payment and later notice example. Money moves as a coin, and the strip follows the order state
+// A customer pays by card, and the shop hears about it later.
 sequence Pay by card and get notified later
 
 box customer as Customer [note: pays, color: slate, icon: user]

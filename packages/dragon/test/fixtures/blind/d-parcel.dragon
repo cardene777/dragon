@@ -1,0 +1,37 @@
+state 荷物の状態
+
+box accept as 受付 [color: slate, icon: box]
+box move as 輸送中 [color: blue, icon: truck]
+box out as 配達中 [color: blue, icon: truck]
+box absent as 不在 [color: amber, icon: clock]
+box done as 配達完了 [color: green, icon: check]
+box back as 返送 [color: rose, icon: undo]
+
+absent -> back: 保管期限切れ
+out -> back: 受け取り拒否
+back -> finish
+
+step 受け付ける
+  say 荷物を窓口で受け付けます。
+  start -> accept: 持ち込み
+
+step 運ぶ
+  say 荷物は配達先の近くの営業所へ運ばれます。
+  accept -> move: 発送
+
+step 配達に出る
+  say 営業所から配達に出ます。
+  move -> out: 持ち出し
+
+step 不在になる
+  say 届け先が留守だったので、荷物を持ち帰ります。
+  out -> absent: 留守
+
+step 再配達する
+  say 再配達の依頼を受けて、もう一度配達に出ます。
+  absent -> out: 再配達の依頼
+
+step 届ける
+  say 受け取りが済んで、配達完了になります。
+  out -> done: 受け取り
+  done -> finish

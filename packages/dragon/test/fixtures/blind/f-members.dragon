@@ -1,0 +1,29 @@
+chart 2店の会員数 [shape: line, unit: 人]
+
+item station as 駅前店 [color: blue]
+item suburb as 郊外店 [color: amber]
+
+step 2022年
+  say 始めは駅前店が郊外店の2倍です。
+  set station: 400
+  set suburb: 200
+
+step 2023年
+  say どちらの店も会員が増えます。
+  set station: 520
+  set suburb: 310
+
+step 2024年
+  say 郊外店の伸びが大きくなります。
+  set station: 580
+  set suburb: 450
+
+step 2025年
+  say 郊外店が駅前店に追い付きます。
+  set station: 610
+  set suburb: 600
+
+step 2026年
+  say 郊外店が駅前店を追い越します。
+  set station: 630
+  set suburb: 720

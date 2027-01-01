@@ -13,7 +13,7 @@ step Line up the bottom pages
   leaf Plans
   leaf Quote
   leaf News
-  leaf TechPosts
+  leaf tech-posts as Tech posts
   leaf About
   leaf Careers
   leaf Contact
@@ -22,7 +22,7 @@ step Group them into sections
   say Group the bottom pages under four section pages, Products, Pricing, Blog and Company. A section page is the way into its pages.
   node Products of Features, Cases
   node Pricing of Plans, Quote
-  node Blog of News, TechPosts
+  node Blog of News, tech-posts
   node Company of About, Careers, Contact
 
 step Place the home page

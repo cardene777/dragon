@@ -13,11 +13,12 @@
  * 表どうしの関係の図 (#3618) も箱を持たず、表を `table` の行で宣言するので、箱のブロックを描かない図の種類に書く。
  * 集合の重なりの図 (#3620) も箱を持たず、集まりを `item` の行で宣言するので、箱のブロックを描かない図の種類に書く。
  */
+import { BOX_PAINT_KEYS } from "./appearance";
 import type { Block } from "../block";
 
 export const block: Block = {
   name: "box",
   rank: 20,
-  attach: { how: "place", except: ["try", "chart", "mind", "er", "venn"] },
-  words: { heads: ["box"], attrs: { box: ["note"] } },
+  attach: { how: "place", except: ["try", "chart", "mind", "er", "venn", "sum", "stat", "parts"] },
+  words: { heads: ["box"], attrs: { box: ["note", "in", "amount", ...BOX_PAINT_KEYS] } },
 };

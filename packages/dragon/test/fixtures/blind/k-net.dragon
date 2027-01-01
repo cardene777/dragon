@@ -1,0 +1,20 @@
+net 友だちの関係
+group school as 学校の仲間 [color: blue]
+  box aoi as あおい [icon: user]
+  box ren as れん [icon: user]
+  box yui as ゆい [icon: user]
+end
+group club as 習い事の仲間 [color: green]
+  box sora as そら [icon: user]
+  box hina as ひな [icon: user]
+  box kai as かい [icon: user]
+end
+step よく話す回数
+  say 線の言葉は1か月に話した回数です。
+  aoi -> ren: 40回
+  aoi -> yui: 25回
+  ren -> yui: 18回
+  sora -> hina: 32回
+  sora -> kai: 21回
+  hina -> kai: 12回
+  yui -> sora: 5回

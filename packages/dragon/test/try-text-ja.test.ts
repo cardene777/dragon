@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 試す図が日本語で出す字は、和文と英数字の名前や数の間に空白を置かない (#3509)。
+ * シミュレーション図が日本語で出す字は、和文と英数字の名前や数の間に空白を置かない (#3509)。
  *
  * 送った後の段の本文、記録の番号、待ち行列の案内、関門で止まった節の行を、英字の名札を持つ図で確かめる。
  * 英語の字は語の間に空白を置くので、今の字のまま変えない。
@@ -71,15 +71,24 @@ describe("試す図の日本語の字の空白 (#3509)", () => {
     for (const text of texts) expect(text, `和文と英数字の間に空白を持つ字: ${text}`).not.toMatch(GAP);
   });
 
-  it("try-ja-draws-labels-without-space", () => {
-    const rendered = draw("renderDiagram")(parsedTry(SOURCE), { lang: "ja" });
-    const layout = rendered.layout as unknown as Placed;
-    const rejects = layout.logs.find((l) => l.id === "rejects");
-    expect(rejects?.labels[1], "記録の番号の字").toBe("記録1");
-    expect(rejects?.stops?.[1]?.at, "関門で止まった節の行").toBe("gateで止まった");
-    expect(rendered.svg, "待ち行列の案内").toContain("次は上から1件");
-    expect(rendered.svg, "待ち行列の案内が数の前後に空白を持つ").not.toContain("次は上から 1 件");
-  });
+  it.each(["classic", "handwritten"] as const)(
+    "try-ja-draws-labels-without-space (%s)",
+    (design) => {
+      const options = design === "classic" ? { design } : {};
+      const rendered = draw("renderDiagram")(parsedTry(SOURCE), { lang: "ja", ...options });
+      const layout = rendered.layout as unknown as Placed;
+      const rejects = layout.logs.find((l) => l.id === "rejects");
+      expect(rejects?.labels[1], "記録の番号の字").toBe("記録1");
+      expect(rejects?.stops?.[1]?.at, "関門で止まった節の行").toBe("gateで止まった");
+      if (design === "classic") {
+        expect(rendered.svg, "待ち行列の案内").toContain("次は上から1件");
+      } else {
+        expect(rendered.svg, "記録に入った件数の字").toContain(">1件</text>");
+        expect(rendered.svg, "記録に入った件数の字に空白がある").not.toContain(">1 件</text>");
+      }
+      expect(rendered.svg, "待ち行列の案内が数の前後に空白を持つ").not.toContain("次は上から 1 件");
+    },
+  );
 
   it("try-text-en-keeps-spaces", () => {
     const en = TRY_TEXT.en;

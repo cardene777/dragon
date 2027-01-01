@@ -111,7 +111,7 @@ export function settleTry(state: ParseState, head?: SourceLine): void {
   const spec = state.figure.try;
   if (state.kind !== "try" || spec.run) return;
   const shape = state.head.get("shape");
-  if (head && shape && shape.value !== "scenes") throw fail(head, valueAt(head, shape), state.m.tryBadShape(shape.value));
+  if (head && shape && shape.value !== "scenes" && shape.value !== "legacy") throw fail(head, valueAt(head, shape), state.m.tryBadShape(shape.value));
   for (const check of spec.pending) check();
   if (head && scenesShape(state)) settleScenes(state, head);
   spec.run = new TryRun({ parts: spec.parts, items: spec.items, checks: spec.checks });

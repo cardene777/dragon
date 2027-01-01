@@ -36,7 +36,7 @@ export default defineConfig({
      */
     testTimeout: testLimitMs(),
     hookTimeout: testLimitMs(),
-    setupFiles: ["./test-support/test-limit-guard.ts"],
+    setupFiles: ["./test-support/test-limit-guard.ts", "./test-support/browser-globals.ts"],
     /*
      * 同時に動かす数は 4 に留める (#3268)。
      *

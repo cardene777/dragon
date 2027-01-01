@@ -8,6 +8,11 @@
  */
 import type { ColorKey } from "./values";
 
+export const TRY_PRIMARY = {
+  light: { fill: "#22392d", ink: "#fffcf6" },
+  dark: { fill: "#e1f6df", ink: "#222326" },
+} as const;
+
 /**
  * 図の幅の下限 `width`、外周の余白 `margin`、部品どうしの間 `gap`。部品は書いた順に上から積む。
  * `head` は部品の題で、部品の上端から題の基準線まで `titleY`、中身の上端まで `body`。

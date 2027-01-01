@@ -20,6 +20,8 @@ import { LAYERS_MOST, LINEUP_SHAPES } from "./limits";
 type Banded = "layers" | "stairs";
 
 export interface LayersMessages {
+  lineupNoGroup: string;
+  lineupNoAct: string;
   /** 列の図の `shape` に書ける見た目のほかの値を書いた */
   lineupBadShape: (shapes: readonly string[]) => string;
   /** 層の見た目か階段の見た目の列の図に、上限を超える箱を書いた */
@@ -56,6 +58,8 @@ export function checkShapeHead(source: SourceLine, word: string, state: ParseSta
   // 見た目の値は最初の段を始める時に確かめるので、ここでは書ける見た目と書いた時だけを数える
   if (state.kind !== "lineup") return;
   const { m } = state;
+  if (word === "group") throw fail(source, 0, m.lineupNoGroup);
+  if (word === "act") throw fail(source, 0, m.lineupNoAct);
   const shape = state.figure.lineup.shape?.value;
   if (shape === "stations" && STATIONS_UNDRAWN.includes(word)) throw fail(source, 0, m.stationsNoLine(word));
   const banded = shape === "layers" || shape === "stairs" ? shape : undefined;
@@ -91,6 +95,8 @@ const UNITS = Object.keys(TIME_UNITS).join(" / ");
 
 export const LAYERS_MESSAGES: { ja: LayersMessages; en: LayersMessages } = {
   ja: {
+    lineupNoGroup: "lineup (列の図) には group を書けない。列は box の行で宣言する",
+    lineupNoAct: "lineup (列の図) には act の行を書けない。列の値の札は note の行で書き換える",
     lineupBadShape: (shapes) => `lineup (列の図) の shape には ${list(shapes)} を書く`,
     layersTooMany: (most, shape) => `${LOOKS.ja[shape]} (shape: ${shape}) の層は ${most} つまでにする`,
     layersNoLine: (word, shape) => `${LOOKS.ja[shape]} (shape: ${shape}) では ${word} を書けない。札の居る層は line の行で、層の印は note の行で書く`,
@@ -100,6 +106,9 @@ export const LAYERS_MESSAGES: { ja: LayersMessages; en: LayersMessages } = {
     stairsTime: (id) => `${id} に time を書く。階段の見た目 (shape: stairs) では、time を全ての box に書くか、どの box にも書かない`,
   },
   en: {
+    lineupNoGroup: "A lineup diagram takes no group. Declare the lanes with box lines",
+    lineupNoAct:
+      "A lineup diagram takes no act lines. Rewrite the value chip of a lane with a note line",
     lineupBadShape: (shapes) => `Write ${list(shapes)} for shape in a lineup diagram`,
     layersTooMany: (most, shape) => `${LOOKS.en[shape]} (shape: ${shape}) takes at most ${most} layers`,
     layersNoLine: (word, shape) => `${LOOKS.en[shape]} (shape: ${shape}) takes no ${word}. Write the layer of a card with line and the mark of a layer with note`,

@@ -1,0 +1,8 @@
+layers 靴の店のページを支える物
+box look as 見た目 [note: 写真と文字とボタン, icon: image]
+box cart as 注文の仕組み [note: かごと支払い, color: green, icon: shopping-cart]
+gauge amount as 量の目盛り [on: look, limit: 10, unit: 足, over: 上限]
+
+step 見る
+  say 結果を確かめる。
+  set amount: 4

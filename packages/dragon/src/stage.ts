@@ -181,6 +181,7 @@ export interface BoardBox {
   name: string;
   status?: string;
   color?: StageColor;
+  authoredColor?: true;
   rows: BoardRow[];
   more: number;
 }
@@ -443,7 +444,7 @@ export const stageEvents = (step: Step): StageEvent[] =>
 export class BoardRun {
   private readonly boxes: Map<
     string,
-    { name: string; status?: string; color?: StageColor; rows: BoardRow[] }
+    Pick<BoardBox, "name" | "status" | "color" | "authoredColor" | "rows">
   >;
   private readonly names: Map<string, string>;
   private n = 0;
@@ -478,6 +479,7 @@ export class BoardRun {
         box.name = this.names.get(id) ?? id;
         delete box.status;
         delete box.color;
+        delete box.authoredColor;
       }
       this.inspect = this.freshInspect();
     } else if (event.type === "deliver") {
@@ -493,6 +495,7 @@ export class BoardRun {
       if (box) {
         box.status = TRY_TEXT[this.lang].inspectGot(event.word);
         box.color = event.ok ? "green" : "amber";
+        delete box.authoredColor;
       }
     } else if (event.type === "rename") {
       const box = this.boxes.get(event.id);
@@ -504,8 +507,13 @@ export class BoardRun {
         const box = this.boxes.get(id);
         if (!box) continue;
         box.status = event.text;
-        if (event.color !== undefined) box.color = event.color;
-        else delete box.color;
+        if (event.color !== undefined) {
+          box.color = event.color;
+          box.authoredColor = true;
+        } else {
+          delete box.color;
+          delete box.authoredColor;
+        }
       }
     } else if (event.type === "answer") {
       this.answer = {
@@ -525,6 +533,7 @@ export class BoardRun {
         name: box.name,
         ...(box.status !== undefined ? { status: box.status } : {}),
         ...(box.color !== undefined ? { color: box.color } : {}),
+        ...(box.authoredColor ? { authoredColor: true } : {}),
         rows: rows.map((r) => ({ ...r })),
         more: box.rows.length - rows.length,
       };

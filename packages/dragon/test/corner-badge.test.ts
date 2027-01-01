@@ -56,7 +56,7 @@ describe("線の無い段の番号を箱の左上の角に置く (#3187)", () =>
 
   it("corner-badge-centered-on-corner", () => {
     for (const { file, step, box: id } of CORNERS) {
-      const { layout } = renderDiagram(fixture(file));
+      const { layout } = renderDiagram(fixture(file), { design: "classic" });
       const badge = layout.badges.find((b) => b.step === step);
       const box = layout.boxes.find((b) => b.id === id);
       if (!badge || !box) throw new Error(`${file} の段 ${step + 1} の番号か箱 ${id} が無い`);
@@ -65,7 +65,7 @@ describe("線の無い段の番号を箱の左上の角に置く (#3187)", () =>
   });
 
   it("corner-badge-strip-inside-corner", () => {
-    const { layout } = renderDiagram(fixture("repeat-corner.dragon"));
+    const { layout } = renderDiagram(fixture("repeat-corner.dragon"), { design: "classic" });
     const { strip } = layout;
     if (!strip) throw new Error("repeat-corner.dragon に中身の帯が無い");
     // 4 段目と 5 段目は中身の帯だけを書き換える。4 段目は帯の左上の角の丸みの中に置き、5 段目はその脇に並ぶ (#3525)

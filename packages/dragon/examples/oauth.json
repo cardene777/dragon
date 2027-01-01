@@ -1,7 +1,7 @@
 {
   "version": 2,
   "kind": "sequence",
-  "title": "OAuth 2.0 でログインして API を呼ぶ (認可コードと PKCE)",
+  "title": "OAuth 2.0でログインしてAPIを呼ぶ (認可コードとPKCE)",
   "blocks": {
     "box": [
       {
@@ -47,7 +47,7 @@
   "steps": [
     {
       "title": "ログインを押す",
-      "body": "利用者がアプリのログインを押す。アプリは ID もパスワードも受け取らず、本人の確認を認可サーバーに任せる。",
+      "body": "利用者がアプリのログインを押す。アプリはIDもパスワードも受け取らず、本人の確認を認可サーバーに任せる。",
       "code": "GET /login",
       "events": [
         {
@@ -63,7 +63,7 @@
     },
     {
       "title": "鍵の元を作る",
-      "body": "アプリが使い捨ての code_verifier を作り、その SHA-256 を code_challenge にする。戻りを見分ける state も作り、手元に残す。",
+      "body": "アプリが使い捨てのcode_verifierを作り、そのSHA-256をcode_challengeにする。戻りを見分けるstateも作り、手元に残す。",
       "code": "code_challenge = BASE64URL(SHA-256(code_verifier))",
       "events": [
         {
@@ -85,14 +85,14 @@
     },
     {
       "title": "認可サーバーへ回す",
-      "body": "アプリはブラウザを認可サーバーへリダイレクトする。code_challenge と state は URL に載り、ブラウザを通って運ばれる。",
+      "body": "アプリはブラウザを認可サーバーへリダイレクトする。code_challengeとstateはURLに載り、ブラウザを通って運ばれる。",
       "code": "GET /authorize?code_challenge=…&state=…",
       "events": [
         {
           "type": "edge",
           "from": "アプリ",
           "to": "ブラウザ",
-          "label": "302 で転送",
+          "label": "302で転送",
           "carry": {
             "kind": "tag",
             "text": "challenge"
@@ -112,7 +112,7 @@
     },
     {
       "title": "ログインと同意",
-      "body": "認可サーバーが利用者を確かめ、アプリに渡す範囲 (scope) への同意を取る。パスワードはアプリに一度も渡らない。",
+      "body": "認可サーバーが利用者を確かめ、アプリに渡す範囲 (scope)への同意を取る。パスワードはアプリに一度も渡らない。",
       "events": [
         {
           "type": "edge",
@@ -127,7 +127,7 @@
           "type": "edge",
           "from": "ブラウザ",
           "to": "認可",
-          "label": "ID とパスワードと同意",
+          "label": "IDとパスワードと同意",
           "carry": {
             "kind": "envelope"
           }
@@ -136,14 +136,14 @@
     },
     {
       "title": "認可コードを付けて戻す",
-      "body": "認可サーバーは短命の認可コードを発行し、登録済みの redirect_uri へブラウザを戻す。コードもブラウザを通る。",
+      "body": "認可サーバーは短命の認可コードを発行し、登録済みのredirect_uriへブラウザを戻す。コードもブラウザを通る。",
       "code": "302 redirect_uri?code=…&state=…",
       "events": [
         {
           "type": "edge",
           "from": "認可",
           "to": "ブラウザ",
-          "label": "302 で転送",
+          "label": "302で転送",
           "carry": {
             "kind": "tag",
             "text": "code"
@@ -167,13 +167,13 @@
       ]
     },
     {
-      "title": "state を確かめる",
-      "body": "アプリは戻った state が送った値と同じかを確かめる。違えば他人が仕組んだ戻りとみなして捨てる。",
+      "title": "stateを確かめる",
+      "body": "アプリは戻ったstateが送った値と同じかを確かめる。違えば他人が仕組んだ戻りとみなして捨てる。",
       "events": [
         {
           "type": "action",
           "box": "アプリ",
-          "label": "state を照らす"
+          "label": "stateを照らす"
         },
         {
           "type": "strip",
@@ -184,14 +184,14 @@
     },
     {
       "title": "コードを交換する",
-      "body": "アプリは認可コードと code_verifier を、ブラウザを通さず認可サーバーへ直接送る。",
+      "body": "アプリは認可コードとcode_verifierを、ブラウザを通さず認可サーバーへ直接送る。",
       "code": "POST /token  code=…&code_verifier=…",
       "events": [
         {
           "type": "edge",
           "from": "アプリ",
           "to": "認可",
-          "label": "直接 POST /token",
+          "label": "POST /token",
           "carry": {
             "kind": "tag",
             "text": "code + verifier"
@@ -211,7 +211,7 @@
     },
     {
       "title": "照らし合わせる",
-      "body": "認可サーバーは code_verifier の SHA-256 が最初の code_challenge と同じか、コードが未使用で期限内かを確かめ、コードを使用済みにする。",
+      "body": "認可サーバーはcode_verifierのSHA-256が最初のcode_challengeと同じか、コードが未使用で期限内かを確かめ、コードを使用済みにする。",
       "events": [
         {
           "type": "action",
@@ -227,14 +227,14 @@
     },
     {
       "title": "トークンを返す",
-      "body": "通ればアクセストークンとリフレッシュトークンを返す。コードだけを盗んだ者は code_verifier を知らないので、前の段で弾かれる。",
+      "body": "通ればアクセストークンとリフレッシュトークンを返す。コードだけを盗んだ者はcode_verifierを知らないので、前の段で弾かれる。",
       "code": "access_token, refresh_token, expires_in",
       "events": [
         {
           "type": "edge",
           "from": "認可",
           "to": "アプリ",
-          "label": "直接 200 トークン",
+          "label": "200でトークンを返す",
           "carry": {
             "kind": "tag",
             "text": "access + refresh"
@@ -249,7 +249,7 @@
           "type": "strip",
           "field": "アクセストークン",
           "value": "eyJh…",
-          "tag": "60 分"
+          "tag": "60分"
         },
         {
           "type": "strip",
@@ -260,8 +260,8 @@
       ]
     },
     {
-      "title": "API を呼ぶ",
-      "body": "アプリはアクセストークンを Authorization ヘッダに載せて API を呼ぶ。",
+      "title": "APIを呼ぶ",
+      "body": "アプリはアクセストークンをAuthorizationヘッダに載せてAPIを呼ぶ。",
       "code": "Authorization: Bearer <access_token>",
       "events": [
         {
@@ -278,7 +278,7 @@
     },
     {
       "title": "確かめて返す",
-      "body": "API はトークンの署名、期限、許された範囲を確かめ、通れば利用者のデータを返す。",
+      "body": "APIはトークンの署名、期限、許された範囲を確かめ、通れば利用者のデータを返す。",
       "events": [
         {
           "type": "action",
@@ -289,7 +289,7 @@
           "type": "edge",
           "from": "API",
           "to": "アプリ",
-          "label": "200 データ",
+          "label": "200でデータを返す",
           "carry": {
             "kind": "envelope"
           }

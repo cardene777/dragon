@@ -19,6 +19,7 @@ export interface CardItem {
   name: string;
   in: string[];
   amount?: string;
+  icon?: string;
   total?: "none";
   mark?: string[];
 }

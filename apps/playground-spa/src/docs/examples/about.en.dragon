@@ -1,0 +1,17 @@
+architecture How an order reaches the warehouse
+
+box app as Order page [main, icon: smartphone]
+box ware as Warehouse [icon: package]
+box home as Customer [icon: tabler:home]
+
+about app: The page where people pick shoes and press the order button.
+info app Built with: Next.js, React
+info app When it stops: New orders pause and a notice page appears.
+about ware: Boxes the shoes and ships them the same day.
+about app->ware: Passes the order number and the shoe size.
+menu: below
+
+step Tell
+  app -> ware: new order
+step Deliver
+  ware -> home: ship the shoes

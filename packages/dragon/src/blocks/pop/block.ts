@@ -15,9 +15,74 @@ import type { Block } from "../block";
 export const NOTE_MODES = ["pop", "under"] as const;
 export type NoteMode = (typeof NOTE_MODES)[number];
 
+export interface About {
+  id: string;
+  text: string;
+}
+
+export interface Info extends About {
+  title: string;
+}
+
+export interface DetailKind {
+  sparePaths?: true;
+  resultsOnArrival?: true;
+  preserveWireWeights?: true;
+  insetStamp?: boolean;
+  /** 紙の見た目でだけ替える結果の札の出し方 */
+  reader?: Pick<DetailKind, "resultsOnArrival" | "insetStamp">;
+  headings:
+    | "places"
+    | "procedures"
+    | "flow"
+    | "state"
+    | "sequence"
+    | "history"
+    | "records"
+    | "ideas"
+    | "hierarchy"
+    | "pairing"
+    | "connections"
+    | "period"
+    | "schedule"
+    | "quantity"
+    | "distribution"
+    | "calculation"
+    | "threshold"
+    | "density"
+    | "metric"
+    | "checks"
+    | "quadrants"
+    | "beforeAfter"
+    | "gridValues"
+    | "overlap"
+    | "lanes"
+    | "belongings"
+    | "layers"
+    | "ranges"
+    | "annotations"
+    | "equivalence"
+    | "stockroom"
+    | "trial"
+    | "transaction"
+    | "purchase";
+  follow?: "ancestors" | "incoming-first" | "outgoing-first" | "branch" | "together" | "by-weight";
+  serial?: true;
+  targets: readonly ("box" | "edge" | "group")[];
+}
+
 export const block: Block = {
   name: "pop",
   rank: 160,
   attach: { how: "attach-to-box", except: ["lineup", "pipe", "cycle", "sankey"] },
-  words: { attrs: { diagram: ["note"], box: ["example"] } },
+  words: { heads: ["about", "info"], attrs: { diagram: ["note"], box: ["example"] } },
 };
+
+export const MENU_PLACES = ["auto", "right", "below", "inside"] as const;
+export type MenuPlace = (typeof MENU_PLACES)[number];
+
+export function detailStyle(detail: DetailKind | undefined, paper: boolean): DetailKind | undefined {
+  return paper && detail?.reader ? { ...detail, ...detail.reader } : detail;
+}
+
+export const DEFAULT_DETAIL: DetailKind = { headings: "places", targets: ["box", "edge", "group"] };

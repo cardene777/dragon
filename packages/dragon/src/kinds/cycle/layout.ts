@@ -1,3 +1,7 @@
+import { READER_LOOK } from "../../look/typography";
+import { currentDesign, readerParts } from "../../look/design";
+import { hasRingReturns, ringDirection } from "../../blocks/ring/direction";
+import { ellipseCycle, squareWithReturns } from "../../layout/cycle/ellipse";
 /**
  * 回り続ける図の置き場所 (#3623)。見た目の元は step 2 で本人が選んだ動く試作の案A (手順の箱を輪の上に置き、隣どうしを弧の矢印で結ぶ)。
  *
@@ -33,13 +37,22 @@ import { BAND_LOOK, BAND_TYPE, CLOCK_LOOK, CLOCK_TYPE, CYCLE_LOOK, CYCLE_TYPE } 
 import { type ColorKey, LOOK, type TextStyle } from "../../look/values";
 import type { DiagramModel } from "../../schema";
 import type { NotationLang } from "../../words";
-import type { KindOptions, OverviewShape } from "../parts";
+import type { KindOptions, OverviewShape } from "../kind-parts";
 
 /** 隣どうしの手順を結ぶ弧。`points` は両端の箱の外に見える輪の線を細かく区切った点で、`head` は弧の真ん中の矢じりの所と向き (度) */
 export interface CycleArc {
+  curve?:
+    | "line"
+    | { rx: number; ry: number; sweep: 0 | 1; rotate?: number; large?: 0 | 1 }
+    | { controls: [Point, Point] };
   from: string;
   to: string;
   points: Point[];
+  docks?: [Point, Point];
+  roundDocks?: boolean;
+  back?: { step: number; label?: { text: string; x: number; y: number } };
+  tags?: { step: number; event: number; text: string; x: number; y: number }[];
+
   head: { x: number; y: number; angle: number };
 }
 
@@ -61,6 +74,14 @@ export interface CycleLayout extends Layout {
   /** 輪の真ん中と半径 */
   ring: { cx: number; cy: number; r: number };
   arcs: CycleArc[];
+  phases?: {
+    arc: CycleArc;
+    step: number;
+    label: string;
+    x: number;
+    y: number;
+    firstBox?: string;
+  }[];
   centre: CycleCentre;
   /** 段ごとの、その段の手順 (段の番号を添え、光らせる箱) の名札 */
   current: string[];
@@ -96,7 +117,8 @@ const toLine = (p: Point, points: Point[]): number =>
 const sample = (r: number, a: number, b: number, n: number): Point[] => Array.from({ length: n + 1 }, (_, k) => on(r, a + ((b - a) * k) / n));
 
 /** 輪の真ん中の値の字の形。最初の欄の和文を含む値は和文の字で書く */
-const valueStyle = (value: string, lead: boolean): TextStyle => (lead ? (hasWide(value) ? CYCLE_TYPE.leadJa : CYCLE_TYPE.lead) : CYCLE_TYPE.rest);
+const valueStyle = (value: string, lead: boolean): TextStyle =>
+  lead ? (hasWide(value) ? CYCLE_TYPE.leadJa : CYCLE_TYPE.lead) : CYCLE_TYPE.rest;
 
 /** 欄ごとの、段の中の `set` で書いた値 */
 function valuesOf(diagram: DiagramModel): Map<string, string[]> {
@@ -168,10 +190,32 @@ function clearSpan(r: number, a0: number, b0: number, clear: (p: Point) => boole
 }
 
 /** 弧 `i` の見える所。箱の縁から `arcGap` 離れた所から始まり、次の箱の縁から `arcGap` 手前で終わる */
-const arcSpan = (rects: Rect[], r: number, i: number): Span | undefined => {
+const arcSpan = (
+  rects: Rect[],
+  r: number,
+  i: number,
+  gap: number,
+  corner?: number,
+): Span | undefined => {
   const n = rects.length;
   const a0 = (TAU * i) / n;
-  return clearSpan(r, a0, a0 + TAU / n, (p) => !rects.some((rect) => within(p, rect, R.arcGap)));
+  const visible = clearSpan(
+    r,
+    a0,
+    a0 + TAU / n,
+    (p) =>
+      !rects.some((rect) => {
+        if (corner === undefined) return within(p, rect, gap);
+        const radius = Math.min(corner, rect.w / 2, rect.h / 2);
+        const x = Math.max(0, Math.abs(p[0] - rect.x - rect.w / 2) - rect.w / 2 + radius);
+        const y = Math.max(0, Math.abs(p[1] - rect.y - rect.h / 2) - rect.h / 2 + radius);
+        return Math.hypot(x, y) <= radius;
+      }),
+  );
+  if (corner === undefined || !visible) return visible;
+  // 座標の刻みと輪郭の反りで端にすき間が開かないよう、弧を輪郭の内側まで引く。
+  const overlap = (0.5 + (currentDesign().surface?.curve.amplitude ?? 0)) / r;
+  return { a: visible.a - overlap, b: visible.b + overlap };
 };
 
 /** 弧 `i` を走る、半分の幅と高さが `half` の札の道。札が両端の箱から `chipGap` 離れている所だけにする */
@@ -185,15 +229,144 @@ const headRect = (p: Point): Rect => {
   return around(p, [reach, reach]);
 };
 
+function squareCycle(diagram: DiagramModel): CycleLayout | undefined {
+  const design = currentDesign();
+  const look = design.composition;
+  if (
+    !look ||
+    diagram.boxes.length !== 4 ||
+    diagram.strip ||
+    diagram.view === "follow" ||
+    diagram.boxes.some((box) => box.color !== undefined)
+  )
+    return undefined;
+  const order = diagram.boxes.map(({ id }) => id);
+  const moves = edgesOf(diagram).filter(
+    ({ edge }) => ringDirection(order, edge.from, edge.to) !== "return",
+  );
+  if (
+    moves.length !== diagram.boxes.length ||
+    moves.some(
+      ({ edge }, i) =>
+        edge.carry.kind === "coin" ||
+        edge.carry.kind === "tag" ||
+        edge.label ||
+        edge.from !== diagram.boxes[i]?.id ||
+        edge.to !== diagram.boxes[(i + 1) % diagram.boxes.length]?.id,
+    )
+  )
+    return undefined;
+  const unit = design.type?.unit ?? 1;
+  const pad = look.margin / unit;
+  const bounds = diagram.boxes.map((box) =>
+    shapedSize(diagram, box.id, boxWidth(diagram, box.id, true), true),
+  );
+  const w = Math.max(look.cycle.box / unit, ...bounds.map((box) => box.w));
+  const h = diagram.boxes.every((box) => !box.sub && !box.block)
+    ? look.iconBox.height / unit
+    : Math.max(...bounds.map((box) => box.h));
+  const pitch = Math.max(look.cycle.horizontalPitch / unit, w + pad);
+  const width = Math.max(look.width / unit, w + pitch + pad * 2);
+  const y = pad + look.cycle.upperInset / unit;
+  const py = y + h + look.cycle.verticalGap / unit;
+  const x = (width - w - pitch) / 2;
+  const right = x + pitch;
+  const origins: Point[] = [
+    [x, y],
+    [right, y],
+    [right, py],
+    [x, py],
+  ];
+  const colors = boxColors(diagram);
+  const boxes: SceneBox[] = diagram.boxes.map((box, i) => {
+    const [x, y] = origins[i]!;
+    return {
+      ...box,
+      w,
+      h,
+      x,
+      y,
+      cx: x + w / 2,
+      cy: y + h / 2,
+      color: colors.get(box.id) ?? "slate",
+    };
+  });
+  const edges: SceneEdge[] = moves.map(({ edge, step, event }, i) => {
+    const a = boxes[i]!;
+    const b = boxes[(i + 1) % boxes.length]!;
+    const dx = (Math.sign(b.cx - a.cx) * w) / 2;
+    const dy = (Math.sign(b.cy - a.cy) * h) / 2;
+    return {
+      ...edge,
+      step,
+      event,
+      points: [
+        [a.cx + dx, a.cy + dy],
+        [b.cx - dx, b.cy - dy],
+      ],
+      color: "slate",
+    };
+  });
+  return {
+    kind: "cycle",
+    reveal: "serial",
+    compact: true,
+    width,
+    height: py + h + pad,
+    boxes,
+    edges,
+    regions: [],
+    lifelines: [],
+    labels: [],
+    actions: [],
+    badges: [],
+    paths: [],
+    ends: [],
+    ring: { cx: width / 2, cy: (py + h) / 2, r: 0 },
+    centre: { x: 0, y: 0, w: 0, h: 0, rows: [] },
+    arcs: [],
+    current: diagram.steps.map(
+      (step) =>
+        step.events.flatMap((event) => (event.type === "edge" ? [event.to] : [])).at(-1) ??
+        boxes[0]!.id,
+    ),
+  };
+}
+
 export function layoutCycle(diagram: DiagramModel): CycleLayout {
+  const rectangle = squareCycle(diagram);
+  const returns = hasRingReturns(diagram);
+  if (rectangle) return returns ? squareWithReturns(diagram, rectangle) : rectangle;
   const ids = diagram.boxes.map((b) => b.id);
   const n = ids.length;
+  const design = currentDesign();
+  const cleanEnds = design.composition !== undefined;
+  const clearance = cleanEnds ? 0 : R.arcGap;
+  const corner = design.composition && design.composition.corner / (design.type?.unit ?? 1);
   const colors = boxColors(diagram);
-  const fits = ids.map((id) => shapedSize(diagram, id, boxWidth(diagram, id, true), true));
+  const fits = ids.map((id, i) => {
+    const fit = shapedSize(diagram, id, boxWidth(diagram, id, true), true);
+    const box = diagram.boxes[i];
+    return design.composition && box?.icon && !box.sub && !box.block
+      ? { ...fit, h: design.composition.iconBox.height / (design.type?.unit ?? 1) }
+      : fit;
+  });
   const centre = centreOf(diagram);
+  if (design.composition || returns) return ellipseCycle(diagram, fits, centre);
   const edges = edgesOf(diagram).flatMap((x) => {
     const i = ids.indexOf(x.edge.from);
-    return i < 0 ? [] : [{ ...x, arc: i, half: x.edge.carry.kind === "none" ? ([0, 0] as Point) : carrierHalf(x.edge.carry) }];
+    return i < 0
+      ? []
+      : [
+          {
+            ...x,
+            arc: i,
+            half:
+              x.edge.carry.kind === "none" && !diagram.carry
+                ? ([0, 0] as Point)
+                : carrierHalf(x.edge.carry),
+          },
+        ];
   });
   const halves = ids.map((_, i) => edges.filter((e) => e.arc === i).map((e) => e.half));
 
@@ -211,15 +384,16 @@ export function layoutCycle(diagram: DiagramModel): CycleLayout {
     if (centre.w > 0 && corners.some(([x, y]) => Math.hypot(x, y) > r - R.centreGap)) return false;
     if (centre.w > 0 && rects.some((rect) => gapBetween(centre, rect) < R.centreGap)) return false;
     for (let i = 0; i < n; i++) {
-      const arc = arcSpan(rects, r, i);
+      const arc = arcSpan(rects, r, i, clearance, corner);
       if (!arc) return false;
-      const head = on(r, (arc.a + arc.b) / 2);
+      const head = on(r, cleanEnds ? arc.b : (arc.a + arc.b) / 2);
       if (halves[i]?.length === 0 && r * (arc.b - arc.a) < R.bare) return false;
       for (const half of halves[i] ?? []) {
         const run = runSpan(rects, r, i, arc, half);
         if (!run || r * (run.b - run.a) < R.run) return false;
         // 着いた札が留まる所は、弧の真ん中の矢じりに掛けない
-        if (gapBetween(around(on(r, run.b), half), headRect(head)) < R.chipGap) return false;
+        if (!cleanEnds && gapBetween(around(on(r, run.b), half), headRect(head)) < R.chipGap)
+          return false;
       }
     }
     return true;
@@ -244,13 +418,19 @@ export function layoutCycle(diagram: DiagramModel): CycleLayout {
       cy: rect.y + rect.h / 2,
     };
   });
-  const spans = ids.map((_, i) => arcSpan(rects, r, i));
+  const spans = ids.map((_, i) => arcSpan(rects, r, i, clearance, corner));
   const arcs: CycleArc[] = ids.flatMap((id, i) => {
     const span = spans[i];
     if (!span) return [];
-    const mid = (span.a + span.b) / 2;
+    const mid = cleanEnds ? span.b : (span.a + span.b) / 2;
     const [x, y] = on(r, mid);
-    return [{ from: id, to: ids[(i + 1) % n] as string, points: sample(r, span.a, span.b, R.samples), head: { x, y, angle: (mid * 180) / Math.PI } }];
+    const arc: CycleArc = {
+      from: id,
+      to: ids[(i + 1) % n] as string,
+      points: sample(r, span.a, span.b, R.samples),
+      head: { x, y, angle: (mid * 180) / Math.PI },
+    };
+    return [arc];
   });
   const sceneEdges: SceneEdge[] = edges.flatMap(({ step, event, edge, arc, half }) => {
     const span = spans[arc];
@@ -332,7 +512,9 @@ export function layoutCycle(diagram: DiagramModel): CycleLayout {
     ...badges.map((b) => around([b.x, b.y], [br, br])),
     ...(centre.w > 0 ? [centre] : []),
     ...arcs.flatMap((a) => a.points.map((p) => around(p, [0, 0]))),
-    ...sceneEdges.flatMap((e) => (e.carry.kind === "none" ? [] : e.points.map((p) => around(p, carrierHalf(e.carry))))),
+    ...sceneEdges.flatMap((e) =>
+      e.carry.kind === "none" ? [] : e.points.map((p) => around(p, carrierHalf(e.carry))),
+    ),
   ];
   const left = Math.min(...parts.map((p) => p.x));
   const top = Math.min(...parts.map((p) => p.y));
@@ -342,21 +524,47 @@ export function layoutCycle(diagram: DiagramModel): CycleLayout {
   const dx = pad - left;
   const dy = pad - top;
   const move = ([x, y]: Point): Point => [x + dx, y + dy];
+  const ordered = sceneEdges.length > 0;
   return {
     kind: "cycle",
+    ...(ordered && design.reveal
+      ? {
+          ownLinks: true as const,
+          reveal: "ordered" as const,
+          revealLimit: design.reveal.orderedLimit,
+        }
+      : {}),
     width: right - left + pad * 2,
     height: bottom - top + pad * 2,
     regions: [],
     boxes: boxes.map((b) => ({ ...b, x: b.x + dx, y: b.y + dy, cx: b.cx + dx, cy: b.cy + dy })),
     lifelines: [],
     edges: sceneEdges.map((e) => ({ ...e, points: e.points.map(move) })),
+    revealContacts: sceneEdges.map((e) => ({
+      ...e,
+      points: (arcs.find((arc) => arc.from === e.from && arc.to === e.to)?.points ?? e.points).map(
+        move,
+      ),
+    })),
     labels: [],
     actions: [],
     badges: badges.map((b) => ({ ...b, x: b.x + dx, y: b.y + dy })),
     paths: [],
     ends: [],
     ring: { cx: dx, cy: dy, r },
-    arcs: arcs.map((a) => ({ ...a, points: a.points.map(move), head: { ...a.head, x: a.head.x + dx, y: a.head.y + dy } })),
+    arcs: arcs.map((a) => ({
+      ...a,
+      ...(a.curve && typeof a.curve === "object" && "controls" in a.curve
+        ? {
+            curve: {
+              controls: [move(a.curve.controls[0]), move(a.curve.controls[1])] as [Point, Point],
+            },
+          }
+        : {}),
+      points: a.points.map(move),
+      head: { ...a.head, x: a.head.x + dx, y: a.head.y + dy },
+    })),
+    ...(centre.rows.length ? { inlineValues: true as const } : {}),
     centre: {
       ...centre,
       x: centre.x + dx,
@@ -824,6 +1032,7 @@ export function layoutClock(
       ...(list
         ? { list: { ...shift(list), rows: list.rows.map((row) => ({ ...row, y: row.y + dy })) } }
         : {}),
+      ...(centre.rows.length ? { inlineValues: true as const } : {}),
       centre: {
         ...centre,
         x: centre.x + dx,
@@ -929,7 +1138,8 @@ export const bandValueStyle = (value: string, lead: boolean): TextStyle =>
   lead ? (hasWide(value) ? BAND_TYPE.leadJa : BAND_TYPE.lead) : BAND_TYPE.rest;
 
 /** 目盛りの字の形 */
-export const bandTickStyle = (text: string): TextStyle => (hasWide(text) ? BAND_TYPE.tickJa : BAND_TYPE.tick);
+export const bandTickStyle = (text: string): TextStyle =>
+  hasWide(text) ? BAND_TYPE.tickJa : BAND_TYPE.tick;
 
 /** 境目の時刻 (秒) を全て整数か小数 1 桁で書ける一番大きい単位 */
 function bandUnit(bounds: number[]): TimeUnit {
@@ -951,7 +1161,8 @@ export function layoutBand(diagram: DiagramModel, lang: NotationLang, options: K
   const phone = options.width !== undefined && options.width < B.wide;
   // 止めて置く図は段の番号の丸を描かない。携帯の幅でなければ名前を山形の中に書く (#3809)
   const still = options.figure === true;
-  const inside = still && !phone;
+  const reader = readerParts();
+  const inside = (still || reader) && !phone;
 
   // 段ごとの手順と回。札が着いた手順、線の無い段は前の段の手順。最後の手順から最初の手順への線で回が 1 つ進む
   const current: string[] = [];
@@ -992,7 +1203,10 @@ export function layoutBand(diagram: DiagramModel, lang: NotationLang, options: K
   const tickWidest = Math.max(0, ...tickWidths);
 
   // 帯の頭の欄。欄の値の幅は、どの段の値も収まる幅にする
-  const strip = diagram.strip;
+  const strip =
+    reader && diagram.strip
+      ? { ...diagram.strip, title: "", fields: diagram.strip.fields.slice(0, 1) }
+      : diagram.strip;
   const values = valuesOf(diagram);
   const titleWidth = strip ? textWidth(strip.title, BAND_TYPE.title) : 0;
   const fieldWidths = (strip?.fields ?? []).map((field, k) =>
@@ -1002,8 +1216,22 @@ export function layoutBand(diagram: DiagramModel, lang: NotationLang, options: K
   // 名前の幅。携帯の幅では名前を下の一覧に置く
   const nameWidth = phone
     ? 0
-    : Math.max(0, ...diagram.boxes.map((b) => Math.max(textWidth(b.name, BAND_TYPE.name), b.sub === undefined ? 0 : textWidth(b.sub, BAND_TYPE.sub))));
-  const h = phone ? B.phoneH : inside ? B.stillH : B.h;
+    : Math.max(
+        0,
+        ...diagram.boxes.map((b) =>
+          Math.max(
+            textWidth(b.name, BAND_TYPE.name),
+            b.sub === undefined ? 0 : textWidth(b.sub, BAND_TYPE.sub),
+          ),
+        ),
+      );
+  const h = phone
+    ? B.phoneH
+    : reader
+      ? READER_LOOK.band.height / (currentDesign().type?.unit ?? 1)
+      : inside
+        ? B.stillH
+        : B.h;
   const br = LOOK.badge.r;
   // 戻る矢印は、帯の左の端の目盛りの字に掛からない所まで外を回る
   const out = Math.max(B.out, (tickWidths[0] ?? 0) / 2 + B.apart, (tickWidths[tickWidths.length - 1] ?? 0) / 2 + B.apart);
@@ -1023,10 +1251,26 @@ export function layoutBand(diagram: DiagramModel, lang: NotationLang, options: K
 
   /** 山形を `pitch` の間で並べた置き場所 */
   function place(pitch: number): BandLayout {
-    const w = pitch - B.gap + B.point;
-    const bandW = pitch * (n - 1) + w;
+    // 長さを書いた帯は、どの名前も収まる時に、山形の幅を長さの比に合わせる
+    const whole = bounds[n] ?? 0;
+    const rates = bounds.slice(1).map((end, i) => (end - (bounds[i] as number)) / whole);
+    // 一番窮屈な名前が収まる所まで帯を広げる。紙の幅を超える時は等しい幅のままにする
+    const length = Math.max(
+      pitch * n,
+      ...diagram.boxes.map(
+        (box, i) =>
+          (textWidth(box.name, BAND_TYPE.name) + B.gap + B.point + B.namePad * 2) / (rates[i] || 1),
+      ),
+    );
+    const paper = READER_LOOK.width / (currentDesign().type?.unit ?? 1) - (B.pad + out) * 2;
+    const scaled = reader && timed && !phone && whole > 0 && length - B.gap + B.point <= paper;
+    const shares = rates.map((rate) => rate * length);
+    const pitches = ids.map((_, i) => (scaled ? (shares[i] as number) : pitch));
+    const starts = pitches.map((_, i) => pitches.slice(0, i).reduce((sum, one) => sum + one, 0));
+    const wideOf = (i: number): number => (pitches[i] as number) - B.gap + B.point;
+    const bandW = (starts[n - 1] ?? 0) + wideOf(n - 1);
     // 目盛りの数字は番号と同じ行に置き、番号に掛かる時は上の行へ移す
-    const shared = (pitch + B.gap - B.point) / 2 >= tickWidest / 2 + br + B.apart;
+    const shared = (Math.min(...pitches) + B.gap - B.point) / 2 >= tickWidest / 2 + br + B.apart;
     const tickStyleSize = BAND_TYPE.tick.size;
     const tickUp = unit === undefined ? 0 : shared ? 0 : B.tickRow;
     // 山形の上の縁から、番号と目盛りの行の上の端と、帯の頭の基準線までの高さ
@@ -1038,21 +1282,38 @@ export function layoutBand(diagram: DiagramModel, lang: NotationLang, options: K
     // 山形の下の縁から、名前の下の端までの高さ
     const hasSub = !phone && diagram.boxes.some((b) => b.sub !== undefined);
     // 山形の中に名前を書く時は、箱の下の字だけを山形の下に置く
-    const below = phone ? 0 : inside ? (hasSub ? B.nameAt + BAND_TYPE.sub.size * 0.2 : 0) : B.nameAt + (hasSub ? B.subAt + BAND_TYPE.sub.size * 0.2 : BAND_TYPE.name.size * 0.2);
+    const below = phone
+      ? 0
+      : inside
+        ? hasSub
+          ? B.nameAt + BAND_TYPE.sub.size * 0.2
+          : 0
+        : B.nameAt + (hasSub ? B.subAt + BAND_TYPE.sub.size * 0.2 : BAND_TYPE.name.size * 0.2);
     const stride = above + h + below + B.cross * 2;
     const topOf = (r: number): number => above + r * stride;
     const midOf = (r: number): number => topOf(r) + h / 2;
 
     const bands: BandRow[] = Array.from({ length: count }, (_, r) => ({ round: r, x: 0, y: topOf(r), w: bandW, h }));
     const segments: BandSegment[] = bands.flatMap((band) =>
-      ids.map((id, i) => ({ id, round: band.round, color: colorOf(id), first: i === 0, x: pitch * i, y: band.y, w, h })),
+      ids.map((id, i) => ({
+        id,
+        round: band.round,
+        color: colorOf(id),
+        first: i === 0,
+        x: starts[i] as number,
+        y: band.y,
+        w: wideOf(i),
+        h,
+      })),
     );
-    const segOf = (id: string, r: number): BandSegment | undefined => segments.find((s) => s.id === id && s.round === r);
-    const centre = (s: BandSegment | undefined): Point => (s ? [s.x + s.w / 2, s.y + s.h / 2] : [0, 0]);
+    const segOf = (id: string, r: number): BandSegment | undefined =>
+      segments.find((s) => s.id === id && s.round === r);
+    const centre = (s: BandSegment | undefined): Point =>
+      s ? [s.x + s.w / 2, s.y + s.h / 2] : [0, 0];
 
     const ticks: BandTick[] = bands.flatMap((band) =>
       tickTexts.map(({ value, text }, k): BandTick => {
-        const x = k < n ? pitch * k : pitch * (n - 1) + w;
+        const x = k < n ? (starts[k] as number) : bandW;
         const y = band.y - tickBase;
         return { round: band.round, value, text, x, y, rect: textBox(text, x, y, bandTickStyle(text), "middle"), mark: [y + 3, band.y - B.mark] };
       }),
@@ -1090,7 +1351,7 @@ export function layoutBand(diagram: DiagramModel, lang: NotationLang, options: K
     const heads: BandHead[] = strip
       ? bands.map((band) => {
           const base = band.y - headBase;
-          let x = titleWidth + B.fieldGap;
+          let x = strip.title ? titleWidth + B.fieldGap : 0;
           const fields = strip.fields.map((field, k) => {
             const at = x;
             x += (fieldWidths[k] ?? 0) + B.fieldGap;
@@ -1161,7 +1422,9 @@ export function layoutBand(diagram: DiagramModel, lang: NotationLang, options: K
       // 止めて置く図は段の番号の丸を描かないので、枠に数えない
       ...(still ? [] : badges.map((b) => around([b.x, b.y], [br, br]))),
       ...returns.flatMap((x) => x.points.map((p) => around(p, [B.headHalf, B.headHalf]))),
-      ...edges.flatMap((e) => (e.carry.kind === "none" ? [] : e.points.map((p) => around(p, carrierHalf(e.carry))))),
+      ...edges.flatMap((e) =>
+        e.carry.kind === "none" ? [] : e.points.map((p) => around(p, carrierHalf(e.carry))),
+      ),
       ...(list ? [list] : []),
     ];
     const left = Math.min(...parts.map((p) => p.x));
@@ -1175,6 +1438,7 @@ export function layoutBand(diagram: DiagramModel, lang: NotationLang, options: K
     return {
       kind: "cycle",
       shape: "band",
+      ...(reader ? { artworkTop: B.pad } : {}),
       width: right - left + B.pad * 2,
       height: bottom - top + B.pad * 2,
       regions: [],

@@ -1,10 +1,8 @@
 /**
  * 作り直す前と同じ図を描く (#3345)。
  *
- * 部品をブロックの置き場へ移す作り直しは、描いた SVG と置き場所と時刻を1字も変えずに行う。
- * `scripts/snapshot-examples.mjs` が作り直す前の dist で取った指紋 (`fixtures/examples-svg.json`) と、
- * 今の dist で同じ関数が取った指紋を突き合わせる。
- * 食い違った時は、作り直す前の版 (印 `v0.47.0`) の dist で同じ見本を描いて見比べる。
+ * `scripts/snapshot-examples.mjs` が承認済みの配布物から取った指紋と、現在の描画を突き合わせる。
+ * 記録は `fix-40` の配布物から、値の無い属性と部品の識別子を正しい XML 表記に揃えて取った。
  */
 import { readFileSync } from "node:fs";
 import * as dragon from "./all-kinds";

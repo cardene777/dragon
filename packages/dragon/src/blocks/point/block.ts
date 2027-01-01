@@ -7,6 +7,7 @@
  * 時間軸の図の `note` の行は箱にも書け、`color` は節目にだけ書ける。
  */
 import type { Block } from "../block";
+import type { Color } from "../color/block";
 import { NOW } from "../scale/block";
 
 export const AT = "at";
@@ -15,13 +16,15 @@ export const AT = "at";
 export interface TimePoint {
   id: string;
   at: number;
+  name?: string;
+  color?: Color;
 }
 
 export const block: Block = {
   name: "point",
   rank: 92,
-  attach: { how: "place", only: "time" },
-  words: { heads: ["point"], attrs: { note: ["color"] } },
+  attach: { how: "place", only: "time", also: ["plan"] },
+  words: { heads: ["point"], attrs: { note: ["color"], point: ["color"] } },
   // 時間軸の図の `note` の行は節目にも書けるので節目のブロックが読み、線の端には節目も書ける
   lines: [{ heads: ["note"] }, { edges: "any", exceptFrom: NOW }],
 };

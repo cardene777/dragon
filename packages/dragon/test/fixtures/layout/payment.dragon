@@ -1,5 +1,5 @@
 // skill を入れた Claude が描いた図 (#3484)。段 2 と段 3 の行きと帰りの線と丸が詰まっていた。
-// 今は2本の線と丸を崩れの下限より離して描く (#3521)。
+// APIサーバーの単独の囲みを外し、価格の戻りと決済代行へ向かう線を別々に通す。
 architecture 決済の流れ
 
 blocks 1
@@ -18,9 +18,7 @@ group client as 利用者の端末 [note: 利用者が操作する, color: slate
   box app as 利用者のアプリ [note: 支払いを始める, icon: app]
 end
 
-group ours as 自社サービス [note: 決済をまとめる, color: blue, icon: cloud]
-  box api as APIサーバー [note: 支払いを受け付ける, icon: server]
-end
+box api as APIサーバー [note: 支払いを受け付ける, icon: server]
 
 group outside as 外部サービス [note: 他社が提供する, color: violet, icon: globe]
   +oracle oracle as 価格オラクル [note: 為替レートを返す, icon: chain]

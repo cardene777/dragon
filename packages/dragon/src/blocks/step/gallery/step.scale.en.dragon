@@ -1,0 +1,9 @@
+scale White running shoes in stock [unit: pairs] [view: fixed]
+range 0 100
+band Too few: 0 20 [color: rose]
+band Just right: 20 70 [color: green]
+
+step Read
+  say Read the result.
+  set now: 12
+  code dragon check

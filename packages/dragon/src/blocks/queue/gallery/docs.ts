@@ -4,4 +4,4 @@
  */
 import type { BlockDocs, None } from "../../gallery";
 
-export const docs: BlockDocs | None = { none: "使い方の頁の試す図の節は部品をまたぐ段落だけで、待ち行列だけの段落が無い" };
+export const docs: BlockDocs | None = { none: "使い方のページの試す図の節は部品をまたぐ段落だけで、待ち行列だけの段落が無い" };

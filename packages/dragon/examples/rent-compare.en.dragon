@@ -1,0 +1,15 @@
+// Renting and buying a home, side by side.
+compare Rent or buy a home [shape: side]
+column rent as Rent [icon: tabler:key]
+column buy as Buy [color: blue, icon: tabler:home]
+about Cash up front: Renting takes about 4 months of rent. Buying takes a down payment and fees.
+about Monthly cost: For the same floor space. Buying also needs savings for repairs.
+about Moving out: Renters leave with one month's notice. Owners stay until the home sells.
+about Who fixes it: Renters call the landlord. Owners arrange and pay for it.
+about After 30 years: Owners keep a paid-off home.
+step Compare
+  row Cash up front: $4,000, $35,000
+  row Monthly cost: $1,000, $1,100
+  row Moving out: 1 month, half a year
+  row Who fixes it: Landlord, You
+  row After 30 years: Nothing, A home

@@ -9,15 +9,18 @@
  * 色は、書いた色が無い題を `MIND_LOOK.centre`、書いた色が無い枝を書いた順に `MIND_LOOK.branches` のうちほかの枝が書いていない色にし、葉は書いた色が無ければ枝の色を継ぐ。
  * 段の番号は、その段で最初に書いた考えの枠の上に置き、考えを書かない段は前の段の番号と同じ所で入れ替える
  */
+import { paintColorOf, partColor } from "../../look/color-role";
+import { currentDesign } from "../../look/design";
 import { textWidth } from "../../layout/measure";
 import { besideSameSpot, gapBetween, type Layout, type Point, type Rect, type SceneBadge } from "../../layout/scene";
 import { MIND_LOOK, MIND_TYPE, type MindLevel } from "../../look/mind";
-import { type ColorKey, LOOK } from "../../look/values";
+import { type ColorKey, LOOK, TYPE } from "../../look/values";
 import type { DiagramModel, MindIdea } from "../../schema";
 
 /** 並べた考え。`side` は題から見た列 (左が -1、右が 1、題は 0)。`step` と `event` は考えを書いた段と出来事の番号 */
 export interface MindPlaced extends Rect {
   id: string;
+  icon?: string;
   name: string;
   cx: number;
   cy: number;
@@ -41,6 +44,7 @@ export interface MindLink {
   step: number;
   event: number;
   curve: [Point, Point, Point, Point];
+  branch?: Point[];
   points: Point[];
 }
 
@@ -75,7 +79,8 @@ interface Written {
 
 const sizeOf = (level: MindLevel): { h: number; pad: number } =>
   level === 0 ? MIND_LOOK.node.centre : level === 1 ? MIND_LOOK.node.branch : MIND_LOOK.node.leaf;
-const typeOf = (level: MindLevel) => (level === 0 ? MIND_TYPE.centre : level === 1 ? MIND_TYPE.branch : MIND_TYPE.leaf);
+const typeOf = (level: MindLevel) =>
+  level === 0 ? MIND_TYPE.centre : level === 1 ? MIND_TYPE.branch : MIND_TYPE.leaf;
 
 /** 3 次の曲線の `t` の所 */
 function bezier([a, b, c, d]: [Point, Point, Point, Point], t: number): Point {
@@ -113,27 +118,93 @@ export function layoutMind(diagram: DiagramModel): MindLayout {
 
   // 色。色を書かない枝には、ほかの枝が書いていない色を書いた順に配る
   const colors = new Map<string, ColorKey>();
-  if (centre) colors.set(centre.idea.id, centre.idea.color ?? MIND_LOOK.centre);
-  const taken = new Set(branches.flatMap((id) => (byId.get(id)?.idea.color === undefined ? [] : [byId.get(id)?.idea.color as ColorKey])));
+  if (centre)
+    colors.set(
+      centre.idea.id,
+      partColor(diagram, centre.idea.color, 0, undefined, [MIND_LOOK.centre]),
+    );
+  const taken = new Set(
+    branches.flatMap((id) => {
+      const color = paintColorOf(byId.get(id)?.idea.color);
+      return color ? [color] : [];
+    }),
+  );
   const free = MIND_LOOK.branches.filter((c) => !taken.has(c));
   const pool: readonly ColorKey[] = free.length > 0 ? free : MIND_LOOK.branches;
   let plain = 0;
-  for (const id of branches) colors.set(id, byId.get(id)?.idea.color ?? (pool[plain++ % pool.length] as ColorKey));
-  for (const w of written) if (!colors.has(w.idea.id)) colors.set(w.idea.id, w.idea.color ?? colors.get(w.idea.parent ?? "") ?? MIND_LOOK.centre);
+  if (readerParts()) {
+    const own = READER_LOOK.mind.branches;
+    const left = own.filter((c) => !taken.has(c));
+    const deal = left.length ? left : own;
+    for (const id of branches) {
+      const color = paintColorOf(byId.get(id)?.idea.color) ?? deal[plain++ % deal.length]!;
+      colors.set(id, color);
+      for (const leaf of kids.get(id) ?? [])
+        colors.set(leaf, paintColorOf(byId.get(leaf)?.idea.color) ?? color);
+    }
+  } else for (const id of branches)
+    colors.set(
+      id,
+      paintColorOf(byId.get(id)?.idea.color) ??
+        partColor(diagram, undefined, plain++, undefined, pool),
+    );
+  for (const w of written)
+    if (!colors.has(w.idea.id))
+      colors.set(
+        w.idea.id,
+        partColor(
+          diagram,
+          w.idea.color ?? (currentDesign().surface ? undefined : colors.get(w.idea.parent ?? "")),
+          0,
+          undefined,
+          [MIND_LOOK.centre],
+        ),
+      );
 
+  const design = currentDesign();
+  const unit = design.type?.unit ?? 1;
+  const decorated = (id: string) => byId.get(id)?.idea.icon !== undefined;
+  const heightOf = (id: string, level: MindLevel) =>
+    readerParts()
+      ? (level === 2 ? READER_LOOK.compact.list : READER_LOOK.parts.box.height) / unit
+      : decorated(id) && design.composition
+        ? design.composition.iconBox.height / unit
+        : sizeOf(level).h + (decorated(id) ? design.box.icon + design.box.padX / 2 : 0);
   const placed = new Map<string, MindPlaced>();
-  const widthOf = (id: string, level: MindLevel): number => textWidth(byId.get(id)?.idea.name ?? id, typeOf(level)) + sizeOf(level).pad;
-  const place = (id: string, level: MindLevel, side: -1 | 0 | 1, cx: number, cy: number): MindPlaced => {
+  const intrinsicWidth = (id: string, level: MindLevel): number =>
+    Math.max(
+      textWidth(byId.get(id)?.idea.name ?? id, design.surface ? TYPE.boxName : typeOf(level)),
+      decorated(id) ? design.box.icon : 0,
+    ) +
+    sizeOf(level).pad +
+    (readerParts() && level === 2 && decorated(id) ? design.box.icon : 0);
+  const leaves = branches.flatMap((id) => kids.get(id) ?? []);
+  const widths = design.surface
+    ? [
+        centre ? intrinsicWidth(centre.idea.id, 0) : 0,
+        Math.max(0, ...branches.map((id) => intrinsicWidth(id, 1))),
+        Math.max(0, ...leaves.map((id) => intrinsicWidth(id, 2))),
+      ]
+    : undefined;
+  const widthOf = (id: string, level: MindLevel) => widths?.[level] ?? intrinsicWidth(id, level);
+  const place = (
+    id: string,
+    level: MindLevel,
+    side: -1 | 0 | 1,
+    cx: number,
+    cy: number,
+  ): MindPlaced => {
     const w = byId.get(id) as Written;
-    const size = sizeOf(level);
+    const h = heightOf(id, level);
     const width = widthOf(id, level);
     const p: MindPlaced = {
       id,
       name: w.idea.name,
+      ...(w.idea.icon ? { icon: w.idea.icon } : {}),
       x: cx - width / 2,
-      y: cy - size.h / 2,
+      y: cy - h / 2,
       w: width,
-      h: size.h,
+      h,
       cx,
       cy,
       level,
@@ -147,15 +218,45 @@ export function layoutMind(diagram: DiagramModel): MindLayout {
     return p;
   };
 
-  const G = MIND_LOOK.gap;
+  const oldGap = MIND_LOOK.gap;
+  const least = design.surface ? design.composition!.compact.regionGap / unit : 0;
+  /** 手書き風の、箱の間。紙の幅いっぱいに広げ、広がりすぎない所で止める */
+  const spread = (): number => {
+    const [c, branch, leaf] = widths!;
+    const deep = leaf ? 2 : 1;
+    const spare = READER_LOOK.width / unit - MIND_LOOK.pad * 2 - c! - 2 * (branch! + leaf!);
+    return Math.max(least, Math.min(READER_LOOK.mind.widest / unit, spare / (2 * deep)));
+  };
+  const span = readerParts() ? spread() : least;
+  const G = design.surface ? { ...oldGap, trunk: span, twig: span } : oldGap;
   const links: MindLink[] = [];
   const trunks: MindTrunk[] = [];
+  const branchTo = (from: Point, to: Point): Point[] | undefined =>
+    design.surface && !readerParts()
+      ? ([from, [from[0], to[1]], to].filter(
+          (point, i, route) =>
+            i === 0 || point[0] !== route[i - 1]![0] || point[1] !== route[i - 1]![1],
+        ) as Point[])
+      : undefined;
   /** 親 `from` の `side` の側に、子 `kids` の中で最初に書いた子と一緒に引く幹を置き、幹の先を返す */
   const trunk = (from: MindPlaced, side: -1 | 1, level: 1 | 2, edge: number, kids: MindPlaced[]): { fork: Point; stem: Point[] } => {
     const start: Point = [side > 0 ? from.x + from.w : from.x, from.cy];
+    // 手書き風は、親の縁から子ごとの曲線を枝の色で引く
+    if (readerParts()) return { fork: start, stem: [] };
     const fork = forkOf(start, edge);
-    const first = kids.reduce((a, b) => (b.step < a.step || (b.step === a.step && b.event < a.event) ? b : a));
-    trunks.push({ from: from.id, side, level, color: from.color, step: first.step, event: first.event, start, fork });
+    const first = kids.reduce((a, b) =>
+      b.step < a.step || (b.step === a.step && b.event < a.event) ? b : a,
+    );
+    trunks.push({
+      from: from.id,
+      side,
+      level,
+      color: from.color,
+      step: first.step,
+      event: first.event,
+      start,
+      fork,
+    });
     return { fork, stem: stemOf(start, fork) };
   };
   if (centre) {
@@ -163,19 +264,27 @@ export function layoutMind(diagram: DiagramModel): MindLayout {
     // 左の列に書いた順の最初の枝と、右の列に置いた残りを右回りに続けた枝を置く
     const left = Math.floor(branches.length / 2);
     const right = branches.length - left;
-    const columns: [-1 | 1, string[]][] = [
-      [-1, left > 0 ? [branches[0] as string, ...branches.slice(right + 1).reverse()] : []],
-      [1, left > 0 ? branches.slice(1, right + 1) : branches],
-    ];
-    const room = LOOK.badge.r * 2 + MIND_LOOK.badge.above;
+    const columns: [-1 | 1, string[]][] = design.composition
+      ? [
+          [-1, branches.slice(0, left)],
+          [1, branches.slice(left)],
+        ]
+      : [
+          [-1, left > 0 ? [branches[0] as string, ...branches.slice(right + 1).reverse()] : []],
+          [1, left > 0 ? branches.slice(1, right + 1) : branches],
+        ];
+    const room = readerParts() ? 0 : LOOK.badge.r * 2 + MIND_LOOK.badge.above;
     for (const [side, column] of columns) {
       if (column.length === 0) continue;
-      const leafH = MIND_LOOK.node.leaf.h;
+      const leafH = Math.max(
+        ...column.flatMap((id) => (kids.get(id) ?? []).map((leaf) => heightOf(leaf, 2))),
+        readerParts() ? READER_LOOK.compact.list / unit : MIND_LOOK.node.leaf.h,
+      );
       // 枝の塊ごとの、枝の真ん中から上と下への広がり。上は葉の並びか、枝と段の番号の丸の高い方
       const blocks = column.map((id) => {
         const n = (kids.get(id) ?? []).length;
         const stack = n === 0 ? 0 : n * leafH + (n - 1) * G.leaf;
-        const half = MIND_LOOK.node.branch.h / 2;
+        const half = heightOf(id, 1) / 2;
         return { id, stack, up: Math.max(stack / 2, half + room), down: Math.max(stack / 2, half) };
       });
       const total = blocks.reduce((sum, b) => sum + b.up + b.down, 0) + G.branch * (blocks.length - 1);
@@ -193,7 +302,18 @@ export function layoutMind(diagram: DiagramModel): MindLayout {
       placedBranches.forEach(({ p, stack }) => {
         const to: Point = [side > 0 ? p.x : p.x + p.w, p.cy];
         const curve = curveOf(centreStem.fork, to);
-        links.push({ from: c.id, to: p.id, level: 1, color: p.color, step: p.step, event: p.event, curve, points: [...centreStem.stem, ...sampled(curve)] });
+        const branch = branchTo(centreStem.fork, to);
+        links.push({
+          from: c.id,
+          to: p.id,
+          level: 1,
+          color: p.color,
+          step: p.step,
+          event: p.event,
+          curve,
+          ...(branch ? { branch } : {}),
+          points: [...centreStem.stem, ...(branch ?? sampled(curve))],
+        });
         const leaves = kids.get(p.id) ?? [];
         let y = p.cy - stack / 2;
         const placedLeaves = leaves.map((id) => {
@@ -208,7 +328,18 @@ export function layoutMind(diagram: DiagramModel): MindLayout {
         for (const leaf of placedLeaves) {
           const into: Point = [side > 0 ? leaf.x : leaf.x + leaf.w, leaf.cy];
           const curve = curveOf(branchStem.fork, into);
-          links.push({ from: p.id, to: leaf.id, level: 2, color: leaf.color, step: leaf.step, event: leaf.event, curve, points: [...branchStem.stem, ...sampled(curve)] });
+          const branch = branchTo(branchStem.fork, into);
+          links.push({
+            from: p.id,
+            to: leaf.id,
+            level: 2,
+            color: leaf.color,
+            step: leaf.step,
+            event: leaf.event,
+            curve,
+            ...(branch ? { branch } : {}),
+            points: [...branchStem.stem, ...(branch ?? sampled(curve))],
+          });
         }
       });
     }
@@ -261,12 +392,19 @@ export function layoutMind(diagram: DiagramModel): MindLayout {
   const minY = Math.min(0, ...parts.map((r) => r.y));
   const maxY = Math.max(0, ...parts.map((r) => r.y + r.h));
   const half = Math.max(0, ...parts.map((r) => Math.max(-r.x, r.x + r.w)));
-  const dx = half + MIND_LOOK.pad;
+  // 手書き風は、枝が片側だけの図も全体を紙の真ん中に置く
+  const leftmost = readerParts() ? Math.max(0, ...parts.map((r) => -r.x)) : half;
+  const rightmost = readerParts() ? Math.max(0, ...parts.map((r) => r.x + r.w)) : half;
+  const dx = leftmost + MIND_LOOK.pad;
   const dy = MIND_LOOK.pad - minY;
   const shift = ([x, y]: Point): Point => [x + dx, y + dy];
   return {
     kind: "mind",
-    width: Math.ceil(dx * 2),
+    ...(readerParts() && ideas.length
+      ? { artworkTop: Math.min(...ideas.map((p) => p.y + dy)) - 1 }
+      : {}),
+    ...(design.composition ? { compact: true } : {}),
+    width: Math.ceil(dx + rightmost + MIND_LOOK.pad),
     height: Math.ceil(maxY - minY + MIND_LOOK.pad * 2),
     regions: [],
     boxes: [],
@@ -278,7 +416,14 @@ export function layoutMind(diagram: DiagramModel): MindLayout {
     paths: [],
     ends: [],
     ideas: ideas.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy, cx: p.cx + dx, cy: p.cy + dy })),
-    links: links.map((l) => ({ ...l, curve: l.curve.map(shift) as [Point, Point, Point, Point], points: l.points.map(shift) })),
+    links: links.map((l) => ({
+      ...l,
+      curve: l.curve.map(shift) as [Point, Point, Point, Point],
+      ...(l.branch ? { branch: l.branch.map(shift) } : {}),
+      points: l.points.map(shift),
+    })),
     trunks: trunks.map((t) => ({ ...t, start: shift(t.start), fork: shift(t.fork) })),
   };
 }
+import { READER_LOOK } from "../../look/typography";
+import { readerParts } from "../../look/design";

@@ -1,0 +1,16 @@
+// How 100 people paid, one figure per person.
+chart How 100 people paid [shape: dots, unit-label: people, mark: person]
+item card as Card [color: blue]
+item phone as Phone
+item store as Store
+item bank as Bank transfer
+about card: 58 of 100. Includes paying in parts.
+about phone: Common among people in their 20s and 30s.
+about store: For people who order at night and pay the next day.
+about bank: For people buying for a company.
+step Count
+  say More than half pay by card.
+  set card: 58
+  set phone: 24
+  set store: 13
+  set bank: 5

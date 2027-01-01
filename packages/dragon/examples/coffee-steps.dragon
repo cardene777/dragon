@@ -1,0 +1,22 @@
+// コーヒーを1杯いれるまでの手順。
+steps おいしいコーヒーを1杯いれるまで
+box water as お湯を沸かす [note: 90度まで冷ます, icon: tabler:flame]
+box grind as 豆をひく [note: 1杯に15グラム, icon: tabler:grain]
+box wet as 少しだけ注ぐ [note: 30秒待つ, icon: tabler:droplet]
+box pour as 3回に分けて注ぐ [note: 全部で240ミリ, icon: tabler:filter]
+box drink as 温めた器で飲む [note: 2分より前に, icon: tabler:coffee, color: blue]
+about water: 沸いてすぐは熱すぎて苦くなる。ふたを開けて1分待つ。
+about grind: ざらめ位の粗さにする。細かいと苦く、粗いと薄くなる。
+about wet: 粉がふくらんで、中の空気が抜ける。ここを飛ばすと味が薄くなる。
+about pour: 真ん中から外へ、円を描くように注ぐ。紙に直接かけない。
+about drink: 器をお湯で温めておくと、香りが長く残る。
+step 用意する
+  say お湯と豆を用意する。
+  water -> grind
+step いれる
+  say 少しだけ注いで待ち、3回に分けて注ぐ。
+  grind -> wet
+  wet -> pour
+step 飲む
+  say 香りが在るうちに飲む。
+  pour -> drink

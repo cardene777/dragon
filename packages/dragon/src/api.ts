@@ -5,11 +5,66 @@
 // 記法をエディタで開く URL (#3644)。依存を持たないので、描く入口と軽い入口の両方が出す
 export { EDITOR_PASTE_HASH, EDITOR_URL_LIMIT, editorHashKind, editorPasteUrl, editorUrl, embedUrl, packedEditorUrl, readEditorHash, readPackedEditorHash, type EditorUrlOptions, type EmbedUrlOptions } from "./editor-url";
 export { extractDiagrams, type Fence } from "./markdown";
-export { type LineError, type ParseOptions, type Parsed, parseNotation } from "./parser";
+export {
+  type LineError,
+  notationHeading,
+  type ParseOptions,
+  type Parsed,
+  parseNotation,
+} from "./parser";
 // 箱の説明の見せ方 (#3877)。`parseNotation` の `note` に渡す値
 export type { NoteMode } from "./blocks/pop/block";
 export { type PrintOptions, printNotation } from "./printer";
 export { type NotationLang, NOTATION_WORDS } from "./words";
+export type { ArchitectureShape } from "./kinds/architecture/kind";
+export type { Annotation } from "./blocks/annotation/block";
+export type { SankeyShape } from "./blocks/band/limits";
+export type { BoxAppearance, PaintColor, PipeNumbers } from "./blocks/box/appearance";
+export type { OperationLayout, OperationLink } from "./blocks/box/operation";
+export type { PaperWord, PartLayout, PicturePart, TextKind, Tone } from "./blocks/box/picture";
+export type { CarryPreference } from "./blocks/carry/block";
+export type { FillPattern, ItemDraw, ItemMark } from "./blocks/chart-item/block";
+export type { ChartLook, LineLook } from "./blocks/chart-shape/block";
+export type { GridColumn, GridRow } from "./blocks/comparison/block";
+export type { DensityAxis, DensityValue } from "./blocks/density/block";
+export type { NumericTile } from "./blocks/numeric-tile/block";
+export type { About, Info, MenuPlace } from "./blocks/pop/block";
+export type { DetailFacts, DetailField } from "./blocks/pop/reader-fields";
+export type { CycleShape } from "./blocks/ring/limits";
+export type { ImageNumber } from "./blocks/step/number-artwork";
+export type { Receipt } from "./blocks/strip/receipts";
+export type { GaugeReading, ValueBand, ValueScale } from "./blocks/value-scale/block";
+export type { ChartDotGrid, WaterfallPlan } from "./kinds/chart/layout";
+export type { TreeInside, TreeWord } from "./layout/tree/reader-box";
+export type {
+  TreeArt,
+  TreeJoint,
+  TreePiece,
+  TreeReaderBox,
+  TreeTone,
+} from "./layout/tree/reader-layout";
+export type {
+  BoxPlacement,
+  EdgePlacement,
+  Gap,
+  GroupPlacement,
+  Move,
+  Placement,
+  Port,
+  Size,
+} from "./layout/placement";
+export type {
+  Border,
+  BreakFinder,
+  BreakGroup,
+  BreakInput,
+  DrawnFigure,
+  PipePiece,
+} from "./render/breaks";
+export type { DrawOptions, PaperFrame } from "./render/draw";
+export type { Framed, FramedPart, Ink, Shown, Stroke, StrokePart, Trace } from "./render/ink";
+export type { Arrival, Reveal, RevealWave } from "./render/reveal";
+export type { ViewSource } from "./view";
 export {
   type Box,
   type CardDelete,
@@ -109,8 +164,15 @@ export {
   type VennShape,
   type ViewMode,
 } from "./schema";
-export { FORMAT_VERSION, type Read, readDiagram } from "./version";
-export type { ReadBlocks, UserBase, UserBlock, UserBlockError, UserBlocks, UserPaint } from "./user-blocks";
+export { FORMAT_VERSION, type Read, readDiagram } from "./diagram-read";
+export type {
+  ReadBlocks,
+  UserBase,
+  UserBlock,
+  UserBlockError,
+  UserBlocks,
+  UserPaint,
+} from "./user-blocks";
 export type {
   GaugeNote,
   GaugeNoteRow,
@@ -226,7 +288,20 @@ export type { LineupAhead, LineupAheadTag, LineupAt, LineupBack, LineupBand, Lin
 export type { TimeUnit } from "./blocks/ring/limits";
 export type { DotBox, DotGroup, DotPlan, DotSize, DotText, DotTextRole, PlacedDot } from "./layout/dots";
 export { type Family, FONTS } from "./look/fonts";
-export { type ColorKey, type ColorName, type Colors, type Corner, DEFAULT_PALETTE, type Palette, PALETTES, READABLE_PX, resolvePalette, type TextStyle, type Theme } from "./look/values";
+export { DEFAULT_DESIGN, DESIGNS, type DesignName } from "./look/design";
+export {
+  type ColorKey,
+  type ColorName,
+  type Colors,
+  type Corner,
+  DEFAULT_PALETTE,
+  type Palette,
+  PALETTES,
+  READABLE_PX,
+  resolvePalette,
+  type TextStyle,
+  type Theme,
+} from "./look/values";
 export { mountDiagram, type Player, type PlayerOptions } from "./player";
 // 再生の部品の設定`styles`が名指す、見た目を入れる口の型 (#3695)
 export type { StyleRoot, Styles } from "./adopt-css";
@@ -235,7 +310,15 @@ export { describeOverlap, type InkPart, type Overlap, type OverlapSpot } from ".
 export type { FrameSide, LayoutBreak, LayoutBreakKind, LayoutPart } from "./render/breaks";
 export { checkLayoutText, describeBreak } from "./render/layout-check";
 export { iconSvg } from "./blocks/icon/draw";
-export { type DiagramWords, type Rendered, type RenderedScene, type RenderOptions, renderDiagram } from "./render/draw";
+export {
+  type DiagramWords,
+  type Rendered,
+  type RenderedScene,
+  type RenderOptions,
+  renderDiagram,
+} from "./render/draw";
+export { visibleFigure } from "./capture/figure";
+export { drawExportPlayback, drawOverview } from "./render/draw";
 export { LINE_STYLES, type LineStyle, penLoaded } from "./render/pen-store";
 // 時系列図の見た目 (#3720)。図が選んだ見た目と、パイプ図の部品で描く見た目の部品を読んだかを返す
 export { lookOf, sequenceLookLoaded } from "./render/look-store";

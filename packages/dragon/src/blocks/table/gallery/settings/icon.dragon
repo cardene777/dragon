@@ -1,0 +1,8 @@
+er 注文
+table orders as 注文 [icon: doc]
+  field id: 42 [key]
+table people as 買い手 [icon: user]
+  field order: 42 [ref: orders.id]
+step 見る
+  say 注文を確かめる。
+  pick orders.id

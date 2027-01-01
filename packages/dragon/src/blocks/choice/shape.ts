@@ -15,6 +15,8 @@ export const shape: BlockShape = {
       additionalProperties: false,
       required: ["id", "name"],
       properties: {
+        size: { $ref: "#/definitions/placedSize" },
+        move: { $ref: "#/definitions/placedMove" },
         id: { $ref: "#/definitions/id" },
         name: { $ref: "#/definitions/text" },
       },

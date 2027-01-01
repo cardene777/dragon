@@ -1,0 +1,34 @@
+// Connect each dish to the drink that suits it.
+match Which drink goes with which dish
+group foods as Dish
+  box fish as Grilled fish [icon: tabler:fish]
+  box meat as Beef steak [icon: tabler:meat]
+  box curry as Hot curry [icon: tabler:pepper]
+  box cake as Strawberry cake [icon: tabler:cake]
+  box nabe as Tofu hot pot [icon: tabler:soup]
+  box cheese as Cheese [icon: tabler:cheese]
+end
+group drinks as Drink
+  box tea as Hot green tea [icon: tabler:mug]
+  box wine as Red wine [icon: tabler:glass-full]
+  box milk as Yogurt drink [icon: tabler:milk]
+  box black as Black tea [icon: tabler:teapot]
+end
+about fish: Grilled with salt only.
+about meat: The fattier the cut, the better a dry drink suits it.
+about curry: A milk drink softens the heat.
+about cake: It is sweet, so pick a drink that is not.
+about nabe: The taste is light, so pick a drink with a mild smell.
+about cheese: The saltier the cheese, the better red wine suits it.
+about tea: Washes the fish oil away.
+about wine: Its dryness suits the fat in meat and cheese.
+about milk: Serve it cold.
+about black: Serve it without sugar.
+step Pair up
+  say Rich dishes go with dry drinks.
+  fish -> tea
+  meat -> wine
+  curry -> milk
+  cake -> black
+  nabe -> tea
+  cheese -> wine

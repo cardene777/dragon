@@ -14,7 +14,8 @@ import {
   stockErrors,
   stockModel,
 } from "../stock/read";
-import type { KindParts, OverviewShape } from "./parts";
+import { drawnLayout } from "../blocks/box/picture";
+import type { KindParts, OverviewShape } from "./kind-parts";
 import { layoutStock, type StockLayout } from "./stock/layout";
 
 /** 段 `step` で動く物。段の中で作ったか使った物と、段で出した札 */
@@ -57,7 +58,10 @@ export const parts: KindParts<StockLayout> = {
   layout: layoutStock,
   // 運ぶ物を走らせないので、運ぶ物の時刻を時刻の表にも残さない (#3918 と同じ)
   times: (_diagram, timeline) => ({ ...timeline, carriers: [] }),
-  draw: (layout, _diagram, ctx) => ({ ...drawStock(layout, ctx), edge: () => undefined }),
+  draw: (layout, diagram, ctx) =>
+    layout.presentation
+      ? drawnLayout(layout.presentation, diagram, ctx)
+      : { ...drawStock(layout, ctx), edge: () => undefined },
   focus: (layout, _diagram, step) => moving(layout, step),
   overview,
   ownBoxes: true,

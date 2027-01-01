@@ -9,14 +9,17 @@
  * 全部を持つ入口は読み込みの時に登録し、軽い入口は原本の JSON を読む前にだけこの塊を後から読む
  */
 import type { ErrorObject } from "ajv";
+import { nestingErrors } from "../blocks/chart-item/nesting";
 import { funnelErrors } from "../blocks/chart-shape/funnel";
 import { lineErrors } from "../blocks/chart-shape/line";
 import { holdLinkErrors } from "../blocks/hold/link-fields";
 import { holdNoteErrors } from "../blocks/hold/note-fields";
 import { tablerErrors } from "../blocks/icon/set-fields";
+import { carryErrors } from "../blocks/carry/validate";
 import { FIELD_MESSAGES } from "../field-messages";
 import { readyParts } from "../kinds/registry";
-import { FORMAT_VERSION, isVersion1, upgrade } from "../model";
+import { FORMAT_VERSION, isVersion1, toModel, upgrade } from "../model";
+import { aboutProblem, aboutTargets, infoProblem } from "../blocks/pop/about";
 import type { Checked, Diagram, FieldError } from "../schema";
 import type { NotationLang } from "../words";
 import { branchesOf, toFieldError, toVersion1Error } from "./field-errors";
@@ -33,18 +36,80 @@ function check(input: unknown, lang: NotationLang): Checked {
   // 原本を書いた形 (版1か版2) のまま辿るので、誤りの場所は書いた原本の欄になる。
   // 量の図の漏斗の見た目の値が段を進むほど減るかと、折れ線の見た目の段の数と値を書かない項目も、形に書けないのでここで確かめる (#3621、#3802)。
   // 値の持ち分の線が別の2人を結ぶかと、配管の図の名前の下の字がトークンの箱だけに在るかも、形が2つの欄を比べられないのでここで確かめる (Tracelyth #133、#3803)
-  const sets = [...tablerErrors(input, m), ...chartErrors(input, lang), ...holdLinkErrors(input, m.oneOf), ...holdNoteErrors(input, lang)];
+  const sets = [
+    ...tablerErrors(input, m),
+    ...carryErrors(input, lang),
+    ...chartErrors(input, lang),
+    ...holdLinkErrors(input, m.oneOf),
+    ...holdNoteErrors(input, lang),
+  ];
   if (typeof input === "object" && input !== null && (input as Diagram).kind) {
     const native = readyParts((input as Diagram).kind)?.validate;
-    if (native) sets.push(...native(input as Diagram, lang).map((error) => (typeof error === "string" ? { pointer: "/blocks", message: error } : error)));
+    if (native)
+      sets.push(
+        ...native(input as Diagram, lang).map((error) =>
+          typeof error === "string" ? { pointer: "/blocks", message: error } : error,
+        ),
+      );
   }
-  if (shape(version1 ? upgrade(input, FORMAT_VERSION) : input)) return sets.length === 0 ? { ok: true } : { ok: false, errors: sets };
-  const all = (shape.errors ?? []).map((error: ErrorObject) => (version1 ? toVersion1Error(error) : error));
-  const inBranch = new Set(all.filter((error) => error.keyword === "anyOf").flatMap((anyOf) => branchesOf(anyOf, all)));
+  const canonical = version1 ? upgrade(input, FORMAT_VERSION) : input;
+  if (shape(canonical)) {
+    const diagram = canonical as Diagram;
+    sets.push(...nestingErrors(diagram, lang));
+    if (diagram.about) {
+      const known = aboutTargets({ model: toModel(diagram), source: diagram });
+      const seen = new Set<string>();
+      diagram.about.forEach(({ id }, i) => {
+        const message = aboutProblem(id, seen, known, lang);
+        if (message) sets.push({ pointer: `/about/${i}/id`, message });
+      });
+    }
+    if (diagram.info) {
+      const known = aboutTargets({ model: toModel(diagram), source: diagram });
+      const seen = new Set<string>();
+      diagram.info.forEach((entry, i) => {
+        const message = infoProblem(entry, seen, known, lang);
+        if (message) sets.push({ pointer: `/info/${i}`, message });
+      });
+    }
+    return sets.length === 0 ? { ok: true } : { ok: false, errors: sets };
+  }
+  const all = (shape.errors ?? []).map((error: ErrorObject) =>
+    version1 ? toVersion1Error(error) : error,
+  );
+  const inBranch = new Set(
+    all.filter((error) => error.keyword === "anyOf").flatMap((anyOf) => branchesOf(anyOf, all)),
+  );
   // 条件付きの決まり (if / then) は中で落ちた決まりの誤りを別に出すので、包む側の if の誤りは出さない
   const found = all.filter((error) => error.keyword !== "if" && !inBranch.has(error)).map((error) => toFieldError(error, all, m, input));
   const errors = [...found, ...sets];
-  return { ok: false, errors: errors.filter((error, i) => errors.findIndex((other) => other.pointer === error.pointer && other.message === error.message) === i) };
+  if (!errors.length) {
+    const cause = [...all].reverse().find((error) => error.keyword !== "if") ?? all.at(-1);
+    errors.push(
+      cause
+        ? toFieldError(cause, all, m, input)
+        : {
+            pointer: "",
+            message:
+              lang === "ja"
+                ? "図の形が原本の決まりに合わない"
+                : "The diagram does not match the source schema",
+            fix:
+              lang === "ja"
+                ? "dragon schema で欄の形を確かめる"
+                : "Check the fields with dragon schema",
+          },
+    );
+  }
+  return {
+    ok: false,
+    errors: errors.filter(
+      (error, i) =>
+        errors.findIndex(
+          (other) => other.pointer === error.pointer && other.message === error.message,
+        ) === i,
+    ),
+  };
 }
 
 export const VALIDATOR = { check };

@@ -2,6 +2,7 @@
 import type { BlockUses } from "../../gallery";
 
 export const uses = {
+  "kind:steps": (v) => v.diagram.kind === "steps",
   "head:step": (v) => v.diagram.steps.length > 0,
   "head:say": (v) => v.diagram.steps.some((step) => step.body !== ""),
   "head:code": (v) => v.diagram.steps.some((step) => step.code !== undefined),

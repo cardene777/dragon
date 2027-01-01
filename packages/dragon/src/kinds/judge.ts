@@ -7,7 +7,7 @@ import { judgeMarkup, showJudge } from "../render/judge";
 import { judgePicture } from "../render/judge-picture";
 import { isJudgeNotation, judgeDiagram, judgeErrors, judgeModel, printJudge, readJudge } from "../judge/read";
 import { JUDGE_WORDS, type JudgeLayout, layoutJudge } from "./judge/layout";
-import type { KindParts } from "./parts";
+import type { KindParts } from "./kind-parts";
 
 export const parts: KindParts<JudgeLayout> = {
   model: { from: judgeDiagram, to: judgeModel },

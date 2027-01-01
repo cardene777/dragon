@@ -1,53 +1,23 @@
-pipe Swap 1 ETH for USDC
+pipe How the shop gets paid
 
-box alice as Alice
-box ex as Exchange
-box old as OldPool
-box pool as Pool
-box usdc as USDC
+box me as Customer [icon: user]
+box card as Card company [icon: credit-card]
+box shop as Shoe shop [icon: store]
+box usd as USD
 
-hold alice: 1 ETH, 0 USDC
-hold ex: 0 ETH
-hold pool: 5000 USDC
-hold ex: "swaps[alice]" 0
+hold me: 200 USD
+hold card: 0 USD
+hold shop: 50 USD
 
-step Alice asks Exchange with 1 ETH attached
-  say ETH attached to a call moves into the callee's tank as the call is made.
-  alice -> ex: swap [value: 1 ETH]
-
-step The old pool is closed
-  say The check fails, and every change up to it rolls back.
-  ex -> old: swap
-  check old: open == true [fail]
-  revert old: closed
-
-step Read the pool price
-  say A call that cannot write reads only the price.
-  ex -> pool: price [call: static]
-  return pool: 3200
-
-step Hand the swap to the pool
-  say The inner steps fold into one box, which opens when pressed.
-  ex -> pool: swap [fold]
-
-step Work out the amount to pay
-  say Work out how much USDC 1 ETH is worth at the current price.
-  calc pool: 1 ETH -> 3200 USDC
-
-step USDC moves to Alice
-  say USDC takes the amount from the pool's balance and adds it to Alice's.
-  pool -> usdc: transfer
-  move usdc: 3200 pool -> alice
-  emit usdc: Transfer(pool, alice, 3200)
-  return usdc: true
-
-step The pool returns the amount it paid
-  say Even after the inner call returns, the changes stay provisional.
-  return pool: 3200 USDC
-
-step The swap ends
-  say Exchange writes its record and returns, and every change becomes final here.
-  gist Every change becomes final when the outermost call returns
-  write ex: "swaps[alice]" 1
-  emit ex: Swapped(alice, 3200)
-  return ex: 3200 USDC
+step Pay
+  say The customer pays 88 dollars by card.
+  me -> card: pay 88 dollars
+  check card: 200 >= 88
+  move usd: 88 me -> card
+step Take the fee
+  say The card company keeps a fee of 3 dollars.
+  calc card: 88 USD -> 85 USD
+step Pass it on
+  say The shop receives the remaining 85 dollars.
+  move usd: 85 card -> shop
+  return card: done

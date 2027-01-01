@@ -1,3 +1,8 @@
+import { bandPigment, orderedRanges, paintAcross, quantityColor } from "../../render/quantity";
+import { quantitySurface } from "../../render/parts";
+import { currentDesign, readerParts } from "../../look/design";
+import { READER_LOOK } from "../../look/typography";
+import { partInk, partReveal } from "../../render/reveal";
 /**
  * 量の帯と量の棒の描き方 (#3626)。
  *
@@ -15,7 +20,7 @@ import { EASE, MOTION } from "../../look/values";
 import { partRadius } from "../../render/corner";
 import { ALWAYS, type Shown } from "../../render/ink";
 import type { Frame } from "../../render/motion";
-import { type Ctx, nodeAttr, r1, write } from "../../render/parts";
+import { type Ctx, esc, nodeAttr, r1, write } from "../../render/parts";
 import { cs } from "../color/draw";
 
 const B = SANKEY_LOOK.band;
@@ -41,9 +46,43 @@ function timesOf(band: Pick<SankeyBand, "step" | "event">, ctx: Ctx): { start: n
 /** 帯を全て描く。帯ごとに 1 つの部品 (`data-band="<出どころ>><行き先>"`) にまとめ、行き先の色で塗る */
 export function drawBands(layout: SankeyLayout, ctx: Ctx): string {
   const { m } = ctx;
+  const phase = layout.compact && ctx.paper ? orderedRanges(ctx, 2) : undefined;
   return layout.bands
     .map((band) => {
       const { start, drawn, end } = timesOf(band, ctx);
+      if (ctx.paper) {
+        const { a, b, x1, x2 } = band;
+        const cx = r1((x1 + x2) / 2);
+        const d = `M${r1(x1)} ${r1(a[0])}C${cx} ${r1(a[0])} ${cx} ${r1(b[0])} ${r1(x2)} ${r1(b[0])}L${r1(x2)} ${r1(b[1])}C${cx} ${r1(b[1])} ${cx} ${r1(a[1])} ${r1(x1)} ${r1(a[1])}Z`;
+        const id = `dg-band-${ctx.id}-${band.step}-${band.event}`;
+        const color = quantityColor(
+          band.color,
+          ctx,
+          readerParts() ? {} : { pigment: bandPigment(band.color) },
+        );
+        if (phase) {
+          const p = currentDesign().composition!.quantity.bandOutline / currentDesign().type!.unit;
+          const y = Math.min(a[0], b[0]);
+          const shape = quantitySurface(
+            `<path class="dg-sk-face" data-dg-shared="" d="${d}"/>`,
+            ctx,
+            "fill",
+            undefined,
+            "band",
+          );
+          return `<g data-band="${band.from}>${band.to}" style="${color}">${paintAcross(ctx, id, { x: x1 - p, y: y - p, w: x2 - x1 + 2 * p, h: Math.max(a[1], b[1]) - y + 2 * p }, shape, [phase[0]![0] + currentDesign().reveal!.hold * ctx.m.clockScale, phase[1]![1]])}</g>`;
+        }
+        const p = currentDesign().composition!.quantity.outline / currentDesign().type!.unit;
+        const y = Math.min(a[0], b[0]);
+        const face = quantitySurface(
+          `<path class="dg-sk-face" data-dg-shared="" d="${d}"/>`,
+          ctx,
+          "fill",
+          undefined,
+          "band",
+        );
+        return `<g data-band="${band.from}>${band.to}" style="${color}">${paintAcross(ctx, id, { x: x1 - p, y: y - p, w: x2 - x1 + 2 * p, h: Math.max(a[1], b[1]) - y + 2 * p }, face, [start, drawn], false, false, end)}</g>`;
+      }
       const style = m.kf([
         [0, { opacity: 0, "stroke-dashoffset": 1, "stroke-opacity": B.now }],
         [start, { opacity: 0, "stroke-dashoffset": 1 }, EASE.inOut],
@@ -56,19 +95,45 @@ export function drawBands(layout: SankeyLayout, ctx: Ctx): string {
         [m.total, { opacity: 0, "stroke-dashoffset": 1 }],
       ]);
       const w = band.a[1] - band.a[0];
-      return `<g data-band="${band.from}>${band.to}" style="${cs(band.color)}"><path class="dg-sk-band dg-a" pathLength="1" d="${centre(band)}" stroke-width="${r1(w)}" style="${style}"/></g>`;
+      return `<g data-band="${band.from}>${band.to}" style="${cs(band.color)}">${quantitySurface(`<path class="dg-sk-band dg-a" pathLength="1" d="${centre(band)}" stroke-width="${r1(w)}" style="${style}"/>`, ctx, "stroke")}</g>`;
     })
     .join("");
 }
 
 /** 箱の名前と量の字。`shown` の間だけ字の四角を記録する */
-function labelOf(node: SankeyNode, ctx: Ctx, shown: Shown[]): string {
+function labelOf(node: SankeyNode, ctx: Ctx, shown: Shown[], amountAt?: number): string {
   const { name, amount, place } = node.label;
   const T = SANKEY_TYPE;
   const lead = place === "above";
+  const heading = write(ctx.ink, "dg-sk-name", name.x, name.y, name.text, T.name, shown);
+  const value = amount
+    ? write(
+        ctx.ink,
+        lead
+          ? "dg-sk-lead"
+          : ctx.quantityPigment && !node.root && node.color !== "slate"
+            ? "dg-sk-amt dg-sk-pigment"
+            : "dg-sk-amt",
+        amount.x,
+        amount.y,
+        amount.text,
+        lead ? T.lead : T.amount,
+        shown,
+        amount.anchor,
+      )
+    : "";
+  if (lead && amount && ctx.paper && readerParts()) {
+    const gap = READER_LOOK.distribution.inlineGap / (currentDesign().type?.unit ?? 1);
+    const motion = amountAt === undefined ? "" : ` style="${partInk(ctx, amountAt, undefined, 0)}"`;
+    const cls = amountAt === undefined ? "dg-sk-lead" : "dg-sk-lead dg-a";
+    return heading.replace(
+      "</text>",
+      `<tspan class="${cls}"${motion} dx="${gap}">${esc(amount.text)}</tspan></text>`,
+    );
+  }
   return (
-    write(ctx.ink, "dg-sk-name", name.x, name.y, name.text, T.name, shown) +
-    (amount ? write(ctx.ink, lead ? "dg-sk-lead" : "dg-sk-amt", amount.x, amount.y, amount.text, lead ? T.lead : T.amount, shown) : "")
+    heading +
+    (amountAt === undefined ? value : partReveal(ctx, "amount", value, amountAt, undefined, 0))
   );
 }
 
@@ -79,19 +144,54 @@ function labelOf(node: SankeyNode, ctx: Ctx, shown: Shown[]): string {
 export function drawNodes(layout: SankeyLayout, ctx: Ctx): string {
   const { m } = ctx;
   const { radius } = SANKEY_LOOK.bar;
+  const phase = layout.compact && ctx.paper ? orderedRanges(ctx, 2) : undefined;
   return layout.nodes
     .map((node) => {
       // 角を落とす色味 (arcade) では棒の角を丸めない
       const bar = (y: number, h: number, rounded: boolean, style?: string): string => {
-        const rx = rounded ? partRadius(ctx.corner, Math.min(radius, h / 2)) : 0;
-        return `<rect class="dg-sk-bar${style ? " dg-a" : ""}" x="${r1(node.x)}" y="${r1(y)}" width="${r1(node.w)}" height="${r1(h)}"${rx > 0 ? ` rx="${r1(rx)}"` : ""}${style ? ` style="${style}"` : ""}/>`;
+        const rx = rounded && !ctx.paper ? partRadius(ctx.corner, Math.min(radius, h / 2)) : 0;
+        return quantitySurface(
+          `<rect class="dg-sk-bar${style ? " dg-a" : ""}"${ctx.paper ? ' data-dg-shared=""' : ""} x="${r1(node.x)}" y="${r1(y)}" width="${r1(node.w)}" height="${r1(h)}"${rx > 0 ? ` rx="${r1(rx)}"` : ""}${style ? ` style="${style}"` : ""}/>`,
+          ctx,
+        );
       };
-      const head = `<g${nodeAttr(node.id)} style="${cs(node.color)}">`;
-      if (node.root) return `${head}${bar(node.y, node.h, true)}${labelOf(node, ctx, ALWAYS)}</g>`;
+      const head = `<g${nodeAttr(node.id)} style="${quantityColor(node.color, ctx)}">`;
+      if (node.root) {
+        const content = (phase ? "" : bar(node.y, node.h, true)) + labelOf(node, ctx, ALWAYS);
+        if (phase)
+          return `${head}${partReveal(ctx, "quantity-node", content, phase[0]![0], phase[0]![1])}</g>`;
+        const first = layout.bands.find((band) => band.from === node.id);
+        const shown =
+          ctx.paper && first
+            ? partReveal(ctx, "quantity-node", content, timesOf(first, ctx).start)
+            : content;
+        return `${head}${shown}</g>`;
+      }
       const ins = layout.bands.filter((b) => b.to === node.id).sort((p, q) => p.b[0] - q.b[0]);
       const times = ins.map((band) => timesOf(band, ctx).drawn);
-      const appear = Math.min(...times);
-      const slices = ins.map((band, i) => bar(band.b[0], band.b[1] - band.b[0], ins.length === 1, m.vis(times[i] as number))).join("");
+      const appear = phase?.[1]?.[1] ?? Math.min(...times);
+      if (ctx.paper) {
+        const slices = phase
+          ? ""
+          : ins
+              .map((band, i) =>
+                partReveal(
+                  ctx,
+                  "surface",
+                  bar(band.b[0], band.b[1] - band.b[0], false),
+                  times[i]!,
+                  timesOf(band, ctx).end,
+                ),
+              )
+              .join("");
+        const amountAt = ctx.settled ? undefined : (phase?.[1]?.[1] ?? Math.max(...times));
+        return `${head}${slices}${partReveal(ctx, "quantity-label", labelOf(node, ctx, ALWAYS, amountAt), appear)}</g>`;
+      }
+      const slices = ins
+        .map((band, i) =>
+          bar(band.b[0], band.b[1] - band.b[0], ins.length === 1, m.vis(times[i] as number)),
+        )
+        .join("");
       return `${head}${slices}<g class="dg-a" style="${m.rise(appear)}">${labelOf(node, ctx, [[appear, Number.POSITIVE_INFINITY]])}</g></g>`;
     })
     .join("");
@@ -174,7 +274,8 @@ export function drawTreemap(layout: SankeyLayout, ctx: Ctx): string {
   const TT = SANKEY_TREEMAP_TYPE;
   const N = Number.POSITIVE_INFINITY;
   /** 段 `step` の線 `event` が伸び終える時刻。線を持たない区画 (出どころの無い箱) はその段の始まり */
-  const at = (step: number, event: number | undefined): number => (event === undefined ? (t.steps[step]?.start ?? 0) : timesOf({ step, event }, ctx).drawn);
+  const at = (step: number, event: number | undefined): number =>
+    event === undefined ? (t.steps[step]?.start ?? 0) : timesOf({ step, event }, ctx).drawn;
   const rect = (r: Rect, cls: string, style = "", radius: number = TM.radius): string => {
     const rx = partRadius(ctx.corner, Math.min(radius, r.h / 2, r.w / 2));
     return `<rect class="${cls}" x="${r1(r.x)}" y="${r1(r.y)}" width="${r1(r.w)}" height="${r1(r.h)}"${rx > 0 ? ` rx="${r1(rx)}"` : ""}${style ? ` style="${style}"` : ""}/>`;

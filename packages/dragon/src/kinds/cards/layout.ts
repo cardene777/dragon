@@ -1,3 +1,4 @@
+import { currentDesign } from "../../look/design";
 /**
  * 持ち主ごとのカードの図 (`cards`、#3846) の並べ方。
  *
@@ -10,7 +11,7 @@
  * 段の中の `<列> -> <カード>` の線は列の見出しの下から出て、列の最初のカードへは真っ直ぐ下り、2 枚目から後のカードへは列の左の端を下りて横から入る。
  * 描き方 (`render/cards.ts`) を読まない
  */
-import { amountOf, type Amount, writeAmount } from "../../blocks/card/amount";
+import { amountOf, type Amount, formatCardAmount, writeAmount } from "../../blocks/card/amount";
 import type { CardItem } from "../../blocks/card/block";
 import { textWidth } from "../../layout/measure";
 import type { Layout, Point, Rect, SceneEdge } from "../../layout/scene";
@@ -51,6 +52,7 @@ export interface CardsSeat extends Rect {
   step: number;
   name: string;
   amount?: string;
+  icon?: string;
   mark?: string;
   state: "created" | "removed" | "kept";
   /** 段の中で作ったか消したか動かした出来事の番号。在り続ける写しは持たない */
@@ -97,6 +99,9 @@ export interface CardsCall extends Rect {
 }
 
 export interface CardsLayout extends Layout {
+  reading?: import("../../blocks/box/picture").PartLayout;
+  links?: NonNullable<ReturnType<typeof import("../../layout/cards/reader-layout").readerCards>>["links"];
+  simple?: boolean;
   kind: "cards";
   columns: CardsColumn[];
   cards: CardsSeat[];
@@ -124,7 +129,10 @@ interface Live {
 type Sums = Map<string, { value: number; like: Amount }>;
 
 /** カードの量のうち、列の合計に足す物 */
-const counted = (live: Live): Amount | undefined => (live.gone !== undefined || live.card.total === "none" || live.card.amount === undefined ? undefined : amountOf(live.card.amount));
+const counted = (live: Live): Amount | undefined =>
+  live.gone !== undefined || live.card.total === "none" || live.card.amount === undefined
+    ? undefined
+    : amountOf(live.card.amount);
 
 /** 列 `column` に載る、合計に足すカードの単位ごとの和。小数の桁は足したカードの最も多い桁に揃える */
 function sumsOf(cards: Live[], column: string): Sums {
@@ -208,7 +216,11 @@ export function layoutCards(diagram: DiagramModel, lang: NotationLang): CardsLay
   });
   const units = [...new Set(parsed.map((amount) => amount.unit))];
   // 合計の帯と、足すカードの無い列の 0 の単位は、合計に足すカードから決める。足さないカードから決めると、足すカードが無い図にも全員の残高が 0 と読ませる帯が出る (#3944)
-  const zero = everyCard.map((card) => (card.total === "none" || card.amount === undefined ? undefined : amountOf(card.amount))).find((amount) => amount !== undefined);
+  const zero = everyCard
+    .map((card) =>
+      card.total === "none" || card.amount === undefined ? undefined : amountOf(card.amount),
+    )
+    .find((amount) => amount !== undefined);
 
   // 字の幅からカードと列の幅を決める。列は全て同じ幅にする
   const markW = (word: string): number => textWidth(word, T.mark) + L.mark.padX * 2;
@@ -233,19 +245,85 @@ export function layoutCards(diagram: DiagramModel, lang: NotationLang): CardsLay
       return rows;
     }),
   );
-  const rowW = (row: CardsTotalRow): number => textWidth(row.now, T.total) + (row.was === undefined ? 0 : L.total.gap + textWidth(row.was, T.was));
-  const totalW = zero === undefined ? 0 : L.total.padX * 2 + textWidth(words.total, T.totalLabel) + L.total.gap * 2 + Math.max(0, ...rowsAt.flat(2).map(rowW));
-  const headW = Math.max(...boxes.map((box) => L.column.nameX * 2 + textWidth(box.name, T.name) + (box.sub ? L.column.subGap + textWidth(box.sub, T.sub) : 0)));
-  const colW = Math.max(L.column.minW, cardW + L.column.padX * 2, refusalW + L.column.padX * 2, headW, totalW);
+  if (currentDesign().composition)
+    for (const rows of rowsAt.flat())
+      for (const row of rows) {
+        row.now = formatCardAmount(row.now);
+        if (row.was !== undefined) row.was = formatCardAmount(row.was);
+      }
+  const rowW = (row: CardsTotalRow): number =>
+    textWidth(row.now, T.total) +
+    (row.was === undefined ? 0 : L.total.gap + textWidth(row.was, T.was));
+  const totalW =
+    zero === undefined
+      ? 0
+      : L.total.padX * 2 +
+        textWidth(words.total, T.totalLabel) +
+        L.total.gap * 2 +
+        Math.max(0, ...rowsAt.flat(2).map(rowW));
+  const headW = Math.max(
+    ...boxes.map(
+      (box) =>
+        L.column.nameX * 2 +
+        textWidth(box.name, T.name) +
+        (box.sub ? L.column.subGap + textWidth(box.sub, T.sub) : 0),
+    ),
+  );
+  const design = currentDesign();
+  const compact =
+    design.composition && everyCard.every((card) => card.mark === undefined) && !reasons.length;
+  if (compact) {
+    const gap = design.surface!.shortBox.gap;
+    for (const card of everyCard) {
+      const label = textWidth(card.name, {
+        ...T.card,
+        size: design.composition!.cards.name / design.type!.unit,
+      });
+      const amount = textWidth(formatCardAmount(card.amount ?? ""), T.amount);
+      cardW = Math.max(
+        cardW,
+        L.card.padX * 2 + label + amount + gap + (card.icon ? design.box.icon + gap : 0),
+      );
+    }
+  }
+  const wanted = compact
+    ? (design.composition!.compact.width -
+        design.composition!.margin * 2 -
+        design.composition!.compact.regionGap * (boxes.length - 1)) /
+      ((design.type?.unit ?? 1) * Math.max(1, boxes.length))
+    : L.column.minW;
+  const colW = Math.max(
+    wanted,
+    L.column.minW,
+    cardW + L.column.padX * 2,
+    refusalW + L.column.padX * 2,
+    headW,
+    totalW,
+  );
   cardW = colW - L.column.padX * 2;
 
   const calls = diagram.steps.some((step) => step.events.some((e) => e.type === "edge"));
+  const simple =
+    compact &&
+    !calls &&
+    zero === undefined &&
+    !diagram.strip &&
+    !diagram.scenes &&
+    diagram.steps.length === 1 &&
+    diagram.steps[0]?.events.every(
+      (event) => event.type === "card" || event.type === "card-delete",
+    );
+  const handwritten = design.composition?.cards;
+  const unit = design.type?.unit ?? 1;
+  const cardHeight = simple ? handwritten!.height / unit : L.card.h;
+  const cardGap = simple ? handwritten!.gap / unit : L.card.gap;
+  const headHeight = handwritten ? handwritten.heading / unit : L.column.headH;
   const top = L.margin;
-  const headBottom = top + L.column.headH;
-  const cardsTop = headBottom + (calls ? L.call.room : L.column.top);
+  const headBottom = top + headHeight;
+  const cardsTop = headBottom + (simple ? 0 : calls ? L.call.room : L.column.top);
   const xOf = (i: number): number => L.margin + i * (colW + L.column.gap);
   const index = new Map(boxes.map((box, i) => [box.id, i]));
-  const seatY = (k: number): number => cardsTop + k * (L.card.h + L.card.gap);
+  const seatY = (k: number): number => cardsTop + k * (cardHeight + cardGap);
 
   const seats: CardsSeat[] = [];
   const refusals: CardsRefusal[] = [];
@@ -282,8 +360,9 @@ export function layoutCards(diagram: DiagramModel, lang: NotationLang): CardsLay
           x: x + L.column.padX,
           y,
           w: cardW,
-          h: L.card.h,
+          h: cardHeight,
           name: live.card.name,
+          ...(live.card.icon ? { icon: live.card.icon } : {}),
           ...(live.card.amount !== undefined ? { amount: live.card.amount } : {}),
           ...(mark !== undefined ? { mark } : {}),
           state: live.gone !== undefined ? "removed" : live.made === s ? "created" : "kept",
@@ -295,8 +374,16 @@ export function layoutCards(diagram: DiagramModel, lang: NotationLang): CardsLay
         now.set(key, y);
       });
       // カードの無い列は、カードの無い列の点線の枠 1 枚の下までを埋まった所にする
-      filled.set(box.id, seatY(Math.max(1, here.length)) - L.card.gap);
-      if (here.length === 0) empties.push({ step: s, column: box.id, x: x + L.column.padX, y: seatY(0), w: cardW, h: L.card.h });
+      filled.set(box.id, seatY(Math.max(1, here.length)) - cardGap);
+      if (here.length === 0)
+        empties.push({
+          step: s,
+          column: box.id,
+          x: x + L.column.padX,
+          y: seatY(0),
+          w: cardW,
+          h: L.card.h,
+        });
     }
     // 断られた札は、カードを呼んだ列か、カードが載る最初の列か、断られた列の、カードの下に置く
     step.events.forEach((e, event) => {
@@ -357,7 +444,14 @@ export function layoutCards(diagram: DiagramModel, lang: NotationLang): CardsLay
     x: xOf(i),
     y: top,
     w: colW,
-    h: colH,
+    h: simple
+      ? Math.max(
+          headBottom,
+          ...seats.filter((seat) => seat.column === box.id).map((seat) => seat.y + seat.h),
+        ) +
+        L.column.bottom -
+        top
+      : colH,
     head: { x: xOf(i), y: top, w: colW, h: L.column.headH },
   }));
   const width = xOf(boxes.length) - L.column.gap + L.margin;
@@ -366,6 +460,8 @@ export function layoutCards(diagram: DiagramModel, lang: NotationLang): CardsLay
   const height = (band ? band.y + band.h : top + colH) + L.margin;
   return {
     kind: "cards",
+    ...(compact ? { compact: true } : {}),
+    ...(simple ? { simple: true } : {}),
     width,
     height,
     regions: [],

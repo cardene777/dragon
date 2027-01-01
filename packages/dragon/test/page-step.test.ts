@@ -51,12 +51,17 @@ async function drawPage(attrs: string, framed?: FramedBlock): Promise<void> {
   document.documentElement.lang = "ja";
   document.body.innerHTML = `<pre class="dragon"${attrs}>${escapeHtml(SOURCE)}</pre>`;
   drawPageBlocks(document, () => Promise.resolve(), framed ? () => Promise.resolve(framed) : undefined);
-  for (let i = 0; i < 50 && document.querySelector("pre.dragon"); i++) await new Promise((done) => setTimeout(done, 0));
+  for (const until = Date.now() + 5_000; Date.now() < until && document.querySelector("pre.dragon"); ) await new Promise((done) => setTimeout(done, 0));
   expect(document.querySelector("pre.dragon"), "塊が図に置き換わらない").toBeNull();
 }
 
 /** 置いた図の今の段の番号と題、再生の釦の絵柄、図の動き方 */
-function shown(): { no: string | undefined; title: string | undefined; toggle: string | undefined; motion: string | null | undefined } {
+function shown(): {
+  no: string | undefined;
+  title: string | undefined;
+  toggle: string | undefined;
+  motion: string | null | undefined;
+} {
   return {
     no: document.querySelector('[data-dragon="step-no"]')?.textContent?.trim(),
     title: document.querySelector('[data-dragon="step-title"]')?.textContent ?? undefined,
@@ -67,15 +72,36 @@ function shown(): { no: string | undefined; title: string | undefined; toggle: s
 
 describe("頁に置いた図を決めた段で止めて置く (#3831)", () => {
   it("page-block-step-pauses-at-step", async () => {
-    await drawPage(' data-step="3"');
-    expect(document.querySelector(".dragon-error"), "data-step=\"3\" の塊が誤りの文になった").toBeNull();
-    expect(shown(), "data-step=\"3\" の図が帯の番号で 3 段目の止め絵で止まっていない").toEqual({ no: "03/04", title: TITLES[2], toggle: "play", motion: "still" });
+    await drawPage(' data-step="3" data-controls="full"');
+    expect(
+      document.querySelector(".dragon-error"),
+      'data-step="3" の塊が誤りの文になった',
+    ).toBeNull();
+    expect(shown(), 'data-step="3" の図が帯の番号で 3 段目の止め絵で止まっていない').toEqual({
+      no: "03/04",
+      title: TITLES[2],
+      toggle: "play",
+      motion: "still",
+    });
   });
 
   it("page-block-step-past-count-stops-last", async () => {
-    await drawPage(' data-step="9"');
-    expect(document.querySelector(".dragon-error"), "段の数より大きい data-step の塊が誤りの文になった").toBeNull();
-    expect(shown(), "段の数より大きい data-step の図が最後の段で止まっていない").toEqual({ no: "04/04", title: TITLES[3], toggle: "play", motion: "still" });
+    await drawPage(' data-step="9" data-controls="full"');
+    expect(
+      document.querySelector(".dragon-error"),
+      "段の数より大きい data-step の塊が誤りの文になった",
+    ).toBeNull();
+    expect(shown(), "段の数より大きい data-step の図が最後の段で止まっていない").toEqual({
+      no: "04/04",
+      title: TITLES[3],
+      toggle: "play",
+      motion: "still",
+    });
+  });
+
+  it("page-block-step-pauses-without-default-controls", async () => {
+    await drawPage(' data-step="3"');
+    expect(shown()).toEqual({ no: "03/04", title: TITLES[2], toggle: undefined, motion: "still" });
   });
 
   it("page-block-step-refuses-bad-value", async () => {
@@ -99,7 +125,10 @@ describe("頁に置いた図を決めた段で止めて置く (#3831)", () => {
     };
     await drawPage(' data-header data-step="2"', framed);
     expect(seen.length, "data-header の塊を帯つきの図で描かない").toBe(1);
-    expect(seen[0]?.pausedAt, "data-header と data-step=\"2\" の塊が帯つきの図に段 2 で止める設定を渡さない").toBe(1);
+    expect(
+      seen[0]?.pausedAt,
+      'data-header と data-step="2" の塊が帯つきの図に段 2 で止める設定を渡さない',
+    ).toBe(1);
   });
 
   it("page-block-still-keeps-last-step-svg", async () => {
@@ -121,9 +150,9 @@ describe("頁に置いた図を決めた段で止めて置く (#3831)", () => {
 /** 置いた止め絵の図の色の変数が持つ青の役の値 */
 const stillBlue = (): string | undefined => /--c-blue:(#[0-9a-f]{6})/u.exec(document.querySelector(".dragon-still svg")?.outerHTML ?? "")?.[1];
 
-/** 澄んだ色と紙と墨の明るい表示の青の役の値 */
-const CLEAR_BLUE = "#467deb";
-const PAPER_BLUE = "#26706e";
+/** 手書き風の既定と紙と墨の明るい表示の青の役の値 */
+const HANDWRITTEN_BLUE = "#547454";
+const PAPER_BLUE = "#57a271";
 
 describe("止めて置く塊の色味 (#4057)", () => {
   it("page-still-block-reads-palette", async () => {
@@ -131,14 +160,14 @@ describe("止めて置く塊の色味 (#4057)", () => {
     expect(stillBlue(), 'data-palette="paper" の止め絵の青の役').toBe(PAPER_BLUE);
   });
 
-  it("page-still-block-defaults-to-clear", async () => {
+  it("page-still-block-defaults-to-handwritten", async () => {
     await drawPage(" data-still");
-    expect(stillBlue(), "色味を名指さない止め絵の青の役").toBe(CLEAR_BLUE);
+    expect(stillBlue(), "色味を名指さない止め絵の青の役").toBe(HANDWRITTEN_BLUE);
   });
 
   it("page-still-block-ignores-unknown-palette", async () => {
     await drawPage(' data-still data-palette="nope"');
-    expect(stillBlue(), "色味に無い名前を名指した止め絵の青の役").toBe(CLEAR_BLUE);
+    expect(stillBlue(), "色味に無い名前を名指した止め絵の青の役").toBe(HANDWRITTEN_BLUE);
   });
 
   it("still-palette-documented", () => {

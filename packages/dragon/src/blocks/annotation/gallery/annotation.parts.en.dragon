@@ -1,0 +1,5 @@
+parts Read an order number
+code 2024-A-1024
+step Read the segments
+  part 1-4 as Year: 2024 [icon: calendar]
+  part 6-6 as Store: Store A [icon: store, color: blue]

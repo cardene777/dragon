@@ -11,6 +11,7 @@ import { attrs, shown } from "../../print-kit";
 import { fail, readDeclared } from "../../read-kit";
 import type { SourceLine } from "../../tokenize";
 import { type BlockReading, none, type ParseState } from "../block";
+import { readIcon } from "../icon/read";
 import { namesAt } from "../item/read";
 import type { LineupOrder } from "../line/block";
 import type { MatrixItem, MatrixPlot } from "./block";
@@ -23,7 +24,7 @@ const PLACE = /^line(?:\s+([^\s:[]+))?\s*:/du;
 const SCORE = /^(?:10(?:\.0)?|\d(?:\.\d)?)$/u;
 
 /** 課題の行に書ける属性。横と縦の点数 */
-const ITEM_ATTRS: readonly string[] = ["x", "y"];
+const ITEM_ATTRS: readonly string[] = ["x", "y", "icon"];
 
 export interface MatrixItemMessages {
   /** `line` の行の形 */
@@ -59,7 +60,8 @@ function readItem(source: SourceLine, state: ParseState): void {
   const y = declared.attrs.get("y");
   if ((x === undefined) !== (y === undefined)) throw fail(source, (x ?? y)?.at ?? 0, m.matrixScorePair(declared.id));
   const scores = x && y ? { x: scoreOf(source, declared.id, x.value, x.at, state), y: scoreOf(source, declared.id, y.value, y.at, state) } : {};
-  state.figure.matrix.items.push({ id: declared.id, name: declared.name ?? declared.id, ...scores });
+  const icon = readIcon(source, declared.attrs, m)?.value;
+  state.figure.matrix.items.push({ id: declared.id, name: declared.name ?? declared.id, ...scores, ...(icon ? {icon} : {}) });
 }
 
 /** `line <区画>: <課題>, <課題>` と `line: <課題>` の行。区画は宣言した箱で、課題は宣言した課題を 1 行に 1 度ずつ */
@@ -98,6 +100,7 @@ const itemLine = (item: MatrixItem): string =>
   `item ${item.id}${shown(item.id, item.name)}${attrs([
     ["x", score(item.x)],
     ["y", score(item.y)],
+    ["icon", item.icon],
   ])}`;
 
 export const reading: BlockReading<MatrixItemMessages> = {

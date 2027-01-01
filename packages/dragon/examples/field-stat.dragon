@@ -1,0 +1,5 @@
+stat 今月のお店
+step 営業の結果
+  metric sales as 売上: 310万円 [color: blue]
+  metric orders as 注文: 1,240件 [note: 先月より18%増]
+  metric returns as 返品: 12件 [note: 先月より3件減]

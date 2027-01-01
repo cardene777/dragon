@@ -32,7 +32,13 @@ const FIELD_OWNERS: ReadonlyMap<string, Block> = new Map(Object.values(ALL).flat
 const STEP_FIELD_OWNERS: ReadonlyMap<string, Block> = new Map(Object.values(ALL).flatMap((block) => (block.stepFields ?? []).map((key) => [key, block] as const)));
 
 /** 行の頭の語ごとの、その語を持つブロック */
-const HEAD_OWNERS: ReadonlyMap<string, Block> = new Map(Object.values(ALL).flatMap((block) => (block.words.heads ?? []).map((head) => [head, block] as const)));
+const HEAD_OWNERS = new Map<string, Block[]>();
+for (const block of Object.values(ALL))
+  for (const head of block.words.heads ?? []) {
+    const owners = HEAD_OWNERS.get(head) ?? [];
+    owners.push(block);
+    HEAD_OWNERS.set(head, owners);
+  }
 
 /** 行の形。行の頭の語と 2 つ目の語と、線の行なら送る側の名札と、最初の `step` より後の行か */
 export function lineView(text: string, inSteps: boolean): LineView {
@@ -63,9 +69,10 @@ export function lineNeeds(view: LineView, kind: KindName): string[] {
   const found = KINDS[kind];
   if (found === undefined) return [];
   const out = new Set<string>();
-  const owner = view.edgeFrom === undefined ? HEAD_OWNERS.get(view.word) : undefined;
-  if (owner && fits(owner, found)) out.add(owner.name);
-  for (const block of kindBlocks(kind)) if (block.lines?.some((match) => matches(match, view))) out.add(block.name);
+  const owners = view.edgeFrom === undefined ? (HEAD_OWNERS.get(view.word) ?? []) : [];
+  for (const owner of owners) if (fits(owner, found)) out.add(owner.name);
+  for (const block of kindBlocks(kind))
+    if (block.lines?.some((match) => matches(match, view))) out.add(block.name);
   return [...out];
 }
 
@@ -84,8 +91,23 @@ export function eventOwners(type: string, kind: string): string[] {
   return [...(owner && fits(owner, found) ? [owner.name] : []), ...readers.map((block) => block.name)];
 }
 
-/** 記法の図の種類。最初の空でない行の頭の語 */
-export const kindOf = (text: string): string => tokenize(text).find((source) => !isBlankOrComment(source))?.text.split(/\s/u)[0] ?? "";
+export function diagramHeading(text: string) {
+  const lines = tokenize(text).filter((source) => !isBlankOrComment(source));
+  const word = (at: number) => lines[at]?.text.split(/\s/u, 1)[0];
+  if (word(0) !== "blocks") return lines[0];
+  let at = 1;
+  while (word(at) === "block") {
+    const end = lines.findIndex((line, index) => index > at && /^end(?:\s|$)/u.test(line.text));
+    if (end === -1) return undefined;
+    at = end + 1;
+  }
+  return lines[at];
+}
+
+/** 記法の図の種類。定義の後に続く見出しの頭の語 */
+export function kindOf(text: string): string {
+  return diagramHeading(text)?.text.split(/\s/u, 1)[0] ?? "";
+}
 
 /** 記法から、書いた図が使うブロックの名前。最初の行が図の種類でなければ空 */
 function notationNeeds(text: string): string[] {

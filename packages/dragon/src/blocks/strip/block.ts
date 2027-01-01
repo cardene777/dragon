@@ -24,6 +24,14 @@ export const SET_ATTRS: readonly string[] = ["tag"];
 export const block: Block = {
   name: "strip",
   rank: 30,
-  attach: { how: "attach-to-figure", except: ["try", "pipe", "chart", "mind", "er", "matrix", "venn", "sankey", "cards"] },
-  words: { heads: ["strip", "set"], headRanks: { set: 80 }, attrs: { strip: STRIP_ATTRS, set: SET_ATTRS } },
+  attach: {
+    how: "attach-to-figure",
+    except: ["try", "pipe", "chart", "mind", "er", "matrix", "venn", "sankey", "cards"],
+  },
+  words: {
+    heads: ["strip", "set"],
+    headRanks: { set: 80 },
+    attrs: { strip: STRIP_ATTRS, set: SET_ATTRS },
+  },
+  lines: [{ heads: ["set"] }],
 };

@@ -7,6 +7,10 @@
  * この file は 2つの軸で置く図の描く部品 (`kinds/matrix.ts`) が出し、見本帳を開いた時に読む塊に入れない。
  * 見た目の規則は 2つの軸で置く図の SVG にだけ書き、2つの軸で置く図だけが使う class に付ける
  */
+import { orderedRanges } from "./quantity";
+import { currentDesign, readerParts } from "../look/design";
+import { READER_LOOK } from "../look/typography";
+import { partReveal } from "./reveal";
 import { drawAxes } from "../blocks/axis/draw";
 import { cs } from "../blocks/color/draw";
 import { drawCards, drawList, placeTime } from "../blocks/matrix-item/draw";
@@ -55,7 +59,8 @@ function glowRanges(places: readonly Place[], area: string, ctx: Ctx): [number, 
     if (place.area !== area) continue;
     const { start, span } = placeTime(ctx, place.step, place.event);
     const [a = start] = out.get(place.step) ?? [];
-    out.set(place.step, [Math.min(a, start), span.end]);
+    const end = ctx.pagePlayback ? Math.min(span.end, ctx.m.restoring) : span.end;
+    out.set(place.step, [Math.min(a, start), end]);
   }
   return [...out.values()].sort((x, y) => x[0] - y[0]);
 }
@@ -77,14 +82,14 @@ const glowOf =
   };
 
 /** 区画 1 つ。薄い地と縁、札を受けた段の間だけ重ねる濃い地と太い縁、左上の名前と下の字 */
-function areaOf(area: MatrixArea, glowAt: AreaGlow, ctx: Ctx): string {
-  const rect = `x="${r1(area.x)}" y="${r1(area.y)}" width="${r1(area.w)}" height="${r1(area.h)}" rx="${r1(partRadius(ctx.corner, A.radius))}"`;
-  const glow = glowAt(area, "dg-mx-glow", rect);
+function areaOf(area: MatrixArea, glowAt: AreaGlow, ctx: Ctx, compact = false): string {
+  const rect = `x="${r1(area.x)}" y="${r1(area.y)}" width="${r1(area.w)}" height="${r1(area.h)}" rx="${r1(compact ? currentDesign().box.radius : partRadius(ctx.corner, A.radius))}"`;
+  const glow = compact ? "" : glowAt(area, "dg-mx-glow", rect);
   // 下の字が在る区画は、名前の行を少し上げて下の字の行を空ける
   const nameY = area.y + (area.sub !== undefined ? A.head / 2 - 2 : A.head / 2) + MATRIX_TYPE.area.size * MATRIX_LOOK.baseline;
   const sub = area.sub !== undefined ? write(ctx.ink, "dg-mx-sub", area.x + A.padX, area.y + A.head - 2 + A.subH / 2 + MATRIX_TYPE.sub.size * MATRIX_LOOK.baseline, area.sub, MATRIX_TYPE.sub) : "";
   return (
-    `<g data-matrix-area="${esc(area.id)}"${nodeAttr(area.id)} style="${cs(area.color)}"><rect class="dg-mx-area" ${rect}/>${glow}` +
+    `<g data-matrix-area="${esc(area.id)}"${nodeAttr(area.id)} style="${cs(area.color)}"><rect class="dg-mx-area" ${rect}${compact ? ` style="stroke:none${area.color === "slate" ? `;fill:${currentDesign().composition!.quantity.neutralSurface}` : ""}"` : ""}/>${glow}` +
     `${write(ctx.ink, "dg-mx-name", area.x + A.padX, nameY, area.name, MATRIX_TYPE.area, ALWAYS)}${sub}</g>`
   );
 }
@@ -93,11 +98,50 @@ function areaOf(area: MatrixArea, glowAt: AreaGlow, ctx: Ctx): string {
  * 2つの軸で置く図の区画と軸と一覧 (`base`) と、課題の札 (`node`) と、見た目の規則。札は区画の上に描く。
  * 点数で点を打つ見た目は `render/matrix-scatter.ts` が描く
  */
-export function drawMatrix(layout: MatrixLayout, ctx: Ctx): { base: string; node: string; css: string } {
-  const glow = glowOf(placesOf(layout), ctx);
+export function drawMatrix(
+  layout: MatrixLayout,
+  ctx: Ctx,
+): { base: string; node: string; css: string } {
+  const places = placesOf(layout);
+  const glow = glowOf(places, ctx);
   if (layout.shape === "scatter") return drawScatter(layout, ctx, MATRIX_CSS, glow);
+  if (layout.compact && ctx.paper) {
+    const ranges = orderedRanges(ctx, layout.areas.length + 1);
+    const axes = partReveal(ctx, "axes", drawAxes(layout.axes, ctx), ...ranges[0]!);
+    const areas = layout.areas.map((area, i) => {
+      const cards = layout.cards.filter((card) => card.moves[0]?.area === area.id);
+      return partReveal(
+        ctx,
+        "area",
+        areaOf(area, glow, ctx, true) + drawCards(cards, ctx),
+        ...ranges[i + 1]!,
+      );
+    });
+    const design = currentDesign();
+    const unit = design.type!.unit;
+    const width =
+      (readerParts() ? READER_LOOK.parts.wire.stroke : design.composition!.matrix.axis) / unit;
+    const labels = readerParts()
+      ? `.dg-mx-ae.dg-mx-ae{font-size:${READER_LOOK.matrix.end / unit}px}`
+      : "";
+    return {
+      base: axes,
+      node: areas.join(""),
+      css: MATRIX_CSS + `.dg-mx-ax.dg-mx-ax{stroke:var(--ink);stroke-width:${width}}` + labels,
+    };
+  }
   return {
-    base: `${layout.list ? drawList(layout.list, ctx) : ""}${layout.areas.map((area) => areaOf(area, glow, ctx)).join("")}${drawAxes(layout.axes, ctx)}`,
+    base: `${layout.list ? partReveal(ctx, "list", drawList(layout.list, ctx), ctx.t.steps[0]?.start ?? 0) : ""}${layout.areas
+      .map((area) => {
+        const time = glowRanges(places, area.id, ctx)[0]?.[0];
+        return partReveal(
+          ctx,
+          "area",
+          areaOf(area, glow, ctx, layout.compact),
+          time ?? ctx.m.restoring,
+        );
+      })
+      .join("")}${partReveal(ctx, "axes", drawAxes(layout.axes, ctx), ctx.t.steps[0]?.start ?? 0)}`,
     node: drawCards(layout.cards, ctx),
     css: MATRIX_CSS,
   };

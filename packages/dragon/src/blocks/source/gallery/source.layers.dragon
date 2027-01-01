@@ -1,0 +1,7 @@
+layers 靴の店のページを支える物
+box look as 見た目 [note: 写真と文字とボタン, icon: image]
+box cart as 注文の仕組み [note: かごと支払い, color: green, icon: shopping-cart]
+
+step 見る
+  say 結果を確かめる。
+  source 使い方 [url: https://github.com/cardene777/dragon]

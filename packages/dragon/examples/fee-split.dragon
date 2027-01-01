@@ -2,7 +2,7 @@
 // 額は形を見せるための見本の値で、実際の交換所の数ではない。
 sankey 取引の手数料の分け先
 
-box fee as 1日の手数料1,000 USDC [color: slate]
+box fee as 1日の手数料 [color: slate]
 box lp as 流動性を預けた人 [color: blue]
 box protocol as 交換所の取り分 [color: violet]
 box treasury as 運営の蓄え [color: amber]

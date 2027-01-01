@@ -21,6 +21,7 @@ export const shape: BlockShape = {
         merge: { $ref: "#/definitions/id" },
         hash: { $ref: "#/definitions/hash" },
         note: { $ref: "#/definitions/text" },
+        tag: { $ref: "#/definitions/text" },
       },
     },
   },

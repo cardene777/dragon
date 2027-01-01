@@ -1,0 +1,18 @@
+// Five years of member numbers as a line.
+chart Members [shape: line, unit: people]
+item n as Members
+step 2021
+  say The number at the end of 2021.
+  set n: 1200
+step 2022
+  say The number at the end of 2022.
+  set n: 3400
+step 2023
+  say The number at the end of 2023.
+  set n: 5200
+step 2024
+  say The number at the end of 2024.
+  set n: 9800
+step 2025
+  say The number at the end of 2025.
+  set n: 15600

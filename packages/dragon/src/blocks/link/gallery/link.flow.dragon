@@ -8,6 +8,6 @@ step 受ける
   start -> order
 
 step 確かめる
-  say 確かめ方を別の図に描いた時は、その図の頁を飛び先にする。
+  say 確かめ方を別の図に描いた時は、その図のページを飛び先にする。
   order -> pay: 払った
   pay -> finish

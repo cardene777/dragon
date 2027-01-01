@@ -10,7 +10,9 @@ import type { NotationLang } from "../../words";
 export const RING_STEPS = { least: 2, most: 8 } as const;
 
 /** 図の種類の行の `shape` に書ける見た目。`clock` は手順を長さの弧で置く時計の文字盤、`band` は手順を左から右へ山形で並べる輪を開いた帯 */
-export const CYCLE_SHAPES = ["clock", "band"] as const;
+export const CYCLE_SHAPES = ["clock", "band", "groups", "ring", "center"] as const;
+export const CENTER_STEPS = { least: 3, most: 8 } as const;
+export const GROUP_STEPS = { least: 3, most: 15 } as const;
 
 export type CycleShape = (typeof CYCLE_SHAPES)[number];
 

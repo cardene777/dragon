@@ -1,0 +1,4 @@
+stat 今月のお店
+step 営業の結果
+  metric sales as 売上: 310万円 [icon: banknote, color: blue]
+  metric orders as 注文: 1,240件 [note: 先月より18%増, icon: clipboard-list]

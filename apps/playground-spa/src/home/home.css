@@ -19,7 +19,8 @@
 .home-demo > *,
 .home-features > *,
 .home-steps > *,
-.home-uses > *,
+.home-kinds > *,
+.home-llm > *,
 .home-closing > * {
   width: 100%;
   max-width: 1200px;
@@ -115,9 +116,10 @@
 }
 
 .home-chip {
-  padding: 4px 9px;
-  border-radius: var(--d-r-1);
-  background: var(--d-surface-2);
+  padding: 5px 12px;
+  border: 1px solid var(--d-border);
+  border-radius: 999px;
+  background: var(--d-surface);
   font-family: var(--mono), monospace;
   font-size: 11px;
   line-height: 1.35;
@@ -125,9 +127,9 @@
 }
 
 .home-hero h1 {
+  font-family: var(--hand);
   font-size: clamp(38px, 5.2vw, 74px);
-  font-weight: 700;
-  letter-spacing: -0.027em;
+  font-weight: 400;
   line-height: 1.14;
   color: var(--d-text-primary);
 }
@@ -138,7 +140,8 @@
 }
 
 .home-lead {
-  max-width: 700px;
+  max-width: 760px;
+  white-space: pre-line;
   font-size: 15.5px;
   line-height: 1.95;
   color: var(--d-text-secondary);
@@ -167,100 +170,62 @@
 
 .home-canvas-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  height: 40px;
-  padding: 0 14px;
+  gap: 8px 16px;
+  padding: 10px 14px;
   background: var(--d-surface-2);
   border-bottom: 1px solid var(--d-border);
 }
 
-.home-canvas-file {
+.home-tabs {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.home-dots {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.home-tab {
+  padding: 7px 14px;
+  border: 1px solid var(--d-border-strong);
+  border-radius: 9px;
+  background: var(--d-surface);
+  color: var(--d-text-primary);
+  font-family: var(--hand);
+  font-size: 15px;
+  line-height: 1.3;
 }
 
-.home-dots span {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--d-border-strong);
-}
-
-.home-file {
-  font-family: var(--mono), monospace;
-  font-size: 12px;
-  color: var(--d-text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.home-phase {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 4px 9px;
-  border-radius: var(--d-r-1);
+.home-tab:hover {
   background: var(--d-accent-soft);
-  font-family: var(--mono), monospace;
-  font-size: 11px;
-  color: var(--d-accent);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.home-live-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+.home-tab[aria-selected="true"] {
   background: var(--d-accent);
-  animation: home-pulse 1.8s ease-in-out infinite;
+  border-color: var(--d-accent);
+  color: var(--d-on-accent);
 }
 
-@keyframes home-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home-live-dot {
-    animation: none;
-  }
+.home-hint {
+  font-size: 13px;
+  color: var(--d-text-secondary);
 }
 
 .home-canvas-body {
   display: flex;
-  min-height: 476px;
+  height: 540px;
 }
 
 .home-code {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  flex: 0 0 520px;
-  width: 520px;
+  flex: 0 0 400px;
+  width: 400px;
   padding: 18px 0;
   background: var(--d-code-bg);
   border-right: 1px solid var(--d-border);
-  overflow-x: auto;
+  overflow: auto;
   box-sizing: border-box;
 }
 
@@ -302,7 +267,7 @@
 }
 
 .home-code-line[data-kind="say"] .home-code-text,
-.home-code-line[data-kind="comment"] .home-code-text {
+.home-code-line[data-kind="about"] .home-code-text {
   color: var(--d-text-secondary);
 }
 
@@ -316,21 +281,16 @@
   background: var(--d-surface);
 }
 
-/* 図の側は図だけを見せる。段の題と本文は左の記法と段の札が持つ */
-.home-canvas-stage .dg-player {
-  width: 100%;
-  max-width: 440px;
+/* 説明の窓が開いた時に、窓の枠の中で図を送れるようにする */
+.home-canvas-stage,
+.home-llm-stage {
+  overflow: auto;
 }
 
-.home-canvas-stage .dg-bar,
-.home-use-thumb .dg-bar {
-  display: none;
-}
-
-.home-canvas-stage svg[data-dragon="figure"] {
-  display: block;
+.home-canvas-stage > .dg-player,
+.home-llm-stage > .dg-player {
   width: 100%;
-  height: auto;
+  margin: auto;
 }
 
 /* ── 区画の見出し ── */
@@ -349,9 +309,9 @@
 }
 
 .home-head h2 {
+  font-family: var(--hand);
   font-size: clamp(26px, 3vw, 36px);
-  font-weight: 700;
-  letter-spacing: -0.028em;
+  font-weight: 400;
   line-height: 1.25;
   color: var(--d-text-primary);
 }
@@ -369,7 +329,8 @@
   display: flex;
   flex-direction: column;
   gap: 48px;
-  padding: 0 var(--d-gutter) 100px;
+  padding: 76px var(--d-gutter) 92px;
+  background: var(--d-surface-2);
 }
 
 .home-feature {
@@ -392,8 +353,8 @@
   mask-image: url("./icons/write.svg");
 }
 
-.home-feature-icon[data-icon="play"] {
-  mask-image: url("./icons/play.svg");
+.home-feature-icon[data-icon="press"] {
+  mask-image: url("./icons/press.svg");
 }
 
 .home-feature-icon[data-icon="share"] {
@@ -420,8 +381,7 @@
   display: flex;
   flex-direction: column;
   gap: 48px;
-  padding: 76px var(--d-gutter) 100px;
-  background: var(--d-surface-2);
+  padding: 76px var(--d-gutter) 92px;
 }
 
 .home-step {
@@ -452,94 +412,180 @@
   overflow-x: auto;
 }
 
-/* ── 用例 3 つ ── */
+/* ── 図の種類の組 ── */
 
-.home-uses {
+.home-kinds,
+.home-llm {
   display: flex;
   flex-direction: column;
-  gap: 44px;
-  padding: 92px var(--d-gutter) 100px;
+  gap: 40px;
+  padding: 76px var(--d-gutter) 92px;
 }
 
-.home-use-grid {
+.home-kinds {
+  background: var(--d-surface-2);
+}
+
+.home-kinds > .home-link {
+  width: auto;
+  align-self: center;
+}
+
+.home-group-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
 }
 
-.home-use {
+.home-group {
   display: flex;
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
   background: var(--d-surface);
-  border: 1px solid var(--d-border);
-  border-radius: var(--d-r-2);
-  color: inherit;
-  text-decoration: none;
+  border: 1px solid var(--d-border-strong);
+  border-radius: 12px;
 }
 
-.home-use:hover {
-  border-color: var(--d-border-strong);
+.home-group .figure-face {
+  height: 230px;
 }
 
-/* 縮小版は札の幅に合わせ (原寸より大きくはしない)、図の上から見せる。
- * 縦に長い図を高さに合わせると、幅が札の 2 割ほどの細い帯になり何の図かが分からないため */
-.home-use-thumb {
-  height: 172px;
-  padding: 12px 12px 0;
-  overflow: hidden;
-  background: var(--d-bg);
-  border-bottom: 1px solid var(--d-border);
-  box-sizing: border-box;
-}
-
-.home-use-thumb .dg-frame {
-  display: flex;
-  justify-content: center;
-}
-
-.home-use-thumb svg[data-dragon="figure"] {
-  display: block;
-  flex: none;
-  max-width: 100%;
-  width: auto;
-  height: auto;
-}
-
-.home-use-body {
+.home-group-body {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 11px;
-  padding: 20px;
+  gap: 8px;
+  padding: 16px 20px 22px;
 }
 
-.home-use-kind {
-  padding: 3px 8px;
-  border-radius: var(--d-r-1);
-  background: var(--d-surface-2);
-  font-family: var(--mono), monospace;
-  font-size: 11px;
-  line-height: 1.35;
+.home-group h3 {
+  font-size: 22px;
   color: var(--d-text-primary);
 }
 
-.home-use-body h3 {
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.45;
-  color: var(--d-text-primary);
-}
-
-.home-use-body p {
-  font-size: 13.5px;
-  line-height: 1.8;
+.home-group p {
+  font-size: 14px;
+  line-height: 1.7;
   color: var(--d-text-secondary);
 }
 
-.home-uses-more {
+.home-group-kinds {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-group-kinds a {
+  display: block;
+  padding: 5px 11px;
+  border: 1px solid var(--d-border);
+  border-radius: 8px;
+  background: var(--d-bg);
+  color: var(--d-text-primary);
+  font-size: 13px;
+  line-height: 1.45;
+  text-decoration: none;
+}
+
+.home-group-kinds a:hover {
+  border-color: var(--d-accent);
+  background: var(--d-accent-soft);
+}
+
+/* ── LLMに書かせる流れ ── */
+
+.home-llm h3 {
+  font-size: 18px;
+  color: var(--d-text-primary);
+}
+
+.home-llm-ask,
+.home-llm-answer,
+.home-llm-figure,
+.home-llm-tune {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.home-request {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 13px 18px;
+  border: 1px solid var(--d-accent);
+  border-radius: 14px 14px 14px 4px;
+  background: var(--d-accent-soft);
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--d-text-primary);
+}
+
+.home-llm-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+  gap: 28px;
+}
+
+.home-llm-answer pre {
+  flex: 1;
+  padding: 16px 18px;
+  border: 1px solid var(--d-border);
+  border-radius: 10px;
+  background: var(--d-code-bg);
+  font-family: var(--mono), monospace;
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--d-text-primary);
+  overflow-x: auto;
+}
+
+.home-llm-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  min-height: 320px;
+  padding: 20px;
+  border: 1px solid var(--d-border);
+  border-radius: 10px;
+  background: var(--d-surface);
+  box-sizing: border-box;
+}
+
+.home-words {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+}
+
+.home-words > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--d-border);
+  border-radius: 10px;
+  background: var(--d-surface);
+}
+
+.home-words code {
+  font-family: var(--mono), monospace;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--d-accent);
+}
+
+.home-words dd {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--d-text-secondary);
 }
 
 /* ── 最後の呼びかけ ── */
@@ -556,9 +602,9 @@
 }
 
 .home-closing h2 {
+  font-family: var(--hand);
   font-size: clamp(28px, 3.4vw, 42px);
-  font-weight: 700;
-  letter-spacing: -0.033em;
+  font-weight: 400;
   line-height: 1.2;
   color: var(--d-text-primary);
 }
@@ -579,7 +625,7 @@
 @media (max-width: 1024px) {
   .home-canvas-body {
     flex-direction: column;
-    min-height: 0;
+    height: auto;
   }
 
   .home-code {
@@ -595,9 +641,33 @@
   }
 }
 
+/* 携帯の幅では縦に組んだ図を先に見せる */
+@media (width < 640px) {
+  .home-demo {
+    padding-inline: min(20px, var(--d-gutter));
+  }
+
+  .home-canvas-stage {
+    order: -1;
+    min-height: 0;
+    padding-inline: 4px;
+    border-bottom: 1px solid var(--d-border);
+  }
+
+  .home-canvas-stage:not(:has(.dg-player)) {
+    aspect-ratio: 4 / 3;
+  }
+
+  .home-llm-stage {
+    min-height: 0;
+    padding: 12px 4px;
+  }
+}
+
 @media (max-width: 900px) {
   .home-grid,
-  .home-use-grid {
+  .home-group-grid,
+  .home-llm-pair {
     grid-template-columns: minmax(0, 1fr);
     gap: 32px;
   }
@@ -608,8 +678,13 @@
   }
 
   .home-features,
-  .home-uses {
+  .home-kinds,
+  .home-llm {
     padding-bottom: 64px;
+  }
+
+  .home-words {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .home-steps {
@@ -637,4 +712,20 @@
     padding-block: 11px;
     margin-block: -11px;
   }
+}
+
+.home-group h3,
+.home-llm h3,
+.home-feature h3,
+.home-step h3 {
+  font-family: var(--hand);
+  font-weight: 400;
+}
+
+.home-head p {
+  white-space: pre-line;
+  max-width: 760px;
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--d-text-secondary);
 }

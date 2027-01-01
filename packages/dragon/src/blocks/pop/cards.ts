@@ -12,6 +12,7 @@
  * 札で見せる図だけが使うので、軽い入口は最初に読む量に入れず、札で見せる図を置いた時に後から読む (`cards-store.ts`)
  */
 import type { FigureText } from "../../figure-text";
+import { faceDeclarations, roleFace } from "../../look/face-css";
 import { hasWide } from "../../layout/measure";
 import type { GaugeNote, GaugeNoteRow, Layout, Rect, SceneNote } from "../../layout/scene";
 import { LOOK, TYPE } from "../../look/values";
@@ -122,7 +123,7 @@ function gaugeParts(doc: Document, name: string, gauge: GaugeNote): HTMLElement[
 const gaugeAt = (layout: Layout, key: string): Rect | undefined => (layout as Layout & { gauges?: (Rect & { card?: string })[] }).gauges?.find((g) => g.card === key);
 
 /** 箱の札を 1 枚作る。`--nx` と `--ny` は印刷の形で札を置く、図の幅と高さに対する割合 */
-function noteCard(doc: Document, note: SceneNote, layout: Layout, words: FigureText): HTMLElement {
+function noteCard(doc: Document, note: SceneNote, layout: Layout, words: FigureText, paper: boolean): HTMLElement {
   const card = doc.createElement("div");
   card.className = "dg-nc";
   card.dataset.dragon = "note-card";
@@ -130,7 +131,10 @@ function noteCard(doc: Document, note: SceneNote, layout: Layout, words: FigureT
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-label", note.name);
   // 目盛りの札は目盛りの色で塗り、印刷の形では目盛りの真ん中と下端の割合の所に置く (#3896)
-  if (note.gauge) card.setAttribute("style", cs(note.gauge.color));
+  if (note.gauge) {
+    card.setAttribute("style", cs(note.gauge.color));
+    if (paper) card.style.setProperty("--face", roleFace(`c-${note.gauge.color}`));
+  }
   const gauge = note.gauge ? gaugeAt(layout, note.box) : undefined;
   const box = gauge ? { ...gauge, cx: gauge.x + gauge.w / 2 } : layout.boxes.find((b) => b.id === note.box);
   if (box) {
@@ -170,15 +174,15 @@ function noteCard(doc: Document, note: SceneNote, layout: Layout, words: FigureT
  * 札の外を押した時に閉じるため、頁の全体の押す動きを聞く。札の中と印の付いた箱を押した時は、図の枠の処理が開け閉めを決める。
  * 再生の操作の列 `controls` を押した時は閉じない。流すと止めるの切り替えは箱の位置を変えず、段を送る操作は `stepped` が閉じるため
  */
-export function mountNoteCards(doc: Document, frame: HTMLElement, controls: Element, layout: Layout, words: FigureText): NoteCards | undefined {
+export function mountNoteCards(doc: Document, frame: HTMLElement, controls: Element, layout: Layout, words: FigureText, paper = false): NoteCards | undefined {
   const notes = layout.noteCards ?? [];
   if (notes.length === 0) return undefined;
   const layer = doc.createElement("div");
   layer.className = "dg-notes";
   layer.dataset.dragon = "notes";
-  const cards = new Map(notes.map((note) => [note.box, noteCard(doc, note, layout, words)]));
+  const cards = new Map(notes.map((note) => [note.box, noteCard(doc, note, layout, words, paper)]));
   // 目盛りの札の見た目の規則は、目盛りの札を持つ図の札の層にだけ置く (#3896)
-  if (notes.some((note) => note.gauge)) layer.append(Object.assign(doc.createElement("style"), { textContent: GAUGE_CARD_CSS }));
+  if (notes.some((note) => note.gauge)) layer.append(Object.assign(doc.createElement("style"), { textContent: paper ? faceDeclarations(GAUGE_CARD_CSS) : GAUGE_CARD_CSS }));
   layer.append(...cards.values());
   let opened: { box: string; card: HTMLElement; step: number } | undefined;
   const close = (): void => {

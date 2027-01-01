@@ -1,0 +1,34 @@
+// 料理ごとに合う飲み物を結ぶ。
+match どの料理に、どの飲み物が合うか
+group foods as 料理
+  box fish as 焼いた魚 [icon: tabler:fish]
+  box meat as 牛のステーキ [icon: tabler:meat]
+  box curry as 辛いカレー [icon: tabler:pepper]
+  box cake as いちごのケーキ [icon: tabler:cake]
+  box nabe as とうふの鍋 [icon: tabler:soup]
+  box cheese as チーズ [icon: tabler:cheese]
+end
+group drinks as 飲み物
+  box tea as 温かい緑茶 [icon: tabler:mug]
+  box wine as 赤ワイン [icon: tabler:glass-full]
+  box milk as ヨーグルトの飲み物 [icon: tabler:milk]
+  box black as 紅茶 [icon: tabler:teapot]
+end
+about fish: 塩だけで焼いた物。
+about meat: 油が多い所ほど、渋い飲み物が合う。
+about curry: 乳の入った飲み物が、辛さをやわらげる。
+about cake: 甘いので、甘くない飲み物にする。
+about nabe: 味が薄いので、香りの弱い飲み物にする。
+about cheese: 塩が強い物ほど、赤ワインが合う。
+about tea: 魚の油を流して、口をさっぱりさせる。
+about wine: 渋さが、肉とチーズの油に合う。
+about milk: 冷やして出す。
+about black: 砂糖を入れずに出す。
+step 合わせる
+  say 油の多い料理には、渋い飲み物を合わせる。
+  fish -> tea
+  meat -> wine
+  curry -> milk
+  cake -> black
+  nabe -> tea
+  cheese -> wine

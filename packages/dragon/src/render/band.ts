@@ -18,9 +18,12 @@ import {
 } from "../kinds/cycle/layout";
 import { hasWide, textBox, textWidth } from "../layout/measure";
 import { BAND_LOOK, BAND_TYPE } from "../look/cycle";
+import { currentDesign } from "../look/design";
+import { READER_LOOK } from "../look/typography";
 import { MOTION } from "../look/values";
 import type { Frame } from "./motion";
 import { type Ctx, cssFont as font, cssMix, esc, r1, rangeKf, write } from "./parts";
+import { partReveal, penInk } from "./reveal";
 
 const B = BAND_LOOK;
 const S = B.stroke;
@@ -30,7 +33,7 @@ export const BAND_CSS = [
   `.dg-bd-seg{fill:var(--sunk);stroke:var(--line);stroke-width:${S.segment};stroke-linejoin:round}`,
   `.dg-bd-lit{fill:${cssMix(B.tint)};stroke:var(--c);stroke-width:${S.segment};stroke-linejoin:round}`,
   `.dg-bd-mark{fill:none;stroke:var(--line);stroke-width:${S.tick};stroke-linecap:round}`,
-  `.dg-bd-ret{fill:none;stroke:var(--line);stroke-width:${S.ret};stroke-linecap:round;stroke-linejoin:round}`,
+  `.dg-bd-ret{fill:none;stroke:var(--line);stroke-width:${S.segment};stroke-linecap:round;stroke-linejoin:round}`,
   ".dg-bd-arw{fill:var(--line)}",
   ".dg-bd-sw{fill:var(--c)}",
   `.dg-bd-name{${font(BAND_TYPE.name)};fill:var(--ink)}`,
@@ -153,13 +156,31 @@ function heads(
 }
 
 /** 戻る矢印。字を持たない折れ線と、帯の左の端を指す矢じり */
-function returns(layout: BandLayout): string {
+function returns(layout: BandLayout, ctx: Ctx): string {
+  const ids = layout.segments.filter((segment) => segment.round === 0).map((segment) => segment.id);
+  const wraps = layout.edges.filter((edge) => edge.from === ids.at(-1) && edge.to === ids[0]);
   return layout.returns
     .map((ret) => {
       const d = ret.points.map((p, k) => `${k === 0 ? "M" : "L"}${r1(p[0])} ${r1(p[1])}`).join("");
       const [ex, ey] = ret.points[ret.points.length - 1] ?? [0, 0];
-      const arrow = `M${r1(ex)} ${r1(ey)}L${r1(ex - B.head)} ${r1(ey - B.headHalf)}L${r1(ex - B.head)} ${r1(ey + B.headHalf)}Z`;
-      return `<g data-band-return="${String(ret.round)}"><path class="dg-bd-ret" d="${d}"/><path class="dg-bd-arw" d="${arrow}"/></g>`;
+      const pen = ctx.paper ? READER_LOOK.parts.wire : undefined;
+      const unit = currentDesign().type?.unit ?? 1;
+      const back = pen ? pen.head / unit : B.head;
+      const half = pen ? pen.half / unit : B.headHalf;
+      const arrow = pen
+        ? `M${r1(ex - back)} ${r1(ey - half)}L${r1(ex)} ${r1(ey)}L${r1(ex - back)} ${r1(ey + half)}`
+        : `M${r1(ex)} ${r1(ey)}L${r1(ex - back)} ${r1(ey - half)}L${r1(ex - back)} ${r1(ey + half)}Z`;
+      const tip = `<path class="${pen ? "dg-bd-ret" : "dg-bd-arw"}" data-end="" d="${arrow}"/>`;
+      const link = ` data-arc="${esc(ids.at(-1) ?? "")}>${esc(ids[0] ?? "")}"`;
+      const wrap = wraps[ret.round];
+      const motion =
+        wrap && ctx.t.edges.find((edge) => edge.step === wrap.step && edge.event === wrap.event);
+      if (ctx.pagePlayback && motion) {
+        const ink = penInk(ctx, motion.start, motion.drawn);
+        const head = partReveal(ctx, "tip", tip, motion.drawn);
+        return `<g data-band-return="${String(ret.round)}"${link}><path class="dg-bd-ret dg-a" pathLength="1" stroke-dasharray="1 1" style="${ink}" d="${d}"/>${head}</g>`;
+      }
+      return `<g data-band-return="${String(ret.round)}"${link}><path class="dg-bd-ret" d="${d}"/>${tip}</g>`;
     })
     .join("");
 }
@@ -220,7 +241,7 @@ export function drawBand(
               );
         return (
           `<g data-segment="${s.id}" data-round="${String(r)}" style="${cs(s.color)}"><path class="dg-bd-seg" d="${d}"/>` +
-          `<path class="dg-bd-lit dg-a" style="${rangeKf(m, from === undefined ? [] : [[from, m.last]])}" d="${d}"/>${key}</g>`
+          `<path class="dg-bd-lit dg-a" style="${rangeKf(m, from === undefined && !ctx.settled ? [] : [[from ?? 0, m.last]])}" d="${d}"/>${key}</g>`
         );
       });
     const ticks = layout.ticks.filter((t) => t.round === r);
@@ -258,7 +279,7 @@ export function drawBand(
     );
   });
   return {
-    base: `${bands.join("")}${returns(layout)}${list(layout, ctx)}`,
+    base: `${bands.join("")}${returns(layout, ctx)}${list(layout, ctx)}`,
     on: new Map(),
     css: BAND_CSS,
   };

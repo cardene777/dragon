@@ -5,7 +5,7 @@ flow Login check
 box input as Input
 choice pw as Password correct?
 choice otp as 2FA correct?
-box done as Signed in [color: green]
+box done as Signed in [color: blue]
 box err as Show an error [color: rose]
 
 pw -> err: No

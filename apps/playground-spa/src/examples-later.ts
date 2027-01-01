@@ -2,8 +2,14 @@
  * 後から読む見本の記法 (#3246)。
  *
  * `examples.ts` がこの file を `import()` で読み、build はこの file を見本の記法だけを持つ 1 つの塊にする。
- * 概要の頁と編集画面の最初の見本は待たずに出すので、ここに置かず `examples.ts` が最初に読む。
+ * 編集画面の最初の見本は待たずに出すので、ここに置かず `examples.ts` が最初に読む。
  */
+import introJa from "../../../packages/dragon/examples/intro.dragon?raw";
+import introEn from "../../../packages/dragon/examples/intro.en.dragon?raw";
+import oauthJa from "../../../packages/dragon/examples/oauth.dragon?raw";
+import oauthEn from "../../../packages/dragon/examples/oauth.en.dragon?raw";
+import ccipJa from "../../../packages/dragon/examples/ccip.dragon?raw";
+import ccipEn from "../../../packages/dragon/examples/ccip.en.dragon?raw";
 import purchase0Ja from "../../../packages/dragon/examples/purchase-shoes.dragon?raw";
 import purchase0En from "../../../packages/dragon/examples/purchase-shoes.en.dragon?raw";
 import purchase1Ja from "../../../packages/dragon/examples/purchase-standard.dragon?raw";
@@ -44,8 +50,6 @@ import merkleJa from "../../../packages/dragon/examples/merkle.dragon?raw";
 import merkleEn from "../../../packages/dragon/examples/merkle.en.dragon?raw";
 import orderJa from "../../../packages/dragon/examples/order.dragon?raw";
 import orderEn from "../../../packages/dragon/examples/order.en.dragon?raw";
-import paymentJa from "../../../packages/dragon/examples/payment.dragon?raw";
-import paymentEn from "../../../packages/dragon/examples/payment.en.dragon?raw";
 import rebaseJa from "../../../packages/dragon/examples/rebase.dragon?raw";
 import rebaseEn from "../../../packages/dragon/examples/rebase.en.dragon?raw";
 import retryJa from "../../../packages/dragon/examples/retry.dragon?raw";
@@ -84,6 +88,8 @@ import tournamentJa from "../../../packages/dragon/examples/tournament.dragon?ra
 import tournamentEn from "../../../packages/dragon/examples/tournament.en.dragon?raw";
 import sitemapJa from "../../../packages/dragon/examples/sitemap.dragon?raw";
 import sitemapEn from "../../../packages/dragon/examples/sitemap.en.dragon?raw";
+import organizationJa from "../../../packages/dragon/examples/org-chart.dragon?raw";
+import organizationEn from "../../../packages/dragon/examples/org-chart.en.dragon?raw";
 import hdWalletJa from "../../../packages/dragon/examples/hd-wallet.dragon?raw";
 import hdWalletEn from "../../../packages/dragon/examples/hd-wallet.en.dragon?raw";
 import clinicJa from "../../../packages/dragon/examples/clinic.dragon?raw";
@@ -222,6 +228,70 @@ import restGraphqlJa from "../../../packages/dragon/examples/rest-graphql.dragon
 import restGraphqlEn from "../../../packages/dragon/examples/rest-graphql.en.dragon?raw";
 import gitSvnJa from "../../../packages/dragon/examples/git-svn.dragon?raw";
 import gitSvnEn from "../../../packages/dragon/examples/git-svn.en.dragon?raw";
+import pageLayersJa from "../../../packages/dragon/examples/page-layers.dragon?raw";
+import pageLayersEn from "../../../packages/dragon/examples/page-layers.en.dragon?raw";
+import netLayersJa from "../../../packages/dragon/examples/net-layers.dragon?raw";
+import netLayersEn from "../../../packages/dragon/examples/net-layers.en.dragon?raw";
+import askMatchJa from "../../../packages/dragon/examples/ask-match.dragon?raw";
+import askMatchEn from "../../../packages/dragon/examples/ask-match.en.dragon?raw";
+import drinkMatchJa from "../../../packages/dragon/examples/drink-match.dragon?raw";
+import drinkMatchEn from "../../../packages/dragon/examples/drink-match.en.dragon?raw";
+import feeNestJa from "../../../packages/dragon/examples/fee-nest.dragon?raw";
+import feeNestEn from "../../../packages/dragon/examples/fee-nest.en.dragon?raw";
+import secretNestJa from "../../../packages/dragon/examples/secret-nest.dragon?raw";
+import secretNestEn from "../../../packages/dragon/examples/secret-nest.en.dragon?raw";
+import buyNetJa from "../../../packages/dragon/examples/buy-net.dragon?raw";
+import buyNetEn from "../../../packages/dragon/examples/buy-net.en.dragon?raw";
+import returnStepsJa from "../../../packages/dragon/examples/return-steps.dragon?raw";
+import returnStepsEn from "../../../packages/dragon/examples/return-steps.en.dragon?raw";
+import coffeeStepsJa from "../../../packages/dragon/examples/coffee-steps.dragon?raw";
+import coffeeStepsEn from "../../../packages/dragon/examples/coffee-steps.en.dragon?raw";
+import cartCompareJa from "../../../packages/dragon/examples/cart-compare.dragon?raw";
+import cartCompareEn from "../../../packages/dragon/examples/cart-compare.en.dragon?raw";
+import rentCompareJa from "../../../packages/dragon/examples/rent-compare.dragon?raw";
+import rentCompareEn from "../../../packages/dragon/examples/rent-compare.en.dragon?raw";
+import shipTableJa from "../../../packages/dragon/examples/ship-table.dragon?raw";
+import shipTableEn from "../../../packages/dragon/examples/ship-table.en.dragon?raw";
+import tokenTableJa from "../../../packages/dragon/examples/token-table.dragon?raw";
+import tokenTableEn from "../../../packages/dragon/examples/token-table.en.dragon?raw";
+import launchPlanJa from "../../../packages/dragon/examples/launch-plan.dragon?raw";
+import launchPlanEn from "../../../packages/dragon/examples/launch-plan.en.dragon?raw";
+import chainPlanJa from "../../../packages/dragon/examples/chain-plan.dragon?raw";
+import chainPlanEn from "../../../packages/dragon/examples/chain-plan.en.dragon?raw";
+import priceSumJa from "../../../packages/dragon/examples/price-sum.dragon?raw";
+import priceSumEn from "../../../packages/dragon/examples/price-sum.en.dragon?raw";
+import billSumJa from "../../../packages/dragon/examples/bill-sum.dragon?raw";
+import billSumEn from "../../../packages/dragon/examples/bill-sum.en.dragon?raw";
+import stockScaleJa from "../../../packages/dragon/examples/stock-scale.dragon?raw";
+import stockScaleEn from "../../../packages/dragon/examples/stock-scale.en.dragon?raw";
+import sleepScaleJa from "../../../packages/dragon/examples/sleep-scale.dragon?raw";
+import sleepScaleEn from "../../../packages/dragon/examples/sleep-scale.en.dragon?raw";
+import monthStatJa from "../../../packages/dragon/examples/month-stat.dragon?raw";
+import monthStatEn from "../../../packages/dragon/examples/month-stat.en.dragon?raw";
+import siteStatJa from "../../../packages/dragon/examples/site-stat.dragon?raw";
+import siteStatEn from "../../../packages/dragon/examples/site-stat.en.dragon?raw";
+import codePartsJa from "../../../packages/dragon/examples/code-parts.dragon?raw";
+import codePartsEn from "../../../packages/dragon/examples/code-parts.en.dragon?raw";
+import ipPartsJa from "../../../packages/dragon/examples/ip-parts.dragon?raw";
+import ipPartsEn from "../../../packages/dragon/examples/ip-parts.en.dragon?raw";
+import salesBarJa from "../../../packages/dragon/examples/sales-bar.dragon?raw";
+import salesBarEn from "../../../packages/dragon/examples/sales-bar.en.dragon?raw";
+import memberLineJa from "../../../packages/dragon/examples/member-line.dragon?raw";
+import memberLineEn from "../../../packages/dragon/examples/member-line.en.dragon?raw";
+import deviceDonutJa from "../../../packages/dragon/examples/device-donut.dragon?raw";
+import deviceDonutEn from "../../../packages/dragon/examples/device-donut.en.dragon?raw";
+import buyFunnelJa from "../../../packages/dragon/examples/buy-funnel.dragon?raw";
+import buyFunnelEn from "../../../packages/dragon/examples/buy-funnel.en.dragon?raw";
+import profitWaterfallJa from "../../../packages/dragon/examples/profit-waterfall.dragon?raw";
+import profitWaterfallEn from "../../../packages/dragon/examples/profit-waterfall.en.dragon?raw";
+import payDotsJa from "../../../packages/dragon/examples/pay-dots.dragon?raw";
+import payDotsEn from "../../../packages/dragon/examples/pay-dots.en.dragon?raw";
+import returnSankeyJa from "../../../packages/dragon/examples/return-sankey.dragon?raw";
+import returnSankeyEn from "../../../packages/dragon/examples/return-sankey.en.dragon?raw";
+import busyHeatJa from "../../../packages/dragon/examples/busy-heat.dragon?raw";
+import busyHeatEn from "../../../packages/dragon/examples/busy-heat.en.dragon?raw";
+import salesColumnJa from "../../../packages/dragon/examples/sales-column.dragon?raw";
+import salesColumnEn from "../../../packages/dragon/examples/sales-column.en.dragon?raw";
 
 import type { LaterExampleKey } from "./examples";
 import type { Lang } from "./text";
@@ -233,7 +303,9 @@ export const LATER_EXAMPLES: Record<LaterExampleKey, Record<Lang, string>> = {
   "purchase-retry": { ja: purchase3Ja, en: purchase3En },
   api: { ja: apiJa, en: apiEn },
   retry: { ja: retryJa, en: retryEn },
-  payment: { ja: paymentJa, en: paymentEn },
+  intro: { ja: introJa, en: introEn },
+  oauth: { ja: oauthJa, en: oauthEn },
+  ccip: { ja: ccipJa, en: ccipEn },
   wallet: { ja: walletJa, en: walletEn },
   bridge: { ja: bridgeJa, en: bridgeEn },
   order: { ja: orderJa, en: orderEn },
@@ -267,6 +339,7 @@ export const LATER_EXAMPLES: Record<LaterExampleKey, Record<Lang, string>> = {
   "shop-opening": { ja: shopOpeningJa, en: shopOpeningEn },
   tournament: { ja: tournamentJa, en: tournamentEn },
   sitemap: { ja: sitemapJa, en: sitemapEn },
+  "org-chart": { ja: organizationJa, en: organizationEn },
   "hd-wallet": { ja: hdWalletJa, en: hdWalletEn },
   clinic: { ja: clinicJa, en: clinicEn },
   kanban: { ja: kanbanJa, en: kanbanEn },
@@ -336,6 +409,38 @@ export const LATER_EXAMPLES: Record<LaterExampleKey, Record<Lang, string>> = {
   "sql-nosql": { ja: sqlNosqlJa, en: sqlNosqlEn },
   "rest-graphql": { ja: restGraphqlJa, en: restGraphqlEn },
   "git-svn": { ja: gitSvnJa, en: gitSvnEn },
+  "page-layers": { ja: pageLayersJa, en: pageLayersEn },
+  "net-layers": { ja: netLayersJa, en: netLayersEn },
+  "ask-match": { ja: askMatchJa, en: askMatchEn },
+  "drink-match": { ja: drinkMatchJa, en: drinkMatchEn },
+  "fee-nest": { ja: feeNestJa, en: feeNestEn },
+  "secret-nest": { ja: secretNestJa, en: secretNestEn },
+  "buy-net": { ja: buyNetJa, en: buyNetEn },
+  "return-steps": { ja: returnStepsJa, en: returnStepsEn },
+  "coffee-steps": { ja: coffeeStepsJa, en: coffeeStepsEn },
+  "cart-compare": { ja: cartCompareJa, en: cartCompareEn },
+  "rent-compare": { ja: rentCompareJa, en: rentCompareEn },
+  "ship-table": { ja: shipTableJa, en: shipTableEn },
+  "token-table": { ja: tokenTableJa, en: tokenTableEn },
+  "launch-plan": { ja: launchPlanJa, en: launchPlanEn },
+  "chain-plan": { ja: chainPlanJa, en: chainPlanEn },
+  "price-sum": { ja: priceSumJa, en: priceSumEn },
+  "bill-sum": { ja: billSumJa, en: billSumEn },
+  "stock-scale": { ja: stockScaleJa, en: stockScaleEn },
+  "sleep-scale": { ja: sleepScaleJa, en: sleepScaleEn },
+  "month-stat": { ja: monthStatJa, en: monthStatEn },
+  "site-stat": { ja: siteStatJa, en: siteStatEn },
+  "code-parts": { ja: codePartsJa, en: codePartsEn },
+  "ip-parts": { ja: ipPartsJa, en: ipPartsEn },
+  "sales-bar": { ja: salesBarJa, en: salesBarEn },
+  "member-line": { ja: memberLineJa, en: memberLineEn },
+  "device-donut": { ja: deviceDonutJa, en: deviceDonutEn },
+  "buy-funnel": { ja: buyFunnelJa, en: buyFunnelEn },
+  "profit-waterfall": { ja: profitWaterfallJa, en: profitWaterfallEn },
+  "pay-dots": { ja: payDotsJa, en: payDotsEn },
+  "return-sankey": { ja: returnSankeyJa, en: returnSankeyEn },
+  "busy-heat": { ja: busyHeatJa, en: busyHeatEn },
+  "sales-column": { ja: salesColumnJa, en: salesColumnEn },
 };
 
 /**

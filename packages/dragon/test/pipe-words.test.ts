@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 配管の図の語を呼ぶ側が渡す (#3584)。
+ * お金の流れ図の語を呼ぶ側が渡す (#3584)。
  *
  * 槽の下に添える語 (暫定、確定、リバート)、始めた人と受け取った人の槽の札 (入力、出力)、内側の段をまとめた枠の文は、
  * 描く言葉ごとの表 (`PIPE_TEXT`) から引く。画面を持つ側が自分の語 (成功、保留など) で描けるよう、
@@ -27,6 +27,7 @@ interface PipeWordsInput {
   foldTitle?: string;
 }
 type Options = RenderOptions & { words?: { pipe?: PipeWordsInput } };
+const classic = { design: "classic", line: "ruler" } as const;
 
 const json = (file: string): unknown => JSON.parse(readFileSync(join(EXAMPLES, file), "utf8"));
 const notation = (file: string): unknown => {
@@ -39,7 +40,7 @@ const notation = (file: string): unknown => {
 const count = (svg: string, word: string): number => svg.split(`>${word}<`).length - 1;
 
 function render(source: unknown, words?: PipeWordsInput): Rendered {
-  const options: Options = { lang: "ja", ...(words ? { words: { pipe: words } } : {}) };
+  const options: Options = { ...classic, lang: "ja", ...(words ? { words: { pipe: words } } : {}) };
   return renderDiagram(source, options);
 }
 
@@ -64,7 +65,7 @@ const meets = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w &&
 const MOUNTED = await atLoad("配管の図に語を渡して置く", () => {
   const host = document.createElement("div");
   document.body.appendChild(host);
-  const options: Options = { lang: "ja", words: { pipe: { tags: TAGS } } };
+  const options: Options = { ...classic, lang: "ja", words: { pipe: { tags: TAGS } } };
   return { host, player: mountDiagram(host, notation("aggregator.dragon"), options) };
 });
 
@@ -168,13 +169,23 @@ describe("配管の図の語を呼ぶ側が渡す (#3584)", () => {
   });
 
   it("pipe-words-absent-same-svg", () => {
-    for (const source of [json("swap.json"), json("swap-revert.json"), notation("aggregator.dragon")]) {
-      const plain = renderDiagram(source, { lang: "ja" }).svg;
+    for (const source of [
+      json("swap.json"),
+      json("swap-revert.json"),
+      notation("aggregator.dragon"),
+    ]) {
+      const plain = renderDiagram(source, { ...classic, lang: "ja" }).svg;
       expect(count(plain, "暫定"), "語を渡さない図に暫定の語が無い").toBeGreaterThan(0);
-      const empty: Options = { lang: "ja", words: {} };
-      const emptyPipe: Options = { lang: "ja", words: { pipe: {} } };
+      const empty: Options = { ...classic, lang: "ja", words: {} };
+      const emptyPipe: Options = { ...classic, lang: "ja", words: { pipe: {} } };
       expect(renderDiagram(source, empty).svg, "空の words を渡すと図が変わる").toBe(plain);
-      expect(renderDiagram(source, emptyPipe).svg, "空の words.pipe を渡すと図が変わる").toBe(plain);
+      expect(renderDiagram(source, emptyPipe).svg, "空の words.pipe を渡すと図が変わる").toBe(
+        plain,
+      );
+      const modern = renderDiagram(source, { lang: "ja" }).svg;
+      expect(modern).toContain("data-picture-wire");
+      expect(renderDiagram(source, { lang: "ja", words: {} }).svg).toBe(modern);
+      expect(renderDiagram(source, { lang: "ja", words: { pipe: {} } }).svg).toBe(modern);
     }
   });
 });

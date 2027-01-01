@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 考えを広げる地図 (#3619)。
+ * マインドマップ (#3619)。
  *
  * 真ん中の題から枝と葉を四方へ広げる図。原本の JSON の `kind` は `mind` で、段の中の `idea <名札> as <名前> of <親>` を書いた段でその考えが現れ、
  * 親からの枝の線が引かれていく。`of` の無い `idea` が真ん中の題で、1 つの図にちょうど 1 つ置く。題、枝、葉の 3 段までを描く。
@@ -9,13 +9,14 @@
  *
  * 置き場所 (`layout`) は描く部品が返す値で確かめ、現れ方と線の伸び方は SVG の keyframes を jsdom で読んで確かめる。
  * 考えの部品は `data-mind-idea="<名札>"`、親から子への線は `data-mind-link="<親>><子>"` を持つ。
- * 見本の file と考えを広げる地図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
+ * 見本の file とマインドマップの入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
  */
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { api, type Json, type LineError } from "./diagram-support";
+import { drawOverview } from "../src/render/draw";
 import { motionFrom } from "./motion-support";
 import { draw, type Layout, type Rect, type Rendered, type Span } from "./render-support";
 import "../src/kind-use/architecture";
@@ -94,7 +95,7 @@ function render(diagram: Json, lang?: "ja" | "en"): MindRendered {
   let rendered: Rendered | undefined;
   let refusal = "";
   try {
-    rendered = draw("renderDiagram")(diagram, lang ? { lang } : {});
+    rendered = draw("renderDiagram")(diagram, { lang, design: "classic" });
   } catch (error) {
     refusal = String(error);
   }
@@ -178,7 +179,13 @@ function smallMind(): Json {
 
 /** 段ごとの考え。段の番号と考えの名札と親 */
 const ideasOf = (d: Source): { step: number; id: string; parent?: string }[] =>
-  d.steps.flatMap((step, s) => step.events.flatMap((e) => (e.type === "idea" && e.id !== undefined ? [{ step: s, id: e.id, ...(e.parent !== undefined ? { parent: e.parent } : {}) }] : [])));
+  d.steps.flatMap((step, s) =>
+    step.events.flatMap((e) =>
+      e.type === "idea" && e.id !== undefined
+        ? [{ step: s, id: e.id, ...(e.parent !== undefined ? { parent: e.parent } : {}) }]
+        : [],
+    ),
+  );
 
 /** 誤りの行と列と文を確かめる。日本語の文は仮名か漢字を持ち、英語の文は持たない */
 function expectRefused(text: string, name: string, want: { line: number; column?: number }): void {
@@ -290,10 +297,22 @@ describe("考えを広げる地図の記法 (#3619)", () => {
     for (const kind of ["sequence", "architecture", "state"] as const) {
       const text = [`${kind} 考えの語の名札`, "box idea as 考え", "box mind as 地図", "step 送る", "  say 送る。", "  idea -> mind: 送る", "  mind -> idea: 戻す"].join("\n");
       const read = parse(text);
-      expect(read.ok, `${kind} で idea と mind を名札にした箱が読めない: ${read.ok ? "" : JSON.stringify(read.errors)}`).toBe(true);
-      const diagram = (read.ok ? read.diagram : {}) as unknown as { blocks?: { box?: { id: string }[] }; steps?: { events: { type: string; from?: string; to?: string }[] }[] };
-      expect(diagram.blocks?.box?.map((b) => b.id), `${kind} の箱の名札`).toEqual(["idea", "mind"]);
-      expect(diagram.steps?.[0]?.events.map((e) => ({ type: e.type, from: e.from, to: e.to })), `${kind} の idea から出る線と入る線`).toEqual([
+      expect(
+        read.ok,
+        `${kind} で idea と mind を名札にした箱が読めない: ${read.ok ? "" : JSON.stringify(read.errors)}`,
+      ).toBe(true);
+      const diagram = (read.ok ? read.diagram : {}) as unknown as {
+        blocks?: { box?: { id: string }[] };
+        steps?: { events: { type: string; from?: string; to?: string }[] }[];
+      };
+      expect(
+        diagram.blocks?.box?.map((b) => b.id),
+        `${kind} の箱の名札`,
+      ).toEqual(["idea", "mind"]);
+      expect(
+        diagram.steps?.[0]?.events.map((e) => ({ type: e.type, from: e.from, to: e.to })),
+        `${kind} の idea から出る線と入る線`,
+      ).toEqual([
         { type: "edge", from: "idea", to: "mind" },
         { type: "edge", from: "mind", to: "idea" },
       ]);
@@ -676,4 +695,20 @@ describe("親から子への線を親の縁の 1 点から出る幹にまとめ�
           expect(trunksOf(motion.doc, parent.id, side).length, `${file} の ${parent.id} から${side > 0 ? "右" : "左"}の子への幹の数`).toBe(1);
       }
   });
+});
+
+it("colors reader branches in their written order and leaves their leaf fills plain", () => {
+  const figure = drawOverview(parsed(SMALL.replace(" [color: rose]", "")), {
+    design: "handwritten",
+  });
+  const layout = figure.layout as unknown as MindLayout;
+  const branches = (layout.ideas ?? []).filter((item) => item.level === 1);
+  // The palette roles green and blue render as blue and green in the handwritten look.
+  expect(branches.map((item) => item.color)).toEqual(["green", "amber", "violet", "blue"]);
+  for (const leaf of (layout.ideas ?? []).filter((item) => item.level === 2)) {
+    expect(leaf.color).toBe(ideaOf(layout, leaf.parent!).color);
+  }
+  const svg = new DOMParser().parseFromString(figure.svg, "image/svg+xml");
+  expect(svg.querySelectorAll('[data-mind-tone="1"]')).toHaveLength(4);
+  expect(svg.querySelectorAll('[data-mind-tone="2"]')).toHaveLength(5);
 });

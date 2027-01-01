@@ -11,7 +11,15 @@
  * 書き出している間は釦を押せない。書き出せなかった時は、釦の下に訳を出す。
  * カタログの見本の札の帯では、図を組み込んだ先の帯と同じく、絵と字の釦を窓と一緒に`data-action="export"`の入れ物に入れる (#3713)。
  */
-import type { LineStyle, Theme, Timeline } from "@cardenelabs/dragon/light";
+import {
+  visibleFigure,
+  drawExportPlayback,
+  drawOverview,
+  type Diagram,
+  type LineStyle,
+  type Theme,
+  type Timeline,
+} from "@cardenelabs/dragon/light";
 import { type CSSProperties, type ReactElement, useEffect, useRef, useState } from "react";
 
 import type { Lang, Text } from "../text";
@@ -24,23 +32,32 @@ type Format = "png" | "svg" | "gif" | "mp4" | "html";
 /** 書き出す図。SVG で描く図は図の SVG、判定の表は書き出す絵の形の SVG か、表の根の要素 (#3937) */
 export type ExportFigure = SVGSVGElement | HTMLElement;
 
-/** `host` の中で今描いている図 */
-function figureIn(host: HTMLElement | null): ExportFigure | null {
-  return host?.querySelector<SVGSVGElement | HTMLElement>('svg[data-dragon="figure"], [data-dragon="judge"]') ?? null;
+function svgOf(markup: string, owner: Document): SVGSVGElement {
+  const root = new DOMParser().parseFromString(markup, "image/svg+xml").documentElement;
+  if (root.namespaceURI !== "http://www.w3.org/2000/svg") throw new Error("Invalid export SVG");
+  return owner.importNode(root, true) as unknown as SVGSVGElement;
 }
 
 /**
  * 書き出す窓と画像のコピーが撮る図。編集画面と見本帳の札が渡す。
- * 判定の表は頁の表を撮らず、書き出す絵の形 (例を帯に置いた SVG) を `draw` で描いて渡す (#3891)。
+ * 頁に見えている SVG を撮る。判定の表の再生と HTML の表には、書き出す絵を `draw` で渡す (#3891)。
  * 頁の文書の要素にするので、書き出す入口は頁が読み込んだ字を埋められる
  */
-export function exportFigureIn(host: HTMLElement | null, draw: () => string | undefined): ExportFigure | null {
-  const shown = figureIn(host);
+export function exportFigureIn(
+  host: HTMLElement | null,
+  draw: () => string | undefined,
+  film = false,
+): ExportFigure | null {
+  const shown = film
+    ? ((host?.shadowRoot ?? host)?.querySelector<ExportFigure>(
+        'svg[data-dragon="figure"],[data-dragon="judge"]',
+      ) ?? visibleFigure(host))
+    : visibleFigure(host);
   if (shown?.getAttribute("data-dragon") !== "judge") return shown;
+  if (!film && shown.namespaceURI === "http://www.w3.org/2000/svg") return shown;
   const svg = draw();
   if (svg === undefined) return shown;
-  const root = new DOMParser().parseFromString(svg, "image/svg+xml").querySelector<SVGSVGElement>(":root");
-  return root ? document.importNode(root, true) : shown;
+  return svgOf(svg, shown.ownerDocument);
 }
 
 /** 窓に並べる形。名前は形の名前をそのまま出し、言葉で替えない */
@@ -57,7 +74,8 @@ interface Props {
   /** 頁の言葉。書き出す入口が断る時の文の言葉にする */
   lang: Lang;
   /** 今の図の SVG か、HTML で描く図の根の要素。図を置いていない時は null */
-  figure: () => ExportFigure | null;
+  figure: (film?: boolean) => ExportFigure | null;
+  diagram?: () => Diagram | null;
   /**
    * 今の図の 1 周の秒と段ごとの止め絵の時刻と段の始まりの時刻。GIF の色の表を `dragon export` と同じ絵から作り、
    * HTML で描く図の動画は段の始まりの時刻ごとに列を照らす
@@ -87,7 +105,19 @@ function save(blob: Blob, name: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-export function ExportMenu({ t, lang, figure, timeline, source, palette, theme, line, name, barLabel }: Props): ReactElement {
+export function ExportMenu({
+  t,
+  lang,
+  figure,
+  diagram,
+  timeline,
+  source,
+  palette,
+  theme,
+  line,
+  name,
+  barLabel,
+}: Props): ReactElement {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [mp4, setMp4] = useState<boolean | undefined>(undefined);
@@ -149,14 +179,32 @@ export function ExportMenu({ t, lang, figure, timeline, source, palette, theme, 
 
   const choose = async (format: Format): Promise<void> => {
     setOpen(false);
-    const svg = figure();
+    const moving = format === "gif" || format === "mp4";
+    let svg = figure(moving);
     const notation = source();
     // HTML の頁は記法から描き直すので、図の要素が見つからない時も書き出す
     if (notation === null || (!svg && format !== "html")) return;
     setBusy(true);
     try {
       const capture = await loadCapture();
-      const film = { lang, timeline: timeline() };
+      let film: NonNullable<Parameters<typeof capture.captureGif>[1]> = {
+        lang,
+        timeline: timeline(),
+      };
+      const input = moving ? diagram?.() : undefined;
+      if (input && svg) {
+        const replay = drawExportPlayback(input, { lang, palette, theme, line });
+        if (replay?.exportDetails) {
+          const owner = svg.ownerDocument;
+          svg = svgOf(replay.playback.svg, owner);
+          const overview = drawOverview(input, { lang, palette, theme, line });
+          film = {
+            lang,
+            timeline: replay.playback.timeline,
+            overview: svgOf(overview.svg, owner),
+          };
+        }
+      }
       const made =
         format === "html" || !svg
           ? new Blob([await capture.captureHtml(notation, { lang, palette, theme, ...(line ? { line } : {}) })], { type: "text/html" })

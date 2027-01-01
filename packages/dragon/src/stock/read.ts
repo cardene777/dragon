@@ -10,6 +10,7 @@
  * 原本の JSON も同じ決まりで確かめ (`stockErrors`)、誤りは段の欄の場所 (`/steps/...`) で返す
  */
 import { messagesFor } from "../messages";
+import { STOCK_ACTIONS as ACTS, STOCK_DECLARATIONS as DECLS } from "../kinds/stock/kind";
 import { markParsed } from "../parsed";
 import type { Parsed } from "../parser";
 import { attrs, name, shown } from "../print-kit";
@@ -39,26 +40,6 @@ import type {
 
 /** 1 行目の頭の語 */
 export const STOCK = "stock";
-
-/** 段より前に書く宣言の行の頭の語。書き戻す順 */
-const DECLS = ["queue", "table", "row", "pool", "rule", "item", "event"] as const;
-
-/** 段の中に書く行の頭の語 */
-const ACTS = [
-  "input",
-  "point",
-  "unlock",
-  "use",
-  "make",
-  "check",
-  "fail",
-  "refuse",
-  "line",
-  "pick",
-  "diff",
-  "set",
-  "note",
-] as const;
 
 /** `pick` の行の、今使われていない全ての物を指す語 */
 const UNUSED = "unused";
@@ -611,11 +592,11 @@ export function readStock(text: string, lang: NotationLang = DEFAULT_LANG): Pars
     if (look && look.value !== "zones")
       throw fail(head, look.at, s.badValue("look", look.value, "zones"));
     const shape = words.get("shape");
-    if (shape && shape.value !== "chain")
-      throw fail(head, shape.at, s.badValue("shape", shape.value, "chain"));
+    if (shape && shape.value !== "chain" && shape.value !== "legacy")
+      throw fail(head, shape.at, s.badValue("shape", shape.value, "chain, legacy"));
     const spec: StockSpec = {
       ...(look ? { look: "zones" as const } : {}),
-      ...(shape ? { shape: "chain" as const } : {}),
+      ...(shape ? { shape: shape.value as StockSpec["shape"] } : {}),
     };
     const ids = new Set<string>();
     const pools: { source: SourceLine; at: number; pool: string }[] = [];

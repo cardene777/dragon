@@ -1,7 +1,7 @@
 /**
- * 時系列図を縦に詰める (#3177)。
+ * シーケンス図を縦に詰める (#3177)。
  *
- * 時系列図は、線の名前の札と線の離れを 6 にし、行と行の間、段の切れ目、頭の箱から最初の線まで、最後の線から生存線の終わりまでを詰める。
+ * シーケンス図は、線の名前の札と線の離れを 6 にし、行と行の間、段の切れ目、頭の箱から最初の線まで、最後の線から生存線の終わりまでを詰める。
  * 構成図と状態遷移図の線の名前の離れは変えない。
  */
 import { describe, expect, it } from "vitest";
@@ -63,7 +63,8 @@ function state(): Json {
   };
 }
 
-const layoutOf = (diagram: Json): Layout => draw("renderDiagram")(diagram).layout;
+const layoutOf = (diagram: Json): Layout =>
+  draw("renderDiagram")(diagram, { design: "classic" }).layout;
 
 /** 段 `step` の横の線の高さと、その線の上に置いた名前の札の下端からの離れ */
 function above(layout: Layout, step: number): number {

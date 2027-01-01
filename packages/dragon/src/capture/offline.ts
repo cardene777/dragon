@@ -17,13 +17,13 @@ import { notationPage } from "./page-html";
 
 /** 断りの文 */
 const TEXT: Record<NotationLang, string> = {
-  ja: "頁に埋めた script の中身を読めない。dragon embed が書いた頁で書き出す",
+  ja: "ページに埋めた script の中身を読めない。dragon embed が書いたページで書き出す",
   en: "Cannot read the script embedded in the page. Export from a page written by dragon embed",
 };
 
 /** `file:` の頁で HTML の書き出しを使えない理由 */
 export const offlineHtmlDisabledReason = (lang: NotationLang): string =>
-  lang === "ja" ? "HTMLのエクスポートはHTTPで開いた頁だけで使えます。" : "HTML export is available only when this page is opened over HTTP.";
+  lang === "ja" ? "HTMLのエクスポートはHTTPで開いたページだけで使えます。" : "HTML export is available only when this page is opened over HTTP.";
 
 /**
  * 頁に埋めた script の中身 `inlineScript` を再生の script として HTML に埋める、帯の書き出す部品を読む処理。

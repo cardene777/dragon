@@ -48,6 +48,7 @@ const dirOf = (path: string): string => path.slice(0, Math.max(path.lastIndexOf(
  * 頭に決まった字の無い型 (`` `${name}` ``) はどの名前にも当たるので読まない
  */
 const NAME_TEMPLATE = /`([\w-]{3,}(?:\$\{[^}`]+\}[\w-]*)+)`/gu;
+const CASE_TITLE = /"([\w-]{3,})(?: \$[\w.]+)+"|'([\w-]{3,})(?: \$[\w.]+)+'/gu;
 
 /** 正規表現の中で字のまま読ませる */
 const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
@@ -58,6 +59,7 @@ const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, "
  */
 const quotedIn = (text: string, name: string): boolean =>
   [`"${name}"`, `'${name}'`, `\`${name}\``].some((quoted) => text.includes(quoted)) ||
+  [...text.matchAll(CASE_TITLE)].some((match) => (match[1] ?? match[2]) === name) ||
   [...text.matchAll(NAME_TEMPLATE)].some((m) =>
     new RegExp(
       `^${(m[1] ?? "")

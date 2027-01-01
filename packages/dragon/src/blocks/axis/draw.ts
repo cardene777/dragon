@@ -58,7 +58,7 @@ function axisOf(axis: MatrixAxisPlaced, ctx: Ctx): string {
     `<path class="dg-mx-ax" data-matrix-arrow="" d="M${wing(1)}L${r1(bx)} ${r1(by)}L${wing(-1)}"/>` +
     ticksOf(axis.ticks ?? [], ctx) +
     // 真ん中に置く字が軸の名前で、両端の字は始まりと終わりに揃える
-    axis.texts.map((t) => axisText(t, t.anchor === "middle", axis.dir === "y", ctx)).join("") +
+    axis.texts.map((t) => axisText(axis.horizontalText ? {...t, anchor:"end"} : t, t.anchor === "middle", axis.dir === "y" && !axis.horizontalText, ctx)).join("") +
     "</g>"
   );
 }

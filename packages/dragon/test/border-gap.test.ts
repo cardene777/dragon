@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as dragon from "../src/core";
 import { describe, expect, it } from "vitest";
+import { atLoad } from "./at-load";
 import "../src/kind-use/architecture";
 import "../src/kind-use/pipe";
 import "../src/kind-use/time";
@@ -59,7 +60,7 @@ interface Break {
 }
 
 /** 見本 `name` を読んで描く。描いた後の材料 (字と線と箱) も受け取る */
-function draw(name: string, lang: "ja" | "en") {
+function draw(name: string, lang: "ja" | "en", design?: "classic") {
   const text = readFileSync(join(EXAMPLES, name), "utf8");
   const parsed = dragon.parseNotation(text, { lang });
   if (!parsed.ok) throw new Error(`${name} を読めない: ${JSON.stringify(parsed.errors)}`);
@@ -67,6 +68,7 @@ function draw(name: string, lang: "ja" | "en") {
   // 描く処理は描いた後に `findBreaks` を呼び、崩れを数える材料を渡す。公開の型は持たないので、変数に入れて渡す
   const options = {
     lang,
+    design,
     findBreaks: (figure: unknown) => {
       drawn = figure as typeof drawn;
       return [];
@@ -79,13 +81,27 @@ function draw(name: string, lang: "ja" | "en") {
 
 const rectDistance = ([px, py]: Point, r: Rect): number => Math.hypot(Math.max(r.x - px, 0, px - (r.x + r.w)), Math.max(r.y - py, 0, py - (r.y + r.h)));
 
-describe("見本の線と字が枠から離れる (#3526)", () => {
-  it("border-gap-ccip-line-clears-boxes", () => {
-    for (const [file, lang, group] of [
+const CCIP = await atLoad("日英の配線を従来と既定の見た目で描く", () =>
+  (
+    [
       ["ccip.dragon", "ja", "送信先チェーン"],
       ["ccip.en.dragon", "en", "Destination chain"],
-    ] as const) {
-      const { layout, breaks } = draw(file, lang);
+    ] as const
+  ).map(([file, lang, group]) => ({
+    file,
+    group,
+    classic: draw(file, lang, "classic"),
+    handwritten: draw(file, lang),
+  })),
+);
+
+describe("見本の線と字が枠から離れる (#3526)", () => {
+  it("border-gap-ccip-line-clears-boxes", () => {
+    for (const {
+      file,
+      group,
+      classic: { layout, breaks },
+    } of CCIP.get()) {
       const edges = layout.edges as { step: number; from: string; to: string; points: Point[] }[];
       const boxes = layout.boxes as (Rect & { id: string; name: string })[];
       const regions = layout.regions as (Rect & { lines: string[] })[];
@@ -123,6 +139,48 @@ describe("見本の線と字が枠から離れる (#3526)", () => {
     }
   });
 
+  it("handwritten-ccip-straight-line-clears-its-neighbors", () => {
+    for (const {
+      file,
+      handwritten: { rendered },
+    } of CCIP.get()) {
+      const edge = rendered.layout.edges.find(
+        (line) => line.step === 12 && line.from === "OffRamp",
+      );
+      expect(edge, file).toBeDefined();
+      const [start, end] = edge!.points as [Point, Point];
+      expect(edge!.points, file).toHaveLength(2);
+      expect(start[1], file).toBe(end[1]);
+      const through = rendered.layout.boxes.filter(
+        (box) =>
+          box.id !== edge!.from &&
+          box.id !== edge!.to &&
+          box.x < Math.max(start[0], end[0]) &&
+          box.x + box.w > Math.min(start[0], end[0]) &&
+          box.y < start[1] &&
+          box.y + box.h > start[1],
+      );
+      expect(
+        through.map((box) => box.name),
+        file,
+      ).toEqual([]);
+      const from = rendered.layout.boxes.find((box) => box.id === edge!.from);
+      expect(from, file).toBeDefined();
+      const group = rendered.layout.regions.find(
+        (region) =>
+          from!.x >= region.x &&
+          from!.x + from!.w <= region.x + region.w &&
+          from!.y >= region.y &&
+          from!.y + from!.h <= region.y + region.h,
+      );
+      expect(group, file).toBeDefined();
+      for (const [, y] of edge!.points) {
+        expect(y - group!.y, file).toBeGreaterThanOrEqual(LOOK.margin - EPSILON);
+        expect(group!.y + group!.h - y, file).toBeGreaterThanOrEqual(LOOK.margin - EPSILON);
+      }
+    }
+  });
+
   it("border-gap-plate-name-inside", () => {
     const style = PIPE_TYPE.tankTitle;
     for (const [file, lang] of [
@@ -130,7 +188,14 @@ describe("見本の線と字が枠から離れる (#3526)", () => {
       ["vault-proxy.en.dragon", "en"],
     ] as const) {
       const { layout, breaks } = draw(file, lang);
-      const plates = (layout.plates as (Rect & { step: number; name: string; boxed: boolean; label: { x: number; text: string } })[]).filter((p) => p.name === "deposits[alice]" && !p.boxed);
+      const plates = (
+        layout.plates as (Rect & {
+          step: number;
+          name: string;
+          boxed: boolean;
+          label: { x: number; text: string };
+        })[]
+      ).filter((p) => p.name === "deposits[alice]" && !p.boxed);
       // 段 9 は 0 から数えて 8
       const at9 = plates.filter((p) => p.step === 8);
       expect(at9, `${file} の段 9 に deposits[alice] の札が無い`).toHaveLength(1);
@@ -267,8 +332,10 @@ describe("崩れの確かめが線と字の枠への近さを見る (#3526)", ()
 
   it("layout-check-sees-plate-frame", () => {
     const style = PIPE_TYPE.tankTitle;
-    const { layout, inks } = draw("vault-proxy.dragon", "ja");
-    const plates = (layout.plates as (Rect & { name: string; boxed: boolean })[]).filter((p) => !p.boxed);
+    const { layout, inks } = draw("vault-proxy.dragon", "ja", "classic");
+    const plates = (layout.plates as (Rect & { name: string; boxed: boolean })[]).filter(
+      (p) => !p.boxed,
+    );
     const names = inks.filter((i) => i.text === "deposits[alice]" && i.frame !== undefined);
     expect(names.length, "札の名前の字を札の枠と一緒に記録しない").toBeGreaterThan(0);
     const tracked = textWidth("deposits[alice]", style) + [..."deposits[alice]"].length * style.size * PIPE_LOOK.tank.titleTrack;
@@ -281,7 +348,32 @@ describe("崩れの確かめが線と字の枠への近さを見る (#3526)", ()
       expect(name.rect.w, "札の名前の字の幅が字の間を含まない").toBeCloseTo(tracked, 6);
     }
     // 札の値の字も札の枠と一緒に記録する
-    expect(inks.some((i) => i.text === "1" && i.frame?.name === "deposits[alice]"), "札の値の字を札の枠と一緒に記録しない").toBe(true);
+    expect(
+      inks.some((i) => i.text === "1" && i.frame?.name === "deposits[alice]"),
+      "札の値の字を札の枠と一緒に記録しない",
+    ).toBe(true);
+  });
+
+  it("handwritten-vault-keeps-the-balance-inside-the-owner", () => {
+    const { layout } = draw("vault-proxy.dragon", "ja");
+    const { picture } = layout.presentation as {
+      picture: {
+        id: string;
+        detailId?: string;
+        box?: Rect;
+        words?: { text: string; x: number; cy: number }[];
+      }[];
+    };
+    const owner = picture.find((part) => part.id === "alice")?.box;
+    const balance = picture.find(
+      (part) => part.detailId === "alice" && part.words?.[0]?.text === "ETH",
+    )?.words;
+    expect(owner).toBeDefined();
+    expect(balance?.map((word) => word.text)).toEqual(["ETH", "4"]);
+    for (const word of balance!) {
+      expect(rectDistance([word.x, word.cy], owner!)).toBe(0);
+    }
+    expect(balance![0]!.x).toBeLessThan(balance![1]!.x);
   });
 
   it("layout-check-names-border-breaks", () => {

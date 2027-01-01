@@ -106,7 +106,7 @@ describe("原本の JSON の検査", () => {
 
   it("schema-accepts-common-skeleton-with-form-fields", () => {
     const validate = api("validateDiagram");
-    // 生存線の欄を持つ時系列図と、種類の欄を持たない構成図
+    // 生存線の欄を持つシーケンス図と、種類の欄を持たない構成図
     expect(validate(smallSequence())).toEqual({ ok: true });
     expect(validate(smallArchitecture())).toEqual({ ok: true });
     expect(validate(exampleJson("oauth.json"))).toEqual({ ok: true });

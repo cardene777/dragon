@@ -1,0 +1,5 @@
+// Show stacked layers in declaration order.
+layers Shop page
+box page as Web page [note: Photos and copy]
+box api as Orders [main, note: Cart and payments]
+box data as Data

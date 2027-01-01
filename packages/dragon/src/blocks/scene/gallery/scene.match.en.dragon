@@ -1,0 +1,15 @@
+match Who answers each request [scenes: pick]
+group send as Sender [note: Sends a request, icon: box, color: slate]
+  box a as Buyer
+end
+group reply as Receiver [note: Answers requests, icon: check, color: blue]
+  box b as Desk
+end
+
+step Read
+  say Read the result.
+  a -> b: Check
+scene Hold
+  step Stop
+    stop Check before continuing.
+end

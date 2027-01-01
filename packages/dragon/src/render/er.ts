@@ -8,6 +8,7 @@
  * 見た目の規則は表どうしの関係の図の SVG にだけ書き、表どうしの関係の図だけが使う class に付ける
  */
 import { drawLinks, drawNotes, drawTables } from "../blocks/table/draw";
+import { readerLinks, readerTables } from "../blocks/table/reader-draw";
 import type { ErLayout } from "../kinds/er/layout";
 import { ER_LOOK, ER_TYPE } from "../look/er";
 import type { DiagramModel } from "../schema";
@@ -43,6 +44,23 @@ export const ER_CSS = [
 ].join("");
 
 /** 表どうしの関係の図の結びの線 (表の下に描く物) と、表と式の札 (線の上に描く物) と、見た目の規則 */
-export function drawEr(layout: ErLayout, diagram: DiagramModel, ctx: Ctx): { base: string; node: string; css: string } {
-  return { base: drawLinks(layout, ctx), node: `${drawTables(layout, diagram, ctx)}${drawNotes(layout, ctx)}`, css: ER_CSS };
+export function drawEr(
+  layout: ErLayout,
+  diagram: DiagramModel,
+  ctx: Ctx,
+): { base: string; node: string; css: string } {
+  if (layout.pieces)
+    return {
+      base: readerLinks(layout, ctx),
+      node: readerTables(layout, diagram, ctx),
+      css: ER_CSS + ".dg-er-id{fill:var(--face)}",
+    };
+  const keys = ctx.paper
+    ? "svg[data-reader-parts][data-settled-overview] .dg-er-match.dg-er-match{display:inline}"
+    : "";
+  return {
+    base: drawLinks(layout, ctx),
+    node: `${drawTables(layout, diagram, ctx)}${drawNotes(layout, ctx)}`,
+    css: ER_CSS + keys,
+  };
 }

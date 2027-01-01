@@ -1,4 +1,4 @@
-// Starter example. Two boxes and one line show the shape of the notation
+// The shortest diagram, with two boxes and one line.
 sequence Ask to sign in
 
 box browser as User's browser [note: operated by the user, color: slate, icon: globe]

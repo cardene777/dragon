@@ -1,0 +1,19 @@
+// よく売れた靴を横の棒で比べる。
+chart 靴ごとに売れた数 [shape: bar, unit: 足]
+item run as 走る靴 [color: green]
+item walk as 歩く靴
+item kids as 子ども靴
+item rain as 雨の靴
+item leather as 革靴
+about run: 新しい色が出たので、前の月より80足増えた。
+about walk: いつもと同じ位の数。60代の人がよく買う。
+about kids: 新学期の前なので、前の月より多い。
+about rain: 雨が少なく、あまり動かなかった。
+about leather: 高い靴なので数は少ないが、代金では2番目になる。
+step 比べる
+  say 走る靴がいちばん売れた。
+  set run: 320
+  set walk: 210
+  set kids: 145
+  set rain: 90
+  set leather: 62

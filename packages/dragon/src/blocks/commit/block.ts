@@ -26,13 +26,15 @@ export interface GitCommit {
   merge?: string;
   hash?: string;
   note?: string;
+  /** 版の名前。丸に札で添える */
+  tag?: string;
 }
 
 export const block: Block = {
   name: "commit",
   rank: 6,
   attach: { how: "place", only: "git" },
-  words: { heads: ["commit"], headRanks: { commit: 89 }, attrs: { commit: ["hash", "note"] } },
+  words: { heads: ["commit"], headRanks: { commit: 89 }, attrs: { commit: ["hash", "note", "tag"] } },
   // 枝分かれの図の線の端と、`HEAD` を名札に使えない決まりを持つ
   always: true,
 };

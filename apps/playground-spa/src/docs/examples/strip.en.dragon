@@ -1,17 +1,17 @@
-sequence Follow the order
+architecture Follow the state of an order
 
-box customer as Customer [note: places the order, color: slate, icon: user]
-box shop as Shop app [note: takes the order, color: blue, icon: app]
+box app as Order page [icon: smartphone]
+box shop as Shoe shop [main, icon: store]
+box ware as Warehouse [icon: package]
 
-strip Order: number, state
+strip Order: Number, State
 
-step Place the order
-  say The customer sends an order, and the shop app gives it a number.
-  customer -> shop: place order
-  set number: 42
-  set state: received
-
-step Send the goods
-  say The shop app sends the goods and marks the order as sent.
-  shop -> customer: send the goods
-  set state [tag: sent]
+step Order
+  say The shop takes the order and gives it a number.
+  app -> shop: place an order
+  set Number: 42
+  set State: received
+step Ship
+  say The state changes when the warehouse ships the shoes.
+  shop -> ware: ask for shoes
+  set State: shipped [tag: today]

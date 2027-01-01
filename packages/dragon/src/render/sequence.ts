@@ -10,6 +10,14 @@
  */
 import { cs } from "../blocks/color/draw";
 import {
+  arrowGroup,
+  arrowPartInk,
+  drawsArrow,
+  penHead,
+  penStroke,
+  penTipTime,
+} from "../blocks/edge/draw";
+import {
   layoutSequencePipe,
   type SeqCard,
   seqCardPill,
@@ -27,10 +35,12 @@ import { textWidth } from "../layout/measure";
 import type { Point, Rect } from "../layout/scene";
 import { SEQ_CARD, SEQ_FONT, SEQ_LINK, SEQ_LINK_FONT, SEQ_LOOK, SEQ_TYPE, SEQC_F, SEQC_N, SEQC_O, SEQC_O1, SEQC_V } from "../look/sequence";
 import { type Corner, EASE, LOOK, MOTION, type Palette, type Theme } from "../look/values";
+import { paintColorOf } from "../look/color-role";
 import { partRadius } from "./corner";
 import type { SequenceLook } from "./look-store";
 import type { EdgeTime, LabelTime, Timeline } from "../timeline";
 import { USER_DASH, userEdgeOf } from "../user-blocks";
+import { partInk, penMask, revealObject } from "./reveal";
 import type { Frame, Motion } from "./motion";
 import { type Ctx, cssFont, esc, nodeAttr, pathOf, r1 } from "./parts";
 
@@ -145,10 +155,16 @@ function seqGhostKf(m: Motion, a: number): string {
 }
 
 /** 線を起こした操作の番号の印 (`段/番号`)。番号を持たない部品は持たない */
-const seqOp = (part: { step: number; op?: number }): string => (part.op === undefined ? "" : ` data-op="${part.step}/${part.op}"`);
+const seqOp = (part: { step: number; op?: number }): string =>
+  part.op === undefined ? "" : ` data-op="${part.step}/${part.op}"`;
 
 /** 列の頭 (Tracelyth #93)。コントラクトはパイプ図の箱と同じ枠と頭文字の印、アカウントは丸と頭文字で描く。角を落とす色味では丸めない */
-function seqHead(box: SequenceLayout["boxes"][number], y: number, corner: Corner): string {
+function seqHead(
+  box: SequenceLayout["boxes"][number],
+  y: number,
+  corner: Corner,
+  focus?: string,
+): string {
   const S = SEQ_LOOK;
   const who = box.icon !== undefined;
   const my = y + S.headH / 2;
@@ -160,8 +176,11 @@ function seqHead(box: SequenceLayout["boxes"][number], y: number, corner: Corner
   const initial = `<text class="dg-sqh-i" data-initial="${esc(box.id)}" x="${r1(mx)}" y="${r1(my + 4.6)}" text-anchor="middle">${esc(([...box.name][0] ?? "").toUpperCase())}</text>`;
   // 名前は他の図の箱の名前と同じ `dg-sn` も持つ。置いた頁は図の名前をこの印で読み、図を縮める下限の字の大きさもこの字で測る
   const name = `<text class="dg-sn dg-sqh-n" x="${r1(tx)}" y="${r1(box.sub !== undefined ? my - 1.5 : my + 4.6)}">${esc(box.name)}</text>`;
-  const note = box.sub !== undefined ? `<text class="dg-sqh-s" x="${r1(tx)}" y="${r1(my + 11.5)}">${esc(box.sub)}</text>` : "";
-  return `<g class="dg-sqh ${who ? "dg-sqh-who" : "dg-sqh-cab"}" data-head="${esc(box.id)}"${nodeAttr(box.id)} style="${cs(box.color)}"><rect class="dg-sqh-fr" x="${r1(box.x)}" y="${r1(y)}" width="${r1(box.w)}" height="${S.headH}" rx="${partRadius(corner, who ? S.headH / 2 : 10)}"/>${mark}${initial}${name}${note}</g>`;
+  const note =
+    box.sub !== undefined
+      ? `<text class="dg-sqh-s" x="${r1(tx)}" y="${r1(my + 11.5)}">${esc(box.sub)}</text>`
+      : "";
+  return `<g class="dg-sqh ${who ? "dg-sqh-who" : "dg-sqh-cab"}" data-head="${esc(box.id)}"${focus === box.id ? ' data-box-focus=""' : ""}${nodeAttr(box.id)} style="${cs(box.color)}"><rect class="dg-sqh-fr" x="${r1(box.x)}" y="${r1(y)}" width="${r1(box.w)}" height="${S.headH}" rx="${partRadius(corner, who ? S.headH / 2 : 10)}"/>${mark}${initial}${name}${note}</g>`;
 }
 
 /** 矢印の先。破線の戻りは開いた矢じり、実線は塗った矢じりで、お金の矢印は大きく描く */
@@ -200,18 +219,69 @@ function seqDrawKf(m: Motion, a: number, drawn: number, after?: Frame[]): string
  * 1 本の線 (Tracelyth #93)。呼び出しは横の管と動く印、お金は太い管とトークンの色の液、requireと書き換えとログは生存線から札へ出る短い管、
  * 戻りとリバートは破線で描く。`undoneAt` はリバートの時刻で、戻るお金の液はその時刻から送った側へ引いて消える
  */
-function seqEdge(e: SequenceEdge, time: EdgeTime, m: Motion, corner: Corner, undoneAt?: { step: number; at: number }): { ghost: string; lit: string; pulse?: string } {
+function seqEdge(
+  e: SequenceEdge,
+  time: EdgeTime,
+  m: Motion,
+  corner: Corner,
+  undoneAt?: { step: number; at: number },
+  ctx?: Ctx,
+): { ghost: string; lit: string; pulse?: string } {
   const S = SEQ_LOOK;
   const self = e.from === e.to;
   const added = userEdgeOf(e.step, e.event);
+  const authored = ctx?.paper ? paintColorOf(added?.color) : undefined;
+  const inkStyle = cs(authored ?? e.color) + (authored ? ";--line:var(--c)" : "");
   const dash = e.dash ?? (added?.shape === undefined ? undefined : USER_DASH[added.shape]);
   const money = e.block === "+money" || e.carry.kind === "coin";
   const key = `${e.step}/${e.event}`;
   const d = pathOf(e.points, corner);
   const { start: a, drawn: b } = time;
   const drawn = Math.max(b, a + 0.1);
-  const ghost = `<g class="dg-a" data-ghost="edge ${key}" style="${seqGhostKf(m, a)}"><g class="dg-ghost"><path d="${d}"/></g></g>`;
+  const ghost = ctx?.paper
+    ? ""
+    : `<g class="dg-a" data-ghost="edge ${key}" style="${seqGhostKf(m, a)}"><g class="dg-ghost"><path d="${d}"/></g></g>`;
   const op = seqOp(e);
+  const state = () =>
+    ctx?.paper ? partInk(ctx, a, time.end, ctx.pagePlayback ? 0 : undefined) : m.vis(a);
+  const headState = () =>
+    ctx?.paper
+      ? partInk(ctx, drawn, time.end, ctx.pagePlayback ? 0 : undefined)
+      : m.vis(drawn - 0.05);
+  if (ctx?.paper && !money && drawsArrow(e)) {
+    const id = `${ctx.id}-sequence-${e.step}-${e.event}`;
+    const tipAt = self ? drawn : penTipTime(a, drawn);
+    const cls = self ? "dg-sqstub" : dash === undefined ? "dg-sqcall" : "dg-sqe";
+    const width = self ? 5 : e.width;
+    const ink = arrowPartInk(ctx, a, a, true);
+    const shaft =
+      dash === undefined
+        ? penStroke(ctx, id, d, cls, ink, a, tipAt, width, ` stroke-width="${width}"`)
+        : penMask(ctx, id, d, a, tipAt, width + 8, 'stroke-linecap="round"', undefined, 0) +
+          `<path class="${cls} dg-a" d="${d}" stroke-dasharray="${dash}" style="stroke-width:${width};${ink}" mask="url(#${id})"/>`;
+    const [x, y] = e.points.at(-1)!;
+    const [x0, y0] = e.points.at(-2)!;
+    const distance = Math.hypot(x - x0, y - y0) || 1;
+    const dx = (x - x0) / distance,
+      dy = (y - y0) / distance;
+    const back = dash === undefined ? 8 : 7;
+    const half = dash === undefined ? 5 : 4.5;
+    const wings: [Point, Point, Point] = [
+      [x - dx * back - dy * half, y - dy * back + dx * half],
+      [x, y],
+      [x - dx * back + dy * half, y - dy * back - dx * half],
+    ];
+    const tip = self
+      ? ""
+      : penHead(ctx, id, wings, seqArrowHead(e.points, dash !== undefined, false), tipAt, drawn, 3);
+    return {
+      ghost,
+      lit: `<g${op} style="${inkStyle}">${arrowGroup(ctx, id, shaft + tip, a, time.end)}</g>`,
+    };
+  }
+  const maskId = ctx?.paper ? `dg-sq-pen-${ctx.id}-${e.step}-${e.event}` : undefined;
+  const masked = maskId ? ` mask="url(#${maskId})"` : "";
+  const mask = maskId && ctx ? penMask(ctx, maskId, d, a, drawn, e.width + 8) : "";
   if (money) {
     const tone = e.tone === undefined ? "" : ` dg-tk${e.tone}`;
     const back: Frame[] | undefined =
@@ -222,20 +292,26 @@ function seqEdge(e: SequenceEdge, time: EdgeTime, m: Motion, corner: Corner, und
             [undoneAt.at + 0.5, { opacity: 1, "stroke-dashoffset": 1 }],
             [undoneAt.at + 0.6, { opacity: 0, "stroke-dashoffset": 1 }],
           ];
-    const tube = `<path class="dg-sqtube dg-a" data-tube="${key}" d="${d}" stroke-width="${S.moneyW}" style="${m.vis(a)}"/>`;
+    const tube = `<path class="dg-sqtube dg-a" data-tube="${key}" d="${d}" stroke-width="${S.moneyW}" style="${state()}"/>`;
     const liquid = `<path class="dg-sqliq${tone} dg-a" data-liquid="${key}" pathLength="1" d="${d}" stroke-width="${S.liquidW}" style="stroke-dasharray:1;${seqDrawKf(m, a, drawn, back)}"/>`;
-    const head = `<g class="dg-a${tone}" style="${m.vis(drawn - 0.05)}">${seqArrowHead(e.points, false, true)}</g>`;
-    return { ghost, lit: `<g${op} style="${cs(e.color)}">${tube}${liquid}${head}</g>` };
+    const head = `<g class="dg-a${tone}" style="${headState()}">${seqArrowHead(e.points, false, true)}</g>`;
+    return { ghost, lit: `<g${op} style="${inkStyle}">${tube}${liquid}${head}</g>` };
   }
   if (dash !== undefined) {
-    const body = `<path class="dg-sqe dg-a" d="${d}" stroke-dasharray="${dash}" style="stroke-width:${e.width};${m.vis(a)}"/>`;
-    const head = `<g class="dg-a" style="${m.vis(drawn - 0.05)}">${seqArrowHead(e.points, true, false)}</g>`;
-    return { ghost, lit: `<g${op} style="${cs(e.color)}">${body}${head}</g>` };
+    const body = `${mask}<path class="dg-sqe dg-a" d="${d}" stroke-dasharray="${dash}" style="stroke-width:${e.width};${state()}"${masked}/>`;
+    const head = `<g class="dg-a" style="${headState()}">${seqArrowHead(e.points, true, false)}</g>`;
+    return { ghost, lit: `<g${op} style="${inkStyle}">${body}${head}</g>` };
   }
-  if (self) return { ghost, lit: `<g${op} style="${cs(e.color)}"><path class="dg-sqstub dg-a" d="${d}" style="${m.vis(a)}"/></g>` };
+  if (self)
+    return {
+      ghost,
+      lit: `<g${op} style="${inkStyle}">${mask}<path class="dg-sqstub dg-a" d="${d}" style="${state()}"${masked}/></g>`,
+    };
   // 呼び出しの管。管を引きながら、紺の印が呼んだ側から呼ばれた側へ動く
-  const body = `<path class="dg-sqcall dg-a" pathLength="1" d="${d}" stroke-width="${e.width}" style="stroke-dasharray:1;${seqDrawKf(m, a, drawn)}"/>`;
-  const head = `<g class="dg-a" style="${m.vis(drawn - 0.05)}">${seqArrowHead(e.points, false, false)}</g>`;
+  const body = ctx?.paper
+    ? `${mask}<path class="dg-sqcall dg-a" d="${d}" stroke-width="${e.width}" style="${state()}"${masked}/>`
+    : `<path class="dg-sqcall dg-a" pathLength="1" d="${d}" stroke-width="${e.width}" style="stroke-dasharray:1;${seqDrawKf(m, a, drawn)}"/>`;
+  const head = `<g class="dg-a" style="${headState()}">${seqArrowHead(e.points, false, false)}</g>`;
   const [x0, y0] = e.points[0] as Point;
   const [x1] = e.points[e.points.length - 1] as Point;
   const pulse = `<g class="dg-a" data-pulse="${key}" style="${m.move(
@@ -254,7 +330,7 @@ function seqEdge(e: SequenceEdge, time: EdgeTime, m: Motion, corner: Corner, und
       [m.total, { opacity: 0 }],
     ],
   )}"><rect class="dg-sqpulse" x="-9" y="-4.5" width="18" height="9" rx="${partRadius(corner, 4.5)}"/></g>`;
-  return { ghost, lit: `<g${op} style="${cs(e.color)}">${body}${head}</g>`, pulse };
+  return { ghost, lit: `<g${op} style="${inkStyle}">${body}${head}</g>`, pulse };
 }
 
 /** 札の字。折った呼び出しの札は行ごとに書く */
@@ -330,8 +406,28 @@ function seqLabelBody(l: SequenceLabel, corner: Corner): string {
 }
 
 /** 札。呼び出しの札は字だけを管の上に、ほかは枠に入れて描く。出たステップから最後のステップまで残る */
-function seqLabel(l: SequenceLabel, time: LabelTime, m: Motion, corner: Corner): { ghost: string; shown: string } {
+function seqLabel(
+  l: SequenceLabel,
+  time: LabelTime,
+  m: Motion,
+  corner: Corner,
+  ctx?: Ctx,
+): { ghost: string; shown: string } {
   const S = SEQ_LOOK;
+  if (ctx?.paper) {
+    const extra = l.write
+      ? " dg-sql-write"
+      : l.log || l.card?.mark !== undefined
+        ? " dg-sql-log"
+        : "";
+    const content = l.card
+      ? seqCardBody({ ...l, card: l.card }, true, corner)
+      : seqLabelBody(l, corner);
+    return {
+      ghost: "",
+      shown: `<g class="dg-sql dg-sql-${l.kind} dg-sql-${l.color}${extra} dg-a" data-reveal="label" data-label="${l.step}/${l.event}" style="${cs(l.color)};${partInk(ctx, time.start, time.end)}">${content}</g>`,
+    };
+  }
   if (l.card) {
     const carded = { ...l, card: l.card };
     const extra = l.card.mark !== undefined ? " dg-sql-log" : "";
@@ -521,7 +617,7 @@ function drawSequenceParts(layout: SequenceLayout, timeline: Timeline, ctx: Ctx,
     const time = timeOf(e);
     if (!time) continue;
     if (marked.has(`${e.step}/${e.event}`)) continue;
-    const drawn = seqEdge(e, time, m, ctx.corner, back);
+    const drawn = seqEdge(e, time, m, ctx.corner, back, ctx);
     L.base.push(drawn.ghost);
     L.lit.push(undone(e) ? `<g class="dg-a" data-undone="${e.step}/${e.event}" style="${fade}">${drawn.lit}</g>` : drawn.lit);
     if (drawn.pulse) L.lit.push(drawn.pulse);
@@ -535,7 +631,8 @@ function drawSequenceParts(layout: SequenceLayout, timeline: Timeline, ctx: Ctx,
       `<g class="dg-stop dg-a" data-stop="${esc(k.box)}"${seqOp(k)} style="${cs("rose")};${m.vis(time.start)}"><circle cx="${r1(x)}" cy="${r1(y)}" r="${S.markR}"/><path d="M ${r1(x - c)} ${r1(y - c)} L ${r1(x + c)} ${r1(y + c)} M ${r1(x + c)} ${r1(y - c)} L ${r1(x - c)} ${r1(y + c)}"/></g>`,
     );
   }
-  for (const box of layout.boxes) L.node.push(seqHead(box, box.y, ctx.corner));
+  for (const box of layout.boxes)
+    L.node.push(revealObject(ctx, seqHead(box, box.y, ctx.corner, ctx.primaryBox), [box.id]));
   L.node.push(seqShelf(layout, timeline, m, ctx.corner));
   for (const b of layout.badges) {
     if (!timeline.steps[b.step]) continue;
@@ -547,7 +644,7 @@ function drawSequenceParts(layout: SequenceLayout, timeline: Timeline, ctx: Ctx,
     const time = timeline.labels.find((t) => t.step === l.step && t.event === l.event);
     if (!time) continue;
     // この見た目の札は、出た段の後も最後の段まで残す (Tracelyth #91)。時刻の表は見た目を問わず組むので、ここで終わりを最後に替える (#3720)
-    const drawn = seqLabel(l, { ...time, end: m.last }, m, ctx.corner);
+    const drawn = seqLabel(l, { ...time, end: ctx.paper ? time.end : m.last }, m, ctx.corner, ctx);
     L.base.push(drawn.ghost);
     L.top.push(drawn.shown);
   }

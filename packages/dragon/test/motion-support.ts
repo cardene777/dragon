@@ -17,6 +17,8 @@ interface Frame {
 
 /** `cubic-bezier(x1,y1,x2,y2)` の緩急。書かれていない区間は等速 (`.dg-a` の既定) */
 function easing(spec: string | undefined): (x: number) => number {
+  if (spec === "step-end" || spec === "steps(1,end)") return (x) => Number(x >= 1);
+  if (spec === "step-start") return () => 1;
   const m = /cubic-bezier\(([^)]+)\)/.exec(spec ?? "");
   if (!m) return (x) => x;
   const [x1, y1, x2, y2] = (m[1] as string).split(",").map(Number) as [number, number, number, number];

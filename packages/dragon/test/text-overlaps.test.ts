@@ -81,7 +81,7 @@ function carrying(): Diagram {
 
 describe("字の重なりをエンジンが見つける (#3175)", () => {
   it("overlaps-lists-texts-and-step", () => {
-    const rendered = renderDiagram(sequence());
+    const rendered = renderDiagram(sequence(), { design: "classic" });
     expect(rendered.overlaps, "描いた結果に重なりの一覧が無い").toEqual([]);
 
     // 2 段目の 2 つの線の名前を同じ所に重ねる
@@ -92,7 +92,7 @@ describe("字の重なりをエンジンが見つける (#3175)", () => {
     if (!back || !check) return;
     // 真ん中を揃える。左端を揃えると、長い方の札が右へはみ出して段の番号の丸にも届く (札が線に寄った #3177 から)
     Object.assign(check, { x: back.x + back.w / 2 - check.w / 2, y: back.y });
-    const crossed = renderLayout(rendered.diagram, layout, rendered.timeline);
+    const crossed = renderLayout(rendered.diagram, layout, rendered.timeline, { design: "classic" });
     expect(pairs(crossed.overlaps)).toEqual(["1:確かめる|返す"]);
   });
 
@@ -101,14 +101,14 @@ describe("字の重なりをエンジンが見つける (#3175)", () => {
     type Spot = { text: string; rect: { x: number; y: number; w: number; h: number }; badge: boolean };
     const box = (r: { x: number; y: number; w: number; h: number }) => ({ x: r.x, y: r.y, w: r.w, h: r.h });
 
-    const rendered = renderDiagram(sequence());
+    const rendered = renderDiagram(sequence(), { design: "classic" });
     const layout = structuredClone(rendered.layout);
     const back = layout.labels.find((l) => l.text === "返す");
     const check = layout.labels.find((l) => l.text === "確かめる");
     expect(back && check, "2 段目の線の名前が見つからない").toBeTruthy();
     if (!back || !check) return;
     Object.assign(check, { x: back.x + back.w / 2 - check.w / 2, y: back.y });
-    const [both] = renderLayout(rendered.diagram, layout, rendered.timeline).overlaps.filter((o) => o.kind === "texts");
+    const [both] = renderLayout(rendered.diagram, layout, rendered.timeline, { design: "classic" }).overlaps.filter((o) => o.kind === "texts");
     const byText = (a: Spot, b: Spot): number => (a.text < b.text ? -1 : 1);
     expect([...(both?.spots ?? [])].sort(byText), "2 つの字の重なりが字の四角を持たない").toEqual(
       [
@@ -118,7 +118,7 @@ describe("字の重なりをエンジンが見つける (#3175)", () => {
     );
 
     // 線が字を横切る所は、横切られる字の四角を 1 つ持つ
-    const faint = renderDiagram(state());
+    const faint = renderDiagram(state(), { design: "classic" });
     const moved = structuredClone(faint.layout);
     const take = moved.labels.find((l) => l.text === "受け付ける");
     const send = moved.edges.find((e) => e.from === "受付" && e.to === "発送");
@@ -126,7 +126,7 @@ describe("字の重なりをエンジンが見つける (#3175)", () => {
     if (!take || !send) return;
     const [[ax, ay], [bx, by]] = [send.points[0] as [number, number], send.points[send.points.length - 1] as [number, number]];
     Object.assign(take, { x: (ax + bx) / 2 - take.w / 2, y: (ay + by) / 2 - take.h / 2 });
-    const [crossed] = renderLayout(faint.diagram, moved, faint.timeline).overlaps.filter((o) => o.kind === "line");
+    const [crossed] = renderLayout(faint.diagram, moved, faint.timeline, { design: "classic" }).overlaps.filter((o) => o.kind === "line");
     const spots = crossed?.spots ?? [];
     expect(spots.map((s) => [s.text, s.badge]), "線が横切る字の四角が 1 つ無い").toEqual([["受け付ける", false]]);
     const [mx, my] = [(ax + bx) / 2, (ay + by) / 2];
@@ -140,7 +140,7 @@ describe("字の重なりをエンジンが見つける (#3175)", () => {
     expect(one && two, "段の番号が見つからない").toBeTruthy();
     if (!one || !two) return;
     Object.assign(two, { x: one.x, y: one.y });
-    const [pile] = renderLayout(rendered.diagram, piled, rendered.timeline).overlaps.filter((o) => o.spots.every((s) => s.badge));
+    const [pile] = renderLayout(rendered.diagram, piled, rendered.timeline, { design: "classic" }).overlaps.filter((o) => o.spots.every((s) => s.badge));
     expect(pile?.spots.map((s) => [s.text, s.badge]), "重なる段の番号を段の番号として持たない").toEqual([
       ["1", true],
       ["2", true],
@@ -148,7 +148,7 @@ describe("字の重なりをエンジンが見つける (#3175)", () => {
   });
 
   it("overlaps-ignore-texts-not-shown-together", () => {
-    const rendered = renderDiagram(sequence());
+    const rendered = renderDiagram(sequence(), { design: "classic" });
     // 1 段目の名前と 2 段目の名前は別々の段の間だけ見えるので、同じ所に置いても重なりに数えない
     const layout = structuredClone(rendered.layout);
     const send = layout.labels.find((l) => l.text === "送る");
@@ -156,12 +156,12 @@ describe("字の重なりをエンジンが見つける (#3175)", () => {
     expect(send && back, "線の名前が見つからない").toBeTruthy();
     if (!send || !back) return;
     Object.assign(back, { x: send.x, y: send.y });
-    const moved = renderLayout(rendered.diagram, layout, rendered.timeline);
+    const moved = renderLayout(rendered.diagram, layout, rendered.timeline, { design: "classic" });
     expect(moved.overlaps, "描いた結果に重なりの一覧が無い").toEqual([]);
   });
 
   it("overlaps-ignore-stacked-lines", () => {
-    const rendered = renderDiagram(architecture());
+    const rendered = renderDiagram(architecture(), { design: "classic" });
     // 箱の名前と下の字は上下に並べた 2 行で、重なりに数えない
     expect(rendered.overlaps, "描いた結果に重なりの一覧が無い").toEqual([]);
 
@@ -172,13 +172,13 @@ describe("字の重なりをエンジンが見つける (#3175)", () => {
     expect(api && call, "箱か線の名前が見つからない").toBeTruthy();
     if (!api || !call) return;
     Object.assign(call, { x: api.x, y: api.y, w: api.w, h: api.h });
-    const covered = renderLayout(rendered.diagram, layout, rendered.timeline);
+    const covered = renderLayout(rendered.diagram, layout, rendered.timeline, { design: "classic" });
     expect(pairs(covered.overlaps)).toEqual(expect.arrayContaining(["0:API|呼ぶ", "0:受け付ける|呼ぶ"]));
     expect(pairs(covered.overlaps).some((p) => p.includes("API") && p.includes("受け付ける")), "箱の名前と下の字を重なりに数えた").toBe(false);
   });
 
   it("overlaps-lists-lines-through-text", () => {
-    const rendered = renderDiagram(state());
+    const rendered = renderDiagram(state(), { design: "classic" });
     expect(rendered.overlaps, "描いた結果に重なりの一覧が無い").toEqual([]);
 
     // 1 段目の名前を 2 段目の線の真ん中に被せる。1 段目の間は札で線を隠し、2 段目に薄い字で残ると線が横切る
@@ -189,13 +189,13 @@ describe("字の重なりをエンジンが見つける (#3175)", () => {
     if (!take || !send) return;
     const [[ax, ay], [bx, by]] = [send.points[0] as [number, number], send.points[send.points.length - 1] as [number, number]];
     Object.assign(take, { x: (ax + bx) / 2 - take.w / 2, y: (ay + by) / 2 - take.h / 2 });
-    const crossed = renderLayout(rendered.diagram, layout, rendered.timeline);
+    const crossed = renderLayout(rendered.diagram, layout, rendered.timeline, { design: "classic" });
     expect(crossings(crossed.overlaps)).toEqual(["1:受け付ける|受付->発送"]);
   });
 
   it("overlaps-ignore-lines-under-pills", () => {
     // 1 段目の名前を 2 段目の線の上に置く。1 段目の間は札の地が線を隠すので数えず、2 段目に札を外した字で残ると数える
-    const rendered = renderDiagram(state());
+    const rendered = renderDiagram(state(), { design: "classic" });
     const layout = structuredClone(rendered.layout);
     const take = layout.labels.find((l) => l.text === "受け付ける");
     const send = layout.edges.find((e) => e.from === "受付" && e.to === "発送");
@@ -203,12 +203,12 @@ describe("字の重なりをエンジンが見つける (#3175)", () => {
     if (!take || !send) return;
     const [[ax, ay], [bx, by]] = [send.points[0] as [number, number], send.points[send.points.length - 1] as [number, number]];
     Object.assign(take, { x: (ax + bx) / 2 - take.w / 2, y: (ay + by) / 2 - take.h / 2 });
-    const list = crossings(renderLayout(rendered.diagram, layout, rendered.timeline).overlaps);
+    const list = crossings(renderLayout(rendered.diagram, layout, rendered.timeline, { design: "classic" }).overlaps);
     expect(list, "札を外した字を横切る線を数えていない").toContain("1:受け付ける|受付->発送");
     expect(list.filter((c) => c.startsWith("0:")), "札の下を通る線を数えた").toEqual([]);
 
-    // 時系列図の名前はいつも札に入っているので、別の線の上に置いても数えない
-    const seq = renderDiagram(sequence());
+    // シーケンス図の名前はいつも札に入っているので、別の線の上に置いても数えない
+    const seq = renderDiagram(sequence(), { design: "classic" });
     const moved = structuredClone(seq.layout);
     const back = moved.labels.find((l) => l.text === "返す");
     const first = moved.edges.find((e) => e.step === 0);
@@ -216,12 +216,12 @@ describe("字の重なりをエンジンが見つける (#3175)", () => {
     if (!back || !first) return;
     const [x0, y0] = first.points[0] as [number, number];
     Object.assign(back, { x: x0 + 10, y: y0 - back.h / 2 });
-    expect(crossings(renderLayout(seq.diagram, moved, seq.timeline).overlaps), "札の下を通る線を数えた").toEqual([]);
+    expect(crossings(renderLayout(seq.diagram, moved, seq.timeline, { design: "classic" }).overlaps), "札の下を通る線を数えた").toEqual([]);
   });
 
   it("overlaps-lists-carrier-over-icon", () => {
     // 運ぶ物は絵柄の横の置き場に留まるので、描いた結果に運ぶ物と絵柄の重なりは無い (#3176)
-    const rendered = renderDiagram(carrying());
+    const rendered = renderDiagram(carrying(), { design: "classic" });
     expect(pairs(rendered.overlaps).filter((p) => p.includes("の絵柄")), "置き場に留まる運ぶ物を絵柄との重なりに数えた").toEqual([]);
 
     // 2 段目の札を決済の絵柄の上に留めると、札と絵柄の重なりを、その段の番号で数える
@@ -232,6 +232,6 @@ describe("字の重なりをエンジンが見つける (#3175)", () => {
     if (!pay || !tag) return;
     const iconX = (pay as { iconX?: number }).iconX ?? pay.cx;
     tag.settle = [iconX, pay.cy + LOOK.box.iconY];
-    expect(pairs(renderLayout(rendered.diagram, layout, rendered.timeline).overlaps)).toContain("1:#42|決済 の絵柄");
+    expect(pairs(renderLayout(rendered.diagram, layout, rendered.timeline, { design: "classic" }).overlaps)).toContain("1:#42|決済 の絵柄");
   });
 });

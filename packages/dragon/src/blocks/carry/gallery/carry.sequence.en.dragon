@@ -4,8 +4,8 @@ box wallet as Wallet
 box shop as Shop
 
 step Envelope
-  say With nothing written, an envelope runs along the edge.
-  wallet -> shop: order
+  say carry: mail sends an envelope along the edge.
+  wallet -> shop: order [carry: mail]
 
 step Tag
   say tag writes a value on a tag that runs along the edge.

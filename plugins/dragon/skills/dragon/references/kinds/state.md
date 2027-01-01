@@ -27,8 +27,10 @@ Pick `sequence` instead when the messages between parties are the point.
 - Follow one case (one order, one ticket) and tag every move with its id, `[tag: #1042]`, so the reader sees the same thing moving.
 - Write the alternative paths (cancel, fail, time out) before the first step. They show the whole machine without taking the reader down every branch.
 - A state that no step reaches is drawn dotted on the side. Use that for error states the case never enters.
-- Color states by outcome: `amber` for waiting, `green` for done, `rose` for failed or reversed.
+- Color states by outcome: `amber` for waiting, `blue` for a successful finish, and `rose` for a failure or reversal. Reserve green for the focus of the diagram.
 - Give every final state a `-> finish` line, either in a step or among the dotted paths.
+
+For a transition that can go both ways, write two lines, one for each direction. The layout gives the two arrows separate paths.
 
 ## Example
 
@@ -37,7 +39,7 @@ state States of a support ticket
 
 box open as Open [note: Waiting for an agent, color: amber, icon: clock]
 box working as In progress [note: An agent is on it, color: blue, icon: user]
-box solved as Solved [note: Fix confirmed, color: green, icon: check]
+box solved as Solved [note: Fix confirmed, color: blue, icon: check]
 box closed as Closed [note: No reply, color: slate, icon: x]
 
 open -> closed: No reply in 7 days
@@ -60,4 +62,54 @@ step Solve and close
   say The fix works, the customer confirms, and the ticket ends.
   working -> solved: Fix [tag: #318]
   solved -> finish: Close [tag: #318]
+```
+
+## The same diagram in JSON
+
+This short JSON draws the [state example in the cheatsheet](../cheatsheet.md#state).
+
+```json
+{
+  "kind": "state",
+  "title": "A support ticket",
+  "boxes": [
+    {
+      "id": "open",
+      "name": "Open"
+    },
+    {
+      "id": "done",
+      "name": "Done",
+      "color": "blue"
+    }
+  ],
+  "steps": [
+    {
+      "title": "Open it",
+      "say": "A report opens the ticket.",
+      "lines": [
+        {
+          "from": "start",
+          "to": "open",
+          "text": "Report"
+        }
+      ]
+    },
+    {
+      "title": "Close it",
+      "say": "The fix closes the ticket.",
+      "lines": [
+        {
+          "from": "open",
+          "to": "done",
+          "text": "Fix"
+        },
+        {
+          "from": "done",
+          "to": "finish"
+        }
+      ]
+    }
+  ]
+}
 ```

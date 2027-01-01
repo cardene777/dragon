@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 /**
- * 列の図 (#3239)。
+ * 担当表 (#3239)。
  *
  * 1 枚の盤の上でチップの列が動き、並びが変わり、隠れ、現れる様子を段で追う図。原本の JSON の `kind` は `lineup` で、
  * 箱 (`blocks.box`) が列、チップ (`blocks.item`) がチップの宣言で、段の中の `line` が列の並びを書き換える。
  * 書き手は並びだけを書き、dragon が前の段との差分を動きに変える。チップは前に居た列から滑り、どの列にも居なかったチップは弾んで現れ、
  * 列から外れたチップは消える。元の列を書き換えない時は元の列にも残る。
  * `seal` は列を左から覆って中身を隠し、`open` は封を消し、`pick` は列の縁に色を付けてほかの列を薄くし、`stamp` は札を押す。
- * 見た目の元は step 2 で本人が選んだ見本 (同じ 6 場面を 3 つの形で動かした 1 枚) の「列の図」。
+ * 見た目の元は step 2 で本人が選んだ見本 (同じ 6 場面を 3 つの形で動かした 1 枚) の「担当表」。
  *
  * 卓の形 (#3351)。箱は札として左から横に並び、札の中にチップを上から積み、`note` の字を札の下に大きく出す。`[order: none]` の箱は順番の無い置き場になる。
  * 役 (`role`) の札を箱の上に並べ、段で動く役を光らせ、段の題を図の上に、後の段の題を「この先」の帯に、チップの説明 (`item` の `note`) を凡例に出す。
@@ -15,7 +15,7 @@
  * 見た目の元は `docs/design/lineup/auction.pen` の 2 枚の板 (卓の形と、携帯の幅で縦に組んだ形)。
  *
  * 置き場所 (`layout`) と時刻の表 (`timeline`) は描く部品が返す値で確かめ、濃さと位置は SVG の keyframes を jsdom で読んで確かめる。
- * 見本の file と列の図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
+ * 見本の file と担当表の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -173,6 +173,7 @@ function render(diagram: Json, lang?: "ja" | "en", width?: number): LineupRender
   let refusal = "";
   try {
     rendered = draw("renderDiagram")(diagram, {
+      design: "classic",
       ...(lang ? { lang } : {}),
       ...(width === undefined ? {} : { width }),
     });
@@ -788,7 +789,7 @@ describe("列の図の記法 (#3239)", () => {
             first?.line,
             `${name} の ${line} が ${head.length + 1} 行目の誤りにならない (${lang})`,
           ).toBe(head.length + 1);
-          // 列の図の頭の語を名指して、その図でしか書けないことを示す
+          // 担当表の頭の語を名指して、その図でしか書けないことを示す
           expect(
             first?.message ?? "",
             `${name} の ${line} の誤りの文が列の図 (lineup) を名指さない (${lang})`,
@@ -1058,6 +1059,23 @@ describe("列の図の並べ方 (#3239)", () => {
 });
 
 describe("列の図の見本 (#3239)", () => {
+  it("auction-default-reveals-votes-in-the-last-step", () => {
+    const rendered = draw("renderDiagram")(exampleJson("auction.json"), { lang: "ja" });
+    const { timeline } = rendered;
+    expect(timeline.steps).toHaveLength(AUCTION_STEPS.length);
+    const motion = motionFrom(rendered);
+    const votes = [
+      ...motion.doc.querySelectorAll('[data-lineup-on="バリデーター"][data-lineup-chip]'),
+    ];
+    expect(votes.map((chip) => chip.getAttribute("data-lineup-chip"))).toEqual(
+      Array.from({ length: 12 }, (_, i) => `票${i + 1}`),
+    );
+    for (const chip of votes) {
+      expect(seenOf(motion, chip, timeline.stills[5]!)).toBeLessThan(0.1);
+      expect(seenOf(motion, chip, timeline.stills[6]!)).toBeGreaterThan(0.9);
+    }
+  });
+
   it("auction-renders-7-steps", () => {
     const source = exampleJson("auction.json") as unknown as Source;
     expect(source.kind, "入札の図の種類").toBe("lineup");
@@ -1200,7 +1218,7 @@ describe("列の図の記法に足す語 (#3351)", () => {
       "[order: none] の箱を往復した JSON が最初と違う",
     ).toEqual(parsed.diagram);
 
-    // order に none 以外を書いた行と、列の図でない図の box に書いた行は、行と列を示して止まる
+    // order に none 以外を書いた行と、担当表でない図の box に書いた行は、行と列を示して止まる
     const at = (line: string, token: string): number => line.indexOf(token);
     const cases: [string, string[], number, number][] = [
       [

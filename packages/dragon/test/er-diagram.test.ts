@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 表どうしの関係の図 (#3618)。
+ * ER図 (#3618)。
  *
  * 表と項目と、表どうしの結び (1件と何件も) を描き、1つの値がどの表のどの行を辿るかを段ごとに光らせる図。原本の JSON の `kind` は `er`。
  * 表は最初の段より前の `table <名札> as <名前>` で宣言し、次の `table` までの `field <名前>: <値>` がその表の項目になる。
@@ -10,7 +10,7 @@
  * 見た目の元は step 2 で本人が選んだ動く試作の案A (表を横1列に並べ、結びの線で行どうしを繋ぎ、値の札が線を渡る)。
  *
  * 置き場所 (`layout`) と時刻の表 (`timeline`) は描く部品が返す値で確かめ、光り方と値の出方は SVG の keyframes を jsdom で読んで確かめる。
- * 見本の file と表どうしの関係の図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
+ * 見本の file とER図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -106,11 +106,11 @@ function parsed(text: string, lang: "ja" | "en" = "ja"): Json {
 }
 
 /** 描いた図。描けなければ断りの文を名指して落とす */
-function render(diagram: Json, lang?: "ja" | "en"): ErRendered {
+function render(diagram: Json, lang?: "ja" | "en", design?: "classic"): ErRendered {
   let rendered: Rendered | undefined;
   let refusal = "";
   try {
-    rendered = draw("renderDiagram")(diagram, lang ? { lang } : {});
+    rendered = draw("renderDiagram")(diagram, { lang, design });
   } catch (error) {
     refusal = String(error);
   }
@@ -382,22 +382,23 @@ describe("表どうしの関係の図の記法 (#3618)", () => {
     }
   });
 
-  it("er-rejects-too-few-or-too-many-tables", () => {
+  it("er-requires-a-table-and-accepts-large-diagrams", () => {
     const parse = api("parseNotation");
     const text = (n: number): string => ["er small", ...Array.from({ length: n }, (_, i) => [`table t${i + 1}`, "  field id: 1 [key]"]).flat(), "step go", "  say go."].join("\n");
-    for (const n of [0, 7, 9]) {
+    {
+      const n = 0;
       for (const lang of ["ja", "en"] as const) {
         const read = parse(text(n), { lang });
         expect(read.ok, `表が ${n} つの表どうしの関係の図が読めてしまう (${lang})`).toBe(false);
         const first: LineError | undefined = read.ok ? undefined : read.errors[0];
         expect(first?.line, `表が ${n} つの表どうしの関係の図の誤りの行 (${lang}): ${first?.message}`).toBe(1);
         const message = first?.message ?? "";
-        expect(message.includes("1") && message.includes("6"), `表が ${n} つの表どうしの関係の図の誤りの文が 1 から 6 の数を示さない (${lang}): ${message}`).toBe(true);
+        expect(message.includes("1"), `表が ${n} つの表どうしの関係の図の誤りの文が最低数を示さない (${lang}): ${message}`).toBe(true);
         if (lang === "en") expect(KANA.test(message), `表が ${n} つの英語の誤りの文に仮名か漢字がある: ${message}`).toBe(false);
         else expect(KANA.test(message), `表が ${n} つの日本語の誤りの文が日本語でない: ${message}`).toBe(true);
       }
     }
-    for (const n of [1, 6]) {
+    for (const n of [1, 6, 7, 9, 15]) {
       const read = parse(text(n));
       expect(read.ok, `表が ${n} つの表どうしの関係の図が読めない: ${read.ok ? "" : JSON.stringify(read.errors)}`).toBe(true);
     }
@@ -462,7 +463,7 @@ describe("表どうしの関係の図の並べ方と動き (#3618)", () => {
   it("er-ref-draws-one-to-many-link", () => {
     for (const [name, diagram, lang] of laidOut(["order-total", "nft-sale"])) {
       const source = diagram as unknown as Source;
-      const rendered = render(diagram, lang);
+      const rendered = render(diagram, lang, "classic");
       const { layout } = rendered;
       const doc = new DOMParser().parseFromString(rendered.svg, "image/svg+xml");
       const refs = (source.blocks.table ?? []).flatMap((t) => t.fields.flatMap((f) => (f.ref ? [{ from: `${t.id}.${f.name}`, to: f.ref }] : [])));
@@ -507,7 +508,7 @@ describe("表どうしの関係の図の並べ方と動き (#3618)", () => {
   it("er-pick-lights-the-row", () => {
     const diagram = parsed(SMALL);
     const source = diagram as unknown as Source;
-    const rendered = render(diagram);
+    const rendered = render(diagram, undefined, "classic");
     const { timeline } = rendered;
     const motion = motionFrom(rendered as unknown as Rendered);
     const tables = source.blocks.table ?? [];
@@ -592,7 +593,7 @@ describe("表どうしの関係の図の並べ方と動き (#3618)", () => {
     if (total !== undefined) sources.push(["order-total", total]);
     for (const [name, diagram] of sources) {
       const source = diagram as unknown as Source;
-      const rendered = render(diagram);
+      const rendered = render(diagram, undefined, "classic");
       const { timeline } = rendered;
       const motion = motionFrom(rendered as unknown as Rendered);
       const written = new Set(source.steps.flatMap((step) => step.events.flatMap((e) => (e.type === "cell" && e.field ? [e.field] : []))));
@@ -617,7 +618,7 @@ describe("表どうしの関係の図の並べ方と動き (#3618)", () => {
   it("er-note-shows-the-formula", () => {
     const diagram = parsed(SMALL);
     const source = diagram as unknown as Source;
-    const rendered = render(diagram);
+    const rendered = render(diagram, undefined, "classic");
     const { timeline } = rendered;
     const motion = motionFrom(rendered as unknown as Rendered);
     const notes =source.steps.flatMap((step, s) => step.events.flatMap((e) => (e.type === "formula" && e.field && e.text ? [{ step: s, field: e.field, text: e.text }] : [])));

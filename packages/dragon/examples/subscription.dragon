@@ -3,7 +3,7 @@
 state サブスクの契約が止まって再開するまでの状態
 
 box 無料体験 [note: 14日だけ使える, color: blue, icon: flag]
-box 有料 [note: 毎月払う, color: green, icon: card]
+box 有料 [note: 毎月払う, color: blue, icon: card]
 box 猶予期間 [note: 7日は見られる, color: amber, icon: clock]
 box 停止 [note: 見られない, color: rose, icon: off]
 box 解約 [note: 契約を終える, color: rose, icon: x]

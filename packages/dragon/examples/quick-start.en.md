@@ -2,7 +2,7 @@
 
 A dragon diagram is written by people and AI in dragon notation and kept by tools as JSON (the source).
 The first English word of each line decides its kind, and under each `step` line you list what happens in that step, in order.
-Examples that use every form are `oauth.en.dragon` (a sequence diagram), `ccip.en.dragon` (an architecture diagram), `order.en.dragon` (a state diagram), and `rebase.en.dragon` (a git graph) in this directory.
+Examples that use every form are `oauth.en.dragon` (a sequence diagram), `ccip.en.dragon` (an architecture diagram), `order.en.dragon` (a state diagram), and `rebase.en.dragon` (a Git branch diagram) in this directory.
 
 The words of the notation are English only, and box names and step bodies can be written in any language.
 The Japanese guide is `quick-start.md` in this directory.
@@ -54,11 +54,11 @@ Before the first `step` line, declare the diagram kind and title, regions, boxes
 | Kind and title | `sequence <title>`, `architecture <title>`, `state <title>`, `git <title>`, `time <title>`, `tree <title>`, `pipe <title>`, `flow <title>`, `cycle <title>` (add `[shape: clock]` to set the steps on a clock dial, or `[shape: band]` to run them left to right on a band), `mind <title>`, `er <title>`, `matrix <title>` (add `[shape: scatter]` to plot by score), `venn <title>`, `sankey <title>` (add `[shape: rows]` to stack one bar per step, or `[shape: treemap]` to split one square of the whole by area), or `chart <title> [shape: donut]` (or `[shape: bar]`, `[shape: funnel]`, `[shape: dots]` or `[shape: line]`). Choose the view by adding `[view: fixed]` or `[view: follow]` at the end of the line | `architecture Send tokens with CCIP [view: follow]` |
 | Region | Open with a `group <id> as <name> [note: <note>]` line and close with an `end` line. The boxes on the `box` lines in between go inside the region | `group source as Source chain [note: e.g. Ethereum, color: blue]` |
 | Box | `box <id> as <name> [note: <caption>]`. Without `as <name>`, the id is the name | `box OnRamp [note: checks and sends]` |
-| Choice | `choice <id> as <question>`. A diamond with the question inside, and each line out of it carries the answer as its label. Only in a flow diagram | `choice ok as Filled in?` |
-| Strip | `strip <title>: <field>, <field>`. In a time diagram, `[meter: <ratio>]` after a field name makes that field a meter | `strip Message: ID, receiver, state` |
-| Gauge | `gauge <id> as <name> [on: <box>, limit: <limit>, unit: <unit>, over: <text>]`. A bar for an amount with a limit. Only in a flow or a lineup diagram ([Gauges](#gauges)) | `gauge budget as Daily budget [on: vi, limit: 100, unit: USDC]` |
-| Branch | `branch <branch> [note: <note>]`. Only in a git graph. Bands are stacked from the top in the order declared | `branch feature [note: Work branch]` |
-| Scale | `scale <unit> <length> <count> [from: <first number>]`. Write the length as a number and a unit (`ms`, `s`, `min`, `h`, `d`); that many ticks are spaced evenly along the axis. Only in a time diagram | `scale slot 12s 64` |
+| Choice | `choice <id> as <question>`. A diamond with the question inside, and each line out of it carries the answer as its label. Only in a flowchart | `choice ok as Filled in?` |
+| Strip | `strip <title>: <field>, <field>`. In a timeline, `[meter: <ratio>]` after a field name makes that field a meter | `strip Message: ID, receiver, state` |
+| Gauge | `gauge <id> as <name> [on: <box>, limit: <limit>, unit: <unit>, over: <text>]`. A bar for an amount with a limit. Only in a flow or an assignment board ([Gauges](#gauges)) | `gauge budget as Daily budget [on: vi, limit: 100, unit: USDC]` |
+| Branch | `branch <branch> [note: <note>]`. Only in a Git branch diagram. Bands are stacked from the top in the order declared | `branch feature [note: Work branch]` |
+| Scale | `scale <unit> <length> <count> [from: <first number>]`. Write the length as a number and a unit (`ms`, `s`, `min`, `h`, `d`); that many ticks are spaced evenly along the axis. Only in a timeline | `scale slot 12s 64` |
 | Period | `period <name> <ticks> [from: <first number>]`. Puts a name and a number at each period boundary | `period epoch 32` |
 | Row | `row <id> [color: <color>, empty: <tick>]`. One mark per tick, and the ticks in `empty` get empty marks | `row block [color: blue, empty: 5]` |
 | Task | `task <id> as <name> <range> [color: <color>]`. Each task gets its own row and one thick bar over the ticks of the range. The bar shows its first and last tick names with the scale name (`Day 1–3`, or `Day 14` for one tick), and the part the needle has passed fills in. A diagram with tasks needs no `row` | `task build as Build 3-8 [color: violet]` |
@@ -78,25 +78,25 @@ Inside a step, indent these lines in the order things happen.
 | New caption under a box | `note <id>: <text>` | `note sourcePool: −100 USDC` |
 | Strip value | `set <field>: <value>` or `set <field> [tag: <tag>]` | `set state: SUCCESS` |
 | Gauge value | `set <gauge>: <total>`. The value is the total at that step, and a step without it keeps the value | `set budget: 40` |
-| Commit | `commit <id> on <branch> [hash: <hash>, note: <note>]`. Add `copy <source>` for a replayed commit or `merge <branch>` for a merge commit. Only in a git graph | `commit M on main merge fix [hash: 7d3a5e2]` |
+| Commit | `commit <id> on <branch> [hash: <hash>, note: <note>]`. Add `copy <source>` for a replayed commit or `merge <branch>` for a merge commit. Only in a Git branch diagram | `commit M on main merge fix [hash: 7d3a5e2]` |
 | Cut a branch | `<branch> from <commit>`. HEAD moves to that branch | `feature from A` |
-| Move a ref | `<branch or HEAD> -> <commit>`. In a git graph it moves only the ref and makes no commit | `HEAD -> M` |
-| Delete a branch | `delete <branch>`. The ref leaves the diagram from that step on. The branch HEAD points at cannot be deleted. Only in a git graph | `delete feature` |
-| Move the needle | `now -> <tick>`. The needle moves to that tick at a fixed speed, and the marks it passes appear as it goes. Only in a time diagram | `now -> 31` |
+| Move a ref | `<branch or HEAD> -> <commit>`. In a Git branch diagram it moves only the ref and makes no commit | `HEAD -> M` |
+| Delete a branch | `delete <branch>`. The ref leaves the diagram from that step on. The branch HEAD points at cannot be deleted. Only in a Git branch diagram | `delete feature` |
+| Move the needle | `now -> <tick>`. The needle moves to that tick at a fixed speed, and the marks it passes appear as it goes. Only in a timeline | `now -> 31` |
 | Recolor marks | `mark <row> <range> [color: <color>]`. Changes the color of the marks in that range of the row | `mark block 0-31 [color: green]` |
 | Span | `span <range>: <text>`. Puts a bracket under the axis, and `[shape: box]` turns it into a frame around the rows | `span 0-31: 1 epoch = 6.4 min` |
 | Line in the zoom band | `<id> -> <id> [at: <tick>, into: <tick>]`. Leaves the box in the `at` column and arrives at the box in the `into` column | `proposer -> block [at: 0]` |
 | Leaf | `leaf <id> [hash: <value>]`. Leaves line up from the left in written order. With a value, the box shows it and a card below the leaf shows the id. Only in a tree diagram | `leaf tx1 [hash: 3fa0]` |
 | Parent | `node <id> of <child>, <child> [hash: <value>]`. Sits above the middle of its children, and the box that no parent takes becomes the root. Only in a tree diagram | `node root of 1to2, 3to4 [hash: e71c]` |
 | Idea | `idea <id> as <name> of <parent> [color: <color>]`. Written in a step, and the idea without `of` is the topic in the middle. An idea of the topic is a branch and an idea of a branch is a leaf, three levels deep at most. Only in a mind map | `idea input as Input of app` |
-| Axis | `axis <name> [from: <low end>, to: <high end>]`. Written exactly twice before the first `step`, the horizontal axis first and then the vertical one. Only in a two-axis matrix | `axis Effort [from: low, to: high]` |
-| Placed item | `item <id> as <name>`. Written before the first `step`, and the items wait in the list left of the areas in the order written. Only in a two-axis matrix | `item login as Faster login` |
-| Place in an area | `line <area>: <item>, <item>`. Written in a step, and the cards slide from the list into the area. Only in a two-axis matrix | `line now: login` |
+| Axis | `axis <name> [from: <low end>, to: <high end>]`. Written exactly twice before the first `step`, the horizontal axis first and then the vertical one. Only in a quadrant matrix | `axis Effort [from: low, to: high]` |
+| Placed item | `item <id> as <name>`. Written before the first `step`, and the items wait in the list left of the areas in the order written. Only in a quadrant matrix | `item login as Faster login` |
+| Place in an area | `line <area>: <item>, <item>`. Written in a step, and the cards slide from the list into the area. Only in a quadrant matrix | `line now: login` |
 
 `fixed` keeps the whole diagram still and moves only what is inside. `follow` moves to where things are happening and shows the current place in a small overview in the corner.
 Without a view, the view is `fixed` when the text of the whole diagram in the frame is 10.5px or larger, and `follow` when it is smaller.
 
-Every step needs a body.
+Write `say` for the steps you want to narrate. For a static kind such as `table`, you can omit both `say` and `step`. Its reference lists the lines it accepts.
 Screen readers read each step's title, body and sources in step order.
 
 When boxes of the same region are not next to each other, open the same `group <id>` again and write the rest of its boxes.
@@ -111,7 +111,7 @@ state States of an order until it arrives
 
 box awaiting as Awaiting payment [note: Waits for funds, color: amber, icon: clock]
 box shipped as Shipped [note: With the carrier, color: violet, icon: truck]
-box delivered as Delivered [note: Handed over, color: green, icon: check]
+box delivered as Delivered [note: Handed over, color: blue, icon: check]
 box cancelled as Cancelled [note: Payment returned, color: rose, icon: x]
 
 awaiting -> cancelled: Cancel
@@ -131,7 +131,7 @@ step Arrive
   delivered -> finish: Close the order [tag: #1042]
 ```
 
-In a git graph (`git <title>`), each branch declared on a `branch` line gets its own band, and steps add commits to them. Boxes are optional.
+In a Git branch diagram (`git <title>`), each branch declared on a `branch` line gets its own band, and steps add commits to them. Boxes are optional.
 A commit with `copy <source>` is a replayed copy of the source commit and does not move the branch ref. A commit with `merge <branch>` has two parents: the target and the tip of that branch.
 A line that moves a ref makes no commit, and moving `HEAD` detaches it from its branch. A commit that no ref can reach any more turns into a dotted circle.
 
@@ -165,7 +165,7 @@ step Fast-forward
   main -> C'
 ```
 
-In a time diagram (`time <title>`), the ticks declared with `scale` are spaced evenly along the axis, and `now` inside a step moves the needle.
+In a timeline (`time <title>`), the ticks declared with `scale` are spaced evenly along the axis, and `now` inside a step moves the needle.
 The needle moves one tick at a fixed speed, so no seconds are written. The ticks chosen with `zoom` become columns in the top band, and `[at: <tick>]` on a line picks the column.
 `[meter: <ratio>]` on a strip field makes a meter that fills with the needle up to the ratio written with `set`.
 
@@ -247,7 +247,7 @@ step Climb from tx3 to the root
   1to2 -> root [tag: 7a21]
 ```
 
-In a try diagram (`try <title>`), stack part lines before the first step so readers can type values and press buttons.
+In a simulation (`try <title>`), stack part lines before the first step so readers can type values and press buttons.
 `route` is a network, `queue` a waiting line, `chain` a chain of blocks, `ask` the input strip, and `press` a button, and chips are written as `item <name> [<field>: <value>]`.
 Inside a step, `line` writes the contents, and `ask`, `press`, and `item` write the author's example steps. The player stops at the first step and adds one step each time the reader presses.
 
@@ -272,11 +272,11 @@ step Build a block
   press Build
 ```
 
-In a pipe diagram (`pipe <title>`), declare balances with `hold <owner>: <amount> <token>, ...` and stored values with `hold <contract>: <name> <value>` before the first step.
+In a money flow (`pipe <title>`), declare balances with `hold <owner>: <amount> <token>, ...` and stored values with `hold <contract>: <name> <value>` before the first step.
 A line `<caller> -> <callee>: <text>` is a call. `[value: <amount> ETH]` sends ETH with it, and `[call: delegate]` or `[call: static]` sets its kind. `[fold]` folds its inner steps into one box.
 Inside a step, `move <token>: <amount> <from> -> <to>` moves a balance, and `write <party>: <name> <value>` rewrites a value. `check <party>: <left> <op> <right>` checks, and a check on values that are not numbers fails only with `[fail]`. `emit <party>: <name>(<arg>, ...)` emits an event, and `calc <party>: <in> -> <out>` converts.
 `return <party>: <value>` closes the innermost open call and `revert <party>: <reason>` fails it. Changes stay provisional until the outermost call returns.
-The step body does not show under a pipe diagram, so write a key point with `gist <key point>`, at most one per step. It shows in a note after the step's arrows.
+The step body does not show under a money flow, so write a key point with `gist <key point>`, at most one per step. It shows in a note after the step's arrows.
 
 ```dragon
 pipe Swap 1 ETH for USDC
@@ -443,7 +443,7 @@ step Wed
   set shop: 45000
 ```
 
-A lineup diagram (`lineup <title>`) uses the board look by default. The boxes become pale vertical columns from left to right in the written order, and the chips stack in them as cards from the top.
+A assignment board (`lineup <title>`) uses the board look by default. The boxes become pale vertical columns from left to right in the written order, and the chips stack in them as cards from the top.
 Each column head shows the name and the number of cards. Write `[limit: <number>]` on a box to show the count as `2/3` and to put that many ticks under the head, filled for each card.
 When a `line` in a step moves a chip back to an earlier column, it is a send-back. A return line and a "Sent back" label are drawn, and a dashed trace stays in the column it left. `line <lane>:` with nothing after the `:` empties that lane.
 Add `[shape: stations]` to the first line for the stations look, which puts the boxes on one line as stops and stacks the cards under each stop. A stop with a limit shows its free seats as dashed slots.
@@ -475,7 +475,7 @@ step Send it back if it fails
   line Staging:
 ```
 
-Add `[shape: layers]` to the first line of a lineup diagram (`lineup <title>`) to stack the boxes as horizontal bands, top to bottom in the written order. It then draws one request or transaction going down through the layers.
+Add `[shape: layers]` to the first line of an assignment board (`lineup <title>`) to stack the boxes as horizontal bands, top to bottom in the written order. It then draws one request or transaction going down through the layers.
 The left of each band shows the layer's name, its `note`, and its number, and no arrows are drawn between layers. A layers lineup takes up to 8 layers.
 Inside a step, `line <layer>: <chip>` is the layer the chip is in, drawing that band strongest and the bands it has passed lighter. `note <layer>: <text>` is the mark of that layer, such as what it did and how long it took.
 The layers look does not draw `[order: none]`, `role`, `seal`, `open`, `pick`, or `stamp`, so it refuses them.
@@ -526,7 +526,7 @@ step Play
   line viewer: video
 ```
 
-In a flow diagram (`flow <title>`), write the steps of the procedure with `box` and each choice with `choice <id> as <question>`.
+In a flowchart (`flow <title>`), write the steps of the procedure with `box` and each choice with `choice <id> as <question>`.
 The boxes and choices that the steps pass through stack in one column, in the order the lines first reach them. A path that a choice sends elsewhere leaves to the right of the choice.
 Each line out of a choice carries the answer as its label, and a choice has at most two ways out.
 As in a state diagram, `start` and `finish` join the start and end marks. Lines written before the first `step` line are paths not taken this time and stay dotted.
@@ -540,7 +540,7 @@ flow Taking an application
 
 box form as Receive the form
 choice ok as Filled in?
-box send as Accept [color: green]
+box send as Accept [color: blue]
 box back as Ask for a fix [color: rose]
 
 ok -> back: No
@@ -680,7 +680,6 @@ step Grow in year 2
   set season: Summer
 ```
 
-
 In a mind map (`mind <title>`), write ideas with `idea` lines inside steps; an idea turns solid at its step and the line from its parent is drawn.
 The idea without `of` is the topic in the middle, and there is only one. `idea <id> as <name> of <parent>` joined to the topic is a branch, joined to a branch is a leaf, and a fourth level is refused.
 Branches go round clockwise from the upper left in the order written (up left, up right, down right and down left for four). Leaves sit in a column outside their branch.
@@ -706,7 +705,7 @@ step Alerts branch
   idea payday as Day before a direct debit of alert
 ```
 
-In a table relation diagram (`er <title>`), write each table with `table <id> as <name>` before the first `step` line, and its fields under it with `field <name>: <value>` lines.
+In an ER diagram (`er <title>`), write each table with `table <id> as <name>` before the first `step` line, and its fields under it with `field <name>: <value>` lines.
 The tables sit left to right in one row in the order written. A diagram takes 1 to 6 tables.
 `[key]` is the key mark (PK), and `field <name>: <value> [ref: <table>.<field>]` links it to a field of another table (FK). A line runs from the linking field to the field it points at.
 `pick <table>.<field>` inside a step lights the row and its table, and `<table>.<field> -> <table>.<field> [tag: <value>]` runs a value chip along the line between linked fields. A line between fields that are not linked is refused.
@@ -741,7 +740,7 @@ step Count the order
   pick users.orders
 ```
 
-In a two-axis matrix (`matrix <title>`), write `axis <name> [from: <low end>, to: <high end>]` twice before the first `step` line, the horizontal axis first and then the vertical one.
+In a quadrant matrix (`matrix <title>`), write `axis <name> [from: <low end>, to: <high end>]` twice before the first `step` line, the horizontal axis first and then the vertical one.
 The horizontal arrow runs below the areas from left to right, and the vertical arrow left of them from bottom to top. The axis name and both ends sit outside the axis.
 Write exactly four areas with `box <id> as <name>`; they go top left, top right, bottom left and bottom right in the order written. Write the items to sort with `item <id> as <name>`; they wait in the list left of the areas in the order written.
 `line <area>: <item>, <item>` inside a step places items into an area: the cards slide from the list into the area and the area lights up. A placed card stays until a later step places it in another area.
@@ -808,7 +807,7 @@ step Wording
   line: word
 ```
 
-In a set overlap diagram (`venn <title>`), write 2 or 3 sets with `item <id> as <name>` before the first `step` line.
+In a venn diagram (`venn <title>`), write 2 or 3 sets with `item <id> as <name>` before the first `step` line.
 `set <id>: <count>` inside a step writes the total of a set; its circle appears in that step, with the name and the total outside it.
 `set <id> & <id>: <count>` writes the count in an overlap and lights its region in that step. Each region shows the count that is only in it, worked out from the totals and the overlaps.
 `set none: <count>` shows the count in none of the sets in the frame outside the circles. An overlap larger than one of its sets is refused.
@@ -917,7 +916,7 @@ step Inside the apps
   app -> work: 12GB
 ```
 
-In an owner card diagram (`cards <title>`), write the owner columns with `box <id> as <name>` before the first `step` line.
+In an handover diagram (`cards <title>`), write the owner columns with `box <id> as <name>` before the first `step` line.
 Write each card with `item <id> as <name> in <column>, <column>`, and every column in `in` gets its own copy.
 An `item` line in a step makes a card, and `item <id> in <column>` on an existing card moves it to those columns.
 `delete <card>` strikes a card through and keeps it, and `refuse <card or column>: <reason>` shows a refused panel and changes nothing.
@@ -947,6 +946,83 @@ step Throw away
   delete c1
 ```
 
+## Layout
+
+Leave it out and dragon places everything. Add a line only for what you want to move.
+
+| You write | You get |
+| --- | --- |
+| `row app, desk, ware` | One row of boxes. `-` leaves a gap. |
+| `gap across 130, down 90` | The space between boxes. |
+| `[size: 200x110]` | The width and height of a box. |
+| `desk -> card: charge [out: bottom, in: right]` | The side a line leaves from and the side it enters. |
+| `[move: down 60]` | Moves only this box down by 60. `up`, `left`, and `right` work too. |
+| `[pad: 40]` | The padding inside a region, on its `group` line. |
+| `[via: left ware]` | Runs the line past the left of the named box. |
+| `[side: above]` | The side of the line its name sits on. |
+| `[along: 20%]` | Puts the name 20% of the way along the line. |
+
+Write the same id in neighbouring cells of `row` to stretch a box over them (`row api, api, api`).
+
+```dragon
+architecture Take an order for shoes
+
+box app as Order page [icon: smartphone]
+box desk as Order desk [main, icon: server, size: 200x110]
+box ware as Warehouse [icon: package]
+box card as Card company [icon: credit-card]
+box home as Customer [icon: map]
+
+row app, desk, ware
+row card, -, home
+gap across 130, down 90
+
+step Order
+  say The order reaches the desk from the page.
+  app -> desk: place an order
+step Pay
+  say The desk charges the card.
+  desk -> card: charge [out: bottom, in: right]
+step Ship
+  say The warehouse boxes the shoes and ships them.
+  desk -> ware: ask for shoes
+  ware -> home: ship the shoes
+```
+
+## Details on press
+
+Write what opens when a box or a line is pressed. It stays off the diagram, so it can be long.
+
+| You write | You get |
+| --- | --- |
+| `about app: The page where people pick shoes and press the order button.` | The text shown as the role when pressed. |
+| `info app Built with: Next.js, React` | Adds a named entry. Values separated by `,` become tags. |
+| `about app->ware: Passes the order number and the shoe size.` | Describes a line. Join the two ids with `->`. |
+| `menu: below` | Opens below the diagram. |
+| `menu: right` | Opens to the right of the diagram. |
+| `menu: inside` | Opens over the diagram. |
+| `menu: auto` | Opens to the right if it fits, and below otherwise. This is the default. |
+
+```dragon
+architecture How an order reaches the warehouse
+
+box app as Order page [main, icon: smartphone]
+box ware as Warehouse [icon: package]
+box home as Customer [icon: tabler:home]
+
+about app: The page where people pick shoes and press the order button.
+info app Built with: Next.js, React
+info app When it stops: New orders pause and a notice page appears.
+about ware: Boxes the shoes and ships them the same day.
+about app->ware: Passes the order number and the shoe size.
+menu: below
+
+step Tell
+  app -> ware: new order
+step Deliver
+  ware -> home: ship the shoes
+```
+
 ## Attributes
 
 Inside the `[ ]` at the end of a line, list `<key>: <value>` pairs separated by `,` to set how it looks and what it carries.
@@ -955,13 +1031,13 @@ Inside the `[ ]` at the end of a line, list `<key>: <value>` pairs separated by 
 |---|---|---|
 | Kind and title | `view` | The view. `fixed` or `follow` |
 | Kind and title | `shape` | The shape of a chart. `donut` or `bar`. Only in a chart, where it is required |
-| Kind and title | `note` | How box notes show. `pop` shows them on cards that open on a click, and `under` under the names (see [Note cards](#note-cards)) |
+| Kind and title | `note` | How box notes show. `pop` shows them on cards that open on a click, and `under` under the names (see [Note cards](#note-cards-drawn-on-the-diagram)) |
 | Kind and title | `scenes` | How scenes show. `stack` lines them up and plays them together, and `pick` follows the scene chosen with its name button (see [Scenes](#scenes)) |
 | Region and box | `note` | The note of a region, or the caption under a box |
 | Region and box | `color` | Colour role. One of `blue` / `amber` / `green` / `violet` / `rose` / `slate` / `coin` |
 | Region and box | `icon` | Icon next to the name |
 | Idea | `color` | The colour of an idea in a mind map, from the same roles as regions and boxes. On a branch, its lines and leaves take the colour, and a branch without one gets a colour no other branch has taken |
-| Axis | `from`, `to` | The two ends of an axis in a two-axis matrix. `from` is the low end (left on the horizontal axis, bottom on the vertical one) and `to` the high end. Leave them out and no end text shows |
+| Axis | `from`, `to` | The two ends of an axis in a quadrant matrix. `from` is the low end (left on the horizontal axis, bottom on the vertical one) and `to` the high end. Leave them out and no end text shows |
 | Box | `example` | An example shown at the bottom of the box's note card. Only on a box with `note` in a diagram whose notes show on cards |
 | Box | `link` | Where the box leads. The box becomes a link in the drawn diagram. A path that starts with `/`, a URL that starts with `http://` or `https://`, or a place on the page that starts with `#` |
 | Source of a step | `url` | Where the source is. Takes the same forms as `link` |
@@ -976,9 +1052,9 @@ Inside the `[ ]` at the end of a line, list `<key>: <value>` pairs separated by 
 Wrap a value that contains `,` or `]` in `"`, and write `"` and `\` inside it as `\"` and `\\`.
 Lines starting with `//` and empty lines are not read.
 
-## Note cards
+## Note cards drawn on the diagram
 
-In sequence, architecture, state, git, time, tree and flow diagrams, `[note: pop]` on the first line shows each box's `note` on a card instead of under its name.
+In sequence, architecture, state, git, time, tree and flowcharts, `[note: pop]` on the first line shows each box's `note` on a card instead of under its name.
 Only a box with `note` gets a round i mark at its top right, and a long note no longer widens the box.
 Clicking the box opens a card just below it with the box name and the whole `note`.
 The card closes when you click outside it or its close icon, and when you move to another step.
@@ -987,7 +1063,7 @@ A box in such a diagram also takes `example: <example>`, shown as a gray band at
 Another value of `note`, and `example` on a box without `note` or in a diagram without `[note: pop]`, are refused with the line named.
 When the page is printed, every card is drawn open and listed below the diagram with its box name, not over the diagram.
 On a Markdown page, a `note: pop` line at the top makes cards the default for every diagram on the page.
-A lineup diagram also takes `[note: pop]`, but its lane values and the legend of its chips stay as they are, and only the gauges get breakdown cards.
+A assignment board also takes `[note: pop]`, but its lane values and the legend of its chips stay as they are, and only the gauges get breakdown cards.
 
 ```dragon
 sequence Take an order [note: pop]
@@ -1002,7 +1078,7 @@ step Ask
 
 ## Scenes
 
-Flow and lineup diagrams can hold up to three scenes.
+Flow and assignment boards can hold up to three scenes.
 Write the boxes and the steps shared by all scenes once, then write each scene's own steps from the point where they split between `scene <name>` and `end`.
 `stop <reason>` in a step stops that scene there and shows the reason.
 Choose how the scenes show with `[scenes: stack]` or `[scenes: pick]` on the first line; without it, the diagram uses `stack`.
@@ -1047,7 +1123,7 @@ end
 
 ## Gauges
 
-In a flow or a lineup diagram, `gauge <id> as <name> [on: <box>, limit: <limit>, unit: <unit>]` before the first `step` shows an amount with a limit as a bar.
+In a flow or an assignment board, `gauge <id> as <name> [on: <box>, limit: <limit>, unit: <unit>]` before the first `step` shows an amount with a limit as a bar.
 In a step, `set <gauge>: <total>` moves the bar to that value, with text like 40 / 100 USDC above the bar.
 The value is the total at that step. It is 0 before the first `set`, and a step without `set` keeps the value.
 A smaller value than before shrinks the bar.
@@ -1116,7 +1192,7 @@ step Cancel the second
   set budget: 40
 ```
 
-In a flow or a lineup diagram with `[note: pop]` on the first line, clicking a gauge with a value opens a breakdown card just below it.
+In a flow or an assignment board with `[note: pop]` on the first line, clicking a gauge with a value opens a breakdown card just below it.
 The gauge gets a round i mark right after its name.
 The card shows the gauge name and limit, then one row for each step that sets a value.
 
@@ -1172,6 +1248,38 @@ The notation and JSON convert both ways.
 Writing JSON back as notation uses a fixed layout, so the writer's line order and comment lines are not kept.
 The JSON shape is defined in `src/schemas/diagram.schema.json`, and the `version` field holds the format version.
 
+### Short JSON
+
+Have an AI write this short JSON. It only names things and links, and dragon does the layout.
+
+| You write | You get |
+| --- | --- |
+| `"kind": "architecture"` | The kind of diagram, the same word as in the notation. |
+| `"title": "How the shoes arrive"` | The title. |
+| `"boxes": [` | The things in the diagram, one entry each. |
+| `{ "id": "app", "name": "Order page", "icon": "smartphone", "main": true }` | The id, name, and picture of a box. |
+| `"steps": [` | The steps, with their lines inside. |
+| `{ "from": "app", "to": "ware", "text": "new order" }` | What moves, and from where to where. |
+| `"rows": [["phone", "store"]]` | Only when you want to set the positions. |
+
+Leave out `version`. Run `dragon schema <kind>` for every field that kind takes.
+
+```json
+{
+  "kind": "architecture",
+  "title": "How the shoes arrive",
+  "boxes": [
+    { "id": "app", "name": "Order page", "icon": "smartphone", "main": true },
+    { "id": "ware", "name": "Warehouse", "icon": "package" },
+    { "id": "home", "name": "Customer", "icon": "tabler:home" }
+  ],
+  "steps": [
+    { "title": "Tell", "lines": [{ "from": "app", "to": "ware", "text": "new order" }] },
+    { "title": "Deliver", "lines": [{ "from": "ware", "to": "home", "text": "ship the shoes" }] }
+  ]
+}
+```
+
 ## Diagram kinds
 
 Each kind of diagram adds its own lines to the line forms above. The sections follow the order of the diagram kinds in the README.
@@ -1186,7 +1294,7 @@ Start with `sequence <title>` to draw a sequence diagram. Each box is a party wi
 
 #### Pipe look of a sequence diagram
 
-Add `[shape: pipe]` to the first line of a sequence diagram to draw it with the parts of the pipe diagram. Each lifeline becomes a pipe, and each box sits on top of its pipe.
+Add `[shape: pipe]` to the first line of a sequence diagram to draw it with the parts of the money flow. Each lifeline becomes a pipe, and each box sits on top of its pipe.
 In this look, `hold <owner>: <amount> <token>` lines before the first step put each owner's balance under its box. A sequence diagram without `[shape: pipe]` refuses `hold`.
 A sequence diagram without the attribute keeps the current look.
 With `@cardenelabs/dragon/light`, `loadFor` loads this look as a separate chunk, so a page that draws only the current look loads nothing more.
@@ -1232,7 +1340,7 @@ state States of an order until it arrives
 
 box awaiting as Awaiting payment [note: Waits for funds, color: amber, icon: clock]
 box shipped as Shipped [note: With the carrier, color: violet, icon: truck]
-box delivered as Delivered [note: Handed over, color: green, icon: check]
+box delivered as Delivered [note: Handed over, color: blue, icon: check]
 box cancelled as Cancelled [note: Payment returned, color: rose, icon: x]
 
 awaiting -> cancelled: Cancel
@@ -1252,9 +1360,9 @@ step Arrive
   delivered -> finish: Close the order [tag: #1042]
 ```
 
-### Git graph
+### Git branch diagram
 
-Start with `git <title>` to draw a git graph, which follows commits stacking on branches until they are merged, step by step. Declare branches from the top on `branch <branch>` lines, and each branch gets its own band.
+Start with `git <title>` to draw a Git branch diagram, which follows commits stacking on branches until they are merged, step by step. Declare branches from the top on `branch <branch>` lines, and each branch gets its own band.
 Inside a step, `commit <id> on <branch>` adds a commit to the tip of the branch, `copy <source>` makes a replayed commit, and `merge <branch>` makes a merge commit. `hash` and `note` put a hash and a short note beside the circle.
 `<branch> from <commit>` cuts a branch at the commit after `from`, and `HEAD` moves to that branch. `<branch> -> <commit>` or `HEAD -> <commit>` moves a branch ref or `HEAD` without making a commit. A commit that no ref can reach any more turns into a dotted circle.
 `delete <branch>` deletes a branch: its ref leaves the diagram from that step on, and its band stays. The branch `HEAD` points at cannot be deleted, so move `HEAD` to another branch first.
@@ -1289,9 +1397,9 @@ step Fast-forward
   main -> C'
 ```
 
-### Time diagram
+### Timeline
 
-Start with `time <title>` to draw a time diagram, which follows, step by step, which tick each event happens on along evenly spaced time. `scale <unit> <length> <count>` declares the ticks, and `period <name> <ticks>` declares the periods. `row <id>` declares a row of marks, and `point <id> at <tick>` a point below the axis. `zoom <range>` declares the ticks to zoom in on in the top band.
+Start with `time <title>` to draw a timeline, which follows, step by step, which tick each event happens on along evenly spaced time. `scale <unit> <length> <count>` declares the ticks, and `period <name> <ticks>` declares the periods. `row <id>` declares a row of marks, and `point <id> at <tick>` a point below the axis. `zoom <range>` declares the ticks to zoom in on in the top band.
 Inside a step, `now -> <tick>` moves the needle. The needle moves one tick at a fixed speed, and the marks of the ticks it passes appear as it goes. `mark <row> <range>` changes the color of marks, and `span <range>: <text>` puts a bracket under the axis or a frame around the rows.
 `[meter: <ratio>]` on a strip field makes a meter that fills with the needle up to the ratio written with `set`.
 
@@ -1395,13 +1503,13 @@ step Climb from tx3 to the root
   1to2 -> root [tag: 7a21]
 ```
 
-### Lineup diagram
+### Assignment board
 
-Start with `lineup <title>` to draw a lineup diagram, which follows chips in lanes step by step. The `shape` attribute on the first line picks one of these looks.
+Start with `lineup <title>` to draw an assignment board, which follows chips in lanes step by step. The `shape` attribute on the first line picks one of these looks.
 
-#### Board and stations looks of a lineup diagram
+#### Board and stations looks of an assignment board
 
-Start with `lineup <title>` to draw a lineup diagram, which follows chips in lanes step by step.
+Start with `lineup <title>` to draw an assignment board, which follows chips in lanes step by step.
 By default it uses the board look, and `[shape: stations]` on the first line switches to the stations look.
 
 - The board puts the boxes side by side as pale vertical columns in the order declared, and stacks the chips in each column as cards from the top. The column head shows the name and the number of cards
@@ -1439,9 +1547,9 @@ step Send it back if it fails
   line Staging:
 ```
 
-#### Layers look of a lineup diagram
+#### Layers look of an assignment board
 
-Start with `lineup <title>` to draw a lineup diagram, which follows chips in lanes step by step.
+Start with `lineup <title>` to draw an assignment board, which follows chips in lanes step by step.
 Add `[shape: layers]` to the first line to stack the boxes as horizontal layers instead, for one request or transaction going down through them.
 
 - The boxes stack from the top in the order declared. The left of each band shows the layer's name, its `note`, and its number. A layers lineup takes up to 8 layers and draws no arrows between them
@@ -1477,7 +1585,7 @@ step L1 makes it final
   note l1: Final in 13 min
 ```
 
-#### Stairs look of a lineup diagram
+#### Stairs look of an assignment board
 
 Add `[shape: stairs]` to the first line instead to set the layers of the layers look as stairs, each lower layer shifted right by the same width.
 It takes the same `box`, `item`, `line`, and `note` lines as the layers look, and refuses the same lines.
@@ -1511,9 +1619,9 @@ step Play
   line viewer: video
 ```
 
-### Try diagram
+### Simulation
 
-Start with `try <title>` to draw a try diagram, which readers move themselves by typing values and pressing buttons. Write the part lines before the first step, from top to bottom, and the parts are stacked in that order.
+Start with `try <title>` to draw a simulation, which readers move themselves by typing values and pressing buttons. Write the part lines before the first step, from top to bottom, and the parts are stacked in that order.
 
 - `route <name>: <node> - <node> - ..., ... [from: <node>, to: <node>]` is a network. It carries a sent chip from `from` to `to` along the shortest path
 - `queue <name> [order: <field>, accept: <name>]` is a waiting line. It sorts chips from the highest value of the `order` field. With `accept`, the input strip sends only chips with those names into the queue, and the send button cannot be pressed for any other name. Wrap two or more names as `accept: "<name>, <name>"`. When the first field has a `choose` line, the names in `accept` come from its choices
@@ -1556,7 +1664,7 @@ step The builder makes a block
   press Build
 ```
 
-#### Scenes look of a try diagram
+#### Scenes look of a simulation
 
 Write `try <title> [shape: scenes]` on the first line to draw only the exchanges of the scene the reader picks and sends.
 They are drawn in the written order, and then the answer of that scene appears.
@@ -1588,9 +1696,9 @@ step Notify lets the screen move on
   ask notify2, notify, worker, screen, Say it is done
 ```
 
-#### Stage of a try diagram
+#### Stage of a simulation
 
-A stage is a try diagram where the reader picks values and presses a button.
+A stage is a simulation where the reader picks values and presses a button.
 Only the lines that hold for those values play as steps, and a one-line answer comes last.
 Write `group`, `box` and `answer` lines after `try`, without part lines, to make a stage.
 
@@ -1668,9 +1776,9 @@ answer The consistency check fails and the node returns Reject [tone: warn, when
   say A spent contract cannot be used again.
 ```
 
-### Pipe diagram
+### Money flow
 
-Start with `pipe <title>` to draw a pipe diagram, which follows one transaction step by step: the calls between contracts, the balances, and the stored values.
+Start with `pipe <title>` to draw a money flow, which follows one transaction step by step: the calls between contracts, the balances, and the stored values.
 Declare the parties with `box`. Whether each party is a sender, a contract, a token contract, or an account comes from the lines, so it is not written.
 
 - `hold <owner>: <amount> <token>, <amount> <token>` declares balances before the first step, and `hold <contract>: <name> <value>` declares a stored value. Name a token by its declared party, as in `box usdc as USDC`. `ETH` needs no declaration. Wrap names that read as amounts and names that contain `[` in `"`
@@ -1683,7 +1791,7 @@ Declare the parties with `box`. Whether each party is a sender, a contract, a to
 - `emit <party>: <name>(<arg>, ...)` is an event, and `calc <party>: <in> -> <out>` is a conversion
 - `layout <shape>` before the first step chooses how to place the token boxes and tanks. `top` and `bottom` put the token boxes above or below the row of people. `ledger`, `mesh` and `bus` set the tanks in one row per token. `auto` tries `top` and `bottom` and the box orders (up to 4 token boxes), and picks the one with the fewest crossing lines. The places come only from the `box` and `hold` lines, so changing who calls or the arguments moves no box or tank. People and boxes outside the calls are drawn faint. A diagram without token boxes keeps no space above the people for boxes and card wallets. So in a diagram that shows a call card, the people and tanks sit lower by the card's height
 - `route <person> -> <contract>`, one pair per line after the `layout` line, names a call path that `layout top` and `layout bottom` keep open (`route bob -> usdc`). Without route lines, the placement keeps open only the calls from people that appear in the steps. To keep the boxes and tanks in the same places across a set of diagrams, list every pair the set uses
-- `gist <key point>` is the key point of the step, shown in a note after the step's arrows under the figure. A pipe diagram does not show the step body under the figure, so write here a point the body alone would carry. A step takes at most one, and other kinds of diagram cannot take it
+- `gist <key point>` is the key point of the step, shown in a note after the step's arrows under the figure. A money flow does not show the step body under the figure, so write here a point the body alone would carry. A step takes at most one, and other kinds of diagram cannot take it
 - `box <token> as <name> [note: <text>]` sets the text under a token box's name. A token box without it shows `balanceOf`. Only a box whose name is a unit on a `hold` line takes it, and a `note` on a person or contract box stops with an error
 
 Tank levels are drawn to scale for each token. Changes stay provisional (hatched) until the outermost call returns, and then they all turn final (green). Changes that a `revert` rolls back are marked in red.
@@ -1862,9 +1970,9 @@ step May
   set phone: 58
 ```
 
-### Flow diagram
+### Flowchart
 
-Start with `flow <title>` to draw a flow diagram, which follows a procedure from top to bottom and branches at choices.
+Start with `flow <title>` to draw a flowchart, which follows a procedure from top to bottom and branches at choices.
 The boxes and choices that the steps pass through stack in one column, in the order the lines first reach them. A path that a choice sends elsewhere leaves to the right of the choice.
 
 - `box <id> as <name>` is a step of the procedure
@@ -1879,7 +1987,7 @@ flow Login check
 box input as Input
 choice pw as Password correct?
 choice otp as 2FA correct?
-box done as Signed in [color: green]
+box done as Signed in [color: blue]
 box err as Show an error [color: rose]
 
 pw -> err: No
@@ -2070,12 +2178,12 @@ step Venue branch
   idea screen as Screen to project on of room
 ```
 
-### Table relation diagram
+### ER diagram
 
-Start with `er <title>` to draw a table relation diagram, which follows step by step which row of which table one value goes through.
+Start with `er <title>` to draw an ER diagram, which follows step by step which row of which table one value goes through.
 The tables sit left to right in one row in the order written, and a line joins each field that holds a link to the field it points at.
 
-- `table <id> as <name>` is a table, written before the first `step`. The `field <name>: <value>` lines up to the next `table` line are its fields. A table relation diagram takes 1 to 6 tables, and `[color: <color>]` sets a table color
+- `table <id> as <name>` is a table, written before the first `step`. The `field <name>: <value>` lines up to the next `table` line are its fields. A ER diagram takes 1 to 6 tables, and `[color: <color>]` sets a table color
 - `[key]` on a field is the key mark (PK), and `field <name>: <value> [ref: <table>.<field>]` links it to a field of another table (FK). The linking field is the many side and gets a three-pronged end, and the field it points at is the one side and gets a bar end. A link to a missing table or field is refused
 - `pick <table>.<field>` inside a step lights that row and the table frame, and the frame keeps a thin color in later steps
 - `<table>.<field> -> <table>.<field> [tag: <value>]` runs a value chip along the line between linked fields, and the chip stops halfway. A line between fields that are not linked, or one with a `: <label>`, is refused
@@ -2111,16 +2219,16 @@ step Count the order
   pick users.orders
 ```
 
-### Two-axis matrix
+### Quadrant matrix
 
-Start with `matrix <title>` to draw a two-axis matrix, which sorts items into four areas by two measures, step by step.
+Start with `matrix <title>` to draw a quadrant matrix, which sorts items into four areas by two measures, step by step.
 The horizontal axis runs below the areas from left to right, and the vertical axis left of them from bottom to top. The items wait in a list left of the areas until a step places them.
 
 - `axis <name> [from: <low end>, to: <high end>]` is an axis, written before the first `step`. Write the horizontal axis first and then the vertical one; the name and both ends show outside the arrow. A matrix without exactly two axes is refused
 - `box <id> as <name>` is an area. Write exactly four; they go top left, top right, bottom left and bottom right in the order written, with the name at the top left. A matrix without exactly four areas is refused
 - `item <id> as <name>` is an item to sort, written before the first `step`. Items wait in the "Not placed yet" list in the order written
 - `line <area>: <item>, <item>` inside a step places items into an area. The cards slide from the list into the area and the area lights up in that step. A placed card stays until a later step places it in another area. An unknown area or item, or the same item twice on one line, is refused
-- `as <name>` can be left out, and the id is then shown as the name. Lines between boxes and `strip` lines are refused in a two-axis matrix
+- `as <name>` can be left out, and the id is then shown as the name. Lines between boxes and `strip` lines are refused in a quadrant matrix
 - `item <id> as <name> [x: <across>, y: <up>]` gives an item scores from 0 to 10, with at most one decimal place. `line: <item>` inside a step then places it without naming an area, into the area its scores fall in. A score of 5 or more counts as the large side. A `line <area>: <item>` for a scored item is read only when the area matches its scores. Scores outside 0 to 10, or only one of the two, are refused
 - Add `reverse: yes` to an axis line, as in `axis <name> [from: <low end>, to: <high end>, reverse: yes]`. That axis then puts large values on the left or at the bottom, with its arrow pointing that way
 - Start with `matrix <title> [shape: scatter]` to plot each item as a dot at its scores instead of moving a card. The ruled axes show 0 to 10, and a table of the items and their scores sits left of the plot. The step that plots an item draws lines from both axes to the dot with its scores. That step also lights the area it lands in. Items with the same scores share one dot. `[shape: scatter, table: none]` leaves the table out, and a narrow frame stacks the table above the plot
@@ -2185,12 +2293,12 @@ step Wording
   line: word
 ```
 
-### Set overlap diagram
+### Venn diagram
 
-Start with `venn <title>` to draw a set overlap diagram, which overlaps two or three sets as circles and counts how many fall in each region step by step.
+Start with `venn <title>` to draw a venn diagram, which overlaps two or three sets as circles and counts how many fall in each region step by step.
 Two sets sit left and right, and three sets sit top left, top right and below.
 
-- `item <id> as <name>` is a set, written before the first `step`. A set overlap diagram takes 2 or 3 sets, and `[color: <color>]` sets a circle color
+- `item <id> as <name>` is a set, written before the first `step`. A venn diagram takes 2 or 3 sets, and `[color: <color>]` sets a circle color
 - `set <id>: <count>` inside a step writes the total of a set. Its circle appears in the step that first writes it, and the name and the total sit outside the circle
 - `set <id> & <id>: <count>` writes the count in an overlap, and lights its region with a count chip in that step. An overlap larger than one of its sets is refused
 - Each region shows the count that is only in it, worked out from the totals and the overlaps. A region shows nothing until every count it needs is written
@@ -2318,9 +2426,9 @@ step Inside the apps
   app -> work: 12GB
 ```
 
-### Owner card diagram
+### Handover diagram
 
-Start with `cards <title>` to draw an owner card diagram. It stacks cards in a column per owner and follows cards being made, deleted, moved and refused, step by step.
+Start with `cards <title>` to draw an handover diagram. It stacks cards in a column per owner and follows cards being made, deleted, moved and refused, step by step.
 Columns sit from left to right in the order of their `box` lines, and each column stacks its cards from the top in the order made.
 
 - `box <id> as <name>` declares an owner column before the first `step`. `[note: <caption>]` is the caption next to the name, and `[mark: <word>]` is the mark word shown in that column. A box takes no `color`, `icon` or `link`
@@ -2356,9 +2464,9 @@ step Bob tries to send 500
   refuse n2: Not enough balance
 ```
 
-### Stock diagram
+### Allocation diagram
 
-Start with `stock <title>` to draw a stock diagram.
+Start with `stock <title>` to draw a allocation diagram.
 It shows how events use whole items from a pool and make new items.
 
 - `pool <id> as <name>` declares the pool before the first `step`
@@ -2383,9 +2491,9 @@ step Spend and make
   make tx: c as b7c2:0 [amount: 0.8 BTC]
 ```
 
-### Pairs diagram
+### Contrast diagram
 
-Start with `pairs <title>` to draw a pairs diagram.
+Start with `pairs <title>` to draw a contrast diagram.
 It places the parts of two systems in columns and joins parts that play the same role.
 
 - `side <id> as <name>` declares a column before the first `step`; write exactly two
@@ -2407,13 +2515,13 @@ step Table and collection
   pair table = collection: A set of records of one kind
 ```
 
-### Checkout diagram
+### Checkout trial
 
-Start with `checkout <title>` to draw a checkout diagram, a purchase model the reader can change. Its blocks for parties, order flow, product, delivery, budget, approval, payment, order, and scenarios are described in [`src/checkout/README.md`](https://github.com/cardene777/dragon/blob/main/packages/dragon/src/checkout/README.md). The examples are the `examples/purchase-*.en.dragon` files.
+Start with `checkout <title>` to draw a checkout trial, a purchase model the reader can change. Its blocks for parties, order flow, product, delivery, budget, approval, payment, order, and scenarios are described in [`src/checkout/README.md`](https://github.com/cardene777/dragon/blob/main/packages/dragon/src/checkout/README.md). The examples are the `examples/purchase-*.en.dragon` files.
 
-### Judge table
+### Decision table
 
-Start with `judge <title>` to draw a judge table.
+Start with `judge <title>` to draw a decision table.
 Cases go in rows and rules go in columns.
 Each step checks one rule column with ✓ and ✕, and the last step shows the verdict of each row.
 The table is an HTML table, so its text never shrinks.
@@ -2445,4 +2553,461 @@ case 35 USDC to 0x9999… [note: wrong recipient and amount]
   fail once: 35
 case Unreadable Tx [note: unknown action]
   fail chain: ? [stop]
+```
+
+### Layer diagram
+
+Start with `layers <title>`.
+
+Write the `box` lines from the top down. Each layer holds up the one above.
+
+| You write | You get |
+| --- | --- |
+| `box look as Look [note: photos and buttons, icon: image]` | One layer. Layers stack from the top in the order written. |
+| `[color: green]` | A color makes that layer stand out. |
+| `about look: The part customers see and touch. Swapping a photo changes nothing below it.` | The text shown when the layer is pressed. |
+| `info look Tech: Next.js, React` | Adds entries such as the technology or the data. |
+
+```dragon
+// What holds up the shoe shop's page, stacked from top to bottom
+layers What holds up the shoe shop's page
+box look as Look [note: photos and buttons, icon: image]
+box cart as Orders [note: cart and payment, color: green, icon: shopping-cart]
+box data as Product data [note: name price and stock, icon: database]
+box machine as Servers [note: rented machines, icon: server]
+box power as Power and network [note: run by the hosting company, icon: globe]
+about look: The part customers see and touch. Swapping a photo changes nothing below it.
+about cart: Remembers the shoes in the cart and works out the price. The look calls it, and it reads the data.
+about data: Kept in one place, so the shop and the warehouse see the same number.
+about machine: More machines start on their own on busy evenings.
+about power: If one building stops, the other keeps going.
+
+info look Tech: Next.js, React
+info look Passes on: Tells the orders layer which button was pressed.
+info look If it stops: The page does not open. Pages opened before are shown from a copy.
+info cart Tech: Node.js, Stripe
+info cart Data: cart, price, payment receipts
+info cart If it stops: Only orders stop. The page can still be read.
+info data Tech: PostgreSQL
+info data Data: shoe names, prices, stock
+info data If it stops: Switches to the copy. Orders wait about 30 seconds.
+info machine Tech: Docker, Kubernetes
+info machine If it stops: Drops the stopped machine and goes on with the rest.
+info power Tech: Amazon Web Services
+info power If it stops: Switches to machines in another building.
+```
+
+### Mapping diagram
+
+Start with `match <title>`.
+
+Make one `group` for each side, then join the ones that match.
+
+| You write | You get |
+| --- | --- |
+| `group asks as Customer trouble` | One column. Two groups become left and right. |
+| `box late as Parcel is late [icon: truck, note: 12 a month]` | An item in the column. |
+| `late -> ship` | Joins an item to its match. The color follows the match. |
+
+```dragon
+// Connect each kind of request to the team that takes it
+match Who answers each request
+group asks as Customer trouble
+  box late as Parcel is late [icon: truck, note: 12 a month]
+  box wrong as Wrong color arrived [icon: package-open, note: 5 a month]
+  box size as Wrong size [icon: tabler:ruler-2, note: 31 a month]
+  box twice as Charged twice [icon: credit-card, note: 3 a month]
+  box paper as Needs a receipt [icon: receipt, note: 9 a month]
+end
+group teams as Team
+  box ship as Shipping team [icon: tabler:phone, note: asks the carrier]
+  box back as Returns team [icon: undo, note: sends a new pair]
+  box pay as Payments team [icon: coins, note: checks and refunds]
+end
+about late: Asked when nothing arrives three days after shipping. About 12 a month.
+about wrong: A packing mistake. Ask for a photo.
+about size: The most common request. Shoes can be swapped if they were not worn outside.
+about twice: Happens when the button is pressed twice. One charge is cancelled the same day.
+about paper: The order page can print one, so tell them how.
+about ship: Calls the carrier and tells the customer where the parcel is.
+about back: Makes a return label and sends the new pair.
+about pay: Checks the payment service's record and refunds.
+step Hand out
+  say Each kind of trouble goes to one team.
+  late -> ship
+  wrong -> back
+  size -> back
+  twice -> pay
+  paper -> pay
+```
+
+### Network diagram
+
+Start with `net <title>`.
+
+Write how strong each link is as a number on the line.
+
+| You write | You get |
+| --- | --- |
+| `box shoe as Running shoes [main, icon: tabler:shoe, note: 320 pairs a month]` | A thing to connect. The one marked `main` goes in the middle. |
+| `shoe -> sock: 96` | A name that starts with a number gets a mark showing how high it is. |
+| `group care as Care … end` | Boxes inside share a color, with a key at the top right. |
+
+```dragon
+// Things bought together, joined by how often it happens
+net What sells together with shoes
+box shoe as Running shoes [main, icon: tabler:shoe, note: 320 pairs a month]
+box sock as Socks [icon: tabler:sock]
+box sole as Insoles [icon: layers]
+box lace as Laces [icon: tabler:needle-thread]
+box spray as Rain spray [icon: tabler:umbrella]
+box brush as Cleaning kit [icon: tabler:brush]
+box bag as Shoe bag [icon: package]
+about shoe: 320 pairs sold in a month. Half of the buyers add something else.
+about sock: The most common extra. The three-pair pack sells well.
+about sole: Bought when the size is slightly off.
+about lace: Bought to change the color.
+about spray: Sells more in rainy June.
+about brush: Often bought with the rain spray.
+about bag: Bought for travel and sports clubs.
+step Count what sells together
+  say Count the pairs in one month of orders.
+  shoe -> sock: 96
+  shoe -> sole: 58
+  shoe -> lace: 31
+  shoe -> spray: 44
+  spray -> brush: 27
+  shoe -> bag: 18
+```
+
+### Step diagram
+
+Start with `steps <title>`.
+
+Lines up a procedure from start to finish as one path.
+
+| You write | You get |
+| --- | --- |
+| `box apply as Request a return [note: on the order page, icon: clipboard-list]` | One stage, with a name and a short note. |
+| `[color: blue]` | Color the last box to show where the path ends. |
+| `step Get ready` | A group of stages. |
+| `apply -> pack` | Goes on to the next stage. |
+
+```dragon
+// The steps from returning shoes to getting the money back
+steps Return shoes and get your money back
+box apply as Request a return [note: on the order page, icon: clipboard-list]
+box pack as Pack the box [note: use the original box, icon: package]
+box label as Attach the label [note: sent by email, icon: tag]
+box send as Hand it over [note: at a store or by pickup, icon: truck]
+box refund as Get the refund [note: to your card in 3 days, icon: hand-coins, color: blue]
+about apply: Press Return on the order page and pick a reason. Apply within 14 days of delivery.
+about pack: Put in the shoes and all the paper that came with them. Any box of a similar size will do.
+about label: Print the label that arrives by email and stick it on top of the box.
+about send: Take it to a nearby store or have it picked up. Keep the receipt until the refund arrives.
+about refund: The money goes back to the same card within 3 days of the shoes reaching the shop.
+step Get ready
+  say Apply, pack the box, and attach the label.
+  apply -> pack
+  pack -> label
+step Send
+  say Hand over the parcel and the money comes back.
+  label -> send
+  send -> refund
+```
+
+### Gantt chart
+
+Start with `plan <title>`.
+
+Give each task its start and end dates.
+
+| You write | You get |
+| --- | --- |
+| `scale 2027-01-01 2027-06-30` | The dates at the left and right edges. |
+| `task design as Design 2027-01-10 2027-02-10` | One task, with its start and end dates. |
+| `point ok as Go decision at 2027-04-05` | A milestone on a single day. |
+| `now -> 2027-04-28` | The line for today. |
+| `about design: Under 200 grams, in three colors.` | The text shown when the task is pressed. |
+
+```dragon
+// The dates until a new shoe goes on sale
+plan Until the new running shoes go on sale
+scale 2027-01-01 2027-06-30
+task design as Design 2027-01-10 2027-02-10
+task sample as Make samples 2027-02-05 2027-03-10
+task test as Try on by 20 people 2027-03-10 2027-04-05
+task make as Factory run 2027-04-05 2027-05-25
+task photo as Photos 2027-04-20 2027-05-05
+task page as Build the page 2027-05-01 2027-06-05
+point ok as Go decision at 2027-04-05
+point open as On sale at 2027-06-15 [color: blue]
+about design: Under 200 grams, in three colors.
+about sample: The factory makes 10 pairs. Measure the firmness and the weight.
+about test: Runners and walkers wear them for two weeks each and report sore spots.
+about make: 600 pairs at first. Last year's sales decide how many per size.
+about photo: Shots of each color, worn and from below.
+about page: Photos, a size chart, and comments from the testers.
+about ok: The day to decide, based on the test.
+about open: The page opens at 10 in the morning.
+step Today
+  say The factory run is under way.
+  now -> 2027-04-28
+```
+
+### Formula
+
+Start with `sum <title>`.
+
+Write what is added and taken away in order, and it becomes a formula.
+
+| You write | You get |
+| --- | --- |
+| `term shoe as Shoes: $85 [icon: shopping-bag]` | One number in the formula. |
+| `[op: +]` | Adds to what came before. |
+| `[op: −]` | Takes away from what came before. |
+| `[op: =]` | The answer. You are told when it does not match the math. |
+
+```dragon
+// The price to pay, shown as adding and subtracting
+sum How the price is worked out
+about shoe: The price of one pair of white running shoes, tax included.
+about ship: From Tokyo to Osaka. Free when the order is over $100.
+about off: For the first order only.
+about total: The amount charged to the card.
+step Add and subtract
+  say Add shipping to the shoes, then take the discount off.
+  term shoe as Shoes: $85 [icon: shopping-bag]
+  term ship as Shipping: $8 [op: +, icon: truck]
+  term off as First order: $5 [op: −, icon: tag]
+  term total as You pay: $88 [op: =, main, icon: wallet]
+```
+
+### Gauge
+
+Start with `scale <title>`.
+
+Set a range, split it into bands, and show where the value is.
+
+| You write | You get |
+| --- | --- |
+| `range 0 100` | The lowest and highest values. |
+| `band Too few: 0 20 [color: rose]` | A named band. |
+| `set now: 12` | The current value. |
+
+```dragon
+// Whether the stock is enough, shown on a scale
+scale White running shoes in stock [unit: pairs]
+range 0 100
+band Too few: 0 20 [color: rose]
+band Just right: 20 70 [color: green]
+band Too many: 70 100 [color: amber]
+about Too few: Under 20 pairs, order from the factory that day. Delivery takes two weeks.
+about Just right: Always keep enough to sell for two weeks.
+about Too many: They take up space, so sell them at a discount.
+step Now
+  say 12 pairs are left. That is too few.
+  set now: 12
+```
+
+### Heat map
+
+Start with `heat <title>`.
+
+Set the columns and rows, then put a number where they cross.
+
+| You write | You get |
+| --- | --- |
+| `column mon as Mon` | One column. |
+| `row morning as Morning` | One row. |
+| `set morning.mon: 8` | Puts a number at `row.column`. More means deeper color. |
+
+```dragon
+// When orders come in, shown by depth of color
+heat When orders come in
+column mon as Mon
+column tue as Tue
+column wed as Wed
+column thu as Thu
+column fri as Fri
+column sat as Sat
+column sun as Sun
+row morning as Morning
+row noon as Noon
+row evening as Evening
+row night as Night
+about night: Many people look after work or school.
+about sat: Busy from noon until night.
+about morning: Some people look on the train.
+step Count
+  say Saturday night is the busiest.
+  set morning.mon: 8
+  set morning.tue: 7
+  set morning.wed: 9
+  set morning.thu: 7
+  set morning.fri: 11
+  set morning.sat: 19
+  set morning.sun: 20
+  set noon.mon: 13
+  set noon.tue: 10
+  set noon.wed: 14
+  set noon.thu: 16
+  set noon.fri: 17
+  set noon.sat: 31
+  set noon.sun: 28
+  set evening.mon: 20
+  set evening.tue: 19
+  set evening.wed: 17
+  set evening.thu: 23
+  set evening.fri: 25
+  set evening.sat: 37
+  set evening.sun: 30
+  set night.mon: 32
+  set night.tue: 30
+  set night.wed: 33
+  set night.thu: 31
+  set night.fri: 37
+  set night.sat: 57
+  set night.sun: 41
+```
+
+### Key figures
+
+Start with `stat <title>`.
+
+Write one number per line and each becomes a card.
+
+| You write | You get |
+| --- | --- |
+| `metric sales as Sales: $72,800 [main, note: 20% more than last month, past: 480 510 498 562 607 728, icon: banknote]` | A name and a number. The one marked `main` stands out. |
+| `[past: 480 510 498 562 607 728]` | Past numbers, oldest first, become small bars. |
+| `[note: 20% more than last month]` | A short note on how it compares. |
+
+```dragon
+// Last month's shop figures on four cards
+stat The shoe shop last month
+about sales: Shoes and other items, without shipping.
+about orders: Cancelled orders are not counted.
+about back: 28 were the wrong size, the most common reason.
+about wait: The average from order to delivery.
+step Sum up
+  say Sales grew 20 percent from the month before.
+  metric sales as Sales: $72,800 [main, note: 20% more than last month, past: 480 510 498 562 607 728, icon: banknote]
+  metric orders as Orders: 827 [note: 96 more than last month, past: 590 640 612 688 731 827, icon: clipboard-list]
+  metric back as Returns: 41 [note: 6 fewer than last month, past: 38 44 41 52 47 41, icon: undo]
+  metric wait as Delivery: 3.2 days [note: same as last month, past: 4.1 3.8 3.9 3.4 3.2 3.2, icon: truck]
+```
+
+### Before and after
+
+Start with `compare <title>`.
+
+Make two columns and write both values on the same row.
+
+| You write | You get |
+| --- | --- |
+| `column before as Before` | One side of the comparison. |
+| `[color: blue]` | Color the side you want to stand out. |
+| `row Fields to fill: 12, 4` | What to compare, and the two values. |
+| `[shape: side]` | Sets two options side by side. |
+
+```dragon
+// The order page's numbers before and after a fix
+compare The order page before and after
+column before as Before
+column after as After [color: blue]
+about Fields to fill: The address now fills in from the postcode.
+about Time to finish: The average time of 100 testers.
+about Gave up: Shoppers who filled the cart but did not buy.
+about Questions: Requests a month asking how the page works.
+step Before and after
+  row Fields to fill: 12, 4
+  row Time to finish: 5 min, 1 min
+  row Gave up: 40%, 15%
+  row Questions: 38, 9
+```
+
+### Comparison table
+
+Start with `table <title>`.
+
+List the candidates as `column` and add what to compare as `row`.
+
+| You write | You get |
+| --- | --- |
+| `column mail as Standard [icon: mail]` | One candidate. |
+| `[main]` | The recommended one. Its column turns green. |
+| `row Arrives in: 3 days, 1 day, 2 days, Today` | What to compare, and a value for each candidate. |
+| `row Tracking: No, Yes, Yes, No` | `Yes` and `No` become marks. |
+
+```dragon
+// Four ways to ship shoes, compared row by row
+table Ways to ship the shoes
+column mail as Standard [icon: mail]
+column fast as Express [main, icon: bolt]
+column parcel as Courier [icon: truck]
+column shop as Store pickup [icon: tabler:building-store]
+about mail: Goes in the mailbox. For people who are not in a hurry.
+about fast: The quickest. Many people pick it for gifts.
+about parcel: Handed over in person. You can pick the time.
+about shop: Collect at the store by the station and try them on there.
+about Tracking: Whether you can see where the parcel is.
+step Compare
+  row Arrives in: 3 days, 1 day, 2 days, Today
+  row Fee: $5, $9, $8, $0
+  row Tracking: No, Yes, Yes, No
+  row Pick the time: No, No, Yes, Yes
+  row In person: No, Yes, Yes, Yes
+```
+
+### Nested diagram
+
+Start with `nest <title>`.
+
+Write each `box` from the outside in, and say what holds it with `in`.
+
+| You write | You get |
+| --- | --- |
+| `box world as Overseas [amount: $28, icon: globe]` | The outermost scope. |
+| `[in: world]` | Puts it inside that scope. |
+| `[color: blue]` | Color the scope you want to stand out. |
+| `about world: Sent by air. Takes 7 to 10 days.` | The text shown when the scope is pressed. |
+
+```dragon
+// Shipping zones nested from the widest to the smallest
+nest Where the shipping fee changes
+box world as Overseas [amount: $28, icon: globe]
+box jp as Japan [in: world, amount: $8, icon: map]
+box kanto as Kanto [in: jp, amount: $5, icon: map]
+box tokyo as Central Tokyo [in: kanto, amount: $0, color: blue, icon: building-2]
+about world: Sent by air. Takes 7 to 10 days.
+about jp: Okinawa and remote islands cost $6 more.
+about kanto: Tokyo and the six prefectures around it.
+about tokyo: The warehouse is here, so the shop pays the fee.
+```
+
+### Breakdown
+
+Start with `parts <title>`.
+
+Write one code or sentence, then split it by character position.
+
+| You write | You get |
+| --- | --- |
+| `code RN-240-W-26` | The code or sentence to split. |
+| `part 1-2 as Type: Running [icon: tag]` | The position and the meaning, such as characters 4 to 6. |
+
+```dragon
+// Read the number on a shoe tag, part by part
+parts How to read a shoe tag
+code RN-240-W-26
+about Type: RN is running, WK is walking, and KD is kids.
+about Size: The length in millimeters. 240 is 24 cm.
+about Color: The first letter. W is white, B is black, and N is navy.
+about Year: The last two digits. 26 means 2026.
+step Split
+  part 1-2 as Type: Running [icon: tag]
+  part 4-6 as Size: 24 cm [icon: layers]
+  part 8-8 as Color: White [icon: image]
+  part 10-11 as Year: 2026 [icon: calendar]
 ```

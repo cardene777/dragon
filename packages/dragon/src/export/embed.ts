@@ -2,7 +2,7 @@
  * `dragon embed` が書く、外へ通信しない1 file の HTML (#3343)。
  *
  * 頁の入口の1行 (src が `dist/cdn/dragon.js` で終わる script) を、全ての種類の部品を束ねた script の中身に置き換える。
- * 埋めた script は字の CSS を読まないので、図は端末の字で描く。記法の塊と、頁のほかの部分は書いたまま残す。
+ * 手書き風に使う書体は頁に埋める。記法の塊と、頁のほかの部分は書いたまま残す。
  * 頁の記法が絵柄集の絵柄 (`tabler:<名前>`) を書いていれば、その絵柄の形だけを script の前に収める (#3493)。
  * 頁の配管の図の塊は、最初に見える形と畳んだ箱を 1 つだけ開いた形の並べ方を組んで script の前に収める (#3748)。
  * 頁は収めた並べ方で、道を探さずに図を描く。
@@ -13,10 +13,19 @@ import { iconsElement } from "../blocks/icon/page-icons";
 import { dedent } from "../embed/dedent";
 import type { StoredPipeLayout } from "../kinds/pipe/layout";
 import { parseNotation } from "../parser";
-import { FOCUS_ATTR, PALETTE_ATTR, STILL_ATTR, stillFigureHtml, stillPalette } from "../still-figure";
+import {
+  FOCUS_ATTR,
+  PALETTE_ATTR,
+  STILL_ATTR,
+  TITLE_OUTSIDE_ATTR,
+  stillFigureHtml,
+  stillPalette,
+} from "../still-figure";
 import type { NotationLang } from "../words";
 // 並べ方を組む処理 (`./layouts`) は全ての種類の部品を登録する (`render/svg.ts`)。止めて置く塊もこの登録で描く (#3801)
 import { pipeLayouts } from "./layouts";
+import { pageInfoLogos, prepareInfoLogos } from "./info-logos";
+import { charsOf, handwrittenFontFace } from "./fonts";
 
 /** 埋める script。build で `script-offline.ts` を 1 file に束ねた物 */
 const OFFLINE = new URL("./offline.global.js", import.meta.url);
@@ -25,9 +34,18 @@ const OFFLINE = new URL("./offline.global.js", import.meta.url);
 const ENTRY_LINE = /<script\b[^>]*\bsrc\s*=\s*(["'])[^"']*\/dist\/cdn\/dragon\.js\1[^>]*>\s*<\/script\s*>/giu;
 
 /** 入口の1行を埋めた script に置き換えた HTML。1行が無ければ `undefined`。2行目からは同じ script を2度回さないよう消す */
-export function embedPage(html: string): string | undefined {
+export async function embedPage(html: string): Promise<string | undefined> {
   if (html.search(ENTRY_LINE) < 0) return undefined;
-  return embedPageWith(html, readFileSync(OFFLINE, "utf8"));
+  const page = embedPageWith(html, readFileSync(OFFLINE, "utf8"));
+  const blocks = [...html.matchAll(BLOCK), ...html.matchAll(CODE_BLOCK)];
+  if (!page || !blocks.length) return page;
+  const css = await handwrittenFontFace(
+    charsOf([textOf(html), ...blocks.map((block) => textOf(block[2] ?? ""))]),
+  );
+  const style = `<style>${css}</style>`;
+  return /<\/head\s*>/iu.test(page)
+    ? page.replace(/<\/head\s*>/iu, (head) => style + head)
+    : page.replace(/^(\s*<!doctype[^>]*>)?/iu, (doctype) => doctype + style);
 }
 
 /** `embedPage` の中身。埋める script の中身 `script` を受け取り、file を読まない */
@@ -44,7 +62,7 @@ export function embedPageWith(html: string, script: string): string | undefined 
   return page.replace(ENTRY_LINE, () => {
     if (!first) return "";
     first = false;
-    return `${stored}${iconsElement(pageIcons(page))}<script>${body}</script>`;
+    return `${stored}${iconsElement(pageIcons(page))}${pageInfoLogos(pageInfo(page))}<script>${body}</script>`;
   });
 }
 
@@ -54,7 +72,7 @@ export function embedPageWith(html: string, script: string): string | undefined 
  */
 export function stillBlocksDrawn(html: string): string {
   const lang = pageLang(html);
-  return html.replace(BLOCK, (whole: string, _quote: string, inner: string) => {
+  return html.replace(BLOCK, (whole: string, _quote: string, inner: string, offset: number) => {
     const open = whole.slice(0, whole.indexOf(">") + 1);
     if (!new RegExp(`\\s${STILL_ATTR}(?:[\\s=>]|$)`, "u").test(open)) return whole;
     // 属性 `data-note="pop"` を持つ塊は、頁の script と同じく箱の説明を札で見せる形で読む (#3991)
@@ -67,8 +85,25 @@ export function stillBlocksDrawn(html: string): string {
     // 属性 `data-focus` は、飛び先がその値の箱だけに色を残す (#3991)。値は HTML に逃がした字なので戻す
     const focus = new RegExp(`\\s${FOCUS_ATTR}\\s*=\\s*"([^"]*)"`, "u").exec(open)?.[1];
     // 属性 `data-palette` は、頁の script と同じく止めて置く図を描く色味を名指す (#4057)
-    const palette = stillPalette(new RegExp(`\\s${PALETTE_ATTR}\\s*=\\s*"([^"]*)"`, "u").exec(open)?.[1]);
-    return stillFigureHtml(parsed.diagram, { lang, ...(focus ? { focus: unescapeAttr(focus) } : {}), ...(palette ? { palette } : {}) });
+    const palette = stillPalette(
+      new RegExp(`\\s${PALETTE_ATTR}\\s*=\\s*"([^"]*)"`, "u").exec(open)?.[1],
+    );
+    const before = html.slice(0, offset);
+    const heading =
+      /<(h[1-6]|figcaption)\b[^>]*>((?:(?!<\/(?:h[1-6]|figcaption)>)[\s\S])*)<\/\1>\s*$/iu.exec(
+        before,
+      )?.[2];
+    const titleOutside =
+      new RegExp(`\\s${TITLE_OUTSIDE_ATTR}(?:[\\s=>]|$)`, "u").test(open) ||
+      (heading !== undefined &&
+        unescapeAttr(heading.replace(/<[^>]*>/gu, "")).trim() === parsed.diagram.title);
+    prepareInfoLogos(parsed.diagram);
+    return stillFigureHtml(parsed.diagram, {
+      lang,
+      titleOutside,
+      ...(focus ? { focus: unescapeAttr(focus) } : {}),
+      ...(palette ? { palette } : {}),
+    });
   });
 }
 
@@ -96,7 +131,15 @@ const textOf = (inner: string): string =>
     });
 
 /** 頁の言葉。頁の script と同じく、`<html>` の `lang` 属性が `ja` で始まれば日本語、ほかは英語 */
-const pageLang = (html: string): NotationLang => (/<html\b[^>]*\blang\s*=\s*(["']?)ja/iu.test(html) ? "ja" : "en");
+const pageLang = (html: string): NotationLang =>
+  /<html\b[^>]*\blang\s*=\s*(["']?)ja/iu.test(html) ? "ja" : "en";
+
+function pageInfo(html: string) {
+  return [...html.matchAll(BLOCK), ...html.matchAll(CODE_BLOCK)].flatMap((match) => {
+    const parsed = parseNotation(dedent(textOf(match[2] ?? "")), { lang: pageLang(html) });
+    return parsed.ok ? (parsed.diagram.info ?? []) : [];
+  });
+}
 
 /**
  * 頁の配管の図の塊ごとに、頁の script が描く時と同じ言葉で読み、最初に見える形と畳んだ箱を 1 つだけ開いた形の並べ方を組む (#3748)。

@@ -12,7 +12,17 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { launch, stage } from "../src/export/capture";
 import { exampleJson } from "./diagram-support";
 import prepare, { type CliExport, JAPANESE_SOURCES, LANG_FLAGS } from "./export-language.prepare";
-import { cliRunCount, drawnText, embeddedFonts, fontChars, formatOf, isBlank, type PlayerWords, playerWords } from "./export-support";
+import {
+  cliRunCount,
+  drawnText,
+  embeddedFonts,
+  fontChars,
+  formatOf,
+  isBlank,
+  type PlayerWords,
+  playerWords,
+  stillPageWords,
+} from "./export-support";
 import { prepared } from "./prepared";
 import "../src/kind-use/sequence";
 
@@ -32,11 +42,16 @@ function expected(lang: "ja" | "en", title: string): Omit<PlayerWords, "overview
 }
 
 /** 命令で HTML だけを書き出した結果を、狭い枠で開いて読む */
-async function exported({ ran, out }: CliExport): Promise<PlayerWords> {
+async function exported({ ran, out }: CliExport) {
   expect(ran.code, `書き出しが終了 0 で終わらない: ${ran.stderr}`).toBe(0);
   const html = readdirSync(out).find((name) => name.endsWith(".html"));
   expect(html, "HTML が書き出されない").toBeDefined();
-  return playerWords(readFileSync(join(out, html as string), "utf8"), NARROW);
+  return stillPageWords(readFileSync(join(out, html as string), "utf8"), NARROW);
+}
+
+function expectedStill(lang: "ja" | "en", title: string) {
+  const { htmlLang, steps } = expected(lang, title);
+  return { htmlLang, steps, view: "fixed", playback: 0, minimaps: 0 };
 }
 
 const titleOf = (file: string): string => String((exampleJson(file) as { title: string }).title);
@@ -54,151 +69,144 @@ describe("書き出しの図の中の字の言葉 (#3001)", () => {
     if (!name.includes("language-cases-run-cli-once")) cliRuns.set(name, cliRunCount() - runsAtStart);
   });
 
-  it(
-    "overview-label-fits-minimap",
-    async () => {
-      const { overview } = done();
-      for (const lang of ["ja", "en"] as const) {
-        const words = await playerWords(readFileSync(overview[lang] as string, "utf8"), NARROW);
-        expect(words.overview, `${lang} の全体図の札`).toBe(expected(lang, "").overview);
-        expect(words.overviewFits, `${lang} の全体図の札 (${words.overview}) が縦に長い図の全体図の地からはみ出す`).toBe(true);
-      }
-    },
-  );
+  it("overview-label-fits-minimap", async () => {
+    const { overview } = done();
+    for (const lang of ["ja", "en"] as const) {
+      const words = await playerWords(readFileSync(overview[lang] as string, "utf8"), NARROW);
+      expect(words.overview, `${lang} の全体図の札`).toBe(expected(lang, "").overview);
+      expect(
+        words.overviewFits,
+        `${lang} の全体図の札 (${words.overview}) が縦に長い図の全体図の地からはみ出す`,
+      ).toBe(true);
+      expect(words).toEqual({ ...expected(lang, "Tall diagram"), overviewFits: true });
+    }
+  });
 
-  it(
-    "export-without-lang-is-english",
-    async () => {
-      // 題と `say` が英語の図は、`--lang` が無ければ英語で書き出す (#3338、#3516)
-      expect(await exported(done().englishNotation)).toEqual({ ...expected("en", titleOf("oauth.en.json")), overviewFits: true });
-    },
-  );
+  it("export-without-lang-is-english", async () => {
+    // 題と `say` が英語の図は、`--lang` が無ければ英語で書き出す (#3338、#3516)
+    expect(await exported(done().englishNotation)).toEqual(
+      expectedStill("en", titleOf("oauth.en.json")),
+    );
+  });
 
   // 題と `say` に仮名か漢字がある図は、`--lang` が無ければ図に足す字を日本語で書き出す (#3516)。記法の file も JSON の原本も同じ
   describe.for(JAPANESE_SOURCES.map((source, k) => ({ ...source, k })))("$what", ({ k }) => {
-    it(
-      "export-without-lang-follows-japanese-text",
-      async () => {
-        expect(await exported(done().japanese[k] as CliExport)).toEqual({ ...expected("ja", titleOf("oauth.json")), overviewFits: true });
-      },
-    );
+    it("export-without-lang-follows-japanese-text", async () => {
+      expect(await exported(done().japanese[k] as CliExport)).toEqual(
+        expectedStill("ja", titleOf("oauth.json")),
+      );
+    });
   });
 
   // 渡し方ごとに 1 件に分ける (#3410)。--lang を渡した時は、図の字の言葉に関わらず渡した言葉で書き出す (#3516)
-  describe.for(LANG_FLAGS.map((flag, k) => ({ ...flag, k })))("$what", ({ what, source, lang, k }) => {
-    it(
-      "export-lang-flag",
-      async () => {
-        expect(await exported(done().langFlags[k] as CliExport), what).toEqual({ ...expected(lang, titleOf(source)), overviewFits: true });
-      },
-    );
+  describe.for(LANG_FLAGS.map((flag, k) => ({ ...flag, k })))(
+    "$what",
+    ({ what, source, lang, k }) => {
+      it("export-lang-flag", async () => {
+        expect(await exported(done().langFlags[k] as CliExport), what).toEqual(
+          expectedStill(lang, titleOf(source)),
+        );
+      });
+    },
+  );
+
+  it("export-diagram-without-lang-follows-japanese-text", async () => {
+    // 部品も、`lang` を渡さなければ図の題と `say` から図に足す字の言葉を決める (#3516)
+    const html = readFileSync(done().japaneseDiagram as string, "utf8");
+    expect(await stillPageWords(html, NARROW)).toEqual(expectedStill("ja", titleOf("oauth.json")));
   });
 
-  it(
-    "export-diagram-without-lang-follows-japanese-text",
-    () => {
-      // 部品も、`lang` を渡さなければ図の題と `say` から図に足す字の言葉を決め、頁の `lang` 属性と頁に渡す言葉にする (#3516)
-      const html = readFileSync(done().japaneseDiagram as string, "utf8");
-      expect(html, "頁の lang 属性が ja でない").toMatch(/<html lang="ja">/u);
-      expect(html, "頁に渡す言葉が ja でない").toMatch(/"lang":"ja"\}\);<\/script>/u);
-    },
-  );
+  it("export-refusal-follows-language", () => {
+    const { ran, left } = done().refusalEn;
+    expect(ran.code, "描けない原本で終了 1 にならない").toBe(1);
+    expect(left, "描けない原本で何かを書き出した").toEqual(["bad.json"]);
+    const message = ran.stderr.trim();
+    expect(message, "断りの文の頭").toMatch(/^Cannot draw the diagram: /u);
+    expect(message, "断りの文に誤りの場所が無い").toContain("/blocks/box/0/colour");
+    expect(message, "英語の断りの文に仮名か漢字がある").not.toMatch(KANA_KANJI);
+  });
 
-  it(
-    "export-refusal-follows-language",
-    () => {
-      const { ran, left } = done().refusalEn;
-      expect(ran.code, "描けない原本で終了 1 にならない").toBe(1);
-      expect(left, "描けない原本で何かを書き出した").toEqual(["bad.json"]);
-      const message = ran.stderr.trim();
-      expect(message, "断りの文の頭").toMatch(/^Cannot draw the diagram: /u);
-      expect(message, "断りの文に誤りの場所が無い").toContain("/blocks/box/0/colour");
-      expect(message, "英語の断りの文に仮名か漢字がある").not.toMatch(KANA_KANJI);
-    },
-  );
+  it("export-refusal-default-english", () => {
+    // 題と `say` が日本語の図でも、`--lang` が無ければ描けない時の断りは今どおり英語で出す (#3338、#3516)
+    const { ran, left } = done().refusalDefault;
+    expect(ran.code, "描けない原本で終了 1 にならない").toBe(1);
+    expect(left, "描けない原本で何かを書き出した").toEqual(["bad.json"]);
+    const message = ran.stderr.trim();
+    expect(message, "断りの文の頭").toMatch(/^Cannot draw the diagram: /u);
+    expect(message, "断りの文に誤りの場所が無い").toContain("/blocks/box/0/colour");
+    expect(message, "英語の断りの文に仮名か漢字がある").not.toMatch(KANA_KANJI);
+  });
 
-  it(
-    "export-refusal-default-english",
-    () => {
-      // 題と `say` が日本語の図でも、`--lang` が無ければ描けない時の断りは今どおり英語で出す (#3338、#3516)
-      const { ran, left } = done().refusalDefault;
-      expect(ran.code, "描けない原本で終了 1 にならない").toBe(1);
-      expect(left, "描けない原本で何かを書き出した").toEqual(["bad.json"]);
-      const message = ran.stderr.trim();
-      expect(message, "断りの文の頭").toMatch(/^Cannot draw the diagram: /u);
-      expect(message, "断りの文に誤りの場所が無い").toContain("/blocks/box/0/colour");
-      expect(message, "英語の断りの文に仮名か漢字がある").not.toMatch(KANA_KANJI);
-    },
-  );
+  it("export-rejects-unknown-lang", () => {
+    const { ran, left } = done().unknownLang;
+    expect(ran.code, "知らない言葉で終了 2 にならない").toBe(2);
+    expect(left, "知らない言葉で何かを書き出した").toEqual([]);
+    // 知らない言葉では言葉が決まらないので、既定の英語の使い方を出す (#3338)
+    expect(ran.stderr, "使い方を出さない").toContain("Usage: dragon export");
+    expect(ran.stderr, "使い方に --lang の行が無い").toMatch(/^\s+--lang\s/mu);
+  });
 
-  it(
-    "export-rejects-unknown-lang",
-    () => {
-      const { ran, left } = done().unknownLang;
-      expect(ran.code, "知らない言葉で終了 2 にならない").toBe(2);
-      expect(left, "知らない言葉で何かを書き出した").toEqual([]);
-      // 知らない言葉では言葉が決まらないので、既定の英語の使い方を出す (#3338)
-      expect(ran.stderr, "使い方を出さない").toContain("Usage: dragon export");
-      expect(ran.stderr, "使い方に --lang の行が無い").toMatch(/^\s+--lang\s/mu);
-    },
-  );
+  it("html-export-font-subset-follows-language", async () => {
+    const html = readFileSync(done().englishFont as string, "utf8");
+    const embedded = new Set<string>();
+    // 空白の類だけが入る file は、読める形にするために範囲に載せない字を 1 つ足すので、図で描かない字を数える対象から外す (#3212)
+    const shaped = new Set<string>();
+    for (const font of embeddedFonts(html)) {
+      const chars = await fontChars(font.woff2);
+      chars.forEach((char) => embedded.add(char));
+      if (!font.range.every(isBlank)) chars.forEach((char) => shaped.add(char));
+    }
+    const missing = [..."Overview"].filter((char) => !embedded.has(char));
+    expect(missing, "英語の全体図の札の字が埋めた字の file に無い").toEqual([]);
+    const japanese = [..."全体図"].filter((char) => embedded.has(char));
+    expect(japanese, "英語で書き出したのに日本語の全体図の札の字を埋めた").toEqual([]);
+    const drawn = new Set(await drawnText(html, ["edge:", "box:a", "box:b"]));
+    const extra = [...shaped].filter((char) => !drawn.has(char));
+    expect(extra, "形のある字が入る字の file に図で描かない字を埋めた").toEqual([]);
+  });
 
-  it(
-    "html-export-font-subset-follows-language",
-    async () => {
-      const html = readFileSync(done().englishFont as string, "utf8");
-      const embedded = new Set<string>();
-      // 空白の類だけが入る file は、読める形にするために範囲に載せない字を 1 つ足すので、図で描かない字を数える対象から外す (#3212)
-      const shaped = new Set<string>();
-      for (const font of embeddedFonts(html)) {
-        const chars = await fontChars(font.woff2);
-        chars.forEach((char) => embedded.add(char));
-        if (!font.range.every(isBlank)) chars.forEach((char) => shaped.add(char));
+  it("export-english-only-png", () => {
+    const { ran, out } = done().englishPng;
+    expect(ran.code, `英語の見本を PNG に書き出すと終了 0 で終わらない: ${ran.stderr}`).toBe(0);
+    expect(readdirSync(out)).toEqual(["order.en.png"]);
+    expect(formatOf(readFileSync(join(out, "order.en.png")))).toBe("png");
+  });
+
+  it("export-names-unreadable-font", async () => {
+    // 中身の壊れた字の file。Chromium は読めずに字の読み込みを断る
+    const broken =
+      '@font-face{font-family:"Broken Font";src:url(data:font/woff2;base64,AAAA) format("woff2");unicode-range:U+41}';
+    for (const lang of ["ja", "en"] as const) {
+      const browser = await launch(lang);
+      try {
+        const failed = await stage(
+          browser,
+          '<svg width="10" height="10"></svg>',
+          broken,
+          "",
+          lang,
+        ).then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+        expect(failed, `${lang} で読めない字の file を置いても撮る頁が止まらない`).toBeInstanceOf(
+          Error,
+        );
+        const message = (failed as Error).message;
+        expect(message, `${lang} の断りの文が読めない字の file の字の名前を名指さない`).toContain(
+          "Broken Font",
+        );
+        expect(message, `${lang} の断りの文が読めない字の file の字の範囲を名指さない`).toContain(
+          "U+41",
+        );
+        if (lang === "en")
+          expect(message, "英語の断りの文が仮名か漢字を含む").not.toMatch(KANA_KANJI);
+        else expect(message, "日本語の断りの文が日本語で書かれていない").toMatch(KANA_KANJI);
+      } finally {
+        await browser.close();
       }
-      const missing = [..."Overview"].filter((char) => !embedded.has(char));
-      expect(missing, "英語の全体図の札の字が埋めた字の file に無い").toEqual([]);
-      const japanese = [..."全体図"].filter((char) => embedded.has(char));
-      expect(japanese, "英語で書き出したのに日本語の全体図の札の字を埋めた").toEqual([]);
-      const drawn = new Set(await drawnText(html));
-      const extra = [...shaped].filter((char) => !drawn.has(char));
-      expect(extra, "形のある字が入る字の file に図で描かない字を埋めた").toEqual([]);
-    },
-  );
-
-  it(
-    "export-english-only-png",
-    () => {
-      const { ran, out } = done().englishPng;
-      expect(ran.code, `英語の見本を PNG に書き出すと終了 0 で終わらない: ${ran.stderr}`).toBe(0);
-      expect(readdirSync(out)).toEqual(["order.en.png"]);
-      expect(formatOf(readFileSync(join(out, "order.en.png")))).toBe("png");
-    },
-  );
-
-  it(
-    "export-names-unreadable-font",
-    async () => {
-      // 中身の壊れた字の file。Chromium は読めずに字の読み込みを断る
-      const broken = '@font-face{font-family:"Broken Font";src:url(data:font/woff2;base64,AAAA) format("woff2");unicode-range:U+41}';
-      for (const lang of ["ja", "en"] as const) {
-        const browser = await launch(lang);
-        try {
-          const failed = await stage(browser, '<svg width="10" height="10"></svg>', broken, "", lang).then(
-            () => undefined,
-            (error: unknown) => error,
-          );
-          expect(failed, `${lang} で読めない字の file を置いても撮る頁が止まらない`).toBeInstanceOf(Error);
-          const message = (failed as Error).message;
-          expect(message, `${lang} の断りの文が読めない字の file の字の名前を名指さない`).toContain("Broken Font");
-          expect(message, `${lang} の断りの文が読めない字の file の字の範囲を名指さない`).toContain("U+41");
-          if (lang === "en") expect(message, "英語の断りの文が仮名か漢字を含む").not.toMatch(KANA_KANJI);
-          else expect(message, "日本語の断りの文が日本語で書かれていない").toMatch(KANA_KANJI);
-        } finally {
-          await browser.close();
-        }
-      }
-    },
-  );
+    }
+  });
 
   /**
    * 状態の図の見本を、命令で `--lang` を渡さずに PNG に書き出した中身と、`--lang` の言葉を渡した部品で書き出した中身 (#3516)。

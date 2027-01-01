@@ -34,11 +34,16 @@ const EXPORTED = await atLoad("試す図を描いて PNG に書き出す", async
   await warmThread();
   const source = txBlock() as Source;
   // 書き出しと印刷は、書き手が書いた段を全て描き、最後の段 (書き換える) は食い違いの印を出す
-  const rendered = draw("renderDiagram")(source, { still: true });
+  const rendered = draw("renderDiagram")(source, { still: true, design: "classic" });
   // 書き出しが書き出しの命令を起こした回数を数える (#3602)
   const runsAtStart = cliRunCount();
   const out = join(mkdtempSync(join(tmpdir(), "dragon-try-")), "out");
-  const files = await exportInThread(exampleJson("tx-block.json"), { outDir: out, name: "tx-block", formats: ["png"] });
+  const files = await exportInThread(exampleJson("tx-block.json"), {
+    outDir: out,
+    name: "tx-block",
+    formats: ["png"],
+    design: "classic",
+  });
   const file = join(out, "tx-block.png");
   return { source, rendered, files, file, written: existsSync(file) ? readFileSync(file) : Buffer.alloc(0), cliRuns: cliRunCount() - runsAtStart };
 });

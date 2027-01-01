@@ -1,3 +1,6 @@
+import { paletteFor } from "../look/hand-palette";
+import type { MenuPlace } from "../blocks/pop/block";
+import { DEFAULT_DESIGN, designOf, withDesign, type DesignName } from "../look/design";
 /**
  * 書き出す HTML の頁に要る物を、原本から集める (#3667)。
  *
@@ -7,6 +10,8 @@
  * ブラウザも読むので、Node の組み込みの module を読まない。
  */
 import { FIGURE_TEXT } from "../figure-text";
+import { detailTexts } from "../blocks/pop/detail-menu";
+import { KIND_FOLDERS } from "../kinds/index";
 import { partsOf } from "../kinds/registry";
 import type { StoredPipeLayout } from "../kinds/pipe/layout";
 import { type Palette, paletteVars, resolvePalette, type Theme } from "../look/values";
@@ -14,6 +19,7 @@ import { FORMAT_VERSION, fromModel } from "../model";
 import { pipeTexts } from "../pipe-player";
 import { stepNo } from "../player";
 import { drawSvg, type Rendered, redrawWithBlocks, renderDiagram } from "../render/svg";
+import { drawOverview } from "../render/draw";
 // 書き出しは命令とブラウザの書き出す入口の両方で、手描きの線の処理 (#3643) とパイプ図の部品で描く時系列図の見た目 (#3720) を初めから持つ
 import "../render/pen-all";
 import "../render/look-all";
@@ -21,7 +27,7 @@ import { drawLines, type LineStyle } from "../render/pen-store";
 import type { Diagram } from "../schema";
 import { tryTexts } from "../try-player";
 import type { UserBlocks } from "../user-blocks";
-import { readDiagram } from "../version";
+import { readDiagram } from "../diagram-read";
 import { staysFixed } from "../view";
 import { DEFAULT_LANG, type NotationLang, textLang } from "../words";
 import { pipeLayouts } from "./layouts";
@@ -30,6 +36,11 @@ import { pipeLayouts } from "./layouts";
 export const FOLLOW_WIDTH = 728;
 
 export interface PageOptions {
+  design?: DesignName;
+  titleOutside?: boolean;
+  description?: boolean;
+  controls?: "none" | "one" | "single" | "full";
+  menu?: MenuPlace;
   palette?: string;
   theme?: Theme;
   /**
@@ -47,6 +58,12 @@ export interface PageOptions {
 
 /** 原本から集めた、頁と書き出しに要る物 */
 export interface PagePlan {
+  design: DesignName;
+  detailDarkVars?: string;
+  titleOutside?: boolean;
+  description?: boolean;
+  controls?: PageOptions["controls"];
+  menu?: MenuPlace;
   rendered: Rendered;
   /** 断りの文の言葉 */
   said: NotationLang;
@@ -69,6 +86,7 @@ export interface PagePlan {
   layouts: StoredPipeLayout[];
   /** HTML で描く図 (判定の表) を書き出す絵の形 (例を帯に置いた SVG、#3891)。PNG と GIF と mp4 と SVG はこの絵を撮る。ほかの図では undefined */
   picture: string | undefined;
+  overview?: Rendered;
 }
 
 const unescape = (s: string): string => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
@@ -92,6 +110,7 @@ function drawnTexts(rendered: Rendered, followSvg: string | undefined, lang: Not
     // 再生の釦は名前も字で出す (#3398)
     FIGURE_TEXT[lang].play,
     FIGURE_TEXT[lang].pause,
+    FIGURE_TEXT[lang].resume,
     ...(diagram.kind === "try" ? tryTexts(diagram, lang) : []),
     ...(diagram.kind === "pipe" ? pipeTexts(diagram, lang) : []),
   ];
@@ -134,40 +153,96 @@ function withDefinitions(source: Diagram, blocks: UserBlocks | undefined): Diagr
 }
 
 /** 原本 `input` を描き、頁と書き出しに要る物を集める。描けない原本は描く処理が断る */
-export function planPage(input: unknown, options: PageOptions): PagePlan {
+export function planPage(input: unknown, options: PageOptions, stillImage = false): PagePlan {
   // 断りの文は渡した言葉か英語で出し、図の中の字は渡されなければ図の字の言葉で描く (#3516)
   const said = options.lang ?? DEFAULT_LANG;
   const lang = options.lang ?? drawnLang(input, said);
   const blocks = options.blocks ? { blocks: options.blocks } : {};
+  const design = options.design ?? DEFAULT_DESIGN;
+  const labels = {
+    ...(options.titleOutside === undefined ? {} : { titleOutside: options.titleOutside }),
+    ...(options.description === undefined ? {} : { description: options.description }),
+  };
   const rendered = renderDiagram(input, {
+    design,
+    ...labels,
     ...(options.palette ? { palette: options.palette } : {}),
     ...(options.theme ? { theme: options.theme } : {}),
-    ...(options.line === "pen" ? { line: options.line } : {}),
+    ...(options.line === undefined ? {} : { line: options.line }),
     ...blocks,
     lang,
   });
   const { diagram, layout, timeline, theme } = rendered;
-  const palette = resolvePalette(rendered.palette);
+  const palette = paletteFor(rendered.palette, designOf(design));
   const vars = paletteVars(palette, theme);
   // 寄って追う形にしない図 (書き手が止めると決めた図と配管の図) は、幅を渡されても寄って追う絵を描かない (#3852)
   const fixed = staysFixed(rendered);
   const width = options.width ?? (rendered.view === "follow" && !fixed ? FOLLOW_WIDTH : layout.width);
   // 寄って見せる図は動画と字の file の両方に使うので 1 度だけ描き、2 つの全体図の札の言葉を揃える。
   // 描き直す間も足したブロックの定義を有効にし、足した箱の形と線の模様を止め絵と同じに描く (#3606)
-  const line = options.line ?? "ruler";
+  const line = options.line ?? designOf(design).line;
   const followSvg = fixed
     ? undefined
-    : redrawWithBlocks(input, { ...blocks, lang }, () => {
-        const svg = drawSvg(diagram, layout, timeline, palette, theme, { width, lang });
-        return drawLines(svg, line, lang);
-      });
+    : redrawWithBlocks(input, { ...blocks, lang }, () =>
+        withDesign(design, () => {
+          const svg = drawSvg(diagram, layout, timeline, palette, theme, { width, lang });
+          return drawLines(svg, line, lang);
+        }),
+      );
   // HTML で描く図は、書き出す絵の形 (#3891) も描き、その字も埋める
-  const picture = partsOf(layout.kind)?.html?.picture?.(layout, palette, theme);
-  const texts = [...drawnTexts(rendered, followSvg, lang), ...openedTexts(input, rendered, options, lang), ...(picture === undefined ? [] : svgTexts(picture))];
+  const picture = partsOf(layout.kind)?.html?.picture
+    ? renderDiagram(input, { ...options, design, picture: true, ...blocks, lang }).svg
+    : undefined;
+  const texts = [
+    ...drawnTexts(rendered, followSvg, lang),
+    ...openedTexts(input, rendered, options, lang),
+    ...(picture === undefined ? [] : svgTexts(picture)),
+  ];
+  const detail = KIND_FOLDERS[diagram.kind].detail;
+  const overview =
+    stillImage && designOf(design).surface && !KIND_FOLDERS[diagram.kind].legacyStillExport
+      ? drawOverview(input, {
+          design,
+          ...labels,
+          ...blocks,
+          lang,
+          line,
+          theme,
+          palette:
+            theme === "dark" && rendered.palette === "handwritten"
+              ? "hand-dark-charcoal"
+              : rendered.palette,
+        })
+      : undefined;
+  if (overview) texts.push(...svgTexts(overview.svg));
+  if (detail) texts.push(...detailTexts(diagram, detail, lang));
   // 頁は埋めた原本を読み直して描くので、今の版の原本 (版2) に戻して埋める (#3346)。
   // 配管の図は内側の段をまとめる前の形を埋め、頁が箱を押された時に内側の段を開けるようにする (#3398)
   const source = withDefinitions(fromModel(rendered.source ?? diagram, FORMAT_VERSION), options.blocks);
   // 並べ方は頁が描く物と同じ鍵になるよう、頁が読み直す原本を頁と同じ言葉で描いて組む。色味と線の描き方は並べ方を変えない
-  const layouts = diagram.kind === "pipe" ? pipeLayouts(source, { lang }) : [];
-  return { rendered, said, lang, palette, vars, width, followSvg, texts, source, line, layouts, picture };
+  const layouts = diagram.kind === "pipe" ? pipeLayouts(source, { design, lang }) : [];
+  const detailDarkVars =
+    detail && options.theme === undefined && palette.id === "handwritten"
+      ? paletteVars(resolvePalette("hand-dark-charcoal"), "dark")
+      : undefined;
+  return {
+    ...(options.controls ? { controls: options.controls } : {}),
+    ...(options.menu ? { menu: options.menu } : {}),
+    design,
+    ...(detailDarkVars ? { detailDarkVars } : {}),
+    ...labels,
+    rendered,
+    said,
+    lang,
+    palette,
+    vars,
+    width,
+    followSvg,
+    texts,
+    source,
+    line,
+    layouts,
+    picture,
+    ...(overview ? { overview } : {}),
+  };
 }

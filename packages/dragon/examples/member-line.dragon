@@ -1,0 +1,18 @@
+// 会員の数の5年の動きを折れ線で見せる。
+chart 会員の数 [shape: line, unit: 人]
+item n as 会員
+step 2021年
+  say 2021年の終わりの数。
+  set n: 1200
+step 2022年
+  say 2022年の終わりの数。
+  set n: 3400
+step 2023年
+  say 2023年の終わりの数。
+  set n: 5200
+step 2024年
+  say 2024年の終わりの数。
+  set n: 9800
+step 2025年
+  say 2025年の終わりの数。
+  set n: 15600

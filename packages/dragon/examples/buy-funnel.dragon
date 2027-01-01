@@ -1,0 +1,22 @@
+// 見た人が買うまでに減る数を、上から細くなる形で見せる。
+chart 見た人が買うまでに減る数 [shape: funnel, unit: 人]
+item visit as 売り場を見た [color: blue]
+item shoe as 靴のページを開いた
+item cart as かごに入れた
+item buy as 買った [color: green]
+about visit: 1日に売り場へ来た人の数。
+about shoe: 写真か名前を押して、靴のページまで来た人。
+about cart: 大きさと色を選んで、かごに入れた人。ここまでで大きく減る。
+about buy: 支払いまで終えた人。かごに入れた人の3人に1人。
+step 来た人
+  say 1日に8,400人が売り場へ来た。
+  set visit: 8400
+step 開いた人
+  say そのうち3,600人が靴のページを開いた。
+  set shoe: 3600
+step 入れた人
+  say 840人がかごに入れた。
+  set cart: 840
+step 買った人
+  say 280人が買った。
+  set buy: 280

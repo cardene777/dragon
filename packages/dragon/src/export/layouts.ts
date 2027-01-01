@@ -7,11 +7,13 @@
  * ブラウザの書き出す入口も読むので、Node の組み込みの module を読まない。
  */
 import { collectPipeLayouts, type StoredPipeLayout } from "../kinds/pipe/layout";
+import type { DesignName } from "../look/design";
 import { type DiagramWords, renderDiagram } from "../render/svg";
 import type { UserBlocks } from "../user-blocks";
 import type { NotationLang } from "../words";
 
 export interface PipeLayoutsOptions {
+  design?: DesignName;
   /** 頁が描く言葉。頁が描く時と同じ言葉を渡す */
   lang?: NotationLang;
   /** 頁が描く時に渡す語 */
@@ -23,6 +25,7 @@ export interface PipeLayoutsOptions {
 /** 原本 `input` を頁と同じ設定で描き、収める並べ方を返す。配管の図でない原本は空 */
 export function pipeLayouts(input: unknown, options: PipeLayoutsOptions = {}): StoredPipeLayout[] {
   const base = {
+    ...(options.design === undefined ? {} : { design: options.design }),
     ...(options.lang === undefined ? {} : { lang: options.lang }),
     ...(options.words === undefined ? {} : { words: options.words }),
     ...(options.blocks === undefined ? {} : { blocks: options.blocks }),

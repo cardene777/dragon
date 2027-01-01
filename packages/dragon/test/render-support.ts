@@ -143,6 +143,7 @@ export type Lang = "ja" | "en";
 export type Colors = Record<string, string>;
 
 export interface RenderOptions {
+  design?: import("../src/render/draw").RenderOptions["design"];
   palette?: string;
   colors?: Colors;
   theme?: Theme;
@@ -158,6 +159,7 @@ export interface RenderOptions {
 }
 
 export interface PlayerOptions extends RenderOptions {
+  controls?: import("../src/player").PlayerOptions["controls"];
   onStep?: (step: number) => void;
   fitHeight?: boolean;
   /** 置いた時に流さず、この段 (0 から) の止め絵で止めて置く (#3200) */

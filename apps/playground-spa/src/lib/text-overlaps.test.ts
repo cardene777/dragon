@@ -11,7 +11,10 @@ import { dirname, join } from "node:path";
 import { parseNotation, type Rendered, renderDiagram } from "@cardenelabs/dragon";
 import { describe, expect, it } from "vitest";
 
+import "../../../../packages/dragon/src/kind-use/architecture";
+import "../../../../packages/dragon/src/kind-use/state";
 import { renderLayout } from "../../../../packages/dragon/src/render/svg";
+import { drawOverview } from "../../../../packages/dragon/src/render/draw";
 import { casesNamed } from "../../../../packages/dragon/test/export-support";
 import { app, partFigure, partFigureNames, root } from "./playground-support";
 
@@ -29,9 +32,9 @@ const PACKAGE = join(root, "packages/dragon/examples");
 const langOf = (file: string): "ja" | "en" => (/\.en\.(dragon|json)$/.test(file) ? "en" : "ja");
 
 /** 見本を描く。`palette` を渡さなければ既定の色味で描く */
-function draw(dir: string, file: string, palette?: string): Rendered {
+function draw(dir: string, file: string, palette?: string, design?: "classic"): Rendered {
   const text = readFileSync(join(dir, file), "utf8");
-  const options = { lang: langOf(file), ...(palette ? { palette } : {}) };
+  const options = { lang: langOf(file), ...(palette ? { palette } : {}), design };
   if (file.endsWith(".json")) return renderDiagram(JSON.parse(text), options);
   const parsed = parseNotation(text, { lang: options.lang });
   if (!parsed.ok)
@@ -40,8 +43,8 @@ function draw(dir: string, file: string, palette?: string): Rendered {
 }
 
 /** 部品の図を描く。部品の図はブロックの置き場の見本帳の分に在り、file の名前で引く (#3345、#3348) */
-const drawPart = (file: string, palette?: string): Rendered =>
-  draw(dirname(partFigure(file)), file, palette);
+const drawPart = (file: string, palette?: string, design?: "classic"): Rendered =>
+  draw(dirname(partFigure(file)), file, palette, design);
 
 /** 見本の名前。描かずに置き場の file の名前だけを並べる (#3733) */
 function exampleNames(): string[] {
@@ -158,7 +161,7 @@ describe("見本の字が重ならない (#3175)", () => {
       "carry.state.dragon",
       "carry.state.en.dragon",
     ]) {
-      const { layout } = drawPart(file);
+      const { layout } = drawPart(file, undefined, "classic");
       const lineOf = (step: number) => layout.edges.find((e) => e.step === step);
       let compared = 0;
       for (const a of layout.badges) {
@@ -179,6 +182,46 @@ describe("見本の字が重ならない (#3175)", () => {
         }
       }
       expect(compared, `${file} に同じ線を 2 つの段で通る組が無い`).toBeGreaterThan(0);
+    }
+  });
+
+  it("handwritten numbers follow the routes actually drawn in the overview", () => {
+    for (const file of ["carry.architecture.dragon", "carry.architecture.en.dragon"]) {
+      const options = { lang: langOf(file) };
+      const parsed = parseNotation(readFileSync(partFigure(file), "utf8"), options);
+      if (!parsed.ok) throw new Error(`${file} を読めない`);
+      const { layout } = drawOverview(parsed.diagram, options);
+      expect(layout.imageNumbers).toHaveLength(4);
+      for (const number of layout.imageNumbers ?? []) {
+        const edge = number.edge;
+        expect(edge?.caption).toBe(true);
+        if (!edge) throw new Error(`${file} 段 ${number.value} の線が無い`);
+        const line = layout.edges.find(
+          ({ step, event }) => step === edge.step && event === edge.event,
+        );
+        const label = layout.labels.find(
+          ({ step, event }) => step === edge.step && event === edge.event,
+        );
+        if (!line || !label) throw new Error(`${file} 段 ${number.value} の線か名前が無い`);
+        expect(distanceToLine(number.at, line.points)).toBeLessThanOrEqual(label.h);
+        expect(number.at[0]).toBeLessThan(label.x);
+        expect(number.at[1]).toBeCloseTo(label.y + label.h / 2);
+      }
+    }
+    for (const file of ["carry.state.dragon", "carry.state.en.dragon"]) {
+      const options = { lang: langOf(file) };
+      const parsed = parseNotation(readFileSync(partFigure(file), "utf8"), options);
+      if (!parsed.ok) throw new Error(`${file} を読めない`);
+      const { layout } = drawOverview(parsed.diagram, options);
+      const first = layout.edges.find(({ step }) => step === 0);
+      const repeated = layout.edges.find(({ step }) => step === 2);
+      expect(repeated?.points).toEqual(first?.points);
+      const captions = layout.labels.filter(({ step }) => step === 0 || step === 2);
+      expect(captions).toHaveLength(2);
+      expect(captions.map(({ y, numbered }) => [y, numbered])).toEqual([
+        [captions[0]?.y, true],
+        [captions[0]?.y, true],
+      ]);
     }
   });
 

@@ -1,0 +1,8 @@
+// 行ごとに前と後の値を比べる。
+compare 注文の画面を直した
+column before as 前
+column after as 後 [color: blue]
+step 前と後
+  row 入力する欄: 12個, 4個
+  row かかる時間: 5分, 1分
+  row 途中でやめる人: 40%, 15%

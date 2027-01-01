@@ -14,6 +14,7 @@
 import "./kinds/all";
 // 押すと出る札の層を作る処理 (#3877)。外を読めない頁で開くので、読み込みの時に置く
 import "./blocks/pop/cards-all";
+import "./blocks/pop/detail-all";
 
 import { registerPageIcons } from "./blocks/icon/page-icons";
 import { iconSetLoaded, registerTabler, usesTabler } from "./blocks/icon/sets";

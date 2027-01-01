@@ -80,3 +80,72 @@ step Delivered
   set Attempts: 5
   set Result: delivered
 ```
+
+## The same diagram in JSON
+
+This short JSON draws the [time example in the cheatsheet](../cheatsheet.md#time).
+
+```json
+{
+  "kind": "time",
+  "title": "Retry with back-off",
+  "scale": {
+    "unit": "min",
+    "count": 8,
+    "each": "1min"
+  },
+  "rows": [
+    {
+      "id": "attempt",
+      "name": "Attempts",
+      "color": "blue"
+    }
+  ],
+  "points": [
+    {
+      "id": "first",
+      "at": 0
+    },
+    {
+      "id": "last",
+      "at": 3
+    }
+  ],
+  "steps": [
+    {
+      "title": "Fail",
+      "say": "The first try fails at minute 0.",
+      "lines": [
+        {
+          "now": 0
+        },
+        {
+          "swap": "first",
+          "text": "Failed",
+          "color": "rose"
+        }
+      ]
+    },
+    {
+      "title": "Retry",
+      "say": "The retry waits three minutes and goes through.",
+      "lines": [
+        {
+          "now": 3
+        },
+        {
+          "span": 0,
+          "to": 3,
+          "text": "wait",
+          "color": "amber"
+        },
+        {
+          "swap": "last",
+          "text": "Delivered",
+          "color": "green"
+        }
+      ]
+    }
+  ]
+}
+```

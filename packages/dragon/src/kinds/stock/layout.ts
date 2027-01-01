@@ -16,7 +16,10 @@ import type { DiagramModel } from "../../schema";
 import { diffText, type Money, moneyOf, totalText } from "../../stock/amount";
 import type { StockEventDecl, StockSpec, StockStepEvent } from "../../stock/types";
 import type { NotationLang } from "../../words";
-import type { KindOptions } from "../parts";
+import { operationLook, withOperation } from "../../blocks/box/operation";
+import { stockReader } from "../../layout/stock/reader-layout";
+import { chainReader } from "../../layout/stock/chain-reader";
+import type { KindOptions } from "../kind-parts";
 
 const L = STOCK_LOOK;
 const T = STOCK_TYPE;
@@ -246,7 +249,7 @@ interface Life extends StockCard {
 }
 
 /** 段ごとの動き。並べ方を決める前に段を順に追って数える */
-interface Story {
+export interface Story {
   lives: Map<string, Life>;
   /** 段ごとの入れ物の席。席の番号から物の名札 */
   pool: (string | undefined)[][];
@@ -1995,7 +1998,7 @@ export function layoutStock(
       row.x + row.w <= event.x ? elbow(row, event).reverse() : vertical(event, row);
     return [{ ...by, points }];
   });
-  return {
+  const layout: StockLayout = {
     kind: "stock",
     look,
     narrow,
@@ -2031,4 +2034,11 @@ export function layoutStock(
     notes: story.notes,
     lit: story.lit,
   };
+  const reader =
+    spec.shape === "chain" && operationLook(false)
+      ? chainReader(diagram, spec, story, lang)
+      : operationLook(spec.shape !== undefined)
+        ? stockReader(diagram, spec, story, lang)
+        : undefined;
+  return reader ? withOperation(layout, reader) : layout;
 }

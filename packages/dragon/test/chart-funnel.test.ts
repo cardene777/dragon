@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * 量の図の漏斗の見た目 (#3621)。
+ * グラフの漏斗の見た目 (#3621)。
  *
- * 量の図 (`chart`) の見た目に `[shape: funnel]` を足す。新しい図の種類は足さず、今の `item` と `set` をそのまま使う。
+ * グラフ (`chart`) の見た目に `[shape: funnel]` を足す。新しい図の種類は足さず、今の `item` と `set` をそのまま使う。
  * 項目を上から書いた順に左揃えの横の棒で並べ、棒の長さを最初の項目の値に比べて決める。
  * 段の中で項目に `set` を書くと、その段でその項目の棒が現れ、前の項目との差を薄い棒で残して、去った数と前の項目に対する割合を出す。
  * 最後の段で、最初の項目のうち最後の項目まで残った割合を出す。
@@ -23,6 +23,39 @@ import { type Motion, motionFrom } from "./motion-support";
 import { draw, type Rendered } from "./render-support";
 import "../src/kinds/basics";
 import "../src/kind-use/chart";
+import { parseNotation, renderDiagram } from "../src/core";
+import "./built-globals";
+
+it("draws the two handwritten funnel layouts while classic ignores alignment", () => {
+  const fixture = (align = "", retained = 3) => {
+    const parsed = parseNotation(`chart 段ごとの人数 [shape: funnel${align}]
+item a as 選んだ人
+item b as 買った人
+step 集計
+  say 最後まで進んだ人を数える。
+  set a: 1200000
+  set b: ${retained}`);
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+    return parsed.diagram;
+  };
+  const options = { lang: "ja", design: "handwritten", reader: true } as const;
+  const center = renderDiagram(fixture(), options).svg;
+  const left = renderDiagram(fixture(", align: left"), options).svg;
+  expect(center).toContain('data-picture-part="neck-b"');
+  expect(center).toContain("0.1%未満");
+  const empty = renderDiagram(fixture("", 0), options).svg;
+  expect(empty).toContain(">0%</text>");
+  expect(empty).not.toContain("0.1%未満");
+  expect(left).toContain('data-picture-part="row-b"');
+  expect(left).toMatch(/data-picture-box="lost-b"[^>]+stroke:var\(--ink\);stroke-dasharray:/);
+  const classic = (align?: string) => {
+    const svg = renderDiagram(fixture(align), { lang: "ja", design: "classic" }).svg;
+    const hash = /^<svg[^>]+class="dg dg-([a-z0-9]+)"/u.exec(svg)?.[1];
+    if (!hash) throw new Error("Missing SVG scope");
+    return svg.replaceAll(hash, "scope");
+  };
+  expect(classic(", align: left")).toBe(classic());
+});
 
 const ROOT = process.cwd();
 const EXAMPLES = join(ROOT, "packages/dragon/examples");

@@ -13,7 +13,8 @@ import { cs } from "../blocks/color/draw";
 import { commitDot, type LinkLine, parentLine } from "../blocks/commit/draw";
 import { copyLine } from "../blocks/copy/draw";
 import { mergeLine } from "../blocks/merge/draw";
-import type { GitLayout, GitLink, GitMove, GitPlaced } from "../kinds/git/layout";
+import { gitType } from "../layout/git/reader-texts";
+import type { GitLane, GitLayout, GitLink, GitMove, GitPlaced } from "../kinds/git/layout";
 import type { DiagramModel } from "../schema";
 import { hasWide, textWidth } from "../layout/measure";
 import type { Point, Rect } from "../layout/scene";
@@ -21,7 +22,12 @@ import { type Corner, EASE, LOOK, MOTION, TYPE } from "../look/values";
 import { partRadius } from "./corner";
 import type { EdgeTime, Span, Timeline } from "../timeline";
 import type { Frame } from "./motion";
-import { type Ctx, esc, pathOf } from "./parts";
+import { revealInk, revealObject, sceneInk } from "./reveal";
+import { currentDesign, readerParts } from "../look/design";
+import { READER_LOOK } from "../look/typography";
+import { readerUnit } from "../blocks/box/reader";
+import { glyph } from "../blocks/icon/draw";
+import { type Ctx, esc, pathOf, write } from "./parts";
 
 const r1 = (v: number): number => Math.round(v * 100) / 100;
 const center = (r: Rect): Point => [r.x + r.w / 2, r.y + r.h / 2];
@@ -47,20 +53,113 @@ function lineOf(l: GitLink, diagram: DiagramModel, commits: readonly GitPlaced[]
   return LINK_LINES[l.kind];
 }
 
-export function drawGit(layout: GitLayout, diagram: DiagramModel, timeline: Timeline, ctx: Ctx): { links: string; lines: string; commits: string; tags: string } {
+/** 手書き風の、枝ごとの横いっぱいの帯 */
+function laneBand(lane: GitLane): string {
+  const { radius, stroke } = READER_LOOK.git.lane;
+  return `<rect data-git-band="${esc(lane.id)}" x="${r1(lane.x)}" y="${r1(lane.y)}" width="${r1(lane.w)}" height="${r1(lane.h)}" rx="${r1(readerUnit(radius))}" style="${cs(lane.color)};fill:var(--surf);stroke:var(--ct,var(--ink));stroke-width:${r1(readerUnit(stroke))}"/>`;
+}
+
+/** 帯の左の、枝の名前の区画。枝の色で塗り、右を線で区切る */
+function headCell(lane: GitLane): string {
+  if (lane.head === undefined) return "";
+  const { radius, stroke } = READER_LOOK.git.lane;
+  const [x, y, w, h, r] = [lane.x, lane.y, lane.head, lane.h, readerUnit(radius)].map(r1) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  return `<path d="M${r1(x + w)} ${y}H${r1(x + r)}Q${x} ${y} ${x} ${r1(y + r)}V${r1(y + h - r)}Q${x} ${r1(y + h)} ${r1(x + r)} ${r1(y + h)}H${r1(x + w)}Z" style="fill:var(--face);stroke:var(--ct,var(--ink));stroke-width:${r1(readerUnit(stroke))}"/>`;
+}
+
+export function drawGit(
+  layout: GitLayout,
+  diagram: DiagramModel,
+  timeline: Timeline,
+  ctx: Ctx,
+): { links: string; lines: string; commits: string; tags: string } {
   const { m } = ctx;
-  const timeOf = (step: number, event: number): EdgeTime | undefined => timeline.edges.find((t) => t.step === step && t.event === event);
+  const reader = readerParts();
+  const readerReplay = reader && ctx.pagePlayback;
+  const timeOf = (step: number, event: number): EdgeTime | undefined =>
+    timeline.edges.find((t) => t.step === step && t.event === event);
 
   const links = layout.links
-    .map((l) => {
+    .map((l, i) => {
       const time = timeOf(l.step, l.event);
       if (!time) return "";
-      ctx.traces.push({ from: l.from, to: l.to, points: l.points, shown: [[time.start, Number.POSITIVE_INFINITY]] });
-      return lineOf(l, diagram, layout.commits)(l, time, ctx);
+      ctx.traces.push({
+        from: l.from,
+        to: l.to,
+        points: l.points,
+        shown: [[time.start, Number.POSITIVE_INFINITY]],
+        ...(reader && layout.lanes[0]?.head
+          ? { parallelGap: readerUnit(READER_LOOK.git.port) }
+          : {}),
+      });
+      const art = lineOf(l, diagram, layout.commits)(l, time, ctx);
+      const line = readerReplay
+        ? `<g class="dg-a" style="${sceneInk(ctx, [[time.start, ctx.m.finish]])}">${art}</g>`
+        : art;
+      return readerParts()
+        ? `<g data-history-edge="${i}" data-history-color="${l.color}" style="${cs(l.color)}">${line}</g>`
+        : line;
     })
     .join("");
 
-  const commits = layout.commits.map((c) => commitDot(c, timeOf, ctx)).join("");
+  const headings = layout.reveal
+    ? layout.lanes
+        .map((lane) => {
+          const members = layout.commits
+            .filter((commit) => commit.branch === lane.id)
+            .map((commit) => commit.id);
+          const compact = readerParts();
+          const L = READER_LOOK.git.lane;
+          const type = gitType();
+          const nameType = compact ? type.lane : TYPE.regionName;
+          const noteType = compact ? type.laneNote : TYPE.regionNote;
+          const x = lane.x + (compact ? readerUnit(L.inset + L.icon) : 0);
+          // 名前と説明の2行を、区画の上下の真ん中に置く
+          const middle = lane.y + lane.h / 2 - (lane.note ? readerUnit(L.noteLine) / 2 : 0);
+          const nameLine = compact
+            ? middle + nameType.size * 0.36
+            : lane.line + nameType.size * 0.3;
+          const label = write(ctx.ink, "dg-git-lane", x, nameLine, lane.id, nameType);
+          const note = lane.note
+            ? write(
+                ctx.ink,
+                "dg-bx",
+                x,
+                compact
+                  ? middle + readerUnit(L.noteLine) + noteType.size * 0.36
+                  : lane.line + nameType.size + noteType.size * 0.5,
+                lane.note,
+                noteType,
+              )
+            : "";
+          const opening = ctx.t.reveal?.waves.find((wave) =>
+            wave.events.some((event) => event.to === lane.id || members.includes(event.to ?? "")),
+          );
+          if (ctx.settled || readerReplay) {
+            const icon = compact
+              ? glyph(
+                  "branch",
+                  lane.x + readerUnit(L.inset + 9),
+                  lane.y + lane.h / 2,
+                  currentDesign().box.iconScale,
+                )
+              : "";
+            const markup = `<g data-detail-branch="${esc(lane.id)}" style="${cs(lane.color)}">${headCell(lane)}${icon}${label}${note}</g>`;
+            return readerReplay ? revealObject(ctx, markup, [lane.id, ...members]) : markup;
+          }
+          return opening
+            ? `<g class="dg-a" data-reveal="word" style="${revealInk(ctx, opening, opening.start, currentDesign().reveal!.faint)}">${label}${note}</g>`
+            : revealObject(ctx, label + note, [lane.id, ...members]);
+        })
+        .join("")
+    : "";
+  const commits = headings + layout.commits.map((c) => commitDot(c, timeOf, ctx)).join("");
 
   const lines = layout.moves
     .flatMap((mv) => {
@@ -107,18 +206,26 @@ export function drawGit(layout: GitLayout, diagram: DiagramModel, timeline: Time
     })
     .join("");
   const refs = [...new Set(layout.moves.map((mv) => mv.ref))];
+  const movingRefs = refs
+    .map((ref) =>
+      tagMotion(
+        ref,
+        layout.moves.filter((mv) => mv.ref === ref),
+        timeOf,
+        ctx,
+      ),
+    )
+    .join("");
   const tags =
-    refs
-      .map((ref) =>
-        tagMotion(
-          ref,
-          layout.moves.filter((mv) => mv.ref === ref),
-          timeOf,
-          ctx,
-        ),
-      )
-      .join("") + carried;
-  return { links, lines, commits, tags };
+    (readerReplay && movingRefs
+      ? `<g class="dg-a" style="${m.kf([
+          [0, { opacity: 1 }],
+          [m.restoring, { opacity: 1 }],
+          [m.finish, { opacity: 0 }],
+        ])}">${movingRefs}</g>`
+      : movingRefs) + carried;
+  const bands = reader ? layout.lanes.map((lane) => laneBand(lane)).join("") : "";
+  return { links: bands + links, lines, commits, tags };
 }
 
 /**

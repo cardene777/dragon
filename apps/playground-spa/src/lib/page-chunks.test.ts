@@ -4,7 +4,7 @@
  * 更新履歴の頁と見つからない頁と組み込みの見本の頁だけが使う字も、頁と一緒に後から読む (#3880)。
  *
  * 最初に読む script は、build した頁の `index.html` が名指す script と CSS (`firstLoadFiles`)。
- * 頁の部品が script の中にあるかは、部品が描く要素の目印 (build が `"data-docs":"hero"` の形で残す) が現れるかで決める。
+ * 頁の部品が script の中にあるかは、部品が描く要素の目印 (build が `"data-docs":"contents"` の形で残す) が現れるかで決める。
  * 頁の見た目の決まりが CSS の中にあるかは、頁だけが使う class の名前 (`.release-crumb`) が現れるかで決める。
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import { builtDir, firstLoadFiles } from "./playground-support";
 
 /** 使い方の頁の部品が描く要素の目印 */
-const DOCS_MARKS = ['"data-docs":"hero"', '"data-docs":"section"'] as const;
+const DOCS_MARKS = ['"data-docs":"contents"', '"data-docs":"section"'] as const;
 /** 一覧と分類と部品の頁の部品が描く要素の目印 */
 const CATALOG_MARKS = ['"data-catalog":"index"', '"data-catalog":"stage"', '"data-catalog":"part-figure"'] as const;
 /** 更新履歴の頁の部品が描く要素の目印と、頁だけが使う class の名前 */
@@ -23,7 +23,11 @@ const RELEASE_STYLES = [".release-crumb", ".release-eyebrow"] as const;
 const NOT_FOUND_MARKS = ['"data-not-found":"code"', '"data-not-found":"cta"'] as const;
 const NOT_FOUND_STYLES = [".not-found-code", ".not-found-cta"] as const;
 /** 更新履歴の頁と見つからない頁と組み込みの見本の頁だけが使う日本語の字の一部。各頁の `text.ts` が持つ (#3880) */
-const LATER_PAGE_TEXTS = ["版ごとの詳しい変更は", "お探しの頁は移動または削除されたか", "外の頁に置く5つの置き方で並べた"] as const;
+const LATER_PAGE_TEXTS = [
+  "版ごとの詳しい変更は",
+  "アドレスが変わったか、ページが無くなりました。",
+  "外のページに置く5つの置き方で並べた",
+] as const;
 
 const assets = (): string => join(builtDir(), "assets");
 const read = (name: string): string => readFileSync(join(assets(), name), "utf8");

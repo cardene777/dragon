@@ -1,4 +1,4 @@
-// Sign in with the OAuth 2.0 authorization code and PKCE, then call an API
+// Sign in with the OAuth 2.0 authorization code and PKCE, then call an API.
 sequence Sign in with OAuth 2.0 and call an API (authorization code and PKCE)
 
 box browser as User's browser [note: operated by the user, color: slate, icon: globe]

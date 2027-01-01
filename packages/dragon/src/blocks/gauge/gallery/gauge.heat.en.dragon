@@ -1,0 +1,12 @@
+heat When orders come in
+column mon as Mon
+column tue as Tue
+row morning as Morning
+row noon as Noon
+box orders as Order
+box stock as Stock
+gauge amount as Count [limit: 10, unit: pairs, over: Limit]
+
+step Read
+  say Read the result.
+  set amount: 4

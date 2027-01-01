@@ -25,7 +25,7 @@ step Upload the video
   say The uploader sends the recorded video to the upload API. The API puts it as uploaded into the original store, so any later job can start again from the original.
   code PUT /uploads/v-318
   uploader -> intake: upload
-  intake -> raw: keep [side: left]
+  intake -> raw: keep [side: right]
   set Name: trip-diary.mov
   set Length: 12 min
   set Status: received
@@ -45,7 +45,7 @@ step Transcode by quality
 
 step Make thumbnails
   say The thumbnail job takes the other job, cuts pictures from three points in the video and puts them in the store. These pictures fill the list pages.
-  queue -> thumbs: take [side: left]
+  queue -> thumbs: take [side: right]
   act thumbs: cut 3 frames
   thumbs -> store: put pictures
   note queue: now empty

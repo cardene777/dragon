@@ -1,0 +1,9 @@
+net 靴と一緒に買われる物
+group shelf as 売り場 [icon: box, note: 靴と小物, color: blue]
+  box shoe as 運動靴 [main]
+  box sock as 靴下
+end
+
+step 見る
+  say 結果を確かめる。
+  shoe -> sock: 確かめる

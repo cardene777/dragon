@@ -39,11 +39,13 @@ function exampleFiles(dir = EXAMPLES): string[] {
 }
 
 function isPurchaseDiagram(source: string): boolean {
-  return source
-    .split("\n")
-    .map((line) => line.trim())
-    .find((line) => line && !line.startsWith("//"))
-    ?.startsWith("checkout") ?? false;
+  return (
+    source
+      .split("\n")
+      .map((line) => line.trim())
+      .find((line) => line && !line.startsWith("//"))
+      ?.startsWith("checkout") ?? false
+  );
 }
 
 const MEASURED = await atLoad("幅390pxと320pxで全見本の字を測る", async () => {
@@ -74,32 +76,86 @@ const MEASURED = await atLoad("幅390pxと320pxで全見本の字を測る", asy
               if (url === PAGE) return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
               if (url.startsWith(LOCAL_ROOT)) {
                 const path = join(CDN, url.slice(LOCAL_ROOT.length));
-                return route.fulfill({ contentType: path.endsWith(".js") ? "text/javascript" : "application/json", body: readFileSync(path) });
+                return route.fulfill({
+                  contentType: path.endsWith(".js") ? "text/javascript" : "application/json",
+                  body: readFileSync(path),
+                });
+              }
+              if (/^http:\/\/localhost\/logos\/\d{2,3}\.js$/u.test(url)) {
+                const name = new URL(url).pathname.split("/").at(-1)!;
+                return route.fulfill({
+                  contentType: "text/javascript",
+                  body: readFileSync(join(CDN, "../logos", name)),
+                });
               }
               if (FONT_CSS.test(url)) return route.fulfill({ contentType: "text/css", body: "" });
               return route.abort();
             });
             try {
               await page.goto(PAGE);
-              await page.waitForFunction(() => document.querySelector('[data-dragon="figure"], [data-dragon="judge"]') !== null, undefined, { timeout: SETTLE });
-              await page.waitForTimeout(600);
+              await page.waitForFunction(
+                () =>
+                  !document.querySelector("[data-detail-pending]") &&
+                  (document.querySelector('svg[data-dragon="figure"], [data-dragon="judge"]') !==
+                    null ||
+                    document.querySelector(".dg-detail-view")?.shadowRoot?.querySelector("svg") !=
+                      null),
+                undefined,
+                { timeout: SETTLE },
+              );
+              await page.evaluate(async () => {
+                await document.fonts.ready;
+                await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+              });
               const found = await page.evaluate((frameWidth) => {
-                const items = [...document.querySelectorAll<SVGTextElement | SVGTSpanElement | HTMLElement>("svg text, svg tspan, [data-dragon='judge'] span, [data-dragon='judge'] th, [data-dragon='judge'] td")]
-                  .filter((element) => element.textContent?.trim() && !element.querySelector("tspan") && !element.closest('[data-dragon="overview"]'))
+                const sheet = document.querySelector(".dg-detail-view")?.shadowRoot;
+                const scope = sheet ?? document;
+                const items = [
+                  ...scope.querySelectorAll<SVGTextElement | SVGTSpanElement | HTMLElement>(
+                    "svg text, svg tspan, [data-dragon='judge'] span, [data-dragon='judge'] th, [data-dragon='judge'] td",
+                  ),
+                ]
+                  .filter(
+                    (element) =>
+                      element.textContent?.trim() &&
+                      !element.querySelector("tspan") &&
+                      !element.closest('[data-dragon="overview"]'),
+                  )
                   .map((element) => {
                     const style = getComputedStyle(element);
                     const rect = element.getBoundingClientRect();
-                    const ctm = element instanceof SVGGraphicsElement ? element.getScreenCTM() : null;
-                    return { element, style, rect, size: Number.parseFloat(style.fontSize), scale: ctm ? Math.round(Math.hypot(ctm.a, ctm.b) * 100) / 100 : 1 };
+                    const ctm =
+                      element instanceof SVGGraphicsElement ? element.getScreenCTM() : null;
+                    return {
+                      element,
+                      style,
+                      rect,
+                      size: Number.parseFloat(style.fontSize),
+                      scale: ctm ? Math.hypot(ctm.a, ctm.b) : 1,
+                    };
                   })
-                  .filter(({ style, rect }) => style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) !== 0 && rect.width > 0 && rect.right >= 0 && rect.left <= frameWidth);
-                const counts = new Map<number, number>();
-                for (const item of items) counts.set(item.scale, (counts.get(item.scale) ?? 0) + 1);
-                const scale = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 1;
-                const least = items.filter((item) => item.scale === scale).sort((a, b) => a.size - b.size)[0];
-                return { min: least ? Math.round(least.size * scale * 10) / 10 : Number.NaN, text: least?.element.textContent?.trim().slice(0, 16) ?? "", mode: document.querySelector("[data-view]")?.getAttribute("data-view") ?? "" };
+                  .filter(
+                    ({ style, rect }) =>
+                      style.visibility !== "hidden" &&
+                      style.display !== "none" &&
+                      Number(style.opacity) !== 0 &&
+                      rect.width > 0 &&
+                      rect.right >= 0 &&
+                      rect.left <= frameWidth,
+                  );
+                const least = items.sort((a, b) => a.size * a.scale - b.size * b.scale)[0];
+                return {
+                  min: least ? least.size * least.scale : Number.NaN,
+                  text: least?.element.textContent?.trim().slice(0, 16) ?? "",
+                  mode: document.querySelector("[data-view]")?.getAttribute("data-view") ?? "",
+                };
               }, width);
               columnRows.push({ index, row: { width, file, ...found } });
+            } catch (error) {
+              const detail = await page.locator(".dragon-error").allTextContents();
+              throw new Error(`${file} / ${width}px: ${detail.join(" / ") || String(error)}`, {
+                cause: error,
+              });
             } finally {
               await page.close();
             }
@@ -122,7 +178,10 @@ describe("狭い頁の全見本の文字サイズ (#4141)", () => {
     expect(excluded.every(isPurchaseDiagram)).toBe(true);
     const failures = rows
       .filter((row) => !Number.isFinite(row.min) || row.min < 10.5)
-      .map((row) => `幅${row.width}px、見本${row.file}、一番小さい字${row.min}px、「${row.text}」、見せ方${row.mode}`);
-    expect(failures).toEqual([]);
+      .map(
+        (row) =>
+          `幅${row.width}px、見本${row.file}、一番小さい字${row.min}px、「${row.text}」、見せ方${row.mode}`,
+      );
+    expect(failures, failures.join("\n")).toEqual([]);
   });
 });

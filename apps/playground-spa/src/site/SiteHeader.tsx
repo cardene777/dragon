@@ -6,12 +6,12 @@
  * 色味の切替はサイトの色と全部の図の色味を替える (#3033)。色味は図の色味の表 (`PALETTES`) の順に並べる。
  * 幅 720 以下 (指で触る時は 920 以下、#3075、#3398) では行き先と色味の切替を畳み、開く釦から出す面に置く。
  */
-import { type Palette, PALETTES, type Theme } from "@cardenelabs/dragon/light";
+import type { Palette, Theme } from "@cardenelabs/dragon/light";
 import { type CSSProperties, type ReactElement, useEffect, useState } from "react";
 
 import { type Lang, TEXT } from "../text";
 import { follow, PATHS, REPO, type Route } from "./routes";
-import { accentOf } from "./site-colors";
+import { accentOf, SITE_PALETTES } from "./site-colors";
 
 /** 色味の見本の丸。明るい側と暗い側の地を斜めに分け、縁を差し色で塗る */
 const swatchStyle = (p: Palette): CSSProperties =>
@@ -97,8 +97,13 @@ export function SiteHeader({ path, route, lang, theme, palette, onLang, onTheme,
             </button>
           ))}
         </div>
-        <div className="site-palette" data-site="palette" role="group" aria-label={TEXT[lang].palette}>
-          {Object.values(PALETTES).map((p) => (
+        <div
+          className="site-palette"
+          data-site="palette"
+          role="group"
+          aria-label={TEXT[lang].palette}
+        >
+          {SITE_PALETTES.map((p) => (
             <button
               key={p.id}
               type="button"
@@ -149,7 +154,7 @@ export function SiteHeader({ path, route, lang, theme, palette, onLang, onTheme,
               <span className="site-sheet-label" aria-hidden="true">
                 {TEXT[lang].palette}
               </span>
-              {Object.values(PALETTES).map((p) => (
+              {SITE_PALETTES.map((p) => (
                 <button
                   key={p.id}
                   type="button"

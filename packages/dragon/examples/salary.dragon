@@ -2,7 +2,7 @@
 // 額は形を見せるための見本の値で、実際の家計の数ではない。
 sankey 給料の行き先
 
-box pay as 手取り30万円 [color: slate]
+box pay as 手取り [color: slate]
 box fixed as 決まった出費 [color: blue]
 box food as 食費 [color: amber]
 box fun as 遊び [color: rose]

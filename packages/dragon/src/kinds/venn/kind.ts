@@ -7,7 +7,10 @@
 import type { Kind } from "../kind";
 
 export const kind: Kind = {
+  detail: { headings: "overlap", targets: ["box"] },
   name: "venn",
+  boxColors: "category",
+  distinguishColors: ["sets"],
   accepts: ["place", "attach-to-figure"],
   later: true,
 };

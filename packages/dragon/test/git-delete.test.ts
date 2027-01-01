@@ -1,8 +1,8 @@
 /**
- * 枝分かれの図で枝を消す行 `delete <枝>` (#3632)。
+ * Gitのブランチ図で枝を消す行 `delete <枝>` (#3632)。
  *
  * #3615 で見本 `squash` を書いた時、機能の枝を squash で取り込んだ後に枝を消す所を図で描けなかった。
- * 枝分かれの図の記法は枝を消す出来事を持たず、消した後も枝の札が残り、どの枝からも辿れなくなった commit も点線の丸にならなかった。
+ * Gitのブランチ図の記法は枝を消す出来事を持たず、消した後も枝の札が残り、どの枝からも辿れなくなった commit も点線の丸にならなかった。
  * 段の中の `delete <枝>` で枝を消す (step 2 で本人が選んだ。git の枝を消す命令 `git branch --delete` と同じ語)。
  * 消した段から後はその枝の札を描かず、どの枝からも辿れなくなった commit は今の決まりのとおり点線の丸で描く。
  * 宣言していない枝、`HEAD` が指している枝を消す行と、消した枝へ commit を足す行は、読む時に誤りで止める。
@@ -236,7 +236,7 @@ describe("見本と書き方の文書 (#3632)", () => {
   });
 
   it("git-delete-docs-describe-the-line", () => {
-    // 使い方の頁の枝分かれの図の節は、節の本文と、git の節に置くブロックの段落 (gallery/docs.ts) から組む
+    // 使い方の頁のGitのブランチ図の節は、節の本文と、git の節に置くブロックの段落 (gallery/docs.ts) から組む
     const paragraphs = readdirSync(BLOCKS)
       .map((name) => repoText(`packages/dragon/src/blocks/${name}/gallery/docs.ts`))
       .filter((text) => text.includes('section: "git"'));
@@ -246,8 +246,8 @@ describe("見本と書き方の文書 (#3632)", () => {
 
     // 種類ごとの書き方は README から記法の手引きへ移した (#3881)
     for (const [path, heading, form] of [
-      ["packages/dragon/examples/quick-start.en.md", "### Git graph", "`delete <branch>`"],
-      ["packages/dragon/examples/quick-start.md", "### 枝分かれの図", "`delete <枝>`"],
+      ["packages/dragon/examples/quick-start.en.md", "### Git branch diagram", "`delete <branch>`"],
+      ["packages/dragon/examples/quick-start.md", "### Gitのブランチ図", "`delete <枝>`"],
     ] as const) {
       const guide = repoText(path);
       const start = guide.indexOf(`\n${heading}\n`);
@@ -257,7 +257,7 @@ describe("見本と書き方の文書 (#3632)", () => {
       expect(git, `${path} の枝分かれの図の節に ${form} の行が無い`).toContain(form);
     }
 
-    // 見本帳の部品の図は、ブロックの置き場の gallery に置いた枝分かれの図の記法
+    // 見本帳の部品の図は、ブロックの置き場の gallery に置いたGitのブランチ図の記法
     const figures = readdirSync(BLOCKS).flatMap((name) => {
       const dir = join(BLOCKS, name, "gallery");
       return existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".git.dragon") || f.endsWith(".git.en.dragon")).map((f) => join(dir, f)) : [];

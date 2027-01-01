@@ -8,6 +8,8 @@
  * ================================================================ */
 
 :root {
+  /* 見出しの書体。図の字と同じ手書き風で、届くまでは本文の字で出す */
+  --hand: "Yusei Magic", var(--sans), sans-serif;
   --d-accent-soft: color-mix(in srgb, var(--d-accent) 14%, var(--d-surface));
   --d-err-soft: color-mix(in srgb, var(--d-err) 12%, var(--d-surface));
   --d-r-1: 3px;
@@ -551,4 +553,31 @@ textarea:focus-visible {
       transform: translateY(-6px);
     }
   }
+}
+
+/* ── 図を札の絵として見せる枠 (#3614) ── */
+
+.figure-face {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+}
+
+.figure-face-stage {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: max-content;
+  transform-origin: top center;
+  pointer-events: none;
+}
+
+.figure-face-figure .dg-bar {
+  display: none;
+}
+
+/* 札の絵は、図の紙が札の端まで続いて見えるようにする */
+.figure-face {
+  background: var(--d-bg);
+  border-bottom: 1px solid var(--d-border);
 }

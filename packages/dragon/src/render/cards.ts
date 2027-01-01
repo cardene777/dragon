@@ -8,6 +8,9 @@
  * 見た目の規則も持ち主ごとのカードの図の SVG にだけ書き、ほかの図の SVG と最初に読む script に入れない。
  * この file は後から読む持ち主ごとのカードの図の塊 (`kinds/cards.ts`) だけが読む
  */
+import { orderedRanges } from "./quantity";
+import { currentDesign } from "../look/design";
+import { partReveal, sceneInk } from "./reveal";
 import { type CardTimes, crossPath, drawCard, drawRefusal, MIDDLE, say } from "../blocks/card/draw";
 import { cs } from "../blocks/color/draw";
 import type { CardsColumn, CardsLayout, CardsTotal } from "../kinds/cards/layout";
@@ -16,7 +19,16 @@ import { CARDS_LOOK, CARDS_TYPE } from "../look/cards";
 import { type ColorKey, EASE, LOOK, MOTION } from "../look/values";
 import { partRadius } from "./corner";
 import { ALWAYS, type Shown } from "./ink";
-import { arrowHead, type Ctx, cssFont as font, cssMix as mix, nodeAttr, pathOf, r1, sansOf } from "./parts";
+import {
+  arrowHead,
+  type Ctx,
+  cssFont as font,
+  cssMix as mix,
+  esc, nodeAttr,
+  pathOf,
+  r1,
+  sansOf,
+} from "./parts";
 import { eventAt, stepGroup, windowOf } from "./step-groups";
 
 const L = CARDS_LOOK;
@@ -67,10 +79,22 @@ const CARDS_CSS = [
 /** 列の地と見出し。見出しは上の角だけ丸めた形で、名前と添え書きを持つ */
 function columnFrame(column: CardsColumn, ctx: Ctx): string {
   const { x, y, w, h, head } = column;
-  const r = partRadius(ctx.corner, L.column.radius);
+  const r = ctx.paper ? currentDesign().box.radius : partRadius(ctx.corner, L.column.radius);
   const nameY = y + L.column.nameY;
   const name = say(ctx, "dg-cd-name", x + L.column.nameX, nameY, column.name, T.name, ALWAYS);
-  const sub = column.sub === undefined ? "" : say(ctx, "dg-cd-sub", x + L.column.nameX + textWidth(column.name, T.name) + L.column.subGap, nameY, column.sub, T.sub, ALWAYS);
+  const sub =
+    column.sub === undefined
+      ? ""
+      : say(
+          ctx,
+          "dg-cd-sub",
+          x + L.column.nameX + textWidth(column.name, T.name) + L.column.subGap,
+          nameY,
+          column.sub,
+          T.sub,
+          ALWAYS,
+        );
+  if (ctx.paper) return `<rect class="dg-cd-lane" x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" rx="${r}"/><g data-dragon="column-head">${name}${sub}</g>`;
   const top = `M${r1(x)} ${r1(y + r)}a${r} ${r} 0 0 1 ${r} -${r}H${r1(x + w - r)}a${r} ${r} 0 0 1 ${r} ${r}V${r1(head.y + head.h)}H${r1(x)}Z`;
   return (
     `<rect class="dg-cd-lane" x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" rx="${r}"/>` +
@@ -158,8 +182,12 @@ function totalsBand(layout: CardsLayout, ctx: Ctx): string {
   if (!band) return "";
   const { m } = ctx;
   const labels = layout.columns.map((column, i) => {
-    const sep = i === 0 ? "" : `<path class="dg-cd-sep" d="M${r1(column.x - L.column.gap / 2)} ${r1(band.y + L.total.padY)}V${r1(band.y + band.h - L.total.padY)}"/>`;
-    return `${sep}${say(ctx, "dg-cd-tl", column.x + L.total.padX, band.y + L.total.padY + L.total.row / 2 + T.totalLabel.size * MIDDLE, layout.words.total, T.totalLabel, ALWAYS)}`;
+    const sep =
+      i === 0
+        ? ""
+        : `<path class="dg-cd-sep" d="M${r1(column.x - L.column.gap / 2)} ${r1(band.y + L.total.padY)}V${r1(band.y + band.h - L.total.padY)}"/>`;
+    const note = `${sep}${say(ctx, "dg-cd-tl", column.x + L.total.padX, band.y + L.total.padY + L.total.row / 2 + T.totalLabel.size * MIDDLE, layout.words.total, T.totalLabel, ALWAYS)}`;
+    return note;
   });
   const steps = ctx.t.steps.map((_, s) => {
     const window = windowOf(ctx, s);
@@ -174,15 +202,34 @@ function totalsBand(layout: CardsLayout, ctx: Ctx): string {
           const cell = total.changed
             ? `<rect class="dg-cd-cell dg-a" style="${cs("green")};${m.vis(at, m.last)}" x="${r1(total.x + LOOK.gap / 2)}" y="${r1(total.y + LOOK.gap / 2)}" width="${r1(total.w - LOOK.gap)}" height="${r1(total.h - LOOK.gap)}" rx="${partRadius(ctx.corner, L.total.radius - LOOK.gap / 2)}"/>`
             : "";
-          const before = total.changed && at > window[0] ? `<g class="dg-a" style="${m.kf([[0, { opacity: 1 }], [at, { opacity: 1 }], [at + MOTION.untilFade, { opacity: 0 }], [m.total, { opacity: 0 }]])}">${totalRows(total, ctx, [[window[0], at]], false)}</g>` : "";
+          const changesDuringStep = total.changed && at > window[0];
+          const before = changesDuringStep
+            ? `<g class="dg-a" style="${
+                ctx.paper
+                  ? sceneInk(ctx, [[window[0], at]])
+                  : m.kf([
+                      [0, { opacity: 1 }],
+                      [at, { opacity: 1 }],
+                      [at + MOTION.untilFade, { opacity: 0 }],
+                      [m.total, { opacity: 0 }],
+                    ])
+              }">${totalRows(total, ctx, [[window[0], at]], false)}</g>`
+            : "";
           const shown: Shown[] = [[at, window[1]]];
-          const after = total.changed && at > window[0] ? ` class="dg-a" style="${cs("green")};${m.vis(at, m.last)}"` : total.changed ? ` style="${cs("green")}"` : "";
+          const after = changesDuringStep
+            ? ` class="dg-a" style="${cs("green")};${ctx.paper ? sceneInk(ctx, [[at, m.finish]]) : m.vis(at, m.last)}"`
+            : total.changed
+              ? ` style="${cs("green")}"`
+              : "";
           return `${cell}${before}<g data-dragon="total"${nodeAttr(total.column)}${after}>${totalRows(total, ctx, total.changed ? shown : [window], true)}</g>`;
         })
         .join(""),
     );
   });
-  return `<rect class="dg-cd-band" x="${r1(band.x)}" y="${r1(band.y)}" width="${r1(band.w)}" height="${r1(band.h)}" rx="${partRadius(ctx.corner, L.total.radius)}" ${ctx.sh}/>${labels.join("")}${steps.join("")}`;
+  const panel = `<rect class="dg-cd-band" x="${r1(band.x)}" y="${r1(band.y)}" width="${r1(band.w)}" height="${r1(band.h)}" rx="${partRadius(ctx.corner, L.total.radius)}" ${ctx.sh}/>`;
+  const totals = steps.join("");
+  const headings = labels.join("");
+  return partReveal(ctx, "total-panel", panel + (ctx.paper ? totals + headings : headings + totals), ctx.t.steps[0]?.start ?? 0);
 }
 
 /** 段 `s` に合計を変える最初の出来事 (カードを作る、動かす、消す) の時刻。無ければ `undefined` */
@@ -192,7 +239,34 @@ function changeAt(layout: CardsLayout, ctx: Ctx, s: number): number | undefined 
 }
 
 /** 持ち主ごとのカードの図。列ごとに列の地と見出しと段ごとの組を 1 つの組 (`data-dragon="column"`) に入れ、列の下に合計の帯を置く */
-export function drawCards(layout: CardsLayout, ctx: Ctx): { base: string; css: string; attrs: string } {
+export function drawCards(
+  layout: CardsLayout,
+  ctx: Ctx,
+): { base: string; css: string; attrs: string } {
+  const design = currentDesign();
+  const look = ctx.paper ? design.composition?.cards : undefined;
+  const u = design.type?.unit ?? 1;
+  const paperPaint = look ? `.dg-cd-lane.dg-cd-lane{fill:none}.dg-cd-card.dg-cd-card{stroke-width:${design.surface!.boxStroke/u}}[data-state="created"]>.dg-cd-card.dg-cd-card{stroke-width:${design.surface!.focusStroke/u}}.dg-cd-cn.dg-cd-cn{font-size:${look.name/u}px}.dg-cd-strike.dg-cd-strike{stroke:var(--ink)}[data-cards-plain] [data-cards-owner]:not([data-cards-return-owner]) [data-state="created"]>.dg-cd-card{fill:${design.composition!.quantity.neutralSurface};stroke-width:${design.surface!.boxStroke/u}}` : "";
+  if (layout.simple && ctx.paper) {
+    const ranges = orderedRanges(ctx,3);
+    const open = ranges[0]![0], pay = ranges[1]![0], receive = ranges[2]![0];
+    const finish = ctx.m.finish;
+    const only = (markup:string,a:number,b:number) => `<g class="dg-a" style="${sceneInk(ctx,[[a,b]])}">${markup}</g>`;
+    const body = layout.columns.map(column => {
+      const {x,y,w,h} = column;
+      const frame = `<rect class="dg-cd-lane" x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" rx="${r1(design.box.radius)}"/>`;
+      const name = say(ctx,"dg-cd-name",x+L.column.nameX,y+L.column.nameY,column.name,T.name,ALWAYS);
+      const cards = layout.cards.filter(card=>card.column===column.id).map(seat => {
+        const draw = (s: typeof seat, a: number, b: number) => drawCard(s,layout.words,ctx,{at:a,window:[a,b],plain:true});
+        if (seat.state === "removed") return only(partReveal(ctx,"card",draw({...seat,state:"kept",event:undefined},0,pay),open),0,pay) +
+          only(partReveal(ctx,"removed-card",draw(seat,pay,finish),pay),pay,finish);
+        return partReveal(ctx,"card",draw(seat,0,finish),seat.state==="created"?receive:open);
+      }).join("");
+      const returns = layout.cards.some(card=>card.column === column.id && card.state === "removed");
+      return `<g data-cards-owner="${esc(column.id)}"${returns ? ' data-cards-return-owner=""' : ""}>${partReveal(ctx,"owner",frame+name,open)}${cards}</g>`;
+    }).join("");
+    return {base:`<g data-cards-plain="">${body}</g>`,css:CARDS_CSS+paperPaint,attrs:' data-diagram="cards"'};
+  }
   const targets = callTargets(layout, ctx);
   const columns = layout.columns.map((column) => {
     const steps: string[] = [];
@@ -219,7 +293,15 @@ export function drawCards(layout: CardsLayout, ctx: Ctx): { base: string; css: s
         .join("");
       steps.push(stepGroup(ctx, s, `${empty}${cards}${refusals}${calls(layout, column.id, s, ctx, window)}`));
     }
-    return `<g data-dragon="column"${nodeAttr(column.id)} style="${cs("slate")}">${columnFrame(column, ctx)}${steps.join("")}</g>`;
+    const first = ctx.paper
+      ? layout.cards.find((card) => card.column === column.id && card.event !== undefined)
+      : undefined;
+    const at = first ? eventAt(ctx, first.step, first.event) : (ctx.t.steps[0]?.start ?? 0);
+    return `<g data-dragon="column"${nodeAttr(column.id)} style="${cs("slate")}">${partReveal(ctx, "column-heading", columnFrame(column, ctx) + steps.join(""), at)}</g>`;
   });
-  return { base: `<g class="dg-cd">${columns.join("")}${totalsBand(layout, ctx)}</g>`, css: CARDS_CSS, attrs: ` data-diagram="cards"` };
+  return {
+    base: `<g class="dg-cd">${columns.join("")}${totalsBand(layout, ctx)}</g>`,
+    css: CARDS_CSS + paperPaint,
+    attrs: ` data-diagram="cards"`,
+  };
 }

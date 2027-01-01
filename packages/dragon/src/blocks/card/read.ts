@@ -17,7 +17,7 @@ import { amountOf } from "./amount";
 import type { CardItem } from "./block";
 
 /** カードの行に書ける属性の鍵。`mark` は印を出す列ごとに繰り返せる */
-const CARD_ATTRS: readonly string[] = ["amount", "total", "mark"];
+const CARD_ATTRS: readonly string[] = ["amount", "total", "mark", "icon"];
 /** 繰り返せる属性の鍵 */
 const MANY: readonly string[] = ["mark"];
 
@@ -173,11 +173,13 @@ function readItem(source: SourceLine, state: ParseState): void {
   const total = read.get("total");
   if (total && total.value !== "none") throw fail(source, valueAt(source, "total", total), m.cardsTotal);
   const marks = readMarks(source, read.get("mark"), state);
+  const icon = read.get("icon")?.value;
   const card: CardItem = {
     id,
     name: label ?? id,
     in: columns,
     ...(amount ? { amount: amount.value } : {}),
+    ...(icon ? {icon} : {}),
     ...(total ? { total: "none" as const } : {}),
     ...(marks.length > 0 ? { mark: marks } : {}),
   };
@@ -221,6 +223,7 @@ function readRefuse(source: SourceLine, state: ParseState): void {
 const itemLine = (card: CardItem, made: boolean): string =>
   `item ${card.id}${made ? ` as ${name(card.name)}` : shown(card.id, card.name)} in ${card.in.join(", ")}${attrs([
     ["amount", card.amount],
+    ["icon", card.icon],
     ["total", card.total],
     ...(card.mark ?? []).map((id): [string, string] => ["mark", id]),
   ])}`;

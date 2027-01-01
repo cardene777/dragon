@@ -1,0 +1,6 @@
+chart 支払い [shape: dots, unit: 2, unit-label: 人, mark: person]
+item card as カード
+item cash as 現金
+step 数える
+  set card: 8
+  set cash: 6

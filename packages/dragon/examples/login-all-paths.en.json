@@ -11,7 +11,7 @@
       {
         "id": "done",
         "name": "Signed in",
-        "color": "green"
+        "color": "blue"
       },
       {
         "id": "err",

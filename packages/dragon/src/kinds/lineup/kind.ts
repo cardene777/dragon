@@ -6,7 +6,9 @@
 import type { Kind } from "../kind";
 
 export const kind: Kind = {
+  detail: { headings: "lanes", targets: ["box", "edge"] },
   name: "lineup",
+  boxColors: "category",
   accepts: ["place", "attach-to-box", "attach-to-figure"],
   later: true,
 };

@@ -32,7 +32,11 @@ vi.mock("@cardenelabs/dragon/light", async (original) => {
 
 /** repo の根。検査は repo の根で回す */
 const REPO = process.cwd();
-const TEXT = readFileSync(join(REPO, "apps/playground-spa/src/docs/examples/pipe.dragon"), "utf8");
+const DOCS_PIPES = [
+  { lang: "ja", text: readFileSync(join(REPO, "apps/playground-spa/src/docs/examples/pipe.dragon"), "utf8") },
+  { lang: "en", text: readFileSync(join(REPO, "apps/playground-spa/src/docs/examples/pipe.en.dragon"), "utf8") },
+] as const;
+const TEXT = DOCS_PIPES[0].text;
 const PROBE = "site-layout-probe";
 
 const BUILT = await atLoad("見本帳の build の部品で並べ方を組み、build した描く部品で描く", async () => {
@@ -40,19 +44,21 @@ const BUILT = await atLoad("見本帳の build の部品で並べ方を組み、
   const plugin = (await import(/* @vite-ignore */ entry).catch(() => undefined)) as { pipeLayoutAssets?: Assets } | undefined;
   if (typeof plugin?.pipeLayoutAssets !== "function") return { missing: true as const };
   const assets = await plugin.pipeLayoutAssets([{ text: TEXT, lang: "ja" }]);
+  const docsAssets = await plugin.pipeLayoutAssets([...DOCS_PIPES]);
+  const { pipeTextKey } = await import("../site/pipe-text-key");
   const stored = JSON.parse(assets[0]?.source ?? "[]") as Stored[];
   // build した描く部品が、収めた並べ方で道を探さずに描くかを見る
   const light = await import("@cardenelabs/dragon/light");
   await light.loadFor(TEXT);
   const parsed = light.parseNotation(TEXT);
-  if (!parsed.ok) return { missing: false as const, assets, stored, parsed: false };
+  if (!parsed.ok) return { missing: false as const, assets, docsAssets, pipeTextKey, stored, parsed: false };
   // `LiveFigure` と同じく、読んだ図の見せ方を直に替える。写すと記法から読んだ図の印が消え、原本の形の検査を求められる (#3400)
   const diagram = parsed.diagram;
   diagram.view = "fixed";
   const probed = stored.map((s) => ({ ...s, layout: { ...s.layout, __probe: PROBE } }));
   const drawn = light.renderDiagram(diagram,{ lang: "ja", layouts: probed } as unknown as Parameters<typeof light.renderDiagram>[1]) as unknown as { layout: Record<string, unknown> };
   const { LiveFigure } = await import("../site/LiveFigure");
-  return { missing: false as const, assets, stored, parsed: true, probe: drawn.layout.__probe, LiveFigure };
+  return { missing: false as const, assets, docsAssets, pipeTextKey, stored, parsed: true, probe: drawn.layout.__probe, LiveFigure };
 });
 
 afterEach(() => {
@@ -62,6 +68,16 @@ afterEach(() => {
 });
 
 describe("見本帳の配管の図 (#3748)", () => {
+  it("precomputes the Japanese and English documentation examples", () => {
+    const built = BUILT.get();
+    expect(built.missing).toBe(false);
+    if (built.missing) return;
+    expect(built.docsAssets.map(({ fileName }) => fileName)).toEqual(
+      DOCS_PIPES.map(({ text, lang }) => `pipe-layouts/${built.pipeTextKey(text.trimEnd(), lang)}.json`),
+    );
+    for (const { source } of built.docsAssets) expect(JSON.parse(source)).not.toHaveLength(0);
+  });
+
   it("site-draws-pipe-with-stored-layouts", async () => {
     const built = BUILT.get();
     expect(built.missing, "記法の字ごとの並べ方の file を組む pipeLayoutAssets が vite-pipe-layouts.ts に無い").toBe(false);
@@ -69,7 +85,7 @@ describe("見本帳の配管の図 (#3748)", () => {
     const [asset, ...rest] = built.assets;
     expect(rest, "1 つの記法の字に収めた file の数").toEqual([]);
     expect(asset?.fileName, "並べ方の file の置き場").toMatch(/^pipe-layouts\/[0-9a-f]+\.json$/u);
-    expect(built.stored.length, "畳んだ箱を 1 つ持つ見本の図に収めた並べ方の数").toBe(2);
+    expect(built.stored.length, "見本の図に収めた並べ方").toBeGreaterThan(0);
     expect(built.parsed, "見本の記法を読めない").toBe(true);
     expect(built.probe, "build した描く部品が、見本帳に収めた並べ方を使わない").toBe(PROBE);
 

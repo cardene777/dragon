@@ -1,3 +1,4 @@
+import { boxLook, currentDesign } from "../../look/design";
 /**
  * 組んだ親の描き方 (#3233、#3348)。
  *
@@ -10,13 +11,39 @@ import type { TreeLink, TreePlaced } from "../../kinds/tree/layout";
 import { EASE, LOOK, TYPE } from "../../look/values";
 import type { EdgeTime } from "../../timeline";
 import { frameShape, partRadius } from "../../render/corner";
-import { type Ctx, esc, pathOf, r1, write } from "../../render/parts";
+import { type Ctx, esc, pathOf, r1, svgIdPart, write } from "../../render/parts";
+import { partInk } from "../../render/reveal";
 import { glyph } from "../icon/draw";
+import { penStroke } from "../edge/draw";
 
 /** 子から親への木の線 `l`。`time` の線の時刻で引き始め、引き終えた後も最後まで残す。線の跡を重なりの数えに足す */
 export function treeLink(l: TreeLink, time: EdgeTime, ctx: Ctx): string {
   const { m } = ctx;
-  ctx.traces.push({ from: l.from, to: l.to, points: l.points, shown: [[time.start, Number.POSITIVE_INFINITY]] });
+  ctx.traces.push({
+    from: l.from,
+    to: l.to,
+    points: l.points,
+    shown: [[time.start, Number.POSITIVE_INFINITY]],
+  });
+  if (ctx.paper) {
+    const done = ctx.t.steps[time.step + 1]?.start;
+    const design = currentDesign();
+    const width = design.composition!.tree.stroke / (design.type?.unit ?? 1);
+    const id = `dg-tree-pen-${ctx.id}-${svgIdPart(l.from)}`;
+    const d = pathOf(l.points, ctx.corner);
+    return penStroke(
+      ctx,
+      id,
+      d,
+      "dg-tree-l",
+      partInk(ctx, time.start, done, ctx.pagePlayback ? 0 : undefined),
+      time.start,
+      time.drawn,
+      width,
+      ` data-tree-link="${esc(l.from)}" data-detail-wire="${esc(l.from)}>${esc(l.to)}" data-reveal="wire"`,
+      `stroke-width:${width}`,
+    );
+  }
   const kf = m.kf([
     [0, { opacity: 0, "stroke-dashoffset": 1 }],
     [time.start, { opacity: 0, "stroke-dashoffset": 1 }, EASE.inOut],
@@ -32,17 +59,39 @@ export function treeLink(l: TreeLink, time: EdgeTime, ctx: Ctx): string {
  * 木の箱 `n` の枠と根の絵柄と字。`act` は線の両端になった段の間に縁へ色を付ける動き (両端にならない箱は `undefined`)、
  * `at` は箱が現れる時刻で、字はその時刻から書く
  */
-export function treeBox(n: TreePlaced, act: string | undefined, at: number, ctx: Ctx): string {
+export function treeBox(
+  n: TreePlaced,
+  act: string | undefined,
+  at: number,
+  ctx: Ctx,
+  focused = ctx.primaryBox === n.id,
+): string {
   const T = LOOK.tree;
-  const B = LOOK.box;
-  const radius = n.root ? T.root.radius : T.radius;
+  const B = boxLook();
+  const radius = ctx.paper ? B.radius : n.root ? T.root.radius : T.radius;
   const rect = (cls: string, extra = ""): string =>
     frameShape(ctx.corner, ` class="${cls}"${extra}`, n, `<rect class="${cls}" x="${r1(n.x)}" y="${r1(n.y)}" width="${r1(n.w)}" height="${n.h}" rx="${radius}"${extra}/>`);
   const frame = `${act ? `<g class="dg-a" style="${act}">${rect("dg-halo")}</g>` : ""}${rect("dg-st", ` ${ctx.sh}`)}${act ? `<g class="dg-a" style="${act}">${rect("dg-on")}</g>` : ""}`;
-  const ix = n.x + T.root.iconX + B.icon / 2;
-  const mark = n.root
-    ? `<rect class="dg-ic" x="${r1(ix - B.icon / 2)}" y="${r1(n.cy - B.icon / 2)}" width="${B.icon}" height="${B.icon}" rx="${partRadius(ctx.corner, B.iconRadius)}"/>${glyph("tree", ix, n.cy, B.iconScale)}`
-    : "";
+  const hand = currentDesign().surface?.shortBox;
+  const icon = hand ? Math.min(B.icon, n.h - 2 * hand.pad) : B.icon;
+  const textX = hand ? Math.max(T.root.textX, T.root.iconX + icon + hand.gap) : T.root.textX;
+  const ix = n.x + T.root.iconX + icon / 2;
+  const design = currentDesign();
+  const mark = ctx.paper
+    ? n.icon
+      ? glyph(
+          n.icon,
+          n.cx,
+          (n.baselines[0] ?? n.cy) -
+            (n.styles[0]?.size ?? TYPE.boxName.size) * 0.8 -
+            design.composition!.iconBox.gap / (design.type?.unit ?? 1) -
+            B.icon / 2,
+          B.iconScale,
+        )
+      : ""
+    : n.root
+      ? `<rect class="dg-ic" x="${r1(ix - B.icon / 2)}" y="${r1(n.cy - B.icon / 2)}" width="${B.icon}" height="${B.icon}" rx="${partRadius(ctx.corner, B.iconRadius)}"/>${glyph("tree", ix, n.cy, icon === B.icon ? B.iconScale : (B.iconScale * icon) / B.icon)}`
+      : "";
   const shown: [number, number][] = [[at, Number.POSITIVE_INFINITY]];
   const texts = n.lines
     .map((line, k) => {
@@ -58,8 +107,11 @@ export function treeBox(n: TreePlaced, act: string | undefined, at: number, ctx:
                 ? "dg-tree-rn"
                 : "dg-tree-one";
       const baseline = n.baselines[k] ?? n.cy;
-      return n.root ? write(ctx.ink, cls, n.x + T.root.textX, baseline, line, style, shown) : write(ctx.ink, cls, n.cx, baseline, line, style, shown, "middle");
+      return n.root && !ctx.paper
+        ? write(ctx.ink, cls, n.x + textX, baseline, line, style, shown)
+        : write(ctx.ink, cls, n.cx, baseline, line, style, shown, "middle");
     })
     .join("");
-  return `${frame}${mark}${texts}`;
+  const contents = `${frame}${mark}${texts}`;
+  return focused ? `<g data-box-focus="">${contents}</g>` : contents;
 }

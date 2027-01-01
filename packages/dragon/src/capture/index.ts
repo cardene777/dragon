@@ -26,6 +26,7 @@ import { FILM_SCALE, makeFilm, planFilm, planGifFrames } from "../export/film";
 import { clearJudge, showJudge } from "../render/judge-show";
 import { DEFAULT_LANG, type NotationLang } from "../words";
 import { cycleOf, picture, type Picture, shownAt, type StepParts, stepPicture } from "./picture";
+import { visibleFigure } from "./figure";
 
 export { captureHtml, type HtmlOptions } from "./html";
 
@@ -52,16 +53,26 @@ export async function captureFrames(options: {
   const count = Math.max(1, Math.ceil(options.total * fps));
   const box = await makeFilm(TOOLS, {width:options.width,height:options.height,scale:1,fps,mp4:options.format==="mp4",gifFrames:options.format==="gif"?planGifFrames(options.total,fps,fps,count):[]});
   try {
-  const check = () => options.signal?.throwIfAborted();
-  if (options.format === "gif") {
-    for (let i=0;i<4;i++) {check();box.sample(await options.draw(options.total*i/4));}
-    box.seal();
-  }
-  for(let i=0;i<count;i++) {check();await box.push(await options.draw(i/fps),i);options.onProgress?.((i+1)/count);}
-  check();const made=await box.finish();
-  const bytes=options.format==="gif"?made.gif:made.mp4;
-  if(!bytes)throw new Error("動画を作成できませんでした");
-  return new Blob([bytes as BlobPart],{type:options.format==="gif"?"image/gif":"video/mp4"});
+    const check = () => options.signal?.throwIfAborted();
+    if (options.format === "gif") {
+      for (let i = 0; i < 4; i++) {
+        check();
+        box.sample(await options.draw((options.total * i) / 4));
+      }
+      box.seal();
+    }
+    for (let i = 0; i < count; i++) {
+      check();
+      await box.push(await options.draw(i / fps), i);
+      options.onProgress?.((i + 1) / count);
+    }
+    check();
+    const made = await box.finish();
+    const bytes = options.format === "gif" ? made.gif : made.mp4;
+    if (!bytes) throw new Error("動画を作成できませんでした");
+    return new Blob([bytes as BlobPart], {
+      type: options.format === "gif" ? "image/gif" : "video/mp4",
+    });
   } catch (error) {
     try { await box.cancel(); } catch (cleanup) { throw new AggregateError([error,cleanup],"動画の作成と終了処理に失敗しました"); }
     throw error;
@@ -100,14 +111,30 @@ function stepParts(figure: CaptureFigure, lang: NotationLang): StepParts | undef
 }
 
 /** 止め絵を撮る写し。段の印で列を照らす図は全ての段を照らさずに見せる */
-function stillOf(figure: CaptureFigure, lang: NotationLang): Promise<Picture> {
+function stillOf(
+  figure: CaptureFigure,
+  lang: NotationLang,
+  displayed = false,
+  transparent = false,
+): Promise<Picture> {
   const parts = stepParts(figure, lang);
-  return parts ? stepPicture(figure, lang, parts) : picture(figure as SVGSVGElement, lang);
+  return parts
+    ? stepPicture(figure, lang, parts)
+    : picture(figure as SVGSVGElement, lang, false, displayed, transparent);
+}
+
+function stillFigure(root: CaptureFigure, lang: NotationLang): CaptureFigure {
+  if (isSvg(root) || STEP_PARTS[root.getAttribute("data-dragon") ?? ""]) return root;
+  const figure = visibleFigure(root);
+  if (!figure) throw new Error(TEXT[lang].notFigure);
+  return figure;
 }
 
 export interface CaptureOptions {
   /** 断りの文の言葉。既定は英語 */
   lang?: NotationLang;
+  /** Remove the paper background from a still image. */
+  transparent?: boolean;
 }
 
 export interface StillOptions extends CaptureOptions {
@@ -120,6 +147,8 @@ export interface StillOptions extends CaptureOptions {
 }
 
 export interface FilmOptions extends CaptureOptions {
+  /** Use the page overview for the last second. */
+  overview?: SVGSVGElement;
   /** 作る形。既定は mp4 と GIF の両方 */
   formats?: readonly ("mp4" | "gif")[];
   /** mp4 の 1 秒のコマの数。既定は 30 */
@@ -164,9 +193,20 @@ export async function canCaptureMp4(): Promise<boolean> {
  */
 export async function capturePng(svg: CaptureFigure, options: StillOptions = {}): Promise<Blob> {
   const lang = options.lang ?? DEFAULT_LANG;
-  if (!isSvg(svg) || stepParts(svg, lang)) return pngOf(await (await stillOf(svg, lang)).draw(0, options.scale ?? FILM_SCALE, options.background));
+  const root = svg;
+  svg = stillFigure(svg, lang);
+  if (!isSvg(svg) || stepParts(svg, lang))
+    return pngOf(
+      await (await stillOf(svg, lang)).draw(0, options.scale ?? FILM_SCALE, options.background),
+    );
   const at = options.at ?? shownAt(svg);
-  const shot = await picture(svg, lang);
+  const shot = await picture(
+    svg,
+    lang,
+    false,
+    root !== svg || svg.hasAttribute("data-settled-overview"),
+    options.transparent,
+  );
   const style = svg.ownerDocument.defaultView?.getComputedStyle(svg);
   // 時刻が読めない図 (動きの無い図) は、写した `--at` のまま止める
   const t = at ?? (Number.parseFloat(style?.getPropertyValue("--at") ?? "") || 0);
@@ -178,8 +218,20 @@ export async function capturePng(svg: CaptureFigure, options: StillOptions = {})
  * 判定の表は全ての段を照らさずに見せる。書き出す絵の形 (#3891) はそのまま SVG にし、頁の表は写しを `foreignObject` に包む (#3937)。
  * ブラウザでない道具は `foreignObject` を描かないので、書き出す窓は書き出す絵の形を渡す
  */
-export async function captureSvg(svg: CaptureFigure, options: CaptureOptions = {}): Promise<string> {
-  return (await stillOf(svg, options.lang ?? DEFAULT_LANG)).svg();
+export async function captureSvg(
+  svg: CaptureFigure,
+  options: CaptureOptions = {},
+): Promise<string> {
+  const lang = options.lang ?? DEFAULT_LANG;
+  const figure = stillFigure(svg, lang);
+  return (
+    await stillOf(
+      figure,
+      lang,
+      figure !== svg || figure.hasAttribute("data-settled-overview"),
+      options.transparent,
+    )
+  ).svg();
 }
 
 /** 頁に描いた dragon の図の動きを 1 周撮り、mp4 と GIF に詰める。地は図の地の色 (`--bg`) で塗る */
@@ -194,16 +246,53 @@ export async function captureFilm(svg: CaptureFigure, options: FilmOptions = {})
   if (parts && !steps?.length) throw new Error(TEXT[lang].noSteps);
   const total = options.timeline?.total ?? (isSvg(svg) && !parts ? cycleOf(svg) : undefined);
   if (total === undefined) throw new Error(TEXT[lang].noCycle);
-  const stills = options.timeline?.stills ?? Array.from({ length: 7 }, (_, k) => (total * (k + 1)) / 8);
-  const plan = planFilm({ total, stills }, { mp4, gif, fps: options.fps, gifFps: options.gifFps });
-  const shot = parts ? await stepPicture(svg, lang, parts, steps?.map((step) => step.start)) : await picture(svg as SVGSVGElement, lang, true);
-  const background = svg.ownerDocument.defaultView?.getComputedStyle(svg).getPropertyValue("--bg").trim() || "#ffffff";
-  const box = await makeFilm(TOOLS, { width: shot.width, height: shot.height, scale: FILM_SCALE, fps: plan.fps, mp4: plan.mp4, gifFrames: plan.gifFrames });
+  const stills =
+    options.timeline?.stills ?? Array.from({ length: 7 }, (_, k) => (total * (k + 1)) / 8);
+  const plan = planFilm(
+    { total, stills },
+    { mp4, gif, fps: options.fps, gifFps: options.gifFps, holdOverview: Boolean(options.overview) },
+  );
+  const shot = parts
+    ? await stepPicture(
+        svg,
+        lang,
+        parts,
+        steps?.map((step) => step.start),
+      )
+    : await picture(svg as SVGSVGElement, lang, true);
+  const background =
+    svg.ownerDocument.defaultView?.getComputedStyle(svg).getPropertyValue("--bg").trim() ||
+    "#ffffff";
+  let ending: HTMLCanvasElement | undefined;
+  if (options.overview) {
+    const overview = await picture(options.overview, lang);
+    const art = await overview.draw(cycleOf(options.overview) ?? 0, FILM_SCALE, background);
+    ending = svg.ownerDocument.createElement("canvas");
+    ending.width = shot.width * FILM_SCALE;
+    ending.height = shot.height * FILM_SCALE;
+    const canvas = ending.getContext("2d")!;
+    canvas.fillStyle = background;
+    canvas.fillRect(0, 0, ending.width, ending.height);
+    const scale = Math.min(ending.width / art.width, ending.height / art.height, 1);
+    canvas.drawImage(art, 0, 0, art.width * scale, art.height * scale);
+  }
+  const frameAt = (t: number) =>
+    ending && plan.holdFrom !== undefined && t >= plan.holdFrom
+      ? Promise.resolve(ending)
+      : shot.draw(t, FILM_SCALE, background);
+  const box = await makeFilm(TOOLS, {
+    width: shot.width,
+    height: shot.height,
+    scale: FILM_SCALE,
+    fps: plan.fps,
+    mp4: plan.mp4,
+    gifFrames: plan.gifFrames,
+  });
   if (plan.gifFrames.length) {
-    for (const t of plan.samples) box.sample(await shot.draw(t, FILM_SCALE, background));
+    for (const t of plan.samples) box.sample(await frameAt(t));
     box.seal();
   }
-  for (let i = 0; i < plan.frames; i++) await box.push(await shot.draw(i / plan.fps, FILM_SCALE, background), i);
+  for (let i = 0; i < plan.frames; i++) await box.push(await frameAt(i / plan.fps), i);
   const made = await box.finish();
   return {
     frames: plan.frames,

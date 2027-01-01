@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 持ち主ごとのカードの図 (#3846)。
+ * 受け渡し図 (#3846)。
  *
  * 持ち主ごとの縦の列を横に並べ、カードを列の中に上から積み、段でカードができ、消え、動き、断られる様子を追う図。原本のJSONの`kind`は`cards`。
  * `box`が列で、書いた順に左から並ぶ。`item <id> as <名前> in <列>, <列>`がカードで、`in`に書いた全ての列に1枚ずつ写しが載る。
@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { api, type Json, type LineError } from "./diagram-support";
 import { draw, type Layout, type Player, type Rect, type Rendered } from "./render-support";
+import { drawOverview } from "../src/render/draw";
 import "../src/kind-use/architecture";
 import "../src/kind-use/sequence";
 import "../src/kind-use/state";
@@ -382,13 +383,18 @@ afterEach(() => {
 });
 
 /** 図を頁に置き、段1の止め絵で止める。置けなければ断りの文を名指して落とす */
-function mount(diagram: Json, lang: Lang = "ja"): { host: HTMLElement; player: Player } {
+function mount(
+  diagram: Json,
+  lang: Lang = "ja",
+  controls?: "full",
+  design?: "classic",
+): { host: HTMLElement; player: Player } {
   const host = document.createElement("div");
   document.body.appendChild(host);
   let player: Player | undefined;
   let refusal = "";
   try {
-    player = draw("mountDiagram")(host, diagram, { lang, pausedAt: 0 });
+    player = draw("mountDiagram")(host, diagram, { lang, pausedAt: 0, controls, design });
   } catch (error) {
     refusal = String(error);
   }
@@ -527,9 +533,14 @@ describe("持ち主ごとのカードの図の原本のJSON (#3846)", () => {
     }
     // 列は原本の箱 (blocks.box) で、書いた順に並ぶ
     const note = parsed(NOTE) as unknown as { blocks?: { box?: { id: string }[] } };
-    expect(note.blocks?.box?.map((b) => b.id), "NOTEの原本の箱").toEqual([...COLUMNS]);
-    // 持ち主ごとのカードの図でも形の検査は箱の欄を確かめ、知らない欄を持つ箱は通さない
-    const bad = structuredClone(parsed(NOTE)) as unknown as { blocks?: { box?: Record<string, unknown>[] } };
+    expect(
+      note.blocks?.box?.map((b) => b.id),
+      "NOTEの原本の箱",
+    ).toEqual([...COLUMNS]);
+    // 受け渡し図でも形の検査は箱の欄を確かめ、知らない欄を持つ箱は通さない
+    const bad = structuredClone(parsed(NOTE)) as unknown as {
+      blocks?: { box?: Record<string, unknown>[] };
+    };
     const first = bad.blocks?.box?.[0];
     if (first) first.bogus = 1;
     expect(validate(bad as unknown as Json).ok, "知らない欄を持つ箱の持ち主ごとのカードの図が形の検査を通る").toBe(false);
@@ -627,15 +638,27 @@ describe("持ち主ごとのカードの図の記法 (#3846)", () => {
     for (const kind of ["sequence", "architecture", "state"] as const) {
       const text = [`${kind} カードの語の名札`, "box cards as カード", "box refuse as 断る", "box db", "step 送る", "  say 送る。", "  cards -> refuse: 送る", "  refuse -> db: 戻す"].join("\n");
       const read = parse(text);
-      expect(read.ok, `${kind}でcardsとrefuseを名札にした箱が読めない: ${read.ok ? "" : JSON.stringify(read.errors)}`).toBe(true);
-      const diagram = (read.ok ? read.diagram : {}) as unknown as { blocks?: { box?: { id: string }[] }; steps?: { events: { type: string; from?: string; to?: string }[] }[] };
-      expect(diagram.blocks?.box?.map((b) => b.id), `${kind}の箱の名札`).toEqual(["cards", "refuse", "db"]);
-      expect(diagram.steps?.[0]?.events.map((e) => ({ type: e.type, from: e.from, to: e.to })), `${kind}のcardsとrefuseから出る線`).toEqual([
+      expect(
+        read.ok,
+        `${kind}でcardsとrefuseを名札にした箱が読めない: ${read.ok ? "" : JSON.stringify(read.errors)}`,
+      ).toBe(true);
+      const diagram = (read.ok ? read.diagram : {}) as unknown as {
+        blocks?: { box?: { id: string }[] };
+        steps?: { events: { type: string; from?: string; to?: string }[] }[];
+      };
+      expect(
+        diagram.blocks?.box?.map((b) => b.id),
+        `${kind}の箱の名札`,
+      ).toEqual(["cards", "refuse", "db"]);
+      expect(
+        diagram.steps?.[0]?.events.map((e) => ({ type: e.type, from: e.from, to: e.to })),
+        `${kind}のcardsとrefuseから出る線`,
+      ).toEqual([
         { type: "edge", from: "cards", to: "refuse" },
         { type: "edge", from: "refuse", to: "db" },
       ]);
     }
-    // 持ち主ごとのカードの図の中では、段の中のrefuseは断る行で、refuseという名札への線ではない
+    // 受け渡し図の中では、段の中のrefuseは断る行で、refuseという名札への線ではない
     const note = parse(NOTE);
     expect(note.ok, `持ち主ごとのカードの図のrefuseの行が読めない: ${note.ok ? "" : JSON.stringify(note.errors)}`).toBe(true);
     if (!note.ok) return;
@@ -941,8 +964,31 @@ describe("持ち主ごとのカードの図の並べ方と段 (#3846)", () => {
     }
   });
 
+  it("cards-reader-has-columns-and-selectable-cards", () => {
+    const holder = new DOMParser().parseFromString(
+      drawOverview(parsed(NOTE), { lang: "ja" }).svg,
+      "image/svg+xml",
+    );
+    const figure = holder.querySelector('[data-diagram="cards"]:has([data-picture-part])');
+    expect(figure).not.toBeNull();
+    const owners = [...figure!.querySelectorAll("[data-picture-part]")];
+    for (const id of COLUMNS) {
+      expect(
+        owners.some((owner) => owner.getAttribute("data-picture-part") === id),
+        id,
+      ).toBe(true);
+    }
+    for (const id of Object.keys(CARD_NAMES)) {
+      const card = [...figure!.querySelectorAll("[data-detail-id]")].find(
+        (item) =>
+          item.getAttribute("data-detail-id") === id && item.querySelector("[data-detail-row-hit]"),
+      );
+      expect(card?.textContent, id).toContain(CARD_NAMES[id]);
+    }
+  });
+
   it("cards-dom-carries-the-promised-marks", () => {
-    const { host } = mount(parsed(NOTE));
+    const { host } = mount(parsed(NOTE), "ja", "full", "classic");
     const root = host.querySelector('[data-dragon="player"]');
     expect(root, '図の根 ([data-dragon="player"]) が無い').not.toBeNull();
     if (!root) return;

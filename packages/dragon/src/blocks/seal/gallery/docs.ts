@@ -4,4 +4,4 @@
  */
 import type { BlockDocs, None } from "../../gallery";
 
-export const docs: BlockDocs | None = { none: "使い方の頁の列の図の節は本文が書き方をまとめて持つ" };
+export const docs: BlockDocs | None = { none: "使い方のページの列の図の節は本文が書き方をまとめて持つ" };

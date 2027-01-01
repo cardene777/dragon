@@ -68,7 +68,11 @@ const DAML = fixture("mesh-call-home-daml-400.dragon");
 const draw = (text: string): { layout: PipeLayout; svg: string } => {
   const parsed = dragon.parseNotation(text);
   if (!parsed.ok) throw new Error(parsed.errors.map((e) => e.message).join(" / "));
-  const drawn = dragon.renderDiagram(parsed.diagram, { lang: "ja" });
+  const drawn = dragon.renderDiagram(parsed.diagram, {
+    lang: "ja",
+    design: "classic",
+    line: "ruler",
+  });
   return { layout: drawn.layout as unknown as PipeLayout, svg: drawn.svg };
 };
 /** 描いた図の数の端数で落ちないための許し (px) */

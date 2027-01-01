@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 試す図の舞台の検査の場面 (#3597)。
+ * シミュレーション図の舞台の検査の場面 (#3597)。
  *
  * 検査の場面は、箱 (`inspect <箱>`) が届いた物を開け、字下げした `test` の行を書いた順に走らせ、`fail` の条件が成り立つ検査で落ちる舞台。
  * 全ての検査が通れば `ok` の字を、1 つでも落ちれば `ng` の字を応答として `to` の箱へ送る。
@@ -12,12 +12,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkText } from "../src/check";
-// `dragon check --layout` と同じく、崩れを数える前に描く部品を読む。この検査は試す図だけを描くので、共通の登録と試す図の登録だけを読む (#3763)
+// `dragon check --layout` と同じく、崩れを数える前に描く部品を読む。この検査はシミュレーション図だけを描くので、共通の登録とシミュレーション図の登録だけを読む (#3763)
 import "../src/kinds/basics";
 import "../src/kind-use/try";
 import { api } from "./diagram-support";
 import { draw } from "./render-support";
-import { mountTry, releaseTry, sessionOf, type TryPlayer } from "./try-support";
+import { mountClassicTry as mountTry, releaseTry, sessionOf, type TryPlayer } from "./try-support";
 
 const EXAMPLES = join(process.cwd(), "packages/dragon/examples");
 const LOOKS = ["circuit", "paper", "iso"] as const;
@@ -112,22 +112,30 @@ const pressedEvents = (player: TryPlayer): Event[] => sessionNow(player).steps.s
 const ofType = (events: Event[], type: string): Event[] => events.filter((event) => event.type === type);
 
 function lastBoard(player: TryPlayer): Board {
-  const rendered = draw("renderDiagram")(sessionOf(player), { lang: "ja" });
-  const states = (rendered.layout as unknown as { stage?: { states?: Board[] } }).stage?.states ?? [];
+  const rendered = draw("renderDiagram")(sessionOf(player), {
+    design: "classic",
+    line: "ruler",
+    lang: "ja",
+  });
+  const states =
+    (rendered.layout as unknown as { stage?: { states?: Board[] } }).stage?.states ?? [];
   expect(states.length, "舞台の段ごとの様子が無い").toBeGreaterThan(0);
   return states[states.length - 1] as Board;
 }
 
 /** 描いた SVG の見た目の名前 */
 function drawnLook(diagram: unknown): string | null {
-  const svg = draw("renderDiagram")(diagram, { lang: "ja" }).svg;
+  const svg = draw("renderDiagram")(diagram, { design: "classic", line: "ruler", lang: "ja" }).svg;
   const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
   return doc.querySelector("[data-look]")?.getAttribute("data-look") ?? null;
 }
 
 describe("検査の場面の記法 (#3597)", () => {
   it("inspect-notation-round-trip", () => {
-    const diagram = parsed(INSPECT) as { kind?: string; blocks?: { stage?: Record<string, unknown> } };
+    const diagram = parsed(INSPECT) as {
+      kind?: string;
+      blocks?: { stage?: Record<string, unknown> };
+    };
     expect(diagram.kind, "検査の場面の図の種類").toBe("try");
     const stage = diagram.blocks?.stage as { boxes?: unknown[]; groups?: unknown[]; script?: unknown[]; inspect?: unknown } | undefined;
     expect(stage, "検査の場面の行が原本の舞台の欄 (blocks.stage) に入らない").toBeDefined();
@@ -249,7 +257,9 @@ describe("canton-checks の検査の場面の見本 (#3597)", () => {
     expect(existsSync(file), "packages/dragon/examples に canton-checks.dragon が無い").toBe(true);
     if (!existsSync(file)) return;
     const text = readFileSync(file, "utf8");
-    const diagram = parsed(text) as { blocks?: { stage?: { inspect?: { tests?: unknown[]; look?: string } } } };
+    const diagram = parsed(text) as {
+      blocks?: { stage?: { inspect?: { tests?: unknown[]; look?: string } } };
+    };
     expect(diagram.blocks?.stage?.inspect?.tests, "見本の検査").toHaveLength(5);
     expect(diagram.blocks?.stage?.inspect?.look, "見本は既定の見た目で書く").toBeUndefined();
     for (const look of LOOKS) {

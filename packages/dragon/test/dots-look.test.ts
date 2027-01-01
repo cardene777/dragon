@@ -2,12 +2,12 @@
 /**
  * 点で数える見た目 (#3635)。
  *
- * 量の図 (`chart`) と集合の重なりの図 (`venn`) の見た目に `[shape: dots]` を足す。新しい図の種類は足さず、今の `item` と `set` の行をそのまま使う。
+ * グラフ (`chart`) とベン図 (`venn`) の見た目に `[shape: dots]` を足す。新しい図の種類は足さず、今の `item` と `set` の行をそのまま使う。
  * 件数を 1 点の件数 (`unit`) で割って四捨五入した数の点で描き、件数は字で正確に出す。1 点の件数は頭の行の `[unit: <数>]` で書け、書かなければ
  * 1 と 2 と 5 に 10 の累乗 (0 乗から) を掛けた数のうち、全体が最も大きい段で点の数が 100 に最も近くなる値を選ぶ。書いた値で点が 200 個を超える図は断る。
  * 全体の箱に空の点を描き、集まりか項目に初めて件数を書いた段で、その件数の点が箱から群れへ寄る。`set none` の点は箱に灰色で残る。
- * 集合の重なりの図で 2 つ以上の集まりに入る点は、入る集まりの色で 1 点を扇形に等分に塗る。量の図は項目ごとに点を 1 行に並べて折り返す。
- * 量の図の `set none` はドーナツと横棒でも書け、項目の後ろに灰色の弧か棒で描く。漏斗では今どおり断る。
+ * ベン図で 2 つ以上の集まりに入る点は、入る集まりの色で 1 点を扇形に等分に塗る。グラフは項目ごとに点を 1 行に並べて折り返す。
+ * グラフの `set none` はドーナツと横棒でも書け、項目の後ろに灰色の弧か棒で描く。漏斗では今どおり断る。
  * 見た目の元は step 2 で本人が選んだ動く試作 (`.context/propose/dots/`) の案。
  *
  * 点と字の見え方と置き場所は、描いた SVG の keyframes を jsdom で読んで、各段の止め絵の時刻で確かめる。
@@ -17,7 +17,7 @@
  * |---|---|
  * | `data-dot` | 1 つの点。置き場所は `transform` の `translate` |
  * | `data-dot-body` | 点の中で大きさを変える部品。`transform` の `scale` で弾む |
- * | `data-dot-paint` | 点の塗り。値は量の図の項目の名札、集合の重なりの図の区画の名札 (宣言した順の名札を `&` で繋ぐ)、`none`、まだどこにも入らない時は空 |
+ * | `data-dot-paint` | 点の塗り。値はグラフの項目の名札、ベン図の区画の名札 (宣言した順の名札を `&` で繋ぐ)、`none`、まだどこにも入らない時は空 |
  * | `data-dot-slice` | 扇形の 1 切れ。値は集まりの名札 |
  * | `data-dot-box` | 全体の箱の枠 (`x`、`y`、`width`、`height`) |
  * | `data-dot-hole` | 箱の空の点 |
@@ -157,7 +157,11 @@ function render(diagram: Source | Json, lang: Lang = "ja", width?: number): Rend
   let rendered: Rendered | undefined;
   let refusal = "";
   try {
-    rendered = draw("renderDiagram")(diagram, { lang, ...(width === undefined ? {} : { width }) });
+    rendered = draw("renderDiagram")(diagram, {
+      lang,
+      design: "classic",
+      ...(width === undefined ? {} : { width }),
+    });
   } catch (error) {
     refusal = String(error);
   }
@@ -233,7 +237,7 @@ function firstError(text: string, lang: Lang): LineError | undefined {
 describe("点で数える見た目の原本の JSON (#3635)", () => {
   it("schema-accepts-dots-look", () => {
     const validate = api("validateDiagram");
-    // 量の図は根の chart の欄に、集合の重なりの図は根の venn の欄に、見た目と 1 点の件数を持つ
+    // グラフは根の chart の欄に、ベン図は根の venn の欄に、見た目と 1 点の件数を持つ
     const chart = parsed(CHART.replace("[shape: dots]", "[shape: dots, unit: 10]"));
     expect(chart.chart?.shape, "点で数える見た目の量の図の原本の見た目").toBe("dots");
     expect(chart.chart?.unit, "点で数える見た目の量の図の原本の 1 点の件数").toBe(10);
@@ -249,7 +253,7 @@ describe("点で数える見た目の原本の JSON (#3635)", () => {
       const checked = validate(source);
       expect(checked.ok, `点で数える見た目の${where}の原本が検査で落ちる: ${JSON.stringify(checked.ok ? [] : checked.errors)}`).toBe(true);
     }
-    // 集合の重なりの図の dots のほかの見た目と、0 より大きくない 1 点の件数は、その欄を指して断る
+    // ベン図の dots のほかの見た目と、0 より大きくない 1 点の件数は、その欄を指して断る
     const json = (source: Source): Json => JSON.parse(JSON.stringify(source)) as Json;
     const wrongShape = json(venn) as { venn: { shape: string } };
     wrongShape.venn.shape = "donut";
@@ -272,6 +276,10 @@ describe("点で数える見た目の記法 (#3635)", () => {
     const cases: [string, string][] = [
       ["点の量の図", CHART],
       ["unit を書いた点の量の図", CHART.replace("[shape: dots]", "[shape: dots, unit: 20]")],
+      [
+        "1点の件数と数の単位を書いた点の量の図",
+        CHART.replace("[shape: dots]", "[shape: dots, unit: 20, unit-label: 人]"),
+      ],
       ["点の集合の重なりの図", VENN],
       ["unit を書いた点の集合の重なりの図", VENN.replace("[shape: dots]", "[shape: dots, unit: 50]")],
       ["set none を書いたドーナツ", none("donut")],
@@ -367,7 +375,7 @@ describe("点で数える見た目の記法 (#3635)", () => {
         expect(KANA.test(first?.message ?? ""), `${where} の誤りの文の言葉 (${lang}): ${first?.message}`).toBe(lang === "ja");
       }
     }
-    // 0 より大きい小数の 1 点の件数と、dots の集合の重なりの図は読む
+    // 0 より大きい小数の 1 点の件数と、dots のベン図は読む
     for (const [where, text] of [
       ["小数の unit", chart(" [shape: dots, unit: 0.5]")],
       ["dots の集合の重なりの図", venn2(" [shape: dots]")],
@@ -380,7 +388,7 @@ describe("点で数える見た目の記法 (#3635)", () => {
 describe("点で数える見た目の描き方 (#3635)", () => {
   it("dots-round-counts-and-show-exact-text", () => {
     for (const lang of LANGS) {
-      // 量の図は項目ごとに、件数を 10 で割って四捨五入した数の点を描き、件数を字で正確に出す
+      // グラフは項目ごとに、件数を 10 で割って四捨五入した数の点を描き、件数を字で正確に出す
       const chart = motionOfText(CHART, lang);
       const dots = dotsOf(chart, `量の図 (${lang})`);
       const last = still(chart, 4);
@@ -388,7 +396,7 @@ describe("点で数える見た目の描き方 (#3635)", () => {
         expect(dotsWith(chart, dots, id, last).length, `量の図 (${lang}) の ${id} の点の数`).toBe(n);
         expect(textsAt(chart, `[data-dot-count="${id}"]`, last).join(" "), `量の図 (${lang}) の ${id} の件数の字`).toContain(shown(value));
       }
-      // 集合の重なりの図は区画ごとに、それぞれだけの件数を 100 で割って四捨五入した数の点を描き、集まりの件数を字で正確に出す
+      // ベン図は区画ごとに、それぞれだけの件数を 100 で割って四捨五入した数の点を描き、集まりの件数を字で正確に出す
       const venn = motionOfText(VENN, lang);
       const vdots = dotsOf(venn, `集合の重なりの図 (${lang})`);
       const vlast = still(venn, 4);
@@ -409,7 +417,7 @@ describe("点で数える見た目の描き方 (#3635)", () => {
   });
 
   it("dots-move-from-box-to-groups", () => {
-    // 量の図。箱は全体の 1,000 人を 100 個の空の点で描き、項目に初めて件数を書いた段で、その点が箱から寄る
+    // グラフ。箱は全体の 1,000 人を 100 個の空の点で描き、項目に初めて件数を書いた段で、その点が箱から寄る
     const chart = motionOfText(CHART);
     const box = boxOf(chart, "量の図");
     expect(chart.doc.querySelectorAll("[data-dot-hole]").length, "量の図の箱の空の点の数").toBe(100);
@@ -425,7 +433,7 @@ describe("点で数える見た目の描き方 (#3635)", () => {
         }
       }
     });
-    // 集合の重なりの図。DeFi だけの点は段 1 では箱に在り、両方に入る点は段 1 で既に NFT の群れに在る
+    // ベン図。DeFi だけの点は段 1 では箱に在り、両方に入る点は段 1 で既に NFT の群れに在る
     const venn = motionOfText(VENN);
     const vbox = boxOf(venn, "集合の重なりの図");
     expect(venn.doc.querySelectorAll("[data-dot-hole]").length, "集合の重なりの図の箱の空の点の数").toBe(100);
@@ -542,7 +550,7 @@ describe("点で数える見た目の描き方 (#3635)", () => {
   });
 
   it("dots-groups-slide-with-a-stagger", () => {
-    // 集合の重なりの図の段 2 では、NFT の点が NFT だけと両方に分かれ、DeFi だけの点が箱から寄る
+    // ベン図の段 2 では、NFT の点が NFT だけと両方に分かれ、DeFi だけの点が箱から寄る
     const motion = motionOfText(VENN);
     const dots = dotsOf(motion, "集合の重なりの図");
     const span = motion.rendered.timeline.steps[1] as Span;

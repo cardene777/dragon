@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 回り続ける図 (#3623)。
+ * 循環図 (#3623)。
  *
  * 輪になった手順を段で追う図。原本の JSON の `kind` は `cycle` で、手順は `box` で宣言し、書いた順に真上から右回りに輪の上へ置く。
  * 段の中の `<名札> -> <名札> [tag: <字>]` は輪の次の手順への線だけを受け、札がその段で弧に沿って次の手順へ走り、走った弧は光ったまま残る。
@@ -8,7 +8,7 @@
  * 見た目の元は step 2 で本人が選んだ動く試作の案A (手順の箱を輪の上に置き、隣どうしを弧の矢印で結ぶ)。
  *
  * 置き場所 (`layout`) と時刻の表 (`timeline`) は描く部品が返す値で確かめ、光り方と真ん中の値の出方は SVG の keyframes を jsdom で読んで確かめる。
- * 見本の file と回り続ける図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
+ * 見本の file と循環図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -92,11 +92,16 @@ function parsed(text: string, lang: "ja" | "en" = "ja"): Json {
 }
 
 /** 描いた図。描けなければ断りの文を名指して落とす */
-function render(diagram: Json, lang?: "ja" | "en"): CycleRendered {
+function render(
+  diagram: Json,
+  lang?: "ja" | "en",
+  design?: "classic" | "handwritten",
+): CycleRendered {
   let rendered: Rendered | undefined;
   let refusal = "";
   try {
-    rendered = draw("renderDiagram")(diagram, lang ? { lang } : {});
+    const options = { lang, design };
+    rendered = draw("renderDiagram")(diagram, options);
   } catch (error) {
     refusal = String(error);
   }
@@ -208,7 +213,7 @@ describe("回り続ける図の原本の JSON (#3623)", () => {
       const checked = validate(smallCycle(), { lang });
       expect(checked.ok, `最小の回り続ける図が検査で落ちる (${lang}): ${JSON.stringify(checked.ok ? [] : checked.errors)}`).toBe(true);
     }
-    // 中身の帯を持たない回り続ける図も通る
+    // 中身の帯を持たない循環図も通る
     const plain = smallCycle() as { blocks: Record<string, Json>; steps: { events: Json[] }[] };
     delete plain.blocks.strip;
     for (const step of plain.steps) step.events = step.events.filter((e) => (e as { type: string }).type !== "strip");
@@ -245,12 +250,12 @@ describe("回り続ける図の記法 (#3623)", () => {
     const head = ["cycle small", "box a", "box b", "box c", "box d", "step go", "  say go."];
     const n = head.length;
     const at = (line: string, token: string, from = 0): number => line.indexOf(token, from);
-    // 1 つ飛ばす線、逆回りの線、同じ手順へ戻る線は、受ける側の名札を指して止める
+    // 先へ飛ぶ線と自分への線は、受ける側の名札を指して止める
     const cases: [string, string][] = [
       ["1 つ飛ばす線", "  a -> c [tag: x]"],
       ["2 つ飛ばす線", "  a -> d [tag: x]"],
-      ["逆回りの線", "  b -> a [tag: x]"],
-      ["最初の手順から最後の手順への逆回りの線", "  a -> d"],
+      ["途中の箱から先へ飛ばす線", "  b -> d [tag: x]"],
+      ["札を書かず先へ飛ばす線", "  a -> d"],
       ["同じ手順へ戻る線", "  c -> c [tag: x]"],
     ];
     for (const [name, line] of cases) {
@@ -315,6 +320,44 @@ describe("回り続ける図の記法 (#3623)", () => {
 });
 
 describe("回り続ける図の並べ方と動き (#3623)", () => {
+  it("手書き風では運ぶ札を描き、次の矢印で線と戻る理由を薄くする", () => {
+    const diagram = parsed(
+      [
+        "cycle 入荷を確かめる [shape: ring]",
+        "box stock as 仕入れる",
+        "box check as 検品する",
+        "box pack as 梱包する",
+        "step 検品する",
+        "  say 届いた品を確かめる。",
+        "  stock -> check [tag: 納品書]",
+        "  check -> stock: 不合格なら戻す",
+        "  check -> pack",
+        "  pack -> stock",
+      ].join("\n"),
+    );
+    const rendered = render(diagram, "ja", "handwritten");
+    const motion = motionFrom(rendered);
+    const times = rendered.timeline.edges;
+    const out = motion.doc.querySelector('[data-arc="stock>check"] [data-reveal="arrow"]')!;
+    const back = motion.doc.querySelector('[data-arc="check>stock"] [data-reveal="arrow"]')!;
+    const reason = [...motion.doc.querySelectorAll('[data-arc="check>stock"] text')].find(
+      (text) => text.textContent === "不合格なら戻す",
+    )!;
+    const chip = motion.doc.querySelector('[data-reveal="carrier"]')!;
+    expect(chip.textContent).toBe("納品書");
+    expect(chip.closest("[mask]")).toBeNull();
+    expect(motion.opacity(out, 0)).toBe(0);
+    expect(motion.opacity(chip, times[0]!.drawn)).toBe(0);
+    expect(motion.opacity(chip, (times[0]!.start + times[0]!.drawn) / 2)).toBeCloseTo(1);
+    expect(motion.opacity(out, times[1]!.start - 0.05)).toBeCloseTo(1);
+    expect(motion.opacity(out, times[1]!.start + 0.05)).toBeCloseTo(0.55);
+    expect(motion.opacity(back, times[2]!.start - 0.05)).toBeCloseTo(1);
+    expect(motion.opacity(reason, times[2]!.start - 0.05)).toBeCloseTo(1);
+    expect(motion.opacity(back, times[2]!.start + 0.05)).toBeCloseTo(0.55);
+    expect(motion.opacity(reason, times[2]!.start + 0.05)).toBeCloseTo(0.55);
+    expect(motion.opacity(back, rendered.timeline.total)).toBeCloseTo(1);
+  });
+
   it("cycle-boxes-go-clockwise-from-top", () => {
     const cases: [string, Json, "ja" | "en"][] = [3, 4, 6, 8].map((n) => [`手順が ${n} つの輪`, parsed(ringText(n)), "ja"]);
     for (const [file, lang] of [
@@ -328,7 +371,7 @@ describe("回り続ける図の並べ方と動き (#3623)", () => {
     for (const [name, diagram, lang] of cases) {
       const source = diagram as unknown as Source;
       const ids = (source.blocks.box ?? []).map((b) => b.id);
-      const { layout } = render(diagram, lang);
+      const { layout } = render(diagram, lang, "classic");
       const ring = layout.ring as { cx: number; cy: number; r: number };
       expect(layout.boxes.map((b) => b.id), `${name} の輪に置いた手順の順`).toEqual(ids);
       ids.forEach((id, i) => {
@@ -363,7 +406,7 @@ describe("回り続ける図の並べ方と動き (#3623)", () => {
     if (eth !== undefined) sources.push(["eth-slot", parsed(eth)]);
     for (const [name, diagram] of sources) {
       const source = diagram as unknown as Source;
-      const rendered = render(diagram);
+      const rendered = render(diagram, undefined, "classic");
       const { layout, timeline, svg } = rendered;
       const ring = layout.ring as { cx: number; cy: number; r: number };
       const motion = motionFrom(rendered);

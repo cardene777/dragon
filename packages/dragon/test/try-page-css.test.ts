@@ -1,8 +1,8 @@
 /**
- * 頁の`button`と`input`の指定が試す図のボタンと欄に入らない (#3965)。
+ * 頁の`button`と`input`の指定がシミュレーション図のボタンと欄に入らない (#3965)。
  *
- * 試す図のボタン (`.dg-act`) と欄 (`.dg-in`) は、帯の無い頁に直に置く部品なので、置いた頁の型の名前だけの指定を受ける。
- * 試す図と場面の試す図を HTML に書き出して Chromium で開き、同じ頁で頁の CSS を足す前と後に全てのボタンと欄を測って比べる。
+ * シミュレーション図のボタン (`.dg-act`) と欄 (`.dg-in`) は、帯の無い頁に直に置く部品なので、置いた頁の型の名前だけの指定を受ける。
+ * シミュレーション図と場面のシミュレーション図を HTML に書き出して Chromium で開き、同じ頁で頁の CSS を足す前と後に全てのボタンと欄を測って比べる。
  * 頁を開いて測る仕事は file を読み込む段 (`at-load.ts`) で済ませ、件は測った値を確かめるだけにする (#3816)
  */
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -126,10 +126,16 @@ async function readRing(page: Page): Promise<Ring> {
 }
 
 /** 原本を HTML に書き出した中身 */
-async function htmlOf(diagram: unknown, name: string): Promise<string> {
+async function htmlOf(diagram: unknown, name: string, design?: "classic"): Promise<string> {
   const exportDiagram = await exporter();
   const outDir = mkdtempSync(join(tmpdir(), "dragon-try-page-css-"));
-  const exported = await exportDiagram(diagram, { outDir, name, formats: ["html"], lang: "ja" });
+  const exported = await exportDiagram(diagram, {
+    outDir,
+    name,
+    formats: ["html"],
+    lang: "ja",
+    design,
+  });
   expect(exported.files.html, `${name} を HTML に書き出していない`).toBeDefined();
   return readFileSync(exported.files.html ?? "", "utf8");
 }
@@ -152,6 +158,7 @@ async function withPage<T>(html: string, run: (page: Page) => Promise<T>): Promi
     await page.goto(PAGE);
     await page
       .locator('[data-dragon="player"] svg[data-dragon="figure"]')
+      .filter({ visible: true })
       .waitFor({ state: "attached", timeout: ACTION_LIMIT_MS });
     await page.evaluate(() => document.fonts.ready);
     return run(page);
@@ -174,7 +181,7 @@ async function openEdit(page: Page): Promise<void> {
 const TRY_MEASURED = await atLoad(
   "試す図を書き出し、頁のボタンと欄の CSS を足す前と後で全てのボタンと欄を測る",
   async () => {
-    const html = await htmlOf(parsedTry(TRY_SOURCE), "try");
+    const html = await htmlOf(parsedTry(TRY_SOURCE), "try", "classic");
     return withPage(html, async (page) => {
       await openEdit(page);
       const bare = await readControls(page);

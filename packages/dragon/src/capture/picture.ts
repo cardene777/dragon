@@ -91,16 +91,49 @@ async function paint(canvas: HTMLCanvasElement, url: string, size: { width: numb
  * 頁の SVG を写して字を埋める。`film` の時は写しの `--T` と `--at` と `--play` を外し、図の `<style>` の 1 周の長さで撮る。
  * 再生の部品が流す速さに合わせて書き換えた長さ (#3568) で撮らないため
  */
-export async function picture(svg: SVGSVGElement, lang: NotationLang, film = false): Promise<Picture> {
-  const { width, height } = svgSize(svg);
+export async function picture(
+  svg: SVGSVGElement,
+  lang: NotationLang,
+  film = false,
+  displayed = false,
+  transparent = false,
+): Promise<Picture> {
+  const shown = displayed ? svg.getBoundingClientRect() : undefined;
+  const { width, height } =
+    shown?.width && shown.height ? { width: shown.width, height: shown.height } : svgSize(svg);
   const css = await embeddedFontCss(svg, lang);
   const copy = svg.cloneNode(true) as SVGSVGElement;
+  // The detail menu styles these hit targets in the page, outside of the exported SVG.
+  copy
+    .querySelectorAll("[data-dt-wire-target],[data-dt-group-target],[data-dt-glow]")
+    .forEach((target) => target.remove());
+  if (transparent) copy.querySelectorAll(".dg-paper-grid,.dg-bg").forEach((part) => part.remove());
   copy.setAttribute("width", String(width));
   copy.setAttribute("height", String(height));
-  const kept: string[] = [];
+  const kept = new Map<string, string>();
   for (let i = 0; i < svg.style.length; i++) {
     const name = svg.style.item(i);
-    if (name.startsWith("--") && !(film && (name === "--T" || name === "--at" || name === "--play"))) kept.push(`${name}:${svg.style.getPropertyValue(name)}`);
+    if (
+      name.startsWith("--") &&
+      !(film && (name === "--T" || name === "--at" || name === "--play"))
+    )
+      kept.set(name, svg.style.getPropertyValue(name));
+  }
+  const win = svg.ownerDocument.defaultView;
+  if (!film && svg.isConnected && win) {
+    const style = win.getComputedStyle(svg);
+    for (const [, name] of svg.outerHTML.matchAll(/var\(\s*(--[\w-]+)/gu)) {
+      const value = style.getPropertyValue(name!).trim();
+      if (value) kept.set(name!, value);
+    }
+    const originals = svg.querySelectorAll<SVGElement>("[data-dt-badge] :is(rect,text,path)");
+    copy.querySelectorAll<SVGElement>("[data-dt-badge] :is(rect,text,path)").forEach((part, i) => {
+      const style = win.getComputedStyle(originals[i]!);
+      for (const name of ["fill", "stroke", "stroke-width", "font-family", "font-size"]) {
+        const value = style.getPropertyValue(name);
+        if (value) part.style.setProperty(name, value);
+      }
+    });
   }
   copy.removeAttribute("style");
   if (css !== "") {
@@ -109,14 +142,27 @@ export async function picture(svg: SVGSVGElement, lang: NotationLang, film = fal
     copy.insertBefore(style, copy.firstChild);
   }
   const body = new XMLSerializer().serializeToString(copy);
-  const withStyle = (style: string[]): string => (style.length ? body.replace(/^<svg\b/u, `<svg style="${attrText(style.join(";"))}"`) : body);
+  const withStyle = (style: string[]): string =>
+    style.length ? body.replace(/^<svg\b/u, `<svg style="${attrText(style.join(";"))}"`) : body;
   const canvas = svg.ownerDocument.createElement("canvas");
+  const properties = [...kept].map(([name, value]) => `${name}:${value}`);
   return {
     width,
     height,
-    svg: () => withStyle(kept),
+    svg: () => withStyle(properties),
     async draw(t, scale, background) {
-      const url = URL.createObjectURL(new Blob([withStyle([...kept.filter((p) => !/^--(?:at|play):/u.test(p)), "--play:paused", `--at:${t}`])], { type: "image/svg+xml" }));
+      const url = URL.createObjectURL(
+        new Blob(
+          [
+            withStyle([
+              ...properties.filter((p) => !/^--(?:at|play):/u.test(p)),
+              "--play:paused",
+              `--at:${t}`,
+            ]),
+          ],
+          { type: "image/svg+xml" },
+        ),
+      );
       try {
         return await paint(canvas, url, { width, height }, scale, background);
       } finally {
@@ -142,6 +188,7 @@ const STILL_CSS = "*{transition:none!important}";
  */
 export async function stepPicture(root: HTMLElement | SVGSVGElement, lang: NotationLang, parts: StepParts, starts?: readonly number[]): Promise<Picture> {
   const doc = root.ownerDocument;
+  const view = !starts && root.isConnected ? root.getBoundingClientRect() : undefined;
   const base = root.cloneNode(true) as HTMLElement | SVGSVGElement;
   parts.clear(base);
   // 頁の外に中身の幅で置き、横に送る枠の中の列も全て描いた大きさを測る。字を埋める処理も、置いた写しの書体を読む
@@ -154,9 +201,9 @@ export async function stepPicture(root: HTMLElement | SVGSVGElement, lang: Notat
   let css: string;
   try {
     const drawn = base.getBoundingClientRect();
-    width = Math.ceil(drawn.width);
-    height = Math.ceil(drawn.height);
-    css = await embeddedFontCss(base, lang);
+    width = view?.width || Math.ceil(drawn.width);
+    height = view?.height || Math.ceil(drawn.height);
+    css = await embeddedFontCss(view?.width ? root : base, lang);
   } finally {
     holder.remove();
   }
@@ -165,6 +212,8 @@ export async function stepPicture(root: HTMLElement | SVGSVGElement, lang: Notat
     const style = doc.createElementNS(SVG_NS, "style");
     style.textContent = `${css}${STILL_CSS}`;
     if (figure.namespaceURI === SVG_NS) {
+      figure.setAttribute("width", String(width));
+      figure.setAttribute("height", String(height));
       figure.insertBefore(style, figure.firstChild);
       return new XMLSerializer().serializeToString(figure);
     }

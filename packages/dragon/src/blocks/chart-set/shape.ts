@@ -16,7 +16,7 @@ export const shape: BlockShape = {
       properties: {
         type: { const: "set" },
         item: { $ref: "#/definitions/id" },
-        value: { description: "項目の値。単位を持たない 0 以上の数", type: "number", minimum: 0 },
+        value: { description: "項目の値。waterfall の増減のみ負の数も書ける", type: "number" },
       },
     },
   },

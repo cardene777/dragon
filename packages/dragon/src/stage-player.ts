@@ -13,6 +13,7 @@
  */
 import { textWidth } from "./layout/measure";
 import { TRY_LOOK } from "./look/try";
+import { READER_LOOK } from "./look/typography";
 import { LOOK, TYPE } from "./look/values";
 import type { DiagramModel, Step } from "./schema";
 import { DEFAULT_LOOK, keepApart, labelOf, nextRound, type Picks, pressSteps, STAGE_LOOKS, type StageLook, type StageSpec, startPicks, waitingStep } from "./stage";
@@ -26,10 +27,13 @@ const px = (v: number): string => `${v}px`;
 const stageCss = (): string => {
   const tint = `var(--c-${TRY_LOOK.color.part})`;
   return [
-    `.dg-ask[data-stage] .dg-act[data-dragon="press"]{border-color:${tint};background:${tint};color:var(--on-c)}`,
+    '.dg-ask[data-stage] .dg-act[data-dragon="press"]{border-color:var(--try-primary);background:var(--try-primary);color:var(--try-primary-ink)}',
     `.dg-ask[data-stage] .dg-looks{display:flex;gap:4px;flex-wrap:nowrap;grid-column:1/-1}`,
     `.dg-ask[data-stage] .dg-looks .dg-act{flex:1 1 auto;width:auto}`,
     `.dg-ask[data-stage] .dg-act[data-dragon="look"][aria-pressed="true"]{border-color:${tint};color:${tint}}`,
+    ".dg-ask[data-paper-stage] .dg-ask-row{flex-wrap:wrap}",
+    ".dg-ask[data-paper-stage] .dg-field{box-sizing:border-box;max-width:100%}",
+    ".dg-ask[data-paper-stage] .dg-looks{flex:0 0 auto}",
   ].join("");
 };
 
@@ -53,6 +57,7 @@ export function mountStageControls(
   model: DiagramModel,
   lang: NotationLang,
   set: (steps: Step[], from?: number) => boolean,
+  paper = false,
 ): TryControls {
   ensureTryCss(doc, styles);
   ensureStageCss(doc, styles);
@@ -74,6 +79,13 @@ export function mountStageControls(
   form.setAttribute("aria-label", model.title);
   const row = doc.createElement("div");
   row.className = "dg-ask-row";
+  if (paper) {
+    form.dataset.paperStage = "";
+    const title = doc.createElement("span");
+    title.className = "dg-try-title";
+    title.textContent = lang === "ja" ? "自分で試す" : "Try it";
+    row.append(title);
+  }
   const selects = new Map<string, HTMLSelectElement>();
   const A = LOOK.player.ask;
   for (const pick of spec.picks) {
@@ -95,6 +107,9 @@ export function mountStageControls(
     const longest = Math.max(0, ...pick.values.map((v) => textWidth(labelOf(spec, pick.field, v.value), TYPE.askInput)));
     const least = Math.ceil(Math.max(longest + 2 * A.inset + A.arrow + 2 * LOOK.stroke.hair, textWidth(pick.field, TYPE.askLabel)));
     box.style.setProperty("--dg-field-min", px(least));
+    if (paper) {
+      box.style.minWidth = `min(100%,${px(longest + READER_LOOK.operation.tryForm.selectGutter + textWidth(pick.field, TYPE.askLabel))})`;
+    }
     const caret = doc.createElement("span");
     caret.className = "dg-caret";
     caret.setAttribute("aria-hidden", "true");

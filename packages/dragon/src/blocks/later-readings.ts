@@ -3,6 +3,7 @@ import type { BlockReading } from "./block";
 
 /** 後から読む図の種類だけで使えるブロックの読み方を読む関数。鍵は置き場の dir の名前。軽い入口が書いた図が使う時に呼ぶ (#3349、#3880) */
 export const LATER_READINGS: Readonly<Record<string, () => Promise<BlockReading>>> = {
+  "annotation": () => import("./annotation/read").then((m): BlockReading => m.reading),
   "ask": () => import("./ask/read").then((m): BlockReading => m.reading),
   "axis": () => import("./axis/read").then((m): BlockReading => m.reading),
   "band": () => import("./band/read").then((m): BlockReading => m.reading),
@@ -18,8 +19,10 @@ export const LATER_READINGS: Readonly<Record<string, () => Promise<BlockReading>
   "choice": () => import("./choice/read").then((m): BlockReading => m.reading),
   "circle": () => import("./circle/read").then((m): BlockReading => m.reading),
   "commit": () => import("./commit/read").then((m): BlockReading => m.reading),
+  "comparison": () => import("./comparison/read").then((m): BlockReading => m.reading),
   "copy": () => import("./copy/read").then((m): BlockReading => m.reading),
   "delete": () => import("./delete/read").then((m): BlockReading => m.reading),
+  "density": () => import("./density/read").then((m): BlockReading => m.reading),
   "emit": () => import("./emit/read").then((m): BlockReading => m.reading),
   "fold": () => import("./fold/read").then((m): BlockReading => m.reading),
   "gauge": () => import("./gauge/read").then((m): BlockReading => m.reading),
@@ -35,6 +38,7 @@ export const LATER_READINGS: Readonly<Record<string, () => Promise<BlockReading>
   "matrix-item": () => import("./matrix-item/read").then((m): BlockReading => m.reading),
   "merge": () => import("./merge/read").then((m): BlockReading => m.reading),
   "node": () => import("./node/read").then((m): BlockReading => m.reading),
+  "numeric-tile": () => import("./numeric-tile/read").then((m): BlockReading => m.reading),
   "order": () => import("./order/read").then((m): BlockReading => m.reading),
   "pick": () => import("./pick/read").then((m): BlockReading => m.reading),
   "point": () => import("./point/read").then((m): BlockReading => m.reading),
@@ -56,6 +60,7 @@ export const LATER_READINGS: Readonly<Record<string, () => Promise<BlockReading>
   "table": () => import("./table/read").then((m): BlockReading => m.reading),
   "task": () => import("./task/read").then((m): BlockReading => m.reading),
   "value": () => import("./value/read").then((m): BlockReading => m.reading),
+  "value-scale": () => import("./value-scale/read").then((m): BlockReading => m.reading),
   "write": () => import("./write/read").then((m): BlockReading => m.reading),
   "zoom": () => import("./zoom/read").then((m): BlockReading => m.reading),
 };

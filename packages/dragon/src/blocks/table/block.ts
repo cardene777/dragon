@@ -2,7 +2,7 @@
  * 表のブロック (#3618)。
  *
  * 表どうしの関係の図の部品 (`only: er`)。最初の `step` より前の `table <名札> as <名前> [color: <色>]` の行で表を宣言し、
- * 次の `table` の行までの `field <名前>: <値> [key, ref: <表>.<項目>]` の行がその表の項目になる。表は 1 つから 6 つまで書ける。
+ * 次の `table` の行までの `field <名前>: <値> [key, ref: <表>.<項目>]` の行がその表の項目になる。表は 1 つ以上書ける。
  * `key` は鍵の印、`ref` は結びで、結びを書いた項目が多い側、指した項目が 1 件の側になる。前に書いた表も後ろに書いた表も指せる。
  * 段の中の `pick <表>.<項目>` で行と表の枠を光らせ、`set <表>.<項目>: <値>` で値を書き換え、`note <表>.<項目>: <文>` で式の札を添える。
  * 行の頭の語 `pick` は列の図、`set` は中身の帯、`note` は箱の下の字のブロックが持つ語なので、表どうしの関係の図のこの 3 つの行は
@@ -22,10 +22,14 @@ export interface ErField {
 }
 
 /** 表。`color` を書かない表は宣言した順に色の役を配る */
-export interface ErTable {
+import type { BoxPlacement } from "../../layout/placement";
+
+export interface ErTable extends BoxPlacement {
   id: string;
   name: string;
   color?: Color;
+  /** 見出しの名前の左に置く絵 */
+  icon?: string;
   fields: ErField[];
 }
 
@@ -53,7 +57,7 @@ export const block: Block = {
   name: "table",
   rank: 146,
   attach: { how: "place", only: "er" },
-  words: { heads: ["table", "field"], attrs: { table: ["color"], field: ["key", "ref"] } },
+  words: { heads: ["table", "field"], attrs: { table: ["color", "icon"], field: ["key", "ref"] } },
   // 表どうしの関係の図の決まり (書けない行を断る、表の数、結びの先) を持つ
   always: true,
   // 表どうしの関係の図の `pick` と `set` と `note` の行は、項目を名指す行として読む

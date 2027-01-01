@@ -1,0 +1,10 @@
+table スマホの料金プランの比較
+column small as 少量プラン
+column middle as 標準プラン [color: blue]
+column large as 使い放題プラン
+step 比べる
+  say よく使う量で選びます。
+  row 月の料金: "1,500円", "2,900円", "6,500円"
+  row データ量: 3GB, 20GB, 無制限
+  row 通話: 30秒20円, 5分まで無料, 無料
+  row 速度制限後: 低速, 中速, 制限なし

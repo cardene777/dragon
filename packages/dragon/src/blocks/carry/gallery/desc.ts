@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "線の上を走る物。封筒、値を書いた札、硬貨、何も走らせないの 4 つから選ぶ。",
-  en: "What runs along an edge: an envelope, a tag with a value, a coin, or nothing.",
+  ja: "線の上を走る絵、値を書いた札、硬貨を選ぶ。出発する箱の絵を使うか、何も運ばない線にもできる。",
+  en: "Move an icon, the source box’s icon, a tag with a value, or a coin along an edge, or carry nothing.",
 };

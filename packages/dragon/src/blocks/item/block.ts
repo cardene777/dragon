@@ -17,7 +17,7 @@ export const LABEL_MOST = 4;
  * 箱のブロックの読み方が列の図の箱を読む時に使い、層の見た目の読み方 (`layers.ts`) が層に書けない `order` と `limit` を見分ける時にも使う。
  * 箱のブロックの読み方は最初に読む塊に在り、層の見た目の読み方は後から読む塊に在るので、両方が既に読むこの定義に置き、後から読む塊が箱の読み方を引いて最初に読む塊を割らないようにする (#3625)
  */
-export const LANE_ATTRS = ["note", "color", "order", "limit", "time"] as const;
+export const LANE_ATTRS = ["note", "color", "order", "limit", "time", "icon"] as const;
 
 /** 列の図のチップ。`color` を書かないチップは薄い色で、`label` を書かないチップは名前を出す。`note` は凡例に出す説明 (#3351) */
 export interface LineupItem {

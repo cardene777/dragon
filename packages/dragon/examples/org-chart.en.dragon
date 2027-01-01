@@ -1,0 +1,12 @@
+tree Company organization
+
+node ceo as CEO
+node sales as Sales department in ceo
+node engineering as Engineering department in ceo
+node operations as Operations department in ceo
+node customers as Corporate sales in sales
+node partners as Partner sales in sales
+node products as Product development in engineering
+node quality as Quality assurance in engineering
+node finance as Finance in operations
+node people as Human resources in operations

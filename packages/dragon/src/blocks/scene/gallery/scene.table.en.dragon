@@ -1,0 +1,11 @@
+table Ways to ship the shoes [scenes: pick]
+column mail as Standard [icon: mail]
+column fast as Express [main, icon: bolt]
+
+step Read
+  say Read the result.
+  row Arrives in: 3 days, 1 day
+scene Hold
+  step Stop
+    stop Check before continuing.
+end

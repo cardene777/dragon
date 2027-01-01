@@ -1,5 +1,5 @@
 /**
- * 判定の表 (#3879) を `dragon export --format svg` で書き出した絵 (#3891)。
+ * 判定表 (#3879) を `dragon export --format svg` で書き出した絵 (#3891)。
  *
  * 絵は表の枠、地、字、✓と✕、判定の札を SVG の要素で描き、`foreignObject` を使わない。
  * 例の名前と添え書きはその例の✓と✕の行の上の帯に置き、左の例の列を持たない。幅は 728px 以下で、字は読める大きさ (10.5px) 以上。
@@ -9,7 +9,7 @@
  * 書き出しは file を読み込む段 (`at-load.ts`) で済ませ、件は書き出した SVG を読んで確かめる。
  * 確かめる元の印と値と判定の語は、同じ原本を頁の形 (HTML の表) で描いた物から読む。
  */
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { JSDOM } from "jsdom";
@@ -39,7 +39,7 @@ const EXAMPLES = [
  * SVG と HTML を読む道具。書き出しは字の file を組む wasm を使い、jsdom の環境の大域では動かないので、
  * 検査の file は Node の環境で回し、読む道具だけを jsdom の窓から取る
  */
-const { DOMParser } = new JSDOM("").window;
+const { DOMParser } = new JSDOM("", { url: "https://dragon.test/" }).window;
 /** 絵の幅の上限 (CSS の px) */
 const FRAME = 728;
 /** 規則を 10 個書いた表。英語の規則の列は 1 つ 90px を超えるので、帯の形でも 728px を超える */
@@ -115,7 +115,7 @@ interface Written {
 async function written(
   name: string,
   source: string,
-  extra: { palette?: string; theme?: "light" | "dark" } = {},
+  extra: { design?: "classic" | "handwritten"; palette?: string; theme?: "light" | "dark" } = {},
 ): Promise<Written> {
   const parsed = parseNotation(source);
   if (!parsed.ok) throw new Error(`${name} を読めない`);
@@ -123,22 +123,34 @@ async function written(
   const outDir = mkdtempSync(join(tmpdir(), "dragon-judge-svg-"));
   // 書き出しは言葉を渡さない時に図の字の言葉で描くので、頁の形も同じ言葉で描いて比べる
   const lang = textLang(parsed.diagram);
-  const result = await exportDiagram(parsed.diagram, {
-    outDir,
-    name: "judge",
-    formats: ["svg"],
-    ...extra,
-  });
-  const file = (result.files as Record<string, string | undefined>).svg;
-  return {
-    svg: file ? readFileSync(file, "utf8") : "",
-    html: renderDiagram(parsed.diagram, { ...extra, lang }).svg,
-  };
+  const appearance = { design: "classic" as const, ...extra };
+  try {
+    const result = await exportDiagram(parsed.diagram, {
+      outDir,
+      name: "judge",
+      formats: ["svg"],
+      ...appearance,
+    });
+    const file = (result.files as Record<string, string | undefined>).svg;
+    return {
+      svg: file ? readFileSync(file, "utf8") : "",
+      html: renderDiagram(parsed.diagram, { ...appearance, lang }).svg,
+    };
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
 }
 
 const WRITTEN = await atLoad("判定の表の見本を SVG に書き出す", async () => {
   const pairs = await Promise.all([
     ...EXAMPLES.map(async (file) => [file, await written(file, exampleText(file))] as const),
+    (async () =>
+      [
+        "handwritten",
+        await written("handwritten", exampleText("transfer-check.dragon"), {
+          design: "handwritten",
+        }),
+      ] as const)(),
     (async () => ["wide", await written("wide", WIDE)] as const)(),
     // 札で見せない表で、規則が note を持つ表 (#4008)。送金の見本の日本語と英語と、規則 10 個の表に note を足す
     (async () => ["noted", await written("noted", withRuleNotes(exampleText("transfer-check.dragon"), RULE_NOTES))] as const)(),
@@ -221,6 +233,18 @@ const num = (el: Element | null | undefined, name: string): number =>
   Number.parseFloat(el?.getAttribute(name) ?? "NaN");
 
 describe("判定の表の SVG の絵 (#3891)", () => {
+  it("judge-svg-handwritten-has-the-page-marks-and-verdicts", () => {
+    const { doc, root } = svgOf("handwritten");
+    const rows = rowsOf(tableOf("handwritten"));
+    const marks = [...doc.querySelectorAll('[data-dragon="judge-mark"], path[data-mark="skip"]')];
+    const verdicts = [...doc.querySelectorAll('[data-dragon="judge-word"]')];
+    expect(root.namespaceURI).toBe("http://www.w3.org/2000/svg");
+    expect(doc.querySelector("foreignObject")).toBeNull();
+    expect(rows).toHaveLength(6);
+    expect(marks).toHaveLength(rows.flatMap((row) => row.marks).length);
+    expect(verdicts.map(textOf)).toEqual(rows.map((row) => row.word));
+  });
+
   it("judge-svg-draws-table-with-svg-elements", () => {
     for (const file of EXAMPLES) {
       const { doc, root } = svgOf(file);

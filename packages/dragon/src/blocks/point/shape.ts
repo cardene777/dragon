@@ -17,6 +17,8 @@ export const shape: BlockShape = {
       properties: {
         id: { $ref: "#/definitions/id" },
         at: { $ref: "#/definitions/unit" },
+        name: { $ref:"#/definitions/text" },
+        color: { $ref:"#/definitions/color" },
       },
     },
   },

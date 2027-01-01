@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 /**
- * 2つの軸で置く図 (#3622)。
+ * 4象限マトリクス (#3622)。
  *
  * 横と縦の 2 つの軸で 4 つの区画に分け、段ごとに課題の札を区画へ置く図。原本の JSON の `kind` は `matrix` で、
  * 段より前の `axis <名前> [from: <小さい側>, to: <大きい側>]` を横、縦の順に 2 行書き、`box` を書いた順に左上、右上、左下、右下の区画にする。
  * 課題は `item <名札> as <名前>` で宣言し、まだ区画に置いていない課題は区画の左の置く前の一覧に書いた順に並ぶ。
- * 段の中の `line <区画>: <課題>` (列の図と同じ形) を書いた段で、課題の札が置く前の一覧から区画へ動き、その区画が光る。
+ * 段の中の `line <区画>: <課題>` (担当表と同じ形) を書いた段で、課題の札が置く前の一覧から区画へ動き、その区画が光る。
  * 見た目の元は step 2 で本人が選んだ動く試作の案A (矢印の軸で 4 つの区画に分け、左に並べた札を段ごとに区画へ動かす)。
  *
  * 置き場所 (`layout`) は描く部品が返す値で確かめ、札の動きと区画の光り方は SVG の keyframes を jsdom で読んで確かめる。
  * 区画の部品は `data-matrix-area="<名札>"`、区画を光らせる部品は `data-matrix-glow="<名札>"`、課題の札は `data-matrix-item="<名札>"`、
  * 軸は `data-matrix-axis="x"` と `data-matrix-axis="y"`、軸の矢印の先は `data-matrix-arrow`、置く前の一覧は `data-matrix-list` を持つ。
- * 見本の file と 2つの軸で置く図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
+ * 見本の file と 4象限マトリクスの入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -257,7 +257,7 @@ describe("2つの軸で置く図の原本の JSON (#3622)", () => {
     // 軸と課題の欄 (matrix) はほかの種類の図には書けない
     const architecture = { version: 2, kind: "architecture", title: "構成", matrix: (smallMatrix() as { matrix: Json }).matrix, blocks: { box: [{ id: "a", name: "A" }] }, steps: [{ title: "見る", body: "見る。", events: [] }] };
     expect(validate(architecture).ok, "構成図に軸と課題の欄 (matrix) を書いた原本が検査を通る").toBe(false);
-    // 2つの軸で置く図は区画をちょうど 4 つ持つ
+    // 4象限マトリクスは区画をちょうど 4 つ持つ
     const three = smallMatrix() as { blocks: { box: Json[] } };
     three.blocks.box = three.blocks.box.slice(0, 3);
     expect(validate(three).ok, "区画が 3 つの 2つの軸で置く図の原本が検査を通る").toBe(false);

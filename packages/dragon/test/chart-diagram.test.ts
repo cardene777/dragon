@@ -1,22 +1,23 @@
 // @vitest-environment jsdom
 /**
- * 量の図 (#3560)。
+ * グラフ (#3560)。
  *
  * 項目ごとの割合をドーナツの弧で、量を横棒の長さで描き、段ごとに値が変わって図がその値へ動く図。原本の JSON の `kind` は `chart` で、
  * 種類の欄 `chart` に見た目 (`shape` の `donut` か `bar`) と項目の宣言 (`items` の名札と名前と色) を持ち、段の中の値の出来事 (`set`) が項目の値を変える。
  * 記法は頭の行の `chart <題> [shape: donut]` か `[shape: bar]`、最初の `step` より前の `item <名札> as <名前> [color: <色>]`、段の中の `set <名札>: <値>`。
- * `item` は列の図と試す図が、`set` は帯 (`strip`) が既に使う語なので、量の図でだけ量の図の読み方で読み、ほかの種類の今の読み方を変えない。
+ * `item` は担当表とシミュレーション図が、`set` は帯 (`strip`) が既に使う語なので、グラフでだけグラフの読み方で読み、ほかの種類の今の読み方を変えない。
  * 見た目の元は step 2 で本人が選んだ動く試作 (ドーナツと横棒)。
  *
  * 置き場所 (`layout.chart`) と時刻の表 (`timeline`) は描く部品が返す値で確かめ、弧と棒の動きと字の濃さは SVG の keyframes を jsdom で読んで確かめる。
  * 弧は輪の円の線を `stroke-dasharray` の長さで切り、`stroke-dashoffset` で始まりの角度へ回す。棒は一番大きい値の棒の長さの四角を `scaleX` で縮める。
- * 見本の file と量の図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
+ * 見本の file とグラフの入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { api, type Json, type LineError, patched, pointers, smallSequence } from "./diagram-support";
 import { type Motion, motionFrom } from "./motion-support";
+import { checkLayoutText, describeBreak } from "../src/render/layout-check";
 import { draw, type Layout, type Rect, type Rendered, sampleTimes } from "./render-support";
 import "../src/kinds/basics";
 import "../src/kind-use/architecture";
@@ -102,11 +103,20 @@ function exampleJson(name: string): Json {
 }
 
 /** 描いた量の図。描けなければ断りの文を名指して落とす */
-function render(diagram: Json, lang: "ja" | "en" = "ja", width?: number): ChartRendered {
+function render(
+  diagram: Json,
+  lang: "ja" | "en" = "ja",
+  width?: number,
+  design?: "classic",
+): ChartRendered {
   let rendered: Rendered | undefined;
   let refusal = "";
   try {
-    rendered = draw("renderDiagram")(diagram, { lang, ...(width === undefined ? {} : { width }) });
+    rendered = draw("renderDiagram")(diagram, {
+      lang,
+      ...(design ? { design, line: "ruler" } : {}),
+      ...(width === undefined ? {} : { width }),
+    });
   } catch (error) {
     refusal = String(error);
   }
@@ -139,7 +149,7 @@ function smallChart(shape = "donut"): Json {
 }
 
 /**
- * 段ごとに値を書く項目が変わる量の図。`late` は段 2 で初めて値を持ち、`kept` は段 1 でだけ値を書く。
+ * 段ごとに値を書く項目が変わるグラフ。`late` は段 2 で初めて値を持ち、`kept` は段 1 でだけ値を書く。
  * 段 1 の `late` は値が無いので 0 として弧も棒も出さない
  */
 function movingChart(shape: "donut" | "bar"): Json {
@@ -299,7 +309,7 @@ describe("量の図の記法 (#3560)", () => {
 
   it("notation-keeps-chart-words-plain-outside-chart", () => {
     const parse = api("parseNotation");
-    // chart を名札にした箱どうしの線は、時系列図と構成図で今どおり線として読む
+    // chart を名札にした箱どうしの線は、シーケンス図と構成図で今どおり線として読む
     for (const kind of ["sequence", "architecture"] as const) {
       const text = [`${kind} 量の語の名札`, "box chart as 図", "box db", "step 送る", "  say 送る。", "  chart -> db: 送る"].join("\n");
       const parsed = parse(text);
@@ -309,11 +319,26 @@ describe("量の図の記法 (#3560)", () => {
       const line = diagram.steps?.[0]?.events?.[0];
       expect(line && { type: line.type, from: line.from, to: line.to }, `${kind} の chart から db への線`).toEqual({ type: "edge", from: "chart", to: "db" });
     }
-    // 列の図の item の行は、今どおり列の図のチップとして読む
-    const lineup = parse(["lineup 列", "box lane", "item x, y [color: blue]", "step 並べる", "  say 並べる。", "  line lane: x, y"].join("\n"));
-    expect(lineup.ok, `列の図の item の行が読めない: ${lineup.ok ? "" : JSON.stringify(lineup.errors)}`).toBe(true);
-    expect((lineup.ok ? (lineup.diagram as unknown as Source).blocks.item : [])?.map((i) => i.id), "列の図のチップ").toEqual(["x", "y"]);
-    // 試す図の item の行は、今どおり入力の帯の欄の値を持つチップとして読む
+    // 担当表の item の行は、今どおり担当表のチップとして読む
+    const lineup = parse(
+      [
+        "lineup 列",
+        "box lane",
+        "item x, y [color: blue]",
+        "step 並べる",
+        "  say 並べる。",
+        "  line lane: x, y",
+      ].join("\n"),
+    );
+    expect(
+      lineup.ok,
+      `列の図の item の行が読めない: ${lineup.ok ? "" : JSON.stringify(lineup.errors)}`,
+    ).toBe(true);
+    expect(
+      (lineup.ok ? (lineup.diagram as unknown as Source).blocks.item : [])?.map((i) => i.id),
+      "列の図のチップ",
+    ).toEqual(["x", "y"]);
+    // シミュレーション図の item の行は、今どおり入力の帯の欄の値を持つチップとして読む
     const tryText = fileText("tx-block.dragon") ?? "";
     expect(tryText, "試す図の見本 tx-block.dragon が無い").not.toBe("");
     expect(tryText.split("\n").some((l) => /^\s*item\s/u.test(l)), "試す図の見本に item の行が無い (走査の空振り)").toBe(true);
@@ -321,12 +346,29 @@ describe("量の図の記法 (#3560)", () => {
     expect(tried.ok, `試す図の item の行が読めない: ${tried.ok ? "" : JSON.stringify(tried.errors)}`).toBe(true);
     expect((tried.ok ? (tried.diagram as unknown as Source).blocks.item : [])?.length ?? 0, "試す図のチップ").toBeGreaterThan(0);
     // 帯の set の行は、今どおり帯の欄の値として読む
-    const strip = parse(["sequence 帯の値", "box a", "strip 持つ値: 残高", "step 書く", "  say 書く。", "  set 残高: 70 [tag: 新]"].join("\n"));
-    expect(strip.ok, `帯の set の行が読めない: ${strip.ok ? "" : JSON.stringify(strip.errors)}`).toBe(true);
-    expect((strip.ok ? (strip.diagram as unknown as Source).steps[0]?.events : [])?.map((e) => ({ type: e.type, field: e.field, value: e.value })), "帯の set の行").toEqual([
-      { type: "strip", field: "残高", value: "70" },
-    ]);
-    // ほかの図の頭の行は、今どおり shape を読まずに鍵を指して断る。量の図の見た目を黙って捨てない
+    const strip = parse(
+      [
+        "sequence 帯の値",
+        "box a",
+        "strip 持つ値: 残高",
+        "step 書く",
+        "  say 書く。",
+        "  set 残高: 70 [tag: 新]",
+      ].join("\n"),
+    );
+    expect(
+      strip.ok,
+      `帯の set の行が読めない: ${strip.ok ? "" : JSON.stringify(strip.errors)}`,
+    ).toBe(true);
+    expect(
+      (strip.ok ? (strip.diagram as unknown as Source).steps[0]?.events : [])?.map((e) => ({
+        type: e.type,
+        field: e.field,
+        value: e.value,
+      })),
+      "帯の set の行",
+    ).toEqual([{ type: "strip", field: "残高", value: "70" }]);
+    // ほかの図の頭の行は、今どおり shape を読まずに鍵を指して断る。グラフの見た目を黙って捨てない
     const head = "sequence 見た目の鍵 [shape: donut]";
     const shaped = parse([head, "box a", "step 一", "  say あ。"].join("\n"));
     expect(shaped.ok, "量の図でない図の頭の行の shape を読んでしまう").toBe(false);
@@ -356,7 +398,7 @@ describe("量の図の描き方 (#3560)", () => {
       const file = `${DONUT}${lang === "en" ? ".en" : ""}.json`;
       const source = exampleJson(file) as unknown as Source;
       expect(source.chart?.shape, `${file} の見た目`).toBe("donut");
-      const rendered = render(source as unknown as Json, lang);
+      const rendered = render(source as unknown as Json, lang, undefined, "classic");
       const { chart } = rendered.layout;
       const motion = motionFrom(rendered);
       const items = source.chart?.items ?? [];
@@ -459,7 +501,8 @@ describe("量の図の描き方 (#3560)", () => {
         [60, 30, 20],
       ]);
       /** 項目 `id` の、時刻 `t` の描いた量 (弧の長さか棒の縮み) */
-      const amount = (id: string, t: number): number => (shape === "donut" ? arcAt(motion, id, t).dash : barScaleAt(motion, id, t));
+      const amount = (id: string, t: number): number =>
+        shape === "donut" ? arcAt(motion, id, t).dash : barScaleAt(motion, id, t);
       // まだ値の無い項目は、弧も棒も出さない
       const late = amount("late", stills[0] ?? 0);
       expect(late, `${shape} の段 1 の止め絵で値の無い遅れるが描かれる`).toBeLessThan(0.01);
@@ -482,7 +525,7 @@ describe("量の図の描き方 (#3560)", () => {
 
   it("chart-keeps-motion-rules", () => {
     for (const name of SAMPLES) {
-      const rendered = render(exampleJson(`${name}.json`));
+      const rendered = render(exampleJson(`${name}.json`), "ja", undefined, "classic");
       const { timeline } = rendered;
       const motion = motionFrom(rendered);
       expect(timeline.badges.map((b) => b.step), `${name} の段の番号`).toEqual(timeline.steps.map((_, i) => i));
@@ -512,7 +555,7 @@ describe("量の図の崩れ (#3560)", () => {
       // `dragon check --layout` と同じ形で、記法の誤りと、既定の幅と幅 390 で描いた崩れの知らせの行を返す。誤りの行も返し、記法を読めずに崩れを数えなかった回を崩れの無い回と取り違えない
       const problems = checkText(file, text ?? "", "notation", lang, { layout: (step, said) => `段 ${step}: ${said}` }).map(problemLine);
       expect(problems, `${file} の崩れの知らせ`).toEqual([]);
-      // 崩れを数えた図が量の図の置き場所を持つ (記法を読めずに崩れを数えない形を除く)
+      // 崩れを数えた図がグラフの置き場所を持つ (記法を読めずに崩れを数えない形を除く)
       for (const width of [undefined, 390]) {
         const parsed = api("parseNotation")(text ?? "", { lang });
         expect(parsed.ok, `${file} が読めない`).toBe(true);
@@ -522,9 +565,39 @@ describe("量の図の崩れ (#3560)", () => {
 
     // 見本の 0 件が検査の空振りでないことの対照。輪の内側の円に収まらない段の名前は、図の枠に収まっていても崩れに数え、同じ名前が続く段は最初の段の 1 件にする
     const withTitle = (title: string, shape: string): string =>
-      [`chart 題 [shape: ${shape}]`, "", "item a as 一つ目 [color: blue]", "item b as 二つ目 [color: green]", "", "step 短い", "  say 最初の段。", "  set a: 7", "  set b: 3", "", `step ${title}`, "  say 次の段。", "  set a: 5", "", `step ${title}`, "  say 同じ名前の段。", "  set a: 3", ""].join("\n");
-    const check = (title: string, shape: string, lang: "ja" | "en") => checkText("long.dragon", withTitle(title, shape), "notation", lang, { layout: (step, said) => `段 ${step}: ${said}` });
-    const ringBreak = (title: string) => ({ kind: "title-outside-ring", step: 2, parts: [{ kind: "text", text: title }, { kind: "ring" }] });
+      [
+        `chart 題 [shape: ${shape}]`,
+        "",
+        "item a as 一つ目 [color: blue]",
+        "item b as 二つ目 [color: green]",
+        "",
+        "step 短い",
+        "  say 最初の段。",
+        "  set a: 7",
+        "  set b: 3",
+        "",
+        `step ${title}`,
+        "  say 次の段。",
+        "  set a: 5",
+        "",
+        `step ${title}`,
+        "  say 同じ名前の段。",
+        "  set a: 3",
+        "",
+      ].join("\n");
+    const check = (title: string, shape: string, lang: "ja" | "en") => {
+      const text = withTitle(title, shape);
+      expect(api("parseNotation")(text, { lang }).ok).toBe(true);
+      return checkLayoutText(text, { lang, design: "classic", line: "ruler" }).map((layout) => ({
+        layout,
+        message: `段 ${layout.step}: ${describeBreak(layout, lang)}`,
+      }));
+    };
+    const ringBreak = (title: string) => ({
+      kind: "title-outside-ring",
+      step: 2,
+      parts: [{ kind: "text", text: title }, { kind: "ring" }],
+    });
     // 1 行で収まらない名前は 2 行に折って字を小さくするので (#3809)、2 行の一番小さい字でも収まらない長さの名前で確かめる
     const longJa = "二千二十四年の地域ごとの市場の割合の推移";
     const longEn = "Market share by region over the last five years";
@@ -533,12 +606,12 @@ describe("量の図の崩れ (#3560)", () => {
     expect(check(longEn, "donut", "en").map((p) => p.layout), "輪の内側に収まらない英語の名前の崩れ").toEqual([ringBreak(longEn)]);
     expect(check(longEn, "donut", "en").map((p) => p.message), "英語の文が段と名前を名指す").toEqual([`段 2: "${longEn}" sticks out of the inside of the donut ring`]);
     // skill の参照 (`references/kinds/chart.md`) に書いた目安の長さは 2 行に折って収まる。それより長ければ知らせる
-    expect(check("七文字の段の名", "donut", "ja").map(problemLine), "日本語 7 字の名前").toEqual([]);
-    expect(check("十二文字の段の名前と題名", "donut", "ja").map(problemLine), "日本語 12 字の名前").toEqual([]);
-    expect(check("Market share A", "donut", "en").map(problemLine), "英語 14 字の名前").toEqual([]);
-    expect(check("Market share by region", "donut", "en").map(problemLine), "英語 22 字の名前").toEqual([]);
+    expect(check("七文字の段の名", "donut", "ja"), "日本語 7 字の名前").toEqual([]);
+    expect(check("十二文字の段の名前と題名", "donut", "ja"), "日本語 12 字の名前").toEqual([]);
+    expect(check("Market share A", "donut", "en"), "英語 14 字の名前").toEqual([]);
+    expect(check("Market share by region", "donut", "en"), "英語 22 字の名前").toEqual([]);
     // 横棒の図は輪を持たず、段の名前を段の番号の隣の行に書く
-    expect(check(longJa, "bar", "ja").map(problemLine), "横棒の図の長い名前").toEqual([]);
+    expect(check(longJa, "bar", "ja"), "横棒の図の長い名前").toEqual([]);
   });
 });
 

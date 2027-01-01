@@ -125,11 +125,11 @@ function orderJson(name = "order.json"): Json {
 }
 
 /** 描いた図。描けなければ断りの文を名指して落とす */
-function render(diagram: Json, lang?: "ja" | "en"): StateRendered {
+function render(diagram: Json, lang?: "ja" | "en", design?: "classic"): StateRendered {
   let rendered: Rendered | undefined;
   let refusal = "";
   try {
-    rendered = draw("renderDiagram")(diagram, lang ? { lang } : {});
+    rendered = draw("renderDiagram")(diagram, { lang, design });
   } catch (error) {
     refusal = String(error);
   }
@@ -268,13 +268,13 @@ describe("状態遷移図の記法 (#3163)", () => {
 
   it("notation-keeps-start-and-finish-plain-outside-state", () => {
     const parse = api("parseNotation");
-    // 時系列図では start と finish も宣言して使う普通の名札
+    // シーケンス図では start と finish も宣言して使う普通の名札
     const plain = parse(["sequence 名札の図", "box start as 始め", "box finish as 終え", "step 送る", "  say 送る。", "  start -> finish: 送る"].join("\n"));
     expect(plain.ok, `時系列図で start と finish を名札にした箱が読めない: ${plain.ok ? "" : JSON.stringify(plain.errors)}`).toBe(true);
     const diagram = (plain.ok ? plain.diagram : {}) as unknown as Source;
     expect(diagram.blocks?.box?.map((b) => b.id), "時系列図の箱の名札").toEqual(["start", "finish"]);
 
-    // 時系列図と構成図では、最初の step より前の線の行と、宣言していない start は誤り
+    // シーケンス図と構成図では、最初の step より前の線の行と、宣言していない start は誤り
     const cases: [string, string[], number][] = [
       ["時系列図の段より前の線", ["sequence 前の線", "box a", "box b", "a -> b: 送る", "step 送る", "  say 送る。", "  a -> b"], 4],
       ["構成図の段より前の線", ["architecture 前の線", "box a", "box b", "a -> b: 送る", "step 送る", "  say 送る。", "  a -> b"], 4],
@@ -452,7 +452,7 @@ describe("状態遷移図の描き方 (#3163)", () => {
 
   it("state-marks-current-and-left-states", () => {
     const source = orderJson() as unknown as Source;
-    const { timeline, svg, layout } = render(source as unknown as Json);
+    const { timeline, svg, layout } = render(source as unknown as Json, "ja", "classic");
     expect(timeline.states, "時刻の表に状態の光る間と済んだ印が無い").toBeDefined();
     const states = timeline.states ?? [];
     const of = (id: string) => states.find((s) => s.box === id);
@@ -508,7 +508,7 @@ describe("状態遷移図の描き方 (#3163)", () => {
   it("order-chooses-view-from-smallest-text", () => {
     const source = orderJson() as unknown as Source;
     expect(source.view, "注文の図が見せ方を書いている").toBeUndefined();
-    const rendered = render(source as unknown as Json);
+    const rendered = render(source as unknown as Json, "ja", "classic");
     const choose = draw("chooseView");
     expect(choose(rendered as unknown as Rendered, rendered.layout.width).mode, "元の幅で注文の図の見せ方").toBe("fixed");
     expect(choose(rendered as unknown as Rendered, 720).mode, "720px の枠で注文の図の見せ方").toBe("follow");
@@ -606,7 +606,7 @@ describe("状態遷移図の見た目 (#3171)", () => {
   });
 
   it("state-greys-past-lines", () => {
-    const { layout, svg } = render(orderJson());
+    const { layout, svg } = render(orderJson(), "ja", "classic");
     const colorOf = (id: string): string | undefined => layout.boxes.find((b) => b.id === id)?.color;
     for (const e of layout.edges as (StateLayout["edges"][number] & { color?: string })[]) {
       const want = e.to === "finish" ? colorOf(e.from) : colorOf(e.to);
@@ -658,7 +658,7 @@ describe("状態遷移図の見た目 (#3171)", () => {
   });
 
   it("state-keeps-past-line-names-faint", () => {
-    const { layout, timeline, svg } = render(orderJson());
+    const { layout, timeline, svg } = render(orderJson(), "ja", "classic");
     const labels = timeline.labels as (Timeline["labels"][number] & { after?: Span })[];
     expect(labels.length, "注文の図に線の名前が無い").toBeGreaterThan(0);
     for (const label of labels) {
@@ -762,7 +762,7 @@ describe("状態遷移図の見た目 (#3171)", () => {
   });
 
   it("state-shows-future-lines-dotted", () => {
-    const { layout, svg } = render(orderJson());
+    const { layout, svg } = render(orderJson(), "ja", "classic");
     const taken = layout.edges.filter((e) => e.points.length > 0).length;
     expect((svg.match(/<path class="dg-e" d="/gu) ?? []).length, "段が来る前から見える点線の数が、段の線の数と違う").toBe(taken);
     expect(svg, "段が来る前の線が点線でない").toMatch(/\.dg-e\{[^}]*stroke-dasharray/u);

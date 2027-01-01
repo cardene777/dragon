@@ -2,6 +2,10 @@
 import type { BlockUses } from "../../gallery";
 
 export const uses = {
+  "attr:node.icon": (v) => v.events.some((e) => e.type === "node" && e.icon !== undefined),
+  "attr:node.main": (v) => v.events.some((e) => e.type === "node" && e.main === true),
+  "attr:node.note": (v) => v.events.some((e) => e.type === "node" && e.note !== undefined),
+  "attr:node.color": (v) => v.events.some((e) => e.type === "node" && e.color !== undefined),
   "head:node": (v) => v.events.some((e) => e.type === "node"),
   "attr:node.hash": (v) => v.events.some((e) => e.type === "node" && e.hash !== undefined),
 } satisfies BlockUses;

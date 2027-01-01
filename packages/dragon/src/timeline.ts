@@ -80,6 +80,8 @@ export interface StateTime {
 }
 
 export interface Timeline {
+  handPlayback?: true;
+  reveal?: import("./render/reveal").Reveal;
   /** 1 周の長さ */
   total: number;
   /** 繰り返す前に消えていく所の始まり */

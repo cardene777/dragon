@@ -1,0 +1,9 @@
+compare 注文の画面を直す前と後
+column before as 直す前
+column after as 直した後 [color: blue]
+strip 注文票: 状態
+
+step 見る
+  say 結果を確かめる。
+  row 書く欄の数: 12個, 4個
+  set 状態: 確認済み [tag: 済]

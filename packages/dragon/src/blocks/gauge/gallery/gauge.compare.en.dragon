@@ -1,0 +1,11 @@
+compare The order page before and after
+column before as Before
+column after as After [color: blue]
+box orders as Order
+box stock as Stock
+gauge amount as Count [limit: 10, unit: pairs, over: Limit]
+
+step Read
+  say Read the result.
+  row Fields to fill: 12, 4
+  set amount: 4

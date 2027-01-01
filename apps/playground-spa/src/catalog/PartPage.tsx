@@ -84,7 +84,9 @@ export function PartPage({ part, lang, theme, palette }: Props): ReactElement {
         </dl>
       </div>
 
-      {part.words.some((word) => word.startsWith("attr:")) && <PartSettings part={part} lang={lang} theme={theme} palette={palette} />}
+      {part.words.some((word) => word.startsWith("attr:")) && (
+        <PartSettings part={part} lang={lang} theme={theme} palette={palette} />
+      )}
 
       <div className="catalog-part-figures" data-count={part.kinds.length}>
         {part.kinds.map((kind) => (
@@ -157,6 +159,7 @@ function PartSettings({ part, lang, theme, palette }: Props): ReactElement {
   const t = TEXT[lang];
   const c = CATALOG_TEXT[lang];
   const later = useLater(LATER_SNIPPETS);
+  useLater(LATER_EXAMPLES);
   const rows = later.status === "ready" ? (settingsOf(part, lang) ?? []) : [];
   return (
     <section className="catalog-section catalog-part-settings" data-catalog="part-settings" aria-label={c.partSettings}>

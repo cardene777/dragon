@@ -5,7 +5,7 @@
  * 描く時には要らないので定義 (`block.ts`) に置かず、描く時に読む塊に入れない。
  */
 import type { BlockShape } from "../block";
-import { ICON_NAMES } from "./block";
+import { ICON_NAMES } from "./names";
 import { TABLER_NAME } from "./set-fields";
 
 export const shape: BlockShape = {

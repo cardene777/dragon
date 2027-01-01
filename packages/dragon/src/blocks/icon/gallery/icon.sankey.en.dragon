@@ -1,0 +1,7 @@
+sankey What happened to 100 orders
+box all as Orders [icon: box]
+box done as Delivered [color: green]
+
+step Read
+  say Read the result.
+  all -> done: 82

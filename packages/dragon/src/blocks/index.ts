@@ -1,5 +1,6 @@
 // packages/dragon/scripts/build-blocks.mjs が置き場の dir から書き出した。手で直さない
 import { block as actBlock } from "./act/block";
+import { block as annotationBlock } from "./annotation/block";
 import { block as askBlock } from "./ask/block";
 import { block as axisBlock } from "./axis/block";
 import { block as bandBlock } from "./band/block";
@@ -18,8 +19,10 @@ import { block as choiceBlock } from "./choice/block";
 import { block as circleBlock } from "./circle/block";
 import { block as colorBlock } from "./color/block";
 import { block as commitBlock } from "./commit/block";
+import { block as comparisonBlock } from "./comparison/block";
 import { block as copyBlock } from "./copy/block";
 import { block as deleteBlock } from "./delete/block";
+import { block as densityBlock } from "./density/block";
 import { block as edgeBlock } from "./edge/block";
 import { block as edgeLabelBlock } from "./edge-label/block";
 import { block as emitBlock } from "./emit/block";
@@ -42,6 +45,7 @@ import { block as matrixItemBlock } from "./matrix-item/block";
 import { block as mergeBlock } from "./merge/block";
 import { block as nodeBlock } from "./node/block";
 import { block as noteBlock } from "./note/block";
+import { block as numericTileBlock } from "./numeric-tile/block";
 import { block as opBlock } from "./op/block";
 import { block as orderBlock } from "./order/block";
 import { block as pickBlock } from "./pick/block";
@@ -68,12 +72,14 @@ import { block as stripBlock } from "./strip/block";
 import { block as tableBlock } from "./table/block";
 import { block as taskBlock } from "./task/block";
 import { block as valueBlock } from "./value/block";
+import { block as valueScaleBlock } from "./value-scale/block";
 import { block as writeBlock } from "./write/block";
 import { block as zoomBlock } from "./zoom/block";
 
 /** ブロックの一覧。鍵は置き場の dir の名前 */
 export const BLOCKS = {
   "act": actBlock,
+  "annotation": annotationBlock,
   "ask": askBlock,
   "axis": axisBlock,
   "band": bandBlock,
@@ -92,8 +98,10 @@ export const BLOCKS = {
   "circle": circleBlock,
   "color": colorBlock,
   "commit": commitBlock,
+  "comparison": comparisonBlock,
   "copy": copyBlock,
   "delete": deleteBlock,
+  "density": densityBlock,
   "edge": edgeBlock,
   "edge-label": edgeLabelBlock,
   "emit": emitBlock,
@@ -116,6 +124,7 @@ export const BLOCKS = {
   "merge": mergeBlock,
   "node": nodeBlock,
   "note": noteBlock,
+  "numeric-tile": numericTileBlock,
   "op": opBlock,
   "order": orderBlock,
   "pick": pickBlock,
@@ -142,9 +151,10 @@ export const BLOCKS = {
   "table": tableBlock,
   "task": taskBlock,
   "value": valueBlock,
+  "value-scale": valueScaleBlock,
   "write": writeBlock,
   "zoom": zoomBlock,
 } as const;
 
 /** ブロックの名前。置き場の dir の名前の並び */
-export const BLOCK_NAMES = ["act", "ask", "axis", "band", "box", "branch", "calc", "call", "card", "carry", "chain", "chart-item", "chart-set", "chart-shape", "check", "choice", "circle", "color", "commit", "copy", "delete", "edge", "edge-label", "emit", "fold", "gauge", "gist", "group", "hold", "icon", "idea", "item", "leaf", "legend", "lifeline", "limit", "line", "link", "log", "matrix-item", "merge", "node", "note", "op", "order", "pick", "point", "pop", "press", "queue", "return", "revert", "ring", "role", "route", "row", "scale", "scene", "seal", "side", "side-path", "source", "stamp", "start-finish", "step", "strip", "table", "task", "value", "write", "zoom"] as const;
+export const BLOCK_NAMES = ["act", "annotation", "ask", "axis", "band", "box", "branch", "calc", "call", "card", "carry", "chain", "chart-item", "chart-set", "chart-shape", "check", "choice", "circle", "color", "commit", "comparison", "copy", "delete", "density", "edge", "edge-label", "emit", "fold", "gauge", "gist", "group", "hold", "icon", "idea", "item", "leaf", "legend", "lifeline", "limit", "line", "link", "log", "matrix-item", "merge", "node", "note", "numeric-tile", "op", "order", "pick", "point", "pop", "press", "queue", "return", "revert", "ring", "role", "route", "row", "scale", "scene", "seal", "side", "side-path", "source", "stamp", "start-finish", "step", "strip", "table", "task", "value", "value-scale", "write", "zoom"] as const;

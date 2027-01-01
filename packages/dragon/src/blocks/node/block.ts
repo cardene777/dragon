@@ -7,6 +7,7 @@
  * 全ての行を読んだ後に、このブロックの読み方 (`read.ts`) の `verify` が確かめる。
  */
 import type { Block } from "../block";
+import type { Color } from "../color/block";
 
 export const OF = "of";
 
@@ -14,15 +15,23 @@ export const OF = "of";
 export interface TreeNode {
   type: "node";
   id: string;
-  children: string[];
+  name?: string;
+  children?: string[];
+  parent?: string;
   hash?: string;
+  icon?: string;
+  main?: true;
+  /** 名前の下に書く短い説明 */
+  note?: string;
+  /** この箱と、下の箱と線の色 */
+  color?: Color;
 }
 
 export const block: Block = {
   name: "node",
   rank: 98,
   attach: { how: "connect", only: "tree" },
-  words: { heads: ["node"], attrs: { node: ["hash"] } },
+  words: { heads: ["node"], attrs: { node: ["hash", "icon", "main", "note", "color"] } },
   // 木の図の親を持たない箱が 1 つだけの決まりを持つ
   always: true,
 };

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 時間軸の図 (#3165)。
+ * タイムライン (#3165)。
  *
  * 決まった間隔で刻む時間の上で、何がいつ起きたかを段で追う図。原本の JSON の `kind` は `time` で、
  * 目盛り (`scale`)、区切り (`period`)、印の列 (`rows`)、節目 (`points`)、拡大の範囲 (`zoom`) は種類の欄 `time` に置く。
@@ -10,7 +10,7 @@
  *
  * 置き場所 (`layout`) と時刻の表 (`timeline`) は描く部品が返す値で確かめ、字は SVG で確かめる。
  * 狭い枠で寄って追う窓は頁に置いて読むので jsdom で回し、書き出しは命令を別の process で打って確かめる。
- * 見本の file と、時間軸の図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
+ * 見本の file と、タイムラインの入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -31,13 +31,13 @@ const EXAMPLES = join(process.cwd(), "packages/dragon/examples");
 const FINALITY_STEPS = [
   "ブロックを出す",
   "委員会が投票する",
-  "空く slot もある",
-  "checkpoint を決める",
+  "空くslotもある",
+  "checkpointを決める",
   "票が積み上がる",
   "正当化する",
-  "次の epoch も同じ",
-  "前の checkpoint が確定する",
-  "確定が 1 epoch ずつ進む",
+  "次のepochも同じ",
+  "前のcheckpointが確定する",
+  "確定が1 epochずつ進む",
   "確定したら戻せない",
 ] as const;
 
@@ -176,7 +176,12 @@ interface Source {
   kind: string;
   title: string;
   view?: string;
-  blocks: { box?: { id: string; name: string }[]; row?: { id: string }[]; point?: { id: string; at: number }[]; zoom?: { from: number; to: number } };
+  blocks: {
+    box?: { id: string; name: string }[];
+    row?: { id: string }[];
+    point?: { id: string; at: number }[];
+    zoom?: { from: number; to: number };
+  };
   steps: { title: string; events: SourceEvent[] }[];
 }
 
@@ -198,7 +203,7 @@ function render(diagram: Json, lang?: "ja" | "en"): TimeRendered {
   let rendered: Rendered | undefined;
   let refusal = "";
   try {
-    rendered = draw("renderDiagram")(diagram, lang ? { lang } : {});
+    rendered = draw("renderDiagram")(diagram, { lang, design: "classic" });
   } catch (error) {
     refusal = String(error);
   }
@@ -411,24 +416,101 @@ describe("時間軸の図の記法 (#3165)", () => {
   it("notation-limits-time-lines-to-time", () => {
     const parse = api("parseNotation");
     // 記法の行と、誤りの行 (1 から数える)
-    const cases: [string, string[], number][] = [
-      ["時系列図の scale の行", ["sequence 時間の行", "box a", "scale slot 12s 8", "step 送る", "  say 送る。", "  a -> a"], 3],
-      ["構成図の period の行", ["architecture 時間の行", "box a", "box b", "period epoch 4", "step 送る", "  say 送る。", "  a -> b"], 4],
-      ["状態遷移図の row の行", ["state 時間の行", "box a", "row r", "step 送る", "  say 送る。", "  start -> a"], 3],
-      ["枝分かれの図の point の行", ["git 時間の行", "branch main", "point p at 0", "step 積む", "  say 積む。", "  commit A on main"], 3],
-      ["時系列図の zoom の行", ["sequence 時間の行", "box a", "zoom 0-1", "step 送る", "  say 送る。", "  a -> a"], 3],
-      ["構成図の mark の行", ["architecture 時間の行", "box a", "box b", "step 送る", "  say 送る。", "  a -> b", "  mark a 0 [color: green]"], 7],
-      ["状態遷移図の span の行", ["state 時間の行", "box a", "step 送る", "  say 送る。", "  start -> a", "  span 0-1: 範囲"], 6],
-      ["枝分かれの図の物差しの欄", ["git 時間の行", "branch main", "strip 進み: 票 [meter: 2/3]", "step 積む", "  say 積む。", "  commit A on main"], 3],
+    const cases: [string, string[], number, string?][] = [
+      [
+        "時系列図の scale の行",
+        ["sequence 時間の行", "box a", "scale slot 12s 8", "step 送る", "  say 送る。", "  a -> a"],
+        3,
+      ],
+      [
+        "構成図の period の行",
+        [
+          "architecture 時間の行",
+          "box a",
+          "box b",
+          "period epoch 4",
+          "step 送る",
+          "  say 送る。",
+          "  a -> b",
+        ],
+        4,
+      ],
+      [
+        "状態遷移図の未定義の箱を使う row の行",
+        ["state 時間の行", "box a", "row r", "step 送る", "  say 送る。", "  start -> a"],
+        3,
+        "a",
+      ],
+      [
+        "枝分かれの図の point の行",
+        [
+          "git 時間の行",
+          "branch main",
+          "point p at 0",
+          "step 積む",
+          "  say 積む。",
+          "  commit A on main",
+        ],
+        3,
+      ],
+      [
+        "時系列図の zoom の行",
+        ["sequence 時間の行", "box a", "zoom 0-1", "step 送る", "  say 送る。", "  a -> a"],
+        3,
+      ],
+      [
+        "構成図の mark の行",
+        [
+          "architecture 時間の行",
+          "box a",
+          "box b",
+          "step 送る",
+          "  say 送る。",
+          "  a -> b",
+          "  mark a 0 [color: green]",
+        ],
+        7,
+      ],
+      [
+        "状態遷移図の span の行",
+        [
+          "state 時間の行",
+          "box a",
+          "step 送る",
+          "  say 送る。",
+          "  start -> a",
+          "  span 0-1: 範囲",
+        ],
+        6,
+      ],
+      [
+        "枝分かれの図の物差しの欄",
+        [
+          "git 時間の行",
+          "branch main",
+          "strip 進み: 票 [meter: 2/3]",
+          "step 積む",
+          "  say 積む。",
+          "  commit A on main",
+        ],
+        3,
+      ],
     ];
-    for (const [name, lines, line] of cases) {
+    for (const [name, lines, line, expected = "time"] of cases) {
       for (const lang of ["ja", "en"] as const) {
         const parsed = parse(lines.join("\n"), { lang });
         const first: LineError | undefined = parsed.ok ? undefined : parsed.errors[0];
         expect(first?.line, `${name} が ${line} 行目の誤りにならない (${lang})`).toBe(line);
-        // 時間軸の図の頭の語を名指して、その図でしか書けないことを示す
-        expect(first?.message ?? "", `${name} の誤りの文が時間軸の図 (time) を名指さない (${lang})`).toContain("time");
-        if (lang === "en") expect(KANA.test(first?.message ?? ""), `${name} の英語の誤りの文に仮名か漢字がある: ${first?.message}`).toBe(false);
+        // タイムラインの頭の語を名指して、その図でしか書けないことを示す
+        expect(
+          first?.message ?? "",
+          `${name} の誤りの文が ${expected} を名指さない (${lang})`,
+        ).toContain(expected);
+        if (lang === "en")
+          expect(
+            KANA.test(first?.message ?? ""),
+            `${name} の英語の誤りの文に仮名か漢字がある: ${first?.message}`,
+          ).toBe(false);
       }
     }
   });
@@ -647,7 +729,11 @@ describe("時間軸の図の並べ方 (#3165)", () => {
     ]);
     // 節目どうしの線は 2 つの丸の間に引き、名前を線の下に置く
     const source = exampleJson("finality.json") as unknown as Source;
-    const links = source.steps.flatMap((step, s) => step.events.flatMap((e, k) => (e.type === "edge" && e.at === undefined ? [{ ...e, step: s, event: k }] : [])));
+    const links = source.steps.flatMap((step, s) =>
+      step.events.flatMap((e, k) =>
+        e.type === "edge" && e.at === undefined ? [{ ...e, step: s, event: k }] : [],
+      ),
+    );
     expect(links.length, "節目どうしの線の数").toBe(2);
     for (const link of links) {
       const a = pointOf(layout, String(link.from));
@@ -708,11 +794,11 @@ describe("時間軸の図の並べ方 (#3165)", () => {
 describe("時間軸の図の中身の帯 (#3165)", () => {
   it("strip-meter-fills-with-needle", () => {
     const { layout, timeline, svg } = render(exampleJson("finality.json"));
-    const field = layout.strip?.fields.find((f) => f.name === "今の epoch の票");
+    const field = layout.strip?.fields.find((f) => f.name === "今のepochの票");
     expect(field?.meter, "今の epoch の票の欄が物差しでない").toBeDefined();
     expect(near(field?.meter?.line ?? 0, 2 / 3, 1e-6), "物差しの線が 2/3 の所に無い").toBe(true);
     expect(svg, "物差しの線の字が描かれない").toContain(">2/3<");
-    const meter = timeline.meters?.find((m) => m.field === "今の epoch の票");
+    const meter = timeline.meters?.find((m) => m.field === "今のepochの票");
     expect(meter, "物差しの満ち具合の動きが無い").toBeDefined();
     const keys = meter?.keys ?? [];
     const at = (position: number): number => valueAt(keys, reachAt(timeline.needle, position));
@@ -818,8 +904,10 @@ describe("時間軸の図の描き方 (#3165)", () => {
   it("time-follows-events-when-needle-stops", () => {
     const placed = place("finality", "finality.json", 360);
     const layout = placed.layout as unknown as TimeLayout;
-    const { diagram } = render(exampleJson("finality.json")) as unknown as { diagram: { steps: { title: string }[] } };
-    const finalized = diagram.steps.findIndex((step) => step.title === "前の checkpoint が確定する");
+    const { diagram } = render(exampleJson("finality.json")) as unknown as {
+      diagram: { steps: { title: string }[] };
+    };
+    const finalized = diagram.steps.findIndex((step) => step.title === "前のcheckpointが確定する");
     expect(finalized, "前の checkpoint が確定する段が無い").toBeGreaterThanOrEqual(0);
     const { points } = layout as unknown as { points: { id: string; cx: number }[] };
     const c100 = points.find((point) => point.id === "C100");

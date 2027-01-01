@@ -1,0 +1,18 @@
+// Where 100 orders ended up.
+sankey What happened to 100 orders
+box all as Orders [icon: tabler:shopping-cart]
+box done as Delivered [color: green, icon: tabler:circle-check]
+box swap as Size swapped [icon: tabler:refresh]
+box back as Returned [icon: tabler:arrow-back-up]
+box stop as Cancelled [color: rose, icon: tabler:circle-x]
+about all: Last month's orders scaled to 100.
+about done: Arrived once and still in use.
+about swap: The size was wrong, so a new pair was sent. Each one costs $8.
+about back: The shoes came back and the money was refunded.
+about stop: The payment failed or the customer changed their mind.
+step Split
+  say 82 of 100 were simply delivered.
+  all -> done: 82
+  all -> swap: 9
+  all -> back: 5
+  all -> stop: 4

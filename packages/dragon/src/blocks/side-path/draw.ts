@@ -1,3 +1,5 @@
+import { ghostContent } from "./fit";
+import { boxLook, currentDesign } from "../../look/design";
 /**
  * 脇道の描き方 (#3163、#3171、#3347)。
  *
@@ -18,9 +20,19 @@ export function path(p: ScenePath, color: ColorKey, ink: Ink[], traces: Trace[],
   traces.push({ from: p.from, to: p.to, points: p.points, shown: ALWAYS });
   const sans = p.label?.family === "sans";
   const label = p.label
-    ? write(ink, `dg-path-t${sans ? " dg-path-tj" : ""}`, p.label.x + LOOK.label.padX, p.label.y + p.label.h / 2 + LOOK.baseline.label, p.label.text, sans ? TYPE.labelJa : TYPE.label)
+    ? write(
+        ink,
+        `dg-path-t${sans ? " dg-path-tj" : ""}`,
+        p.label.size ? p.label.x + p.label.w / 2 : p.label.x + LOOK.label.padX,
+        p.label.y + p.label.h / 2 + LOOK.baseline.label,
+        p.label.text,
+        { ...(sans ? TYPE.labelJa : TYPE.label), ...(p.label.size ? { size: p.label.size } : {}) },
+        ALWAYS,
+        p.label.size ? "middle" : undefined,
+      )
     : "";
-  return `<g data-path="${esc(`${p.from}->${p.to}`)}" style="${cs(color)}"><path class="dg-path" d="${pathOf(p.points, corner)}"/><path class="dg-path-h" d="${arrowHead(p.points)}"/>${label}</g>`;
+  const caption = p.label?.color ? `<g style="${cs(p.label.color)}">${label}</g>` : label;
+  return `<g data-path="${esc(`${p.from}->${p.to}`)}" style="${cs(color)}"><path class="dg-path" d="${pathOf(p.points, corner)}"/><path class="dg-path-h" d="${arrowHead(p.points)}"/>${caption}</g>`;
 }
 
 /** 状態遷移図の脇道の囲み。左上に囲みの名前を、その下に添え書きを 1 行ずつ置く。囲みの角は色味の角の形 (`corner`) で描く */
@@ -39,18 +51,26 @@ export function side(s: SceneSide, color: ColorKey, ink: Ink[], corner: Corner):
  * 札の縁と絵柄の角は色味の角の形 (`corner`) で描く
  */
 export function ghostCard(box: SceneBox, ink: Ink[], corner: Corner): string {
-  const { icon, iconRadius, iconScale, radius } = LOOK.box;
+  const { icon, iconRadius, iconScale, radius } = boxLook();
   const G = LOOK.state.ghost;
-  const ix = box.x + G.pad + icon / 2;
-  const tx = box.x + G.pad + icon + G.gap;
+  const content = currentDesign().surface ? ghostContent(box.name, box.sub, box.icon) : undefined;
+  const x = content ? box.cx - (content.lead + content.text) / 2 : box.x + G.pad;
+  const ix = x + icon / 2;
+  const tx = x + (content?.lead ?? icon + G.gap);
+  const inkStart = ink.length;
   const mark = drawsIcon(box.icon)
     ? `<rect class="dg-ic" x="${r1(ix - icon / 2)}" y="${r1(box.cy - icon / 2)}" width="${icon}" height="${icon}" rx="${partRadius(corner, iconRadius)}"/>${glyph(box.icon, ix, box.cy, iconScale)}`
     : "";
   const nameY = box.sub ? G.nameY : LOOK.baseline.mark;
   const frame = { x: box.x, y: box.y, w: box.w, h: box.h };
-  const sub = box.sub ? write(ink, "dg-ss", tx, box.cy + G.subY, box.sub, TYPE.boxSub, ALWAYS, "start") : "";
+  const sub = box.sub
+    ? write(ink, "dg-ss", tx, box.cy + G.subY, box.sub, TYPE.boxSub, ALWAYS, "start")
+    : "";
+  const name = write(ink, "dg-sn", tx, box.cy + nameY, box.name, TYPE.boxName, ALWAYS, "start");
+  if (content)
+    for (const label of ink.slice(inkStart)) label.frame = { name: box.name, rect: frame };
   return (
     `<g data-ghost="${esc(box.id)}"${nodeAttr(box.id)} style="${cs(box.color)}">${frameShape(corner, ' class="dg-ghost"', frame, `<rect class="dg-ghost" x="${r1(box.x)}" y="${r1(box.y)}" width="${r1(box.w)}" height="${box.h}" rx="${radius}"/>`)}` +
-    `${mark}${write(ink, "dg-sn", tx, box.cy + nameY, box.name, TYPE.boxName, ALWAYS, "start")}${sub}</g>`
+    `${mark}${name}${sub}</g>`
   );
 }

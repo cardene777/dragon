@@ -1,0 +1,22 @@
+// The dates until a new contract is released.
+plan Until the new contract is released
+scale 2027-02-01 2027-05-31
+task idea as Write the spec 2027-02-01 2027-02-14
+task code as Write the contract 2027-02-15 2027-03-20
+task test as Add tests 2027-02-22 2027-03-31
+task try as Run on a testnet 2027-03-22 2027-04-11
+task check as Outside audit 2027-04-05 2027-05-02
+task fix as Fix the findings 2027-04-19 2027-05-09
+point stop as Code freeze at 2027-04-05
+point open as Release at 2027-05-17 [color: blue]
+about idea: Put on paper who can do what and how the money moves.
+about code: Use proven parts and write as little as possible yourself.
+about test: Call it in odd orders and confirm no money is lost.
+about try: Runs with the screen on a chain where money is free.
+about check: Ask two firms. Book early.
+about fix: Every fix is reviewed again.
+about stop: After this day, only fixes for findings go in.
+about open: Deposits are capped for the first week.
+step Today
+  say Tests are being added.
+  now -> 2027-03-15

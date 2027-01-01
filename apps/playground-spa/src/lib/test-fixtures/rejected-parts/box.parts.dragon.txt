@@ -1,0 +1,9 @@
+parts 靴の品番の読み方
+code RN-240-W-26
+box orders as 注文
+box stock as 在庫
+
+step 見る
+  say 結果を確かめる。
+  part 1-2 as 種類: 走る靴 [icon: tag]
+  part 4-6 as 大きさ: 24cm [icon: layers]

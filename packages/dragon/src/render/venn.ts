@@ -8,6 +8,7 @@
  */
 import { drawChips, drawCircles, drawLits, drawNone, drawRegions } from "../blocks/circle/draw";
 import type { VennLayout } from "../kinds/venn/layout";
+import { currentDesign } from "../look/design";
 import { VENN_LOOK, VENN_TYPE } from "../look/venn";
 import { DOTS_CSS, drawDots } from "./dots";
 import { type Ctx, cssFont as font } from "./parts";
@@ -33,7 +34,13 @@ const VENN_CSS = [
 export function drawVenn(layout: VennLayout, ctx: Ctx): { base: string; css: string } {
   const plan = layout.venn;
   if (plan.dots) return { base: `<g class="dg-vn">${drawDots(plan.dots, ctx)}</g>`, css: DOTS_CSS };
-  const { defs, circles, labels } = drawCircles(plan, ctx);
-  const body = `${defs}${drawNone(plan, ctx)}${circles}${drawLits(plan, ctx)}${drawRegions(plan, ctx)}${labels}${drawChips(plan, ctx)}`;
-  return { base: `<g class="dg-vn">${body}</g>`, css: VENN_CSS };
+  if (ctx.paper) ctx = { ...ctx, quantityPigment: true };
+  const { defs, circles, outlines, labels } = drawCircles(plan, ctx);
+  const body = `${defs}${drawNone(plan, ctx)}${circles}${drawLits(plan, ctx)}${outlines}${drawRegions(plan, ctx)}${labels}${drawChips(plan, ctx)}`;
+  const design = currentDesign();
+  const caption = ctx.paper
+    ? `.dg-vn-name.dg-vn-name{fill:var(--ink)}.dg-vn-total.dg-vn-total{font-size:${design.composition!.quantity.number / design.type!.unit}px}`
+    : "";
+  const hatch = ctx.paper ? ".dg-vn [data-pigment-hatch].dg-quantity-hatch{fill-opacity:1}" : "";
+  return { base: `<g class="dg-vn">${body}</g>`, css: VENN_CSS + caption + hatch + (ctx.paper && plan.none ? ".dg-vn-frame{fill:var(--bg);fill-opacity:1}" : "") + (ctx.paper && plan.circles.some(circle => circle.label.anchor) ? ".dg-vn-ct[data-venn-region]{fill:var(--ink)}" : "") };
 }

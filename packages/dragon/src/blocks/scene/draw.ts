@@ -201,5 +201,5 @@ export function renderScenes(given: DiagramModel, options: DrawOptions, lang: No
   // 縦に並べた図の段と時刻は、最も段の多い場面の物を持つ。書き出しが段を数える時に、全ての場面の段を数え切るため
   const longest = drawn.reduce((a, b) => (b.diagram.steps.length > a.diagram.steps.length ? b : a));
   const { name: _name, stop: _stop, color: _color, common: _common, ...base } = longest;
-  return { ...base, svg: whole.svg, layout: whole.layout, scenes: drawn, sceneShow: scenes?.show ?? "stack" };
+  return { ...base, source: given, svg: whole.svg, layout: whole.layout, scenes: drawn, sceneShow: scenes?.show ?? "stack" };
 }

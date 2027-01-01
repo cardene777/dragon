@@ -1,0 +1,7 @@
+scale Mug inventory [unit: mugs]
+range 0 100
+band Low: 0 20 [color: rose]
+band Healthy: 20 70 [color: green]
+band High: 70 100 [color: amber]
+step Read current stock
+  set now: 12

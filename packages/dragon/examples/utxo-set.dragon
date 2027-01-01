@@ -22,6 +22,6 @@ step 新しい出力を加える
   make tx: d as b7c2:0 [amount: 0.6 BTC, lock: Bobの鍵]
   make tx: e as b7c2:1 [amount: 0.19 BTC, lock: Aliceの鍵]
 
-step Aliceの持ち物を数える
-  say Aliceの持ち物は、Aliceの鍵で使える出力を拾って足した額になる。
+step Aliceの残高を数える
+  say Aliceの残高は、Aliceの鍵で使える出力を拾って足した額になる。
   pick e [sum: Aliceの鍵で使える出力]

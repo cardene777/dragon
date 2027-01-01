@@ -20,6 +20,7 @@ import "../src/kind-use/sequence";
 const CENTERED = { name: 5, sub: 20 };
 /** アイコンか置き場の枠を持つ箱が在る図の、名前と下の字の基準線の箱の真ん中からの下がり (アイコンの下に名前を置く高さ) */
 const UNDER_ICON = { name: 12, sub: 27 };
+const classic = { design: "classic" } as const;
 
 const CATALOG_SEQUENCE = join(process.cwd(), "packages/dragon/src/blocks/edge-label/gallery/edge-label.sequence.dragon");
 const DOCS_START = join(process.cwd(), "apps/playground-spa/src/docs/examples/start.dragon");
@@ -62,13 +63,17 @@ type Boxes = { boxes: { id: string; name: string; icon?: string; sub?: string }[
 
 describe("箱の名前と下の字の高さ (#3307、#3309)", () => {
   it("アイコンを持つ箱が無い時系列図 edge-label.sequence.dragon は、どの箱も名前の基準線が箱の真ん中から5下", () => {
-    const drops = textDrops(draw("renderDiagram")(parsed(readFileSync(CATALOG_SEQUENCE, "utf8"))));
+    const drops = textDrops(
+      draw("renderDiagram")(parsed(readFileSync(CATALOG_SEQUENCE, "utf8")), classic),
+    );
     expect([...drops.keys()], "見本の箱").toEqual(["甲", "乙"]);
     expectDrops(drops, CENTERED);
   });
 
   it("説明の頁の最初の例 start.dragon は、どの箱も名前の基準線が箱の真ん中から5下、下の字の基準線が20下", () => {
-    const drops = textDrops(draw("renderDiagram")(parsed(readFileSync(DOCS_START, "utf8"))));
+    const drops = textDrops(
+      draw("renderDiagram")(parsed(readFileSync(DOCS_START, "utf8")), classic),
+    );
     expect(drops.size, "箱の数").toBe(2);
     for (const [name, d] of drops) expect(d.subs.length, `箱「${name}」に下の字が無い`).toBeGreaterThan(0);
     expectDrops(drops, CENTERED);
@@ -78,7 +83,7 @@ describe("箱の名前と下の字の高さ (#3307、#3309)", () => {
     const diagram = smallSequence() as Boxes;
     Object.assign(diagram.boxes[0] as object, { icon: "user", sub: "操作する" });
     Object.assign(diagram.boxes[1] as object, { sub: "受け取る" });
-    const drops = textDrops(draw("renderDiagram")(diagram));
+    const drops = textDrops(draw("renderDiagram")(diagram, classic));
     expect(drops.size, "箱の数").toBe(2);
     for (const [name, d] of drops) expect(d.subs.length, `箱「${name}」に下の字が無い`).toBeGreaterThan(0);
     expectDrops(drops, UNDER_ICON);
@@ -88,11 +93,30 @@ describe("箱の名前と下の字の高さ (#3307、#3309)", () => {
     // 置き場の枠はアイコンと同じ名前の上の段に出る。真ん中に寄せると名前が枠に重なる
     const diagram = smallArchitecture() as Boxes;
     Object.assign(diagram.boxes[0] as object, { sub: "受け付ける" });
-    const rendered = draw("renderDiagram")(diagram);
+    const rendered = draw("renderDiagram")(diagram, classic);
     expect(rendered.svg, "運ぶ物を受ける箱に置き場の枠を出す").toContain('class="dg-slot"');
     expect(rendered.svg, "アイコンを描かない").not.toContain('class="dg-ic"');
     const drops = textDrops(rendered);
     expect(drops.get("入口")?.subs.length, "箱「入口」に下の字が無い").toBeGreaterThan(0);
     expectDrops(drops, UNDER_ICON);
+  });
+
+  it("handwritten-boxes-center-names-and-keep-notes-inside", () => {
+    const diagram = smallArchitecture() as Boxes;
+    Object.assign(diagram.boxes[0] as object, { icon: "user", sub: "受け付ける" });
+    const { layout, svg } = draw("renderDiagram")(diagram);
+    const [entry, exit] = layout.boxes;
+    expect(entry).toBeDefined();
+    expect(exit).toBeDefined();
+    const y = (pattern: RegExp) => Number(pattern.exec(svg)?.[1]);
+    const name = y(/<text class="dg-sn"[^>]* y="([^"]+)"[^>]*>入口<\/text>/u);
+    const note = y(/<text[^>]*class="dg-ss"[^>]* y="([^"]+)"[^>]*>受け付ける<\/text>/u);
+    const centered = y(
+      /<text class="dg-sn"[^>]* y="([^"]+)"[^>]*dominant-baseline="central"[^>]*>出口<\/text>/u,
+    );
+    expect(name).toBeGreaterThan(entry!.y);
+    expect(note).toBeGreaterThan(name);
+    expect(note).toBeLessThan(entry!.y + entry!.h);
+    expect(centered).toBeCloseTo(exit!.y + exit!.h / 2);
   });
 });

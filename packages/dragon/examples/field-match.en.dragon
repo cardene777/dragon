@@ -1,0 +1,13 @@
+// Connect requests and their teams.
+match Assigning requests
+group requests as Requests
+  box a as Missing parcel
+  box b as Damaged parcel
+end
+group teams as Teams
+  box c as Delivery
+  box d as Returns [main]
+end
+step Assign
+  a -> c
+  b -> d

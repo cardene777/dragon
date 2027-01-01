@@ -1,0 +1,12 @@
+// Whether last night's sleep was enough, shown on a scale.
+scale Hours slept last night [unit: hours]
+range 3 12
+band Too little: 3 6 [color: rose]
+band Just right: 6 9 [color: green]
+band Too much: 9 12 [color: amber]
+about Too little: After a few nights you get sleepy at noon and make more mistakes.
+about Just right: If you wake before the alarm, it is enough.
+about Too much: Sleeping late only on days off makes Monday morning hard.
+step Now
+  say 5 hours last night. That is too little.
+  set now: 5

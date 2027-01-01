@@ -9,10 +9,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { builtDir, firstLoadFiles, partFigureDirs, root } from "./playground-support";
-
-/** 概要の頁の用例と編集画面の最初の見本。日本語の記法は最初に読む script に残す */
-const FIRST_SCREEN_EXAMPLES = ["intro", "oauth", "ccip"] as const;
+import { EXAMPLE_KEYS, FIRST_SCREEN_EXAMPLES } from "../examples";
+import { app, builtDir, firstLoadFiles, partFigureDirs, root } from "./playground-support";
 
 const EXAMPLES = join(root, "packages/dragon/examples");
 
@@ -30,7 +28,11 @@ const notationsIn = (dir: string, keep: (name: string) => boolean): Notation[] =
 
 const isFirstScreen = (name: string): boolean => FIRST_SCREEN_EXAMPLES.some((key) => name === `${key}.dragon` || name === `${key}.en.dragon`);
 /** 後から読む見本の記法 */
-const laterExamples = (): Notation[] => notationsIn(EXAMPLES, (name) => !isFirstScreen(name));
+const catalogExampleFiles = new Set(
+  EXAMPLE_KEYS.flatMap((key) => [`${key}.dragon`, `${key}.en.dragon`]),
+);
+const laterExamples = (): Notation[] =>
+  notationsIn(EXAMPLES, (name) => catalogExampleFiles.has(name) && !isFirstScreen(name));
 /** 最初に読む見本の記法 */
 const firstExamples = (): Notation[] => notationsIn(EXAMPLES, isFirstScreen);
 /** 部品の図の記法。ブロックの置き場へ移した部品の図も見る (#3345) */
@@ -61,8 +63,15 @@ function notationChunks(): { examples: string[]; parts: string[] } {
   const examples = laterExamples();
   const parts = partNotations();
   return {
-    examples: later.filter((chunk) => examples.some((n) => carries(chunk.code, n))).map((chunk) => chunk.name),
-    parts: later.filter((chunk) => parts.some((n) => carries(chunk.code, n))).map((chunk) => chunk.name),
+    examples: later
+      .filter(
+        (chunk) =>
+          chunk.name.startsWith("examples-later-") && examples.some((n) => carries(chunk.code, n)),
+      )
+      .map((chunk) => chunk.name),
+    parts: later
+      .filter((chunk) => parts.some((n) => carries(chunk.code, n)))
+      .map((chunk) => chunk.name),
   };
 }
 
@@ -97,9 +106,16 @@ describe("見本と部品の図の記法を後から読む (#3246)", () => {
   });
 
   it("first-load-keeps-home-examples", () => {
+    expect(FIRST_SCREEN_EXAMPLES).toEqual(["payment"]);
     const code = scriptsOf(firstScripts());
     const examples = firstExamples();
-    expect(examples.map((n) => n.path.split("/").pop()), "概要の頁と編集画面の最初の見本の file").toHaveLength(FIRST_SCREEN_EXAMPLES.length * 2);
+    const demos = notationsIn(join(app, "src/home/demos"), () => true);
+    expect(demos).toHaveLength(8);
+    expect(demos.filter((n) => !carries(code, n)).map((n) => n.path)).toEqual([]);
+    expect(
+      examples.map((n) => n.path.split("/").pop()),
+      "概要の頁と編集画面の最初の見本の file",
+    ).toHaveLength(FIRST_SCREEN_EXAMPLES.length * 2);
     // 日本語の記法は待たずに出すので最初に読む script に残す。英語の記法は英語で開いた時と英語に替えた時に読む英語の塊に移す (#3646)
     const english = (n: Notation): boolean => n.path.endsWith(".en.dragon");
     expect(examples.filter((n) => !english(n) && !carries(code, n)).map((n) => n.path), "最初に読む script に無い、概要の頁と編集画面の最初の見本の日本語の記法").toEqual([]);

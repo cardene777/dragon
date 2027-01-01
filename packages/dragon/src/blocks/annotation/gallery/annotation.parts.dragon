@@ -1,0 +1,5 @@
+parts 注文番号の読み方
+code 2024-A-1024
+step 番号を分ける
+  part 1-4 as 年: 2024年 [icon: calendar]
+  part 6-6 as 店: A店 [icon: store, color: blue]

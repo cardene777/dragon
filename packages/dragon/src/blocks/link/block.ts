@@ -21,7 +21,7 @@ export interface LinkFieldMessages {
 
 /** 頁を移る形だけを書ける決まりの文。記法から読んだ図の値を確かめる時は原本の形の検査を読まないので (`version.ts`)、文の表を通さずここから読む */
 export const LINK_MESSAGES: Record<NotationLang, LinkFieldMessages> = {
-  ja: { url: "/ で始まる path か、http:// か https:// で始まる URL か、# で始まる頁の中の場所にする" },
+  ja: { url: "/ で始まる path か、http:// か https:// で始まる URL か、# で始まるページの中の場所にする" },
   en: { url: "Use a path that starts with /, a URL that starts with http:// or https://, or a place on the page that starts with #" },
 };
 

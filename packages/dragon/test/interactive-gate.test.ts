@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /**
- * 試す図で、網の節に関門を置き、送ったチップの欄の値を確かめてその節で止める (#3476)。
+ * シミュレーション図で、網の節に関門を置き、送ったチップの欄の値を確かめてその節で止める (#3476)。
  *
- * 配管の図の `check` の行を、試す図では最初の `step` より前でも読む。
+ * お金の流れ図の `check` の行を、シミュレーション図では最初の `step` より前でも読む。
  * `check <網の節>: <欄> <比べ方> <値> [no: <エラーの名前>, retry, into: <記録の列>]` の行で、その節を通る条件を書く。
- * 比べ方は配管の図と同じ `>=`、`<=`、`>`、`<`、`==`、`!=` で、条件は通るために成り立つべきこと。
+ * 比べ方はお金の流れ図と同じ `>=`、`<=`、`>`、`<`、`==`、`!=` で、条件は通るために成り立つべきこと。
  * 関門の値が数なら、チップの欄の値も数として比べ (`85134 <= 27000` は合わず `12000 <= 27000` は合う)、数でない欄の値は合わない。
  * 関門の値が数でない時は `==` と `!=` で字として比べ、`>=`、`<=`、`>`、`<` を使う行は読む時の誤りにする。
  * 入力の帯 (`ask ... [into: <待ち行列>, via: <網>]`) が送ったチップは、網の `from` から最短の道を辿り、着いた節の関門を書いた順に確かめる。
@@ -26,7 +26,18 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { api, type Json, type LineError } from "./diagram-support";
-import { askStrip, figureOf, KANA, mountTry, parsedTry, releaseTry, sendButton, sessionOf, stepsOf, tryLayout } from "./try-support";
+import {
+  askStrip,
+  figureOf,
+  KANA,
+  mountClassicTry as mountTry,
+  parsedTry,
+  releaseTry,
+  sendButton,
+  sessionOf,
+  stepsOf,
+  tryLayout,
+} from "./try-support";
 import "../src/kind-use/pipe";
 import "../src/kind-use/try";
 
@@ -60,7 +71,13 @@ const ITEMS = ["item t1 [sig: ok, size: 12000, load: 10]", "item t2 [sig: ok, si
 const FIRST = ["step start", "  say 始める。", "  line pool: t1, t2"] as const;
 
 /** 試す図の記法。部品、関門、チップ、段の塊を空の行で区切って並べる (書き戻した記法と同じ形)。`examples` の段を後ろに足す */
-function gateTry(options: { parts?: readonly string[]; gates?: readonly string[]; examples?: readonly (readonly string[])[] } = {}): string {
+function gateTry(
+  options: {
+    parts?: readonly string[];
+    gates?: readonly string[];
+    examples?: readonly (readonly string[])[];
+  } = {},
+): string {
   const gates = options.gates ?? GATES;
   const blocks = [
     "try gate",
@@ -341,7 +358,7 @@ describe("網の節の関門 check (#3476)", () => {
       const ordered = `check pn: sig ${op} ok [no: BAD_SIGNATURE, into: rejects]`;
       expectRefused(`数でない値を ${op} で比べる関門`, gateTry({ gates: gatesReplaced(PN_SIG, ordered) }), ordered, "ok", ["ok", "==", "!="]);
     }
-    // 段の中の check は、試す図でも今どおり配管の図 (pipe) を名指した誤りで止まる
+    // 段の中の check は、シミュレーション図でも今どおりお金の流れ図 (pipe) を名指した誤りで止まる
     const inStep = gateTry({ examples: [["step send", "  say 送る。", `  ${SEQ_SIZE}`]] });
     for (const lang of ["ja", "en"] as const) {
       const parsed = parse(inStep, { lang });

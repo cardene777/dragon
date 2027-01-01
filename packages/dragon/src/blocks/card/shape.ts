@@ -16,6 +16,7 @@ const columns = { description: "写しが載る列 (箱) の名札。書いた�
 const cardFields = {
   id: { $ref: "#/definitions/id" },
   name: { $ref: "#/definitions/text" },
+  icon: { $ref: "#/definitions/iconField" },
   in: columns,
   amount: { description: "量。数と単位 (1000 USDC)。列の合計は単位ごとに足す", type: "string", pattern: AMOUNT_PATTERN },
   total: { description: "none は量をカードに出すが、列の合計に足さない", enum: ["none"] },

@@ -88,6 +88,20 @@ export function readName(source: SourceLine, at: number, m: Messages): { value: 
   return { value: text.slice(start, rest).trim(), rest };
 }
 
+const digit = (char: string | undefined): boolean =>
+  char !== undefined && char >= "0" && char <= "9";
+
+/** A digit followed by a comma and one group of three digits stays in the value. */
+function isThousandsComma(text: string, at: number): boolean {
+  return (
+    digit(text[at - 1]) &&
+    digit(text[at + 1]) &&
+    digit(text[at + 2]) &&
+    digit(text[at + 3]) &&
+    !digit(text[at + 4])
+  );
+}
+
 /**
  * `at` の `[` から行の終わりの `]` までの属性を読む。`allowed` に無い鍵は誤り。`flags` の鍵は値を持たない印で、`:` を書かずに置き、値は空の字になる。
  * `allowed` を渡さない時はどの鍵も読み、鍵を確かめるのは呼ぶ側に任せる (試す図のチップの欄は、後の行の入力の帯で決まる、#3337)。
@@ -124,7 +138,9 @@ export function readAttrs(source: SourceLine, at: number, allowed: readonly stri
       end = skipSpaces(text, quoted.end);
       if (end < close && text[end] !== ",") throw fail(source, end, m.afterQuote);
     } else {
-      const comma = text.indexOf(",", end);
+      let comma = text.indexOf(",", end);
+      while (comma >= 0 && comma < close && isThousandsComma(text, comma))
+        comma = text.indexOf(",", comma + 1);
       const stop = comma < 0 || comma > close ? close : comma;
       value = text.slice(end, stop).trim();
       end = stop;
@@ -170,7 +186,13 @@ export interface Declared {
   attrs: Map<string, Attr>;
 }
 
-export function readDeclared(source: SourceLine, word: string, allowed: readonly string[], m: Messages): Declared {
+export function readDeclared(
+  source: SourceLine,
+  word: string,
+  allowed: readonly string[],
+  m: Messages,
+  flags: readonly string[] = [],
+): Declared {
   const text = source.text;
   const start = skipSpaces(text, word.length);
   const id = /^[^\s[]+/u.exec(text.slice(start))?.[0];
@@ -185,7 +207,8 @@ export function readDeclared(source: SourceLine, word: string, allowed: readonly
     rest = named.rest;
   }
   if (rest < text.length && text[rest] !== "[") throw fail(source, rest, m.afterId);
-  const attrs = rest < text.length ? readAttrs(source, rest, allowed, m) : new Map<string, Attr>();
+  const attrs =
+    rest < text.length ? readAttrs(source, rest, allowed, m, flags) : new Map<string, Attr>();
   return { id, idAt: start, ...(name !== undefined ? { name } : {}), attrs };
 }
 

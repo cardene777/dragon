@@ -2,7 +2,7 @@
 /**
  * 読み手が値を入れて動かせる図の再生 (#3337)。
  *
- * 試す図 (`try`) は置いた時に最初の段で止まり、読み手が押すまで段を進めない。書き手が例として書いた 2 段目より後は流さない。
+ * シミュレーション図 (`try`) は置いた時に最初の段で止まり、読み手が押すまで段を進めない。書き手が例として書いた 2 段目より後は流さない。
  * 読み手が入力の帯で送るか釦を押すか、機械の列のチップを書き換えるたびに、再生の部品が段を 1 つ作って原本の最後に足し、その段を流す。
  * 足した後の原本は `player.diagram` に持ち、段ごとの状態は描く部品が返す置き場所 (`layout.states`) で確かめる。
  * jsdom は配置を測れないので、釦の大きさと幅 390px の並びは `interactive-browser.test.ts` が実際の Chromium で確かめる。
@@ -16,7 +16,7 @@ import {
   figureOf,
   GENESIS,
   lastState,
-  mountTry,
+  mountClassicTry as mountTry,
   parsedTry,
   press,
   pressButton,

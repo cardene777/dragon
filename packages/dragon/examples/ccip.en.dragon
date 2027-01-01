@@ -1,4 +1,4 @@
-// How a message and tokens travel from the source chain to the destination chain with Chainlink CCIP
+// How a message and tokens travel from the source chain to the destination chain with Chainlink CCIP.
 architecture Send tokens to another chain with Chainlink CCIP
 
 group src as Source chain [note: e.g. Ethereum, color: blue, icon: chain]
@@ -24,6 +24,46 @@ end
 
 strip Message: ID, destination, receiver, data, tokens, signatures, status
 
+about senderApp: Builds a message with the receiver, the data, and the tokens, then hands it to the Router.
+about srcRouter: The single entry for sending apps. It hands each message to the OnRamp for its destination.
+about OnRamp: Checks the tokens, the data, and the receiver, then gives the message its number.
+about srcPool: Locks or burns the tokens, so they leave the source chain.
+about block: Records the message on the source chain. Everyone waits until the record cannot be rolled back.
+about Verifier: Checks the message against the source chain and signs it. Enough signatures make a proof.
+about Indexer: Stores each proof under its message number. Anyone can read the proofs.
+about Executor: Collects the message and its proofs from the Indexer, then asks the OffRamp to execute.
+about OffRamp: Checks the proofs on the destination chain. If any proof fails, it does not execute.
+about dstRouter: Passes the call from the OffRamp to the receiving app.
+about dstPool: Releases or mints the tokens and sends them straight to the receiver.
+about receiverApp: Receives the message and the tokens on the destination chain and handles them.
+about src: The chain that builds the message and records that it was sent.
+about net: Checks the source record, gathers the proofs, and carries them to the destination.
+about dst: The chain that checks the proofs and receives the message and the tokens.
+about senderApp->srcRouter: Hands the Router a message with the receiver, the data, and the tokens.
+about srcRouter->OnRamp: Passes the message to the OnRamp for its destination.
+about OnRamp->srcPool: Locks or burns the tokens to send.
+about OnRamp->block: Records in a source chain block that the message was sent.
+about block->Verifier: Checks the message against the final record.
+about Verifier->Indexer: Turns the signatures into a proof and stores it under the message number.
+about Indexer->Executor: Collects the message and the proofs the destination asks for.
+about Executor->OffRamp: Asks the OffRamp on the destination chain to execute.
+about OffRamp->dstPool: Asks the Token Pool to release or mint the tokens.
+about dstPool->receiverApp: Sends the released or minted tokens straight to the receiver.
+about OffRamp->dstRouter: Hands the call for the receiver to the Router.
+about dstRouter->receiverApp: Calls the receiving app. When it finishes, the message is recorded as a success.
+
+info srcPool Data: locked tokens
+info OnRamp If it stops: No new messages leave. Messages already sent still arrive.
+info Verifier If it stops: No proof is made until there are enough signatures.
+info Indexer Data: message numbers, proofs
+info Executor If it stops: Anyone can make the call, so someone else can ask instead.
+info OffRamp If it stops: If any proof fails, it does not execute.
+info dstPool Data: tokens to hand over
+info senderApp->srcRouter How: Calls ccipSend() and pays the fee in LINK or the chain's own coin.
+info block->Verifier How: Each node comes to look after the record is final. The sender does not wait.
+info Executor->OffRamp How: Calls execute(). Anyone can call it.
+info Executor->OffRamp If it fails: With the proofs in place, it can be called again.
+
 step Send
   say The sending app builds a message and calls the Router's ccipSend(). The message holds the receiver, the data and the tokens to send, and the fee is paid in LINK or the chain's own currency.
   code ccipSend(destination chain, message)
@@ -32,7 +72,7 @@ step Send
   set receiver: 0x7a1c…3f
   set data: order #42
   set tokens: 100 USDC
-  senderApp -> srcRouter: ccipSend() [side: below]
+  senderApp -> srcRouter: ccipSend() [side: above]
 
 step Accept
   say The Router hands the message to the OnRamp for the destination. The Router is the app's single entry and has the same shape on every chain.
@@ -60,7 +100,7 @@ step Wait for finality
 
 step Verify and sign
   say Each node of the Committee Verifier (Chainlink's DON) checks that the message matches the source chain record and signs it. Once a quorum of signatures is in, they form the message's proof.
-  block -> Verifier
+  block -> Verifier [async]
   act Verifier: collect signatures
   set signatures [tag: proof]
 

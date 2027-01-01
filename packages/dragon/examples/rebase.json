@@ -1,7 +1,7 @@
 {
   "version": 2,
   "kind": "git",
-  "title": "作業の枝を rebase して main へ取り込む",
+  "title": "作業ブランチをrebaseしてmainへ取り込む",
   "blocks": {
     "box": [
       {
@@ -28,14 +28,14 @@
       },
       {
         "id": "feature",
-        "note": "作業の枝"
+        "note": "作業ブランチ"
       }
     ]
   },
   "steps": [
     {
-      "title": "main にある",
-      "body": "main に commit A と B がある。main は B を指し、HEAD は main を指している。手元で開いているのは B の中身。",
+      "title": "mainにある",
+      "body": "mainにcommit AとBがある。mainはBを指し、HEADはmainを指している。手元で開いているのはBの中身。",
       "events": [
         {
           "type": "commit",
@@ -69,8 +69,8 @@
       ]
     },
     {
-      "title": "枝を切る",
-      "body": "B から作業の枝 feature を作って移る。feature も B を指し、HEAD は feature を指す。中身はまだ main と同じ。",
+      "title": "ブランチを切る",
+      "body": "Bから作業ブランチfeatureを作って移る。featureもBを指し、HEADはfeatureを指す。中身はまだmainと同じ。",
       "code": "git switch -c feature",
       "events": [
         {
@@ -92,7 +92,7 @@
     },
     {
       "title": "作業を積む",
-      "body": "feature に C と D を積む。commit のたびに feature が新しい commit へ進み、HEAD も付いていく。main は B のまま。",
+      "body": "featureにCとDを積む。commitのたびにfeatureが新しいcommitへ進み、HEADも付いていく。mainはBのまま。",
       "code": "git commit",
       "events": [
         {
@@ -117,8 +117,8 @@
       ]
     },
     {
-      "title": "main が進む",
-      "body": "その間に他の人の変更 E が main に入り、手元の main も取り込んで E を指す。feature は古い B から分かれたまま。",
+      "title": "mainが進む",
+      "body": "その間に他の人の変更Eがmainに入り、手元のmainも取り込んでEを指す。featureは古いBから分かれたまま。",
       "events": [
         {
           "type": "commit",
@@ -140,8 +140,8 @@
       ]
     },
     {
-      "title": "rebase を始める",
-      "body": "Git は分かれ目の B まで戻って C と D を控え、HEAD を E へ移す。HEAD は枝を通さず E を直接指す (切り離し)。ここから 1 つずつ当て直す。",
+      "title": "rebaseを始める",
+      "body": "Gitは分かれ目のBまで戻ってCとDを控え、HEADをEへ移す。HEADはブランチを通さずEを直接指す (切り離し)。ここから1つずつ当て直す。",
       "code": "git rebase main",
       "events": [
         {
@@ -168,12 +168,12 @@
     },
     {
       "title": "衝突で止まる",
-      "body": "C を E の上へ当て直すと、E も同じ行を変えていたので衝突する。rebase はそこで止まり、直すのを待つ。",
+      "body": "CをEの上へ当て直すと、Eも同じ行を変えていたので衝突する。rebaseはそこで止まり、直すのを待つ。",
       "events": [
         {
           "type": "swap",
           "box": "作業ツリー",
-          "text": "src/price.ts で衝突"
+          "text": "src/price.tsで衝突"
         },
         {
           "type": "strip",
@@ -184,13 +184,13 @@
     },
     {
       "title": "直して続ける",
-      "body": "衝突した行を直して続けると、C と同じ変更を持つ C' ができる。親が B から E に変わったので hash も変わる。",
+      "body": "衝突した行を直して続けると、Cと同じ変更を持つC' ができる。親がBからEに変わったのでhashも変わる。",
       "code": "git add → git rebase --continue",
       "events": [
         {
           "type": "swap",
           "box": "作業ツリー",
-          "text": "直して git add した"
+          "text": "直してgit addした"
         },
         {
           "type": "commit",
@@ -213,8 +213,8 @@
       ]
     },
     {
-      "title": "D を当て直す",
-      "body": "D は衝突せず D' になる。当て終わると feature が D' へ移り、HEAD も feature に戻る。元の C と D はどこからも指されない。",
+      "title": "Dを当て直す",
+      "body": "Dは衝突せずD' になる。当て終わるとfeatureがD' へ移り、HEADもfeatureに戻る。元のCとDはどこからも指されない。",
       "events": [
         {
           "type": "commit",
@@ -252,7 +252,7 @@
     },
     {
       "title": "検査が通る",
-      "body": "D' は E の変更も含んだ形になっている。この形で検査を回し、全て通ることを確かめてから取り込む。",
+      "body": "D' はEの変更も含んだ形になっている。この形で検査を回し、全て通ることを確かめてから取り込む。",
       "events": [
         {
           "type": "swap",
@@ -267,8 +267,8 @@
       ]
     },
     {
-      "title": "main を早送り",
-      "body": "main を D' まで進める。main の先に C' と D' が一直線に続くので、merge commit を作らず参照を動かすだけで済む。",
+      "title": "mainを早送り",
+      "body": "mainをD' まで進める。mainの先にC' とD' が一直線に続くので、merge commitを作らず参照を動かすだけで済む。",
       "code": "git switch main → git merge --ff-only feature",
       "events": [
         {
@@ -300,7 +300,7 @@
     },
     {
       "title": "一直線の履歴",
-      "body": "main の履歴を先端から辿ると D'、C'、E、B、A の 1 本になる。元の C と D は reflog に残るが、期限が過ぎると掃除される。",
+      "body": "mainの履歴を先端から辿るとD'、C'、E、B、Aの1本になる。元のCとDはreflogに残るが、期限が過ぎると掃除される。",
       "code": "git log --oneline",
       "events": []
     }

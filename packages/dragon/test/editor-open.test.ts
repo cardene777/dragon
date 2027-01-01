@@ -110,6 +110,8 @@ const OPENED = await atLoad("エディタのボタンとコピーの窓を頁で
 
     const popupOf = async (click: () => Promise<void>): Promise<string> => {
       const [popup] = await Promise.all([page.waitForEvent("popup", { timeout: 4000 }), click()]);
+      // 窓が開いた知らせは行き先を読み始める前に届くので、行き先に着くのを待ってから読む
+      await popup.waitForURL(`${GALLERY}**`, { timeout: 4000, waitUntil: "commit" });
       const url = popup.url();
       await popup.close();
       return url;

@@ -1,0 +1,12 @@
+tree 会社の組織
+
+node ceo as 社長
+node sales as 営業部 in ceo
+node engineering as 開発部 in ceo
+node operations as 管理部 in ceo
+node customers as 法人営業課 in sales
+node partners as 代理店営業課 in sales
+node products as 製品開発課 in engineering
+node quality as 品質管理課 in engineering
+node finance as 経理課 in operations
+node people as 人事課 in operations

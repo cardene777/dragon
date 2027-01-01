@@ -18,7 +18,18 @@ const CATALOG = "https://cardene777.github.io/dragon/";
 const read = (path: string): string => readFileSync(join(ROOT, path), "utf8");
 
 /** `## <見出し>` の節の本文。次の `## ` の見出しの前まで。無ければ空 */
-const sectionOf = (text: string, heading: string): string => text.split(new RegExp(`^## ${heading}$`, "mu"))[1]?.split(/^## /mu)[0] ?? "";
+const sectionOf = (text: string, heading: string): string =>
+  text.split(new RegExp(`^## ${heading}$`, "mu"))[1]?.split(/^## /mu)[0] ?? "";
+
+/** Markdown表のセルを揃える空白と区切りの長さは、読者に見える文に含めない。 */
+const tableText = (text: string): string =>
+  text.replace(/^\|.*\|$/gmu, (row) =>
+    row
+      .split("|")
+      .map((cell) => cell.trim().replace(/^-{3,}$/u, "---"))
+      .join(" | ")
+      .trim(),
+  );
 
 /** 言葉ごとの README と、思想の節と入れ方の節の見出し */
 const LANGS = {
@@ -56,12 +67,6 @@ const ideaSections = (): { lang: keyof typeof LANGS; path: string; section: stri
  */
 const kindNames = (): string[] => Object.keys(KIND_FOLDERS).sort();
 
-/** README が図の種類を呼ぶ名前 */
-const KIND_LABELS: Record<"ja" | "en", Record<string, string>> = {
-  ja: { architecture: "構成図", cards: "持ち主ごとのカードの図", chart: "量の図", checkout: "購入操作図", cycle: "回り続ける図", er: "表どうしの関係の図", flow: "手順の図", git: "枝分かれの図", lineup: "列の図", matrix: "2つの軸で置く図", mind: "考えを広げる地図", pipe: "配管の図", sankey: "量の行き先の図", sequence: "時系列図", state: "状態遷移図", time: "時間軸の図", tree: "木の図", try: "試す図", venn: "集合の重なりの図", judge: "判定の表" },
-  en: { architecture: "Architecture diagram", cards: "Owner card diagram", chart: "Chart", checkout: "Checkout diagram", cycle: "Cycle diagram", er: "Table relation diagram", flow: "Flow diagram", git: "Git graph", lineup: "Lineup diagram", matrix: "Two-axis matrix", mind: "Mind map", pipe: "Pipe diagram", sankey: "Sankey diagram", sequence: "Sequence diagram", state: "State diagram", time: "Time diagram", tree: "Tree diagram", try: "Try diagram", venn: "Set overlap diagram", judge: "Judge table" },
-};
-
 describe("README の思想の節 (#3391)", () => {
   it("readme-idea-before-install", () => {
     // 4 つの README は、見本帳の場所の後、入れ方の節の前に思想の節を持つ
@@ -78,7 +83,8 @@ describe("README の思想の節 (#3391)", () => {
   it("readme-idea-names-blocks", () => {
     // 思想の節は、ブロックの 3 つの分け方を表に並べ、図がブロックを組み立てたものであることと、見た目を 1 つの表で揃えることを書く
     for (const { lang, path, section } of ideaSections()) {
-      for (const phrase of PHRASES[lang].blocks) expect(section, `${path} の思想の節に「${phrase}」が無い`).toContain(phrase);
+      for (const phrase of PHRASES[lang].blocks)
+        expect(tableText(section), `${path} の思想の節に「${phrase}」が無い`).toContain(phrase);
     }
   });
 
@@ -106,11 +112,14 @@ describe("README の思想の節 (#3391)", () => {
   });
 
   it("readme-idea-same-in-repo-and-npm", () => {
-    // repo の README と npm の頁の README の思想の節は、同じ言葉の版どうしで 1 字も違わない
+    // repo の README と npm の頁の README の思想の節は、表を揃える空白を除き、同じ言葉の版どうしで一致する
     for (const lang of Object.keys(LANGS) as (keyof typeof LANGS)[]) {
       const repo = sectionOf(read(LANGS[lang].repo), LANGS[lang].idea);
       expect(repo, `${LANGS[lang].repo} に思想の節が無い`).not.toBe("");
-      expect(sectionOf(read(LANGS[lang].npm), LANGS[lang].idea), `${LANGS[lang].npm} の思想の節が ${LANGS[lang].repo} と違う`).toBe(repo);
+      expect(
+        tableText(sectionOf(read(LANGS[lang].npm), LANGS[lang].idea)),
+        `${LANGS[lang].npm} の思想の節が ${LANGS[lang].repo} と違う`,
+      ).toBe(tableText(repo));
     }
   });
 });
@@ -149,8 +158,16 @@ describe("repo の README の最初の図と、できることの表 (#3391)", (
   it("readme-first-diagram-points-to-script-entry", () => {
     // 最初の図の節は、script の 1 行と記法の塊で頁に図を出す書き方を示し、package の README のその節へ link する
     const cases = [
-      { path: "README.ja.md", first: "最初の図", link: "](packages/dragon/README.ja.md#script-の-1-行で頁に出す)" },
-      { path: "README.md", first: "A first diagram", link: "](packages/dragon/README.md#show-it-with-one-script-line)" },
+      {
+        path: "README.ja.md",
+        first: "最初の図",
+        link: "](packages/dragon/README.ja.md#script-の-1-行でページに出す)",
+      },
+      {
+        path: "README.md",
+        first: "A first diagram",
+        link: "](packages/dragon/README.md#show-it-with-one-script-line)",
+      },
     ];
     for (const { path, first, link } of cases) {
       const section = sectionOf(read(path), first);
@@ -164,20 +181,30 @@ describe("repo の README の最初の図と、できることの表 (#3391)", (
     // 描ける図の欄は全ての図の種類を挙げ、原本の欄はブロックを並べる版 2 の形 (`blocks`) を書く
     const kinds = kindNames();
     expect(kinds.length, "図の種類の置き場を 1 つも数えていない").toBeGreaterThan(0);
-    for (const lang of ["ja", "en"] as const) {
-      expect(Object.keys(KIND_LABELS[lang]).sort(), `検査の ${lang} の図の種類の名前が置き場の dir と合わない`).toEqual(kinds);
+    for (const [lang, heading] of [
+      ["ja", "描ける図"],
+      ["en", "Diagram kinds"],
+    ] as const) {
+      for (const path of [LANGS[lang].repo, LANGS[lang].npm]) {
+        const section = sectionOf(read(path), heading);
+        const rows = [
+          ...section.matchAll(/^\|\s*\[([^\]]+)\].*?\/kinds\/([\w-]+)\.png" alt="([^"]+)"/gmu),
+        ];
+        expect(rows.map((row) => row[2]).sort(), `${path} の図の一覧`).toEqual(kinds);
+        for (const [, label, kind, alt] of rows)
+          expect(alt, `${path} の ${kind} の画像名`).toBe(label);
+      }
     }
     const ja = read("README.ja.md");
     const en = read("README.md");
-    const jaKinds = /^\| 描ける図 \| (.+) \|$/mu.exec(ja)?.[1] ?? "";
-    const enKinds = /^\| Diagram kinds \| (.+) \|$/mu.exec(en)?.[1] ?? "";
-    for (const kind of kinds) {
-      expect(jaKinds, `README.ja.md の描ける図の欄に ${KIND_LABELS.ja[kind]} が無い`).toContain(KIND_LABELS.ja[kind]);
-      // 英語の欄は文の頭だけを大文字で書くので、大文字と小文字を分けずに比べる
-      expect(enKinds.toLowerCase(), `README.md の Diagram kinds の欄に ${KIND_LABELS.en[kind]} が無い`).toContain((KIND_LABELS.en[kind] ?? "").toLowerCase());
-    }
-    expect(/^\| 原本 \| (.+) \|$/mu.exec(ja)?.[1] ?? "", "README.ja.md の原本の欄が、ブロックを並べる欄 (`blocks`) を書いていない").toContain("`blocks`");
-    expect(/^\| Source \| (.+) \|$/mu.exec(en)?.[1] ?? "", "README.md の Source の欄が、ブロックを並べる欄 (`blocks`) を書いていない").toContain("`blocks`");
+    expect(
+      /^\| 原本 \| (.+) \|$/mu.exec(ja)?.[1] ?? "",
+      "README.ja.md の原本の欄が、ブロックを並べる欄 (`blocks`) を書いていない",
+    ).toContain("`blocks`");
+    expect(
+      /^\| Source \| (.+) \|$/mu.exec(en)?.[1] ?? "",
+      "README.md の Source の欄が、ブロックを並べる欄 (`blocks`) を書いていない",
+    ).toContain("`blocks`");
   });
 });
 

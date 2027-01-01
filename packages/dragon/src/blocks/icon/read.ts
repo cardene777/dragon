@@ -8,7 +8,7 @@ import { type Attr, fail, list } from "../../read-kit";
 import type { SourceLine } from "../../tokenize";
 import { type BlockReading, none } from "../block";
 import { userBlock } from "../../user-blocks";
-import { ICON_NAMES } from "./block";
+import { ICON_NAMES } from "./names";
 import { isTabler, TABLER_MESSAGES, type TablerMessages, tablerError } from "./sets";
 
 /** 絵柄集の絵柄 (`tabler:<名前>`) の誤りの文は、原本の検査と同じ文を使う (#3493) */

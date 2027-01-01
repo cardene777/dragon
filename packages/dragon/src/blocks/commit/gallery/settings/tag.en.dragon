@@ -1,0 +1,6 @@
+git Release
+branch main
+step Release
+  say Tag the release.
+  commit A on main
+  commit B on main [tag: v2.4.0]

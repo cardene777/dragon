@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * 試す図の舞台 (#3593)。
+ * シミュレーション図の舞台 (#3593)。
  *
- * 舞台は、読み手がプルダウンで値を選んで釦を押すと、選んだ値で成り立つ行だけが段として流れ、最後に答えの一文が出る試す図。
+ * 舞台は、読み手がプルダウンで値を選んで釦を押すと、選んだ値で成り立つ行だけが段として流れ、最後に答えの一文が出るシミュレーション図。
  * 記法は `choose` と `press` と `wait` と、`group` の中の `box` と、`name` と、段の中の線と `row` と `note` の行と、`answer` の行で書く。
  * どの行にも `[when: <欄> = <値> | <値>, <欄> != <値>]` を付けられ、`{欄}` は選んだ値の字に、名札の所の `{欄}` はその値を `for` に持つ箱に、
  * `{ほか}` は選ばれなかった値に読み替わる。
@@ -13,12 +13,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkText } from "../src/check";
-// `dragon check --layout` と同じく、崩れを数える前に描く部品を読む。この検査は試す図だけを描くので、共通の登録と試す図の登録だけを読む (#3763)
+// `dragon check --layout` と同じく、崩れを数える前に描く部品を読む。この検査はシミュレーション図だけを描くので、共通の登録とシミュレーション図の登録だけを読む (#3763)
 import "../src/kinds/basics";
 import "../src/kind-use/try";
 import { api } from "./diagram-support";
 import { draw } from "./render-support";
-import { mountTry, releaseTry, sessionOf, type TryPlayer } from "./try-support";
+import { mountClassicTry as mountTry, releaseTry, sessionOf, type TryPlayer } from "./try-support";
 
 const EXAMPLES = join(process.cwd(), "packages/dragon/examples");
 
@@ -135,7 +135,11 @@ const sessionNow = (player: TryPlayer): Session => sessionOf(player) as Session;
 
 /** 段ごとの舞台の様子 */
 function boards(player: TryPlayer): Board[] {
-  const rendered = draw("renderDiagram")(sessionOf(player), { lang: "ja" });
+  const rendered = draw("renderDiagram")(sessionOf(player), {
+    design: "classic",
+    line: "ruler",
+    lang: "ja",
+  });
   const stage = (rendered.layout as unknown as { stage?: { states?: Board[] } }).stage;
   expect(Array.isArray(stage?.states), "舞台の置き場所が段ごとの様子 (stage.states) を持たない").toBe(true);
   return stage?.states ?? [];
@@ -154,7 +158,10 @@ const ofType = (events: Event[], type: string): Event[] => events.filter((event)
 
 describe("舞台の記法 (#3593)", () => {
   it("stage-notation-round-trip", () => {
-    const diagram = parsed(STAGE) as { kind?: string; blocks?: { stage?: Record<string, unknown> } };
+    const diagram = parsed(STAGE) as {
+      kind?: string;
+      blocks?: { stage?: Record<string, unknown> };
+    };
     expect(diagram.kind, "舞台の図の種類").toBe("try");
     const stage = diagram.blocks?.stage as
       | {
@@ -330,7 +337,11 @@ describe("舞台を押して流す (#3593)", () => {
     const sequencer = lastBoard(player).boxes.Sequencer;
     expect(sequencer?.rows.map((r) => r.n), "rows: 4 の箱が出す行").toEqual([2, 3, 4, 5]);
     expect(sequencer?.more, "rows: 4 の箱が畳んだ行の数").toBe(1);
-    const svg = draw("renderDiagram")(sessionOf(player), { lang: "ja" }).svg;
+    const svg = draw("renderDiagram")(sessionOf(player), {
+      design: "classic",
+      line: "ruler",
+      lang: "ja",
+    }).svg;
     expect(svg, "畳んだ行の字").toContain("ほか 1 行");
   });
 
@@ -350,7 +361,11 @@ describe("舞台を押して流す (#3593)", () => {
       say: "Bob のノードの台帳にも残ります。",
       tone: "warn",
     });
-    const svg = draw("renderDiagram")(sessionOf(player), { lang: "ja" }).svg;
+    const svg = draw("renderDiagram")(sessionOf(player), {
+      design: "classic",
+      line: "ruler",
+      lang: "ja",
+    }).svg;
     const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
     const warn = [...doc.querySelectorAll('[data-answer][data-tone="warn"]')];
     expect(warn.map((g) => g.textContent ?? ""), "黄で出す答えの欄").toEqual([expect.stringContaining("全てのノードが読めます")]);
@@ -364,13 +379,20 @@ describe("canton-network の舞台の見本 (#3593)", () => {
     expect(existsSync(file), "packages/dragon/examples に canton-network.dragon が無い").toBe(true);
     if (!existsSync(file)) return;
     const text = readFileSync(file, "utf8");
-    const diagram = parsed(text) as { blocks?: { stage?: { picks?: unknown[]; press?: { keep?: boolean } } } };
+    const diagram = parsed(text) as {
+      blocks?: { stage?: { picks?: unknown[]; press?: { keep?: boolean } } };
+    };
     expect(diagram.blocks?.stage?.picks, "見本の選ぶ欄").toHaveLength(3);
     expect(diagram.blocks?.stage?.press?.keep, "見本の送る釦は押すたびに積む").toBe(true);
     const problems = checkText("canton-network.dragon", text, "notation", "ja", { layout: (step, said) => `段 ${step}: ${said}` });
     expect(problems.map((p) => `${p.line}: ${p.message}`), "dragon check --layout の誤りと崩れ").toEqual([]);
     for (const width of [undefined, 390]) {
-      const rendered = draw("renderDiagram")(diagram, { lang: "ja", ...(width === undefined ? {} : { width }) }) as unknown as { overlaps?: unknown[] };
+      const rendered = draw("renderDiagram")(diagram, {
+        design: "classic",
+        line: "ruler",
+        lang: "ja",
+        ...(width === undefined ? {} : { width }),
+      }) as unknown as { overlaps?: unknown[] };
       expect(rendered.overlaps, `幅 ${width ?? "既定"} で描いた見本の字の重なり`).toEqual([]);
     }
   });

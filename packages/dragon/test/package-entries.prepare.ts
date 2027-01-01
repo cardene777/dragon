@@ -45,7 +45,7 @@ export const CAPTURE_NAMES = ["captureFilm", "captureGif", "captureMp4", "captur
 
 /** package の README 2 つと、それぞれの頁に置く節の見出し。英語の README は日本語と同じ例を置く (#3317) */
 export const PLACE_SECTIONS = [
-  { file: "README.ja.md", heading: "## 頁に置く" },
+  { file: "README.ja.md", heading: "## ページに置く" },
   { file: "README.md", heading: "## Put it on a page" },
 ] as const;
 
@@ -112,7 +112,11 @@ async function captureInNode(): Promise<string> {
   try {
     return (await run(process.execPath, ["--input-type=module", "-e", script], { cwd: ROOT, encoding: "utf8" })).stdout;
   } catch (error) {
-    return String((error as { stderr?: string }).stderr ?? error).split("\n").find((line) => /Error/.test(line)) ?? String(error);
+    return (
+      String((error as { stderr?: string }).stderr ?? error)
+        .split("\n")
+        .find((line) => /Error/.test(line)) ?? String(error)
+    );
   }
 }
 

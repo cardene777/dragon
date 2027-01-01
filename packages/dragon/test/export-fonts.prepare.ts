@@ -86,8 +86,24 @@ const outDir = (): string => scratch("dragon-export-fonts-");
 export default async function prepare() {
   // 書き出しは thread で回し、字の file を組む仕事はその間にこの process で済ませる
   const exports = Promise.all([
-    Promise.all(FONT_CASES.map(({ diagram, lang }) => exportIn(diagram(), { outDir: outDir(), formats: ["html"], lang }).then((result) => result.files.html as string))),
-    exportIn(exampleJson("order.en.json"), { outDir: outDir(), formats: ["html"], lang: "en" }).then((result) => result.files.html as string),
+    Promise.all(
+      FONT_CASES.map(({ diagram, lang }) =>
+        exportIn(diagram(), { outDir: outDir(), formats: ["html"], lang }).then(
+          (result) => result.files.html as string,
+        ),
+      ),
+    ),
+    exportIn(exampleJson("order.en.json"), {
+      outDir: outDir(),
+      formats: ["html"],
+      lang: "en",
+    }).then((result) => result.files.html as string),
+    exportIn(exampleJson("order.en.json"), {
+      outDir: outDir(),
+      formats: ["html"],
+      lang: "en",
+      design: "classic",
+    }).then((result) => result.files.html as string),
   ]);
   const blanks: string[] = [];
   for (const blank of BLANKS) blanks.push(await fontFaces([blank]));
@@ -96,6 +112,6 @@ export default async function prepare() {
   const oneFile = await fontFaces(ONE_FILE_CHARS);
   const groups: string[] = [];
   for (const { chars } of OVERLAP_GROUPS) groups.push(await fontFaces(chars));
-  const [fontCases, orderEn] = await exports;
-  return { fontCases, orderEn, blanks, ranges, oneFile, groups };
+  const [fontCases, orderEn, orderEnClassic] = await exports;
+  return { fontCases, orderEn, orderEnClassic, blanks, ranges, oneFile, groups };
 }

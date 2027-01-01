@@ -1,3 +1,4 @@
+import { boxLook, currentDesign } from "../../look/design";
 /**
  * 判断の描き方 (#3561)。
  *
@@ -17,11 +18,31 @@ import { r1 } from "../../render/parts";
  */
 export function flowFrame(box: SceneBox, cls: string, extra: string, rect: Rect, corner: Corner): string | undefined {
   if (box.shape === "diamond") {
+    const design = currentDesign();
+    const rounded = design.composition && design.surface && box.h <= design.composition.flow.height / (design.type?.unit ?? 1) + .01;
+    if (rounded) {
+      const vertices = diamondPoints(rect);
+      const radius = Math.min(boxLook().radius * 1.45, rect.h / 4);
+      const d = vertices.map(([x, y], i) => {
+        const [ax, ay] = vertices[(i + vertices.length - 1) % vertices.length]!;
+        const [bx, by] = vertices[(i + 1) % vertices.length]!;
+        const length = (px: number, py: number) => Math.hypot(px - x, py - y);
+        const p = (px: number, py: number) => {
+          const t = Math.min(.4, radius / length(px, py));
+          return `${r1(x + (px - x) * t)} ${r1(y + (py - y) * t)}`;
+        };
+        const head = i === 0 ? "M" : "L";
+        return y === rect.y + rect.h / 2
+          ? `${head}${r1(x)} ${r1(y)}`
+          : `${head}${p(ax, ay)}Q${r1(x)} ${r1(y)} ${p(bx, by)}`;
+      }).join("") + "Z";
+      return `<path class="${cls}" data-shape="decision" d="${d}"${extra}/>`;
+    }
     const points = diamondPoints(rect)
       .map(([px, py]) => `${r1(px)},${r1(py)}`)
       .join(" ");
     const dash = box.off && cls === "dg-st" ? ` stroke-dasharray="${LOOK.flow.dash}"` : "";
-    return `<polygon class="${cls}" data-shape="diamond" points="${points}"${dash}${extra}/>`;
+    return `<polygon class="${cls}" data-shape="${currentDesign().surface ? "decision" : "diamond"}" points="${points}"${dash}${extra}/>`;
   }
   if (!box.off || cls !== "dg-st") return undefined;
   const dash = ` stroke-dasharray="${LOOK.flow.dash}"`;
@@ -29,6 +50,6 @@ export function flowFrame(box: SceneBox, cls: string, extra: string, rect: Rect,
     corner,
     ` class="${cls}"${dash}${extra}`,
     rect,
-    `<rect class="${cls}" x="${r1(rect.x)}" y="${r1(rect.y)}" width="${r1(rect.w)}" height="${r1(rect.h)}" rx="${LOOK.box.radius}"${dash}${extra}/>`,
+    `<rect class="${cls}" x="${r1(rect.x)}" y="${r1(rect.y)}" width="${r1(rect.w)}" height="${r1(rect.h)}" rx="${boxLook().radius}"${dash}${extra}/>`,
   );
 }

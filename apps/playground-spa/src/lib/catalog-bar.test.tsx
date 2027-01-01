@@ -11,6 +11,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createFigureHeader } from "@cardenelabs/dragon/header";
+import { designOf } from "../../../../packages/dragon/src/look/design";
+import { LOOK } from "../../../../packages/dragon/src/look/values";
 import { diagramToHtml } from "../../../../packages/dragon/src/html-form/convert";
 import { parseNotation } from "@cardenelabs/dragon/light";
 import { act } from "react";
@@ -67,7 +69,9 @@ window.matchMedia = (query: string) => {
 
 /** 札を描く分類。頁を開いた時は分類の最初の見本を選ぶ */
 const KIND = "sequence";
-const PACKAGE = JSON.parse(readFileSync(join(REPO, "packages/dragon/package.json"), "utf8")) as { version: string };
+const PACKAGE = JSON.parse(readFileSync(join(REPO, "packages/dragon/package.json"), "utf8")) as {
+  version: string;
+};
 /** 札に出る見本。分類の見本は後から読む見本が届いてから決まる */
 let SAMPLE: ReturnType<typeof samplesOf>[number];
 
@@ -130,12 +134,17 @@ async function press(el: HTMLElement): Promise<void> {
 
 /** 図の帯の印が描く面。札の帯の印と比べる */
 function barMarkPaths(): string[] {
-  const { element } = createFigureHeader(document, { mark: { href: "https://cardene777.github.io/dragon/", label: "dragon" }, styles: false });
-  return [...element.querySelectorAll("a.dg-mark svg path")].map((path) => path.getAttribute("d") ?? "");
+  const { element } = createFigureHeader(document, {
+    mark: { href: "https://cardene777.github.io/dragon/", label: "dragon" },
+    styles: false,
+  });
+  return [...element.querySelectorAll("a.dg-mark svg path")].map(
+    (path) => path.getAttribute("d") ?? "",
+  );
 }
 
 describe("カタログの札の帯 (#3713)", () => {
-  // 札は帯を持ち、帯の1行目に段の鱗の印と見本の題と、5つのボタンをこの順に並べる
+  // 札は帯を持ち、帯の1行目に段の鱗の印と見本の題と、見本を扱うボタンをこの順に並べる
   it("catalog-card-has-the-bar", () => {
     const row = card().querySelector<HTMLElement>("[data-dragon-header] .dg-header-row");
     expect(row, "札に帯が無い").not.toBeNull();
@@ -146,7 +155,14 @@ describe("カタログの札の帯 (#3713)", () => {
     expect(title?.matches(".dg-header-title"), "印の右が題でない").toBe(true);
     expect(title?.textContent).toBe(exampleInfo(SAMPLE, "ja")?.title);
     expect(actions?.matches(".dg-header-actions"), "題の右がボタンの並びでない").toBe(true);
-    expect([...(actions?.children ?? [])].map((el) => (el as HTMLElement).dataset.action)).toEqual(["code", "editor", "copy", "export", "expand"]);
+    expect([...(actions?.children ?? [])].map((el) => (el as HTMLElement).dataset.action)).toEqual([
+      "code",
+      "editor",
+      "html",
+      "copy",
+      "export",
+      "expand",
+    ]);
   });
 
   // 帯の2行目に色味の切替と拡大縮小を置き、札は図とコードのタブと、帯の外の拡大のボタンを持たない
@@ -162,19 +178,18 @@ describe("カタログの札の帯 (#3713)", () => {
     expect(card().querySelector(".catalog-preview-head"), "札に帯の外の題が残る").toBeNull();
   });
 
-  it("catalog-bar-holds-playback", () => {
-    const settings = card().querySelector<HTMLElement>('[data-catalog="bar"] .dg-header-settings');
-    expect(settings, "札の帯の2行目が無い").not.toBeNull();
-    const first = settings?.firstElementChild;
-    const playback = first?.matches('[data-dragon="playback"]')
-      ? first
-      : first?.querySelector('[data-dragon="playback"]');
-    expect(playback, "札の帯の2行目の先頭に再生の操作が無い").not.toBeNull();
-    expect([...playback!.querySelectorAll<HTMLButtonElement>("button[data-dragon]")].map((button) => button.dataset.dragon), "再生の釦の並び").toEqual(["restart", "prev", "toggle", "next"]);
-    expect(playback?.querySelector('[data-dragon="step-no"]'), "再生の操作に段の番号が無い").not.toBeNull();
-    expect(settings?.querySelector('select[data-catalog="palette"]'), "再生の操作の後ろに色味の切替が無い").not.toBeNull();
-    expect(settings?.querySelector(".catalog-zoom"), "再生の操作の後ろに拡大縮小が無い").not.toBeNull();
-    expect(card().querySelector('[data-catalog="stage"] button[data-dragon="restart"], [data-catalog="stage"] button[data-dragon="prev"], [data-catalog="stage"] button[data-dragon="toggle"], [data-catalog="stage"] button[data-dragon="next"]'), "図の置き場に再生の釦が残る").toBeNull();
+  it("opens a still figure with its introduction and no playback", () => {
+    for (const selector of [
+      '[data-catalog="playback"]',
+      '[data-catalog="phase-badge"]',
+      '[data-catalog="step-note"]',
+      '[data-dragon="playback"]',
+    ]) {
+      expect(card().querySelector(selector)).toBeNull();
+    }
+    expect(card().querySelector('[data-catalog="about"]')?.textContent).toBe(
+      exampleInfo(SAMPLE, "ja")?.about,
+    );
   });
 
   it("catalog-shows-no-progress", () => {
@@ -364,13 +379,25 @@ describe("判定の表の札の書き出し (#3937)", () => {
     return table() as HTMLElement;
   }
 
-  /** 書き出す入口に渡した物が、例を帯に置いた幅 728px 以下の判定の表の SVG か (#3891) */
+  /** 書き出す入口に渡した物が、例を帯に置いた判定の表の SVG か (#3891) */
   function expectBandPicture(given: unknown, table: HTMLElement, what: string): void {
     const el = given as Element | undefined;
     expect(el, `${what}に頁の表の要素を渡した`).not.toBe(table);
-    expect([el?.namespaceURI, el?.localName, el?.getAttribute("data-dragon")], `${what}に渡した要素`).toEqual(["http://www.w3.org/2000/svg", "svg", "judge"]);
-    expect(el?.querySelectorAll('[data-dragon="judge-band"]').length ?? 0, `${what}に渡した SVG の例の帯`).toBeGreaterThan(0);
-    expect(Number(el?.getAttribute("width") ?? "Infinity"), `${what}に渡した SVG の幅`).toBeLessThanOrEqual(728);
+    expect(
+      [el?.namespaceURI, el?.localName, el?.getAttribute("data-dragon")],
+      `${what}に渡した要素`,
+    ).toEqual(["http://www.w3.org/2000/svg", "svg", "judge"]);
+    expect(
+      el?.querySelectorAll('[data-dragon="judge-band"]').length ?? 0,
+      `${what}に渡した SVG の例の帯`,
+    ).toBeGreaterThan(0);
+    const design = designOf(undefined);
+    const frame =
+      (LOOK.judge.picture.width + 2 * (design.surface?.judgeInset ?? 0)) * (design.type?.unit ?? 1);
+    expect(
+      Number(el?.getAttribute("width") ?? "Infinity"),
+      `${what}に渡した SVG の幅`,
+    ).toBeLessThanOrEqual(frame);
   }
 
   // 判定の表の札で書き出す窓の PNG を押すと、書き出す入口に帯の形の表の SVG を渡す

@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 /**
- * 列の図の目盛りも、押すと段ごとの増えた量とその時の値を並べた内訳の札を出す (#4040)。
+ * 担当表の目盛りも、押すと段ごとの増えた量とその時の値を並べた内訳の札を出す (#4040)。
  *
- * 1 行目に `[note: pop]` を書いた列の図 (ボードと流れの線の見た目) は、手順の図 (#3896) と同じく、値を 1 度でも書いた目盛りの名前のすぐ右に丸い i の印を描き、
+ * 1 行目に `[note: pop]` を書いた担当表 (ボードと流れの線の見た目) は、フロー図 (#3896) と同じく、値を 1 度でも書いた目盛りの名前のすぐ右に丸い i の印を描き、
  * 目盛りを押すと目盛りのすぐ下に札を開く。札は目盛りに `set` を書いた段のうち今見ている段までを段の順に並べ、印刷の形では全ての札を開いて全ての段の行を並べる。
- * 列の図の `note` (列の名前の下の値の札、段ごとの値の札、チップの凡例) は段を送るたびに読ませる値と色の凡例なので、`[note: pop]` を書いても札に移さない。
+ * 担当表の `note` (列の名前の下の値の札、段ごとの値の札、チップの凡例) は段を送るたびに読ませる値と色の凡例なので、`[note: pop]` を書いても札に移さない。
  *
  * 画面の大きさを測れない jsdom では、押した目盛りと図の枠の四角を検査が決め、札をその四角から置く位置を確かめる。
- * 検査は種類を登録しない入口と、列の図の登録の file だけを読む (#3763)。
+ * 検査は種類を登録しない入口と、担当表の登録の file だけを読む (#3763)。
  */
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,7 +38,7 @@ const DELTAS = ["+40", "+30", "+40", "−20"];
 const VALUES = ["40 USDC", "70 USDC", "110 USDC", "90 USDC"];
 
 /**
- * 1 日の予算の目盛りを送った列の下に持つ列の図。待ちの列は名前の下の値の札を持ち、チップは凡例に出す説明を持つ。
+ * 1 日の予算の目盛りを送った列の下に持つ担当表。待ちの列は名前の下の値の札を持ち、チップは凡例に出す説明を持つ。
  * `head` は 1 行目の後ろに書く属性、`gauges` は足す目盛りの宣言、`queue` は待ちの列の箱の属性
  */
 function notation(head = " [note: pop]", gauges: string[] = [], queue = "note: 朝9時から"): string {
@@ -119,6 +119,7 @@ const hosts: HTMLElement[] = [];
 function mount(
   text: string,
   width?: number,
+  design?: "classic",
 ): { host: HTMLElement; player: dragon.Player } | undefined {
   const diagram = diagramOf(text);
   if (diagram === undefined) return undefined;
@@ -127,7 +128,7 @@ function mount(
     Object.defineProperty(host, "clientWidth", { configurable: true, get: () => width });
   document.body.appendChild(host);
   hosts.push(host);
-  const player = dragon.mountDiagram(host, diagram, { lang: "ja" });
+  const player = dragon.mountDiagram(host, diagram, { lang: "ja", controls: "full", design });
   mounted.push(player);
   return { host, player };
 }
@@ -245,10 +246,14 @@ describe("列の図の目盛りの内訳の札 (#4040)", () => {
     for (const [name, head, width, arranged] of cases) {
       const diagram = diagramOf(notation(head));
       if (diagram === undefined) return;
-      // 書き出した頁は原本の形を検査してから描くので、1 行目の note: pop を持つ列の図の原本も形の検査を通る
-      expect(dragon.validateDiagram(diagram), `${name} の原本を形の検査が受け付けない`).toEqual({ ok: true });
+      // 書き出した頁は原本の形を検査してから描くので、1 行目の note: pop を持つ担当表の原本も形の検査を通る
+      expect(dragon.validateDiagram(diagram), `${name} の原本を形の検査が受け付けない`).toEqual({
+        ok: true,
+      });
       const rendered = dragon.renderDiagram(diagram, {
         lang: "ja",
+        design: "classic",
+        line: "ruler",
         ...(width === undefined ? {} : { width }),
       });
       if (arranged !== "")
@@ -301,7 +306,7 @@ describe("列の図の目盛りの内訳の札 (#4040)", () => {
       ["横に並べた形", undefined, "row"],
       ["積んだ形", 390, "stack"],
     ] as const) {
-      const placed = mount(notation(), width);
+      const placed = mount(notation(), width, "classic");
       if (!placed) return;
       const { host, player } = placed;
       expect(arrangementOf(host), `${name} の並べ方`).toBe(arranged);
@@ -396,11 +401,15 @@ describe("列の図の目盛りの内訳の札 (#4040)", () => {
       "  set budget: 40\n",
       "  set budget: 40\n  set count: 2\n",
     );
-    const placed = mount(text);
+    const placed = mount(text, undefined, "classic");
     const diagram = diagramOf(text);
     if (!placed || diagram === undefined) return;
     const { host, player } = placed;
-    const rendered = dragon.renderDiagram(diagram, { lang: "ja" });
+    const rendered = dragon.renderDiagram(diagram, {
+      lang: "ja",
+      design: "classic",
+      line: "ruler",
+    });
     const { width, height } = rendered.layout as { width: number; height: number };
     // 札は押す前から全ての目盛りの分を持つ
     const keys = ["budget", "count"].map(
@@ -449,8 +458,9 @@ describe("列の図の目盛りの内訳の札 (#4040)", () => {
     const plain = diagramOf(notation(""));
     const pop = diagramOf(notation());
     if (plain === undefined || pop === undefined) return;
-    const plainRendered = dragon.renderDiagram(plain, { lang: "ja" });
-    const popRendered = dragon.renderDiagram(pop, { lang: "ja" });
+    const options = { lang: "ja", design: "classic", line: "ruler" } as const;
+    const plainRendered = dragon.renderDiagram(plain, options);
+    const popRendered = dragon.renderDiagram(pop, options);
     const before = svgOf(plainRendered.svg);
     const after = svgOf(popRendered.svg);
     // 列の名前の下の値の札と段ごとの値の札は、書かない図と同じ字を、帯の枠の左上から同じ所に描く
@@ -511,7 +521,7 @@ describe("列の図の目盛りの内訳の札 (#4040)", () => {
     vi.stubGlobal("__DRAGON_VERSION__", "0.79.7");
     const dir = mkdtempSync(join(tmpdir(), "dragon-lineup-gauge-card-"));
     const fence = (text: string): string => `\`\`\`dragon\n${text}\`\`\``;
-    // 1 行目に何も書かない列の図は頁の既定で目盛りの札を持ち、1 行目に [note: under] を書いた列の図は持たない
+    // 1 行目に何も書かない担当表は頁の既定で目盛りの札を持ち、1 行目に [note: under] を書いた担当表は持たない
     const page =
       "---\nnote: pop\n---\n\n# 送金の頁\n\n入口の字。\n\n" +
       `${fence(notation(""))}\n\n${fence(notation(" [note: under]"))}\n`;
@@ -546,7 +556,7 @@ describe("列の図の目盛りの内訳の札 (#4040)", () => {
   });
 
   it("lineup-gauge-card-example-refused", () => {
-    // 札で見せる列の図でも、列の箱の行の example は箱の行を名指して断る
+    // 札で見せる担当表でも、列の箱の行の example は箱の行を名指して断る
     for (const lang of ["ja", "en"] as const) {
       const read = dragon.parseNotation(
         notation(" [note: pop]", [], "note: 朝9時から, example: 9時に開く"),
@@ -570,13 +580,19 @@ describe("列の図の目盛りの内訳の札 (#4040)", () => {
       ],
       ["packages/dragon/src/blocks/pop/gallery/docs.ts", /列の図[^。]*目盛りだけ/u],
       ["packages/dragon/src/blocks/pop/gallery/docs.ts", /lineup[^.]*only (?:the )?gauges?/iu],
-      ["packages/dragon/examples/quick-start.md", /列の図[^。]*目盛りを押すと/u],
-      ["packages/dragon/examples/quick-start.md", /列の図[^。]*目盛りだけ/u],
-      ["packages/dragon/examples/quick-start.en.md", /lineup[^.]*click(?:ing)? (?:a|the) gauge/iu],
-      ["packages/dragon/examples/quick-start.en.md", /lineup[^.]*only (?:the )?gauges?/iu],
+      ["packages/dragon/examples/quick-start.md", /担当表[^。]*目盛りを押すと/u],
+      ["packages/dragon/examples/quick-start.md", /担当表[^。]*目盛りだけ/u],
+      [
+        "packages/dragon/examples/quick-start.en.md",
+        /assignment board[^.]*click(?:ing)? (?:a|the) gauge/iu,
+      ],
+      [
+        "packages/dragon/examples/quick-start.en.md",
+        /assignment board[^.]*only (?:the )?gauges?/iu,
+      ],
       [
         "plugins/dragon/skills/dragon/references/cheatsheet.md",
-        /lineup[^.\n]*click(?:ing)? (?:a|the) gauge/iu,
+        /assignment board[^.\n]*click(?:ing)? (?:a|the) gauge/iu,
       ],
       [
         "plugins/dragon/skills/dragon/references/cheatsheet.md",

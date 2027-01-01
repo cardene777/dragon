@@ -16,7 +16,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import "./all-kinds";
 import { planPage } from "../src/export/page";
-import type { KindParts } from "../src/kinds/parts";
+import type { KindParts } from "../src/kinds/kind-parts";
 import { partsOf } from "../src/kinds/registry";
 import type { Layout } from "../src/layout/scene";
 import { parseNotation } from "../src/parser";
@@ -56,6 +56,18 @@ function read(file: string): { diagram: unknown; lang: NotationLang } {
 }
 
 const EMPTY_OVERVIEW: KindParts["overview"] = () => [];
+const PREVIEW_FIXTURES = new Set(
+  [
+    "bakery-sales",
+    "device-dots",
+    "gas-fee",
+    "os-share",
+    "shop-funnel",
+    "staking-rewards",
+    "tickets",
+    "wallet-onboarding",
+  ].flatMap((name) => [`${name}.dragon`, `${name}.en.dragon`]),
+);
 
 /** 並べて数える仕事は待つ物を持たないので、結果をそのまま返す。準備の段は返した値を待ってから件へ渡す */
 export default function prepare() {
@@ -66,13 +78,19 @@ export default function prepare() {
   const planted: Counted[] = [];
   for (const file of files) {
     const { diagram, lang } = read(file);
-    const first = renderDiagram(diagram, { lang });
+    const appearance = {
+      lang,
+      ...(PREVIEW_FIXTURES.has(file) ? { design: "classic" as const } : {}),
+    };
+    const first = renderDiagram(diagram, appearance);
     const kind = first.layout.kind as string;
     if (chooseView(first, 1).mode === "fixed") {
       entries.push({ file, kind, never: true, counts: [] });
       continue;
     }
-    const layouts = WIDTHS.map((width) => (width === null ? first.layout : renderDiagram(diagram, { lang, width }).layout));
+    const layouts = WIDTHS.map((width) =>
+      width === null ? first.layout : renderDiagram(diagram, { ...appearance, width }).layout,
+    );
     const overview = partsOf(kind, lang)?.overview;
     entries.push({ file, kind, never: false, counts: layouts.map((layout) => partsCount(layout, overview)) });
     if (kind === "chart") planted.push({ file, kind, never: false, counts: layouts.map((layout) => partsCount(layout, EMPTY_OVERVIEW)) });

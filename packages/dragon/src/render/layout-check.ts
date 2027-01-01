@@ -14,8 +14,17 @@ import { DEFAULT_LANG, type NotationLang } from "../words";
 import { diamondPoints, type Point } from "../layout/scene";
 import { WRAP } from "../look/values";
 import { userBlockReader } from "../user-blocks";
-import { type BreakFinder, breakKey, findBreaks, type FrameSide, type LayoutBreak, type LayoutPart } from "./breaks";
-import { drawDiagram } from "./draw";
+import { captionObstructions } from "../layout/caption-room";
+import { numberBounds } from "../blocks/step/image-number";
+import {
+  type BreakFinder,
+  breakKey,
+  findBreaks,
+  type FrameSide,
+  type LayoutBreak,
+  type LayoutPart,
+} from "./breaks";
+import { drawDiagram, drawOverview, type RenderOptions, type Rendered } from "./draw";
 import type { Overlap, OverlapSpot } from "./ink";
 import { EMPTY_BAND } from "./pipe-breaks";
 
@@ -26,13 +35,26 @@ import { EMPTY_BAND } from "./pipe-breaks";
  * 手順の図の判断のひし形 (#3561) は、描く部品と同じ頂点 (`diamondPoints`) で組む。
  * 枠線を描く囲みと列と帯もここで組む (#3525)。囲みと列は名前の行で、帯は題で呼び、名前を持たない囲み (時間軸の図の軸の帯) は名前を空にして「枠線」と呼ぶ
  */
-const finder: BreakFinder = (drawn) => {
+export const finder: BreakFinder = (drawn) => {
   const { layout } = drawn;
   // 囲みは図の区画と状態遷移図の脇道。名前の行で呼び、名前を持たない帯 (時間軸の図の軸の帯) は名札で呼ぶ (#3526)
   const regions = layout ? layout.regions.map((r) => ({ ...r, name: r.lines.join(" ") || r.id })) : [];
   const side = layout?.side ? [{ ...layout.side, name: layout.side.title }] : [];
   return findBreaks({
     ...drawn,
+    inks: [
+      ...drawn.inks,
+      ...(layout?.imageNumbers ?? []).map((number) => ({
+        text: String(number.value),
+        rect: numberBounds(number),
+        shown: [[drawn.stills[number.value - 1] ?? 0, Number.POSITIVE_INFINITY]] as [
+          number,
+          number,
+        ][],
+        boxed: true,
+        badge: true,
+      })),
+    ],
     groups: [...regions, ...side],
     borders: [
       ...(layout?.regions ?? []).map((r) => ({ name: r.lines.join(" "), rect: r })),
@@ -64,7 +86,10 @@ export function checkLayout(render: (width: number | undefined) => LayoutBreak[]
 }
 
 /** 重なる字の呼び方。段の番号の丸は段の番号で、図の部品は部品の種類で、ほかの字は字そのもので呼ぶ。書き出しの命令の文 (`describeOverlap`) と同じ呼び方 */
-const spotPart = (spot: OverlapSpot): LayoutPart => (spot.badge ? { kind: "badge", step: Number(spot.text) } : (spot.part ?? { kind: "text", text: spot.text }));
+const spotPart = (spot: OverlapSpot): LayoutPart =>
+  spot.badge
+    ? { kind: "badge", step: Number(spot.text) }
+    : (spot.part ?? { kind: "text", text: spot.text });
 
 /**
  * 描いた結果の重なり `overlaps` のうち、字どうしの重なりを崩れ (`texts-overlap`) にする (#3790)。段は 1 から数える。
@@ -84,30 +109,75 @@ function textOverlapBreaks(overlaps: readonly Overlap[]): LayoutBreak[] {
   });
 }
 
+export function overviewBreaks(drawn: Rendered): LayoutBreak[] {
+  const captions: LayoutBreak[] = captionObstructions(drawn.layout).map(
+    ({ label, obstacle, fix }) => ({
+      kind: "caption-room",
+      step: label.step + 1,
+      event: label.event,
+      parts: [
+        { kind: "text", text: label.text },
+        { kind: "text", text: obstacle },
+      ],
+      placementHint: fix,
+    }),
+  );
+  return [...(drawn.breaks ?? []), ...textOverlapBreaks(drawn.overlaps), ...captions];
+}
+
 /** 読めた図 `diagram` の崩れ。描けない図は描く処理の断りを投げる */
 export function diagramBreaks(
   diagram: Diagram,
   lang: NotationLang = DEFAULT_LANG,
   blocks?: UserBlocks,
   widths?: readonly (number | undefined)[],
+  overview = false,
+  appearance?: Pick<RenderOptions, "design" | "line">,
 ): LayoutBreak[] {
   // 図の頭に書かずに渡した定義 (`dragon check --blocks`、#3508) も描く処理に渡す
   const atWidth = (width: number | undefined): LayoutBreak[] => {
-    const drawn = drawDiagram(diagram, { lang, findBreaks: finder, ...(width === undefined ? {} : { width }), ...(blocks === undefined ? {} : { blocks }) });
-    return [...(drawn.breaks ?? []), ...textOverlapBreaks(drawn.overlaps)];
+    const drawn = (overview ? drawOverview : drawDiagram)(diagram, {
+      ...appearance,
+      lang,
+      findBreaks: finder,
+      ...(width === undefined ? {} : { width }),
+      ...(blocks === undefined ? {} : { blocks }),
+    });
+    return overview
+      ? overviewBreaks(drawn)
+      : [...(drawn.breaks ?? []), ...textOverlapBreaks(drawn.overlaps)];
   };
   return widths === undefined
-    ? checkLayout(atWidth)
-    : widths.flatMap((width) => atWidth(width).map((b) => (width === undefined ? b : { ...b, width })));
+    ? overview
+      ? atWidth(undefined)
+      : checkLayout(atWidth)
+    : widths.flatMap((width) =>
+        atWidth(width).map((b) => (width === undefined ? b : { ...b, width })),
+      );
 }
 
 /**
  * 記法 `text` の崩れ。記法に誤りがあれば描かずに空を返す (誤りは `parseNotation` か `dragon check` が出す)。
  * 崩れは描いた時に記録した字と線から数える。手描きの線 (#3643) は描き終えた形を描き替えるだけなので、線の描き方は崩れを変えない
  */
-export function checkLayoutText(text: string, options: ParseOptions = {}): LayoutBreak[] {
+export function checkLayoutText(
+  text: string,
+  options: ParseOptions & Pick<RenderOptions, "design" | "line"> = {},
+): LayoutBreak[] {
   const parsed = parseNotation(text, options);
-  return parsed.ok ? diagramBreaks(parsed.diagram, options.lang ?? DEFAULT_LANG, options.blocks) : [];
+  return parsed.ok
+    ? diagramBreaks(
+        parsed.diagram,
+        options.lang ?? DEFAULT_LANG,
+        options.blocks,
+        undefined,
+        false,
+        {
+          design: options.design,
+          line: options.line,
+        },
+      )
+    : [];
 }
 
 /** 記法 `text` の段を始める `step` の行の番号 (1 から数える) を段の順に */
@@ -221,7 +291,8 @@ const BREAK_TEXT: Record<NotationLang, BreakText> = {
     onBorder: (badge, border) => capital(`${badge} sits on ${border}`),
     offLine: (text, line) => capital(`${text} is drawn away from ${line}`),
     onLine: (text, line) => capital(`${text} sits on ${line}`),
-    valveOf: (from, to) => (to === undefined ? `the valve of "${from}"` : `the valve on the pipe ${from} → ${to}`),
+    valveOf: (from, to) =>
+      to === undefined ? `the valve of "${from}"` : `the valve on the pipe ${from} → ${to}`,
     gaugeOf: (box) => `the gauge of "${box}"`,
     pipeOf: (from, to, step) => `the pipe ${from} → ${to} (step ${step})`,
     covers: (chip, part) => capital(`${chip} covers ${part}`),
@@ -299,6 +370,10 @@ export function describeBreak(b: LayoutBreak, lang: NotationLang = DEFAULT_LANG)
     }
   };
   const [a, b2] = b.parts;
+  if (b.kind === "caption-room")
+    return lang === "ja"
+      ? `${w.overlaps(name(a), name(b2))}。 ${b.placementHint}で調整する`
+      : `${w.overlaps(name(a), name(b2))}. Adjust with ${b.placementHint}.`;
   const said =
     b.kind === "badge-off-shape"
       ? w.floatsOff(name(a), name(b2))

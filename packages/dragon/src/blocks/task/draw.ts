@@ -1,3 +1,7 @@
+import { paintAcross, quantityColor } from "../../render/quantity";
+import { currentDesign } from "../../look/design";
+import { partReveal } from "../../render/reveal";
+import { quantitySurface } from "../../render/parts";
 /**
  * 作業の棒の描き方 (#3562)。
  *
@@ -13,7 +17,6 @@ import { EASE, LOOK, TYPE } from "../../look/values";
 import { partRadius } from "../../render/corner";
 import { ALWAYS } from "../../render/ink";
 import { cssFont, cssMix, esc, r1, write } from "../../render/parts";
-import { cs } from "../color/draw";
 import { frame, simplify, type TimeKit, valueAt } from "../scale/draw";
 
 /** 作業の棒の見た目。作業を持つ時間軸の図の SVG にだけ書く */
@@ -27,12 +30,19 @@ export const TASK_CSS = [
 /** 作業ごとの行の名前と、棒と、期間の字 */
 export function taskBars(k: TimeKit): void {
   const T = LOOK.time.task;
-  const { layout, timeline, ctx } = k;
+  const { layout, timeline } = k;
+  const ctx = k.ctx.paper ? { ...k.ctx, quantityPigment: true } : k.ctx;
   const { m, ink } = ctx;
   (layout.tasks ?? []).forEach((task, n) => {
     const { bar } = task;
-    const box = `x="${r1(bar.x)}" y="${r1(bar.y)}" width="${r1(bar.w)}" height="${r1(bar.h)}" rx="${partRadius(ctx.corner, T.radius)}"`;
-    const keys = simplify((timeline.tasks?.find((t) => t.task === task.id)?.keys ?? []).filter(([t]) => t < m.total));
+    const design = currentDesign();
+    const radius = layout.compact
+      ? design.composition!.quantity.barRadius / design.type!.unit
+      : partRadius(ctx.corner, T.radius);
+    const box = `x="${r1(bar.x)}" y="${r1(bar.y)}" width="${r1(bar.w)}" height="${r1(bar.h)}" rx="${radius}"`;
+    const keys = simplify(
+      (timeline.tasks?.find((t) => t.task === task.id)?.keys ?? []).filter(([t]) => t < m.total),
+    );
     const scale = (v: number): string => `scaleX(${r1(v * 1000) / 1000})`;
     // 繰り返す前に針と共に左端へ戻る
     const grow = m.kf([...keys.map(([t, v]): [number, Record<string, string>] => [t, { transform: scale(v) }]), [m.last, { transform: scale(valueAt(keys, m.last)) }, EASE.inOut], [m.total, { transform: scale(0) }]]);
@@ -41,20 +51,81 @@ export function taskBars(k: TimeKit): void {
     const r = task.textRect;
     ink.push({ text: task.text, rect: r, shown: ALWAYS });
     frame(k, { kind: "text", text: task.text }, r);
-    const at = `x="${r1(r.x)}" y="${r1(task.textY)}"`;
+    const centered = ctx.paper && task.inside;
+    const at = `x="${r1(centered ? bar.x + bar.w / 2 : r.x)}" y="${r1(task.textY)}"${centered ? ' text-anchor="middle"' : ""}`;
+    const mask = ctx.paper && task.inside ? `dg-tkh${n}-${ctx.id}` : undefined;
+    const fixed = ctx.paper ? ' data-dg-fixed=""' : "";
+    const range = k.stages?.[n + 1];
+    const pigment = ctx.paper
+      ? quantityColor(task.color, ctx, {
+          pigment:
+            task.color === "blue"
+              ? "var(--face-blue)"
+              : task.color === "slate"
+                ? design.composition!.quantity.neutralSurface
+                : "var(--face)",
+        })
+      : "";
+    if (range) {
+      const defs = mask
+        ? `<mask id="${mask}" maskUnits="userSpaceOnUse" x="${bar.x}" y="${bar.y}" width="${bar.w}" height="${bar.h}"><rect ${fill} fill="white"/><rect x="${r.x - 2}" y="${r.y}" width="${r.w + 4}" height="${r.h}" fill="black"/></mask>`
+        : "";
+      const shape = quantitySurface(`<rect class="dg-tm-tf" ${box}/>`, ctx, "fill", mask, "thick");
+      const pad = design.composition!.quantity.outline / design.type!.unit;
+      const paint = paintAcross(
+        ctx,
+        clip,
+        { x: bar.x - pad, y: bar.y - pad, w: bar.w + 2 * pad, h: bar.h + 2 * pad },
+        shape,
+        range,
+      );
+      const label = partReveal(
+        ctx,
+        "task-name",
+        `<text class="dg-tm-tt" ${at} style="font-size:${design.type!.name / design.type!.unit}px">${esc(task.text)}</text>`,
+        range[0],
+        range[1] + 0.002,
+      );
+      k.base.push(`<g data-task="${esc(task.id)}" style="${pigment}">${defs}${paint}${label}</g>`);
+      return;
+    }
     const parts = [
+      ...(mask
+        ? [
+            `<mask id="${mask}" maskUnits="userSpaceOnUse" x="${bar.x}" y="${bar.y}" width="${bar.w}" height="${bar.h}"><rect ${fill} fill="white"/><rect x="${r.x - 2}" y="${r.y}" width="${r.w + 4}" height="${r.h}" fill="black"/></mask>`,
+          ]
+        : []),
       `<clipPath id="${clip}"><rect ${box}/></clipPath>`,
-      `<rect class="dg-tm-tb" ${box}/>`,
+      `<rect class="dg-tm-tb" ${box}${fixed}/>`,
       // 濃く塗る所の下に置く字。塗られた所では塗りに隠れる
-      `<text class="dg-tm-tt" ${at}>${esc(task.text)}</text>`,
-      `<g clip-path="url(#${clip})"><rect class="dg-tm-tf dg-a" ${fill} style="${grow}"/></g>`,
+      ...(!ctx.paper ? [`<text class="dg-tm-tt" ${at}>${esc(task.text)}</text>`] : []),
+      `<g clip-path="url(#${clip})">${quantitySurface(`<rect class="dg-tm-tf dg-a" ${fill} style="${grow}"/>`, ctx, "fill", mask, "none")}</g>`,
     ];
-    if (task.inside) {
+    const active = keys.find(([, value]) => value > 0)?.[0] ?? m.restoring;
+    if (ctx.paper) parts.push(`<text class="dg-tm-tt" ${at}>${esc(task.text)}</text>`);
+    else if (task.inside) {
       // 塗った地の上の字。濃く塗る所と同じ動きの四角で切り抜くので、切り分ける位置が塗りの端と共に動く
       const edge = `dg-tke${n}-${ctx.id}`;
-      parts.push(`<clipPath id="${edge}"><rect class="dg-tm-tf dg-a" ${fill} style="${grow}"/></clipPath>`, `<text class="dg-tm-to" clip-path="url(#${edge})" ${at}>${esc(task.text)}</text>`);
+      parts.push(
+        `<clipPath id="${edge}"><rect class="dg-tm-tf dg-a" ${fill} style="${grow}"/></clipPath>`,
+        `<text class="dg-tm-to" clip-path="url(#${edge})" ${at}>${esc(task.text)}</text>`,
+      );
     }
-    k.base.push(`<g data-task="${esc(task.id)}" style="${cs(task.color)}">${parts.join("")}</g>`);
-    k.base.push(write(ink, "dg-tm-rn", LOOK.margin + LOOK.region.inset, task.y + task.h / 2 + LOOK.baseline.mark, task.name, TYPE.timeRow));
+    if (ctx.paper) parts.push(`<rect class="dg-tm-outline" ${box}${fixed}/>`);
+    const body = partReveal(ctx, "task-surface", parts.join(""), active);
+    k.base.push(
+      `<g data-task="${esc(task.id)}" style="${ctx.paper ? pigment : quantityColor(task.color, ctx)}">${body}</g>`,
+    );
+    if (!layout.compact) {
+      const label = write(
+        ink,
+        "dg-tm-rn",
+        LOOK.margin + LOOK.region.inset,
+        task.y + task.h / 2 + LOOK.baseline.mark,
+        task.name,
+        TYPE.timeRow,
+      );
+      k.base.push(partReveal(ctx, "task-name", label, active));
+    }
   });
 }

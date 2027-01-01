@@ -9,6 +9,7 @@ import { EASE, MOTION } from "../look/values";
 import type { Shown } from "./ink";
 import type { Frame } from "./motion";
 import type { Ctx } from "./parts";
+import { sceneInk } from "./reveal";
 
 /** 段 `s` の組が見えている間。最初の段は図の始まりから (最初の段の前の全体も最初の段の出来事より前の形で見せる)、最後の段は繰り返す前まで */
 export function windowOf(ctx: Ctx, s: number): Shown {
@@ -21,6 +22,7 @@ export function windowOf(ctx: Ctx, s: number): Shown {
 export function stepStyle(ctx: Ctx, s: number): string {
   const { m } = ctx;
   const [a, b] = windowOf(ctx, s);
+  if (ctx.paper) return sceneInk(ctx, [[a, s === ctx.t.steps.length - 1 ? m.finish : b]]);
   const cut = MOTION.lineup.cut;
   const frames: Frame[] =
     a <= 0

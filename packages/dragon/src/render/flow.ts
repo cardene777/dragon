@@ -1,3 +1,4 @@
+import { readerParts } from "../look/design";
 /**
  * 手順の図 (#3561) の線と段の印と箱の字を描く部品。見た目の元は step 2 で本人が選んだ動く試作の「上から下へ」。
  *
@@ -77,7 +78,9 @@ export function flowTimes(diagram: DiagramModel, t: Timeline): Timeline {
   };
   return {
     ...t,
-    carriers: carrierTimes(departures, t.steps[0]?.start ?? 0, t.last).map((c) => (fromStart(c) ? c : { ...c, start: c.depart })),
+    carriers: carrierTimes(departures, t.steps[0]?.start ?? 0, t.last).map((c) =>
+      fromStart(c) ? c : { ...c, start: c.depart },
+    ),
     marks: markTimes(diagram, t.edges),
   };
 }
@@ -114,14 +117,44 @@ export function stepMarks(layout: Layout, ctx: Ctx): string {
  * 折った問いも 1 つの字の部品にして行を `tspan` で置く。頁と読み上げが字の部品を 1 つの名前として読むため。
  * 欧文の行の間の空白は字の部品の中身には残し、大きさを 0 にして行の幅に数えない
  */
-function flowName(box: SceneBox, ink: Ink[], x: number, y: number): string {
+function flowName(box: SceneBox, ink: Ink[], x: number, y: number, centered: boolean): string {
   const cls = box.off ? "dg-sn dg-sn-off" : "dg-sn";
   const { lines } = box;
-  if (!lines) return write(ink, cls, x, y, box.name, TYPE.boxName, ALWAYS, "middle");
-  for (const l of lines) ink.push({ text: l.text, rect: textBox(l.text, x, y + l.dy, TYPE.boxName, "middle"), shown: ALWAYS });
-  const space = lines.map((l) => l.text).join(" ") === box.name ? '<tspan font-size="0"> </tspan>' : "";
-  const rows = lines.map((l) => `<tspan x="${r1(x)}" y="${r1(y + l.dy)}">${esc(l.text)}</tspan>`).join(space);
-  return `<text class="${cls}" x="${r1(x)}" y="${r1(y + (lines[0]?.dy ?? 0))}" text-anchor="middle">${rows}</text>`;
+  if ((box.centerChoice || (box.shape && lines?.length)) && readerParts()) {
+    x = box.cx;
+    y = box.cy;
+    centered = true;
+  }
+  if (!lines)
+    return write(
+      ink,
+      cls,
+      x,
+      y,
+      box.name,
+      TYPE.boxName,
+      ALWAYS,
+      "middle",
+      centered ? "central" : undefined,
+    );
+  for (const l of lines)
+    ink.push({
+      text: l.text,
+      rect: textBox(
+        l.text,
+        x,
+        y + l.dy + (centered ? TYPE.boxName.size * 0.3 : 0),
+        TYPE.boxName,
+        "middle",
+      ),
+      shown: ALWAYS,
+    });
+  const space =
+    lines.map((l) => l.text).join(" ") === box.name ? '<tspan font-size="0"> </tspan>' : "";
+  const rows = lines
+    .map((l) => `<tspan x="${r1(x)}" y="${r1(y + l.dy)}">${esc(l.text)}</tspan>`)
+    .join(space);
+  return `<text class="${cls}" x="${r1(x)}" y="${r1(y + (lines[0]?.dy ?? 0))}" text-anchor="middle"${centered ? ' dominant-baseline="central"' : ""}>${rows}</text>`;
 }
 
 /**
@@ -129,7 +162,11 @@ function flowName(box: SceneBox, ink: Ink[], x: number, y: number): string {
  * 縁は判断のひし形と本筋に無い箱の点線の縁を描き、点が初めて着いた判断は、その時から地の上を判断の色 (琥珀) の薄い色で塗る
  */
 export function flowHooks(m: Motion, t: Timeline): Pick<Ctx, "frame" | "boxName"> {
-  const reached = new Map((t.states ?? []).flatMap((s): [string, number][] => (s.lit[0] ? [[s.box, s.lit[0].start]] : [])));
+  const reached = new Map(
+    (t.states ?? []).flatMap((s): [string, number][] =>
+      s.lit[0] ? [[s.box, s.lit[0].start]] : [],
+    ),
+  );
   return {
     frame: (box, cls, extra, rect, corner) => {
       const shape = flowFrame(box, cls, extra, rect, corner);

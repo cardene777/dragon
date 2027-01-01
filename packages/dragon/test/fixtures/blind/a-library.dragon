@@ -1,0 +1,47 @@
+architecture 図書館の本の予約サイト
+
+box phone as 利用者のスマホ [icon: tabler:device-mobile, color: slate]
+
+group front as 予約の受付 [color: blue]
+  box web as Webサーバー [icon: server]
+  box api as 予約API [main, icon: app]
+  box db as 蔵書データベース [icon: db]
+end
+
+group notice as お知らせ [color: amber]
+  box queue as 通知の待ち行列 [icon: layers]
+  box mail as メール送信 [icon: tabler:mail]
+end
+
+row phone, web, api, db
+row -, -, queue, mail
+gap across 110, down 100
+
+about phone: 利用者が本を探して予約を申し込む端末です。
+about web: 予約の画面を返し、申し込みをAPIに渡します。
+about api: 本が空いているかを確かめ、予約を登録します。
+about db: 蔵書の一覧と貸出の状態を持ちます。
+about queue: 送る前のお知らせを順番にためます。
+about mail: 待ち行列から取り出してメールを送ります。
+about phone->web: 予約したい本の番号を送ります。
+about web->api: ログイン中の利用者の番号を添えて渡します。
+about api->db: 空きを確かめてから予約を書き込みます。
+about api->queue: 予約完了のお知らせを1件積みます。
+about queue->mail: 古いものから順に渡します。
+
+step 予約を申し込む
+  say 利用者がスマホで本を選んで予約を押します。
+  phone -> web: 予約を申し込む
+  web -> api: 予約の依頼
+
+step 予約を登録する
+  say APIが空きを確かめて、蔵書データベースに書き込みます。
+  api -> db: 予約を保存
+
+step お知らせを積む
+  say APIはメールの送信を待たずに、お知らせを待ち行列に積みます。
+  api -> queue: お知らせを追加
+
+step メールを送る
+  say メール送信が待ち行列から受け取り、利用者に送ります。
+  queue -> mail: 次の1件

@@ -4,4 +4,4 @@
  */
 import type { BlockDocs, None } from "../../gallery";
 
-export const docs: BlockDocs | None = { none: "使い方の頁の枝分かれの図の節は、当て直しの語を commit の行の段落 (commit のブロックの docs) で一緒に書く" };
+export const docs: BlockDocs | None = { none: "使い方のページの枝分かれの図の節は、当て直しの語を commit の行の段落 (commit のブロックの docs) で一緒に書く" };

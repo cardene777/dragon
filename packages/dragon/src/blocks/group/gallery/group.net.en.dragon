@@ -1,0 +1,9 @@
+net What sells together with shoes
+group shelf as Store [icon: box, note: Shoes and accessories, color: blue]
+  box shoe as Shoes [main]
+  box sock as Socks
+end
+
+step Read
+  say Read the result.
+  shoe -> sock: Check

@@ -3,7 +3,7 @@
  *
  * 同じ箱か点に `act` や `note` の段を 2 つ置くと、2 つの段の番号が同じ所に描かれ、後の段が始まると前の段の番号が消えていた (#3184 の入れ替え)。
  * 箱と点と帯の角の番号は、後の段の番号を前の段の番号の脇に並べ、どちらの数も読めるようにする。
- * 同じ線を何度も通る段の番号と、列の図の右上で段を数える番号は、#3184 のとおり同じ所で数字を入れ替える。
+ * 同じ線を何度も通る段の番号と、担当表の右上で段を数える番号は、#3184 のとおり同じ所で数字を入れ替える。
  * 段の番号の丸は、囲みと列と帯の枠線にも乗っていた。番号は枠線を避けて置く。
  *
  * 入れ替わる番号は同時には描かれないので、`dragon check --layout` は前の番号を隠す番号を数えていなかった。
@@ -33,7 +33,9 @@ vi.mock("../src/kinds/architecture/layout", async (importOriginal) => {
       const layout = real.layoutArchitecture(...args);
       const region = layout.regions[0];
       const badge = layout.badges.find((b) => b.step === onFrame.step);
+      const marker = layout.imageNumbers?.find((b) => b.value === (onFrame.step ?? -1) + 1);
       if (region && badge) badge.y = region.y + region.h - 0.5;
+      if (region && marker) marker.at[1] = region.y + region.h - 0.5;
       return layout;
     },
   };
@@ -55,7 +57,11 @@ const [{ renderDiagram }, { parseNotation }, { findBreaks }, { checkLayoutText, 
 type Point = [number, number];
 type Rect = { x: number; y: number; w: number; h: number };
 type Badge = { step: number; x: number; y: number; until?: number };
-type Laid = { regions: (Rect & { id: string })[]; strip?: Rect & { title: string }; badges: Badge[] };
+type Laid = {
+  regions: (Rect & { id: string })[];
+  strip?: Rect & { title: string };
+  badges: Badge[];
+};
 
 const ROOT = process.cwd();
 const EXAMPLES = join(ROOT, "packages/dragon/examples");
@@ -95,10 +101,12 @@ const TWO_NOTES = [
   "  note C1: 正当化 [color: violet]",
 ].join("\n");
 
-function laid(text: string, lang: "ja" | "en" = "ja"): Laid {
+function laid(text: string, lang: "ja" | "en" = "ja", design?: "classic"): Laid {
   const parsed = parseNotation(text, { lang });
-  if (!parsed.ok) throw new Error(`記法を読めない: ${parsed.errors.map((e) => e.message).join(" / ")}`);
-  return renderDiagram(parsed.diagram, { lang }).layout;
+  if (!parsed.ok)
+    throw new Error(`記法を読めない: ${parsed.errors.map((e) => e.message).join(" / ")}`);
+  return renderDiagram(parsed.diagram, { lang, design, ...(design ? { line: "ruler" } : {}) })
+    .layout;
 }
 
 /** 段 `step` (1 から数える) を描いた時に見えている段の番号。後の段が同じ所で入れ替えた番号 (`until`) は見えない */
@@ -128,6 +136,25 @@ describe("同じ所に来た段の番号を脇に並べる (#3525)", () => {
       checkLayoutText(TWO_ACTS, { lang: "ja" }).filter((b) => b.kind === "badges-close"),
       "2 つの番号を近すぎる番号に数える",
     ).toEqual([]);
+  });
+
+  it("two-acts-on-one-box-keep-both-image-numbers", () => {
+    const parsed = parseNotation(TWO_ACTS, { lang: "ja" });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+    const { layout, svg } = renderDiagram(parsed.diagram, {
+      lang: "ja",
+      still: true,
+      figure: true,
+    });
+    expect(layout.imageNumbers?.map(({ value }) => value)).toEqual([1, 2]);
+    const [first, second] = layout.imageNumbers ?? [];
+    if (!first || !second) throw new Error("同じ箱に付けた2つの番号が無い");
+    expect(
+      Math.hypot(first.at[0] - second.at[0], first.at[1] - second.at[1]),
+    ).toBeGreaterThanOrEqual(R * 3);
+    expect(
+      [...svg.matchAll(/data-dragon="image-number" data-number="(\d+)"/gu)].map((m) => m[1]),
+    ).toEqual(["1", "2"]);
   });
 
   it("two-notes-on-one-point-keep-both-numbers", () => {
@@ -170,14 +197,14 @@ describe("前の番号を隠す番号を知らせる (#3525)", () => {
   it("layout-check-skips-shared-line-badges", () => {
     // 同じ線を 4 段で通る図。線の番号は同じ所に置いて数字を入れ替える (#3184)
     const text = readFileSync(join(FIXTURES, "repeat-line.dragon"), "utf8");
-    const { badges } = laid(text);
+    const { badges } = laid(text, "ja", "classic");
     const shared = badges.filter((a) => badges.some((b) => b !== a && apart(a, b) <= 0.5));
     expect(shared.length, "同じ所で入れ替わる線の番号が無い (確かめる相手が無い)").toBeGreaterThan(1);
     expect(checkLayoutText(text, { lang: "ja" }).filter((b) => b.kind === "badges-close"), "同じ線の番号の入れ替えを崩れに数える").toEqual([]);
   });
 
   it("layout-check-skips-lineup-counter", () => {
-    // 列の図は右上の 1 か所で段を数え、段ごとに数字を入れ替える
+    // 担当表は右上の 1 か所で段を数え、段ごとに数字を入れ替える
     const text = readFileSync(join(EXAMPLES, "auction.dragon"), "utf8");
     const { badges } = laid(text);
     const [first] = badges;
@@ -203,9 +230,18 @@ describe("段の番号は枠線を避ける (#3525)", () => {
   it("examples-keep-badges-off-frames", () => {
     const hits = FRAMED.flatMap(([name, step]) =>
       [`${name}.dragon`, `${name}.en.dragon`].flatMap((file) => {
-        const layout = laid(readFileSync(join(EXAMPLES, file), "utf8"), file.includes(".en.") ? "en" : "ja");
-        const frames = [...layout.regions.map((r) => ({ name: r.id, rect: r })), ...(layout.strip ? [{ name: layout.strip.title, rect: layout.strip }] : [])];
-        expect(frames.length, `${file} に囲みも列も帯も無い (確かめる相手が無い)`).toBeGreaterThan(0);
+        const layout = laid(
+          readFileSync(join(EXAMPLES, file), "utf8"),
+          file.includes(".en.") ? "en" : "ja",
+          "classic",
+        );
+        const frames = [
+          ...layout.regions.map((r) => ({ name: r.id, rect: r })),
+          ...(layout.strip ? [{ name: layout.strip.title, rect: layout.strip }] : []),
+        ];
+        expect(frames.length, `${file} に囲みも列も帯も無い (確かめる相手が無い)`).toBeGreaterThan(
+          0,
+        );
         const shown = shownAt(layout, step);
         expect(shown.length, `${file} の段 ${step} に見えている番号が無い`).toBeGreaterThan(0);
         return shown.flatMap((b) =>

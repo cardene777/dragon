@@ -62,9 +62,14 @@ export function tablerError(value: string, m: TablerMessages): string | undefine
 /**
  * 記法か原本が、Tabler の絵柄を書いているか。箱の行の `icon:` の属性と定義の `icon` の行と原本の値の頭の `tabler:` を探す。
  * `names` は Tabler の絵柄を持つ共有のブロックの名前で、名前を書いた図も絵柄を描く (#3489)。
- * 欄を辿らずに字で探すので、ほかの欄の字に当たると要らない表まで読むが、描く図は変わらない
  */
 export const usesTabler = (source: string | object, names: readonly string[]): boolean => {
-  const text = typeof source === "string" ? source : JSON.stringify(source);
-  return [HEAD, ...names].some((name) => text.includes(name));
+  if (typeof source === "string") {
+    if (/(?:\[|,)\s*icon\s*:\s*"?tabler:|^\s*icon\s+"?tabler:/mu.test(source)) return true;
+    return source.split(/\r?\n/u).some((line) => names.includes(line.trim().split(/\s/u, 1)[0]!));
+  }
+  const json = JSON.stringify(source);
+  return (
+    /"icon"\s*:\s*"tabler:/u.test(json) || names.some((name) => json.includes(JSON.stringify(name)))
+  );
 };

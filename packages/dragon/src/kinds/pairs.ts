@@ -15,7 +15,10 @@ import {
 } from "../pairs/read";
 import { drawPairs } from "../render/pairs";
 import { layoutPairs, type PairsLayout } from "./pairs/layout";
-import type { KindParts, OverviewShape } from "./parts";
+import { readerParts } from "../look/design";
+import { drawnLayout, type PartLayout } from "../blocks/box/picture";
+import { readerPairs } from "../layout/pairs/reader-layout";
+import type { KindParts, OverviewShape } from "./kind-parts";
 
 /** 段 `step` で動く物。段で結んだ対の 2 つの部品と中身の札、段で出した例の札の組と違う所の帯 */
 function moving(layout: PairsLayout, step: number): Rect[] {
@@ -44,14 +47,35 @@ function overview(layout: PairsLayout): OverviewShape[] {
   ];
 }
 
-export const parts: KindParts<PairsLayout> = {
+export const parts: KindParts<PairsLayout & { reading?: PartLayout }> = {
+  readerStillLayout: true,
   model: { from: pairsDiagram, to: pairsModel },
   validate: pairsErrors,
   notation: { matches: isPairsNotation, print: printPairs, read: readPairs },
-  layout: layoutPairs,
+  layout: (diagram, lang, options) => {
+    const base = layoutPairs(diagram, lang, options);
+    const reading =
+      readerParts() &&
+      (options.figure ||
+        !diagram.steps.some((step) => step.events.some((event) => event.type === "pairs-example")))
+        ? readerPairs(diagram)
+        : undefined;
+    return reading
+      ? {
+          ...base,
+          width: reading.width,
+          height: reading.height,
+          artworkTop: reading.artworkTop,
+          reading,
+        }
+      : base;
+  },
   // 運ぶ物を走らせないので、運ぶ物の時刻を時刻の表にも残さない (#3918 と同じ)
   times: (_diagram, timeline) => ({ ...timeline, carriers: [] }),
-  draw: (layout, _diagram, ctx) => ({ ...drawPairs(layout, ctx), edge: () => undefined }),
+  draw: (layout, diagram, ctx) => ({
+    ...(layout.reading ? drawnLayout(layout.reading, diagram, ctx) : drawPairs(layout, ctx)),
+    edge: () => undefined,
+  }),
   focus: (layout, _diagram, step) => moving(layout, step),
   overview,
   ownBoxes: true,

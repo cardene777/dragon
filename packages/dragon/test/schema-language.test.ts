@@ -192,6 +192,10 @@ describe("原本の JSON の誤りの文の言葉", () => {
         }
         if (!NOT_JUDGED.has(key)) keywords.add(key);
         if (key === "discriminator") continue;
+        if (key === "dependencies") {
+          Object.values(value as { [key: string]: Json }).forEach(walk);
+          continue;
+        }
         if (Array.isArray(value)) value.forEach(walk);
         else walk(value);
       }
@@ -206,6 +210,24 @@ describe("原本の JSON の誤りの文の言葉", () => {
     for (const lang of ["ja", "en"] as const) {
       const missing = [...keywords].filter((keyword) => loaded?.FIELD_MESSAGES?.[lang]?.[keyword] === undefined);
       expect(missing, `${lang} の誤りの文が無い決まり`).toEqual([]);
+    }
+  });
+
+  it("reports-object-constraints-in-both-languages", () => {
+    for (const [lang, placement, missing] of [
+      ["ja", "欄を1つ以上書く", "unitを書く時はshapeの欄が要る"],
+      ["en", "Write at least 1 field", "The shape field is required when unit is present"],
+    ] as const) {
+      expect(errorsOf({ ...oauth(), placement: {} }, lang)).toContainEqual({
+        pointer: "/placement",
+        message: placement,
+      });
+      expect(errorsOf({ ...oauth(), kind: "venn", venn: { unit: "people" } }, lang)).toContainEqual(
+        {
+          pointer: "/venn/shape",
+          message: missing,
+        },
+      );
     }
   });
 });

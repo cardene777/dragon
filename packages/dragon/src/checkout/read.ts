@@ -1,4 +1,5 @@
 import { messagesFor } from "../messages";
+import { CHECKOUT_HEADING_ATTRS } from "../kinds/checkout/kind";
 import { fail, NotationError, readDeclared } from "../read-kit";
 import { isBlankOrComment, tokenize, type SourceLine } from "../tokenize";
 import { CHECKOUT_BLOCKS, type BlockRule } from "./blocks";
@@ -13,13 +14,16 @@ export interface CheckoutBlock {
 }
 export interface CheckoutDefinition {
   format: 1;
+  shape?: "legacy";
   kind: "checkout";
   id: string;
   title: string;
   note: string;
   blocks: readonly CheckoutBlock[];
 }
-export type ReadCheckout = { ok: true; definition: CheckoutDefinition } | { ok: false; errors: { line: number; column: number; message: string }[] };
+export type ReadCheckout =
+  | { ok: true; definition: CheckoutDefinition }
+  | { ok: false; errors: { line: number; column: number; message: string }[] };
 
 export function isCheckoutNotation(text: string): boolean {
   const head = tokenize(text).find((line) => !isBlankOrComment(line));
@@ -28,7 +32,13 @@ export function isCheckoutNotation(text: string): boolean {
 
 /** 購入の操作図。数式と規則は列挙した値だけを受け付け、入力をコードとして実行しない。 */
 export function parseCheckout(text: string): ReadCheckout {
-  if (text.split('\n').length > MAX_CHECKOUT_LINES) return {ok:false,errors:[{line:1,column:1,message:`checkout source line limit is ${MAX_CHECKOUT_LINES}`} ]};
+  if (text.split("\n").length > MAX_CHECKOUT_LINES)
+    return {
+      ok: false,
+      errors: [
+        { line: 1, column: 1, message: `checkout source line limit is ${MAX_CHECKOUT_LINES}` },
+      ],
+    };
   const lines = tokenize(text).filter((line) => !isBlankOrComment(line));
   const head = lines[0];
   if (!head) return { ok: false, errors: [{ line: 1, column: 1, message: "checkout の定義がありません" }] };
@@ -36,9 +46,11 @@ export function parseCheckout(text: string): ReadCheckout {
   const check = (condition: unknown, source: SourceLine, message: string): void => { if (!condition) throw fail(source, 0, message); };
   try {
     check(head.text.startsWith("checkout "), head, "checkout <id> as <題> [version: 1] で始めます");
-    const title = readDeclared(head, "checkout", ["version", "note"], m);
+    const title = readDeclared(head, "checkout", CHECKOUT_HEADING_ATTRS, m);
     check(title.attrs.get("version")?.value === "1", head, "checkout の version は 1 を指定します");
     check(Boolean(title.name), head, "checkout の題を as の後に書きます");
+    const shape = title.attrs.get("shape");
+    check(!shape || shape.value === "legacy", head, "checkout の shape は legacy を指定できます");
     const blocks: CheckoutBlock[] = [];
     const ids = new Set<string>();
     for (const source of lines.slice(1)) {
@@ -97,8 +109,24 @@ export function parseCheckout(text: string): ReadCheckout {
       check(ref(flow, role, "party").options.role === role, sourceOf(flow), `flow の ${role} と party の role を揃えます`);
     }
     const cases = blocks.filter((part) => part.kind === "scenario");
-    for (const outcome of ["normal", "decline", "lost"]) check(cases.filter((part) => part.options.outcome === outcome).length === 1, head, `scenario の outcome: ${outcome} を1つ定義します`);
-    return { ok: true, definition: { format: 1, kind: "checkout", id: title.id, title: title.name ?? title.id, note: title.attrs.get("note")?.value ?? "", blocks } };
+    for (const outcome of ["normal", "decline", "lost"])
+      check(
+        cases.filter((part) => part.options.outcome === outcome).length === 1,
+        head,
+        `scenario の outcome: ${outcome} を1つ定義します`,
+      );
+    return {
+      ok: true,
+      definition: {
+        format: 1,
+        kind: "checkout",
+        id: title.id,
+        title: title.name ?? title.id,
+        note: title.attrs.get("note")?.value ?? "",
+        ...(shape ? { shape: "legacy" as const } : {}),
+        blocks,
+      },
+    };
   } catch (error) {
     if (!(error instanceof NotationError)) throw error;
     return { ok: false, errors: [{ line: error.line, column: error.column, message: error.message }] };

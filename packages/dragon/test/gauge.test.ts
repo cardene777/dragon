@@ -6,7 +6,7 @@
  * 段の中の `set <目盛り>: <総量>` で値を書く。値はその段の総量で、書かない段は前の段の値を保ち、前より小さい値で棒が縮む。
  * 目盛りは `on` で指した箱のすぐ下に置き、`on` を書かない目盛りは図の上の帯に置き、同じ箱の目盛りは宣言した順に縦に積む。
  * 上限を超えた段は、上限の位置の点線から超えた分だけを赤で伸ばし、値の字を赤にして、目盛りのすぐ下に赤い札を出す。
- * 値が変わった段は、棒の横に増えた量か減った量の札を出す。手順の図と列の図で同じ書き方で置ける。
+ * 値が変わった段は、棒の横に増えた量か減った量の札を出す。フロー図と担当表で同じ書き方で置ける。
  *
  * 描いた SVG の目盛りは `data-gauge` を持つ組で、値ごとの組 (`data-gauge-value`) はその値を段の終わりに見せる段の番号を `data-steps` に持つ。
  * 場面の図では、目盛りは場面ごとの図に 1 つずつ出て、場面の中の段の `set` はその場面の目盛りだけを動かす (#3894)。
@@ -32,7 +32,7 @@ const BUDGET = (extra = ""): string =>
 
 /**
  * 箱 3 つの図。`gauges` は最初の段より前の行 (目盛りの宣言)、`sets` は段ごとに足す行 (書かない段は空の字)。
- * 手順の図は線で箱を結び、列の図は札を置く
+ * フロー図は線で箱を結び、担当表は札を置く
  */
 function notation(kind: Kind, gauges: string[], sets: string[]): string {
   const boxes = "box agent as AIエージェント\nbox vi as VeriIntent\nbox signer as Signer\n";
@@ -99,11 +99,17 @@ interface Laid {
 }
 
 /** 記法 `text` を読んで描く。`width` は描く枠の幅 */
-function draw(text: string, lang: "ja" | "en" = "ja", width?: number): Drawn | undefined {
+function draw(
+  text: string,
+  lang: "ja" | "en" = "ja",
+  width?: number,
+  design?: "classic",
+): Drawn | undefined {
   const diagram = diagramOf(text, lang);
   if (diagram === undefined) return undefined;
   const rendered = dragon.renderDiagram(diagram, {
     lang,
+    ...(design ? { design, line: "ruler" as const } : {}),
     ...(width === undefined ? {} : { width }),
   });
   return { svg: svgOf(rendered.svg), layout: rendered.layout as unknown as Laid };
@@ -431,6 +437,7 @@ describe("量の目盛り (#3880)", () => {
         ),
         "ja",
         728,
+        "classic",
       );
       if (!drawn) return;
       const viewBox = (drawn.svg.getAttribute("viewBox") ?? "").split(" ").map(Number);
@@ -568,7 +575,12 @@ const HOLD_DOCS = [
 describe("目盛りの予約と確定 (#3895)", () => {
   it("gauge-hold-paints-pale-after-confirmed", () => {
     for (const kind of KINDS) {
-      const drawn = draw(notation(kind, [BUDGET()], ["set budget: 40 [hold: 30]"]));
+      const drawn = draw(
+        notation(kind, [BUDGET()], ["set budget: 40 [hold: 30]"]),
+        "ja",
+        undefined,
+        "classic",
+      );
       if (!drawn) return;
       const gauge = gaugeOf(drawn.svg, "budget");
       if (!gauge) return;
@@ -797,7 +809,7 @@ describe("目盛りの予約と確定 (#3895)", () => {
           "set budget: 40 [hold: 30]\n  set month: 300 [hold: 200]\n  set total: 300 [hold: 100]",
           "set budget: 80 [hold: 40]",
         ];
-        const drawn = draw(notation(kind, [BUDGET(), month, top], sets), lang, 728);
+        const drawn = draw(notation(kind, [BUDGET(), month, top], sets), lang, 728, "classic");
         if (!drawn) return;
         const viewBox = (drawn.svg.getAttribute("viewBox") ?? "").split(" ").map(Number);
         const scale = Math.min(1, 728 / (viewBox[2] ?? Number.POSITIVE_INFINITY));
@@ -810,6 +822,31 @@ describe("目盛りの予約と確定 (#3895)", () => {
             `${kind} (${lang}) の目盛りの字「${text.textContent}」が 728px の枠で ${px.toFixed(1)}px`,
           ).toBeGreaterThanOrEqual(READABLE_PX);
         }
+      }
+    }
+  });
+
+  it("gauge-hold-reader-has-distinct-fill-and-readable-text", () => {
+    for (const kind of KINDS) {
+      const drawn = draw(notation(kind, [BUDGET()], ["set budget: 40 [hold: 30]"]), "ja", 728);
+      expect(drawn).toBeDefined();
+      const { svg } = drawn!;
+      const gauge = gaugeOf(svg, "budget")!;
+      const shown = shownAt(gauge, 0);
+      expect(valueText(shown)).toBe("70 / 100 USDC");
+      expect(num(shown?.querySelector(".dg-gh"), "width")).toBeGreaterThan(
+        num(shown?.querySelector(".dg-gf"), "width"),
+      );
+      expect(fillOf(svg, "dg-gh")).toBe("var(--face,var(--sunk))");
+      expect(fillOf(svg, "dg-gf")).toBe("var(--c)");
+      const viewWidth = Number(svg.getAttribute("viewBox")?.split(" ")[2]);
+      const displayWidth = Math.min(728, num(svg, "width"));
+      const paperScale = Number(svg.getAttribute("data-paper-unit") ?? 1);
+      for (const text of gauge.querySelectorAll("text")) {
+        expect(
+          (fontPx(svg, text) * displayWidth * paperScale) / viewWidth,
+          text.textContent ?? "",
+        ).toBeGreaterThanOrEqual(READABLE_PX);
       }
     }
   });
@@ -839,7 +876,7 @@ describe("目盛りの予約と確定 (#3895)", () => {
 
 describe("目盛りの語の置き場 (#4043)", () => {
   it("gauge-words-stay-out-of-first-load", () => {
-    // 目盛りは手順の図と列の図の後から読む塊だけが描くので、目盛りの語は最初に読む言葉の表に置かず、目盛りの置き場が持つ
+    // 目盛りはフロー図と担当表の後から読む塊だけが描くので、目盛りの語は最初に読む言葉の表に置かず、目盛りの置き場が持つ
     const first = readFileSync(join(process.cwd(), "packages/dragon/src/figure-text.ts"), "utf8");
     expect(first.match(/\bgauge\w*\??:/gu) ?? [], "最初に読む言葉の表が持つ目盛りの語").toEqual([]);
     const file = join(process.cwd(), "packages/dragon/src/blocks/gauge/words.ts");
@@ -856,7 +893,7 @@ const SCENES = ["通る送金", "超える送金"] as const;
 
 /**
  * 場面を 2 つ持つ図 (#3894)。共通の段で `set budget: 40` を書き、`SCENES` の場面ごとに 1 段を足して `sets` の行 (空の字は書かない) を書く。
- * `show` は場面の見せ方、`gauges` は最初の段より前の行 (目盛りの宣言)。手順の図は線で箱を結び、列の図は札を置く
+ * `show` は場面の見せ方、`gauges` は最初の段より前の行 (目盛りの宣言)。フロー図は線で箱を結び、担当表は札を置く
  */
 function sceneNotation(
   kind: Kind,

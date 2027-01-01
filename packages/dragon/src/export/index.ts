@@ -1,3 +1,6 @@
+import type { MenuPlace } from "../blocks/pop/block";
+import { asyncDash } from "../blocks/edge/draw";
+import { designOf, type DesignName } from "../look/design";
 /**
  * 同じ原本の JSON から、mp4、GIF、HTML、PNG、SVG を書き出す。形を選ばない時は SVG を除く 4 つを書く (#3891)。
  *
@@ -14,20 +17,24 @@
  */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Theme } from "../look/values";
+import { paletteVars, type Theme } from "../look/values";
+import { READER_LOOK } from "../look/typography";
 import type { Overlap } from "../render/ink";
 import type { LineStyle } from "../render/pen-store";
-import { renderDiagram } from "../render/svg";
+import { drawDiagram, drawExportPlayback, imageNumberingOf, paletteOf } from "../render/svg";
 import type { ViewMode } from "../schema";
 import type { UserBlocks } from "../user-blocks";
 import { chooseView } from "../view";
 import type { NotationLang } from "../words";
+import { KIND_FOLDERS } from "../kinds/index";
 import { partsOf } from "../kinds/registry";
 import { film, type HtmlFigure, launch, sizeOf, stage, still } from "./capture";
 import { planFilm } from "./film";
 import { charsOf, fontFaces } from "./fonts";
 import { pageHtml } from "./html";
+import { pageInfoLogos, prepareInfoLogos } from "./info-logos";
 import { planPage, svgTexts } from "./page";
+import { DETAIL_MENU } from "../look/detail-menu";
 
 /** 書き出した頁と見本帳に収める配管の図の並べ方を組む部品 (#3748)。見本帳の build が読む */
 export { pipeLayouts, type PipeLayoutsOptions } from "./layouts";
@@ -35,6 +42,9 @@ export { pipeLayouts, type PipeLayoutsOptions } from "./layouts";
 export type ExportFormat = "mp4" | "gif" | "html" | "png" | "svg";
 
 export interface ExportOptions {
+  design?: DesignName;
+  titleOutside?: boolean;
+  description?: boolean;
   /** 書き出す先の dir。無ければ作り、書き出しに失敗した時は作った dir を残さない (#3013) */
   outDir: string;
   /** file の名前 (拡張子を除く)。既定は `diagram` */
@@ -45,6 +55,9 @@ export interface ExportOptions {
   width?: number;
   palette?: string;
   theme?: Theme;
+  /** HTML の再生の帯を 4 つの釦にする */
+  controls?: "none" | "one" | "single" | "full";
+  menu?: MenuPlace;
   /** 線の描き方 (#3643)。`pen` は手描きのペンの線で描き、HTML の頁も同じ描き方で描き直す。書かなければ定規の線 */
   line?: LineStyle;
   /** mp4 の 1 秒のコマの数 */
@@ -97,60 +110,202 @@ export const DEFAULT_FORMATS: readonly ExportFormat[] = ["mp4", "gif", "html", "
 /** 頁に図を置いて動かす script。build で `player-global.ts` を 1 file に束ねた物で、この入口と同じ dir に置く */
 const PLAYER = new URL("./player.global.js", import.meta.url);
 
+export function fitImageWidth(svg: string, width: number): string {
+  const size = sizeOf(svg);
+  if (!size.width) return svg;
+  const scale = Math.min(1, width / size.width);
+  const root = /^<svg\b[^>]*>/u.exec(svg)?.[0] ?? "";
+  const internal = /\bdata-paper-unit="([^"]+)"/u.exec(root)?.[1];
+  const viewWidth = /\bviewBox="\S+\s+\S+\s+(\S+)/u.exec(root)?.[1];
+  const wireScale =
+    scale * (internal ? Number(internal) : size.width / Number(viewWidth ?? size.width));
+  const height = Number((size.height * scale).toFixed(8));
+  const fitted =
+    scale < 1
+      ? svg.replace(/^<svg\b[^>]*>/u, (open) =>
+          open.replace(
+            / width="\d+(?:\.\d+)?" height="\d+(?:\.\d+)?"/u,
+            ` width="${width}" height="${height}"`,
+          ),
+        )
+      : svg;
+  return fitted.replace(/<path\b[^>]*\bdata-async-wire=""[^>]*>/gu, (path) => {
+    const data = /\sd="([^"]+)"/u.exec(path)?.[1];
+    if (!data) return path;
+    const dash = asyncDash(data, wireScale) || "none";
+    if (path.includes("stroke-dasharray:"))
+      return path.replace(/stroke-dasharray:[^;"]*/u, `stroke-dasharray:${dash}`);
+    return path.replace(/stroke-dasharray="[^"]*"/u, `stroke-dasharray="${dash}"`);
+  });
+}
+
 export async function exportDiagram(input: unknown, options: ExportOptions): Promise<ExportResult> {
   const formats = options.formats ?? DEFAULT_FORMATS;
-  const plan = planPage(input, options);
+  prepareInfoLogos(input);
+  const plan = planPage(
+    input,
+    options,
+    (options.step === undefined && (formats.includes("png") || formats.includes("svg"))) ||
+      formats.includes("mp4") ||
+      formats.includes("gif"),
+  );
   const { rendered, said, vars, width, followSvg, picture } = plan;
+  const movieVars = plan.overview
+    ? paletteVars(
+        paletteOf(
+          {
+            design: plan.design,
+            palette: plan.overview.palette,
+          },
+          plan.overview.theme,
+        ),
+        plan.overview.theme,
+      )
+    : vars;
   const { timeline } = rendered;
+  const replay =
+    formats.includes("mp4") || formats.includes("gif")
+      ? drawExportPlayback(input, {
+          ...options,
+          design: plan.design,
+          palette: plan.overview?.palette ?? rendered.palette,
+          theme: rendered.theme,
+          line: plan.line,
+          lang: plan.lang,
+        })?.playback
+      : undefined;
   const steps = timeline.stills.length;
   if (options.step !== undefined && !(Number.isInteger(options.step) && options.step >= 1 && options.step <= steps)) throw new NoSuchStep(options.step, steps);
   const view = chooseView(rendered, width).mode;
   // 判定の表は書き出す絵の形を撮る。寄って見せる図の動画は枠の幅で描いた全体図を撮る
-  const stillSvg = picture ?? rendered.svg;
-  const videoSvg = picture ?? (view === "follow" && followSvg ? followSvg : rendered.svg);
-  const fontCss = await fontFaces(charsOf(plan.texts));
+  const replayWidth = options.width ?? READER_LOOK.width;
+  const replaySvg = replay && fitImageWidth(replay.svg, replayWidth);
+  const videoSvg =
+    replaySvg ?? picture ?? (view === "follow" && followSvg ? followSvg : rendered.svg);
+  const numbered =
+    options.step === undefined && imageNumberingOf(rendered.diagram.kind, plan.design);
+  const readerTitle =
+    options.step === undefined &&
+    Boolean(designOf(plan.design).surface) &&
+    KIND_FOLDERS[rendered.diagram.kind].legacyStillExport;
+  const printed =
+    !plan.overview &&
+    (formats.includes("svg") || ((numbered || readerTitle) && formats.includes("png"))) &&
+    !picture
+      ? drawDiagram(input, {
+          figure: true,
+          readerTitle,
+          design: plan.design,
+          palette: rendered.palette,
+          theme: rendered.theme,
+          lang: plan.lang,
+          line: plan.line,
+          ...(plan.titleOutside === undefined ? {} : { titleOutside: plan.titleOutside }),
+          ...(plan.description === undefined ? {} : { description: plan.description }),
+          ...(options.blocks ? { blocks: options.blocks } : {}),
+        })
+      : undefined;
+  const overviewSvg =
+    options.step === undefined && plan.overview
+      ? fitImageWidth(
+          plan.overview.svg,
+          options.width ?? DETAIL_MENU.figure - 2 * DETAIL_MENU.frameBorder,
+        )
+      : undefined;
+  const stillSvg =
+    overviewSvg ?? picture ?? (numbered || readerTitle ? printed?.svg : undefined) ?? rendered.svg;
+  const fontCss = await fontFaces(
+    charsOf(replay ? [...plan.texts, ...svgTexts(replay.svg)] : plan.texts),
+    Boolean(designOf(plan.design).fonts),
+  );
   const show = partsOf(rendered.layout.kind)?.html?.show;
   const figure: HtmlFigure | undefined = show ? { show, starts: timeline.steps.map((span) => span.start) } : undefined;
 
   // 撮る物を全て撮り終えてから書く。撮る所で失敗した時に、書き出し先の dir と途中の file を残さないため (#3013)
   const outputs: [ExportFormat, string | Buffer][] = [];
 
-  if (formats.includes("html")) outputs.push(["html", pageHtml(plan, fontCss, readFileSync(PLAYER, "utf8"))]);
+  if (formats.includes("html"))
+    outputs.push([
+      "html",
+      pageHtml(plan, fontCss, readFileSync(PLAYER, "utf8"), pageInfoLogos(plan.source.info ?? [])),
+    ]);
   if (formats.includes("svg")) {
     // 判定の表は書き出す絵の形、ほかの図は最後の段の止め絵。どちらも描いた字だけの書体を頭に埋める
-    const svg =
-      picture ??
-      renderDiagram(input, {
-        figure: true,
-        palette: rendered.palette,
-        theme: rendered.theme,
-        lang: plan.lang,
-        ...(plan.line === "pen" ? { line: plan.line } : {}),
-        ...(options.blocks ? { blocks: options.blocks } : {}),
-      }).svg;
-    const faces = await fontFaces(charsOf(svgTexts(svg)));
-    outputs.push(["svg", svg.replace(/^<svg\b[^>]*>/u, (open) => `${open}<style>${faces}</style>`)]);
+    const svg = overviewSvg ?? picture ?? printed!.svg;
+    const faces = await fontFaces(charsOf(svgTexts(svg)), Boolean(designOf(plan.design).fonts));
+    outputs.push([
+      "svg",
+      svg.replace(/^<svg\b[^>]*>/u, (open) => `${open}<style>${faces}</style>`),
+    ]);
   }
 
   let frames = 0;
   // 動画のコマの大きさ。HTML で描く図は撮る頁で測った大きさ、ほかは図の SVG の大きさ
-  let size = sizeOf(videoSvg);
+  let size = sizeOf(overviewSvg ?? videoSvg);
   const mp4 = formats.includes("mp4");
   const gif = formats.includes("gif");
   if (mp4 || gif || formats.includes("png")) {
     const browser = await launch(said);
     try {
       if (formats.includes("png")) {
-        const fixed = await stage(browser, stillSvg, fontCss, "", said, figure);
-        if (figure) size = { width: fixed.width, height: fixed.height };
+        const pngFont =
+          (numbered || readerTitle) && printed
+            ? await fontFaces(charsOf(svgTexts(stillSvg)), Boolean(designOf(plan.design).fonts))
+            : fontCss;
+        const fixed = await stage(browser, stillSvg, pngFont, "", said, figure);
+        if (overviewSvg || figure || numbered || readerTitle)
+          size = { width: fixed.width, height: fixed.height };
         const step = (options.step ?? steps) - 1;
-        outputs.push(["png", await still(fixed, timeline.stills[step] ?? 0, options.step === undefined ? undefined : step)]);
+        const at =
+          (overviewSvg ? plan.overview?.timeline.total : undefined) ??
+          (numbered && printed ? printed.timeline.total : (timeline.stills[step] ?? 0));
+        outputs.push([
+          "png",
+          await still(fixed, at, options.step === undefined ? undefined : step),
+        ]);
       }
       if (mp4 || gif) {
         // コマの数と間引きは書き出す入口と同じ計画で決める (#3644)。GIF の色の表は、最初の絵と段ごとの止め絵から作る
-        const filmPlan = planFilm(timeline, { mp4, gif, fps: options.fps, gifFps: options.gifFps });
-        const filmed = await stage(browser, videoSvg, fontCss, `${vars};background:var(--bg)`, said, figure);
-        const shot = await film(filmed, filmPlan);
+        const filming = replay?.timeline ?? timeline;
+        const ending = plan.overview;
+        const filmPlan = planFilm(filming, {
+          mp4,
+          gif,
+          fps: options.fps,
+          gifFps: options.gifFps,
+          holdOverview: Boolean(ending),
+        });
+        const filmed = await stage(
+          browser,
+          videoSvg,
+          fontCss,
+          `${movieVars};background:var(--bg)`,
+          said,
+          replay && show ? { show, starts: filming.steps.map((span) => span.start) } : figure,
+        );
+        let finalFrame: Buffer | undefined;
+        if (ending) {
+          const endingSize = sizeOf(ending.svg);
+          const endingWidth = Math.min(
+            filmed.width,
+            (endingSize.width * filmed.height) / endingSize.height,
+          );
+          const frame = await stage(
+            browser,
+            fitImageWidth(ending.svg, endingWidth),
+            fontCss,
+            `${movieVars};background:var(--bg)`,
+            said,
+            undefined,
+            { width: filmed.width, height: filmed.height },
+          );
+          try {
+            finalFrame = await still(frame, ending.timeline.total);
+          } finally {
+            await frame.page.close();
+          }
+        }
+        const shot = await film(filmed, filmPlan, replay?.timeline.stills.at(-1), finalFrame);
         frames = shot.frames;
         size = { width: filmed.width, height: filmed.height };
         if (shot.mp4) outputs.push(["mp4", shot.mp4]);

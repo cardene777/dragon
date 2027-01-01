@@ -18,12 +18,14 @@ import { type Corner, EASE, LOOK, MOTION, type TextStyle } from "../../look/valu
 import { frameShape, partRadius } from "../../render/corner";
 import { ALWAYS, type Shown } from "../../render/ink";
 import type { Frame } from "../../render/motion";
-import { type Ctx, esc, r1 } from "../../render/parts";
+import { arrowHead, type Ctx, esc, r1, svgIdPart } from "../../render/parts";
+import { partReveal, penInk, sceneInk } from "../../render/reveal";
+import { currentDesign, readerParts } from "../../look/design";
 import type { DiagramModel } from "../../schema";
 import { cs } from "../color/draw";
 
 /** 字の基準線。字の四角の真ん中を `cy` に置く (`layout/measure.ts` の `textBox` と同じ字の高さで測る) */
-const baseline = (cy: number, style: TextStyle): number => cy + style.size * 0.3;
+export const baseline = (cy: number, style: TextStyle): number => cy + style.size * 0.3;
 
 /** 時刻の範囲を、間が消える長さより短い範囲どうしで 1 つにまとめる。続く段で同じ物を光らせる時に、間で消えて点滅しないため */
 function merged(ranges: [number, number][]): [number, number][] {
@@ -51,8 +53,25 @@ const eventAt = (ctx: Ctx, s: number, k: number): number => ctx.t.events.find((t
 const stepEnd = (ctx: Ctx, s: number): number => ctx.t.steps[s]?.end ?? ctx.end;
 
 /** 字を 1 つ書き、字の四角と見えている間を、表か札の枠と一緒に字の記録に残す */
-function text(ctx: Ctx, cls: string, x: number, y: number, value: string, style: TextStyle, frame: { name: string; rect: Rect }, shown: Shown[] = ALWAYS, anchor?: "middle", boxed?: true): string {
-  ctx.ink.push({ text: value, rect: textBox(value, x, y, style, anchor), shown, frame, ...(boxed ? { boxed } : {}) });
+export function text(
+  ctx: Ctx,
+  cls: string,
+  x: number,
+  y: number,
+  value: string,
+  style: TextStyle,
+  frame: { name: string; rect: Rect },
+  shown: Shown[] = ALWAYS,
+  anchor?: "middle" | "end",
+  boxed?: true,
+): string {
+  ctx.ink.push({
+    text: value,
+    rect: textBox(value, x, y, style, anchor),
+    shown,
+    frame,
+    ...(boxed ? { boxed } : {}),
+  });
   return `<text class="${cls}" x="${r1(x)}" y="${r1(y)}"${anchor ? ` text-anchor="${anchor}"` : ""}>${esc(value)}</text>`;
 }
 
@@ -69,18 +88,48 @@ function headShape(corner: Corner, t: ErTableBox): string {
 }
 
 /** 表の枠の形。`cls` は枠の class */
-const outline = (corner: Corner, t: Rect, cls: string, extra = ""): string =>
-  frameShape(corner, ` class="${cls}"${extra}`, t, `<rect class="${cls}" x="${r1(t.x)}" y="${r1(t.y)}" width="${r1(t.w)}" height="${r1(t.h)}" rx="${ER_LOOK.table.radius}"${extra}/>`);
+export const outline = (corner: Corner, t: Rect, cls: string, extra = ""): string =>
+  frameShape(
+    corner,
+    ` class="${cls}"${extra}`,
+    t,
+    `<rect class="${cls}" x="${r1(t.x)}" y="${r1(t.y)}" width="${r1(t.w)}" height="${r1(t.h)}" rx="${currentDesign().surface ? currentDesign().box.radius : ER_LOOK.table.radius}"${extra}/>`,
+  );
 
 /** 表 1 つ。札と見出しと行と、選んだ段の枠 */
-function drawTable(t: ErTableBox, diagram: DiagramModel, ctx: Ctx): string {
-  const T = ER_LOOK.table;
+function drawTable(t: ErTableBox, diagram: DiagramModel, ctx: Ctx, compact = false): string {
+  const T = { ...ER_LOOK.table, headH: (t.rows[0]?.y ?? t.y + ER_LOOK.table.headH) - t.y };
   const M = ER_LOOK.mark;
   const frame = { name: t.name, rect: t as Rect };
   const source = diagram.er?.tables.find((s) => s.id === t.id);
-  const parts: string[] = [outline(ctx.corner, t, "dg-st", ` ${ctx.sh}`), headShape(ctx.corner, t)];
+  const clip = `dg-er-clip-${ctx.id}-${svgIdPart(t.id)}`;
+  const parts = ctx.paper
+    ? [
+        `<clipPath id="${clip}">${outline(ctx.corner, t, "", ' data-dg-clip=""')}</clipPath>`,
+        outline(ctx.corner, t, "dg-er-body"),
+        `<g clip-path="url(#${clip})"><rect class="dg-er-head${source?.color === undefined ? " dg-er-neutral" : ""}" data-dg-fixed="" x="${r1(t.x - 1)}" y="${r1(t.y - 1)}" width="${r1(t.w + 2)}" height="${T.headH + 1}"/></g>`,
+      ]
+    : [outline(ctx.corner, t, "dg-st", ` ${ctx.sh}`), headShape(ctx.corner, t)];
   parts.push(`<path class="dg-er-sep" d="M${r1(t.x)} ${r1(t.y + T.headH)}H${r1(t.x + t.w)}"/>`);
-  parts.push(text(ctx, "dg-er-t", t.x + T.padX, baseline(t.y + T.headH / 2, ER_TYPE.title), t.name, ER_TYPE.title, frame));
+  parts.push(
+    text(
+      ctx,
+      "dg-er-t",
+      t.x + T.padX,
+      baseline(t.y + T.headH / 2, ER_TYPE.title),
+      t.name,
+      ER_TYPE.title,
+      frame,
+    ),
+  );
+  const use = ctx.t.edges.find((time) => {
+    const event = diagram.steps[time.step]?.events[time.event];
+    return (
+      event?.type === "edge" &&
+      (event.from.startsWith(t.id + ".") || event.to.startsWith(t.id + "."))
+    );
+  });
+  const firstUse = use?.start ?? ctx.t.steps[0]?.start ?? 0;
   // 行を選んだ段と、項目ごとの値の書き換え
   const picks = new Map<string, [number, number][]>();
   const cells = new Map<string, { at: number; value: string }[]>();
@@ -95,15 +144,26 @@ function drawTable(t: ErTableBox, diagram: DiagramModel, ctx: Ctx): string {
     if (!field) return;
     const ref = `${t.id}.${row.field}`;
     const out: string[] = [];
+    if (compact && readerParts())
+      out.push(
+        `<rect data-detail-row-hit="" fill="transparent" pointer-events="all" x="${r1(row.x)}" y="${r1(row.y)}" width="${r1(row.w)}" height="${r1(row.h)}"/>`,
+      );
     const lit = picks.get(ref);
     if (lit) {
       const inset = T.pickInset;
-      out.push(`<rect class="dg-er-pick dg-a" style="${spans(ctx, lit)}" x="${r1(row.x + inset)}" y="${r1(row.y + 1)}" width="${r1(row.w - inset * 2)}" height="${r1(row.h - 2)}" rx="${partRadius(ctx.corner, T.pickRadius)}"/>`);
+      out.push(
+        `<rect class="dg-er-pick dg-a" style="${spans(ctx, lit)}" x="${r1(row.x + inset)}" y="${r1(row.y + 1)}" width="${r1(row.w - inset * 2)}" height="${r1(row.h - 2)}" rx="${partRadius(ctx.corner, T.pickRadius)}"/>`,
+      );
     }
-    if (k > 0) out.push(`<path class="dg-er-sep" d="M${r1(t.x + T.padX)} ${r1(row.y)}H${r1(t.x + t.w - T.padX)}"/>`);
+    if (k > 0) {
+      const pad = ctx.paper ? 0 : T.padX;
+      out.push(
+        `<path class="dg-er-sep" d="M${r1(t.x + pad)} ${r1(row.y)}H${r1(t.x + t.w - pad)}"/>`,
+      );
+    }
     // 鍵と結びの印
     let mx = t.markX;
-    for (const mark of erMarksOf(field)) {
+    for (const mark of compact ? [] : erMarksOf(field)) {
       const w = erMarkWidth(mark);
       const y = row.cy - M.h / 2;
       out.push(
@@ -119,24 +179,93 @@ function drawTable(t: ErTableBox, diagram: DiagramModel, ctx: Ctx): string {
       const s = erValueStyle(value);
       const x = t.valueX - textWidth(value, s);
       const wide = s === ER_TYPE.valueJa ? " dg-er-vj" : "";
-      return `<g data-value="${esc(ref)}"${style ? ` class="dg-a" style="${style}"` : ""}>${text(ctx, `${cls}${wide}`, x, baseline(row.cy, s), value, s, frame, shown)}</g>`;
+      if (
+        compact &&
+        (field.ref || source?.fields[k]?.key) &&
+        (readerParts() ||
+          ctx.t.reveal?.waves.some((wave) =>
+            wave.events.some((move) => move.from === ref || move.to === ref),
+          ))
+      ) {
+        const pad = currentDesign().box.padX / 2;
+        const box = `<rect class="dg-er-match" x="${r1(x - pad)}" y="${r1(row.cy - s.size * 0.68)}" width="${r1(textWidth(value, s) + pad)}" height="${r1(s.size * 1.36)}" rx="${r1(pad / 2)}"/>`;
+        const ink = text(
+          ctx,
+          `${cls}${wide}`,
+          x - pad / 2,
+          baseline(row.cy, s),
+          value,
+          s,
+          frame,
+          shown,
+        );
+        return `<g data-value="${esc(ref)}">${box}${ink}</g>`;
+      }
+      const ink = text(
+        ctx,
+        `${cls}${wide}`,
+        t.alignValues ? t.valueX : x,
+        baseline(row.cy, s),
+        value,
+        s,
+        frame,
+        shown,
+        t.alignValues ? "end" : undefined,
+      );
+      return `<g data-value="${esc(ref)}"${style ? ` class="dg-a" style="${style}"` : ""}>${ink}</g>`;
     };
     const first = changes[0];
-    out.push(first ? valueAt(field.value, "dg-er-v", [[0, first.at]], ctx.m.until(first.at)) : valueAt(field.value, "dg-er-v", ALWAYS));
+    out.push(
+      first
+        ? valueAt(
+            field.value,
+            "dg-er-v",
+            [[0, first.at]],
+            ctx.paper ? sceneInk(ctx, [[0, first.at]]) : ctx.m.until(first.at),
+          )
+        : valueAt(field.value, "dg-er-v", ALWAYS),
+    );
     changes.forEach((c, i) => {
       const next = changes[i + 1]?.at;
-      out.push(valueAt(c.value, "dg-er-v dg-er-vc", [[c.at, next ?? Number.POSITIVE_INFINITY]], ctx.m.vis(c.at, next ?? ctx.m.last)));
+      out.push(
+        valueAt(
+          c.value,
+          "dg-er-v dg-er-vc",
+          [[c.at, next ?? Number.POSITIVE_INFINITY]],
+          ctx.paper
+            ? sceneInk(ctx, [[c.at, next ?? ctx.m.finish]])
+            : ctx.m.vis(c.at, next ?? ctx.m.last),
+        ),
+      );
     });
     parts.push(`<g data-row="${esc(ref)}">${out.join("")}</g>`);
   });
   // 行を選んだ段は表の枠を太く光らせ、最初に選んだ段から後も細く色を残す
   const now = [...picks.values()].flat();
-  if (now.length > 0) {
+  if (ctx.paper) {
+    const style = currentDesign();
+    const unit = style.type?.unit ?? 1;
+    const width = (style.surface?.boxStroke ?? 1) / unit;
+    const thick = (style.surface?.focusStroke ?? width) / unit;
+    const frames: Frame[] = [[0, { "stroke-width": width }]];
+    for (const [a, b] of merged(now))
+      frames.push(
+        [a, { "stroke-width": width }],
+        [a + MOTION.fade, { "stroke-width": thick }],
+        [b, { "stroke-width": thick }],
+        [Math.min(b + MOTION.fade, ctx.m.total), { "stroke-width": width }],
+      );
+    const border =
+      now.length > 0
+        ? outline(ctx.corner, t, "dg-er-border dg-a", ` style="${ctx.m.kf(frames)}"`)
+        : outline(ctx.corner, t, "dg-er-border");
+    parts.push(border);
+  } else if (now.length > 0) {
     const since = Math.min(...now.map(([a]) => a));
     parts.push(`<g class="dg-er-lit dg-a" style="${ctx.m.vis(since)}">${outline(ctx.corner, t, "dg-er-frame")}</g>`);
     parts.push(`<g class="dg-er-now dg-a" style="${spans(ctx, now)}">${outline(ctx.corner, t, "dg-er-frame")}</g>`);
   }
-  return `<g data-table="${esc(t.id)}" style="${cs(t.color)}">${parts.join("")}</g>`;
+  return `<g data-table="${esc(t.id)}" style="${cs(t.color)}">${partReveal(ctx, "table", parts.join(""), firstUse, use?.end)}</g>`;
 }
 
 /** 線の端の印。`at` は表の縁の所、`dir` は線が縁から出ていく向き */
@@ -165,8 +294,22 @@ function drawLink(link: ErLink, layout: ErLayout, ctx: Ctx): string {
     if (!((e.from === link.from && e.to === link.to) || (e.from === link.to && e.to === link.from))) return [];
     const time = t.edges.find((x) => x.step === e.step && x.event === e.event);
     const span = t.steps[e.step];
-    return time && span ? [{ start: time.start, end: span.end, color: e.color }] : [];
+    return time && span
+      ? [{ start: time.start, drawn: time.drawn, end: span.end, color: e.color }]
+      : [];
   });
+  if (ctx.paper) {
+    const first = runs[0];
+    const at = first?.start ?? m.restoring;
+    if (layout.reveal && !first) {
+      const ink = `<path class="dg-h-wire" d="${d}"/><path class="dg-h-tip" d="${arrowHead(link.points)}"/>`;
+      return `<g data-link="${esc(link.from)}>${esc(link.to)}">${partReveal(ctx, "wire", ink, at)}</g>`;
+    }
+    const line = first
+      ? `<path class="dg-a" data-reveal="wire" pathLength="1" stroke-dasharray="1 1" d="${d}" style="${penInk(ctx, at, first.drawn, first.end)}"/>`
+      : partReveal(ctx, "wire", `<path d="${d}"/>`, at);
+    return `<g data-link="${esc(link.from)}>${esc(link.to)}" class="dg-er-ln">${line}${partReveal(ctx, "tip", ends, first?.drawn ?? at, first?.end)}</g>`;
+  }
   const lit = runs[0]
     ? `<g class="dg-er-lit-ln dg-a" style="${cs(runs[0].color)};${m.vis(runs[0].start)}"><path d="${d}"/>${ends}</g>` +
       runs.map((run) => `<g class="dg-er-run dg-a" style="${cs(run.color)};${m.vis(run.start, run.end, { within: true })}"><path d="${d}"/></g>`).join("")
@@ -198,10 +341,23 @@ function drawNote(note: ErNote, ctx: Ctx): string {
 }
 
 /** 結びの線を全て描く。表の下に描き、線の端を表の縁で止める */
-export const drawLinks = (layout: ErLayout, ctx: Ctx): string => layout.links.map((link) => drawLink(link, layout, ctx)).join("");
+export const drawLinks = (layout: ErLayout, ctx: Ctx): string =>
+  layout.links
+    .filter(
+      (link) =>
+        !layout.reveal ||
+        !layout.edges.some(
+          (edge) =>
+            (edge.from === link.from && edge.to === link.to) ||
+            (edge.from === link.to && edge.to === link.from),
+        ),
+    )
+    .map((link) => drawLink(link, layout, ctx))
+    .join("");
 
 /** 表を全て描く */
-export const drawTables = (layout: ErLayout, diagram: DiagramModel, ctx: Ctx): string => layout.tables.map((t) => drawTable(t, diagram, ctx)).join("");
+export const drawTables = (layout: ErLayout, diagram: DiagramModel, ctx: Ctx): string =>
+  layout.tables.map((t) => drawTable(t, diagram, ctx, layout.compact)).join("");
 
 /** 式の札を全て描く */
 export const drawNotes = (layout: ErLayout, ctx: Ctx): string => layout.notes.map((note) => drawNote(note, ctx)).join("");

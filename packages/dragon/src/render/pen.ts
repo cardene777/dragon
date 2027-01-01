@@ -14,13 +14,14 @@
  * 描き替えた形には元の名前を `data-dg` に残し、規則の中の形の名前をその印を名指す形に書き替える (`penCss`)。
  * 書き替えた選び方は `:where()` で包むので、規則どうしの強さの順は元のまま変わらない。
  */
-import { LOOK } from "../look/values";
+import { currentDesign } from "../look/design";
+import { markerBend, markerRing } from "./marker-outline";
 import { GLYPH_LINES } from "./corner";
 
 type Point = [number, number];
 
 /** 揺らさない形の class。絵柄の線 (列の図の戻る印の絵を含む)、図の地の枠、寄って追う窓の枠、再生の部品が足す重なりの囲み */
-const KEPT = [...GLYPH_LINES, "dg-lb-glyph", "dg-bg", "dg-vp-frame", "dg-spot"];
+const KEPT = [...GLYPH_LINES, "dg-lb-glyph", "dg-bg", "dg-paper-grid", "dg-vp-frame", "dg-spot"];
 /** 形を描かず、切り抜きや模様や見た目の規則の定義だけを持つ置き場 */
 const DEFINITIONS = new Set(["defs", "clipPath", "mask", "pattern", "symbol", "marker", "filter", "style"]);
 const SHAPES = new Set(["rect", "circle", "ellipse", "line", "polygon", "polyline", "path"]);
@@ -44,6 +45,7 @@ interface Run {
   straight: boolean[];
   /** `Z` で閉じた形か。閉じた形の最後の点は最初の点と同じ所に在る */
   closed: boolean;
+  marker?: string;
 }
 
 /** 数を小数 `digits` 桁までの字にする */
@@ -83,6 +85,8 @@ function random(seed: number): () => number {
 /** 区切りの線を組む道具。曲線と弧は細かい折れ線にして足す */
 class Outline {
   runs: Run[] = [];
+  private readonly marker = currentDesign().surface?.curve;
+  constructor(private readonly straightEdges = false) {}
   private run(): Run {
     const last = this.runs[this.runs.length - 1];
     if (last) return last;
@@ -95,17 +99,26 @@ class Outline {
     return run.points[run.points.length - 1] as Point;
   }
   move(p: Point): void {
-    this.runs.push({ points: [p], ends: [true], straight: [true], closed: false });
+    this.runs.push({ points: [p], ends: [true], straight: [true], closed: false, ...(this.marker && { marker: `M${pt(p)}` }) });
   }
   line(p: Point): void {
     const run = this.run();
+    if (run.marker !== undefined) {
+      const start = this.at;
+      run.marker += !this.straightEdges && this.marker
+        ? markerBend(start, p, hash, this.marker)
+        : `L${pt(p)}`;
+    }
     run.points.push(p);
     run.ends.push(true);
     run.straight.push(true);
   }
   /** 曲線の上の点を `at(t)` (t は 0 から 1) で受け、長さに応じた数に刻んで足す */
-  curve(at: (t: number) => Point, rough: number): void {
+  curve(at: (t: number) => Point, rough: number, marker: string): void {
     const run = this.run();
+    if (run.marker !== undefined) {
+      run.marker += marker;
+    }
     const n = Math.max(4, Math.min(48, Math.ceil(rough / 4)));
     for (let i = 1; i <= n; i++) {
       run.points.push(at(i / n));
@@ -158,14 +171,14 @@ function arc(o: Outline, rx: number, ry: number, turn: number, large: boolean, s
     const ex = a * Math.cos(th);
     const ey = b * Math.sin(th);
     return [cos * ex - sin * ey + cx, sin * ex + cos * ey + cy];
-  }, Math.abs(delta) * Math.max(a, b));
+  }, Math.abs(delta) * Math.max(a, b), `A${rx} ${ry} ${turn} ${Number(large)} ${Number(sweep)} ${pt(to)}`);
 }
 
 /** path の `d` を区切りの線に読む。読めない字が在る時は `undefined` */
-function readPath(d: string): Run[] | undefined {
+function readPath(d: string, straightEdges: boolean): Run[] | undefined {
   const tokens = d.match(/[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/gu) ?? [];
   if (tokens.join("") !== d.replace(/[\s,]/gu, "")) return undefined;
-  const o = new Outline();
+  const o = new Outline(straightEdges);
   let i = 0;
   let cmd = "";
   /** 今の点と、区切りの始めの点 */
@@ -238,7 +251,7 @@ function readPath(d: string): Run[] | undefined {
           const u = 1 - t;
           const [a, b, c] = [u * u * u, 3 * u * u * t, 3 * u * t * t];
           return [a * from[0] + b * c1[0] + c * c2[0] + t * t * t * to[0], a * from[1] + b * c1[1] + c * c2[1] + t * t * t * to[1]];
-        }, dist(from, c1) + dist(c1, c2) + dist(c2, to));
+        }, dist(from, c1) + dist(c1, c2) + dist(c2, to), `C${pt(c1)} ${pt(c2)} ${pt(to)}`);
         go(to, c2);
         break;
       }
@@ -249,7 +262,7 @@ function readPath(d: string): Run[] | undefined {
         o.curve((t) => {
           const u = 1 - t;
           return [u * u * from[0] + 2 * u * t * c[0] + t * t * to[0], u * u * from[1] + 2 * u * t * c[1] + t * t * to[1]];
-        }, dist(from, c) + dist(c, to));
+        }, dist(from, c) + dist(c, to), `Q${pt(c)} ${pt(to)}`);
         go(to, c);
         break;
       }
@@ -281,10 +294,10 @@ const numberOf = (attrs: Map<string, string>, name: string): number | undefined 
 /** 形の要素を区切りの線に読む。値を読めない形 (割合で書いた大きさなど) は `undefined` */
 function outlineOf(tag: string, attrs: Map<string, string>): Run[] | undefined {
   const n = (name: string): number | undefined => numberOf(attrs, name);
-  const o = new Outline();
+  const o = new Outline(attrs.has("data-dg-shared"));
   switch (tag) {
     case "path":
-      return readPath(attrs.get("d") ?? "");
+      return readPath(attrs.get("d") ?? "", attrs.has("data-dg-shared"));
     case "line": {
       const [x1, y1, x2, y2] = ["x1", "y1", "x2", "y2"].map(n);
       if (x1 === undefined || y1 === undefined || x2 === undefined || y2 === undefined) return undefined;
@@ -336,7 +349,7 @@ function outlineOf(tag: string, attrs: Map<string, string>): Run[] | undefined {
       const ry = tag === "circle" ? n("r") : n("ry");
       if (cx === undefined || cy === undefined || rx === undefined || ry === undefined) return undefined;
       o.move([cx + rx, cy]);
-      o.curve((t) => (t === 1 ? [cx + rx, cy] : [cx + rx * Math.cos(2 * Math.PI * t), cy + ry * Math.sin(2 * Math.PI * t)]), 2 * Math.PI * Math.max(rx, ry));
+      o.curve((t) => (t === 1 ? [cx + rx, cy] : [cx + rx * Math.cos(2 * Math.PI * t), cy + ry * Math.sin(2 * Math.PI * t)]), 2 * Math.PI * Math.max(rx, ry), "");
       o.close();
       return o.runs;
     }
@@ -370,7 +383,7 @@ function pinsOf(run: Run): number[] {
     // まっすぐな線どうしの折れ目は、曲がりが緩くても元の折れ目のまま残す。曲線との継ぎ目は尖った時だけ残す
     const into = closed && i === 0 ? straight[last] : straight[i];
     const out = closed && i === 0 ? straight[1] : straight[i + 1];
-    if ((into === true && out === true) || turnAt(i) > LOOK.pen.turn) pins.push(i);
+    if ((into === true && out === true) || turnAt(i) > currentDesign().pen.turn) pins.push(i);
   }
   return pins;
 }
@@ -383,7 +396,7 @@ function wobble(run: Run, seed: number): string {
   const total = lengths[lengths.length - 1] as number;
   const pins = pinsOf(run);
   const straightOnly = (): string => `M${pt(points[0] as Point)}${points.slice(1).filter((_, i) => run.ends[i + 1]).map((p) => `L${pt(p)}`).join("")}${run.closed ? "Z" : ""}`;
-  const P = LOOK.pen;
+  const P = currentDesign().pen;
   if (total <= P.least) return straightOnly();
   const next = random(seed);
   const phases = P.waves.map(() => next() * Math.PI * 2);
@@ -488,11 +501,29 @@ function penShape(tag: string, text: string): string | undefined {
   const attrs = attributes(text);
   const classes = (attrs.get("class") ?? "").split(/\s+/u);
   if (classes.some((c) => KEPT.includes(c))) return undefined;
+  const curve = currentDesign().surface?.curve;
+  const r = (key: string) => numberOf(attrs, key) ?? 0;
+  if (curve && (
+    attrs.has("data-dg-fixed") || classes.includes("dg-env") ||
+    (tag === "rect" && (Math.min(r("width"), r("height")) <= curve.small ||
+      Math.max(r("rx"), r("ry")) >= Math.min(r("width"), r("height")) / 2)) ||
+    (tag === "circle" && (r("r") * 2 <= curve.small || attrs.has("stroke-dasharray") || classes.includes("dg-ch-arc"))) ||
+    (tag === "ellipse" && Math.min(r("rx"), r("ry")) * 2 <= curve.small)
+  )) return undefined;
   const runs = outlineOf(tag, attrs);
   if (!runs) return undefined;
+  if (curve && tag === "path" && runs.length === 1 && runs[0]?.closed) {
+    const points = runs[0].points;
+    const size = (axis: 0 | 1) => Math.max(...points.map(p => p[axis])) - Math.min(...points.map(p => p[axis]));
+    if (Math.min(size(0), size(1)) <= curve.small) return undefined;
+  }
   const geometry = GEOMETRY[tag] ?? [];
   const seed = hash(`${tag}|${geometry.map((name) => attrs.get(name) ?? "").join("|")}`);
-  const d = runs.map((run, i) => wobble(run, seed + i * 7919)).join("");
+  const d = curve && (tag === "circle" || tag === "ellipse")
+    ? markerRing(r("cx"), r("cy"), r(tag === "circle" ? "r" : "rx"), r(tag === "circle" ? "r" : "ry"), seed, curve)
+    : runs.map((run, i) => curve && run.marker !== undefined
+      ? run.marker + (run.closed ? "Z" : "")
+      : wobble(run, seed + i * 7919)).join("");
   const kept = [...attrs].filter(([name]) => !geometry.includes(name));
   // 線の要素は面を持たない。path にすると塗りの既定の黒が付くので、どの規則より強い style で塗りを外す
   const style = tag === "line" ? [["style", `${attrs.get("style")?.replace(/;?\s*$/u, ";") ?? ""}fill:none`] as [string, string]] : [];
@@ -512,6 +543,7 @@ const MARKS = /<(\/?)(rect|circle|ellipse|line|polygon|polyline|path|defs|clipPa
 /** 描いた SVG の字 `markup` の形を、手描きのペンの線に描き替える。定義の置き場の中の形と、揺らさない class の形はそのまま残す */
 export function penLines(markup: string): string {
   let hidden = 0;
+  const marker = currentDesign().surface?.curve;
   /** 中身を持つ形の要素の閉じの印を、`path` の閉じの印にする */
   const closing: string[] = [];
   return markup.replace(MARKS, (all, close: string, name: string, text: string, self: string) => {
@@ -527,7 +559,7 @@ export function penLines(markup: string): string {
       if (!self) hidden++;
       return all;
     }
-    if (hidden > 0 || !SHAPES.has(name)) return all;
+    if (!SHAPES.has(name) || (hidden > 0 && !(marker && text.includes("data-dg-clip")))) return all;
     const drawn = penShape(name, text);
     if (drawn === undefined) return all;
     if (!self) closing.push(name);
@@ -540,7 +572,7 @@ const TAG = /(^|[\s,>+~(])(rect|circle|ellipse|line|polygon|polyline|path)(?=$|[
 /** 見た目の規則の選び方の中の形の名前を、描き替えた `path` の印 (`data-dg`) を名指す形にする。強さは元の名前と同じ */
 export function penCss(css: string): string {
   return css.replace(/(^|[{}])([^{}]*)(?=\{)/gu, (_all, brace: string, selector: string) =>
-    `${brace}${selector.replace(TAG, (_m, before: string, tag: string) => `${before}${tag === "path" ? "path:where(:not([data-dg]))" : `path:where([data-dg="${tag}"])`}`)}`,
+    `${brace}${selector.replace(TAG, (_m, before: string, tag: string) => `${before}${tag === "path" ? "path:where(:not([data-dg]))" : (currentDesign().surface ? `:is(${tag},path:where([data-dg="${tag}"]))` : `path:where([data-dg="${tag}"])`)}`)}`,
   );
 }
 

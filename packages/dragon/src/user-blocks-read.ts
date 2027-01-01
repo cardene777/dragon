@@ -5,7 +5,7 @@
  * 全部を持つ入口は図の種類と一緒に登録し (`kinds/all.ts`)、軽い入口は定義の行を持つ図を読む前に後から読む (`light.ts`)
  */
 import { BOX_SHAPES } from "./blocks/box/fit";
-import { COLORS, type Color } from "./blocks/color/block";
+import { COLORS, type Color } from "./blocks/color/roles";
 import { PAINT_COLOR, PAINT_PATH_MAX, paintGlyph } from "./blocks/icon/paint";
 import { ICON_MESSAGES, type IconMessages, iconError } from "./blocks/icon/read";
 import { columnOf, isBlankOrComment, type SourceLine, tokenize } from "./tokenize";
@@ -90,12 +90,14 @@ const MESSAGES: Readonly<Record<NotationLang, UserBlockMessages>> = {
     duplicate: (name) => `${name} のブロックを 2 度定義している`,
     unclosed: (name) => `${name} のブロックの定義を閉じる end が無い`,
     badLine: "ブロックの定義の後に書けるのは、block の行と空行だけ",
-    badKey: (key) => `ブロックの定義に ${key} は書けない。書けるのは base / shape / color / icon / view / paint`,
-    badBase: (value) => `${value} は元にできるブロックでない。base は ${listOf(USER_BASES)} のどれか`,
+    badKey: (key) =>
+      `ブロックの定義に ${key} は書けない。書けるのは base / shape / color / icon / fill / pattern / border / view / paint`,
+    badBase: (value) =>
+      `${value} は元にできるブロックでない。base は ${listOf(USER_BASES)} のどれか`,
     noBase: (name) => `${name} のブロックの定義に、元にするブロック (base) が無い`,
     badShape: (base, value) => `${value} は ${base} を元にしたブロックの形でない。shape は ${listOf([...USER_SHAPES[base], ...(TAKES_PATH[base] ? ["path"] : [])])} のどれか`,
     noPath: (base) => `${base} を元にしたブロックは path の形を持てない`,
-    needsPath: "icon を元にしたブロックは shape path \"…\" か paint の行で形を書く",
+    needsPath: 'icon を元にしたブロックは shape path "…" か paint の行で形を書く',
     shapeAndPath: "基本の形と path は一緒に書けない",
     badColor: (value) => `${value} は色の役でない。color は ${listOf(COLORS)} のどれか`,
     noColor: (base) => `${base} を元にしたブロックは色を持てない。載せた箱の色で描く`,
@@ -118,7 +120,8 @@ const MESSAGES: Readonly<Record<NotationLang, UserBlockMessages>> = {
     duplicate: (name) => `The block ${name} is defined twice`,
     unclosed: (name) => `The definition of ${name} has no closing end`,
     badLine: "Only block lines and blank lines can follow block definitions",
-    badKey: (key) => `A block definition cannot take ${key}. It takes base / shape / color / icon / view / paint`,
+    badKey: (key) =>
+      `A block definition cannot take ${key}. It takes base / shape / color / icon / fill / pattern / border / view / paint`,
     badBase: (value) => `${value} cannot be a base. base is one of ${listOf(USER_BASES)}`,
     noBase: (name) => `The definition of ${name} has no base block`,
     badShape: (base, value) => `${value} is not a shape of a block based on ${base}. shape is one of ${listOf([...USER_SHAPES[base], ...(TAKES_PATH[base] ? ["path"] : [])])}`,
@@ -141,12 +144,23 @@ const MESSAGES: Readonly<Record<NotationLang, UserBlockMessages>> = {
   },
 };
 
+import {
+  BOX_FILLS,
+  BOX_PATTERNS,
+  BOX_PAINT_KEYS,
+  PAINT_COLORS,
+  borderWords,
+  type BoxAppearance,
+  type PaintKey,
+} from "./blocks/box/appearance";
+import { appearanceValue, paintValuesMessage, readBorder } from "./blocks/box/appearance-read";
 
 const failAt = (source: SourceLine, index: number, message: string): UserBlockFailure => new UserBlockFailure(source.line, columnOf(source, index), message);
 
 
 /** 定義の鍵。誤りを指す所を選ぶ */
-type BlockKey = "name" | "base" | "shape" | "path" | "color" | "icon" | "view" | "paints";
+type BlockKey =
+  "name" | "base" | "shape" | "path" | "color" | "icon" | "view" | "paints" | PaintKey;
 
 /**
  * 定義 1 つの中身を確かめる。`at` は誤りを指す所を鍵ごとに返す (記法は行と列、JSON は欄の名前)。
@@ -174,7 +188,11 @@ function checkBlock(block: UserBlock, m: UserBlockMessages, fail: (key: BlockKey
   }
   if (base === "icon" && block.path === undefined && block.paints === undefined) throw fail("name", m.needsPath);
   if (block.color !== undefined && !TAKES_COLOR[base]) throw fail("color", m.noColor(base));
-  if (block.color !== undefined && !(COLORS as readonly string[]).includes(block.color)) throw fail("color", m.badColor(block.color));
+  if (block.color !== undefined && !(COLORS as readonly string[]).includes(block.color))
+    throw fail("color", m.badColor(block.color));
+  for (const key of BOX_PAINT_KEYS)
+    if (block[key] !== undefined && base !== "box")
+      throw fail(key, key + " is only available for box");
   if (block.icon === undefined) return;
   // 絵柄を描く枠を持つのは箱だけ。名前は箱の行の icon と同じ決まりで確かめ、足した印のブロック (+ で始まる) は書けない
   if (base !== "box") throw fail("icon", m.noIcon(base));
@@ -242,7 +260,16 @@ export function readBlockLines(lines: readonly SourceLine[], start: number, lang
       const key = row.text.split(/\s/u)[0] ?? "";
       const rest = row.text.slice(key.length).trim();
       const restAt = rest === "" ? row.text.length : row.text.indexOf(rest, key.length);
-      if (key === "base" || key === "color" || key === "icon" || key === "view") fields[key] = { value: rest, source: row, at: restAt };
+      if (
+        key === "base" ||
+        key === "color" ||
+        key === "icon" ||
+        key === "view" ||
+        key === "fill" ||
+        key === "pattern" ||
+        key === "border"
+      )
+        fields[key] = { value: rest, source: row, at: restAt };
       else if (key === "paint") {
         paints.push(paintLine(row, rest, restAt, m));
         fields.paints ??= { value: "", source: row, at: restAt };
@@ -267,7 +294,36 @@ export function readBlockLines(lines: readonly SourceLine[], start: number, lang
       ...(fields.path ? { path: fields.path.value } : {}),
       ...(fields.color ? { color: fields.color.value as Color } : {}),
       ...(fields.icon ? { icon: fields.icon.value } : {}),
-      ...(fields.view ? { view: viewOf(fields.view.value, fields.view.source, fields.view.at, m) } : {}),
+      ...(fields.fill
+        ? {
+            fill: appearanceValue(
+              fields.fill.source,
+              fields.fill.at,
+              "fill",
+              fields.fill.value,
+              BOX_FILLS,
+              lang,
+            ),
+          }
+        : {}),
+      ...(fields.pattern
+        ? {
+            pattern: appearanceValue(
+              fields.pattern.source,
+              fields.pattern.at,
+              "pattern",
+              fields.pattern.value,
+              BOX_PATTERNS,
+              lang,
+            ),
+          }
+        : {}),
+      ...(fields.border
+        ? { border: readBorder(fields.border.source, fields.border.at, fields.border.value, lang) }
+        : {}),
+      ...(fields.view
+        ? { view: viewOf(fields.view.value, fields.view.source, fields.view.at, m) }
+        : {}),
       ...(paints.length > 0 ? { paints } : {}),
     };
     checkBlock(block, m, (key, message) => {
@@ -294,7 +350,7 @@ function paintsJson(input: unknown, where: string, m: UserBlockMessages, whole: 
 }
 
 /** JSON の定義の並びを確かめて、記法から読んだ物と同じ形にする */
-function readBlocksJson(input: unknown, m: UserBlockMessages): UserBlocks {
+function readBlocksJson(input: unknown, m: UserBlockMessages, lang: NotationLang): UserBlocks {
   const whole = (message: string): UserBlockFailure => new UserBlockFailure(1, 1, message);
   if (typeof input !== "object" || input === null || Array.isArray(input)) throw whole(m.notObject("/"));
   const { format, blocks, ...rest } = input as Record<string, unknown>;
@@ -308,15 +364,59 @@ function readBlocksJson(input: unknown, m: UserBlockMessages): UserBlocks {
     format: USER_BLOCKS_FORMAT,
     blocks: blocks.map((item, k): UserBlock => {
       const where = `/blocks/${k}`;
-      if (typeof item !== "object" || item === null || Array.isArray(item)) throw whole(m.notObject(where));
-      const { name, base, shape, path, color, icon, view, paints, ...others } = item as Record<string, unknown>;
+      if (typeof item !== "object" || item === null || Array.isArray(item))
+        throw whole(m.notObject(where));
+      const {
+        name,
+        base,
+        shape,
+        path,
+        color,
+        icon,
+        fill,
+        pattern,
+        border,
+        view,
+        paints,
+        ...others
+      } = item as Record<string, unknown>;
       const other = Object.keys(others)[0];
       if (other !== undefined) throw whole(`${where}/${other}: ${m.badKey(other)}`);
       if (typeof name !== "string") throw whole(`${where}/name: ${m.needsPlus(String(name))}`);
-      if (typeof base !== "string" || !(USER_BASES as readonly string[]).includes(base)) throw whole(`${where}/base: ${m.badBase(String(base))}`);
-      for (const [key, value] of Object.entries({ shape, path, color, icon })) if (value !== undefined && typeof value !== "string") throw whole(`${where}/${key}: ${m.notObject(where)}`);
-      if (view !== undefined && !(Array.isArray(view) && view.length === 4 && view.every((v) => typeof v === "number"))) throw whole(`${where}/view: ${m.badView}`);
-      const read = paints === undefined ? undefined : paintsJson(paints, `${where}/paints`, m, whole);
+      if (typeof base !== "string" || !(USER_BASES as readonly string[]).includes(base))
+        throw whole(`${where}/base: ${m.badBase(String(base))}`);
+      for (const [key, value] of Object.entries({ shape, path, color, icon }))
+        if (value !== undefined && typeof value !== "string")
+          throw whole(`${where}/${key}: ${m.notObject(where)}`);
+      if (
+        view !== undefined &&
+        !(Array.isArray(view) && view.length === 4 && view.every((v) => typeof v === "number"))
+      )
+        throw whole(`${where}/view: ${m.badView}`);
+      if (fill !== undefined && !BOX_FILLS.some((value) => value === fill))
+        throw whole(
+          `${where}/fill: ${paintValuesMessage("fill", typeof fill === "string" ? fill : JSON.stringify(fill), BOX_FILLS, lang)}`,
+        );
+      if (pattern !== undefined && !BOX_PATTERNS.some((value) => value === pattern))
+        throw whole(
+          `${where}/pattern: ${paintValuesMessage("pattern", typeof pattern === "string" ? pattern : JSON.stringify(pattern), BOX_PATTERNS, lang)}`,
+        );
+      if (border !== undefined) {
+        if (!border || typeof border !== "object" || Array.isArray(border))
+          throw whole(m.notObject(where + "/border"));
+        const { color, dashed, ...unknown } = border as Record<string, unknown>;
+        if (
+          Object.keys(unknown).length ||
+          (color === undefined && dashed === undefined) ||
+          (color !== undefined && !PAINT_COLORS.some((value) => value === color)) ||
+          (dashed !== undefined && dashed !== true)
+        )
+          throw whole(
+            `${where}/border: ${paintValuesMessage("border", typeof color === "string" ? color : JSON.stringify(color ?? ""), ["dashed", ...PAINT_COLORS], lang)}`,
+          );
+      }
+      const read =
+        paints === undefined ? undefined : paintsJson(paints, `${where}/paints`, m, whole);
       const block: UserBlock = {
         name,
         base: base as UserBase,
@@ -324,6 +424,9 @@ function readBlocksJson(input: unknown, m: UserBlockMessages): UserBlocks {
         ...(path !== undefined ? { path: path as string } : {}),
         ...(color !== undefined ? { color: color as Color } : {}),
         ...(icon !== undefined ? { icon: icon as string } : {}),
+        ...(fill !== undefined ? { fill: fill as BoxAppearance["fill"] } : {}),
+        ...(pattern !== undefined ? { pattern: pattern as BoxAppearance["pattern"] } : {}),
+        ...(border !== undefined ? { border: border } : {}),
         ...(view !== undefined ? { view: view as [number, number, number, number] } : {}),
         ...(read !== undefined ? { paints: read } : {}),
       };
@@ -343,7 +446,7 @@ export function readBlocks(input: unknown, options: { lang?: NotationLang } = {}
   const lang = options.lang ?? DEFAULT_LANG;
   const m = MESSAGES[lang];
   try {
-    if (typeof input !== "string") return { ok: true, blocks: readBlocksJson(input, m) };
+    if (typeof input !== "string") return { ok: true, blocks: readBlocksJson(input, m, lang) };
     const lines = tokenize(input);
     const first = lines.findIndex((source) => !isBlankOrComment(source));
     if (first < 0) throw new UserBlockFailure(1, 1, m.versionMissing);
@@ -368,6 +471,9 @@ function printBlocks(set: UserBlocks): string {
     if (b.path !== undefined) lines.push(`  shape path "${b.path.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`);
     if (b.color !== undefined) lines.push(`  color ${b.color}`);
     if (b.icon !== undefined) lines.push(`  icon ${b.icon}`);
+    if (b.fill !== undefined) lines.push(`  fill ${b.fill}`);
+    if (b.pattern !== undefined) lines.push(`  pattern ${b.pattern}`);
+    if (b.border !== undefined) lines.push(`  border ${borderWords(b.border)}`);
     if (b.view !== undefined) lines.push(`  view ${b.view.join(" ")}`);
     for (const p of b.paints ?? []) lines.push(`  paint ${p.color}${p.rule ? ` ${p.rule}` : ""} "${p.path}"`);
     lines.push("end");

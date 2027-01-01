@@ -1,0 +1,14 @@
+heat 注文が多い曜日と時間
+column mon as 月
+column tue as 火
+row morning as 朝
+row noon as 昼
+strip 注文票: 状態
+
+step 見る
+  say 結果を確かめる。
+  set morning.mon: 8
+  set morning.tue: 7
+  set noon.mon: 13
+  set noon.tue: 10
+  set 状態: 確認済み [tag: 済]

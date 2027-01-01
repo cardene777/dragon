@@ -1,0 +1,10 @@
+// Follow a series of boxes in order.
+steps Returning a package
+box a as Request [note: Start online]
+box b as Pack [note: Use the original box]
+box c as Send [note: The shop pays]
+box d as Receive refund [color: blue]
+step Return
+  a -> b
+  b -> c
+  c -> d

@@ -3,7 +3,7 @@
 state States of a subscription that stops and resumes
 
 box trial as Free trial [note: 14 days to try, color: blue, icon: flag]
-box paid as Paid [note: Billed monthly, color: green, icon: card]
+box paid as Paid [note: Billed monthly, color: blue, icon: card]
 box grace as Grace period [note: 7 days to watch, color: amber, icon: clock]
 box suspended as Suspended [note: Cannot watch, color: rose, icon: off]
 box cancelled as Cancelled [note: Plan ended, color: rose, icon: x]

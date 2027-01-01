@@ -18,6 +18,59 @@ end
 
 strip Order: No., Item, Price, Stock, Status
 
+about screen: Where the customer picks an item and presses the order button. The order number shows up here.
+about cdn: Keeps copies of images and fixed pages near the customer. It asks the shop only for pages it does not have, so pages open fast.
+about pay: An outside company that charges cards. Only it handles the card number, and nothing stays in the shop.
+about web: Builds the page people see. It hands each order to the API tier.
+about api: Takes the order and asks the other parts to work in turn. It holds the shoes, charges the card, and leaves the rest for later.
+about stock: Counts what is left. It holds one pair before payment, so the same pair is never sold twice.
+about db: Keeps the record of every order, with its number, item, price, and status.
+about queue: Lines up slow work. Shipping and mail are handled later, so the customer does not wait.
+about outside: The customer and the outside services the shop rents.
+about inside: What the shop runs by itself.
+about screen->cdn: Returns images and fixed pages from the nearby cache.
+about cdn->web: Asks the web tier for pages the cache does not have.
+about web->api: Hands the order to the part that takes orders.
+about api->stock: Asks what is left and holds one pair before payment.
+about api->db: Saves the order in the database.
+about api->pay: Asks for 8,800 yen for one pair of shoes. The card number never stays in the shop.
+about pay->api: Tells the shop that the card can pay.
+about api->queue: Leaves shipping and the notice mail for later.
+about queue->stock: Assigns the held shoes to the order and passes them on to shipping.
+
+info screen Tech: Browser
+info screen If it stops: Pressing the button twice still makes one order, because the number is the same.
+info cdn Tech: Cloudflare
+info cdn Data: image copies, page copies
+info cdn If it stops: Pages open more slowly, but orders still go through.
+info pay Tech: Stripe
+info pay Data: card numbers, payment receipts
+info pay If it stops: No new orders. Held shoes go back on the shelf after 30 minutes.
+info web Tech: Next.js
+info web If it stops: Pages do not open. Two servers run, so one can fail.
+info api Tech: Node.js, TypeScript
+info api If it stops: No orders, but pages can still be read.
+info stock Tech: Go
+info stock Data: stock per item, hold deadlines
+info stock If it stops: What is left is unknown, so orders wait.
+info db Tech: PostgreSQL
+info db Data: order number, item, price, status
+info db If it stops: Switches to the standby database in about a minute.
+info queue Tech: Amazon SQS
+info queue Data: work not done yet
+info queue If it stops: Orders still go through, but shipping and mail are late.
+info outside Looked after by: The companies we rent from
+info inside Looked after by: The shop's developers
+info cdn->web How: Asks over HTTPS and waits for the reply.
+info web->api How: Sends over HTTPS and waits for the reply.
+info api->stock How: Asks inside the shop's network and waits for the reply.
+info api->stock If it fails: With nothing left, the order is refused as sold out.
+info api->db If it fails: Releases the held shoes and refuses the order.
+info api->pay How: Asks over HTTPS and waits for the reply.
+info api->pay If it fails: Releases the held shoes and asks for another card.
+info api->queue How: Moves on at once and does not wait for the work.
+info api->queue If it fails: Tries three times, then tells the person in charge.
+
 step Open the page
   say The user opens an item page. The CDN serves images and fixed pages from a nearby cache, and only fetches pages it does not have from the web tier.
   screen -> cdn: open page [side: right]
@@ -50,7 +103,7 @@ step Take the payment
 
 step Queue the work
   say Slow work such as arranging the shipment and sending the mail goes into the order queue for later. The API tier tells the user's screen the order is in as soon as it is queued.
-  api -> queue: queue [tag: #2087, side: below]
+  api -> queue: queue [tag: #2087, async]
   note screen: order #2087 received
   set Status: awaiting shipment
 

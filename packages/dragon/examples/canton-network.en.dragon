@@ -1,4 +1,4 @@
-// Press to compare which node ledgers keep the contents of a transfer between three people on Canton Network and Ethereum
+// Press to compare which node ledgers keep the contents of a transfer between three people on Canton Network and Ethereum.
 try Who can see the contents of a transfer
 
 choose system: canton as Canton Network, eth as Ethereum

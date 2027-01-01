@@ -17,6 +17,7 @@ export interface MatrixItem {
   name: string;
   x?: number;
   y?: number;
+  icon?: string;
 }
 
 /** 2つの軸で置く図の、区画を書かずに課題を打つ出来事 (#3637)。区画は課題の点数から決まる */

@@ -12,7 +12,8 @@ import type { SourceLine } from "../../tokenize";
 import type { BlockReading, ParseState } from "../block";
 import { type Color, COLORS, timeLines, type TimeTask } from "../definition-values";
 import { rowLine } from "../row/read";
-import { range, rangeAt } from "../scale/read";
+import { dateAt } from "../scale/calendar";
+import { range, rangeAt, unitAt } from "../scale/read";
 import type { DiagramModel } from "../../schema";
 
 export interface TaskMessages {
@@ -25,9 +26,26 @@ const RANGE = /^[0-9]+(?:-[0-9]+)?$/u;
 /** `task <名札> as <名前> <範囲> [color: <色>]` の行。名前を書かない時は名札を名前にする */
 function readTask(source: SourceLine, state: ParseState): void {
   const { m } = state;
-  const { rows, tasks, pending } = state.figure.time;
   state.beforeSteps(source);
   const text = source.text;
+  if(state.rules?.calendar) {
+    const found=/^(task\s+\S+.*?)\s+(\d{4}-\d{2}-\d{2})\s+(\d{4}-\d{2}-\d{2})(\s*\[.*\])?$/u.exec(text);
+    if(!found)throw fail(source,0,m.taskShape);
+    const scale=state.figure.time.scale;
+    if(!scale?.calendar)throw fail(source,0,m.noScale);
+    const first=unitAt(source,text.indexOf(found[2]!),found[2]!,state);
+    const last=unitAt(source,text.indexOf(found[3]!),found[3]!,state);
+    if(last<first)throw fail(source,0,m.calendarDate);
+    const normalized={...source,text:`${found[1]} ${first}-${last}${found[4] ?? ""}`};
+    readTaskRange(normalized,state);
+    return;
+  }
+  readTaskRange(source,state);
+}
+function readTaskRange(source: SourceLine,state: ParseState):void {
+  const { m }=state;
+  const {rows,tasks,pending}=state.figure.time;
+  const text=source.text;
   const start = skipSpaces(text, "task".length);
   const id = /^[^\s[]+/u.exec(text.slice(start))?.[0];
   if (id === undefined) throw fail(source, 0, m.taskShape);
@@ -92,7 +110,12 @@ export const reading: BlockReading<TaskMessages> = {
       const time = diagram.time;
       const tasks = time?.tasks ?? [];
       if (!time || tasks.length === 0) return [];
-      return [timeLines(time.rows, tasks).map((line) => ("task" in line ? taskLine(line.task) : rowLine(line.row))).join("\n")];
+      return [timeLines(time.rows, tasks).map((line) => {
+        if(!("task" in line))return rowLine(line.row);
+        const t=line.task;
+        const start=time.scale.calendar;
+        return start?`task ${t.id}${shown(t.id,t.name)} ${dateAt(start,t.from)} ${dateAt(start,t.to)}${attrs([["color",t.color]])}`:taskLine(t);
+      }).join("\n")];
     },
   },
   messages: {

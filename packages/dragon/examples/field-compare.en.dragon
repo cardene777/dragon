@@ -1,0 +1,8 @@
+// Compare before and after, one row at a time.
+compare Redesigning checkout
+column before as Before
+column after as After [main]
+step Compare
+  row Fields: 12, 4
+  row Time: 5 min, 1 min
+  row Abandonment: 40%, 15%

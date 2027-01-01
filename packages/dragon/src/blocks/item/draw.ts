@@ -109,6 +109,7 @@ export interface CardParts {
   laneColor: ColorKey;
   /** 順番のある帯の札か。色の無い札は縁を薄くする */
   ordered: boolean;
+  centered?: boolean;
   /** 流れの線の長円の札か */
   stations: boolean;
   /** 番号の丸の真ん中と半径、左の色の棒 (札の左と上からの位置と幅、流れの線は持たない) */
@@ -135,16 +136,16 @@ export function boardCard(c: LineupSeat, o: CardParts, ctx: Ctx): string {
   const frame = rect(cls, c, radius, ` data-lineup-chip-frame="" ${ctx.sh}`);
   const fill = strong || o.stations ? rect(o.stations ? (strong ? "dg-ls-fills" : "dg-ls-fill") : "dg-lb-fill", c, radius) : "";
   const bar = o.bar ? rect("dg-lb-bar", { x: c.x + o.bar.x, y: c.y + o.bar.y, w: o.bar.w, h: c.h - o.bar.y * 2 }, partRadius(ctx.corner, o.bar.w / 2)) : "";
-  const label = lines(ctx, "dg-lb-t", c.label, o.type.card, o.shown);
+  const label = o.centered ? c.label.lines.map(line => write(ctx.ink, "dg-lb-t", c.x + c.w / 2, line.baseline, line.text, o.type.card, o.shown, "middle")).join("") : lines(ctx, "dg-lb-t", c.label, o.type.card, o.shown);
   let number = "";
-  if (c.number) {
+  if (c.number && !o.centered) {
     const filled = strong || o.stations;
     const circle = filled ? `<circle class="dg-lb-numbg" cx="${r1(c.x + o.numX)}" cy="${r1(c.y + c.h / 2)}" r="${o.numR}"/>` : "";
     const line = c.number.lines[0];
     number = `${circle}${line ? `<g data-lineup-number="">${write(ctx.ink, filled ? "dg-lb-num dg-lb-numon" : "dg-lb-num", line.x, line.baseline, line.text, o.type.number, o.shown)}</g>` : ""}`;
   }
   const step = o.during([o.step]);
-  const moved = c.moved ? rect("dg-a dg-lb-moved", c, radius, ` data-lineup-moved="" style="${step}"`) : "";
+  const moved = c.moved && !ctx.paper ? rect("dg-a dg-lb-moved", c, radius, ` data-lineup-moved="" style="${step}"`) : "";
   let tag = "";
   if (c.tag === "added" && c.tagBox && c.tagText) {
     tag = `<g class="dg-a" data-lineup-tag="added" style="${step}">${rect("dg-lb-tag", c.tagBox, partRadius(ctx.corner, c.tagBox.h / 2))}${lines(ctx, "dg-lb-tagt", c.tagText, o.type.tag, [o.step])}</g>`;
@@ -154,7 +155,9 @@ export function boardCard(c: LineupSeat, o: CardParts, ctx: Ctx): string {
     const cy = c.tagBox.y + r;
     tag = `<g class="dg-a" data-lineup-tag="back" style="${cs(B.return.color)};${step}"><circle class="dg-lb-tag" cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(r)}"/>${backGlyph(cx, cy, B.label.glyph * (r / B.back.r))}</g>`;
   }
-  const flags = `${strong ? ' data-lineup-glow=""' : ""}${faint ? ' data-lineup-faint=""' : ""}`;
+  const face = ctx.paper ? (c.tag === "back" ? ' data-card-returned=""' : "") +
+    (o.color === "rose" ? ' data-card-refused=""' : "") : "";
+  const flags = `${face}${strong ? ' data-lineup-glow=""' : ""}${faint ? ' data-lineup-faint=""' : ""}`;
   return `<g class="dg-popc dg-a" data-lineup-chip="${esc(c.id)}" data-lineup-on="${esc(c.lane)}" data-lineup-seat="${c.index}" data-lineup-step="${c.step}"${flags} style="${cs(color)};${o.kf}">${frame}${fill}${bar}${moved}${label}${number}${tag}</g>`;
 }
 

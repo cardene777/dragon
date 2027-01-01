@@ -45,11 +45,15 @@ afterEach(() => {
 });
 
 /** 寄って動かす見せ方で図を置く。`lang` が `undefined` の時は言葉を渡さない */
-function mount(lang: Lang | undefined): HTMLElement {
+function mount(lang: Lang | undefined, controls: "full" | "one" = "full"): HTMLElement {
   allowMotion();
   const host = document.createElement("div");
   document.body.appendChild(host);
-  const options = lang === undefined ? undefined : { lang };
+  const options = {
+    ...(lang === undefined ? {} : { lang }),
+    controls,
+    ...(controls === "full" ? { design: "classic" as const, playOnce: true } : {}),
+  };
   players.push(draw("mountDiagram")(host, { ...oauth(), view: "follow" }, options));
   return host;
 }
@@ -58,7 +62,13 @@ const label = (host: HTMLElement, name: string): string | null | undefined =>
   host.querySelector(`[data-dragon="${name}"]`)?.getAttribute("aria-label");
 
 /** 再生の釦と段の一覧の読み上げの名前。止める釦は動かしている間と、押して止めた後の 2 つを読む */
-function labels(host: HTMLElement): { prev: unknown; pause: unknown; play: unknown; next: unknown; steps: unknown } {
+function labels(host: HTMLElement): {
+  prev: unknown;
+  pause: unknown;
+  play: unknown;
+  next: unknown;
+  steps: unknown;
+} {
   const prev = label(host, "prev");
   const pause = label(host, "toggle");
   host.querySelector<HTMLButtonElement>('button[data-dragon="toggle"]')?.click();
@@ -95,6 +105,19 @@ describe("描く部品が出す字の言葉", () => {
     expect(labels(host)).toEqual({ prev: "Previous step", pause: "Pause", play: "Play", next: "Next step", steps: `Steps of ${title()}` });
     const buttons = host.querySelector('[data-dragon="prev"]')?.parentElement;
     expect(buttons?.getAttribute("lang"), "釦を並べた要素の言葉").toBe("en");
+  });
+
+  it("handwritten-single-player-labels-in-english", () => {
+    const host = mount("en", "one");
+    const toggle = host.querySelector<HTMLButtonElement>('button[data-dragon="toggle"]');
+    expect(label(host, "toggle")).toBe("Play");
+    expect(label(host, "prev")).toBeUndefined();
+    expect(label(host, "next")).toBeUndefined();
+    toggle?.click();
+    expect(label(host, "toggle")).toBe("Pause");
+    toggle?.click();
+    expect(label(host, "toggle")).toBe("Resume");
+    expect(label(host, "steps")).toBe(`Steps of ${title()}`);
   });
 
   it("render-text-default-english", () => {

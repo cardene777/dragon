@@ -1,0 +1,12 @@
+// Read the number on a shoe tag, part by part.
+parts How to read a shoe tag
+code RN-240-W-26
+about Type: RN is running, WK is walking, and KD is kids.
+about Size: The length in millimeters. 240 is 24 cm.
+about Color: The first letter. W is white, B is black, and N is navy.
+about Year: The last two digits. 26 means 2026.
+step Split
+  part 1-2 as Type: Running [icon: tag]
+  part 4-6 as Size: 24 cm [icon: layers]
+  part 8-8 as Color: White [icon: image]
+  part 10-11 as Year: 2026 [icon: calendar]

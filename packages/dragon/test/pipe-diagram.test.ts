@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 配管の図 (#3389)。
+ * お金の流れ図 (#3389)。
  *
  * Solidity の関数を呼んだ時に中で何が起きたかを、関係者の列と上の呼び出しの管と下の槽と管で段ごとに見せる図。
  * 原本の JSON の `kind` は `pipe`。見た目の元は step 2 で本人が選んだ Tracelyth の第8回の試作 (`pipes2`) で、色は dragon の値の表で描く。
@@ -56,7 +56,7 @@
  * 換算の札は `data-pipe-converter`、畳んだ箱は `data-pipe-fold` (`index`、押すと開く)。
  * 色の役は部品か包む部品の `--c:var(--c-<役>)` で読む。呼び出しは青 (`blue`)、確定は緑 (`green`)、イベントは桃色 (`rose`)。
  *
- * 見本の file と配管の図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
+ * 見本の file とお金の流れ図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -169,8 +169,13 @@ describe("配管の図の記法 (#3389)", () => {
         "  return router: 済み",
       ].join("\n"),
     );
-    expect(small.ok, `印を持つ配管の図が読めない: ${small.ok ? "" : JSON.stringify(small.errors)}`).toBe(true);
-    const diagram = (small.ok ? small.diagram : {}) as unknown as Source & { steps: { events: Json[] }[] };
+    expect(
+      small.ok,
+      `印を持つ配管の図が読めない: ${small.ok ? "" : JSON.stringify(small.errors)}`,
+    ).toBe(true);
+    const diagram = (small.ok ? small.diagram : {}) as unknown as Source & {
+      steps: { events: Json[] }[];
+    };
     expect(diagram.blocks?.hold, "hold の行が宣言する始めの値").toEqual([
       bal("alice", "1000", "USDC"),
       bal("alice", "2", "ETH"),
@@ -290,10 +295,20 @@ describe("配管の図の記法 (#3389)", () => {
         for (const lang of ["ja", "en"] as const) {
           const parsed = parse([...head, `  ${line}`].join("\n"), { lang });
           const first: LineError | undefined = parsed.ok ? undefined : parsed.errors[0];
-          expect(first?.line, `${name} の ${line} が ${head.length + 1} 行目の誤りにならない (${lang})`).toBe(head.length + 1);
-          // 配管の図の頭の語を名指して、その図でしか書けないことを示す
-          expect(first?.message ?? "", `${name} の ${line} の誤りの文が配管の図 (pipe) を名指さない (${lang})`).toContain("pipe");
-          if (lang === "en") expect(KANA.test(first?.message ?? ""), `${name} の ${line} の英語の誤りの文に仮名か漢字がある: ${first?.message}`).toBe(false);
+          expect(
+            first?.line,
+            `${name} の ${line} が ${head.length + 1} 行目の誤りにならない (${lang})`,
+          ).toBe(head.length + 1);
+          // お金の流れ図の頭の語を名指して、その図でしか書けないことを示す
+          expect(
+            first?.message ?? "",
+            `${name} の ${line} の誤りの文が配管の図 (pipe) を名指さない (${lang})`,
+          ).toContain("pipe");
+          if (lang === "en")
+            expect(
+              KANA.test(first?.message ?? ""),
+              `${name} の ${line} の英語の誤りの文に仮名か漢字がある: ${first?.message}`,
+            ).toBe(false);
         }
       }
     }
@@ -745,7 +760,7 @@ describe("大きな Trace の縮め方 (#3389)", () => {
     let player: { destroy(): void } | undefined;
     let refusal = "";
     try {
-      player = draw("mountDiagram")(host, source);
+      player = draw("mountDiagram")(host, source, { design: "classic", controls: "full" });
     } catch (error) {
       refusal = String(error);
     }
@@ -832,8 +847,10 @@ describe("配管の図の見本 (#3389)", () => {
     it("pipe-layout-same-in-every-palette", () => {
       const { source, base } = SWAP_BASE.get();
       const palettes = draw("PALETTES");
-      const rendered = draw("renderDiagram")(source, { palette, theme });
-      expect(rendered.layout, `色味 ${palette} (${theme}) の置き場所が既定の色味と違う`).toEqual(base.layout);
+      const rendered = draw("renderDiagram")(source, { design: "classic", palette, theme });
+      expect(rendered.layout, `色味 ${palette} (${theme}) の置き場所が既定の色味と違う`).toEqual(
+        base.layout,
+      );
       // 角を落とす色味 (#3344) は箱の形を変えるため、SVG は既定の色味と同じ角の形の色味だけで比べる
       if (palettes[palette]?.corner !== palettes.paper?.corner) return;
       expect(shapeOf(rendered.svg), `色味 ${palette} (${theme}) の SVG が色の値の外で既定の色味と違う`).toBe(shapeOf(base.svg));
@@ -922,7 +939,7 @@ describe("段の要点 (#3464)", () => {
       const englishOnly = (message: string, name: string): void => {
         if (lang === "en") expect(KANA.test(message), `${name} の英語の誤りの文に仮名か漢字がある: ${message}`).toBe(false);
       };
-      // 配管の図でない図では、行を名指して配管の図だけで書けると知らせる
+      // お金の流れ図でない図では、行を名指してお金の流れ図だけで書けると知らせる
       for (const [name, head] of heads) {
         const first = firstError([...head, "  gist 要点"]);
         expect(first?.line, `${name} の gist の行が ${head.length + 1} 行目の誤りにならない (${lang})`).toBe(head.length + 1);
@@ -942,7 +959,7 @@ describe("段の要点 (#3464)", () => {
         expect(first?.column, `${name} の誤りが列を名指さない (${lang})`).toBeGreaterThan(0);
         englishOnly(first?.message ?? "", name);
       }
-      // 原本の JSON で配管の図でない図の段が要点の欄を持つと、その欄の場所を名指して断る
+      // 原本の JSON でお金の流れ図でない図の段が要点の欄を持つと、その欄の場所を名指して断る
       const result = validate(patched(smallSequence(), ["steps", 0, "gist"], "要点"), { lang });
       expect(pointers(result), `時系列図の段の要点の欄 (${lang})`).toEqual(["/steps/0/gist"]);
       englishOnly(result.ok ? "" : (result.errors[0]?.message ?? ""), "時系列図の段の要点の欄");
@@ -987,8 +1004,8 @@ describe("段の要点 (#3464)", () => {
     };
     // 種類ごとの書き方は README から記法の手引きへ移した (#3881)
     for (const [path, heading, form] of [
-      ["packages/dragon/examples/quick-start.md", "### 配管の図", "gist <要点>"],
-      ["packages/dragon/examples/quick-start.en.md", "### Pipe diagram", "gist <key point>"],
+      ["packages/dragon/examples/quick-start.md", "### お金の流れ図", "gist <要点>"],
+      ["packages/dragon/examples/quick-start.en.md", "### Money flow", "gist <key point>"],
     ] as const) {
       const section = sectionOf(readRepo(path), heading, "\n### ");
       expect(section, `${path} に配管の図の小節 (${heading}) が無い`).not.toBe("");

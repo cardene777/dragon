@@ -1,0 +1,1221 @@
+[
+  {
+    "name": "architecture",
+    "json": {
+      "kind": "architecture",
+      "title": "Upload a photo",
+      "boxes": [
+        {
+          "id": "app",
+          "name": "Photo app"
+        }
+      ],
+      "groups": [
+        {
+          "id": "cloud",
+          "name": "Cloud",
+          "color": "blue",
+          "boxes": [
+            {
+              "id": "api",
+              "name": "Upload API",
+              "note": "checks the file"
+            },
+            {
+              "id": "store",
+              "name": "Storage"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "title": "Upload",
+          "say": "The app sends the photo, and the API checks it and stores it.",
+          "lines": [
+            {
+              "from": "app",
+              "to": "api",
+              "text": "upload",
+              "main": true
+            },
+            {
+              "from": "api",
+              "to": "store",
+              "text": "save"
+            }
+          ]
+        }
+      ]
+    },
+    "notation": "architecture Upload a photo\n\nbox app as Photo app\ngroup cloud as Cloud [color: blue]\n  box api as Upload API [note: checks the file]\n  box store as Storage\nend\n\nstep Upload\n  say The app sends the photo, and the API checks it and stores it.\n  app -> api: upload [main]\n  api -> store: save\n"
+  },
+  {
+    "name": "flow",
+    "json": {
+      "kind": "flow",
+      "title": "Check a password",
+      "boxes": [
+        {
+          "id": "input",
+          "name": "Input"
+        },
+        {
+          "id": "done",
+          "name": "Signed in",
+          "color": "blue"
+        },
+        {
+          "id": "err",
+          "name": "Show an error",
+          "color": "rose"
+        }
+      ],
+      "choices": [
+        {
+          "id": "pw",
+          "name": "Password correct?"
+        }
+      ],
+      "lines": [
+        {
+          "from": "pw",
+          "to": "err",
+          "text": "No"
+        }
+      ],
+      "steps": [
+        {
+          "title": "Enter",
+          "say": "The user enters a password.",
+          "lines": [
+            {
+              "from": "start",
+              "to": "input"
+            },
+            {
+              "from": "input",
+              "to": "pw",
+              "text": "Send"
+            }
+          ]
+        },
+        {
+          "title": "Sign in",
+          "say": "The password is correct, so the user is signed in.",
+          "lines": [
+            {
+              "from": "pw",
+              "to": "done",
+              "text": "Yes"
+            },
+            {
+              "from": "done",
+              "to": "finish"
+            }
+          ]
+        }
+      ]
+    },
+    "notation": "flow Check a password\n\nbox input as Input\nchoice pw as Password correct?\nbox done as Signed in [color: blue]\nbox err as Show an error [color: rose]\n\npw -> err: No\n\nstep Enter\n  say The user enters a password.\n  start -> input\n  input -> pw: Send\n\nstep Sign in\n  say The password is correct, so the user is signed in.\n  pw -> done: Yes\n  done -> finish\n"
+  },
+  {
+    "name": "judge",
+    "json": {
+      "kind": "judge",
+      "title": "Which sign-ups to refuse",
+      "rules": [
+        {
+          "id": "mail",
+          "name": "Email",
+          "value": "has @"
+        },
+        {
+          "id": "pw",
+          "name": "Password",
+          "value": "8 or more"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Ann",
+          "note": "all filled in"
+        },
+        {
+          "name": "Ben",
+          "note": "short password",
+          "fail": {
+            "pw": "5"
+          }
+        },
+        {
+          "name": "Cal",
+          "note": "no email",
+          "fail": {
+            "mail": {
+              "text": "empty",
+              "stop": true
+            }
+          }
+        }
+      ]
+    },
+    "notation": "judge Which sign-ups to refuse\n\nrule mail as Email [value: has @]\nrule pw as Password [value: 8 or more]\n\ncase Ann [note: all filled in]\ncase Ben [note: short password]\n  fail pw: 5\ncase Cal [note: no email]\n  fail mail: empty [stop]\n"
+  },
+  {
+    "name": "time",
+    "json": {
+      "kind": "time",
+      "title": "Retry with back-off",
+      "scale": {
+        "unit": "min",
+        "each": "1min",
+        "count": 8
+      },
+      "rows": [
+        {
+          "id": "attempt",
+          "name": "Attempts",
+          "color": "blue"
+        }
+      ],
+      "points": [
+        {
+          "id": "first",
+          "at": 0
+        },
+        {
+          "id": "last",
+          "at": 3
+        }
+      ],
+      "steps": [
+        {
+          "title": "Fail",
+          "say": "The first try fails at minute 0.",
+          "now": 0,
+          "note": {
+            "first": {
+              "text": "Failed",
+              "color": "rose"
+            }
+          }
+        },
+        {
+          "title": "Retry",
+          "say": "The retry waits three minutes and goes through.",
+          "now": 3,
+          "spans": [
+            {
+              "from": 0,
+              "to": 3,
+              "text": "wait",
+              "color": "amber"
+            }
+          ],
+          "note": {
+            "last": {
+              "text": "Delivered",
+              "color": "green"
+            }
+          }
+        }
+      ]
+    },
+    "notation": "time Retry with back-off\n\nscale min 1min 8\nrow attempt as Attempts [color: blue]\npoint first at 0\npoint last at 3\n\nstep Fail\n  say The first try fails at minute 0.\n  now -> 0\n  note first: Failed [color: rose]\n\nstep Retry\n  say The retry waits three minutes and goes through.\n  now -> 3\n  span 0-3: wait [color: amber]\n  note last: Delivered [color: green]\n"
+  },
+  {
+    "name": "lineup",
+    "json": {
+      "kind": "lineup",
+      "title": "A queue",
+      "boxes": [
+        {
+          "id": "wait",
+          "name": "Waiting"
+        },
+        {
+          "id": "done",
+          "name": "Done",
+          "color": "blue"
+        }
+      ],
+      "items": ["a", "b"],
+      "steps": [
+        {
+          "title": "Line up",
+          "say": "Two jobs wait.",
+          "line": {
+            "wait": ["a", "b"]
+          }
+        },
+        {
+          "title": "Serve",
+          "say": "The first job is done.",
+          "line": {
+            "wait": ["b"],
+            "done": ["a"]
+          }
+        }
+      ]
+    },
+    "notation": "lineup A queue\n\nbox wait as Waiting\nbox done as Done [color: blue]\n\nitem a, b\n\nstep Line up\n  say Two jobs wait.\n  line wait: a, b\n\nstep Serve\n  say The first job is done.\n  line wait: b\n  line done: a\n"
+  },
+  {
+    "name": "cards",
+    "json": {
+      "kind": "cards",
+      "title": "Hand over a ticket",
+      "boxes": [
+        {
+          "id": "ann",
+          "name": "Ann"
+        },
+        {
+          "id": "ben",
+          "name": "Ben"
+        }
+      ],
+      "items": [
+        {
+          "id": "t1",
+          "name": "Ticket #1",
+          "in": "ann",
+          "amount": "1 seat"
+        }
+      ],
+      "steps": [
+        {
+          "title": "Hand it over",
+          "say": "Ann gives her ticket to Ben.",
+          "lines": [
+            {
+              "from": "ann",
+              "to": "t1",
+              "text": "Give"
+            }
+          ],
+          "items": [
+            {
+              "id": "t1",
+              "in": "ben"
+            }
+          ]
+        }
+      ]
+    },
+    "notation": "cards Hand over a ticket\n\nbox ann as Ann\nbox ben as Ben\n\nitem t1 as Ticket #1 in ann [amount: 1 seat]\n\nstep Hand it over\n  say Ann gives her ticket to Ben.\n  ann -> t1: Give\n  item t1 in ben\n"
+  },
+  {
+    "name": "stock",
+    "json": {
+      "kind": "stock",
+      "title": "A transaction changes the pool",
+      "pools": [
+        {
+          "id": "utxo",
+          "name": "UTXO set"
+        }
+      ],
+      "items": [
+        {
+          "id": "a",
+          "name": "a1f3:0",
+          "in": "utxo",
+          "amount": "0.5 BTC"
+        },
+        {
+          "id": "b",
+          "name": "c9d2:1",
+          "in": "utxo",
+          "amount": "0.3 BTC"
+        }
+      ],
+      "events": [
+        {
+          "id": "tx",
+          "name": "Tx b7c2"
+        }
+      ],
+      "steps": [
+        {
+          "title": "Spend and make",
+          "say": "The transaction uses both outputs and makes a new one.",
+          "use": {
+            "tx": ["a", "b"]
+          },
+          "make": {
+            "tx": [
+              {
+                "id": "c",
+                "name": "b7c2:0",
+                "amount": "0.8 BTC"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "notation": "stock A transaction changes the pool\n\npool utxo as UTXO set\n\nitem a as a1f3:0 in utxo [amount: 0.5 BTC]\nitem b as c9d2:1 in utxo [amount: 0.3 BTC]\n\nevent tx as Tx b7c2\n\nstep Spend and make\n  say The transaction uses both outputs and makes a new one.\n  use tx: a, b\n  make tx: c as b7c2:0 [amount: 0.8 BTC]\n"
+  },
+  {
+    "name": "pairs",
+    "json": {
+      "kind": "pairs",
+      "title": "SQL and NoSQL terms",
+      "sides": [
+        {
+          "id": "sql",
+          "name": "SQL",
+          "parts": [
+            {
+              "id": "table",
+              "name": "Table"
+            }
+          ]
+        },
+        {
+          "id": "nosql",
+          "name": "NoSQL",
+          "parts": [
+            {
+              "id": "collection",
+              "name": "Collection"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "title": "Table and collection",
+          "say": "Both gather records of the same kind.",
+          "pairs": [
+            {
+              "left": "table",
+              "right": "collection",
+              "text": "A set of records of one kind"
+            }
+          ]
+        }
+      ]
+    },
+    "notation": "pairs SQL and NoSQL terms\n\nside sql as SQL\nside nosql as NoSQL\n\npart table as Table in sql\npart collection as Collection in nosql\n\nstep Table and collection\n  say Both gather records of the same kind.\n  pair table = collection: A set of records of one kind\n"
+  },
+  {
+    "name": "pipe",
+    "json": {
+      "kind": "pipe",
+      "title": "Pay a shop",
+      "boxes": [
+        {
+          "id": "alice",
+          "name": "Alice"
+        },
+        {
+          "id": "shop",
+          "name": "Shop"
+        },
+        {
+          "id": "usdc",
+          "name": "USDC"
+        }
+      ],
+      "hold": {
+        "alice": "100 USDC",
+        "shop": "0 USDC"
+      },
+      "steps": [
+        {
+          "title": "Pay",
+          "say": "Alice asks USDC to send 30 to the shop.",
+          "lines": [
+            {
+              "from": "alice",
+              "to": "usdc",
+              "text": "transfer shop 30"
+            },
+            {
+              "move": "usdc",
+              "amount": 30,
+              "from": "alice",
+              "to": "shop"
+            },
+            {
+              "return": "usdc",
+              "value": "true"
+            }
+          ]
+        }
+      ]
+    },
+    "notation": "pipe Pay a shop\n\nbox alice as Alice\nbox shop as Shop\nbox usdc as USDC\n\nhold alice: 100 USDC\nhold shop: 0 USDC\n\nstep Pay\n  say Alice asks USDC to send 30 to the shop.\n  alice -> usdc: transfer shop 30\n  move usdc: 30 alice -> shop\n  return usdc: true\n"
+  },
+  {
+    "name": "git",
+    "json": {
+      "kind": "git",
+      "title": "Merge a feature",
+      "branches": ["main", "feature"],
+      "steps": [
+        {
+          "title": "Work on a branch",
+          "say": "feature is cut from A and gets commit B.",
+          "lines": [
+            {
+              "commit": "A",
+              "on": "main"
+            },
+            {
+              "branch": "feature",
+              "from": "A"
+            },
+            {
+              "commit": "B",
+              "on": "feature"
+            }
+          ]
+        },
+        {
+          "title": "Merge",
+          "say": "main takes feature with a merge commit.",
+          "lines": [
+            {
+              "commit": "M",
+              "on": "main",
+              "merge": "feature"
+            }
+          ]
+        }
+      ]
+    },
+    "notation": "git Merge a feature\n\nbranch main\nbranch feature\n\nstep Work on a branch\n  say feature is cut from A and gets commit B.\n  commit A on main\n  feature from A\n  commit B on feature\n\nstep Merge\n  say main takes feature with a merge commit.\n  commit M on main merge feature\n"
+  },
+  {
+    "name": "tree",
+    "json": {
+      "kind": "tree",
+      "title": "Hash two files",
+      "steps": [
+        {
+          "title": "Hash",
+          "say": "Each file is hashed into a leaf.",
+          "leaves": [
+            {
+              "id": "a",
+              "hash": "3fa0"
+            },
+            {
+              "id": "b",
+              "hash": "8b04"
+            }
+          ]
+        },
+        {
+          "title": "Join",
+          "say": "The two leaves join into the root.",
+          "nodes": [
+            {
+              "id": "root",
+              "of": ["a", "b"],
+              "hash": "7a21"
+            }
+          ]
+        }
+      ]
+    },
+    "notation": "tree Hash two files\n\nstep Hash\n  say Each file is hashed into a leaf.\n  leaf a [hash: 3fa0]\n  leaf b [hash: 8b04]\n\nstep Join\n  say The two leaves join into the root.\n  node root of a, b [hash: 7a21]\n"
+  },
+  {
+    "name": "er",
+    "json": {
+      "kind": "er",
+      "title": "The customer of an order",
+      "tables": [
+        {
+          "id": "users",
+          "name": "Customers",
+          "fields": [
+            {
+              "name": "id",
+              "value": "U-7",
+              "key": true
+            },
+            {
+              "name": "name",
+              "value": "Tanaka"
+            }
+          ]
+        },
+        {
+          "id": "orders",
+          "name": "Orders",
+          "fields": [
+            {
+              "name": "id",
+              "value": "O-41",
+              "key": true
+            },
+            {
+              "name": "user_id",
+              "value": "U-7",
+              "ref": "users.id"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "title": "Follow the key",
+          "say": "The order points at its customer by user_id.",
+          "pick": "orders.id",
+          "lines": [
+            {
+              "from": "orders.user_id",
+              "to": "users.id",
+              "tag": "U-7"
+            }
+          ]
+        }
+      ]
+    },
+    "notation": "er The customer of an order\n\ntable users as Customers\n  field id: U-7 [key]\n  field name: Tanaka\n\ntable orders as Orders\n  field id: O-41 [key]\n  field user_id: U-7 [ref: users.id]\n\nstep Follow the key\n  say The order points at its customer by user_id.\n  pick orders.id\n  orders.user_id -> users.id [tag: U-7]\n"
+  },
+  {
+    "name": "mind",
+    "json": {
+      "kind": "mind",
+      "title": "Features of a budget app",
+      "steps": [
+        {
+          "title": "The topic",
+          "say": "The app is the topic in the middle.",
+          "ideas": [
+            {
+              "id": "app",
+              "name": "Budget app"
+            }
+          ]
+        },
+        {
+          "title": "Input",
+          "say": "Ways to log money grow out of it.",
+          "ideas": [
+            {
+              "id": "input",
+              "name": "Input",
+              "of": "app"
+            },
+            {
+              "id": "scan",
+              "name": "Scan receipts",
+              "of": "input"
+            }
+          ]
+        }
+      ]
+    },
+    "notation": "mind Features of a budget app\n\nstep The topic\n  say The app is the topic in the middle.\n  idea app as Budget app\n\nstep Input\n  say Ways to log money grow out of it.\n  idea input as Input of app\n  idea scan as Scan receipts of input\n"
+  },
+  {
+    "name": "mind-nested",
+    "json": {
+      "kind": "mind",
+      "title": "Features of a budget app",
+      "ideas": [
+        {
+          "name": "Budget app",
+          "children": [
+            {
+              "name": "Input",
+              "children": ["Scan receipts", "Import bank records"]
+            },
+            {
+              "name": "Alerts",
+              "children": ["About to pass the budget"]
+            }
+          ]
+        }
+      ]
+    },
+    "notation": "mind Features of a budget app\n\nstep Features of a budget app\n  say The app records spending and warns when it approaches the budget.\n  idea app as Budget app\n  idea input as Input of app\n  idea scan as Scan receipts of input\n  idea bank as Import bank records of input\n  idea alerts as Alerts of app\n  idea budget as About to pass the budget of alerts\n"
+  },
+  {
+    "name": "chart",
+    "json": {
+      "kind": "chart",
+      "title": "Share by OS",
+      "shape": "bar",
+      "unit": "%",
+      "items": [
+        {
+          "id": "ios",
+          "name": "iOS",
+          "value": 40
+        },
+        {
+          "id": "android",
+          "name": "Android",
+          "value": 58
+        }
+      ]
+    },
+    "notation": "chart Share by OS [shape: bar, unit: %]\n\nitem ios as iOS\nitem android as Android\n\nstep 2024\n  say Android has the larger share.\n  set ios: 40\n  set android: 58\n"
+  },
+  {
+    "name": "chart-steps",
+    "json": {
+      "kind": "chart",
+      "title": "Share by OS",
+      "shape": "bar",
+      "unit": "%",
+      "items": [
+        {
+          "id": "ios",
+          "name": "iOS"
+        },
+        {
+          "id": "android",
+          "name": "Android"
+        }
+      ],
+      "steps": [
+        {
+          "title": "2024",
+          "say": "Android has the larger share.",
+          "set": {
+            "ios": 40,
+            "android": 58
+          }
+        }
+      ]
+    },
+    "notation": "chart Share by OS [shape: bar, unit: %]\n\nitem ios as iOS\nitem android as Android\n\nstep 2024\n  say Android has the larger share.\n  set ios: 40\n  set android: 58\n"
+  },
+  {
+    "name": "sankey",
+    "json": {
+      "kind": "sankey",
+      "title": "Where the pocket money goes",
+      "boxes": [
+        {
+          "id": "pay",
+          "name": "Pocket money"
+        },
+        {
+          "id": "food",
+          "name": "Food"
+        },
+        {
+          "id": "save",
+          "name": "Savings"
+        }
+      ],
+      "steps": [
+        {
+          "title": "Split it",
+          "say": "Most goes to food, and the rest is saved.",
+          "lines": [
+            {
+              "from": "pay",
+              "to": "food",
+              "text": 70
+            },
+            {
+              "from": "pay",
+              "to": "save",
+              "text": 30
+            }
+          ]
+        }
+      ]
+    },
+    "notation": "sankey Where the pocket money goes\n\nbox pay as Pocket money\nbox food as Food\nbox save as Savings\n\nstep Split it\n  say Most goes to food, and the rest is saved.\n  pay -> food: 70\n  pay -> save: 30\n"
+  },
+  {
+    "name": "matrix",
+    "json": {
+      "kind": "matrix",
+      "title": "Sort tasks",
+      "axes": [
+        {
+          "name": "Urgency",
+          "from": "low",
+          "to": "high"
+        },
+        {
+          "name": "Importance",
+          "from": "low",
+          "to": "high"
+        }
+      ],
+      "boxes": [
+        {
+          "id": "plan",
+          "name": "Schedule it"
+        },
+        {
+          "id": "now",
+          "name": "Do it now"
+        },
+        {
+          "id": "drop",
+          "name": "Drop it"
+        },
+        {
+          "id": "ask",
+          "name": "Hand it off"
+        }
+      ],
+      "items": [
+        {
+          "id": "report",
+          "name": "Report due tomorrow"
+        },
+        {
+          "id": "feed",
+          "name": "Social feed"
+        }
+      ],
+      "steps": [
+        {
+          "title": "Sort",
+          "say": "The report is urgent and important. The feed is neither.",
+          "line": {
+            "now": ["report"],
+            "drop": ["feed"]
+          }
+        }
+      ]
+    },
+    "notation": "matrix Sort tasks\n\naxis Urgency [from: low, to: high]\naxis Importance [from: low, to: high]\n\nbox plan as Schedule it\nbox now as Do it now\nbox drop as Drop it\nbox ask as Hand it off\n\nitem report as Report due tomorrow\nitem feed as Social feed\n\nstep Sort\n  say The report is urgent and important. The feed is neither.\n  line now: report\n  line drop: feed\n"
+  },
+  {
+    "name": "venn",
+    "json": {
+      "kind": "venn",
+      "title": "Morning and night runners",
+      "items": [
+        {
+          "id": "morning",
+          "name": "Run in the morning"
+        },
+        {
+          "id": "night",
+          "name": "Run at night"
+        }
+      ],
+      "steps": [
+        {
+          "title": "Count",
+          "say": "30 run in the morning, 20 at night, and 5 at both times.",
+          "set": {
+            "morning": 30,
+            "night": 20,
+            "morning & night": 5
+          }
+        }
+      ]
+    },
+    "notation": "venn Morning and night runners\n\nitem morning as Run in the morning\nitem night as Run at night\n\nstep Count\n  say 30 run in the morning, 20 at night, and 5 at both times.\n  set morning: 30\n  set night: 20\n  set morning & night: 5\n"
+  },
+  {
+    "name": "steps",
+    "json": {
+      "kind": "steps",
+      "title": "Return a parcel",
+      "boxes": [
+        {
+          "id": "ask",
+          "name": "Ask online"
+        },
+        {
+          "id": "pack",
+          "name": "Box it"
+        },
+        {
+          "id": "send",
+          "name": "Hand it over"
+        },
+        {
+          "id": "paid",
+          "name": "Get the money back",
+          "color": "blue"
+        }
+      ],
+      "lines": [
+        {
+          "from": "ask",
+          "to": "pack"
+        },
+        {
+          "from": "pack",
+          "to": "send"
+        },
+        {
+          "from": "send",
+          "to": "paid"
+        }
+      ]
+    },
+    "notation": "steps Return a parcel\nbox ask as Ask online\nbox pack as Box it\nbox send as Hand it over\nbox paid as Get the money back [color: blue]\nstep Go\n  ask -> pack\n  pack -> send\n  send -> paid\n"
+  },
+  {
+    "name": "layers",
+    "json": {
+      "kind": "layers",
+      "title": "A web app",
+      "boxes": [
+        {
+          "id": "page",
+          "name": "Page",
+          "note": "what people see"
+        },
+        {
+          "id": "api",
+          "name": "API",
+          "note": "rules and checks",
+          "color": "green"
+        },
+        {
+          "id": "db",
+          "name": "Database",
+          "note": "what is kept"
+        }
+      ]
+    },
+    "notation": "layers A web app\nbox page as Page [note: what people see]\nbox api as API [note: rules and checks, color: green]\nbox db as Database [note: what is kept]\n"
+  },
+  {
+    "name": "match",
+    "json": {
+      "kind": "match",
+      "title": "Who answers what",
+      "groups": [
+        {
+          "id": "asks",
+          "name": "Questions",
+          "boxes": [
+            {
+              "id": "late",
+              "name": "Not here yet"
+            },
+            {
+              "id": "size",
+              "name": "Wrong size"
+            }
+          ]
+        },
+        {
+          "id": "teams",
+          "name": "Teams",
+          "boxes": [
+            {
+              "id": "ship",
+              "name": "Delivery"
+            },
+            {
+              "id": "back",
+              "name": "Returns"
+            }
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "from": "late",
+          "to": "ship"
+        },
+        {
+          "from": "size",
+          "to": "back"
+        }
+      ]
+    },
+    "notation": "match Who answers what\ngroup asks as Questions\n  box late as Not here yet\n  box size as Wrong size\nend\ngroup teams as Teams\n  box ship as Delivery\n  box back as Returns\nend\nstep Sort\n  late -> ship\n  size -> back\n"
+  },
+  {
+    "name": "net",
+    "json": {
+      "kind": "net",
+      "title": "Bought together",
+      "boxes": [
+        {
+          "id": "shoe",
+          "name": "Shoes",
+          "main": true
+        },
+        {
+          "id": "sock",
+          "name": "Socks"
+        },
+        {
+          "id": "lace",
+          "name": "Laces"
+        }
+      ],
+      "lines": [
+        {
+          "from": "shoe",
+          "to": "sock",
+          "text": "96 times"
+        },
+        {
+          "from": "shoe",
+          "to": "lace",
+          "text": "31 times"
+        }
+      ]
+    },
+    "notation": "net Bought together\nbox shoe as Shoes [main]\nbox sock as Socks\nbox lace as Laces\nstep Count\n  shoe -> sock: 96 times\n  shoe -> lace: 31 times\n"
+  },
+  {
+    "name": "plan",
+    "json": {
+      "kind": "plan",
+      "title": "Launch",
+      "scale": {
+        "from": "2027-01-01",
+        "to": "2027-03-31"
+      },
+      "tasks": [
+        {
+          "id": "design",
+          "name": "Design",
+          "from": "2027-01-05",
+          "to": "2027-01-31"
+        },
+        {
+          "id": "build",
+          "name": "Build",
+          "from": "2027-02-01",
+          "to": "2027-03-10"
+        }
+      ],
+      "points": [
+        {
+          "id": "open",
+          "name": "Open",
+          "at": "2027-03-20",
+          "color": "blue"
+        }
+      ],
+      "now": "2027-02-10"
+    },
+    "notation": "plan Launch\nscale 2027-01-01 2027-03-31\ntask design as Design 2027-01-05 2027-01-31\ntask build as Build 2027-02-01 2027-03-10\npoint open as Open at 2027-03-20 [color: blue]\nstep Today\n  now -> 2027-02-10\n"
+  },
+  {
+    "name": "sum",
+    "json": {
+      "kind": "sum",
+      "title": "What you pay",
+      "terms": [
+        {
+          "name": "Shoes",
+          "value": "$85"
+        },
+        {
+          "op": "+",
+          "name": "Shipping",
+          "value": "$8"
+        },
+        {
+          "op": "−",
+          "name": "Discount",
+          "value": "$5"
+        },
+        {
+          "op": "=",
+          "name": "You pay",
+          "value": "$88",
+          "main": true
+        }
+      ]
+    },
+    "notation": "sum What you pay\nstep Add up\n  term shoes as Shoes: $85\n  term ship as Shipping: $8 [op: +]\n  term off as Discount: $5 [op: −]\n  term total as You pay: $88 [op: =, main]\n"
+  },
+  {
+    "name": "scale",
+    "json": {
+      "kind": "scale",
+      "title": "Shoes in stock",
+      "unit": "pairs",
+      "range": [0, 100],
+      "bands": [
+        {
+          "name": "Too few",
+          "from": 0,
+          "to": 20,
+          "color": "rose"
+        },
+        {
+          "name": "Right",
+          "from": 20,
+          "to": 70,
+          "color": "green"
+        },
+        {
+          "name": "Too many",
+          "from": 70,
+          "to": 100,
+          "color": "amber"
+        }
+      ],
+      "now": 12
+    },
+    "notation": "scale Shoes in stock [unit: pairs]\nrange 0 100\nband Too few: 0 20 [color: rose]\nband Right: 20 70 [color: green]\nband Too many: 70 100 [color: amber]\nstep Now\n  set now: 12\n"
+  },
+  {
+    "name": "heat",
+    "json": {
+      "kind": "heat",
+      "title": "Orders by day",
+      "columns": ["Sat", "Sun"],
+      "rows": [
+        {
+          "name": "Noon",
+          "values": [31, 28]
+        },
+        {
+          "name": "Night",
+          "values": [57, 41]
+        }
+      ]
+    },
+    "notation": "heat Orders by day\ncolumn sat as Sat\ncolumn sun as Sun\nrow noon as Noon\nrow night as Night\nstep Count\n  set noon.sat: 31\n  set noon.sun: 28\n  set night.sat: 57\n  set night.sun: 41\n"
+  },
+  {
+    "name": "stat",
+    "json": {
+      "kind": "stat",
+      "title": "Last month",
+      "metrics": [
+        {
+          "name": "Sales",
+          "value": "$72,800",
+          "note": "20% more",
+          "past": [480, 562, 607, 728],
+          "main": true
+        },
+        {
+          "name": "Returns",
+          "value": "41",
+          "note": "6 fewer"
+        }
+      ]
+    },
+    "notation": "stat Last month\nstep Sum up\n  metric sales as Sales: $72,800 [main, note: 20% more, past: 480 562 607 728]\n  metric back as Returns: 41 [note: 6 fewer]\n"
+  },
+  {
+    "name": "compare",
+    "json": {
+      "kind": "compare",
+      "title": "Order page",
+      "columns": [
+        {
+          "id": "before",
+          "name": "Before"
+        },
+        {
+          "id": "after",
+          "name": "After",
+          "color": "blue"
+        }
+      ],
+      "rows": [
+        {
+          "name": "Fields to fill",
+          "values": ["12", "4"]
+        },
+        {
+          "name": "Time to finish",
+          "values": ["5 min", "1 min"]
+        }
+      ]
+    },
+    "notation": "compare Order page\ncolumn before as Before\ncolumn after as After [color: blue]\nstep Compare\n  row Fields to fill: 12, 4\n  row Time to finish: 5 min, 1 min\n"
+  },
+  {
+    "name": "table",
+    "json": {
+      "kind": "table",
+      "title": "Ways to ship",
+      "columns": [
+        "Mail",
+        {
+          "name": "Express",
+          "main": true
+        },
+        "Pick up"
+      ],
+      "rows": [
+        {
+          "name": "Arrives in",
+          "values": ["3 days", "1 day", "Today"]
+        },
+        {
+          "name": "Fee",
+          "values": ["$5", "$9", "$0"]
+        },
+        {
+          "name": "Tracking",
+          "values": [false, true, false]
+        }
+      ]
+    },
+    "notation": "table Ways to ship\ncolumn mail as Mail\ncolumn fast as Express [main]\ncolumn shop as Pick up\nstep Compare\n  row Arrives in: 3 days, 1 day, Today\n  row Fee: $5, $9, $0\n  row Tracking: No, Yes, No\n"
+  },
+  {
+    "name": "nest",
+    "json": {
+      "kind": "nest",
+      "title": "Shipping zones",
+      "boxes": [
+        {
+          "id": "world",
+          "name": "World",
+          "amount": "$28"
+        },
+        {
+          "id": "home",
+          "name": "Country",
+          "in": "world",
+          "amount": "$8"
+        },
+        {
+          "id": "city",
+          "name": "City",
+          "in": "home",
+          "amount": "$0",
+          "color": "blue"
+        }
+      ]
+    },
+    "notation": "nest Shipping zones\nbox world as World [amount: $28]\nbox home as Country [in: world, amount: $8]\nbox city as City [in: home, amount: $0, color: blue]\n"
+  },
+  {
+    "name": "parts",
+    "json": {
+      "kind": "parts",
+      "title": "Reading a tag",
+      "code": "RN-240-W",
+      "parts": [
+        {
+          "text": "RN",
+          "name": "Type",
+          "value": "running"
+        },
+        {
+          "text": "240",
+          "name": "Size",
+          "value": "24 cm"
+        },
+        {
+          "text": "W",
+          "name": "Color",
+          "value": "white"
+        }
+      ]
+    },
+    "notation": "parts Reading a tag\ncode RN-240-W\nstep Split\n  part 1-2 as Type: running\n  part 4-6 as Size: 24 cm\n  part 8-8 as Color: white\n"
+  }
+]

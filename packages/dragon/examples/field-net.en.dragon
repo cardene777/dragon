@@ -1,0 +1,10 @@
+// Show how strongly products are connected.
+net Products ordered together
+box mug as Mug [main, icon: coffee]
+box coaster as Coaster
+box note as Notebook
+box pencil as Pencil
+step Count
+  mug -> coaster: 42 orders
+  mug -> note: 18 orders
+  note -> pencil: 25 orders

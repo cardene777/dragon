@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 量の行き先の図 (#3626)。
+ * サンキー図 (#3626)。
  *
  * 1 つの量がどこへどれだけ分かれるかを段で追う図。原本の JSON の `kind` は `sankey` で、出どころと行き先は段より前の `box` で宣言する。
  * 段の中の `<出どころ> -> <行き先>: <量>` の線を書くと、その段でその帯が伸び、量の札が帯を渡る。
@@ -8,7 +8,7 @@
  * 帯の幅を同じ出どころの量に比べて決める。見た目の元は step 2 で本人が選んだ動く試作の案A (全量の棒から幅を保った帯が右へ枝分かれする)。
  *
  * 置き場所 (`layout`) と時刻の表 (`timeline`) は描く部品が返す値で確かめ、帯と棒の出方は SVG の keyframes を jsdom で読んで確かめる。
- * 見本の file と量の行き先の図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
+ * 見本の file とサンキー図の入口がまだ無い間も、この file を読み込んだ所で落とさず、無い物を名指して落とす。
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -98,11 +98,11 @@ function parsed(text: string, lang: "ja" | "en" = "ja"): Json {
 }
 
 /** 描いた図。描けなければ断りの文を名指して落とす */
-function render(diagram: Json, lang?: "ja" | "en"): SankeyRendered {
+function render(diagram: Json, lang?: "ja" | "en", design?: "classic"): SankeyRendered {
   let rendered: Rendered | undefined;
   let refusal = "";
   try {
-    rendered = draw("renderDiagram")(diagram, lang ? { lang } : {});
+    rendered = draw("renderDiagram")(diagram, { lang, design });
   } catch (error) {
     refusal = String(error);
   }
@@ -319,10 +319,22 @@ describe("量の行き先の図の記法 (#3626)", () => {
     for (const kind of ["sequence", "architecture", "state"] as const) {
       const text = [`${kind} 量の語の名札`, "box sankey as 量", "box db", "step 送る", "  say 送る。", "  sankey -> db: 送る", "  db -> sankey: 戻す"].join("\n");
       const read = parse(text);
-      expect(read.ok, `${kind} で sankey を名札にした箱が読めない: ${read.ok ? "" : JSON.stringify(read.errors)}`).toBe(true);
-      const diagram = (read.ok ? read.diagram : {}) as unknown as { blocks?: { box?: { id: string }[] }; steps?: { events: { type: string; from?: string; to?: string }[] }[] };
-      expect(diagram.blocks?.box?.map((b) => b.id), `${kind} の箱の名札`).toEqual(["sankey", "db"]);
-      expect(diagram.steps?.[0]?.events.map((e) => ({ type: e.type, from: e.from, to: e.to })), `${kind} の sankey から出る線と入る線`).toEqual([
+      expect(
+        read.ok,
+        `${kind} で sankey を名札にした箱が読めない: ${read.ok ? "" : JSON.stringify(read.errors)}`,
+      ).toBe(true);
+      const diagram = (read.ok ? read.diagram : {}) as unknown as {
+        blocks?: { box?: { id: string }[] };
+        steps?: { events: { type: string; from?: string; to?: string }[] }[];
+      };
+      expect(
+        diagram.blocks?.box?.map((b) => b.id),
+        `${kind} の箱の名札`,
+      ).toEqual(["sankey", "db"]);
+      expect(
+        diagram.steps?.[0]?.events.map((e) => ({ type: e.type, from: e.from, to: e.to })),
+        `${kind} の sankey から出る線と入る線`,
+      ).toEqual([
         { type: "edge", from: "sankey", to: "db" },
         { type: "edge", from: "db", to: "sankey" },
       ]);
@@ -426,7 +438,7 @@ describe("量の行き先の図の並べ方と動き (#3626)", () => {
     if (token !== undefined) sources.push(["token-allocation", parsed(token)]);
     for (const [name, diagram] of sources) {
       const source = diagram as unknown as Source;
-      const rendered = render(diagram);
+      const rendered = render(diagram, undefined, "classic");
       const { layout, timeline } = rendered;
       // 動きを読む部品は SVG と時刻の表だけを読み、並べ方の形を見ない
       const motion = motionFrom(rendered as unknown as Rendered);

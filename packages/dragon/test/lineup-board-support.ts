@@ -60,11 +60,23 @@ export interface BoardLayout {
   ticks?: (Rect & { lane: string; index: number })[];
   values?: (Rect & { lane: string; step: number; changed: boolean; text: Writing })[];
   ghosts?: (Rect & { id: string; lane: string; step: number; kind: string })[];
-  backs?: { id: string; from: string; to: string; step: number; event: number; points: Point[]; label: Rect & { text: Writing } }[];
+  backs?: {
+    id: string;
+    from: string;
+    to: string;
+    step: number;
+    event: number;
+    points: Point[];
+    label: Rect & { text: Writing };
+  }[];
   legend?: { color?: string; swatch: Rect; text: Writing }[];
   remarks?: { step: number; lane: string; text: Writing }[];
   headlines?: { step: number; title: Writing; say?: Writing }[];
-  stations?: { line: Rect; stops: { lane: string; cx: number; cy: number; r: number }[]; runs: { step: number; from: string; to: string; points: Point[] }[] };
+  stations?: {
+    line: Rect;
+    stops: { lane: string; cx: number; cy: number; r: number }[];
+    runs: { step: number; from: string; to: string; points: Point[] }[];
+  };
 }
 
 export interface BoardRendered extends Omit<Rendered, "layout"> {
@@ -75,7 +87,10 @@ export interface Source {
   kind: string;
   title: string;
   lineup?: { shape?: string };
-  blocks: { box?: { id: string; name: string; limit?: number; order?: string }[]; item?: { id: string }[] };
+  blocks: {
+    box?: { id: string; name: string; limit?: number; order?: string }[];
+    item?: { id: string }[];
+  };
   steps: { title: string; events: { type: string; box?: string; items?: string[] }[] }[];
 }
 
@@ -137,14 +152,19 @@ export const fileText = (name: string): string | undefined => {
 };
 
 /** repo の file の中身。無ければ空 */
-export const repoText = (path: string): string => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "");
+export const repoText = (path: string): string =>
+  existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "";
 
 /** 描いた図。描けなければ断りの文を名指して落とす */
 export function render(diagram: Json, lang: Lang = "ja", width?: number): BoardRendered {
   let rendered: Rendered | undefined;
   let refusal = "";
   try {
-    rendered = draw("renderDiagram")(diagram, { lang, ...(width === undefined ? {} : { width }) });
+    rendered = draw("renderDiagram")(diagram, {
+      design: "classic",
+      lang,
+      ...(width === undefined ? {} : { width }),
+    });
   } catch (error) {
     refusal = String(error);
   }

@@ -1,4 +1,4 @@
-// Press to see how Node B checks a View with five checks on Canton and how the failing check and reply change with the problem in the View
+// Press to see how Node B checks a View with five checks on Canton and how the failing check and reply change with the problem in the View.
 try Which check finds what
 
 choose Problem: none as No problem, conformance as Re-running gives a different result, authorization as Required party authorization is missing, consistency as Input contract already spent, time as ledger time is outside the bounds, root as Does not match the root hash message [start: consistency]

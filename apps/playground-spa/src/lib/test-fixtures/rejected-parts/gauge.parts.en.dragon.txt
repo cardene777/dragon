@@ -1,0 +1,11 @@
+parts How to read a shoe tag
+code RN-240-W-26
+box orders as Order
+box stock as Stock
+gauge amount as Count [on: orders, limit: 10, unit: pairs, over: Limit]
+
+step Read
+  say Read the result.
+  part 1-2 as Type: Running [icon: tag]
+  part 4-6 as Size: 24 cm [icon: layers]
+  set amount: 4

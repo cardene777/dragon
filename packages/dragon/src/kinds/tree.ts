@@ -2,13 +2,23 @@
 import type { Rect } from "../layout/scene";
 import { MOTION } from "../look/values";
 import { drawTree } from "../render/tree";
-import type { KindParts } from "./parts";
+import type { KindParts } from "./kind-parts";
 import { layoutTree, type TreeLayout } from "./tree/layout";
 
 export const parts: KindParts<TreeLayout> = {
   layout: layoutTree,
+  // 帯の題を、通った道の名前に使う。帯そのものは描かない
+  readerKeepsStrip: true,
+  hooks: () => ({ edgeWeight: "quiet" }),
   // 運ぶ物は着いた所で消える。通った跡が行き先を残し、兄弟の箱から同じ親へ着いた運ぶ物が重ならないため
-  carried: (timeline) => timeline.carriers.map((time) => ({ ...time, start: time.depart, end: time.arrive + MOTION.fade })),
+  carried: (timeline) =>
+    timeline.carriers.map((time) => ({
+      ...time,
+      start: time.depart,
+      end: time.arrive + MOTION.fade,
+    })),
+  carrierObstacles: (layout) =>
+    layout.nodes.flatMap((node) => (node.card ? [node, node.card] : [node])),
   draw: (layout, diagram, ctx) => {
     const tree = drawTree(layout, diagram, ctx.t, ctx);
     // 木の線を走る線は通った跡が見せるので、ほかの線と同じ線で描かない。
@@ -18,7 +28,10 @@ export const parts: KindParts<TreeLayout> = {
       base: tree.links,
       lit: tree.trails,
       node: tree.nodes,
-      edge: (e) => (runs.has(`${e.step}/${e.event}`) ? undefined : Math.max(tree.appear.get(e.from) ?? 0, tree.appear.get(e.to) ?? 0)),
+      edge: (e) =>
+        runs.has(`${e.step}/${e.event}`)
+          ? undefined
+          : Math.max(tree.appear.get(e.from) ?? 0, tree.appear.get(e.to) ?? 0),
     };
   },
   // その段で現れる木の箱と木の線と、線の両端の木の箱を見る

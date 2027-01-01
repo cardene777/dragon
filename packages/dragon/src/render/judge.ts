@@ -1,3 +1,6 @@
+import { CHECK_MARK_PATHS as ICON_PATHS } from "../blocks/check/mark";
+import { faceDeclarations } from "../look/face-css";
+import { currentDesign } from "../look/design";
 /**
  * 判定の表 (#3879) を HTML の表で描く。SVG で描くと枠の幅へ縮めた時に字が小さくなるので、字は値の表 (`LOOK.judge`) の大きさのまま描き、
  * 枠に収まらない表は横に送る枠 (`.dg-jw`) の中を送り、例の列 (`.dg-jk`) を左に留める。携帯の幅でも同じ形にする。
@@ -13,7 +16,16 @@
 import type { JudgeLayout, JudgeRow } from "../kinds/judge/layout";
 import { noteGlyph } from "../blocks/pop/draw";
 import { judgeNoteId } from "../kinds/judge/layout";
-import { FONT_VARS, LOOK, type Palette, PLAIN_TEXT, paletteVars, stillThemeCss, type Theme } from "../look/values";
+import {
+  FONT_VARS,
+  LOOK,
+  type Palette,
+  PLAIN_TEXT,
+  paletteVars,
+  stillThemeCss,
+  type Theme,
+  verdictInk,
+} from "../look/values";
 
 const J = LOOK.judge;
 const N = LOOK.note;
@@ -21,7 +33,6 @@ const px = (v: number): string => `${v}px`;
 const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** ✓と✕の線の形。縦横 `J.icon` の升の中に描く。書き出す絵の形 (`judge-picture.ts`) も同じ形を描く */
-export const ICON_PATHS = { pass: "M4.5 10.5l3.5 3.5 7.5-8", fail: "M5.5 5.5l9 9M14.5 5.5l-9 9" } as const;
 
 /** ✓と✕の絵柄。印の升に描き、枠の幅で縮めないので viewBox を持たない */
 const ICONS = {
@@ -41,6 +52,7 @@ const CUT_FRAME = `polygon(0 0,calc(100% - ${px(CUT)}) 0,100% ${px(CUT)},100% 10
 
 /** 判定の表の見た目。字の大きさはどれも値の表から取り、読める大きさ (`READABLE_PX`) を下回らない */
 export const JUDGE_CSS = [
+  ".dg-judge *{font-kerning:var(--kerning,auto)!important}",
   `.dg-judge{display:block;width:100%;color:var(--ink);font-family:var(--sans);${PLAIN_TEXT}}`,
   `.dg-judge .dg-jw{overflow-x:auto;overscroll-behavior-x:contain;border:${LINE};border-radius:${px(J.radius)};background:var(--surf)}`,
   `.dg-judge .dg-jt{border-collapse:separate;border-spacing:0;width:100%;font-size:${px(J.text)};line-height:1.5}`,
@@ -113,7 +125,8 @@ const named = (part: string, name: string, noted: boolean, cls?: string): string
 const ruleLabel = (no: number, name: string, noted: boolean): string => `<span class="dg-jn" data-dragon="judge-no">${no}</span>${named("judge-rule-name", name, noted)}`;
 
 /** 札で見せる表の押せるセルの印。札を持たないセルは何も書かない */
-const noteAttr = (id: string | undefined): string => (id === undefined ? "" : ` data-note="${esc(id)}"`);
+const noteAttr = (id: string | undefined): string =>
+  id === undefined ? "" : ` data-note="${esc(id)}"`;
 
 /** 判定の表を HTML の字にする。見た目の規則と色の変数を表の根に持ち、頁に置いただけで描ける */
 export function judgeMarkup(layout: JudgeLayout, palette: Palette, theme: Theme, figure?: { className: string; dark: Palette }): string {
@@ -151,11 +164,38 @@ export function judgeMarkup(layout: JudgeLayout, palette: Palette, theme: Theme,
               `<li class="dg-jri" data-dragon="judge-rule-note-item" data-rule="${esc(rule.id)}"><span class="dg-jn" data-dragon="judge-rule-note-no">${i + 1}</span><span class="dg-jrm" data-dragon="judge-rule-note-name">${esc(rule.name)}</span><span class="dg-jrn" data-dragon="judge-rule-note">${esc(rule.note)}</span></li>`,
             ],
       );
-  const notes = noted.length === 0 ? "" : `<ol class="dg-jrl" data-dragon="judge-rule-notes">${noted.join("")}</ol>`;
-  const figureCss = figure ? stillThemeCss(`.${figure.className}`, palette[theme].bg ?? "", figure.dark, `${paletteVars(palette, theme)};`) : "";
+  const notes =
+    noted.length === 0
+      ? ""
+      : `<ol class="dg-jrl" data-dragon="judge-rule-notes">${noted.join("")}</ol>`;
+  const useVerdictInk =
+    verdictInk(palette, theme) !== undefined ||
+    (figure !== undefined && verdictInk(figure.dark, "dark") !== undefined);
+  const inkCss = (colors: Palette, mode: Theme) => {
+    if (!useVerdictInk) return "";
+    const ink = verdictInk(colors, mode);
+    return `--judge-pass:${ink?.pass ?? "initial"};--judge-block:${ink?.block ?? "initial"};`;
+  };
+  const inkRules = useVerdictInk
+    ? '.dg-judge[data-verdict-ink] .dg-jp[data-verdict="pass"]{color:var(--judge-pass,var(--t-green))}' +
+      '.dg-judge[data-verdict-ink] .dg-jp[data-verdict="block"]{color:var(--judge-block,var(--t-rose))}'
+    : "";
+  const figureCss = figure
+    ? stillThemeCss(
+        `.${figure.className}`,
+        palette[theme].bg ?? "",
+        figure.dark,
+        `${paletteVars(palette, theme)};${inkCss(palette, theme)}`,
+        inkCss(figure.dark, "dark"),
+      )
+    : "";
+  const css = `${JUDGE_CSS}${inkRules}${figureCss}${rows.some((row) => row.scene !== undefined) ? FOLLOW_CSS : ""}`;
+  const vars = figure
+    ? ""
+    : paletteVars(palette, theme) + (useVerdictInk ? `;${inkCss(palette, theme)}` : "");
   return (
-    `<div class="dg-judge${figure ? ` ${figure.className}` : ""}" data-dragon="judge" data-corner="${palette.corner}" style="${FONT_VARS.replace(/"/g, "&quot;")};${figure ? "" : paletteVars(palette, theme)}">` +
-    `<style>${JUDGE_CSS}${figureCss}${rows.some((row) => row.scene !== undefined) ? FOLLOW_CSS : ""}</style>` +
+    `<div class="dg-judge${figure ? ` ${figure.className}` : ""}" data-dragon="judge" data-corner="${palette.corner}"${useVerdictInk ? ' data-verdict-ink=""' : ""} style="${(currentDesign().fonts ?? FONT_VARS).replace(/"/g, "&quot;")};${vars}">` +
+    `<style>${currentDesign().surface ? faceDeclarations(css) : css}</style>` +
     `<div class="dg-jw" data-dragon="judge-scroll"><table class="dg-jt"><thead><tr>${heads.join("")}</tr></thead><tbody>${body.join("")}</tbody></table></div>${notes}</div>`
   );
 }

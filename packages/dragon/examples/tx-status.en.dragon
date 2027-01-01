@@ -5,7 +5,7 @@ state States of a sent transaction until it is final
 box signed as Signed [note: Nonce 7 set, color: blue, icon: sign]
 box pending as Pending [note: In the mempool, color: amber, icon: clock]
 box included as In a block [note: Awaiting confirms, color: violet, icon: block]
-box final as Final [note: Cannot be undone, color: green, icon: check]
+box final as Final [note: Cannot be undone, color: blue, icon: check]
 box dropped as Dropped [note: Must be resent, color: rose, icon: x]
 
 strip Tx nonce 7: Hash, Fee, Confirms, Elapsed

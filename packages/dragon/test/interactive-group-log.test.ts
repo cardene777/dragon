@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 試す図で、選んだ値で行き先の待ち行列を変え、鎖でない記録へまとめる (#3441)。
+ * シミュレーション図で、選んだ値で行き先の待ち行列を変え、鎖でない記録へまとめる (#3441)。
  *
  * `ask` の `into` に欄の名前を書くと、送ったチップはその欄の値と同じ名札の待ち行列へ入る。
  * その欄は選択肢 (`choose`) を持ち、選択肢の値ごとに同じ名札の待ち行列が要る。
@@ -203,7 +203,11 @@ describe("鎖でない記録の列 log (#3441)", () => {
   });
 
   it("interactive-log-draws-without-hash", () => {
-    const rendered = draw("renderDiagram")(parsedTry(groupTry({ examples: true })), { lang: "ja", still: true });
+    const rendered = draw("renderDiagram")(parsedTry(groupTry({ examples: true })), {
+      lang: "ja",
+      still: true,
+      design: "classic",
+    });
     const holder = document.createElement("div");
     holder.innerHTML = rendered.svg;
     const log = holder.querySelector('[data-log="verdicts"]');

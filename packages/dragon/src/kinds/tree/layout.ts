@@ -13,6 +13,17 @@
  *
  * 原本の JSON が書く前の名札を子に持つ時や、もう親を持つ箱を子にする時は、その子を除いて描く。箱と同じ名札の木の箱は描かない。
  */
+import { readerParts, currentDesign, boxLook } from "../../look/design";
+import {
+  pathLegend,
+  readerTree,
+  type TreeArt,
+  type TreePath,
+  type TreeReaderBox,
+} from "../../layout/tree/reader-layout";
+import { DEFAULT_LANG, type NotationLang } from "../../words";
+import { readerUnit } from "../../blocks/box/reader";
+import { READER_LOOK } from "../../look/typography";
 import { APART, type ColorKey, LOOK, type TextStyle, TYPE } from "../../look/values";
 import type { Carry, DiagramModel, LabelSide } from "../../schema";
 import { textWidth } from "../../layout/measure";
@@ -54,7 +65,10 @@ import {
 
 /** 木の箱。`lines` は箱の中の字を上から並べた行で、`baselines` と `styles` は行ごとの基準線の高さと字の形 */
 export interface TreePlaced extends Rect {
+  icon?: string;
+  main?: true;
   id: string;
+  name?: string;
   kind: "leaf" | "node";
   /** 根からの深さ。根が 0 */
   depth: number;
@@ -64,6 +78,7 @@ export interface TreePlaced extends Rect {
   step: number;
   event: number;
   hash?: string;
+  reached?: true;
   root: boolean;
   cx: number;
   cy: number;
@@ -73,6 +88,8 @@ export interface TreePlaced extends Rect {
   styles: TextStyle[];
   /** 値を持つ葉の下に置く、名札の札 */
   card?: Rect & { text: string };
+  /** 手書き風の箱の中身と塗り方 */
+  reader?: TreeReaderBox;
 }
 
 /** 子 (`from`) から親 (`to`) への木の線。親を書いた段と出来事で現れる */
@@ -96,11 +113,19 @@ export interface TreeLayout extends Layout {
   nodes: TreePlaced[];
   links: TreeLink[];
   runs: TreeRun[];
+  trails?: Set<string>;
+  /** 手書き風の線の切れと、分かれ目 */
+  art?: Pick<TreeArt, "pieces" | "joints">;
 }
 
 
 /** 書いた順の木の箱。子は書いた後の、まだ親を持たない木の箱だけを残す */
-interface Grown {
+export interface Grown {
+  name?: string;
+  note?: string;
+  color?: ColorKey;
+  icon?: string;
+  main?: true;
   id: string;
   kind: "leaf" | "node";
   children: string[];
@@ -114,12 +139,38 @@ function grow(diagram: DiagramModel): { grown: Grown[]; parents: Map<string, str
   const byId = new Set<string>();
   const parents = new Map<string, string>();
   const grown: Grown[] = [];
+  const childrenByParent = new Map<string, string[]>();
+  for (const { events } of diagram.steps)
+    for (const event of events) {
+      if (event.type !== "node" || event.parent === undefined) continue;
+      const children = childrenByParent.get(event.parent) ?? [];
+      children.push(event.id);
+      childrenByParent.set(event.parent, children);
+      parents.set(event.id, event.parent);
+    }
   diagram.steps.forEach((step, s) => {
     step.events.forEach((e, k) => {
       if ((e.type !== "leaf" && e.type !== "node") || byId.has(e.id) || boxes.has(e.id)) return;
-      const children = e.type === "node" ? [...new Set(e.children)].filter((c) => byId.has(c) && !parents.has(c)) : [];
+      const children =
+        e.type === "node"
+          ? e.children === undefined
+            ? (childrenByParent.get(e.id) ?? [])
+            : [...new Set(e.children)].filter((c) => byId.has(c) && !parents.has(c))
+          : [];
       for (const c of children) parents.set(c, e.id);
-      grown.push({ id: e.id, kind: e.type, children, step: s, event: k, ...(e.hash !== undefined ? { hash: e.hash } : {}) });
+      grown.push({
+        id: e.id,
+        ...(e.name !== undefined ? { name: e.name } : {}),
+        kind: e.type,
+        children,
+        step: s,
+        event: k,
+        ...(e.hash !== undefined ? { hash: e.hash } : {}),
+        ...(e.icon ? { icon: e.icon } : {}),
+        ...(e.main ? { main: true } : {}),
+        ...(e.note ? { note: e.note } : {}),
+        ...(e.color ? { color: e.color } : {}),
+      });
       byId.add(e.id);
     });
   });
@@ -128,16 +179,16 @@ function grow(diagram: DiagramModel): { grown: Grown[]; parents: Map<string, str
 
 /** 箱の中の字の行と、行ごとの字の形。根は名札を上に値を下に、ほかの箱は値を上に名札を下に置く */
 function linesOf(g: Grown, root: boolean): { text: string; style: TextStyle }[] {
-  if (g.hash === undefined) return [{ text: g.id, style: TYPE.boxName }];
+  if (g.hash === undefined) return [{ text: g.name ?? g.id, style: TYPE.boxName }];
   if (root)
     return [
-      { text: g.id, style: TYPE.rootName },
+      { text: g.name ?? g.id, style: TYPE.rootName },
       { text: g.hash, style: TYPE.rootHash },
     ];
   if (g.kind === "leaf") return [{ text: g.hash, style: TYPE.treeHash }];
   return [
     { text: g.hash, style: TYPE.treeHash },
-    { text: g.id, style: TYPE.treeName },
+    { text: g.name ?? g.id, style: TYPE.treeName },
   ];
 }
 
@@ -181,8 +232,11 @@ function route(a: Rect, b: Rect): Point[] {
   ];
 }
 
-export function layoutTree(diagram: DiagramModel): TreeLayout {
+export function layoutTree(diagram: DiagramModel, lang: NotationLang = DEFAULT_LANG): TreeLayout {
   const { margin, gap, box: B, tree: T, badge: BD } = LOOK;
+  const design = currentDesign();
+  const hand = design.composition?.tree;
+  const unit = design.type?.unit ?? 1;
   const { grown, parents } = grow(diagram);
   const tops = grown.filter((g) => !parents.has(g.id));
   const rootId = tops[tops.length - 1]?.id;
@@ -196,17 +250,124 @@ export function layoutTree(diagram: DiagramModel): TreeLayout {
   };
   for (const t of tops) walk(t.id, 0);
 
-  const texts = new Map(grown.map((g) => [g.id, linesOf(g, g.id === rootId)]));
-  const widest = (id: string): number => Math.max(0, ...(texts.get(id) ?? []).map((line) => textWidth(line.text, line.style)));
-  const widthOf = (g: Grown): number =>
-    g.id === rootId ? Math.max(T.root.w, T.root.textX + widest(g.id) + T.root.padR) : Math.max(T.w, widest(g.id) + T.padX * 2);
-  const cardW = (g: Grown): number => Math.max(T.card.minW, T.card.padX * 2 + T.card.icon + T.card.gap + textWidth(g.id, TYPE.treeCard));
+  const winners = new Map<string, string>();
+  const reached = new Set<string>();
+  const trails = new Set<string>();
+  const climbed = new Set<string>();
+  let previous = new Set<string>();
+  if (readerParts())
+    for (const [step, stage] of diagram.steps.entries()) {
+      const arrivals = new Map<string, { from: string; text: string; event: number }[]>();
+      for (const [event, edge] of stage.events.entries()) {
+        if (
+          edge.type !== "edge" ||
+          edge.carry.kind !== "tag" ||
+          !byId.get(edge.to)?.children.includes(edge.from)
+        )
+          continue;
+        const list = arrivals.get(edge.to) ?? [];
+        list.push({ from: edge.from, text: edge.carry.text, event });
+        arrivals.set(edge.to, list);
+      }
+      if (!arrivals.size) continue;
+      for (const [to, incoming] of arrivals) {
+        const walk = incoming.find((edge) => previous.has(edge.from)) ?? incoming[0]!;
+        trails.add(`${step}:${walk.event}`);
+        climbed.add(walk.from);
+        if (byId.get(to)?.hash === undefined) winners.set(to, walk.text);
+        else
+          for (const edge of incoming)
+            if (edge !== walk && byId.get(edge.from)?.hash === edge.text) reached.add(edge.from);
+      }
+      previous = new Set(arrivals.keys());
+    }
+  const texts = new Map(
+    grown.map((g) => {
+      const lines = linesOf(g, g.id === rootId);
+      const winner = winners.get(g.id);
+      return [g.id, winner ? [...lines, { text: winner, style: TYPE.boxSub }] : lines] as const;
+    }),
+  );
+  // 木の外の箱は根の段に置くので、箱の大きさを先に決めて、根の段の高さに渡す
+  const rooms = slotRooms(diagram);
+  const boxFit = (b: DiagramModel["boxes"][number]) => {
+    // 形を持つ箱は、中身が形の内に収まる大きさにする (#3520)
+    const fit = shapedSize(
+      diagram,
+      b.id,
+      Math.max(
+        boxWidth(diagram, b.id, true),
+        slotBoxWidth(rooms.get(b.id), b.icon !== undefined, B.padX),
+      ),
+      true,
+      rooms,
+    );
+    const h =
+      readerParts() && b.icon && b.sub
+        ? Math.max(fit.h, READER_LOOK.parts.box.noteHeight / unit)
+        : fit.h;
+    return { fit, h };
+  };
+  const stackHeight = diagram.boxes.reduce((sum, b, i) => sum + boxFit(b).h + (i ? gap : 0), 0);
+  const path: TreePath = { winners, climbed, reached };
+  const art: TreeArt | undefined =
+    readerParts() && rootId !== undefined
+      ? readerTree(grown, parents, depth, rootId, path, stackHeight)
+      : undefined;
+  const widest = (id: string): number =>
+    Math.max(0, ...(texts.get(id) ?? []).map((line) => textWidth(line.text, line.style)));
+  const textX = currentDesign().surface
+    ? Math.max(
+        T.root.textX,
+        T.root.iconX +
+          Math.min(T.root.h - 2 * currentDesign().surface!.shortBox.pad, boxLook().icon) +
+          currentDesign().surface!.shortBox.gap,
+      )
+    : T.root.textX;
+  const slots = grown.filter((g) => g.children.length === 0);
+  const slotGap = hand ? hand.gap / unit : T.slotGap;
+  const target = hand
+    ? Math.min(
+        hand.box,
+        (design.composition!.width - 2 * design.composition!.margin) / Math.max(1, slots.length) -
+          hand.gap,
+      ) / unit
+    : 0;
+  const ownWidth = (g: Grown): number =>
+    hand
+      ? Math.max(target, Math.max(widest(g.id), g.icon ? design.box.icon : 0) + design.box.padX * 2)
+      : g.id === rootId
+        ? Math.max(T.root.w, textX + widest(g.id) + T.root.padR)
+        : Math.max(T.w, widest(g.id) + T.padX * 2);
+  const compact =
+    currentDesign().composition &&
+    !diagram.boxes.length &&
+    !diagram.strip &&
+    grown.every((g) => g.hash === undefined);
+  const depthWidths = new Map<number, number>();
+  if (compact) {
+    for (const g of grown) {
+      const row = depth.get(g.id) ?? 0;
+      depthWidths.set(row, Math.max(depthWidths.get(row) ?? 0, ownWidth(g)));
+    }
+  }
+  const widthOf = (g: Grown): number => depthWidths.get(depth.get(g.id) ?? 0) ?? ownWidth(g);
+  const cardW = (g: Grown): number =>
+    Math.max(
+      T.card.minW,
+      T.card.padX * 2 + T.card.icon + T.card.gap + textWidth(g.name ?? g.id, TYPE.treeCard),
+    );
   const hasCard = (g: Grown): boolean => g.kind === "leaf" && g.hash !== undefined;
 
   // 子を持たない箱を書いた順に左から並べる。間は一番広い箱か札の幅に、隣の箱との間を足した長さ
-  const slots = grown.filter((g) => g.children.length === 0);
-  const pitch = Math.max(...grown.filter((g) => g.id !== rootId || g.children.length === 0).map((g) => Math.max(widthOf(g), hasCard(g) ? cardW(g) : 0)), T.w) + T.slotGap;
-  const x0 = margin + BD.r * 2 + BD.inset;
+  const pitch =
+    Math.max(
+      ...grown
+        .filter((g) => g.id !== rootId || g.children.length === 0)
+        .map((g) => Math.max(widthOf(g), hasCard(g) ? cardW(g) : 0)),
+      hand ? target : T.w,
+    ) + slotGap;
+  const x0 = hand ? design.composition!.margin / unit : margin + BD.r * 2 + BD.inset;
   const xs = new Map<string, number>();
   slots.forEach((g, i) => xs.set(g.id, x0 + pitch * (i + 0.5)));
   const xOf = (id: string): number => {
@@ -218,80 +379,159 @@ export function layoutTree(diagram: DiagramModel): TreeLayout {
     return x;
   };
   const top0 = margin + T.top;
+  const rowHeights: number[] = [];
+  const heightOf = (g: Grown) =>
+    hand
+      ? (g.icon ? design.composition!.iconBox.height : hand.height) / unit +
+        ((texts.get(g.id)?.length ?? 1) - 1) * TYPE.boxName.size
+      : g.id === rootId
+        ? T.root.h
+        : T.h;
+  if (hand)
+    for (const g of grown) {
+      const d = depth.get(g.id) ?? 0;
+      rowHeights[d] = Math.max(rowHeights[d] ?? 0, heightOf(g));
+    }
   const yOf = (d: number): number => top0 + T.root.h / 2 + d * T.row;
 
   const colors = boxColors(diagram);
-  const nodes: TreePlaced[] = grown.map((g) => {
-    const root = g.id === rootId;
-    const d = depth.get(g.id) ?? 0;
-    const cx = xOf(g.id);
-    const cy = yOf(d);
-    const w = widthOf(g);
-    const h = root ? T.root.h : T.h;
-    const lines = texts.get(g.id) ?? [];
-    const baselines =
-      lines.length === 1 ? [cy + T.oneY] : root ? [cy + T.root.nameY, cy + T.root.hashY] : [cy + T.hashY, cy + T.nameY];
-    const parent = parents.get(g.id);
-    const color: ColorKey = root ? T.rootColor : T.color;
-    colors.set(g.id, color);
-    const cw = cardW(g);
-    return {
-      id: g.id,
-      kind: g.kind,
-      depth: d,
-      ...(parent !== undefined ? { parent } : {}),
-      children: g.children,
-      step: g.step,
-      event: g.event,
-      ...(g.hash !== undefined ? { hash: g.hash } : {}),
-      root,
-      x: cx - w / 2,
-      y: cy - h / 2,
-      w,
-      h,
-      cx,
-      cy,
-      color,
-      lines: lines.map((line) => line.text),
-      baselines,
-      styles: lines.map((line) => line.style),
-      ...(hasCard(g) ? { card: { x: cx - cw / 2, y: cy + T.card.drop - T.card.h / 2, w: cw, h: T.card.h, text: g.id } } : {}),
-    };
-  });
+  if (art) for (const n of art.nodes) colors.set(n.id, n.color);
+  const nodes: TreePlaced[] =
+    art?.nodes ??
+    grown.map((g) => {
+      const root = g.id === rootId;
+      const d = depth.get(g.id) ?? 0;
+      const cx = xOf(g.id);
+      const cy = hand
+        ? x0 +
+          rowHeights.slice(0, d).reduce((sum, h) => sum + h + hand.rowGap / unit, 0) +
+          rowHeights[d]! / 2
+        : yOf(d);
+      const w = widthOf(g);
+      const h = heightOf(g);
+      const lines = texts.get(g.id) ?? [];
+      const baselines = hand
+        ? lines.map(
+            (line, i) =>
+              cy +
+              (g.icon ? (design.box.icon + design.composition!.iconBox.gap / unit) / 2 : 0) +
+              (i - (lines.length - 1) / 2) * TYPE.boxName.size +
+              line.style.size * 0.35,
+          )
+        : lines.length === 1
+          ? [cy + T.oneY]
+          : root
+            ? [cy + T.root.nameY, cy + T.root.hashY]
+            : [cy + T.hashY, cy + T.nameY];
+      const parent = parents.get(g.id);
+      const color: ColorKey = root ? T.rootColor : T.color;
+      colors.set(g.id, color);
+      const cw = cardW(g);
+      return {
+        id: g.id,
+        ...(g.name === undefined ? {} : { name: g.name }),
+        kind: g.kind,
+        depth: d,
+        ...(parent !== undefined ? { parent } : {}),
+        children: g.children,
+        step: g.step,
+        event: g.event,
+        ...(g.hash !== undefined ? { hash: g.hash } : {}),
+        root,
+        ...(reached.has(g.id) ? { reached: true as const } : {}),
+        ...(g.icon ? { icon: g.icon } : {}),
+        ...(g.main ? { main: true } : {}),
+        x: cx - w / 2,
+        y: cy - h / 2,
+        w,
+        h,
+        cx,
+        cy,
+        color,
+        lines: lines.map((line) => line.text),
+        baselines,
+        styles: lines.map((line) => line.style),
+        ...(hasCard(g)
+          ? {
+              card: {
+                x: cx - cw / 2,
+                y: cy + T.card.drop - T.card.h / 2,
+                w: cw,
+                h: T.card.h,
+                text: g.name ?? g.id,
+              },
+            }
+          : {}),
+      };
+    });
   const placed = new Map(nodes.map((n) => [n.id, n]));
 
   // 子から親への木の線。子の段と親の段の間の高さで横に渡る
-  const links: TreeLink[] = nodes.flatMap((p) =>
-    p.children.flatMap((id): TreeLink[] => {
-      const c = placed.get(id);
-      if (!c) return [];
-      const mid = (c.y + p.y + p.h) / 2;
-      const points: Point[] = [
-        [c.cx, c.y - LOOK.edge.inset],
-        [c.cx, mid],
-        [p.cx, mid],
-        [p.cx, p.y + p.h + LOOK.edge.inset],
-      ];
-      return [{ from: c.id, to: p.id, step: p.step, event: p.event, points }];
-    }),
-  );
+  const links: TreeLink[] =
+    art?.links ??
+    nodes.flatMap((p) =>
+      p.children.flatMap((id): TreeLink[] => {
+        const c = placed.get(id);
+        if (!c) return [];
+        const mid = (c.y + p.y + p.h) / 2;
+        const points: Point[] = [
+          [c.cx, c.y - (hand ? 0 : LOOK.edge.inset)],
+          [c.cx, mid],
+          [p.cx, mid],
+          [p.cx, p.y + p.h + (hand ? 0 : LOOK.edge.inset)],
+        ];
+        const later = c.step > p.step || (c.step === p.step && c.event > p.event) ? c : p;
+        return [{ from: c.id, to: p.id, step: later.step, event: later.event, points }];
+      }),
+    );
 
   // 木でない箱は、木の右に根の上端の高さから縦に並べる。根と箱の間の線に名前を書く時は、名前の分だけ根から離す
-  const rooms = slotRooms(diagram);
-  const treeRight = Math.max(x0, ...nodes.flatMap((n) => [n.x + n.w, ...(n.card ? [n.card.x + n.card.w] : [])]));
+  const treeRight = Math.max(
+    x0,
+    ...nodes.flatMap((n) => [n.x + n.w, ...(n.card ? [n.card.x + n.card.w] : [])]),
+  );
   const rootBox = nodes.find((n) => n.root);
   const ids = new Set(diagram.boxes.map((b) => b.id));
-  const named = edgesOf(diagram).flatMap(({ edge }) => (edge.label !== undefined && (ids.has(edge.from) || ids.has(edge.to)) ? [labelWidth(edge.label) + LOOK.label.padX * 2] : []));
+  const named = edgesOf(diagram).flatMap(({ edge }) =>
+    edge.label !== undefined && (ids.has(edge.from) || ids.has(edge.to))
+      ? [labelWidth(edge.label) + LOOK.label.padX * 2]
+      : [],
+  );
   // 根と箱を行きと帰りで結ぶ線は離して2本引くので、2つの段の番号が運ぶ物の待つ所と着く所を避けて真ん中に並ぶ長さまで、根から離す (#3607)
   const lines = edgesOf(diagram).map(({ edge }) => edge);
-  const paired = lines.flatMap((edge) => (edge.from !== edge.to && (ids.has(edge.from) || ids.has(edge.to)) && lines.some((o) => o.from === edge.to && o.to === edge.from) ? [pairReach(edge.carry)] : []));
+  const paired = lines.flatMap((edge) =>
+    edge.from !== edge.to &&
+    (ids.has(edge.from) || ids.has(edge.to)) &&
+    lines.some((o) => o.from === edge.to && o.to === edge.from)
+      ? [pairReach(edge.carry)]
+      : [],
+  );
   const rootRight = rootBox ? rootBox.x + rootBox.w : x0;
-  const boxX = Math.max(treeRight + T.boxGap, rootRight + Math.max(0, ...named) + gap * 2, rootRight + Math.max(0, ...paired));
-  let by = rootBox?.y ?? top0;
+  const outerBoxX = Math.max(
+    treeRight + T.boxGap,
+    rootRight + Math.max(0, ...named) + gap * 2,
+    rootRight + Math.max(0, ...paired),
+  );
+  const paperWidth = art
+    ? readerUnit(Math.max(READER_LOOK.width, art.width * unit + READER_LOOK.padding * 2))
+    : 0;
+  let by = art && rootBox ? rootBox.cy - stackHeight / 2 : (rootBox?.y ?? top0);
+  // 手書き風では、根の段の空いた側の端に置く。根から離す長さが足りない時は、右へ紙を広げる
+  const apart = Math.max(
+    readerUnit(READER_LOOK.tree.aside),
+    ...named.map((n) => n + gap * 2),
+    ...paired,
+  );
+  const asideX = (w: number): number => {
+    const edge = readerUnit(READER_LOOK.padding);
+    const right = paperWidth - edge - w;
+    if (right >= rootRight + apart) return right;
+    return rootBox && edge + w + apart <= rootBox.x ? edge : rootRight + apart;
+  };
   const boxes: SceneBox[] = diagram.boxes.map((b) => {
-    // 形を持つ箱は、中身が形の内に収まる大きさにする (#3520)
-    const fit = shapedSize(diagram, b.id, Math.max(boxWidth(diagram, b.id, true), slotBoxWidth(rooms.get(b.id), b.icon !== undefined, B.padX)), true, rooms);
-    const { w, h } = fit;
+    const { fit, h } = boxFit(b);
+    const { w } = fit;
+    const boxX = art ? asideX(w) : outerBoxX;
     const y = by;
     by += h + gap;
     const box: SceneBox = {
@@ -303,6 +543,7 @@ export function layoutTree(diagram: DiagramModel): TreeLayout {
       x: boxX,
       y,
       ...fit,
+      h,
       cx: boxX + w / 2,
       cy: y + h / 2,
     };
@@ -338,6 +579,13 @@ export function layoutTree(diagram: DiagramModel): TreeLayout {
 
   const layout: TreeLayout = {
     kind: "tree",
+    ...((art || compact) && nodes.length
+      ? { artworkTop: Math.min(...nodes.map((n) => n.y)) - 1 }
+      : {}),
+    ...(art || compact ? { compact: true } : {}),
+    ...(art ? { choiceColumns: true } : {}),
+    ...(art ? { art: { pieces: art.pieces, joints: art.joints } } : {}),
+    ...(art && trails.size ? { wireLegend: pathLegend(path, diagram.strip?.title, lang) } : {}),
     width: 0,
     height: 0,
     regions: [],
@@ -352,6 +600,7 @@ export function layoutTree(diagram: DiagramModel): TreeLayout {
     nodes,
     links,
     runs,
+    ...(trails.size ? { trails } : {}),
   };
   layout.badges = badgesOf(diagram, layout, outward);
   layout.labels = labelsOf(diagram, layout, outward);
@@ -361,10 +610,13 @@ export function layoutTree(diagram: DiagramModel): TreeLayout {
   const points = edges.flatMap((e) => e.points);
   const right = Math.max(...solids.map((r) => r.x + r.w), ...points.map(([x]) => x), x0);
   const bottom = Math.max(...solids.map((r) => r.y + r.h), ...points.map(([, y]) => y), top0);
-  const width = Math.max(right + margin, stripNeed(diagram) + margin * 2);
-  const strip = layoutStrip(diagram, margin, bottom + gap, width - margin * 2);
+  const width = art
+    ? Math.max(paperWidth, right + readerUnit(READER_LOOK.padding))
+    : Math.max(right + margin, stripNeed(diagram) + margin * 2);
+  const strip = art ? undefined : layoutStrip(diagram, margin, bottom + gap, width - margin * 2);
   layout.width = width;
-  layout.height = (strip ? strip.y + strip.h : bottom) + margin;
+  layout.height =
+    (strip ? strip.y + strip.h : bottom) + (art ? readerUnit(READER_LOOK.padding) : margin);
   if (strip) layout.strip = strip;
   // 中身の帯だけを書き換える段の番号は帯の左上に置くので、帯を置いた後に決め直す
   layout.badges = badgesOf(diagram, layout, outward);
@@ -447,7 +699,8 @@ function badgesOf(diagram: DiagramModel, layout: TreeLayout, outward: Map<SceneE
 
 /** 木の線の上の段の番号の点。最初の曲がり角から横の線に沿って進め、横の線が短い時は縦の線の真ん中の脇に置く */
 function onLink(points: Point[], free: (p: Point) => boolean): Point | undefined {
-  const [p0, p1, p2] = points as [Point, Point, Point];
+  // 親の真下の子は、曲がり角の無い線で上がる
+  const [p0, p1, p2 = p1] = points as [Point, Point, Point?];
   const flat = Math.abs(p2[0] - p1[0]);
   const { r, inset } = LOOK.badge;
   if (flat >= LOOK.tree.badgeAlong + r) {
@@ -494,13 +747,31 @@ function labelsOf(
   for (const e of layout.edges) {
     const source = diagram.steps[e.step]?.events[e.event];
     if (source?.type !== "edge" || source.label === undefined) continue;
-    const seen = layout.badges.filter((b) => b.step <= e.step).map((b) => badgeRect([b.x, b.y]));
+    // 手書き風の図は、段の番号を図の中に出さない
+    const seen = (layout.art ? [] : layout.badges)
+      .filter((b) => b.step <= e.step)
+      .map((b) => badgeRect([b.x, b.y]));
     // 行きと帰りで離した線の名前はずらした側に置き、反対の側 (組の相手の線の側) は探さない (#3607)
     const side = source.labelSide ?? outward.get(e);
     labels.push(
       placeLabel(
-        { step: e.step, event: e.event, text: source.label, points: e.points, color: e.color, ...(side ? { side } : {}), ...(outward.has(e) ? {} : { flip: true }) },
-        { hard: [...layout.nodes, ...layout.boxes], soft: [...cards, ...labels.filter((l) => l.step === e.step)], touch: seen },
+        {
+          step: e.step,
+          event: e.event,
+          text: source.label,
+          points: e.points,
+          color: e.color,
+          ...(readerParts()
+            ? { offset: READER_LOOK.treeTrail.caption / (currentDesign().type?.unit ?? 1) }
+            : {}),
+          ...(side ? { side } : {}),
+          ...(outward.has(e) ? {} : { flip: true }),
+        },
+        {
+          hard: [...layout.nodes, ...layout.boxes],
+          soft: [...cards, ...labels.filter((l) => l.step === e.step)],
+          touch: seen,
+        },
       ),
     );
   }

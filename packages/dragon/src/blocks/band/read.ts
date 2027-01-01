@@ -35,7 +35,7 @@ export interface BandMessages {
 const NO_LINES: readonly string[] = ["act", "group", "end", "strip", "set", "note"];
 
 /** 量の行き先の図の箱に書けない属性 */
-const NO_BOX_ATTRS: readonly string[] = ["note", "icon", "link"];
+const NO_BOX_ATTRS: readonly string[] = ["note", "link", "pattern"];
 
 /** 小数の足し算の端数を丸めた数の字 */
 const num = (value: number): string => String(Number(value.toFixed(10)));
@@ -116,8 +116,9 @@ export const reading: BlockReading<BandMessages> = {
       sankeyOver: (box, out, inflow) => `${box} から出る量の和 ${out} が、${box} に入る量の和 ${inflow} より大きい。出る量は入る量の内に収める`,
       sankeyNoChip: "量の行き先の図の線は、札と置く側 (tag、carry、side) を書けない。量の札は線の名前を出す",
       sankeyNoLine: (word) => `sankey (量の行き先の図) には ${word} の行を書けない`,
-      sankeyNoBoxAttr: (key) => `量の行き先の図の箱には ${key} を書けない。箱は名前と色だけを持つ`,
-      sankeyBadShape: "sankey (量の行き先の図) の shape には rows と treemap を書ける。rows は段ごとに図の幅いっぱいの帯を1行ずつ上から積み、treemap は全量の四角を段ごとに量の面積に割る",
+      sankeyNoBoxAttr: (key) =>
+        `量の行き先の図の箱には ${key} を書けない。箱には名前、色、絵を書ける`,
+      sankeyBadShape: `sankey (量の行き先の図) の shape には ${SANKEY_SHAPES.join("、")} のどれかを書く`,
     },
     en: {
       sankeyNoAmount: "A line in a sankey diagram takes its amount after the :, like 40% or 1,200",
@@ -127,8 +128,9 @@ export const reading: BlockReading<BandMessages> = {
       sankeyOver: (box, out, inflow) => `The amounts leaving ${box} add up to ${out}, more than the ${inflow} that comes into ${box}. Keep what leaves a box within what comes in`,
       sankeyNoChip: "Lines in a sankey diagram take no tag, carry or side. The amount chip shows the line label",
       sankeyNoLine: (word) => `A sankey diagram takes no ${word} lines`,
-      sankeyNoBoxAttr: (key) => `A box in a sankey diagram takes no ${key}. A box has only a name and a color`,
-      sankeyBadShape: "A sankey diagram takes rows or treemap for shape. rows stacks one full-width bar per step from the top, and treemap splits one square of the whole into areas by amount, step by step",
+      sankeyNoBoxAttr: (key) =>
+        `A box in a sankey diagram takes no ${key}. A box can have a name, color and icon`,
+      sankeyBadShape: `Write one of ${SANKEY_SHAPES.join(", ")} for the shape of a sankey diagram`,
     },
   },
 };

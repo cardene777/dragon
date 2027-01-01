@@ -37,7 +37,9 @@ export function walkLine(walk: MainWalk, line: { from: string; to: string }, isC
 }
 
 /** 判断。名札と問い */
-export interface FlowChoice {
+import type { BoxPlacement } from "../../layout/placement";
+
+export interface FlowChoice extends BoxPlacement {
   id: string;
   name: string;
 }

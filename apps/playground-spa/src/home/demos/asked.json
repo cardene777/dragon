@@ -1,0 +1,20 @@
+{
+  "kind": "architecture",
+  "title": "写真を上げてから見られるまで",
+  "boxes": [
+    { "id": "phone", "name": "スマホ", "icon": "smartphone" },
+    { "id": "store", "name": "写真の置き場", "icon": "image" },
+    { "id": "small", "name": "縮める係", "icon": "bolt", "main": true },
+    { "id": "page", "name": "写真のページ", "icon": "globe" }
+  ],
+  "steps": [
+    { "title": "上げる", "lines": [{ "from": "phone", "to": "store", "text": "写真を送る" }] },
+    {
+      "title": "見せる",
+      "lines": [
+        { "from": "store", "to": "small", "text": "届いた" },
+        { "from": "small", "to": "page", "text": "軽い写真" }
+      ]
+    }
+  ]
+}

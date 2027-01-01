@@ -1,0 +1,19 @@
+// Best-selling shoes compared with sideways bars.
+chart Shoes sold by type [shape: bar, unit: pairs]
+item run as Running [color: green]
+item walk as Walking
+item kids as Kids
+item rain as Rain
+item leather as Leather
+about run: A new color came out, so 80 more pairs sold than the month before.
+about walk: About the same as always. Popular with people in their 60s.
+about kids: More than last month, just before the new school term.
+about rain: It rained little, so few were sold.
+about leather: Few pairs, but second in sales because of the price.
+step Compare
+  say Running shoes sold the most.
+  set run: 320
+  set walk: 210
+  set kids: 145
+  set rain: 90
+  set leather: 62

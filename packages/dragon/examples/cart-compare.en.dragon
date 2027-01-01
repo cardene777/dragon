@@ -1,0 +1,13 @@
+// The order page's numbers before and after a fix.
+compare The order page before and after
+column before as Before
+column after as After [color: blue]
+about Fields to fill: The address now fills in from the postcode.
+about Time to finish: The average time of 100 testers.
+about Gave up: Shoppers who filled the cart but did not buy.
+about Questions: Requests a month asking how the page works.
+step Before and after
+  row Fields to fill: 12, 4
+  row Time to finish: 5 min, 1 min
+  row Gave up: 40%, 15%
+  row Questions: 38, 9

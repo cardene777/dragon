@@ -46,6 +46,8 @@ export interface CoreFieldMessages extends ReadMessages {
   pattern: (forbidden: Forbidden | undefined) => string;
   minItems: (limit: number) => string;
   maxItems: (limit: number) => string;
+  minProperties: (limit: number) => string;
+  dependencies: (field: string, required: string) => string;
   minimum: (limit: number) => string;
   /** `limit` ちょうどは書けず、それより大きい数だけを書ける決まり (点の見た目の 1 点の件数、#3635) */
   exclusiveMinimum: (limit: number) => string;
@@ -99,11 +101,16 @@ const ja: CoreFieldMessages = {
     forbidden ? `${forbidden.space ? "空白と " : ""}${forbidden.chars.join(" ")} は使えない` : "使えない字が入っている",
   minItems: (limit) => `${limit} つ以上書く`,
   maxItems: (limit) => `${limit} つまでにする`,
+  minProperties: (limit) => `欄を${limit}つ以上書く`,
+  dependencies: (field, required) => `${field}を書く時は${required}の欄が要る`,
   minimum: (limit) => `${limit} 以上にする`,
   exclusiveMinimum: (limit) => `${limit} より大きい数にする`,
   maximum: (limit) => `${limit} 以下にする`,
   const: (value) => `${value} にする`,
-  not: (allowed) => (allowed ? `${allowed.field} の欄は kind が ${allowed.kind} の時だけ書ける` : "この欄の組み合わせは書けない"),
+  not: (allowed) =>
+    allowed
+      ? `${allowed.field} の欄は kind が ${allowed.kind} の時だけ書ける`
+      : "この欄の組み合わせは書けない",
   kindOnly: (types, kind) => `${types.join(" と ")} の出来事は kind が ${kind} の時だけ書ける`,
   hex: (min, max) => `0 から 9 と a から f の字で ${min} から ${max} 字にする`,
   ratio: "分数 (2/3) か百分率 (97%) で書く",
@@ -127,15 +134,23 @@ const en: CoreFieldMessages = {
       : "Contains characters that are not allowed",
   minItems: (limit) => `Write at least ${plural(limit, "item")}`,
   maxItems: (limit) => `Write at most ${plural(limit, "item")}`,
+  minProperties: (limit) => `Write at least ${plural(limit, "field")}`,
+  dependencies: (field, required) => `The ${required} field is required when ${field} is present`,
   minimum: (limit) => `Use ${limit} or greater`,
   exclusiveMinimum: (limit) => `Use a number greater than ${limit}`,
   maximum: (limit) => `Use ${limit} or less`,
   const: (value) => `Use ${value}`,
-  not: (allowed) => (allowed ? `The ${allowed.field} field is allowed only when kind is ${allowed.kind}` : "This combination of fields is not allowed"),
+  not: (allowed) =>
+    allowed
+      ? `The ${allowed.field} field is allowed only when kind is ${allowed.kind}`
+      : "This combination of fields is not allowed",
   kindOnly: (types, kind) => `${types.join(" and ")} events are allowed only when kind is ${kind}`,
   hex: (min, max) => `Use ${min} to ${max} characters of 0-9 and a-f`,
   ratio: "Write a fraction (2/3) or a percentage (97%)",
-  anyOf: (fields) => (fields.length > 0 ? `Write one of the ${fields.join(" or ")} fields` : "Does not match any of the allowed shapes"),
+  anyOf: (fields) =>
+    fields.length > 0
+      ? `Write one of the ${fields.join(" or ")} fields`
+      : "Does not match any of the allowed shapes",
   oneOf: "Match exactly one of the allowed shapes",
   discriminator: (tag, values) => `${tag} is one of ${values.join(" / ")}`,
 };

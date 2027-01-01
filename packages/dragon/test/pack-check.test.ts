@@ -24,8 +24,10 @@ interface Result {
 }
 
 const require_ = createRequire(import.meta.url);
-const { 入口を導く, 型の確かめの中身, 型を持つ入口, 結果をまとめる } = require_("../scripts/lib/pack-check.mjs") as {
-  入口を導く: (manifest: unknown) => Entry[];
+const { 入口を導く, 型の確かめの中身, 型を持つ入口, 結果をまとめる } = require_(
+  "../scripts/lib/pack-check.mjs",
+) as {
+  入口を導く: (manifest: unknown, packedPaths?: readonly string[]) => Entry[];
   型を持つ入口: (manifest: unknown) => string[];
   型の確かめの中身: (names: string[]) => { mts: string; cts: string };
   結果をまとめる: (results: Result[]) => { 通った: boolean; 文: string[] };
@@ -50,7 +52,13 @@ const key = (entry: Entry): string => `${entry.入れ方} ${entry.名前}`;
 
 describe("確かめる入口 (#3023)", () => {
   it("entries-derived-from-exports", () => {
-    const entries = 入口を導く(current()).map(key).sort();
+    const entries = 入口を導く(current(), [
+      "dist/logos/01.js",
+      "dist/logos/17.js",
+      "dist/logos/01.js.map",
+    ])
+      .map(key)
+      .sort();
     expect(entries).toEqual(
       [
         "import @cardenelabs/dragon",
@@ -76,6 +84,12 @@ describe("確かめる入口 (#3023)", () => {
         // 軽い入口だけを読む頁が帯つきの図を置く入口 (#3789)
         "import @cardenelabs/dragon/light/frame",
         "require @cardenelabs/dragon/light/frame",
+        "import @cardenelabs/dragon/site",
+        "require @cardenelabs/dragon/site",
+        "import @cardenelabs/dragon/logos/01.js",
+        "require @cardenelabs/dragon/logos/01.js",
+        "import @cardenelabs/dragon/logos/17.js",
+        "require @cardenelabs/dragon/logos/17.js",
       ].sort(),
     );
   });
@@ -85,12 +99,28 @@ describe("確かめる入口 (#3023)", () => {
   });
 
   it("wildcard-subpath-refused", () => {
-    expect(() => 入口を導く({ name: "x", exports: { ".": "./a.js", "./parts/*": "./parts/*.js" } })).toThrow(/\*/);
+    expect(() =>
+      入口を導く({ name: "x", exports: { ".": "./a.js", "./parts/*": "./parts/*.js" } }),
+    ).toThrow(/\*/);
   });
 
   it("typed-entries", () => {
-    expect(型を持つ入口(current()).sort()).toEqual([NAME, "@cardenelabs/dragon/capture", "@cardenelabs/dragon/embed", "@cardenelabs/dragon/export", "@cardenelabs/dragon/frame", "@cardenelabs/dragon/header", "@cardenelabs/dragon/light", "@cardenelabs/dragon/light/frame", "@cardenelabs/dragon/node"]);
-    expect(型を持つ入口(released0350).sort(), "条件のどれかに型があれば型を持つ入口").toEqual([NAME, "@cardenelabs/dragon/export"]);
+    expect(型を持つ入口(current()).sort()).toEqual([
+      NAME,
+      "@cardenelabs/dragon/capture",
+      "@cardenelabs/dragon/embed",
+      "@cardenelabs/dragon/export",
+      "@cardenelabs/dragon/frame",
+      "@cardenelabs/dragon/header",
+      "@cardenelabs/dragon/light",
+      "@cardenelabs/dragon/light/frame",
+      "@cardenelabs/dragon/node",
+      "@cardenelabs/dragon/site",
+    ]);
+    expect(型を持つ入口(released0350).sort(), "条件のどれかに型があれば型を持つ入口").toEqual([
+      NAME,
+      "@cardenelabs/dragon/export",
+    ]);
   });
 
   it("type-check-sources-import-every-typed-entry", () => {
@@ -152,8 +182,14 @@ describe("入れた dragon の答え (#3589)", () => {
     const check = answers.SVGを確かめる;
     expect(check, "lib/pack-check.mjs が SVGを確かめる を書き出さない").toBeTypeOf("function");
     if (!check) return;
-    expect(check('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>').通った, "SVG の中身を落とした").toBe(true);
-    expect(check('<?xml version="1.0" encoding="UTF-8"?>\n<svg viewBox="0 0 10 10"></svg>').通った, "XML の宣言で始まる SVG を落とした").toBe(true);
+    expect(
+      check('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>').通った,
+      "SVG の中身を落とした",
+    ).toBe(true);
+    expect(
+      check('<?xml version="1.0" encoding="UTF-8"?>\n<svg viewBox="0 0 10 10"></svg>').通った,
+      "XML の宣言で始まる SVG を落とした",
+    ).toBe(true);
     expect(check(undefined).通った, "file が出来ていない回を通した").toBe(false);
     expect(check("<!doctype html><html></html>").通った, "HTML の中身を SVG と読んだ").toBe(false);
     expect(check("").通った, "空の file を通した").toBe(false);

@@ -51,6 +51,7 @@ function readCommit(source: SourceLine, state: ParseState): GitCommit {
   const hash = attrs.get("hash");
   if (hash && !HASH.test(hash.value)) throw fail(source, hash.at, m.badHash);
   const note = attrs.get("note")?.value;
+  const tag = attrs.get("tag")?.value;
   figure.git.commits.add(id);
   // HEAD は積んだ枝を指していれば新しい commit へ進み、当て直しでは枝から離れていれば付いていく。最初の commit を積んだ枝を HEAD が指す (#3632)
   const { head } = figure.git;
@@ -68,6 +69,7 @@ function readCommit(source: SourceLine, state: ParseState): GitCommit {
     ...(merge !== undefined ? { merge } : {}),
     ...(hash ? { hash: hash.value } : {}),
     ...(note !== undefined ? { note } : {}),
+    ...(tag !== undefined ? { tag } : {}),
   };
 }
 
@@ -93,6 +95,7 @@ export const reading: BlockReading<CommitMessages> = {
         `commit ${e.id} ${ON} ${e.branch}${e.copy === undefined ? "" : ` ${COPY} ${e.copy}`}${e.merge === undefined ? "" : ` ${MERGE} ${e.merge}`}${attrs([
           ["hash", e.hash],
           ["note", e.note],
+          ["tag", e.tag],
         ])}`,
     },
   },

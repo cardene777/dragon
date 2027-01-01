@@ -31,8 +31,17 @@ function stepLine(file: string, step: number): number {
 
 // 命令は子の Node を起こし、混んだ機械で 1 件の上限 (10 秒) を超えた (#3738)。file を読み込む段で済ませ、件はその出力を読む
 const CHECKED = await atLoad("時間軸の枠に掛かる図を命令で調べる", async () => ({
-  json: await runCli(["check", TIME_EDGE, "--layout", "--json", "--lang", "ja"]),
-  en: await runCli(["check", TIME_EDGE, "--layout", "--lang", "en"]),
+  json: await runCli([
+    "check",
+    TIME_EDGE,
+    "--layout",
+    "--design",
+    "classic",
+    "--json",
+    "--lang",
+    "ja",
+  ]),
+  en: await runCli(["check", TIME_EDGE, "--layout", "--design", "classic", "--lang", "en"]),
 }));
 
 describe("時間軸の部品が囲みの枠に掛かると知らせる (#3527)", () => {

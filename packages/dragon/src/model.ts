@@ -9,7 +9,7 @@
  * 版2の原本を足す前と同じ図からは同じ id の SVG を描く。
  */
 import { lifelinesOf } from "./blocks/lifeline/read";
-import { readyParts } from './kinds/registry';
+import { readyParts } from "./kinds/registry";
 import type { Diagram, DiagramBlocks, DiagramModel, TryItem } from "./schema";
 
 /** この道具が読める原本の版。版1の原本は読む時にこの版へ移す (#3346) */
@@ -38,6 +38,10 @@ export const HOMES = [
   ["circle", "venn.sets"],
   ["gauge", "gauge"],
   ["card", "cards.items"],
+  ["comparison", "columns"],
+  ["value-scale", "valueScale"],
+  ["density", "density"],
+  ["annotation", "annotation"],
 ] as const satisfies readonly (readonly [keyof DiagramBlocks, string])[];
 
 type Obj = Record<string, unknown>;
@@ -50,7 +54,7 @@ const blank = (value: unknown): boolean => value === undefined || (Array.isArray
  * 版1に無かった欄のうち、描く処理の形と原本の根に同じ形で置く欄。
  * 量の図 (#3560) の見た目と項目、2つの軸で置く図 (#3622) の軸と課題、回り続ける図の見た目 (#3638)、量の行き先の図の見た目 (#3641)
  */
-const ROOTED = ["chart", "matrix", "cycle", "sankey"] as const;
+const ROOTED = ["chart", "matrix", "cycle", "sankey", "architecture", "placement"] as const;
 
 /** `from` の `ROOTED` の欄のうち、書いた欄だけ */
 const rooted = (from: object): Obj => Object.fromEntries(ROOTED.flatMap((key) => ((from as Obj)[key] === undefined ? [] : [[key, (from as Obj)[key]]])));
@@ -65,7 +69,14 @@ const rooted = (from: object): Obj => Object.fromEntries(ROOTED.flatMap((key) =>
  */
 export function fromModel(model: DiagramModel, version: number): Diagram {
   const own = readyParts(model.kind)?.model;
-  if (own) return own.from(model, version);
+  if (own)
+    return {
+      ...own.from(model, version),
+      ...(model.placement ? { placement: model.placement } : {}),
+      ...(model.about?.length ? { about: model.about } : {}),
+      ...(model.info?.length ? { info: model.info } : {}),
+      ...(model.menu ? { menu: model.menu } : {}),
+    };
   const source = model as unknown as Obj;
   const blocks: Obj = {};
   if (model.kind === "try" && model.try?.stage !== undefined) {
@@ -77,6 +88,11 @@ export function fromModel(model: DiagramModel, version: number): Diagram {
     if (!blank(model.try?.checks)) blocks.check = model.try?.checks;
   } else if (model.kind === "flow") {
     if (!blank(model.boxes)) blocks.box = model.boxes;
+    if (
+      model.placement ||
+      model.regions?.some((group) => group.move || group.pad !== undefined || group.parent)
+    )
+      if (!blank(model.regions)) blocks.group = model.regions;
     if (!blank(model.flow?.choices)) blocks.choice = model.flow?.choices;
     if (model.strip !== undefined) blocks.strip = model.strip;
     if (!blank(model.flow?.paths)) blocks.path = model.flow?.paths;
@@ -92,21 +108,51 @@ export function fromModel(model: DiagramModel, version: number): Diagram {
     version,
     kind: model.kind,
     title: model.title,
+    ...(model.flowLayout ? { flowLayout: model.flowLayout } : {}),
+    ...(model.about?.length ? { about: model.about } : {}),
+    ...(model.info?.length ? { info: model.info } : {}),
+    ...(model.carry ? { carry: model.carry } : {}),
+    ...(model.menu !== undefined ? { menu: model.menu } : {}),
     ...(model.view !== undefined ? { view: model.view } : {}),
     // 箱の説明の見せ方 (#3877) も、見せ方と同じく根の欄のまま移す
     ...(model.note !== undefined ? { note: model.note } : {}),
     ...(model.layout !== undefined ? { layout: model.layout } : {}),
+    ...(model.numbers ? { numbers: model.numbers } : {}),
     ...(model.routes !== undefined ? { routes: model.routes } : {}),
     ...(model.define !== undefined ? { define: model.define } : {}),
     ...rooted(source),
+    ...(model.compare ? { compare: model.compare } : {}),
     // 列の図の見た目 (#3625) は版1に無かった欄なので、`HOMES` を通さず根の欄 (`lineup`) に移す
-    ...(model.lineup?.shape !== undefined ? { lineup: { shape: model.lineup.shape } } : {}),
+    ...(model.lineup?.shape !== undefined || model.lineup?.unit !== undefined
+      ? {
+          lineup: {
+            ...(model.lineup.shape ? { shape: model.lineup.shape } : {}),
+            ...(model.lineup.unit ? { unit: model.lineup.unit } : {}),
+          },
+        }
+      : {}),
     // 集合の重なりの図の見た目 (#3635) も同じく根の欄 (`venn`) に移す。集まりは `HOMES` の `circle` が移す
-    ...(model.venn?.shape !== undefined ? { venn: { shape: model.venn.shape, ...(model.venn.unit !== undefined ? { unit: model.venn.unit } : {}) } } : {}),
+    ...(model.venn && (model.venn.shape !== undefined || model.venn.unitLabel !== undefined)
+      ? {
+          venn: {
+            ...(model.venn.shape ? { shape: model.venn.shape } : {}),
+            ...(model.venn.unit !== undefined ? { unit: model.venn.unit } : {}),
+            ...(model.venn.unitLabel ? { unitLabel: model.venn.unitLabel } : {}),
+          },
+        }
+      : {}),
     // 時系列図の見た目 (#3720) も根の欄 (`sequence`) に移す。生存線の並びは箱の並びから組み直せるので書かない
     ...(model.sequence?.shape !== undefined ? { sequence: { shape: model.sequence.shape } } : {}),
     // 選べる図の見た目 (#3873) も根の欄 (`try`) に移す
-    ...(model.try?.shape !== undefined ? { try: { shape: model.try.shape } } : {}),
+    ...(model.operationShape ? { operationShape: model.operationShape } : {}),
+    ...(model.try?.shape || model.try?.unit
+      ? {
+          try: {
+            ...(model.try.shape ? { shape: model.try.shape } : {}),
+            ...(model.try.unit ? { unit: model.try.unit } : {}),
+          },
+        }
+      : {}),
     blocks: blocks as DiagramBlocks,
     steps: model.steps,
     // 場面 (#3878) は、段と同じく根の欄のまま移す
@@ -128,7 +174,14 @@ export const isVersion1 = (input: unknown): input is Obj =>
  */
 export function toModel(diagram: Diagram): DiagramModel {
   const own = readyParts(diagram.kind)?.model;
-  if (own) return own.to(diagram);
+  if (own)
+    return {
+      ...own.to(diagram),
+      ...(diagram.placement ? { placement: diagram.placement } : {}),
+      ...(diagram.about?.length ? { about: diagram.about } : {}),
+      ...(diagram.info?.length ? { info: diagram.info } : {}),
+      ...(diagram.menu ? { menu: diagram.menu } : {}),
+    };
   const b = diagram.blocks;
   const boxes = b.box ?? [];
   if (diagram.kind === "try")
@@ -136,45 +189,67 @@ export function toModel(diagram: Diagram): DiagramModel {
       version: MODEL_VERSION,
       kind: diagram.kind,
       title: diagram.title,
+      ...(diagram.about?.length ? { about: diagram.about } : {}),
+      ...(diagram.info?.length ? { info: diagram.info } : {}),
+      ...(diagram.menu !== undefined ? { menu: diagram.menu } : {}),
       ...(diagram.view !== undefined ? { view: diagram.view } : {}),
       ...(diagram.define !== undefined ? { define: diagram.define } : {}),
       boxes,
       steps: diagram.steps,
+      ...(diagram.operationShape ? { operationShape: diagram.operationShape } : {}),
       try: {
         parts: b.part ?? [],
         items: (b.item ?? []) as TryItem[],
         ...(b.side !== undefined ? { sides: b.side } : {}),
         ...(b.check !== undefined ? { checks: b.check } : {}),
         ...(b.stage !== undefined ? { stage: b.stage } : {}),
-        ...(diagram.try !== undefined ? { shape: diagram.try.shape } : {}),
+        ...(diagram.try?.shape ? { shape: diagram.try.shape } : {}),
+        ...(diagram.try?.unit ? { unit: diagram.try.unit } : {}),
       },
     };
   if (diagram.kind === "flow")
     return {
       version: MODEL_VERSION,
       kind: diagram.kind,
+      ...(diagram.flowLayout ? { flowLayout: diagram.flowLayout } : {}),
       title: diagram.title,
+      ...(diagram.about?.length ? { about: diagram.about } : {}),
+      ...(diagram.info?.length ? { info: diagram.info } : {}),
+      ...(diagram.menu !== undefined ? { menu: diagram.menu } : {}),
       ...(diagram.view !== undefined ? { view: diagram.view } : {}),
       ...(diagram.note !== undefined ? { note: diagram.note } : {}),
       ...(diagram.define !== undefined ? { define: diagram.define } : {}),
+      ...(diagram.placement ? { placement: diagram.placement } : {}),
+      ...(b.group?.length ? { regions: b.group } : {}),
       boxes,
       ...(b.strip !== undefined ? { strip: b.strip } : {}),
       ...(b.gauge !== undefined ? { gauge: b.gauge } : {}),
       steps: diagram.steps,
       ...(diagram.scenes !== undefined ? { scenes: diagram.scenes } : {}),
       flow: { choices: b.choice ?? [], paths: b.path ?? [] },
+      ...(diagram.carry ? { carry: diagram.carry } : {}),
     };
   return {
     version: MODEL_VERSION,
     kind: diagram.kind,
     title: diagram.title,
+    ...(diagram.about?.length ? { about: diagram.about } : {}),
+    ...(diagram.info?.length ? { info: diagram.info } : {}),
+    ...(diagram.carry ? { carry: diagram.carry } : {}),
+    ...(diagram.menu !== undefined ? { menu: diagram.menu } : {}),
     ...(diagram.view !== undefined ? { view: diagram.view } : {}),
     // 箱の説明の見せ方 (#3877)。札で見せる図だけが持つ
     ...(diagram.note !== undefined ? { note: diagram.note } : {}),
     ...(diagram.layout !== undefined ? { layout: diagram.layout } : {}),
+    ...(diagram.numbers ? { numbers: diagram.numbers } : {}),
     ...(diagram.routes !== undefined ? { routes: diagram.routes } : {}),
     ...(diagram.define !== undefined ? { define: diagram.define } : {}),
     ...(b.group !== undefined ? { regions: b.group } : {}),
+    ...(b.comparison !== undefined ? { columns: b.comparison } : {}),
+    ...(diagram.compare ? { compare: diagram.compare } : {}),
+    ...(b["value-scale"] !== undefined ? { valueScale: b["value-scale"] } : {}),
+    ...(b.density !== undefined ? { density: b.density } : {}),
+    ...(b.annotation !== undefined ? { annotation: b.annotation } : {}),
     boxes,
     ...(b.strip !== undefined ? { strip: b.strip } : {}),
     // 量の目盛り (#3880) は版1に無かった欄なので、版2の原本の `gauge` をそのまま持つ
@@ -189,8 +264,16 @@ export function toModel(diagram: Diagram): DiagramModel {
     ...(b.branch !== undefined ? { git: { branches: b.branch } } : {}),
     // 見た目 (#3625) だけを持ちチップを持たない列の図も、見た目を落とさないよう列の図の欄を置く。空のチップの並びは `fromModel` が書き戻さない
     ...(b.item !== undefined || diagram.lineup !== undefined
-      ? { lineup: { items: b.item ?? [], ...(b.role !== undefined ? { roles: b.role } : {}), ...(diagram.lineup !== undefined ? { shape: diagram.lineup.shape } : {}) } }
+      ? {
+          lineup: {
+            items: b.item ?? [],
+            ...(b.role !== undefined ? { roles: b.role } : {}),
+            ...(diagram.lineup?.shape ? { shape: diagram.lineup.shape } : {}),
+            ...(diagram.lineup?.unit ? { unit: diagram.lineup.unit } : {}),
+          },
+        }
       : {}),
+    ...(diagram.operationShape ? { operationShape: diagram.operationShape } : {}),
     ...(b.hold !== undefined ? { pipe: { holds: b.hold } } : {}),
     ...(b.table !== undefined ? { er: { tables: b.table } } : {}),
     ...(b.circle !== undefined || diagram.venn !== undefined ? { venn: { sets: b.circle ?? [], ...(diagram.venn ?? {}) } } : {}),

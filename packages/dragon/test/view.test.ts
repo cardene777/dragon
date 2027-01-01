@@ -27,7 +27,7 @@ function narrowestReadable(rendered: Rendered): number {
   return low;
 }
 
-const renderOf = (diagram: Json): Rendered => draw("renderDiagram")(diagram);
+const renderOf = (diagram: Json): Rendered => draw("renderDiagram")(diagram, { design: "classic" });
 
 describe("字の大きさで選ぶ", () => {
   it("view-mode-fixed-when-text-readable", () => {
@@ -89,7 +89,7 @@ describe("字の大きさで選ぶ", () => {
   });
 
   it("view-mode-pipe-always-fixed", () => {
-    // 配管の図は寄って追う形にしない (#3852)。再生の部品と書き出しはこの決まりを読み、書き手が原本で寄ると決めても止める
+    // お金の流れ図は寄って追う形にしない (#3852)。再生の部品と書き出しはこの決まりを読み、書き手が原本で寄ると決めても止める
     const choose = draw("chooseView");
     const placed = (kind: string, view?: "fixed" | "follow"): Rendered =>
       ({ layout: { kind, width: 2000, height: 700 }, ...(view === undefined ? {} : { view }) }) as unknown as Rendered;
@@ -98,7 +98,25 @@ describe("字の大きさで選ぶ", () => {
       expect(choose(placed("pipe", "follow"), width).mode, `寄ると決めた配管の図の枠の幅 ${width} の見せ方`).toBe("fixed");
     }
     // 同じ大きさのほかの種類の図は、今どおり字の大きさで選ぶ
-    expect(choose(placed("architecture"), 390).mode, "同じ大きさの構成図の枠の幅 390 の見せ方").toBe("follow");
-    expect(choose(placed("architecture"), 20_000).mode, "同じ大きさの構成図の枠の幅 20000 の見せ方").toBe("fixed");
+    expect(
+      choose(placed("architecture"), 390).mode,
+      "同じ大きさの構成図の枠の幅 390 の見せ方",
+    ).toBe("follow");
+    expect(
+      choose(placed("architecture"), 20_000).mode,
+      "同じ大きさの構成図の枠の幅 20000 の見せ方",
+    ).toBe("fixed");
+  });
+
+  it("view-mode-keeps-the-handwritten-overview-at-every-width", () => {
+    const choose = draw("chooseView");
+    for (const file of ["oauth.json", "ccip.json"]) {
+      const rendered = draw("renderDiagram")(patched(exampleJson(file), ["view"], "follow"));
+      expect(rendered.view).toBe("follow");
+      for (const width of [390, Math.ceil(rendered.layout.width), 20_000]) {
+        expect(choose(rendered, width).mode, `${file} の幅 ${width}`).toBe("fixed");
+      }
+      expect(choose(rendered, 390).textPx).toBeLessThan(choose(rendered, 20_000).textPx);
+    }
   });
 });

@@ -5,22 +5,29 @@
  * 軽い入口は既定の入口と同じ部品 (`api.ts`) も出すので、通ると 1 行の入口が使わない部品 (エディタの URL など) まで最初に読む file に入る。
  *
  * この file は種類の登録の file (`kind-use/<種類>.ts`) を読み込みの時に読まない。
- * 軽い入口は時系列図と構成図の並べ方を初めから登録し、script の1行の入口は時系列図だけを初めから登録して構成図の登録の file を自分で後から読む。
- * この file は構成図の登録の file を後から読まない。読むと esbuild が軽い入口の build で構成図の登録を入口の外の塊へ分け、
- * 軽い入口を束ねる見本帳の build が副作用だけの import を外し、構成図を登録しないまま描いて落ちるため。
+ * 公開の軽い入口は時系列図と構成図の並べ方を初めから登録する。サイトと script の1行の入口は、構成図を使う時に並べ方を登録する。
  */
 import { registerNoteCardsLoader } from "./blocks/pop/cards-store";
 import { readingLoaded, registerReading } from "./blocks/reading";
+import { scenePlacementLoaded } from "./layout/placement-store";
+import type { Kind } from "./kinds/kind";
 import { KIND_FOLDERS } from "./kinds/index";
 import { LATER_READINGS } from "./blocks/later-readings";
 import { blockKinds } from "./blocks/usable";
 import { blocksUsedBy, kindOf } from "./blocks/used";
-import { kindLoaded, LATER_KINDS, type LaterKind, type LaterKinds, registerKind } from "./kinds/registry";
+import {
+  kindLoaded,
+  LATER_KINDS,
+  type LaterKind,
+  type LaterKinds,
+  registerEagerLayout,
+  registerKind,
+} from "./kinds/registry";
 import { FORMAT_VERSION, isVersion1, upgrade } from "./model";
-import { printNotation } from "./printer";
 import { isParsed } from "./parsed";
 import { type Diagram, registerValidator, type SequenceShape, validatorLoaded } from "./schema";
 import { iconSetLoaded, registerTabler, usesTabler } from "./blocks/icon/sets";
+import { registerInfoLogoLoader } from "./blocks/pop/info-logos";
 import { definesBlocks, registerUserBlockReader, userBlockReader } from "./user-blocks";
 import { architectureEnds, registerArchitectureEnds } from "./render/follow-ends-store";
 import { lookOf, registerSequenceLook, sequenceLookLoaded } from "./render/look-store";
@@ -30,8 +37,24 @@ export { definesBlocks, iconSetLoaded, kindLoaded, LATER_KINDS, type LaterKind }
 
 // 押すと出る札の層を作る処理 (#3877) は札で見せる図だけが使うので、最初に読む量に入れず、再生の部品が札で見せる図を置いた時に後から読む
 registerNoteCardsLoader(async () => (await import("./blocks/pop/cards")).mountNoteCards);
+registerInfoLogoLoader(async (info) =>
+  (await import("./export/load-info-logos")).loadInfoLogos(info),
+);
 
 const LOADERS: { [K in LaterKind]: () => Promise<LaterKinds[K]> } = {
+  layers: () => import("./kinds/layers"),
+  match: () => import("./kinds/match"),
+  nest: () => import("./kinds/nest"),
+  net: () => import("./kinds/net"),
+  steps: () => import("./kinds/steps"),
+  compare: () => import("./kinds/compare"),
+  table: () => import("./kinds/table"),
+  plan: () => import("./kinds/plan"),
+  sum: () => import("./kinds/sum"),
+  scale: () => import("./kinds/scale"),
+  heat: () => import("./kinds/heat"),
+  stat: () => import("./kinds/stat"),
+  parts: () => import("./kinds/parts"),
   cards: () => import("./kinds/cards"),
   checkout: () => import("./kinds/checkout"),
   chart: () => import("./kinds/chart"),
@@ -63,7 +86,8 @@ export const blockLoaded = (name: string): boolean => readingLoaded(name);
 const isLater = (kind: string | undefined): kind is LaterKind => (LATER_KINDS as readonly (string | undefined)[]).includes(kind);
 
 /** 版1の原本を版2へ移す。記法と版2の原本はそのまま */
-const current = (source: string | object): string | object => (typeof source === "string" || !isVersion1(source) ? source : upgrade(source, FORMAT_VERSION));
+const current = (source: string | object): string | object =>
+  typeof source === "string" || !isVersion1(source) ? source : upgrade(source, FORMAT_VERSION);
 
 /**
  * 記法か原本 (版1か版2) の図の種類 (#3349)。記法は最初の空でない行の頭の語、原本は `kind` の欄。読めなければ `undefined`。
@@ -79,8 +103,21 @@ async function registerParts<K extends LaterKind>(kind: K): Promise<void> {
   registerKind(kind, await LOADERS[kind]());
 }
 
+// A kind without shared placement must not bring in geometry for other kinds.
+function loadPlacement(kind: string | undefined) {
+  const placement =
+    kind && (KIND_FOLDERS as Readonly<Record<string, Kind>>)[kind]?.notation?.placement;
+  if (placement && !placement.ownLayout && !scenePlacementLoaded())
+    return import("./layout/placement-render");
+}
+
 /** 種類の描く部品を読む。読んでいれば何もしない */
 async function loadParts(kind: string | undefined): Promise<void> {
+  if (kind === "architecture" && !kindLoaded(kind)) {
+    const { layoutArchitecture } = await import("./kinds/architecture/layout");
+    registerEagerLayout(kind, layoutArchitecture);
+    return;
+  }
   if (isLater(kind) && !kindLoaded(kind)) await registerParts(kind);
 }
 
@@ -95,24 +132,57 @@ async function loadBlocks(names: readonly string[]): Promise<void> {
 }
 
 /**
- * 種類の描く部品と、その種類の個別ブロックの読み方を全て読む。時系列図と構成図の部品は初めから持つ。
+ * 種類の描く部品と、その種類の個別ブロックの読み方を全て読む。
  * 読んだ後はその種類の原本の JSON も描けるよう、原本の形の検査も読む (#3400)。読み込みが落ちると拒否され、次に呼ぶと読み直す
  */
 export async function loadKind(kind: string | undefined): Promise<void> {
-  if (!isLater(kind)) return loadValidator();
-  await Promise.all([loadParts(kind), loadBlocks(LATER_BLOCKS.filter((name) => blockKinds(name).includes(kind))), loadValidator()]);
+  if (!isLater(kind)) {
+    await Promise.all([loadShapeValidator(), loadPlacement(kind), loadParts(kind)]);
+    return;
+  }
+  await Promise.all([
+    loadParts(kind),
+    loadPlacement(kind),
+    loadBlocks(LATER_BLOCKS.filter((name) => blockKinds(name).includes(kind))),
+    loadShapeValidator(),
+  ]);
 }
 
 /** Tabler の絵柄を持つ共有のブロックの名前 (#3489)。build が共有のブロック集から選んで入れる (`tsup.config.ts`) */
 declare const __DRAGON_SHARED_TABLER__: readonly string[];
+
+export const usesIconSet = (source: string | object): boolean =>
+  usesTabler(source, __DRAGON_SHARED_TABLER__);
 
 /**
  * 記法か原本 `source` が絵柄集 Tabler の絵柄を書いていれば、絵柄集の表を読む (#3493)。読んでいれば何もしない。
  * Tabler の絵柄を持つ共有のブロック (`+bridge`、#3489) の名前を書いた図も読む。
  * 表は 5,000 を超える絵柄を持つ 1 つの塊で、書いた図の時だけ読む
  */
-async function loadIconSets(source: string | object): Promise<void> {
-  if (usesTabler(source, __DRAGON_SHARED_TABLER__) && !iconSetLoaded("tabler")) registerTabler((await import("./blocks/icon/tabler.js")).default);
+export async function loadIconSets(source: string | object): Promise<void> {
+  if (!iconSetLoaded("tabler") && usesIconSet(source))
+    registerTabler((await import("./blocks/icon/tabler.js")).default);
+}
+
+const artworkLogos = (source: string | object) => {
+  const kind = diagramKind(source);
+  return kind
+    ? (KIND_FOLDERS as Readonly<Record<string, Kind>>)[kind]?.artworkLogoNames
+    : undefined;
+};
+
+export function usesArtworkLogos(source: string | object): boolean {
+  const names = artworkLogos(source);
+  if (!names) return false;
+  if (typeof source === "string") return /^\s*info\s+/mu.test(source);
+  return (source as Diagram).info?.some((entry) => names(entry).length > 0) ?? false;
+}
+
+export async function loadArtworkLogos(source: string | object): Promise<void> {
+  const names = artworkLogos(source);
+  if (!names) return;
+  const { artworkInfo, loadLogoNames } = await import("./export/load-info-logos");
+  await loadLogoNames((await artworkInfo(source)).flatMap(names));
 }
 
 /** 足すブロックの定義を持つ図 (`defines`) なら、定義を読む処理を読む (#3399)。読んでいれば何もしない */
@@ -150,6 +220,7 @@ export async function loadReadings(source: string | object): Promise<void> {
   // 定義 (`define`) を書き戻す処理は定義を読む処理と一緒に読むので、書き戻す前に読む (#3633)
   await Promise.all([loadBlocks(blocksUsedBy(diagram)), loadIconSets(diagram), loadUserBlocks((diagram as Diagram).define !== undefined), loadStage(diagram)]);
   let printed: string;
+  const { printNotation } = await import("./printer");
   try {
     // 読むのに要るブロックを数えるだけなので、省かずに書く。省く形は読み直して確かめるので、まだ読んでいないブロックで落ちる
     printed = printNotation(diagram as Diagram, { short: false });
@@ -188,8 +259,12 @@ export async function loadEnds(kind: string | undefined): Promise<void> {
  * 原本の形の検査を読む (#3400)。読んでいれば何もしない。
  * 記法から読んだ図は検査を要らないので、`loadFor` は原本の JSON を渡した時だけこれを待つ。読み込みが落ちると拒否され、次に呼ぶと読み直す
  */
-export async function loadValidator(): Promise<void> {
+async function loadShapeValidator(): Promise<void> {
   if (!validatorLoaded()) registerValidator((await import("./schemas/validator")).VALIDATOR);
+}
+
+export async function loadValidator(): Promise<void> {
+  await Promise.all([loadShapeValidator(), import("./notation-json-read")]);
 }
 
 /**
@@ -202,5 +277,14 @@ export async function loadFor(source: string | object): Promise<void> {
   // 種類の行に `[shape: pipe]` を書いた時系列図は、その見た目で並べて描く部品も読む (#3720)
   // 構成図は、寄って追う窓の端で切れる箱に出す名前の札の部品も読む (#3871)
   const kind = diagramKind(source);
-  await Promise.all([loadParts(kind), loadEnds(kind), loadReadings(source), loadLook(lookOf(current(source))), json ? loadValidator() : undefined]);
+  await Promise.all([
+    loadParts(kind),
+    loadEnds(kind),
+    loadPlacement(kind),
+    loadReadings(source),
+    loadArtworkLogos(source),
+    loadLook(lookOf(current(source))),
+    loadLine("pen"),
+    json ? loadValidator() : undefined,
+  ]);
 }
