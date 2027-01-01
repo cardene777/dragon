@@ -5,11 +5,14 @@
  * 実物の窓は、選んだ見本の記法を左に、その記法から描いた図を右に置く (`demos/`)。箱を押すと、その箱を書いた行を光らせる。
  * 図の種類の組は `kind-groups.ts` が持ち、組の絵は見本の1つ (`GROUP_FACES`) を描く。後から読む見本なので、画面へ近づいてから描く。
  */
-import type { Diagram, Theme } from "@cardenelabs/dragon/light";
+import { type Diagram, NOTATION_WORDS, type Theme } from "@cardenelabs/dragon/light";
 import { type ReactElement, useMemo, useState, useSyncExternalStore } from "react";
 
+import { paintJson, paintNotation } from "../editor/highlight";
 import { EXAMPLE_TEXTS, type ExampleKey, exampleText, TEMPLATE } from "../example-text";
 import { GROUP_NAMES, KIND_GROUPS, type KindGroup } from "../kind-groups";
+import { CodeBlock } from "../site/CodeBlock";
+import { Painted } from "../site/Painted";
 import { FigureFace } from "../site/FigureFace";
 import { useLaterWhen } from "../site/later";
 import { DeferredFigure } from "../site/DeferredFigure";
@@ -120,13 +123,6 @@ const GROUP_FACES: Record<KindGroup, ExampleKey> = {
 /** 特長の線の絵 (`home/icons/<名前>.svg`)。並びは `TEXT` の特長と同じ */
 const FEATURE_ICONS = ["write", "press", "share"] as const;
 
-/** 行の役目。色分けにだけ使う */
-function lineKind(line: string, index: number): string | undefined {
-  if (index === 0) return "head";
-  const word = line.trim().split(/\s/u)[0];
-  return word === "step" || word === "say" || word === "about" ? word : undefined;
-}
-
 /** 名札 `id` を書いた行の番号 (0 から) */
 const linesOf = (lines: readonly string[], id: string | undefined): ReadonlySet<number> =>
   new Set(
@@ -150,6 +146,7 @@ function Demo({ lang, theme, onReady }: Look & { onReady: () => void }): ReactEl
   const demo = DEMOS[at] ?? DEMOS[0];
   const text = (compact ? MOBILE_DEMOS[demo.name](demo.text[lang]) : demo.text[lang]).trimEnd();
   const lines = useMemo(() => text.split("\n"), [text]);
+  const painted = useMemo(() => paintNotation(text, NOTATION_WORDS), [text]);
   const current = useMemo(() => linesOf(lines, picked), [lines, picked]);
   return (
     <section className="home-demo" data-home="demo">
@@ -177,20 +174,19 @@ function Demo({ lang, theme, onReady }: Look & { onReady: () => void }): ReactEl
         </div>
         <div className="home-canvas-body">
           <div className="home-code" data-home="demo-code">
-            {lines.map((line, i) => (
+            {painted.map((spans, i) => (
               // 行は番号で並びが決まり、入れ替わらない
               <div
                 key={i}
                 className="home-code-line"
                 data-line={i + 1}
                 data-current={current.has(i)}
-                data-kind={lineKind(line, i)}
               >
                 <span className="home-ln" aria-hidden="true">
                   {i + 1}
                 </span>
                 <span className="home-code-text" data-home="code-text">
-                  {line}
+                  <Painted lines={[spans]} />
                 </span>
               </div>
             ))}
@@ -281,7 +277,7 @@ function Llm({ lang, theme, ready }: Look & { ready: boolean }): ReactElement {
       <div className="home-llm-pair">
         <div className="home-llm-answer">
           <h3>{home.answer}</h3>
-          <pre data-home="llm-json">{text}</pre>
+          <CodeBlock lang={lang} language="json" text={text} lines={paintJson(text)} pre={{ "data-home": "llm-json" }} />
         </div>
         <div className="home-llm-figure">
           <h3>{home.figure}</h3>
@@ -389,9 +385,14 @@ export function Home({ lang, theme, onReady }: Look & { onReady?: () => void }):
               <h3>{item.title}</h3>
               <p>{item.text}</p>
               {i === 1 && (
-                <pre className="home-step-code" data-home="step-code">
-                  {TEMPLATE[lang]}
-                </pre>
+                <CodeBlock
+                  lang={lang}
+                  language="notation"
+                  text={TEMPLATE[lang]}
+                  lines={paintNotation(TEMPLATE[lang], NOTATION_WORDS)}
+                  className="home-step-code"
+                  pre={{ "data-home": "step-code" }}
+                />
               )}
             </div>
           ))}

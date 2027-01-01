@@ -9,14 +9,16 @@
  * 部品の行の雛形 (`shelf-items.ts`) は最初に読む script に入れず (#3646)、雛形の塊も届いてから並べる。
  * 記法の行は使い方の頁の早見と同じ表 (`docs/guide-rows.ts`) から出し、最初に読む script に入れない (#3565)。
  */
-import type { Diagram } from "@cardenelabs/dragon/light";
+import { type Diagram, NOTATION_WORDS } from "@cardenelabs/dragon/light";
 import { type ReactElement, useMemo, useState } from "react";
 
 import { LaterFailed } from "../catalog/LaterFailed";
 import { EXAMPLE_TEXTS, type ExampleKey } from "../examples";
+import { Painted } from "../site/Painted";
 import { useAllKinds } from "../site/kinds";
 import { type Later, laterChunk, useLater, useLaterWhen } from "../site/later";
 import { type Lang, TEXT } from "../text";
+import { paintNotation } from "./highlight";
 import { LATER_SHELF, sampleGroups } from "./shelf-first";
 import type { PartId } from "./shelf-items";
 
@@ -168,7 +170,7 @@ export function Shelf({ lang, base, active, open, onClose, onNew, onSample, onPa
             {shownParts.map((p) => (
               <button key={p.id} type="button" className="pg-entry pg-entry-button" data-playground={`part-${p.id}`} onClick={() => onPart(p.id)}>
                 <span className="pg-entry-name">{names?.[p.id]}</span>
-                <code className="pg-entry-code">{p.lines.join("\n")}</code>
+                <code className="pg-entry-code"><Painted lines={paintNotation(p.lines.join("\n"), NOTATION_WORDS)} /></code>
               </button>
             ))}
           </>
@@ -182,7 +184,7 @@ export function Shelf({ lang, base, active, open, onClose, onNew, onSample, onPa
                 <h3 className="pg-group-title">{s.title}</h3>
                 {s.rows.map((r) => (
                   <div key={r.code} className="pg-entry" data-playground="guide-row">
-                    <code className="pg-entry-code">{r.code}</code>
+                    <code className="pg-entry-code"><Painted lines={paintNotation(r.code, NOTATION_WORDS)} /></code>
                     <span className="pg-entry-note">{r.text.replaceAll("`", "")}</span>
                   </div>
                 ))}

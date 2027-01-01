@@ -11,11 +11,14 @@
  * 設定 (属性の鍵) を受け持つ部品は、図の種類ごとの図の上に「書き方の違い」の節を置き、設定ごとに、設定を書いた記法の行を左に、
  * その行を初めて書いた段で止めた部品の図を右に並べる (#3616)。設定を上から順に読み比べられるようにするため。
  */
-import { ICONS, iconSvg, type Theme } from "@cardenelabs/dragon/light";
+import { ICONS, iconSvg, NOTATION_WORDS, type Theme } from "@cardenelabs/dragon/light";
 import type { ReactElement } from "react";
 
+import { paintNotation } from "../editor/highlight";
 import { exampleInfo, LATER_EXAMPLES } from "../examples";
 import { toHash } from "../share";
+import { CodeBlock } from "../site/CodeBlock";
+import { Painted } from "../site/Painted";
 import { useLater } from "../site/later";
 import { LiveFigure } from "../site/LiveFigure";
 import { follow, PATHS } from "../site/routes";
@@ -173,7 +176,7 @@ function PartSettings({ part, lang, theme, palette }: Props): ReactElement {
                 <span className="catalog-part-setting-kind">{t.shelf.kinds[row.kind]}</span>
               </h3>
               <pre className="catalog-part-setting-code">
-                <code>{row.lines.join("\n")}</code>
+                <code><Painted lines={paintNotation(row.lines.join("\n"), NOTATION_WORDS)} /></code>
               </pre>
             </div>
             <div className="catalog-part-setting-figure" data-catalog="part-setting-figure">
@@ -204,9 +207,14 @@ function PartFigure({ part, kind, lang, theme, palette }: Props & { kind: Kind }
         <h2 className="catalog-part-figure-title">{t.shelf.kinds[kind]}</h2>
         {notation !== undefined && (
           <>
-            <pre className="catalog-part-source" data-catalog="part-source" aria-label={c.source}>
-              <code>{notation}</code>
-            </pre>
+            <CodeBlock
+              lang={lang}
+              language="notation"
+              text={notation}
+              lines={paintNotation(notation, NOTATION_WORDS)}
+              className="catalog-part-source"
+              pre={{ "data-catalog": "part-source", "aria-label": c.source }}
+            />
             <a
               className="catalog-preview-link catalog-part-open"
               data-catalog="part-open-editor"

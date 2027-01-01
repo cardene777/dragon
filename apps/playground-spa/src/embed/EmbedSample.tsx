@@ -16,9 +16,13 @@
  * コードはその言葉の原本から作り、scriptの1行の版は見本帳の版の`<major>.<minor>`にする。
  */
 import { defineDragonElement, mountDragon } from "@cardenelabs/dragon/embed";
-import { embedUrl } from "@cardenelabs/dragon/light";
+import { embedUrl, NOTATION_WORDS } from "@cardenelabs/dragon/light";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 
+import { paintNotation } from "../editor/highlight";
+import { paintHtml } from "../editor/highlight-html";
+import { paintJavaScript } from "../editor/highlight-script";
+import { CodeBlock } from "../site/CodeBlock";
 import { follow, PATHS } from "../site/routes";
 import { type Lang, TEXT } from "../text";
 import sampleJa from "./sample.dragon?raw";
@@ -219,29 +223,40 @@ export function EmbedSample({ lang }: { lang: Lang }): ReactElement {
 
       <section className="embedding-notation" aria-labelledby="embedding-notation">
         <h2 id="embedding-notation">{t.notation}</h2>
-        <pre>
-          <code>{source}</code>
-        </pre>
+        <CodeBlock
+          lang={lang}
+          language="notation"
+          text={source}
+          lines={paintNotation(source, NOTATION_WORDS)}
+        />
       </section>
 
       <ol className="embedding-ways">
-        {WAYS.map((way, index) => (
-          <li key={way} className="embedding-way" data-embed-way={way}>
-            <div className="embedding-way-head">
-              <span className="embedding-way-no">{String(index + 1).padStart(2, "0")}</span>
-              <h2>{t.ways[way].name}</h2>
-              <p>{t.ways[way].note}</p>
-            </div>
-            <div className="embedding-way-body">
-              <pre className="embedding-code">
-                <code>{codeOf(way, source, lang)}</code>
-              </pre>
-              <div className="embedding-figure">
-                <FigureOf way={way} source={source} lang={lang} />
+        {WAYS.map((way, index) => {
+          const code = codeOf(way, source, lang);
+          const isJavaScript = way === "npm";
+          return (
+            <li key={way} className="embedding-way" data-embed-way={way}>
+              <div className="embedding-way-head">
+                <span className="embedding-way-no">{String(index + 1).padStart(2, "0")}</span>
+                <h2>{t.ways[way].name}</h2>
+                <p>{t.ways[way].note}</p>
               </div>
-            </div>
-          </li>
-        ))}
+              <div className="embedding-way-body">
+                <CodeBlock
+                  lang={lang}
+                  language={isJavaScript ? "javascript" : "html"}
+                  text={code}
+                  lines={isJavaScript ? paintJavaScript(code) : paintHtml(code)}
+                  className="embedding-code"
+                />
+                <div className="embedding-figure">
+                  <FigureOf way={way} source={source} lang={lang} />
+                </div>
+              </div>
+            </li>
+          );
+        })}
       </ol>
     </div>
   );

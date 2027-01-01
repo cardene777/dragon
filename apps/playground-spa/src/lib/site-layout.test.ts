@@ -5,11 +5,117 @@ import { expect, it } from "vitest";
 import { atLoad } from "../../../../packages/dragon/test/at-load";
 import { fileChromium } from "../../../../packages/dragon/test/page-needs";
 import { ACTION_LIMIT_MS, PAGE_LIMIT_MS, within } from "../../../../packages/dragon/test/page-wait";
+import askedJa from "../home/demos/asked.json?raw";
 import { BASE, builtDir } from "./playground-support";
 
 type Page = Awaited<ReturnType<Awaited<ReturnType<typeof fileChromium>>["newPage"]>>;
 
 const SITE = `http://localhost${BASE}`;
+
+const CODE_PAGES = [
+  { path: "", selector: '.home-code, [data-home="llm-json"], [data-home="step-code"]', count: 3 },
+  {
+    path: "catalog/part/box",
+    selector: ".catalog-part-setting-code, [data-catalog=part-source]",
+    count: 3,
+  },
+  { path: "docs#sequence", selector: ".docs pre", count: 1 },
+  { path: "docs#json", selector: ".docs pre", count: 1 },
+  { path: "docs#html", selector: ".docs pre", count: 1 },
+  { path: "docs#place", selector: ".docs pre", count: 1 },
+  { path: "docs#embed", selector: ".docs pre", count: 5 },
+  { path: "docs#export", selector: ".docs pre", count: 4 },
+  {
+    path: "embedding",
+    selector:
+      ".embedding-notation > pre, .embedding-way-body > pre, .embedding .site-code-block pre",
+    count: 6,
+  },
+] as const;
+
+const CODE_LAYOUT = await atLoad("コードの色と右端を読む", () =>
+  withPage(1280, async (page) => {
+    const results = [];
+    for (const { path, selector, count } of CODE_PAGES) {
+      await page.goto(`${SITE}${path}`);
+      const section = path.split("#")[1];
+      if (section) await page.locator(`[data-section="${section}"]`).waitFor();
+      const blocks = page.locator(selector);
+      await blocks.nth(count - 1).waitFor();
+      results.push({
+        path,
+        blocks: await blocks.evaluateAll((elements) =>
+          elements.map((element) => ({
+            colored: element.querySelector("[data-syn]") !== null,
+            fits: element.scrollWidth <= element.clientWidth,
+          })),
+        ),
+      });
+    }
+    return results;
+  }),
+);
+
+it("colors every code example on the site", () => {
+  const uncolored = CODE_LAYOUT.get().flatMap(({ path, blocks }) =>
+    blocks.flatMap(({ colored }, i) => (colored ? [] : [`${path || "/"} (${i + 1})`])),
+  );
+  expect(uncolored).toEqual([]);
+});
+
+it("wraps site code at 1280px without horizontal overflow", () => {
+  const clipped = CODE_LAYOUT.get().flatMap(({ path, blocks }) =>
+    blocks.flatMap(({ fits }, i) => (fits ? [] : [`${path || "/"} (${i + 1})`])),
+  );
+  expect(clipped).toEqual([]);
+});
+
+const CODE_COPY = await atLoad("コードをコピーし、行番号を含まないことを確かめる", () =>
+  withPage(1280, async (page) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: (text: string) => {
+            document.documentElement.dataset.copiedCode = text;
+            return Promise.resolve();
+          },
+        },
+      });
+    });
+    await page.goto(SITE);
+    const block = page
+      .locator(".site-code-block")
+      .filter({ has: page.locator('[data-home="llm-json"]') });
+    await block.getByRole("button", { name: "コピー", exact: true }).click();
+    const copied = await page.locator("html").getAttribute("data-copied-code");
+    const code = block.locator("code");
+    const selected = await code.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.toString();
+    });
+    const numbers = await code.locator(".site-code-number").evaluateAll((elements) =>
+      elements.map((element) => ({
+        hidden: element.getAttribute("aria-hidden"),
+        selectable: getComputedStyle(element).userSelect,
+      })),
+    );
+    await page.goto(`${SITE}docs#export`);
+    const command = page.locator('[data-docs="command"]').first();
+    await command.waitFor();
+    const singleLineNumbers = await command.locator(".site-code-number").count();
+    return { copied, selected, numbers, singleLineNumbers };
+  }),
+);
+
+it("copies only source text and keeps line numbers out of selections", () => {
+  const { copied, selected, numbers, singleLineNumbers } = CODE_COPY.get();
+  const expected = askedJa.trimEnd();
+  expect(copied).toBe(expected);
+  expect(selected).toBe(expected);
+  expect(numbers).toEqual(expected.split("\n").map(() => ({ hidden: "true", selectable: "none" })));
+  expect(singleLineNumbers).toBe(0);
+});
 
 async function withPage<T>(width: number, read: (page: Page) => Promise<T>): Promise<T> {
   const dir = builtDir();
@@ -67,6 +173,26 @@ const SITE_COLOR = await atLoad("以前の色味が残っている端末で地�
     return page
       .locator("html")
       .evaluate((root) => getComputedStyle(root).getPropertyValue("--d-bg").trim());
+  }),
+);
+
+const EMBEDDED = await atLoad("画面を4つの幅に変え、組み込みの見本の図の枠を測る", () =>
+  withPage(1280, async (page) => {
+    await page.goto(`${SITE}embedding`);
+    const figure = page.locator(".embedding-figure").first();
+    await figure.waitFor();
+    const frames = [];
+    for (const width of [1280, 1241, 1240, 861]) {
+      await page.setViewportSize({ width, height: 900 });
+      frames.push({
+        width,
+        figure: await figure.evaluate((element) => {
+          const { paddingLeft, paddingRight } = getComputedStyle(element);
+          return element.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+        }),
+      });
+    }
+    return frames;
   }),
 );
 
@@ -188,6 +314,11 @@ it("keeps part figures at least 600px wide down to 861px and preserves narrow mo
     if (width === 390) expect(figure, `${width}px`).toBeLessThan(600);
     else expect(figure, `${width}px`).toBeGreaterThanOrEqual(600);
   }
+});
+
+it("keeps embedded figures wide enough to show whole", () => {
+  for (const { width, figure } of EMBEDDED.get())
+    expect(figure, `${width}px`).toBeGreaterThan(600);
 });
 
 it("shrinks wide simulation figures to the part page frame", () => {
