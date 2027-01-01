@@ -12,7 +12,7 @@ step 受ける
   start -> form
 
 step 確かめる
-  say act で、線を引かずに箱の中で起きる処理を見せる。
+  say actで、線を引かずに箱の中で起きる処理を見せる。
   act form: 書類を照らし合わせる
   form -> ok: 調べる
 

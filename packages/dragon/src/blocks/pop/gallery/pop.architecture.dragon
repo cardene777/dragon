@@ -1,4 +1,4 @@
-architecture 押すと出る札 [note: pop]
+architecture 押すと開く説明 [note: pop]
 
 box アプリ [note: 注文の画面を出し、受けた注文を API に送る, example: 3 個の注文を 1 回で送る]
 box API [note: 注文を確かめて記録に書く]
@@ -6,5 +6,5 @@ about API: 注文の内容を確かめてから記録に書く。
 info API 受け取る物: 注文番号と品物
 
 step 送る
-  say note を持つ箱は右上に i の印を持つ。押すと箱のすぐ下に札が出て、note の全文と例の帯を読める。
+  say noteのある箱には、右上にiの印が付く。押すと、noteの全文と例が開く。
   アプリ -> API: 注文

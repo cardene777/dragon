@@ -2,6 +2,6 @@
 import type { BlockText } from "../../gallery";
 
 export const text: BlockText = {
-  ja: { name: "判断" },
+  ja: { name: "分かれ道の問い" },
   en: { name: "Choice" },
 };

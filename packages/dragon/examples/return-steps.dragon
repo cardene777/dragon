@@ -6,7 +6,7 @@ box label as 送り状を貼る [note: メールで届いた物, icon: tag]
 box send as 荷物を渡す [note: 近くの店か集荷で, icon: truck]
 box refund as 代金を受け取る [note: 3日以内にカードへ, icon: hand-coins, color: blue]
 about apply: 注文の画面で「返品する」を押し、理由を選ぶ。届いてから14日以内に申し込む。
-about pack: 靴と付いていた紙を全部入れる。箱が無い時は、同じ位の大きさの箱でよい。
+about pack: 靴と付いていた紙を全部入れる。箱がない時は、同じ位の大きさの箱でよい。
 about label: 申し込むとメールで届く送り状を印刷して、箱の上に貼る。
 about send: 近くの店に持って行くか、家まで取りに来てもらう。控えは代金が戻るまで取っておく。
 about refund: 靴が店に着いてから3日以内に、払った時と同じカードへ戻る。

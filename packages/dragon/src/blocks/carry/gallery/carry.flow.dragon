@@ -1,19 +1,19 @@
-flow 運ぶ物
+flow 矢印の上を動くもの
 
 box order as 注文を受ける
 box pay as 支払いを待つ
 box ship as 発送する
 box done as 閉じる
 
-step 段の印
-  say 手書き風では、運ぶ物を書かない線は矢印を順に描く。
+step 動く点
+  say 手描き風では、何も指定しない線は矢印を順に描く。
   order -> pay: 決済へ
 
-step 札
-  say tag で、線の上を走る札に値を書く。
+step タグ
+  say tagで、線の上を動くタグに値を書く。
   pay -> ship: 発送へ [tag: #42]
 
 step 運ばない
-  say carry: none で線だけを引き、carry: coin でお金が動くことを硬貨で見せる。
+  say carry: noneで線だけを引き、carry: coinでお金が動くことをコインで見せる。
   ship -> done: 閉じる [carry: none]
   done -> finish [carry: coin]

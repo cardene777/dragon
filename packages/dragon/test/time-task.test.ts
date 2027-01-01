@@ -671,7 +671,7 @@ describe("工程表の見本 (#3562)", () => {
     const docs = repoText("packages/dragon/src/blocks/task/gallery/docs.ts");
     expect(docs, "使い方の頁の作業の棒の段落 (blocks/task/gallery/docs.ts) が無い").not.toBe("");
     expect(docs, "作業の棒の段落が時間軸の図の節に無い").toContain('section: "time"');
-    expect(docs, "作業の棒の段落に日本語の task の行の書き方が無い").toContain("`task <名札> as <名前> <範囲>");
+    expect(docs, "作業の棒の段落に日本語の task の行の書き方が無い").toContain("`task <ID> as <名前> <範囲>");
     expect(docs, "作業の棒の段落に英語の task の行の書き方が無い").toContain("`task <id> as <name> <range>");
     expect(repoText("apps/playground-spa/src/catalog/blocks-docs.gen.ts"), "使い方の頁が作業の棒の段落を読まない").toContain('"task"');
     // 変更の記録の 0.68.0 の Added に工程表の棒が載る (0.68.0 で出した、#3568)

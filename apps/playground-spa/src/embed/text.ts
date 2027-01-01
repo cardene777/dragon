@@ -18,23 +18,23 @@ interface EmbeddingText {
 export const EMBEDDING_TEXT: Readonly<Record<Lang, EmbeddingText>> = {
   ja: {
     eyebrow: "組み込み",
-    lead: "下の記法の図を、外のページに置く5つの置き方で並べた。どの図も帯からコード、エディタ、コピー、エクスポート、拡大を使える。",
-    back: "← 使い方の組み込みの節に戻る",
-    notation: "見本の記法",
+    lead: "1つの図を、外部のページに置く5つの方法で表示しています。どの図も、ツールバーからコードの表示、エディタでの編集、コピー、エクスポート、拡大ができます。",
+    back: "← 使い方の「ほかのツールに組み込む」に戻る",
+    notation: "この図の記法",
     ways: {
       script: {
         name: "scriptの1行",
-        note: '<pre class="dragon">の塊に属性data-headerを付けると、入口がその塊に帯を付ける。',
+        note: "<pre class=\"dragon\">にdata-header属性を付けると、図にツールバーが付きます。",
       },
-      npm: { name: "SDKの関数", note: "SDKの関数mountDragonが、要素に帯つきの図を置く。" },
+      npm: { name: "SDKの関数", note: "SDKのmountDragon関数で、要素にツールバー付きの図を置きます。" },
       element: {
         name: "Web Component",
-        note: "defineDragonElementで登録した要素<dragon-diagram>が、中の字を記法として読んで図を置く。",
+        note: "defineDragonElementで登録した<dragon-diagram>要素が、中に書いた記法を図にします。",
       },
-      iframe: { name: "iframe", note: "embedUrlが作った埋め込みのページのURLを、iframeで開く。" },
+      iframe: { name: "iframe", note: "embedUrlで作ったURLを、iframeで開きます。" },
       standalone: {
         name: "standalone",
-        note: "通信しないstandaloneのフォルダーをページの隣に置き、HTMLの形の図を描く。",
+        note: "通信しないstandaloneフォルダーをページの隣に置き、HTMLの要素で書いた図を描きます。",
       },
     },
   },

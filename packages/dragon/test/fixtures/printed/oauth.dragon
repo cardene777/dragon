@@ -55,7 +55,7 @@ step 照らし合わせる
   set 認可コード [tag: 使えない]
 
 step トークンを返す
-  say 通ればアクセストークンとリフレッシュトークンを返す。コードだけを盗んだ者はcode_verifierを知らないので、前の段で弾かれる。
+  say 通ればアクセストークンとリフレッシュトークンを返す。コードだけを盗んだ者はcode_verifierを知らないので、前のステップで弾かれる。
   code access_token, refresh_token, expires_in
   認可 -> アプリ: 200でトークンを返す [tag: access + refresh]
   note アプリ: トークンを持つ

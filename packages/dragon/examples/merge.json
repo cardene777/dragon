@@ -145,7 +145,7 @@
     },
     {
       "title": "作業を取り込む",
-      "body": "続けてfeatureを取り込むと、M1とDを親に持つM2ができる。fixとfeatureの札は元のcommitに残る。",
+      "body": "続けてfeatureを取り込むと、M1とDを親に持つM2ができる。fixとfeatureは元のcommitに残る。",
       "code": "git merge feature",
       "events": [
         {

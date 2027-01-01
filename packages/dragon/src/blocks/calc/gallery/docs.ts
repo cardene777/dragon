@@ -4,7 +4,7 @@ import type { BlockDocs } from "../../gallery";
 export const docs: BlockDocs = {
   section: "pipe",
   ja: [
-    "`calc <者>: <入る値> -> <出る値>` は換算で、行う者の下に入る値と出る値と比率の札を出し、同じ者の次の確認の段まで残す。",
+    "`calc <人や仕組み>: <元の値> -> <計算した値>`は換算です。計算を行う側に、元の値、計算した値、比率を表示します。",
   ],
   en: [
     "`calc <who>: <in> -> <out>` is a conversion. It shows the input, the output and the rate under the converter and keeps them until that party's next check.",

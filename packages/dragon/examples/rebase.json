@@ -300,7 +300,7 @@
     },
     {
       "title": "一直線の履歴",
-      "body": "mainの履歴を先端から辿るとD'、C'、E、B、Aの1本になる。元のCとDはreflogに残るが、期限が過ぎると掃除される。",
+      "body": "mainの履歴を先端からたどるとD'、C'、E、B、Aの1本になる。元のCとDはreflogに残るが、期限が過ぎると掃除される。",
       "code": "git log --oneline",
       "events": []
     }

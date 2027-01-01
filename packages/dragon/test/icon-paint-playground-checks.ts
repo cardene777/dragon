@@ -180,7 +180,7 @@ describe("色付きの絵柄の書き方の文書 (#3633)", () => {
       ...sections,
       ...paragraphs,
     ].join("\n");
-    for (const word of ["配る元の最新", "初出", "略さ"])
+    for (const word of ["提供元の最新", "最初に出る", "略さ"])
       expect(page.includes(word), `使い方の頁に「${word}」の節が無い`).toBe(true);
     for (const word of ["latest", "abbreviat"])
       expect(page.includes(word), `使い方の頁の英語に「${word}」の節が無い`).toBe(true);

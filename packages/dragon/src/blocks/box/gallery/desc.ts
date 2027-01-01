@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "box の行で、図に登場する物を 1 つ置く。名札と見せる名前を書き、線はこの名札で引く。",
+  ja: "図に登場する人、物、システムなどを1つずつ表します。矢印は、箱に付けたIDどうしを結びます。",
   en: "A box line places one thing in the diagram. Write a tag and the name to show; edges use the tag.",
 };

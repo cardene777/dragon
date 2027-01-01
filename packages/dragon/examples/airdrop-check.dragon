@@ -8,7 +8,7 @@ rule sign as 署名 [value: 本人の署名]
 rule once as 受け取り [value: まだ受け取っていない]
 
 case 0xa1…f3 [note: 250 DRGを2月から]
-case 0xb2…07 [note: 40 DRGしか無い]
+case 0xb2…07 [note: 40 DRGしかない]
   fail hold: 40 DRG
 case 0xc3…9e [note: 3/5に買った]
   fail since: 3/5から

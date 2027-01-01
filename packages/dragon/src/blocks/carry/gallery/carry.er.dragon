@@ -1,4 +1,4 @@
-er 運ぶ物
+er 矢印の上を動くもの
 
 table users as 客
   field id: U-7 [key]
@@ -12,14 +12,14 @@ table pays as 支払い
   field id: P-9 [key]
   field 注文id: O-41 [ref: orders.id]
 
-step 札
-  say tag で、線の上を走る札に値を書く。札は線の真ん中で止まる。
+step タグ
+  say tagで、線の上を動くタグに値を書く。タグは線の真ん中で止まる。
   orders.客id -> users.id [tag: U-7]
 
 step 運ばない
-  say carry: none で線だけを光らせる。
+  say carry: noneで線だけを光らせる。
   pays.注文id -> orders.id [carry: none]
 
-step 硬貨
-  say carry: coin でお金が動くことを硬貨で見せる。
+step コイン
+  say carry: coinで、お金が動くことをコインで見せる。
   users.id -> orders.客id [carry: coin]

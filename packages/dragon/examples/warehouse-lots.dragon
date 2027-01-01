@@ -11,7 +11,7 @@ item l3 as ロットL-103 in shelf [amount: 50箱, lock: 5月末まで]
 event ship as 出荷#2041 [note: 150箱を出す]
 
 step 棚の在庫
-  say 棚Aには3つのロットが在り、どれも箱の数と出せる期限を持つ。
+  say 棚Aには3つのロットがあり、どれも箱の数と出せる期限を持つ。
   pick l1, l2, l3 [sum: 棚Aの在庫]
 
 step 期限の早いロットから使う

@@ -1,4 +1,4 @@
-pipe 畳み
+pipe 折りたたみ
 
 box alice as Alice
 box agg as Aggregator
@@ -9,7 +9,7 @@ hold pool: 10 WETH
 hold alice: 0 WETH
 
 step AliceがAggregatorに任せる
-  say AliceがAggregatorを呼ぶ。内側の段は1つの箱にまとまる。
+  say AliceがAggregatorを呼ぶ。内側のステップは1つの箱にまとまる。
   alice -> agg: まとめて交換 [fold]
 
 step Poolを呼ぶ

@@ -57,7 +57,7 @@ describe("時間軸の部品が囲みの枠に掛かると知らせる (#3527)",
     const [edge] = edges;
     expect(edge?.severity, "崩れの重さ").toBe("warning");
     expect(edge?.line, "崩れが見え始める段のstepの行").toBe(stepLine(TIME_EDGE, 2));
-    expect(edge?.message, "日本語の知らせが段と字と時間軸の囲みを名指さない").toMatch(/^段 ?2: 「受け取った資産」が.*時間軸の囲み/u);
+    expect(edge?.message, "日本語の知らせが段と字と時間軸の囲みを名指さない").toMatch(/^ステップ2: 「受け取った資産」が.*時間軸の囲み/u);
     expect(en.code, en.stderr).toBe(0);
     const line = en.stdout.trimEnd().split("\n").find((l) => l.includes('"受け取った資産"'));
     expect(line, `英語の行が段と字と時間軸の囲みを名指さない\n${en.stdout}`).toMatch(new RegExp(`^${TIME_EDGE.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}:${stepLine(TIME_EDGE, 2)}:1 warning Step 2: .*"受け取った資産".*time axis`, "u"));

@@ -1,4 +1,4 @@
-architecture 区画
+architecture グループ
 
 group 手元 as 手元の端末 [note: 利用者の側, color: slate, icon: user]
   box ブラウザ
@@ -10,9 +10,9 @@ group 雲 as クラウド [note: サービスの側, color: blue, icon: cloud]
 end
 
 step 開く
-  say group から end までの箱を 1 つの区画に囲む。
+  say groupからendまでの箱を、1つのグループに囲む。
   ブラウザ -> アプリ: 開く
 
 step 読む
-  say 区画にも、名前の下の小さな字と色の役と絵を付けられる。
+  say グループにも、説明と色とアイコンを付けられる。
   アプリ -> DB: 読む

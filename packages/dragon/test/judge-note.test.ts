@@ -483,7 +483,7 @@ describe("判定の表の説明の札 (#3890)", () => {
     // 使い方の頁の札の段落は、札で見せる図の種類に判定表を挙げる
     const docs = read("packages/dragon/src/blocks/pop/gallery/docs.ts");
     const [ja = "", en = ""] = docs.split(/\n\s*en: \[/u);
-    expect(ja, "使い方の頁の札の段落 (日本語) が判定の表を挙げない").toContain("判定の表");
+    expect(ja, "使い方の頁の札の段落 (日本語) が判定の表を挙げない").toContain("判定表");
     expect(en, "使い方の頁の札の段落 (英語) が判定の表を挙げない").toMatch(/judge tables?/iu);
     // 手引きの判定表の節は、[note: pop] の書き方を持ち、判定の下に外れた規則が並ぶとは書かない
     const section = (file: string, heading: string): string => {

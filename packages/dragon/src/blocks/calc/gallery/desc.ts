@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "配管の図だけの部品。段の中の calc <者>: <入る値> -> <出る値> で、行う者の下に入る値と出る値と比率の札が出る。",
+  ja: "額の計算や通貨の換算です。元の値と計算した値を並べて表示します。",
   en: "Pipe diagrams only. calc <who>: <in> -> <out> in a step shows a card with the input, the output and the rate under the converter.",
 };

@@ -1,4 +1,4 @@
-time 運ぶ物
+time 矢印の上を動くもの
 
 scale slot 12s 6
 row ブロック
@@ -8,18 +8,18 @@ box 提案者 [icon: user]
 box ブロック [icon: box]
 box 委員会
 
-step 封筒
-  say carry: mail で線の上を封筒が走る。
+step 手紙
+  say carry: mailで、手紙が線の上を動く。
   提案者 -> ブロック [at: 0, carry: mail]
   now -> 0
 
-step 札
-  say tag で、線の上を走る札に字を書く。
+step タグ
+  say tagで、線の上を動くタグに文字を書く。
   委員会 -> ブロック [at: 1, tag: 票]
   now -> 1
 
-step 硬貨
-  say carry: coin で硬貨を走らせ、carry: none で線だけを引く。
+step コイン
+  say carry: coinでコインを動かし、carry: noneで線だけを引く。
   提案者 -> ブロック [at: 2, carry: coin]
   委員会 -> ブロック [at: 2, carry: none]
   now -> 2

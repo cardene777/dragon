@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "箱と区画の名前の下に添える小さな字。段の中で箱の小さな字を書き換えられる。",
+  ja: "箱とグループの名前の下に置く短い説明です。ステップの途中で書き換えられます。",
   en: "Small text under the name of a box or a group. A step can rewrite the small text of a box.",
 };

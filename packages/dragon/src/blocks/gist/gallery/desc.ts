@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "配管の図だけの部品。段の中の gist <要点> で、図の下の段の矢印の後ろに要点の札が出る。1 つの段に 1 行まで書ける。",
+  ja: "そのステップで伝えたいことを、1文でまとめます。",
   en: "Pipe diagrams only. gist <key point> in a step shows a key point note after the step's arrows under the figure. A step takes at most one.",
 };

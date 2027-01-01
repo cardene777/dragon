@@ -3,6 +3,6 @@ import type { BlockDocs } from "../../gallery";
 
 export const docs: BlockDocs = {
   section: "edges",
-  ja: ["線は `<名札> -> <名札>: <線の名前>` で書き、段の中に書いた順に走る。名前は省ける。"],
+  ja: ["矢印は`<ID> -> <ID>: <矢印の名前>`で書きます。ステップの中に書いた順に引かれ、名前は省略できます。"],
   en: ["Write a line as `<id> -> <id>: <label>`. Lines run in the order they are written in the step, and the label can be left out."],
 };

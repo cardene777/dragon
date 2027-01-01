@@ -14,8 +14,8 @@ step 注文を引く
   say 注文O-41の行を引く。
   pick orders.id
 
-step 客を辿る
-  say 注文の客idを結びに沿って辿り、客U-7の田中さんの行を引く。
+step 客をたどる
+  say 注文の客idから線をたどり、客U-7の田中さんの行を引く。
   orders.客id -> users.id [tag: U-7]
   pick users.id
 

@@ -1,4 +1,4 @@
-time 線の名前
+time 矢印の名前
 
 scale epoch 6.4min 4
 row 確定
@@ -11,6 +11,6 @@ step 下に置く
   A -> B: 2/3 を超えた [carry: none]
 
 step 上に置く
-  say side で名前を置く側を選ぶ。above、below、left、right の 4 つ。
+  say sideで名前を置く側を選ぶ。above、below、left、rightの4つ。
   note B: 正当化 [color: violet]
   A -> B: 次の epoch [carry: none, side: above]

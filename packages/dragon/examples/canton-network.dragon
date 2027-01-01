@@ -21,7 +21,7 @@ group Global Synchronizer
 end
 
 name Sequencer: ブロックの提案者 [when: 仕組み = eth]
-name Mediator: Mediatorは無い [when: 仕組み = eth]
+name Mediator: Mediatorはない [when: 仕組み = eth]
 
 step 送り手のノードがコマンドを受ける
   say 送金アプリが {送り手} のノードへ、{送り先} に100ドルを送るコマンドを渡す。

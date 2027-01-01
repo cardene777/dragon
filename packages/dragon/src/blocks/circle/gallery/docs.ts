@@ -4,10 +4,10 @@ import type { BlockDocs } from "../../gallery";
 export const docs: BlockDocs = {
   section: "venn",
   ja: [
-    "2 つか 3 つの集まりの重なりと、重なった区画ごとの数を段ごとに見せる時は、最初の行を `venn <題>` にする。集まりは最初の `step` の行より前に `item <名札> as <名前>` の行で宣言し、2 つの集まりは左右に、3 つの集まりは左上と右上と下に同じ大きさの円で並ぶ。`[color: <色>]` は円の色になり、書かない集まりには宣言した順に色を配る。",
-    "段の中の `set <名札>: <数>` は集まりの数で、初めて書いた段でその集まりの円が現れ、円の外に名前と数が出る。`set <名札> & <名札>: <数>` は重なりの数で、その段の間だけその重なりの区画が光り、重なりの数の札が出る。3 つ全ての重なりは `set <名札> & <名札> & <名札>: <数>` と書く。",
-    "区画の中には、全体と重なりの数から出したそれぞれだけの数が出る。後の段で書く重なりがある区画は、その段まで数を出さない。`set none: <数>` はどれにも入らない数で、その段から円の外の枠の左下に出る。重なりの数が重なる集まりの数より大きい行と、集まりが 2 つより少ないか 3 つより多い図は誤りで止まる。",
-    "最初の行を `venn <題> [shape: dots]` にすると、円の代わりに点で数える見た目になる。全体の箱に空の点を並べ、段ごとに集まりと重なりの群れへ点が寄り、2つ以上に入る点は入る集まりの色の扇形で塗る。`set none` の点は灰色のまま箱に残る。`[shape: dots, unit: <数>]` で1点の件数を決められ、書かない時は点が100個ほどになる数を図が選ぶ。",
+    "2つか3つの集合の重なりを見せるには、最初の行を`venn <タイトル>`にします。集合は、最初の`step`より前に`item <ID> as <名前>`で宣言します。2つなら左右に、3つなら左上、右上、下に並びます。`[color: <色>]`で円の色を選べます。省くと、書いた順に色が付きます。",
+    "ステップの中の`set <ID>: <数>`は集合全体の数です。初めて書いたステップで円が表示されます。`set <ID> & <ID>: <数>`は重なりの数で、そのステップの間は重なった部分が光ります。3つすべての重なりは、`set <ID> & <ID> & <ID>: <数>`と書きます。",
+    "円の中には、全体と重なりから計算した、その集合だけの数を表示します。重なりを後のステップで書く部分は、そのステップまで数を表示しません。`set none: <数>`は、どの集合にも入らない数です。重なりの数が集合の数より大きい時と、集合が2つか3つでない時はエラーになります。",
+    "最初の行を`venn <タイトル> [shape: dots]`にすると、数を点で表示します。2つ以上の集合に入る点は、それぞれの集合の色で塗り分けます。どこにも入らない点は灰色です。1つの点が表す件数は、点が100個ほどになるように自動で決まり、`[shape: dots, unit: <数>]`で指定することもできます。",
   ],
   en: [
     "To show, step by step, how two or three sets overlap and how many fall in each region, start the first line with `venn <title>`. Declare the sets with `item <id> as <name>` lines before the first `step` line; two sets sit left and right, and three sets sit top left, top right and bottom, as circles of the same size. `[color: <color>]` sets the circle color, and a set without it gets a color in the order declared.",

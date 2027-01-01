@@ -9,10 +9,10 @@ item 甲 [量: 3]
 item 乙 [量: 5]
 
 step ブロックをつなぐ
-  say chain の行でチェーンを置く。ブロックは 1 つ前のブロックの hash を prev に持つ。
+  say chainの行でチェーンを置く。ブロックは、1つ前のブロックのhashをprevに持つ。
   line 鎖: 甲
   line 鎖: 乙
 
 step 中身を書き換える
-  say edit の欄を書き換えると hash が変わり、次のブロックの prev と食い違う。
+  say editの項目を書き換えるとhashが変わり、次のブロックのprevと食い違う。
   item 甲 [量: 30]

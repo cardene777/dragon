@@ -12,10 +12,10 @@ const WORDS = {
 
 export const shelf = {
   "edge-tag": {
-    ja: "札を運ぶ線",
+    ja: "タグが動く矢印",
     en: "Edge carrying a tag",
     build: (d, kit) => kit.withEdge(d, { label: WORDS[kit.lang].handOver, carry: { kind: "tag", text: WORDS[kit.lang].key } }),
   },
-  "edge-coin": { ja: "硬貨を運ぶ線", en: "Edge carrying a coin", build: (d, kit) => kit.withEdge(d, { label: WORDS[kit.lang].pay, carry: { kind: "coin" } }) },
-  "edge-none": { ja: "何も運ばない線", en: "Edge carrying nothing", build: (d, kit) => kit.withEdge(d, { label: WORDS[kit.lang].notify, carry: { kind: "none" } }) },
+  "edge-coin": { ja: "コインが動く矢印", en: "Edge carrying a coin", build: (d, kit) => kit.withEdge(d, { label: WORDS[kit.lang].pay, carry: { kind: "coin" } }) },
+  "edge-none": { ja: "何も動かない矢印", en: "Edge carrying nothing", build: (d, kit) => kit.withEdge(d, { label: WORDS[kit.lang].notify, carry: { kind: "none" } }) },
 } satisfies BlockShelf;

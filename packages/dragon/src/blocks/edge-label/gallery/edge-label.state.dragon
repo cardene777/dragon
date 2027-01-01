@@ -1,4 +1,4 @@
-state 線の名前
+state 矢印の名前
 
 box 甲
 box 乙
@@ -8,5 +8,5 @@ step 上に置く
   甲 -> 乙: 上の名前
 
 step 下に置く
-  say side で名前を置く側を選ぶ。above、below、left、right の 4 つ。
+  say sideで名前を置く側を選ぶ。above、below、left、rightの4つ。
   乙 -> 甲: 下の名前 [side: below]

@@ -35,6 +35,7 @@ describe("書き方の文書 (#3476)", () => {
       expect(section, `${path} の試す図の小節に check で関門を書く書き方 (${form}) が無い`).toContain(form);
     }
     const docs = readRepo("apps/playground-spa/src/docs/content.ts");
-    for (const form of Object.values(forms)) expect(docs, `使い方の頁に check で関門を書く書き方 (${form}) が無い`).toContain(form);
+    // 使い方の頁は、手引きより先に言葉を揃えた (#4207)
+    for (const form of ["check <ノード>: <項目> <比較> <値> [no: <エラーの名前>, retry, into: <記録>]", forms.en]) expect(docs, `使い方の頁に check で関門を書く書き方 (${form}) が無い`).toContain(form);
   });
 });

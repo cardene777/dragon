@@ -2,6 +2,6 @@
 import type { BlockText } from "../../gallery";
 
 export const text: BlockText = {
-  ja: { name: "枝を消す" },
+  ja: { name: "ブランチの削除" },
   en: { name: "Delete branch" },
 };

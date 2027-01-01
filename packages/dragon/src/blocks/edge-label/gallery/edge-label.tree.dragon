@@ -1,4 +1,4 @@
-tree 線の名前
+tree 矢印の名前
 
 box 記録
 
@@ -13,5 +13,5 @@ step 上に置く
   根 -> 記録: 残す
 
 step 下に置く
-  say side で名前を置く側を選ぶ。above、below、left、right の4つ。
+  say sideで名前を置く側を選ぶ。above、below、left、rightの4つ。
   記録 -> 根: 照らす [side: below]

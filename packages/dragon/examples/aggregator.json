@@ -192,8 +192,8 @@
     },
     {
       "title": "RouterがAggregatorに交換を任せる",
-      "body": "RouterがAggregatorに交換を任せる。内側の段は1つの箱に畳まれ、押すと開く。",
-      "gist": "Aggregatorの内側の段は、畳んだ箱を押すと開く",
+      "body": "RouterがAggregatorに交換を任せる。内側のステップは1つの箱にまとまり、押すと開く。",
+      "gist": "Aggregatorの内側のステップは、箱を押すと開く",
       "events": [
         {
           "type": "call",

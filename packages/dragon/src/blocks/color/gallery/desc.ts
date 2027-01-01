@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "箱と区画に付ける色の役。7 つの役から選び、色そのものは色味が決める。",
+  ja: "箱とグループに付ける色です。7つの名前から選び、実際の色は選んだ色味に合わせて変わります。",
   en: "The color role of a box or a group. Pick one of seven roles; the palette decides the actual color.",
 };

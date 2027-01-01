@@ -1,4 +1,4 @@
-lineup 選ぶ
+lineup 列の強調
 
 box 案A [note: 5]
 box 案B [color: amber, note: 8]
@@ -13,5 +13,5 @@ step 並べる
   line 案C: 三, 一
 
 step 選ぶ
-  say pick で、選んだ列の縁に色が付き、ほかの列が薄くなる。
+  say pickで、選んだ列の縁に色が付き、ほかの列が薄くなる。
   pick 案B

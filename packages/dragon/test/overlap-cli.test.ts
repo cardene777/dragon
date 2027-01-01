@@ -116,7 +116,7 @@ async function watchLaunch() {
 // 言葉ごとに 1 件 1 回の命令に分ける (#3410)。2 回の命令を 1 件で起こすと、混んだ機械で 1 件の上限 (10 秒) を超えた。
 // 既定は英語なので、日本語の重なりの文は --lang ja を渡して確かめる (#3338)
 describe.for([
-  { lang: "ja", line: "段 2: 「今回は通らない」と「脇道」が重なる" },
+  { lang: "ja", line: "ステップ2: 「今回は通らない」と「脇道」が重なる" },
   { lang: "en", line: 'Step 2: "Not taken this time" and "Side path" overlap' },
 ] as const)("書き出しの命令が字の重なりを知らせる (#3197) $lang", ({ lang, line }) => {
   it(
@@ -163,7 +163,7 @@ const stepLine = (file: string, at: number): number | undefined => stepLines(rea
 
 // 言葉ごとに1件1回の命令に分ける (#3410)。2回の命令を1件で起こすと、混んだ機械で1件の上限 (10秒) を超えた
 describe.for([
-  { lang: "ja", said: "段 2: 「支払い待ち」と「支払い済み」が重なる" },
+  { lang: "ja", said: "ステップ2: 「支払い待ち」と「支払い済み」が重なる" },
   { lang: "en", said: 'Step 2: "支払い待ち" and "支払い済み" overlap' },
 ] as const)("崩れを確かめる命令が字どうしの重なりを知らせる (#3790) $lang", ({ lang, said }) => {
   it("check-layout-reports-text-overlaps", async () => {

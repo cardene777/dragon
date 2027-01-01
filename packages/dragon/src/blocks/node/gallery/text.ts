@@ -2,6 +2,6 @@
 import type { BlockText } from "../../gallery";
 
 export const text: BlockText = {
-  ja: { name: "組んだ親" },
+  ja: { name: "ツリーの親" },
   en: { name: "Parent node" },
 };

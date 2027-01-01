@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "試す図だけの部品。最初の step より前に press <名札> [from: <待ち行列>, into: <チェーン>, take: <件数>] と書くと、押せるボタンが出る。押すと待ち行列の上から take 件をチェーンの新しいブロックへ移す。from: \"<待ち行列>, <待ち行列>\" と 2 つ以上の待ち行列を書くと、書いた順にそれぞれの上から take 件ずつを 1 つにまとめ、どれかが take 件に満たない間は押せない。take: \"<件数>, <件数>\" と待ち行列ごとの件数を from と同じ順に並べると、それぞれの待ち行列からその件数を取り出す。例えば press 承認 [from: \"甲, 乙\", into: 記録, take: \"1, 2\"] は、甲の上から 1 件と乙の上から 2 件を 1 つの記録にまとめる。at に部品を書くとその部品の所に置き、書かなければ入力の帯に置く。段の中の press <名札> は書き手の例として押す。",
+  ja: "シミュレーション図のボタンです。押すと、待ち行列から決まった数のカードを取り出し、チェーンや記録へまとめます。複数の待ち行列から、それぞれ決めた数だけ取り出すこともできます。例えば、press 承認 [from: \"甲, 乙\", into: 記録, take: \"1, 2\"] は、甲から1枚、乙から2枚を取り出して1つの記録にまとめます。",
   en: "Try diagrams only. Write press <id> [from: <queue>, into: <chain>, take: <count>] before the first step and a button appears. Pressing it moves the top take chips of the queue into a new block of the chain. With from: \"<queue>, <queue>\" naming two or more queues, it gathers the top take chips of each, in the written order, into one, and cannot be pressed while any of them holds fewer than take. With take: \"<count>, <count>\" listing a count for each queue in the order of from, it takes that count from each. For example, press Approve [from: \"ViewA, ViewB\", into: Votes, take: \"1, 2\"] gathers the top item of ViewA and the top 2 items of ViewB into one record. With at it sits on that part, and without it in the input strip. press <id> in a step presses it as the author's example.",
 };

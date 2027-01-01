@@ -191,7 +191,7 @@ describe("前の番号を隠す番号を知らせる (#3525)", () => {
     const hit = { kind: "badges-close", step: 4, parts: [{ kind: "badge", step: 4 }, { kind: "badge", step: 6 }] };
     expect(found, "前の番号を隠す番号を、後の番号が見え始める段の近すぎる番号に数えない").toContainEqual(hit);
     const said = describeBreak(hit as Parameters<typeof describeBreak>[0], "ja");
-    expect(said, "知らせる文が 2 つの段の番号を名指さない").toMatch(/段の番号 4.*段の番号 6.*近すぎる/u);
+    expect(said, "知らせる文が 2 つの段の番号を名指さない").toMatch(/ステップ番号4.*ステップ番号6.*近すぎる/u);
   });
 
   it("layout-check-skips-shared-line-badges", () => {
@@ -258,15 +258,15 @@ describe("段の番号は枠線を避ける (#3525)", () => {
     onFrame.step = 6;
     let lines: string[];
     try {
-      lines = checkText(file, text, "notation", "ja", { layout: (step, said) => `段 ${step}: ${said}` }).map(problemLine);
+      lines = checkText(file, text, "notation", "ja", { layout: (step, said) => `ステップ${step}: ${said}` }).map(problemLine);
     } finally {
       onFrame.step = undefined;
     }
-    const hit = lines.find((line) => line.includes("段の番号 7") && line.includes("送信元チェーン"));
+    const hit = lines.find((line) => line.includes("ステップ番号7") && line.includes("送信元チェーン"));
     expect(hit, `段 7 の番号と囲み「送信元チェーン」を名指す行が無い\n${lines.join("\n")}`).toBeDefined();
-    expect(hit, "枠線の知らせの行の形").toMatch(/^.+:\d+:1 warning 段 7: 段の番号 7 が「送信元チェーン」の枠線に乗る/u);
+    expect(hit, "枠線の知らせの行の形").toMatch(/^.+:\d+:1 warning ステップ7: ステップ番号7 が「送信元チェーン」の枠線に乗る/u);
     // 動かさない時は、同じ図に枠線の知らせが無い
-    const plain = checkText(file, text, "notation", "ja", { layout: (step, said) => `段 ${step}: ${said}` }).map(problemLine);
+    const plain = checkText(file, text, "notation", "ja", { layout: (step, said) => `ステップ${step}: ${said}` }).map(problemLine);
     expect(plain.filter((line) => line.includes("枠線")), "動かしていない番号を枠線の知らせに出す").toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-time 小さな字
+time 箱の説明
 
 scale slot 12s 6
 row ブロック
@@ -8,11 +8,11 @@ zoom 0-2
 box 提案者 [note: 1 人を選ぶ]
 box ブロック
 
-step 箱の下の字
-  say note で、箱の名前の下に小さな字を添える。
+step 箱の説明
+  say noteで、箱の名前の下に説明を添える。
   提案者 -> ブロック [at: 0]
   now -> 0
 
 step 書き換える
-  say 段の中の note の行で、節目の状態の字を書き換える。
+  say ステップの中のnoteで、節目の状態を書き換える。
   note C: 提案済み

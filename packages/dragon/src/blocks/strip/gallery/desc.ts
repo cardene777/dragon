@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "図の下に置く中身の帯。段ごとに欄の値を入れ替え、運ばれる物の中身を追う。",
+  ja: "ステップごとに変わる値の一覧です。受け渡すデータの中身を追う時に使います。",
   en: "A strip of fields under the diagram. Each step can rewrite a field to follow what is carried.",
 };

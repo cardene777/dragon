@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "列の図だけの部品。box <名札> [order: none] と書くと、その箱は順番の無い置き場になる。名前の下に点線で囲んだ「順番なし」の札を出し、札に番号を付けない。ほかの箱は札に番号を付け、チップを書いた順に上から積む。",
+  ja: "担当表で、カードに順番を付けない列です。",
   en: "Lineup diagrams only. Write box <id> [order: none] and the box becomes a pool with no order. It shows a dashed \"No order\" pill under its name, and its cards carry no numbers. Other boxes number their cards and stack them from the top in the order written.",
 };

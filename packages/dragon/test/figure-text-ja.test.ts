@@ -100,7 +100,7 @@ describe("試す図以外の図の日本語の字の空白 (#3517)", () => {
   it("figure-text-ja-has-no-space-around-names", () => {
     const ja = FIGURE_TEXT.ja;
     expect(ja.sideFrom(1), "脇道の添え書き").toBe("1つの状態から入れる");
-    expect(ja.steps("Order flow"), "段の一覧の名前").toBe("Order flowの段");
+    expect(ja.steps("Order flow"), "段の一覧の名前").toBe("Order flowのステップ");
     const texts = [
       ja.sideFrom(3),
       ja.steps("OAuth 2.0"),
@@ -176,7 +176,7 @@ describe("試す図以外の図の日本語の字の空白 (#3517)", () => {
   it("player-ja-steps-label-has-no-space", () => {
     const diagram = exampleJson("order.json");
     const host = mounted(diagram, "ja");
-    expect(host.querySelector('[data-dragon="steps"]')?.getAttribute("aria-label"), "読み上げの段の一覧の名前").toBe(`${titleOf(diagram)}の段`);
+    expect(host.querySelector('[data-dragon="steps"]')?.getAttribute("aria-label"), "読み上げの段の一覧の名前").toBe(`${titleOf(diagram)}のステップ`);
   });
 
   it("figure-text-en-keeps-spaces", () => {
@@ -231,11 +231,11 @@ describe("試す図以外の図の日本語の字の空白 (#3517)", () => {
 
   it("figure-text-ja-keeps-warning-text", () => {
     const ja = FIGURE_TEXT.ja;
-    expect(ja.badgeName("1"), "段の番号の呼び方").toBe("段の番号 1");
-    expect(ja.lineOf("a", "b", 2), "段を添えた線の呼び方").toBe("線 a → b (段 2)");
+    expect(ja.badgeName("1"), "段の番号の呼び方").toBe("ステップ番号1");
+    expect(ja.lineOf("a", "b", 2), "段を添えた線の呼び方").toBe("線 a → b (ステップ2)");
     expect(ja.atWidth(390), "崩れの幅").toBe("(幅 390 の時)");
     expect(ja.textsOverlap("a1", "b2"), "2 つの字の重なり").toBe("a1 とb2 が重なる");
-    expect(ja.iconOf("db"), "箱の絵柄の呼び方").toBe("「db の絵柄」");
+    expect(ja.iconOf("db"), "箱の絵柄の呼び方").toBe("「dbのアイコン」");
     expect(ja.kindNotLoaded("try"), "読んでいない種類の誤り").toBe("try の図の部品を読んでいない。描く前に loadKind を待つ");
   });
 });

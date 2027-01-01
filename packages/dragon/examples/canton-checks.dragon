@@ -1,7 +1,7 @@
 // CantonでViewを受けたNode Bが5つの検査で確かめ、届いたViewの問題で落ちる検査と返す応答が変わる。
 try どの検査が何を見つけるのか
 
-choose Viewの問題: none as 問題が無い, conformance as 再実行すると結果が違う, authorization as 要るpartyの認可が無い, consistency as 入力のコントラクトが消費済み, time as ledger timeが幅の外, root as root hashのメッセージと合わない [start: consistency]
+choose Viewの問題: none as 問題がない, conformance as 再実行すると結果が違う, authorization as 要るpartyの認可がない, consistency as 入力のコントラクトが消費済み, time as ledger timeが幅の外, root as root hashのメッセージと合わない [start: consistency]
 press 検査する
 wait Viewの問題を選んで「検査する」を押します
 
@@ -11,7 +11,7 @@ box Mediator [note: 応答を集める]
 
 inspect B: View [from: Sequencer, to: Mediator, key: Bの秘密鍵, ok: Approve, ng: Reject]
   test conformance: Damlのロジックを再実行し、Viewが主張する結果と同じかを見る [fail: Viewの問題 = conformance, why: 再実行の結果がViewの主張と違う]
-  test authorization: 各actionを要るpartyが認可したかを確かめる [fail: Viewの問題 = authorization, why: 要るpartyの認可が無い]
+  test authorization: 各actionを要るpartyが認可したかを確かめる [fail: Viewの問題 = authorization, why: 要るpartyの認可がない]
   test consistency: 入力のコントラクトが手元のACSでまだactiveかを確かめる [fail: Viewの問題 = consistency, why: 入力のコントラクトが消費済み]
   test time bounds: ledger timeがsequencing timeに対して許される幅の中かを確かめる [fail: Viewの問題 = time, why: ledger timeが幅の外]
   test root hash: 受けたViewがroot hashのメッセージと整合するかを確かめる [fail: Viewの問題 = root, why: root hashと整合しない]

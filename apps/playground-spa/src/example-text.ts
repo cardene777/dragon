@@ -229,12 +229,12 @@ export const TEMPLATE: Record<Lang, string> = {
   ja: [
     "sequence 新しい図",
     "",
-    "box 甲",
-    "box 乙",
+    "box 画面",
+    "box サーバー",
     "",
-    "step 最初の段",
-    "  say この段で起きることを書く。",
-    "  甲 -> 乙: 呼ぶ",
+    "step 最初のステップ",
+    "say このステップで起きることを書く。",
+    "画面 -> サーバー: 呼び出す",
   ].join("\n"),
   en: [
     "sequence New diagram",

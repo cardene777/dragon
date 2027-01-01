@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "線を引かずに、箱の中で起きる処理を札で見せる。",
+  ja: "箱の中で行う処理を表します。線は引きません。",
   en: "Shows work done inside a box as a badge, with no edge.",
 };

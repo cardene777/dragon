@@ -1,17 +1,17 @@
-chart 段 [shape: bar, view: fixed]
+chart ステップ [shape: bar, view: fixed]
 
 item a as 甲
 item b as 乙
 
 step 数える
-  say step で段を区切り、say で段の本文を書く。
-    その段で打つ命令は code で書く。
+  say stepでステップを区切り、sayで説明を書く。
+    そのステップで実行するコマンドはcodeで書く。
   code count
   set a: 3
   set b: 5
 
 step 数え直す
-  say 段は1つずつ送って見る。
-    view で、枠が段を追うか全体を止めて見せるかを選ぶ。
+  say ステップは1つずつ順に進む。
+    viewで、図の全体を見せるか、動いている所を追うかを選ぶ。
   code recount
   set a: 6

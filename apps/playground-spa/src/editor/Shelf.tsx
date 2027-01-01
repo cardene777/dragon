@@ -19,6 +19,7 @@ import { useAllKinds } from "../site/kinds";
 import { type Later, laterChunk, useLater, useLaterWhen } from "../site/later";
 import { type Lang, TEXT } from "../text";
 import { paintNotation } from "./highlight";
+import { KIND_ALIASES } from "./kind-aliases";
 import { LATER_SHELF, sampleGroups } from "./shelf-first";
 import type { PartId } from "./shelf-items";
 
@@ -91,7 +92,13 @@ export function Shelf({ lang, base, active, open, onClose, onNew, onSample, onPa
   const q = query.trim().toLowerCase();
   const matches = (...texts: string[]): boolean => q === "" || texts.some((text) => text.toLowerCase().includes(q));
 
-  const shownGroups = groups.map((g) => ({ ...g, samples: g.samples.filter((s) => matches(s.title, s.key)) })).filter((g) => g.samples.length > 0);
+  const shownGroups = groups
+    .map((g) =>
+      matches(g.kind, t.kinds[g.kind], ...(KIND_ALIASES[g.kind] ?? []))
+        ? g
+        : { ...g, samples: g.samples.filter((s) => matches(s.title, s.key)) },
+    )
+    .filter((g) => g.samples.length > 0);
   const shownParts = parts.filter((p) => matches(names?.[p.id] ?? "", ...p.lines));
   const shownSections = sections
     .map((s) => ({ ...s, rows: s.rows.filter((r) => matches(r.code, r.text)) }))

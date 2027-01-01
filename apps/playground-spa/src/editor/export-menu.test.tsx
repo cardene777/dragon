@@ -2,7 +2,7 @@
 /**
  * 編集画面の図を書き出す釦と窓 (#3644)。
  *
- * 図の上の道具の列の右端に「書き出す」の釦を置き、押すと PNG、SVG、GIF、MP4、HTML を選ぶ小さな窓を開く。Esc で閉じる。
+ * 図の上の道具の列の右端に「エクスポート」の釦を置き、押すと PNG、SVG、GIF、MP4、HTML を選ぶ小さな窓を開く。Esc で閉じる。
  * 形を選ぶと、書き出す入口 (`@cardenelabs/dragon/capture`) の関数に今の図の SVG を渡し、返った物を書類名の file に保存させる。
  * HTML は図の SVG でなく今の記法を渡し、返った頁の文字列を保存させる (#3667)。
  * 書き出している間は同じ釦を押せない。図の下の `dragon export` の案内は残す。
@@ -93,7 +93,7 @@ function close(): void {
   host.remove();
 }
 
-/** 図の上の道具の列の右端の釦。「書き出す」の釦でない時は落とす */
+/** 図の上の道具の列の右端の釦。「エクスポート」の釦でない時は落とす */
 function exportButton(): HTMLButtonElement {
   const bar = host.querySelector<HTMLElement>('[data-playground="stage"] .pg-stage-bar');
   expect(bar, "図の上の道具の列 (.pg-stage-bar) が無い").not.toBeNull();
@@ -101,7 +101,7 @@ function exportButton(): HTMLButtonElement {
   expect({ tag: last?.tagName, name: last?.getAttribute("data-playground"), label: last?.getAttribute("aria-label") }, "道具の列の右端").toEqual({
     tag: "BUTTON",
     name: "export-figure",
-    label: "書き出す",
+    label: "エクスポート",
   });
   return last as HTMLButtonElement;
 }
@@ -244,7 +244,7 @@ describe("編集画面の図を書き出す (#3644)", () => {
   it("editor-export-keeps-cli-hint", async () => {
     await open();
     const hint = host.querySelector(".pg-hint");
-    expect(hint?.textContent ?? "", "図の下の書き出しの案内").toContain("同じ図を書き出す");
+    expect(hint?.textContent ?? "", "図の下の書き出しの案内").toContain("を実行すると、MP4、GIF、HTML、PNG、SVGを書き出せます");
     expect(hint?.querySelector("code")?.textContent ?? "", "案内の命令").toMatch(/^dragon export \S+\.dragon$/u);
   });
 });

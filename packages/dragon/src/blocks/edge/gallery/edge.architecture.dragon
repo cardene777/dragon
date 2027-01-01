@@ -1,15 +1,15 @@
-architecture 線
+architecture 矢印
 
 box ブラウザ
 box サーバー
 box DB
 
 step 呼ぶ
-  say 線は送る側の名札から受ける側の名札へ -> で引く。
+  say 線は、送る側のIDから受ける側のIDへ->で引く。
   ブラウザ -> サーバー: GET /items
 
 step 読む
-  say 1 つの段に線を何本でも並べられる。書いた順に引く。
+  say 1つのステップに線を何本でも書ける。書いた順に引く。
   サーバー -> DB: SELECT
   DB -> サーバー: 行
 

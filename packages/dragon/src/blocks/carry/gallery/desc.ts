@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "線の上を走る絵、値を書いた札、硬貨を選ぶ。出発する箱の絵を使うか、何も運ばない線にもできる。",
+  ja: "矢印の上を動く手紙、コイン、文字のタグです。何も動かさないこともできます。",
   en: "Move an icon, the source box’s icon, a tag with a value, or a coin along an edge, or carry nothing.",
 };

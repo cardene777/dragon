@@ -308,7 +308,7 @@ step Poolの価格を読む
   return pool: 3200
 
 step Poolに交換を任せる
-  say 内側の段は1つの箱に畳まれ、押すと開く。
+  say 内側のステップは1つの箱にまとまり、押すと開く。
   ex -> pool: swap [fold]
 
 step 払う量を計算する
@@ -1808,7 +1808,7 @@ step Poolの価格を読む
   return pool: 3200
 
 step Poolに交換を任せる
-  say 内側の段は1つの箱に畳まれ、押すと開く。
+  say 内側のステップは1つの箱にまとまり、押すと開く。
   ex -> pool: swap [fold]
 
 step 払う量を計算する

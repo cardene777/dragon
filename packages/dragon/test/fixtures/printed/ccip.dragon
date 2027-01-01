@@ -65,7 +65,7 @@ info Executor->OffRamp うまくいかない時: 証明がそろっていれば�
 step 送る
   say 送る側のアプリがメッセージを作り、RouterのccipSend()を呼ぶ。メッセージには受け取る側、データ、送るトークンを入れ、手数料をLINKかそのチェーンの通貨で払う。
   code ccipSend(宛先チェーン, メッセージ)
-  set ID: まだ無い
+  set ID: まだない
   set 宛先: Arbitrum
   set 受け取る側: 0x7a1c…3f
   set データ: 注文 #42

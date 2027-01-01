@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "枝分かれの図だけの部品。段の中で delete <枝> と書くと、その枝を消す。消した段から後は枝の札が消え、どの枝からも辿れなくなった commit は点線の丸になる。HEAD が指している枝は消せない。",
+  ja: "Gitのブランチを消します。どのブランチからもたどれなくなったコミットは、点線の丸になります。",
   en: "Git graphs only. Write delete <branch> in a step to delete that branch. From that step on its ref is gone, and a commit that no branch can reach any more turns into a dotted circle. The branch HEAD points at cannot be deleted.",
 };

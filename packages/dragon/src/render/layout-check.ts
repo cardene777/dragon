@@ -255,7 +255,7 @@ const BREAK_TEXT: Record<NotationLang, BreakText> = {
     onLine: (text, line) => `${spaced(text)}が${line}に乗る`,
     valveOf: (from, to) => (to === undefined ? `「${from}」の弁` : `管 ${from} → ${to} の弁`),
     gaugeOf: (box) => `「${box}」の計器`,
-    pipeOf: (from, to, step) => `管 ${from} → ${to} (段 ${step})`,
+    pipeOf: (from, to, step) => `管 ${from} → ${to} (ステップ${step})`,
     covers: (chip, part) => `${spaced(chip)}が${spaced(part)}に重なる`,
     behindBox: (pipe, box) => `${spaced(pipe)}が${box}の縁の後ろを通る`,
     merged: (a, b) => `${spaced(a)}と${spaced(b)}が重なって通る`,

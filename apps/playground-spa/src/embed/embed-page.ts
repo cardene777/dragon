@@ -22,7 +22,7 @@ const EVENTS = ["dragon-render", "dragon-step", "dragon-export", "dragon-share"]
 
 /** 記法の無いURLで出す文 */
 const NO_NOTATION = {
-  ja: "記法がありません。URLの#の後ろに記法を詰めて開いてください。",
+  ja: "記法がありません。URLの#の後ろに記法を入れて開いてください。",
   en: "No notation. Open this page with the notation after # in the URL.",
 } as const;
 

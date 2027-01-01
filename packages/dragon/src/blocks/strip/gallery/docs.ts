@@ -4,9 +4,9 @@ import type { BlockDocs } from "../../gallery";
 export const docs: BlockDocs = {
   section: "strip",
   ja: [
-    "帯は図に添える中身の表で、段を追って替わる値を見せる。`strip <題>: <欄>, <欄>` で欄を宣言する。",
-    "段の中で `set <欄>: <値>` と書くとその欄に値が入り、`set <欄> [tag: <札>]` と書くとその欄に札が付く。",
-    "認可コードや注文の状態のように、やり取りの間に持ち物が替わる様子を、線とは別に追える。",
+    "`strip <タイトル>: <項目>, <項目>`で、ステップごとに変わる値の一覧を作ります。",
+    "ステップの中に`set <項目>: <値>`と書くと値が入り、`set <項目> [tag: <文字>]`と書くとタグが付きます。",
+    "認可コードや注文の状態のように、やり取りの間に変わる値を、矢印とは別に見せられます。",
   ],
   en: [
     "The strip is a table that goes with the diagram and shows values that change step by step. Declare its fields with `strip <title>: <field>, <field>`.",

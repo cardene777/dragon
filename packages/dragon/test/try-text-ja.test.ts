@@ -46,7 +46,7 @@ describe("試す図の日本語の字の空白 (#3509)", () => {
   it("try-text-ja-has-no-space-around-names", () => {
     const ja = TRY_TEXT.ja;
     expect(ja.trySentBody("a2", "passed", "net"), "送った後の段の本文").toBe("a2がnetを通ってpassedに入った。");
-    expect(ja.tryStoppedBody("a1", "gate", "BAD_SIGNATURE"), "関門で止まった段の本文").toBe("a1がgateの関門で止まった(BAD_SIGNATURE)。");
+    expect(ja.tryStoppedBody("a1", "gate", "BAD_SIGNATURE"), "関門で止まった段の本文").toBe("a1がgateのチェックで止まった(BAD_SIGNATURE)。");
     expect(ja.tryGatheredRecordBody(1, ["p1", "p2"], "taken", 2), "2 つの待ち行列から集めた段の本文").toBe("p1とp2の上から1件ずつがtakenの記録2に入った。");
     const texts = [
       ja.tryBlock(3),

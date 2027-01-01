@@ -17,11 +17,11 @@ interface ReleaseNotesText {
 
 export const RELEASE_NOTES_TEXT: Readonly<Record<Lang, ReleaseNotesText>> = {
   ja: {
-    crumb: "道筋",
-    eyebrow: (version) => `公開の記録 · ${version} が最新`,
-    accent: "履歴",
-    lead: "dragonの今の版を示す。版ごとの詳しい変更はGitHub上のCHANGELOG.ja.mdで読める。",
-    changelog: "変更の記録をGitHubで見る",
+    crumb: "現在地",
+    eyebrow: (version) => `最新は${version}`,
+    accent: "更新履歴",
+    lead: "今のバージョンを表示しています。バージョンごとの変更点は、GitHubのCHANGELOG.ja.mdで読めます。",
+    changelog: "GitHubで変更点を見る",
   },
   en: {
     crumb: "Breadcrumb",

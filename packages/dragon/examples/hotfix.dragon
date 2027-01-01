@@ -34,7 +34,7 @@ step 公開ブランチへ取り込む
   set release: M1 9a1c3e4
 
 step バージョンのタグを付ける
-  say M1にv2.4.1のタグを付けて公開する。タグは動かない札なので、後からどのcommitを配ったかを辿れる。
+  say M1にv2.4.1のタグを付けて公開する。タグは動かないので、後からどのcommitを配ったかをたどれる。
   code git tag v2.4.1 → git push origin v2.4.1
   note 印: v2.4.1はM1
   set 公開中: v2.4.1 [tag: 新しい]

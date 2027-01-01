@@ -385,7 +385,7 @@ describe("線が箱の裏を通る崩れ (#3607)", () => {
       ],
     });
     expect(describeBreak(hidden as never, "ja"), "日本語の文が線と箱を名指さない").toContain(
-      "線 A → B (段 1)",
+      "線 A → B (ステップ1)",
     );
     expect(describeBreak(hidden as never, "ja"), "日本語の文が箱の裏を通ると言わない").toContain(
       "「M」の裏を通る",
@@ -575,7 +575,7 @@ describe("dragon check --layout が崩れを見つける (#3484)", () => {
     expect(on, "B → D の名前が A → C に乗ることを、段と名前と乗った線で 1 件にしない").toEqual([
       { kind: "label-on-line", step: 4, parts: [{ kind: "text", text: "四" }, { kind: "line", from: "A", to: "C", step: 3 }] },
     ]);
-    expect(describeBreak(on[0] as Parameters<typeof describeBreak>[0], "ja"), "日本語の文が名前と乗った線を名指さない").toBe("「四」が線 A → C (段 3)に乗る");
+    expect(describeBreak(on[0] as Parameters<typeof describeBreak>[0], "ja"), "日本語の文が名前と乗った線を名指さない").toBe("「四」が線 A → C (ステップ3)に乗る");
     expect(describeBreak(on[0] as Parameters<typeof describeBreak>[0], "en"), "英語の文が名前と乗った線を名指さない").toBe('"四" sits on the line A → C (step 3)');
     // 描く処理が今置く所 (C と D の間の、B → D の上) は、どの線にも乗らない
     expect(labelShape({ x: 443, y: 86, w: 29, h: 20 }).filter((b) => b.kind === "label-on-line"), "別の線に乗らない名前を数える").toEqual([]);
@@ -638,14 +638,14 @@ describe("dragon check --layout が崩れを見つける (#3484)", () => {
     const lines = ja.stdout.trimEnd().split("\n");
     const crowded = lines.find(
       (line) =>
-        line.includes("線 APIサーバー → 価格オラクル (段 2)") &&
-        line.includes("線 価格オラクル → APIサーバー (段 3)"),
+        line.includes("線 APIサーバー → 価格オラクル (ステップ2)") &&
+        line.includes("線 価格オラクル → APIサーバー (ステップ3)"),
     );
     expect(crowded, `価格オラクルへの行きと返事を名指す行が無い\n${ja.stdout}`).toBeDefined();
-    // 行は `<file>:<段の step の行>:1 warning 段 <N>: <文>` の形で、崩れが見え始める段の行を名指す
+    // 行は `<file>:<段の step の行>:1 warning ステップ<N>: <文>` の形で、崩れが見え始める段の行を名指す
     expect(crowded, "線の崩れの行の頭").toMatch(
       new RegExp(
-        `^${CROWDED.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}:${stepLine(CROWDED, 3)}:1 warning 段 3: `,
+        `^${CROWDED.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}:${stepLine(CROWDED, 3)}:1 warning ステップ3: `,
         "u",
       ),
     );
@@ -743,7 +743,7 @@ describe("dragon check --layout が崩れを見つける (#3484)", () => {
     }
     // 文の行は段を頭に書き、線の両端の節と横切られる名前を名指す
     const said = ja.stdout.trimEnd().split("\n").find((line) => line.includes("中継1"));
-    expect(said, `名前「中継1」を名指す行が無い\n${ja.stdout}`).toMatch(new RegExp(`^${TRY_SKIP.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}:${stepLine(TRY_SKIP, 1)}:1 warning 段 1: `, "u"));
+    expect(said, `名前「中継1」を名指す行が無い\n${ja.stdout}`).toMatch(new RegExp(`^${TRY_SKIP.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}:${stepLine(TRY_SKIP, 1)}:1 warning ステップ1: `, "u"));
     expect(said, "行が線の両端の節を名指さない").toMatch(/送る人.*作る人/u);
   });
 
@@ -879,7 +879,7 @@ describe("線の名前と札を線の近くに描く (#3528)", () => {
       { kind: "label-off-line", step: 1, parts: [{ kind: "text", text: "送る" }, { kind: "line", from: "アプリ", to: "API", step: 1 }] },
     ]);
     expect(ja.stdout, "日本語の行が段と名前と線を名指さない").toContain(
-      `${LABEL_OFF_LINE}:${stepLine(LABEL_OFF_LINE, 1)}:1 warning 段 1: 「送る」が線 アプリ → API (段 1)から離れて描かれる`,
+      `${LABEL_OFF_LINE}:${stepLine(LABEL_OFF_LINE, 1)}:1 warning ステップ1: 「送る」が線 アプリ → API (ステップ1)から離れて描かれる`,
     );
     expect(en.stdout, "英語の行が段と名前と線を名指さない").toContain(
       'warning Step 1: "送る" is drawn away from the line アプリ → API (step 1)',

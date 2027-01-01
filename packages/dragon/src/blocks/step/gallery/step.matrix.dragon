@@ -1,4 +1,4 @@
-matrix 段 [view: fixed]
+matrix ステップ [view: fixed]
 
 axis 手間 [from: 小さい, to: 大きい]
 axis 効き目 [from: 小さい, to: 大きい]
@@ -12,13 +12,13 @@ item login as ログインを速く
 item pay as 決済を足す
 
 step 今やる
-  say step で段を区切り、say で段の本文を書く。
-    その段で打つ命令は code で書く。
+  say stepでステップを区切り、sayで説明を書く。
+    そのステップで実行するコマンドはcodeで書く。
   code git switch -c login
   line now: login
 
 step 計画する
-  say 段は 1 つずつ送って見る。
-    view で、枠が段を追うか全体を止めて見せるかを選ぶ。
+  say ステップは1つずつ順に進む。
+    viewで、図の全体を見せるか、動いている所を追うかを選ぶ。
   code git switch -c pay
   line plan: pay

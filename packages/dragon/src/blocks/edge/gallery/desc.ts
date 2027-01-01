@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "送る側の箱から受ける側の箱へ引く線。1 つの段に何本でも並べ、書いた順に引く。",
+  ja: "箱から箱へ引く矢印です。1つのステップに何本でも書け、書いた順に引かれます。",
   en: "A line from the sending box to the receiving box. A step can hold any number, drawn in the order written.",
 };

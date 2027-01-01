@@ -1,6 +1,6 @@
 // 作業ブランチfeatureをmainの先端へrebaseし、mainを早送りで進めて履歴を1本にするまで。
 // 上の帯がmain、下の帯がfeature。commitは丸で、hashと一言を丸の外に添える。
-// 当て直したC' とD' はmainの帯に積み、枝の札は動かさない。HEADは枝から離れた間だけ札で出す。
+// 当て直したC' とD' はmainの列に積み、ブランチのラベルは動かさない。HEADはブランチから離れた間だけラベルで出す。
 git 作業ブランチをrebaseしてmainへ取り込む
 
 branch main [note: 取り込む先]
@@ -80,5 +80,5 @@ step mainを早送り
   set 履歴の形: 一直線
 
 step 一直線の履歴
-  say mainの履歴を先端から辿るとD'、C'、E、B、Aの1本になる。元のCとDはreflogに残るが、期限が過ぎると掃除される。
+  say mainの履歴を先端からたどるとD'、C'、E、B、Aの1本になる。元のCとDはreflogに残るが、期限が過ぎると掃除される。
   code git log --oneline

@@ -40,9 +40,9 @@ const LANGS = {
 /** 思想の節が書く事柄ごとに、その事柄を書いたと読める字。言葉ごとに持つ */
 const PHRASES = {
   ja: {
-    blocks: ["| コアブロック |", "| 個別ブロック |", "| 接続ブロック |", "図は、ブロックを組み立てたものである", "1 つの表"],
-    extend: ["pull request", "fork", "使う人が自分の手元でも足せる"],
-    mermaid: ["mermaid と同じ手軽さ", "- 書く字が短い。", "- script の 1 行で出る。", "- AI が速く書ける。", "- 軽くて速い。", "mermaid とは互換にしない"],
+    blocks: ["| コアブロック |", "| 個別ブロック |", "| 接続ブロック |", "ブロックを組み立てて図を作ります", "1か所で管理し"],
+    extend: ["プルリクエスト", "fork", "自分で追加することもできます"],
+    mermaid: ["手軽に書けること", "- 書く量が少ない。", "- scriptの1行で表示できる。", "- AIが書きやすい。", "- 軽くて速い。", "mermaidとの互換性はありません"],
   },
   en: {
     blocks: ["| Core blocks |", "| Kind blocks |", "| Connector blocks |", "A diagram is blocks put together", "one table"],
@@ -53,7 +53,7 @@ const PHRASES = {
 
 /** AI が書く形を書いたと読める字と、前の形 (AI は JSON で書く) の字。言葉ごとに持つ (#3438) */
 const AI_WRITES = {
-  ja: { says: ["AI も人と同じ記法で書き", "読む処理の誤りの文"], old: "AI は同じ図を JSON で書き" },
+  ja: { says: ["AIも人と同じ記法で書き", "エラーが示す行と列"], old: "AI は同じ図を JSON で書き" },
   en: { says: ["AI writes the same notation as people", "the parser's error messages"], old: "AI writes the same diagram as JSON" },
 } as const;
 
@@ -198,8 +198,8 @@ describe("repo の README の最初の図と、できることの表 (#3391)", (
     const ja = read("README.ja.md");
     const en = read("README.md");
     expect(
-      /^\| 原本 \| (.+) \|$/mu.exec(ja)?.[1] ?? "",
-      "README.ja.md の原本の欄が、ブロックを並べる欄 (`blocks`) を書いていない",
+      /^\| 図のデータ \| (.+) \|$/mu.exec(ja)?.[1] ?? "",
+      "README.ja.md の図のデータの欄が、ブロックを並べる欄 (`blocks`) を書いていない",
     ).toContain("`blocks`");
     expect(
       /^\| Source \| (.+) \|$/mu.exec(en)?.[1] ?? "",
@@ -213,7 +213,7 @@ const leadOf = (text: string): string => text.split(/^## /mu)[0] ?? "";
 
 /** 冒頭が AI も記法で書くと書いたと読める字と、前の形 (AI は JSON で書く) の字。言葉ごとに持つ (#3455) */
 const LEAD = {
-  ja: { says: "人も AI も", old: /AI は(同じ図を )?JSON で書/u },
+  ja: { says: "人もAIも", old: /AI ?は ?(同じ図を ?)?JSON ?で書/u },
   en: { says: "people and AI write", old: /AI (can )?writes? (the same diagram )?as JSON/u },
 } as const;
 

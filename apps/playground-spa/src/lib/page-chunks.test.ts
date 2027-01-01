@@ -24,9 +24,9 @@ const NOT_FOUND_MARKS = ['"data-not-found":"code"', '"data-not-found":"cta"'] as
 const NOT_FOUND_STYLES = [".not-found-code", ".not-found-cta"] as const;
 /** 更新履歴の頁と見つからない頁と組み込みの見本の頁だけが使う日本語の字の一部。各頁の `text.ts` が持つ (#3880) */
 const LATER_PAGE_TEXTS = [
-  "版ごとの詳しい変更は",
-  "アドレスが変わったか、ページが無くなりました。",
-  "外のページに置く5つの置き方で並べた",
+  "バージョンごとの変更点は",
+  "アドレスが変わったか、ページが削除された可能性があります。",
+  "外部のページに置く5つの方法で表示しています",
 ] as const;
 
 const assets = (): string => join(builtDir(), "assets");

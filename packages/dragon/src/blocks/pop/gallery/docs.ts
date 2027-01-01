@@ -4,10 +4,10 @@ import type { BlockDocs } from "../../gallery";
 export const docs: BlockDocs = {
   section: "boxes",
   ja: [
-    "時系列図、構成図、状態遷移図、枝分かれの図、時間軸の図、木の図、手順の図は、1行目に`[note: pop]`を書くと、箱の`note`を名前の下に描かず、押すと箱のすぐ下に出る札で見せる。`note`を持つ箱だけが右上に丸いiの印を持ち、長い説明を書いても箱は広がらない。札は箱の名前と`note`の全文を持ち、札の外か閉じるのアイコンを押すか、段を送ると閉じる。",
-    "札で見せる図の箱には`example: <例>`も書け、札の下に灰色の帯で例が出る。`[note: under]`は名前の下の字で見せ、書かない図と同じになる。札で見せない図の箱に`example`を書くと、その行を名指して断る。印刷すると全ての札が開き、図に重ならずに図の下に箱の名前と並ぶ。",
-    "判定の表も1行目に`[note: pop]`を書くと、`note`を持つ規則の見出しと例の名前のすぐ右に丸いiの印が付き、そのセルを押すとすぐ下に札が開く。規則の札は番号と規則の名前と`note`の全文を、例の札は例の名前と`note`の全文を持ち、`note`を持つ規則と例の行には`example`も書ける。例の`note`は名前の下に描かず、札は表を横に送っても閉じる。",
-    "列の図も1行目に`[note: pop]`を書けるが、列の名前の下の値の札と段ごとの値の札とチップの凡例は今のまま描き、目盛りだけが押すと出る内訳の札を持つ。",
+    "シーケンス図、構成図、状態遷移図、Gitのブランチ図、タイムライン、ツリー図、フロー図では、最初の行に`[note: pop]`を付けると、箱の`note`を押した時だけ表示します。`note`のある箱には、右上にiの印が付きます。説明が長くても、箱の大きさは変わりません。説明は、外側か閉じるボタンを押すか、次のステップへ進むと閉じます。",
+    "この設定では、箱に`example: <例>`も書けます。説明の下に例を表示します。`[note: under]`は、名前の下に説明を表示する設定で、何も書かない時と同じです。`[note: pop]`のない図で`example`を書くとエラーになります。印刷では、すべての説明を図の下に並べます。",
+    "判定表でも、最初の行に`[note: pop]`を付けると、`note`のある条件と例の名前の横にiの印が付きます。押すと説明が開きます。`note`のある行には`example`も書けます。表を横に動かすと、説明は閉じます。",
+    "担当表では、`[note: pop]`を付けても、列の値とカードの凡例は表示したままです。上限のある量の内訳だけが、押すと開く形になります。",
   ],
   en: [
     "In sequence, architecture, state, git, time, tree and flow diagrams, `[note: pop]` on the first line stops drawing a box's `note` under its name and shows it on a card that opens just below the box when you click it. Only a box with `note` gets a round i mark at its top right, and a long note no longer widens the box. The card holds the box name and the whole `note`, and closes when you click outside it or its close icon, or move to another step.",

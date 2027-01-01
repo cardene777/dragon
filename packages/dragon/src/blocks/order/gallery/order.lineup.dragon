@@ -1,4 +1,4 @@
-lineup 置き場
+lineup 順番のない列
 
 box 受付 [order: none]
 box 窓口
@@ -6,9 +6,9 @@ box 窓口
 item 申請, 照会, 変更
 
 step 置く
-  say order: none の箱は順番の無い置き場になり、チップを格子に並べる。
+  say order: noneの列は順番のない置き場になり、カードを格子に並べる。
   line 受付: 申請, 照会, 変更
 
 step 並べる
-  say 札の箱には、チップを書いた順に上から積む。
+  say 順番のある列には、カードを書いた順に上から積む。
   line 窓口: 照会, 申請, 変更

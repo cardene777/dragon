@@ -6,7 +6,7 @@ const WORDS = { ja: { call: "呼ぶ" }, en: { call: "call" } } as const;
 
 export const shelf = {
   "edge-below": {
-    ja: "名前を下に置く線",
+    ja: "名前を下に置く矢印",
     en: "Edge with its label below",
     build: (d, kit) => kit.withEdge(d, { label: WORDS[kit.lang].call, carry: { kind: "envelope" }, labelSide: "below" }),
   },

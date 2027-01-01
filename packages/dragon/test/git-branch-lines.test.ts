@@ -135,7 +135,7 @@ function laid(text: string, lang: "ja" | "en" = "ja"): GitLaid {
  */
 function problems(file: string, text: string, lang: "ja" | "en"): string[] {
   const head = (step: number, said: string): string =>
-    lang === "ja" ? `段 ${step}: ${said}` : `Step ${step}: ${said}`;
+    lang === "ja" ? `ステップ${step}: ${said}` : `Step ${step}: ${said}`;
   return checkText(file, text, "notation", lang, { layout: head }).map(problemLine);
 }
 
@@ -267,10 +267,10 @@ describe("重なる枝の線を名指して知らせる (#3547)", () => {
       "戻した fix と feature の線の出口の間",
     ).toBeLessThan(0.5);
     const hit = ja.find(
-      (line) => line.includes("線 B → F (段 3)") && line.includes("線 B → C (段 4)"),
+      (line) => line.includes("線 B → F (ステップ3)") && line.includes("線 B → C (ステップ4)"),
     );
     expect(hit, `重なる B → F と B → C の線を名指す行が無い\n${ja.join("\n")}`).toBeDefined();
-    expect(hit, "重なる線の知らせの行の形").toMatch(/^.+merge\.dragon:\d+:1 warning 段 4: /u);
+    expect(hit, "重なる線の知らせの行の形").toMatch(/^.+merge\.dragon:\d+:1 warning ステップ4: /u);
     const hitEn = en.find(
       (line) => line.includes("line B → F (step 3)") && line.includes("line B → C (step 4)"),
     );

@@ -14,7 +14,7 @@ box live as 本番 [color: green, order: none, note: v1.4]
 item ログイン, 検索, 通知 [note: 変更 (名前は手を入れる所)]
 
 step 変更を作る
-  say 開発で3件の変更を作る。チップは開発の駅に並ぶ。
+  say 開発で3件の変更を作る。カードは開発の駅に並ぶ。
   role 開発者
   line dev: ログイン, 検索, 通知
 

@@ -1,19 +1,19 @@
-cycle 運ぶ物
+cycle 矢印の上を動くもの
 
 box order as 注文を受ける
 box pay as 支払いを待つ
 box ship as 発送する
 box done as 閉じる
 
-step 封筒
-  say carry: mail で封筒が弧の上を走る。
+step 手紙
+  say carry: mailで、手紙が弧の上を動く。
   order -> pay [carry: mail]
 
-step 札
-  say tag で、弧の上を走る札に値を書く。
+step タグ
+  say tagで、弧の上を動くタグに値を書く。
   pay -> ship [tag: #42]
 
 step 運ばない
-  say carry: none で弧だけを光らせ、carry: coin でお金が動くことを硬貨で見せる。
+  say carry: noneで弧だけを光らせ、carry: coinでお金が動くことをコインで見せる。
   ship -> done [carry: none]
   done -> order [carry: coin]

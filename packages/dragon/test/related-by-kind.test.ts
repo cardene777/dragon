@@ -172,13 +172,14 @@ describe("図の種類の描く所を変えた時に選ぶ検査の数 (#3763)",
   // お金の流れ図とシーケンス図の見せ方を確かめる`fixed-view-size.test.ts` (#4141) はお金の流れ図とシーケンス図の登録を読むので、その2つを変えた時に選ぶ。上限を2つ上げた (#4160)
   // 割り当て図と対比図の検査 (`stock-diagram.test.ts`、#4178) は、既定の入口と軽い入口と 1 file の再生の script (`player.global.js`) を組み立てた`dist`から読むので、どの種類を変えても選ぶ。
   // 1 file の再生の script と軽い入口で描けることが受入条件なので、`dist`を読まない形にできない。お金の流れ図とベン図と順の図の上限を1つずつ上げた (#4178)
+  // 組み立てたサイトの字を読む検査 (`code-highlight.test.ts`、#4203、`site-layout.test.ts`、#4201) と、全ての見本を開くエディタの絞り込みの検査 (`shelf-search.test.tsx`、#4207) は、どの種類を変えても選ぶ。3つの上限を3つずつ上げた (#4207)
   // 配管の描画だけを包む依存を外した後は183件。35種類向けに追加された書き出し・見本・操作の検査と、配管の新しい並べ方の検査が旧165件に加わった。
-  it("related-pipe-draw-picks-at-most-183", () => {
+  it("related-pipe-draw-picks-at-most-186", () => {
     const chosen = pick(`${PACKAGE_DIR}/src/render/pipe.ts`);
     expect(
       chosen.length,
       `render/pipe.ts で選んだ検査の file が ${chosen.length}`,
-    ).toBeLessThanOrEqual(183);
+    ).toBeLessThanOrEqual(186);
   });
 
   // 全ての種類の全体図の部品を数える検査 (`overview-all-kinds.test.ts`、#3852) は、どの種類を変えても選ぶので、ベン図と順の図の上限を 1 つずつ上げた。
@@ -206,12 +207,12 @@ describe("図の種類の描く所を変えた時に選ぶ検査の数 (#3763)",
   // 幅390と320で全見本の字を測る`narrow-text-browser.test.ts` (#4141) は組み立てた`dist`の1行の入口を読むので、どの種類を変えても選ぶ。上限を1つ上げた (#4160)
   // 割り当て図と対比図の検査 (#4178) も選ぶので、上限を1つ上げた (理由はお金の流れ図の上限の上に書いた)
   // 旧146件から163件。35種類を対象にした書き出し・見本・操作の検査が増えた分を数え、他の種類だけを読む検査は外した。
-  it("related-venn-draw-picks-at-most-163", () => {
+  it("related-venn-draw-picks-at-most-166", () => {
     const chosen = pick(`${PACKAGE_DIR}/src/render/venn.ts`);
     expect(
       chosen.length,
       `render/venn.ts で選んだ検査の file が ${chosen.length}`,
-    ).toBeLessThanOrEqual(163);
+    ).toBeLessThanOrEqual(166);
   });
 
   // jsDelivr の入口を読む検査 (`pipe-ahead.test.ts`、#3753) は、入口が読む軽い入口がシーケンス図の登録を最初から読むので選ばれる
@@ -235,12 +236,12 @@ describe("図の種類の描く所を変えた時に選ぶ検査の数 (#3763)",
   // お金の流れ図とシーケンス図の見せ方を確かめる`fixed-view-size.test.ts` (#4141) はお金の流れ図とシーケンス図の登録を読むので、その2つを変えた時に選ぶ。上限を2つ上げた (#4160)
   // 割り当て図と対比図の検査 (#4178) も選ぶので、上限を1つ上げた (理由はお金の流れ図の上限の上に書いた)
   // 旧195件から216件。35種類を対象にした検査に加え、時系列図の返事と閲覧用の配置を実際に描く検査が増えた。
-  it("related-sequence-layout-picks-at-most-216", () => {
+  it("related-sequence-layout-picks-at-most-219", () => {
     const chosen = pick(`${PACKAGE_DIR}/src/kinds/sequence/layout.ts`);
     expect(
       chosen.length,
       `kinds/sequence/layout.ts で選んだ検査の file が ${chosen.length}`,
-    ).toBeLessThanOrEqual(216);
+    ).toBeLessThanOrEqual(219);
   });
 
   it("related-pipe-draw-skips-other-kind-tests", () => {

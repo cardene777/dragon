@@ -1,4 +1,4 @@
-matrix 置く課題
+matrix マスに入れる項目
 
 axis 手間 [from: 小さい, to: 大きい]
 axis 効き目 [from: 小さい, to: 大きい]
@@ -14,13 +14,13 @@ item word as 文言の直し
 item docs as 手引きを足す
 
 step 並べる
-  say item の行で課題を宣言すると、左の一覧に書いた順に並ぶ。
+  say itemの行で項目を宣言すると、左の一覧に書いた順に並ぶ。
 
 step 置く
-  say line の行で、課題の札を一覧から区画へ滑らせる。
+  say lineの行で、項目を一覧からマスへ移す。
   line now: login
   line plan: pay
 
 step まとめて置く
-  say , で区切ると 1 行で何枚でも置ける。
+  say ,で区切ると、1行で複数の項目を置ける。
   line spare: word, docs

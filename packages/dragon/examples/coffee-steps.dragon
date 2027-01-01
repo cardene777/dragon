@@ -18,5 +18,5 @@ step いれる
   grind -> wet
   wet -> pour
 step 飲む
-  say 香りが在るうちに飲む。
+  say 香りがあるうちに飲む。
   pour -> drink

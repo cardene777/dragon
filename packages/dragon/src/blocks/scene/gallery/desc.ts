@@ -2,6 +2,6 @@
 import type { BlockDesc } from "../../gallery";
 
 export const desc: BlockDesc = {
-  ja: "1つの図に、分かれる所から先の違う道を場面として3つまで書く。scenesで、場面を縦に並べて同時に送るか、場面の名前のボタンで選んだ場面を追うかを選ぶ。stopを書いた段で場面は止まり、理由の文を出す。",
+  ja: "途中から分かれる流れを、1つの図に3つまで描きます。縦に並べて比べるか、ボタンで選んで切り替えます。",
   en: "Up to three scenes in one diagram, each taking its own way from the point where they split. scenes picks whether the scenes are stacked and played together or one scene chosen with its name button is followed. A scene stops at the step with stop and shows the reason.",
 };
