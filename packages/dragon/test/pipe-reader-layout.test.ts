@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { measured, px } from "../src/blocks/box/picture";
 import { pipeReader } from "../src/layout/pipe/reader-layout";
@@ -114,5 +115,17 @@ describe("pipe boxes and amount labels", () => {
     expect(svg).toContain("data-picture-number");
     for (const name of ["dg-picture-number", "dg-picture-number-main"])
       expect(svg).toMatch(new RegExp(`\\.${name} text\\{[^}]*font-family:var\\(--sans\\)`, "u"));
+  });
+
+  it("writes the name of a band without a color in the same ink as the other names", () => {
+    const sample = readFileSync(new URL("../examples/aggregator.en.dragon", import.meta.url), "utf8");
+    const inkOf = (text: string) =>
+      layoutFor(text).layout.picture.find(
+        (part) => part.beat === 0 && part.words?.some((word) => word.text === "Aggregator"),
+      )!.wordInk;
+    const colored = sample.replace("box agg as Aggregator", "box agg as Aggregator [icon: router]");
+    expect(colored).not.toBe(sample);
+    expect(inkOf(sample)).toBeUndefined();
+    expect(inkOf(colored)).toBe("blue");
   });
 });
