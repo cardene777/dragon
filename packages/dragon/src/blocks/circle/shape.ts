@@ -15,7 +15,7 @@ const vennId = { type: "string", pattern: "^(?!none$)[^\\s\\[\\]「」=:&]+$" };
 
 export const shape: BlockShape = {
   field: {
-    description: "集合の重なりの図の集まり。宣言した順に円を置く。2 つの集まりは左右に、3 つの集まりは左上と右上と下に置く",
+    description: "ベン図の集まり。宣言した順に円を置く。2つの集まりは左右に、3つの集まりは左上と右上と下に置く",
     type: "array",
     minItems: VENN_SETS.least,
     maxItems: VENN_SETS.most,
@@ -36,24 +36,24 @@ export const shape: BlockShape = {
   },
   events: {
     count: {
-      description: "集合の重なりの図で、集まりか重なりの数を value にする。sets が 1 つなら集まりの数で、その段で円が現れる。2 つ以上なら重なりの数で、その段で重なりの区画が光る",
+      description: "ベン図で、集まりか重なりの数を value にする。sets が1つなら集まりの数で、そのステップで円が現れる。2つ以上なら重なりの数で、そのステップで重なりの部分が光る",
       type: "object",
       additionalProperties: false,
       required: ["type", "sets", "value"],
       properties: {
         type: { const: "count" },
-        sets: { description: "数を書く集まりの名札。同じ名札を 2 度書かない (記法を読む時に止める)", type: "array", minItems: 1, maxItems: VENN_SETS.most, items: vennId },
-        value: { description: "数。単位を持たない 0 以上の数", type: "number", minimum: 0 },
+        sets: { description: "数を書く集まりのID。同じIDを2度書かない (記法を読む時に止める)", type: "array", minItems: 1, maxItems: VENN_SETS.most, items: vennId },
+        value: { description: "数。単位を持たない0以上の数", type: "number", minimum: 0 },
       },
     },
     none: {
-      description: "集合の重なりの図で、どれにも入らない数を value にする。その段で円の外の枠に出す",
+      description: "ベン図で、どれにも入らない数を value にする。そのステップで円の外の枠に出す",
       type: "object",
       additionalProperties: false,
       required: ["type", "value"],
       properties: {
         type: { const: "none" },
-        value: { description: "数。単位を持たない 0 以上の数", type: "number", minimum: 0 },
+        value: { description: "数。単位を持たない0以上の数", type: "number", minimum: 0 },
       },
     },
   },

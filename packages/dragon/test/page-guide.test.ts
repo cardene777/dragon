@@ -881,7 +881,7 @@ const PRESSED = await atLoad("説明の頁を開き、話題のタブと左の�
           breaks: await page.evaluate(() => {
             const out: [string, string][] = [];
             const add = (name: string, el: Element): void => void out.push([name, getComputedStyle(el).breakAfter]);
-            for (const el of document.querySelectorAll(".pg-topic .pg-topic-title")) add("話題の題", el);
+            for (const el of document.querySelectorAll(".pg-topic .pg-topic-title")) add("話題のタイトル", el);
             for (const el of document.querySelectorAll(".pg-sec .pg-sec-title")) add("節の題", el);
             for (const el of document.querySelectorAll(".pg-sec .pg-answer")) add("答えの1文", el);
             for (const el of document.querySelectorAll(".pg-sec p")) if (el.nextElementSibling?.matches(".pg-figure")) add("図の前の段落", el);
@@ -1395,7 +1395,7 @@ describe("説明の頁 (#3876)", () => {
     expect(answer?.previousElementSibling?.classList.contains("pg-sec-title"), "答えが題のすぐ下に出ない").toBe(true);
     expect(
       [...(first?.querySelectorAll("blockquote") ?? [])].map((q) => squash(q.textContent)),
-      "題の直後でない引用",
+      "タイトルの直後でない引用",
     ).toEqual(["止めた送金は記録に残る。"]);
     const second = sectionOf(doc, "どの順で確かめるのか");
     expect(second?.querySelector(".pg-answer"), "題の直後が段落の節に答えが出た").toBeNull();
@@ -1486,7 +1486,7 @@ describe("説明の頁 (#3876)", () => {
     if (!seen) return;
     const { breaks } = seen.printed.get();
     const found = new Set(breaks.map(([name]) => name));
-    for (const name of ["話題の題", "節の題", "答えの1文", "図の前の段落"]) expect(found.has(name), `印刷の形の頁に${name}が無い`).toBe(true);
+    for (const name of ["話題のタイトル", "節の題", "答えの1文", "図の前の段落"]) expect(found.has(name), `印刷の形の頁に${name}が無い`).toBe(true);
     expect(
       breaks.filter(([, value]) => value !== "avoid").map(([name, value]) => `${name}: ${value}`),
       "印刷の形で後ろに頁を分けうる題と段落",

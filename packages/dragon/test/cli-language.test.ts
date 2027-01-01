@@ -20,19 +20,19 @@ const KANA_KANJI = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
 
 /** 今の日本語の使い方の文 (#3001 の時点の `USAGE`)。色味の並びは色味の表の順で、#3341 で `arcade` が加わった */
 const JA_USAGE = [
-  "使い方: dragon export <図の file (.json か .dragon)> [設定]",
-  "  --out <dir>        書き出す先 (既定は今の dir)",
+  "使い方: dragon export <図のファイル (.json か .dragon)> [設定]",
+  "  --out <dir>        書き出す先 (既定は今のフォルダ)",
   "  --width <px>       枠の幅。見せ方を選び、寄って見せる窓の幅になる",
   "  --palette <名前>   色味 (clear / paper / night / arcade / sea / handwritten)",
   "  --design <名前>    見た目 (classic / handwritten)。既定は handwritten",
   "  --line <名前>      線の描き方 (ruler / pen)。既定は手描き風の pen。まっすぐな線は ruler",
   "  --theme <明暗>     light か dark",
   "  --lang <言葉>      図の中の字の言葉 (ja か en)。既定は記法の file の言葉で、JSON は ja",
-  "  --fps <数>         mp4 の 1 秒のコマの数 (既定 30)",
-  "  --gif-fps <数>     GIF の 1 秒のコマの数 (既定 10)",
+  "  --fps <数>         mp4 の1秒のコマの数 (既定 30)",
+  "  --gif-fps <数>     GIF の1秒のコマの数 (既定 10)",
   "  --format <形>      書き出す形 (mp4,gif,html,png,svg) を , で区切る (既定 mp4,gif,html,png)",
-  "  --step <段>        png に撮る段 (1 から数える。既定は最後の段)",
-  "  --blocks <file>    足したブロックの定義の file を読み、その定義で図を描いて書き出す",
+  "  --step <番号>      png に撮るステップ (1から数える。既定は最後のステップ)",
+  "  --blocks <file>    足したブロックの定義のファイルを読み、その定義で図を描いて書き出す",
 ];
 const EN_USAGE_HEAD = "Usage: dragon export <diagram file (.json or .dragon)> [options]";
 const OPTIONS = [
@@ -87,7 +87,7 @@ describe("命令の使い方の文と誤りの文の言葉 (#3003)", () => {
 
   it("cli-usage-lang-line-names-messages", () => {
     const { en, ja } = ran().usage;
-    expect(langDescription(ja.stderr), "日本語の --lang の行").toMatch(/^図の中の字と命令の文の言葉 \(ja か en\)/u);
+    expect(langDescription(ja.stderr), "日本語の --lang の行").toMatch(/^図の中の文字とコマンドの文の言葉 \(ja か en\)/u);
     expect(langDescription(en.stderr), "英語の --lang の行").toMatch(/^Language of the diagram text and command messages \(ja or en\)/u);
   });
 
@@ -117,7 +117,7 @@ describe("命令の使い方の文と誤りの文の言葉 (#3003)", () => {
   it("cli-missing-file-follows-language", () => {
     const { missingFile: path, missingFiles } = ran();
     // 言葉の渡し方は ja、無し、en の順 (`LANG_EXTRAS`)。言葉なしは既定の英語で出す (#3338)
-    const messages = [`図の file が無い: ${path}`, `No such diagram file: ${path}`, `No such diagram file: ${path}`];
+    const messages = [`図のファイルがない: ${path}`, `No such diagram file: ${path}`, `No such diagram file: ${path}`];
     expect(missingFiles, "言葉の渡し方の数だけ命令を起こしていない").toHaveLength(LANG_EXTRAS.length);
     for (const [k, message] of messages.entries()) {
       const run = missingFiles[k];
@@ -129,7 +129,7 @@ describe("命令の使い方の文と誤りの文の言葉 (#3003)", () => {
   it("cli-unreadable-file-follows-language", () => {
     const { unreadable: path, unreadables } = ran();
     // 言葉なしは既定の英語で出す (#3338)
-    const heads = [`図の file を読めない: ${path} (`, `Cannot read the diagram file: ${path} (`, `Cannot read the diagram file: ${path} (`];
+    const heads = [`図のファイルを読めない: ${path} (`, `Cannot read the diagram file: ${path} (`, `Cannot read the diagram file: ${path} (`];
     for (const [k, head] of heads.entries()) {
       const run = unreadables[k];
       expect(run?.code, "dir で終了 1 にならない").toBe(1);
@@ -205,7 +205,7 @@ describe("命令の使い方の文と誤りの文の言葉 (#3003)", () => {
     for (const [e, [, word]] of BROKEN_NOTATIONS.entries()) {
       const path = brokenPaths[e] ?? "";
       // 言葉の渡し方は ja、無し、en の順 (`LANG_EXTRAS`)
-      const heads = [`${path}:3 ${word} は行の頭に書けない。`, `${path}:3 A line cannot start with ${word}.`, `${path}:3 A line cannot start with ${word}.`];
+      const heads = [`${path}:3 ${word} は行の先頭に書けない。`, `${path}:3 A line cannot start with ${word}.`, `${path}:3 A line cannot start with ${word}.`];
       for (const [k, extra] of LANG_EXTRAS.entries()) {
         const run = notations[e]?.[k];
         const head = heads[k] ?? "";

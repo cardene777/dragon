@@ -180,14 +180,14 @@ export const reading: BlockReading<StripMessages> = {
   },
   messages: {
     ja: {
-      stripTwice: "strip は 1 つだけ宣言する",
-      stripShape: "strip は strip <題>: <欄>, <欄> の形で書く",
-      emptyStripField: "strip の欄の名前が空",
-      stripUndeclared: "set を書く前に、strip <題>: <欄>, <欄> で帯を宣言する",
-      noSuchField: (field) => `${field} という欄は strip に無い`,
-      stripNeedsValue: "set は set <欄>: <値> か set <欄> [tag: <札>] の形で書く",
+      stripTwice: "strip は1つだけ宣言する",
+      stripShape: "strip は strip <タイトル>: <項目>, <項目> の形で書く",
+      emptyStripField: "strip の項目の名前が空",
+      stripUndeclared: "set を書く前に、strip <タイトル>: <項目>, <項目> で値の一覧を宣言する",
+      noSuchField: (field) => `${field} という項目は strip にない`,
+      stripNeedsValue: "set は set <項目>: <値> か set <項目> [tag: <ラベル>] の形で書く",
       badRatio: "物差しの線は分数 (2/3) か百分率 (97%) で書く",
-      meterValue: (field) => `${field} は物差しの欄なので、値を分数 (2/3) か百分率 (97%) で書く`,
+      meterValue: (field) => `${field} は物差しの項目なので、値を分数 (2/3) か百分率 (97%) で書く`,
     },
     en: {
       stripTwice: "Declare only one strip",

@@ -10,7 +10,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   definitions: {
     gist: {
-      description: "段の要点。配管の図だけが書け、図の下の段の矢印の後ろの要点の札と、読み上げの段の一覧に出す",
+      description: "ステップの要点。お金の流れ図だけが書け、図の下のステップの矢印の後ろの要点のラベルと、読み上げのステップの一覧に出す",
       type: "string",
       minLength: 1,
     },

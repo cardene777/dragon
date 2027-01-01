@@ -122,27 +122,27 @@ export const reading: BlockReading<RingMessages> = {
     if (bare && shape === CYCLE_SHAPES[0]) throw fail(head, 0, state.m.cycleNoTime(bare.id));
     if (bare && shape === CYCLE_SHAPES[1] && boxes.some((box) => box.time !== undefined)) throw fail(head, 0, state.m.cycleBandTime(bare.id));
   },
-  read: none("輪の行は無い。手順は box の行で、線は線のブロックが読み、ここは決まりだけを確かめる"),
+  read: none("輪の行はない。手順は box の行で、線は線のブロックが読み、ここは決まりだけを確かめる"),
   print: none("輪は手順の箱と線から並べるので、箱と線のブロックが書く。見た目と向きは図の種類の行が書く"),
   messages: {
     ja: {
       cycleSteps: (least, most, count) =>
-        `回り続ける図の手順 (box の行) は ${least} 行から ${most} 行まで書く。今は ${count} 行`,
+        `循環図の手順 (box の行) は ${least} 行から ${most} 行まで書く。今は ${count} 行`,
       cycleNotNext: (from, to, next) =>
         `${from} の次の手順は ${next} なので、${to} へは線を引けない。次の手順か、前に書いた別の手順へ線を引く`,
-      cycleNamed: "理由は戻る線のコロンの後にだけ書ける。走る札は [tag: <字>] で書く",
+      cycleNamed: "理由は戻る線のコロンの後にだけ書ける。動くラベルは [tag: <文字>] で書く",
       cycleReturnShape: "戻る線を描くには [shape: ring] に替えるか、shape の指定を外す",
-      cycleCenterStrip: "中央の札を使うには strip と set を外す。中身の帯を使うには [shape: ring] に替える",
+      cycleCenterStrip: "中央のラベルを使うには strip と set を外す。値の一覧を使うには [shape: ring] に替える",
       cycleReturnCount: "戻る線のある図は手順を8つ以下に減らすか、図を分ける",
-      cycleNoLine: (word) => `cycle (回り続ける図) には ${word} の行を書けない`,
+      cycleNoLine: (word) => `cycle (循環図) には ${word} の行を書けない`,
       cycleBadShape:
-        "cycle (回り続ける図) の shape には ring、groups、clock、band、center を書ける。ring は輪、groups は段ごとの囲み。clock は手順を長さの弧で置く時計の文字盤、band は手順を左から右へ山形で並べる帯",
-      cycleTurnNeedsClock: "turn は [shape: clock] の回り続ける図にだけ書ける",
+        "cycle (循環図) の shape には ring、groups、clock、band、center を書ける。ring は輪、groups はステップごとの囲み。clock は手順を長さの弧で置く時計の文字盤、band は手順を左から右へ並べる矢印の列",
+      cycleTurnNeedsClock: "turn は [shape: clock] の循環図にだけ書ける",
       cycleBadTurn: "turn には left だけを書ける。left は文字盤を左回りにする",
-      cycleTimeNeedsClock: "time は [shape: clock] か [shape: band] の回り続ける図の box にだけ書ける",
+      cycleTimeNeedsClock: "time は [shape: clock] か [shape: band] の循環図の box にだけ書ける",
       cycleNoTime: (id) => `${id} に time を書く。時計の文字盤の見た目では、手順ごとの長さを [time: 25min] の形で書く`,
-      cycleBadTime: (value) => `${value} は手順の長さ (time) に書けない。長さは 0 でない数と単位 (ms / s / min / h / d) の組で書く (25min など)`,
-      cycleBandTime: (id) => `${id} に time を書く。帯の見た目 ([shape: band]) では、time を全ての box に書くか、どの box にも書かない`,
+      cycleBadTime: (value) => `${value} は手順の長さ (time) に書けない。長さは0でない数と単位 (ms / s / min / h / d) の組で書く (25min など)`,
+      cycleBandTime: (id) => `${id} に time を書く。矢印の列の見た目 ([shape: band]) では、time を全ての box に書くか、どの box にも書かない`,
     },
     en: {
       cycleSteps: (least, most, count) =>

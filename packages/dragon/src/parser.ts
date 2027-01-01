@@ -1034,7 +1034,7 @@ export function parseNotation(notation: string, options: ParseOptions = {}): Par
             line,
             0,
             lang === "ja"
-              ? `${keyword} は最初の段より前に書いてください。`
+              ? `${keyword} は最初のステップより前に書いてください。`
               : `Write ${keyword} before the first step.`,
           );
         if (keyword === "info") {

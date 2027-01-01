@@ -24,8 +24,8 @@ type Target = "image" | "page";
 /** 読めない字の file の断り。読めない物を `"<字の名前>" <字の範囲>` で並べて名指す */
 const UNREADABLE: Record<NotationLang, Record<Target, (faces: string[]) => string>> = {
   ja: {
-    image: (faces) => `画像に埋める字の file を読めない (${faces.join("、")})`,
-    page: (faces) => `HTML のページに埋める字の file を読めない (${faces.join("、")})`,
+    image: (faces) => `画像に埋め込むフォントのファイルを読めない (${faces.join("、")})`,
+    page: (faces) => `HTML のページに埋め込むフォントのファイルを読めない (${faces.join("、")})`,
   },
   en: {
     image: (faces) => `Cannot read the font files to embed in the image (${faces.join("; ")})`,

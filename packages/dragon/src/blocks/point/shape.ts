@@ -10,7 +10,7 @@ export const shape: BlockShape = {
   field: { type: "array", items: { $ref: "#/definitions/point" } },
   definitions: {
     point: {
-      description: "節目。at の目盛りの印の下に旗の丸と名札を置く",
+      description: "節目。at の目盛りの印の下に旗の丸とIDを置く",
       type: "object",
       additionalProperties: false,
       required: ["id", "at"],

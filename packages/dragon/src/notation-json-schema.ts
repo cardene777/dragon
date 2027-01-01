@@ -12,7 +12,7 @@ const described = (description: string, example: unknown, shape: Shape = {}) => 
 });
 const string = (description: string, example: string) =>
   described(description, example, { type: "string" });
-const identifier = string("行から指す名札。", "shop");
+const identifier = string("行から指すID。", "shop");
 const size = described("箱の幅と高さ。", [200, 110], {
   anyOf: [
     { type: "array", items: { type: "number", exclusiveMinimum: 0 }, minItems: 2, maxItems: 2 },
@@ -45,7 +45,7 @@ const box = {
     id: identifier,
     name: string("図に表示する名前。", "注文"),
     note: string("箱の名前に添える一言。", "注文を受ける"),
-    icon: string("箱に入れる絵柄。", "cart"),
+    icon: string("箱に入れるアイコン。", "cart"),
     about: string("押した時に出す説明。", "注文を保存する。"),
     info: described("押した時に出す項目と値。", { 技術: "Node.js" }, { type: "object" }),
     size,
@@ -58,7 +58,7 @@ const table = {
     id: identifier,
     name: string("図に出す表の名前。", "注文"),
     color: string("表の色。", "blue"),
-    icon: string("表の名前の左に置く絵柄。", "cart"),
+    icon: string("表の名前の左に置くアイコン。", "cart"),
     about: string("表の説明。", "注文を1件ずつ持つ。"),
     size,
     move,
@@ -82,9 +82,9 @@ const line = {
   type: "object",
   properties: {
     from: identifier,
-    to: described("受け手の名札か、終点を表す値。", "shop", { type: ["string", "number"] }),
+    to: described("受け手のIDか、終点を表す値。", "shop", { type: ["string", "number"] }),
     text: described("線に添える言葉か量。", "注文する", { type: ["string", "number"] }),
-    tag: string("線の上を運ぶ札の字。", "注文"),
+    tag: string("線の上を運ぶラベルの文字。", "注文"),
     reply: described("返事の破線にする。", true, { const: true }),
     send: described("送る実線にする。", true, { const: true }),
     side: described("線の言葉を置く側。", "above", { enum: ["above", "below", "left", "right"] }),
@@ -102,12 +102,12 @@ const line = {
       type: ["string", "number", "object", "array"],
     }),
     about: string("線を押した時の説明。", "注文の番号を渡す。"),
-    set: string("値を更新する欄。", "状態"),
-    value: described("その欄の値。", "済", { type: ["string", "number", "boolean"] }),
+    set: string("値を更新する項目。", "状態"),
+    value: described("その項目の値。", "済", { type: ["string", "number", "boolean"] }),
   },
 };
 const lines = described(
-  "段の中の行を、記法と同じ順で並べる。",
+  "ステップの中の行を、記法と同じ順で並べる。",
   [{ from: "client", to: "shop", text: "注文する" }],
   { type: "array", items: line },
 );
@@ -115,8 +115,8 @@ const step = {
   type: "object",
   required: ["title"],
   properties: {
-    title: string("段の名前。", "注文する"),
-    say: string("段の説明。", "注文が届く。"),
+    title: string("ステップの名前。", "注文する"),
+    say: string("ステップの説明。", "注文が届く。"),
     lines: { $ref: "#/definitions/lines" },
   },
 };
@@ -189,8 +189,8 @@ export function notationJsonSchema(kind: string) {
   const inside = Object.fromEntries(sectionKeys(kind).map((name) => [name, section(name)]));
   const properties: Record<string, Shape> = {
     kind: described("図の種類。", kind, { const: kind }),
-    title: string("図の題。", "靴の店"),
-    steps: described("図の段を起きる順に並べる。", [{ title: "注文する", lines: [] }], {
+    title: string("図のタイトル。", "靴の店"),
+    steps: described("図のステップを起きる順に並べる。", [{ title: "注文する", lines: [] }], {
       type: "array",
       items: {
         ...step,

@@ -90,8 +90,8 @@ export const reading: BlockReading<RowMessages> = {
   },
   messages: {
     ja: {
-      noRows: "row の行で印の列を、task の行で作業を、どちらか 1 つ以上宣言する",
-      rowShape: "row は row <名札> as <名前> [color: <色>, empty: <目盛り> <目盛り>] の形で書く",
+      noRows: "row の行で印の列を、task の行で作業を、どちらか1つ以上宣言する",
+      rowShape: "row は row <ID> as <名前> [color: <色>, empty: <目盛り> <目盛り>] の形で書く",
       markShape: "mark は mark <列> <目盛り>-<目盛り> [color: <色>] の形で書く",
       undeclaredRow: (id) => `${id} という印の列は宣言していない`,
     },

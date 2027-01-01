@@ -22,7 +22,7 @@ export const reading: BlockReading<NoteMessages> = {
     events: { swap: (e, kind) => (kind === "time" ? `note ${e.box}: ${name(e.text)}${attrs([["color", e.color]])}` : `note ${e.box}: ${e.text}`) },
   },
   messages: {
-    ja: { noteShape: "note は note <名札>: <下の小さな字> の形で書く" },
+    ja: { noteShape: "note は note <ID>: <下の小さな文字> の形で書く" },
     en: { noteShape: "Write note as note <id>: <caption>" },
   },
 };

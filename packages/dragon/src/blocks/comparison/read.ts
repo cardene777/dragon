@@ -81,7 +81,7 @@ export const reading: BlockReading<GridMessages> = {
   },
   messages: {
     ja: {
-      gridColumns: "column を 2 つ以上書く。前と後の図は 2 つだけ書く",
+      gridColumns: "column を2つ以上書く。前と後の図は2つだけ書く",
       gridRow: (n) => `row の名前の後ろに、${n} 列分の値をコンマで区切って書く`,
     },
     en: {

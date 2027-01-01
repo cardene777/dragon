@@ -634,7 +634,7 @@ it("stock-zones-look-draws-two-areas", () => {
 it("stock-keeps-unchanged-items-in-place", () => {
   for (const [where, text, room] of [
     ["既定の見え方", FIG2, "container"],
-    ["区画の見え方", ZONES, "unused"],
+    ["グループの見え方", ZONES, "unused"],
   ] as const) {
     const { layout } = drawn(text);
     // 使わない物は、どの段でも同じ所に在る
@@ -789,7 +789,7 @@ it("stock-sums-and-diffs-amounts", () => {
       }
     }
     // 合計の札は入れ物の横の札で、物の欄でも入れ物の値でもない
-    const sum = oneAt(d.doc, "[data-stock-sum]", step, "合計の札");
+    const sum = oneAt(d.doc, "[data-stock-sum]", step, "合計のラベル");
     expect(textAt(sum, step), `${where}の合計の札の字`).toContain(flat(name));
     expect(textAt(sum, step), `${where}の合計の札の合計`).toContain(total);
     expect(

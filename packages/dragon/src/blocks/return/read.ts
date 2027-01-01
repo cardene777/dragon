@@ -138,7 +138,7 @@ export const reading: BlockReading<ReturnMessages> = {
   },
   messages: {
     ja: {
-      callShape: "呼び出しは <呼ぶ者> -> <呼ばれる者>: <字> [<印>] の形で書く",
+      callShape: "呼び出しは <呼ぶ者> -> <呼ばれる者>: <文字> [<印>] の形で書く",
       returnShape: "return は return <戻る者>: <値> の形で書く",
       callKind: (kind) => `call には delegate か static を書く。${kind} は書けない`,
       callCreate: "call: create はまだ書けない。delegate か static を書く",
@@ -147,13 +147,13 @@ export const reading: BlockReading<ReturnMessages> = {
       valueOnDelegate: "[call: delegate] の呼び出しには value を書けない。処理を借りる呼び出しは ETH を送らない",
       readOnlyCall: "[call: static] の呼び出しの内側では、残高と値とイベントと ETH を変えられない",
       notInnermost: (open) => `いちばん内側で開いているのは ${open} への呼び出し。return と revert には ${open} を書く`,
-      noOpenCall: "開いている呼び出しが無い。return と revert は呼び出しの行の後ろに書く",
+      noOpenCall: "開いている呼び出しがない。return と revert は呼び出しの行の後ろに書く",
       unclosedCall: (from, to) => `${from} から ${to} への呼び出しが return か revert で閉じていない`,
-      noTank: (owner, token) => `${owner} は ${token} の槽を持たない。hold ${owner}: 0 ${token} を書く`,
+      noTank: (owner, token) => `${owner} は ${token} の残高を持たない。hold ${owner}: 0 ${token} を書く`,
       short: (owner, token, have) => `${owner} の ${token} は ${have} しかない`,
       notTokenContract: "move の頭にはトークンの Contract を書く。トークンの Contract は hold の量の単位に名前を書いた関係者",
       noPlate: (owner) => `${owner} はこの値を持たない。hold ${owner}: <名前> <値> で宣言する`,
-      pipeNoLine: (word) => `pipe (配管の図) には ${word} の行を書けない`,
+      pipeNoLine: (word) => `pipe (お金の流れ図) には ${word} の行を書けない`,
     },
     en: {
       callShape: "Write a call as <caller> -> <callee>: <text> [<marks>]",

@@ -9,7 +9,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   events: {
     emit: {
-      description: "box がイベント name を出す。args は出した段だけ札に出す引数。配管の図だけが書ける",
+      description: "box がイベント name を出す。args は出したステップだけラベルに出す引数。お金の流れ図だけが書ける",
       type: "object",
       additionalProperties: false,
       required: ["type", "box", "name"],

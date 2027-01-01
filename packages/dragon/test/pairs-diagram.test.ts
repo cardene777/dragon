@@ -394,7 +394,7 @@ it("pairs-steps-join-examples-and-differences", () => {
       allAt(d.doc, '[data-pairs-example="exercise"]', 1).length,
       `例を出す前の段に例の札が在る (${lang})`,
     ).toBe(0);
-    const example = oneAt(d.doc, '[data-pairs-example="exercise"]', 2, "例の札の組");
+    const example = oneAt(d.doc, '[data-pairs-example="exercise"]', 2, "例のラベルの組");
     expect(textAt(example, 2), `例の札の組の見出し (${lang})`).toMatch(
       lang === "ja" ? /例/u : /example/iu,
     );

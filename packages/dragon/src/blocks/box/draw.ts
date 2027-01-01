@@ -290,7 +290,7 @@ export function card(
   if (hasIcon && icon > 0) {
     const rect = { x: ix - icon / 2, y: iy - icon / 2, w: icon, h: icon };
     ctx.ink.push({
-      text: `${box.name} の絵柄`,
+      text: `${box.name} のアイコン`,
       rect,
       shown: ALWAYS,
       boxed: true,

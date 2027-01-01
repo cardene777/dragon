@@ -237,7 +237,7 @@ interface BreakText {
 
 const BREAK_TEXT: Record<NotationLang, BreakText> = {
   ja: {
-    slotOf: (box) => `「${box}」の運ぶ物の枠`,
+    slotOf: (box) => `「${box}」の運ぶものの枠`,
     groupOf: (name) => `囲み「${name}」`,
     frameEdge: (side) => `図の枠の${{ left: "左端", right: "右端", top: "上端", bottom: "下端" }[side]}`,
     floatsOff: (badge, box) => `${spaced(badge)}が${box}の形から離れて浮く`,
@@ -253,8 +253,8 @@ const BREAK_TEXT: Record<NotationLang, BreakText> = {
     onBorder: (badge, border) => `${spaced(badge)}が${border}に乗る`,
     offLine: (text, line) => `${spaced(text)}が${line}から離れて描かれる`,
     onLine: (text, line) => `${spaced(text)}が${line}に乗る`,
-    valveOf: (from, to) => (to === undefined ? `「${from}」の弁` : `管 ${from} → ${to} の弁`),
-    gaugeOf: (box) => `「${box}」の計器`,
+    valveOf: (from, to) => (to === undefined ? `「${from}」の開閉の印` : `管 ${from} → ${to} の開閉の印`),
+    gaugeOf: (box) => `「${box}」のメーター`,
     pipeOf: (from, to, step) => `管 ${from} → ${to} (ステップ${step})`,
     covers: (chip, part) => `${spaced(chip)}が${spaced(part)}に重なる`,
     behindBox: (pipe, box) => `${spaced(pipe)}が${box}の縁の後ろを通る`,
@@ -266,13 +266,13 @@ const BREAK_TEXT: Record<NotationLang, BreakText> = {
     stampOf: (text) => `印「${text}」`,
     spanOf: (text) => `範囲の囲み「${text}」`,
     crosses: (part, text) => `${spaced(part)}が${spaced(text)}を横切る`,
-    tankOf: (name) => `槽「${name}」`,
+    tankOf: (name) => `残高「${name}」`,
     flowOf: (name) => `値の管「${name}」`,
     overlaps: (a, b) => `${spaced(a)}と${spaced(b)}が重なる`,
     overText: (line, text) => `${spaced(line)}が${spaced(text)}の上を通る`,
-    emptyBand: (a, b) => `${spaced(a)}と${spaced(b)}の間に、何も描かない帯が高さ${EMPTY_BAND}px以上空く`,
-    roomOf: (chars) => `${chars}字の幅`,
-    wrappedNarrow: (text, room) => `${spaced(text)}を${room}で折り、1行に${WRAP.least}字入らない`,
+    emptyBand: (a, b) => `${spaced(a)}と${spaced(b)}の間に、何も描かない余白が高さ${EMPTY_BAND}px以上空く`,
+    roomOf: (chars) => `${chars}文字の幅`,
+    wrappedNarrow: (text, room) => `${spaced(text)}を${room}で折り、1行に${WRAP.least}文字入らない`,
   },
   en: {
     slotOf: (box) => `the carry slot of "${box}"`,

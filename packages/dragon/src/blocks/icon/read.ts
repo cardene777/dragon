@@ -51,12 +51,12 @@ const withNear = (value: string, near: (name: string) => string, none: string): 
 
 /** 絵の名前の誤りの文。箱を元にしたブロックの定義の誤りの文 (`user-blocks-read.ts`) も使う (#3489) */
 export const ICON_MESSAGES: { ja: IconMessages; en: IconMessages } = {
-  ja: { ...TABLER_MESSAGES.ja, badIcon: (value) => withNear(value, (near) => `${value} という icon は無い。近い名前は ${near}`, `icon は ${list(ICON_NAMES)} のどれか`) },
+  ja: { ...TABLER_MESSAGES.ja, badIcon: (value) => withNear(value, (near) => `${value} という icon はない。近い名前は ${near}`, `icon は ${list(ICON_NAMES)} のどれか`) },
   en: { ...TABLER_MESSAGES.en, badIcon: (value) => withNear(value, (near) => `There is no icon named ${value}. The closest is ${near}`, `icon is one of ${list(ICON_NAMES)}`) },
 };
 
 export const reading: BlockReading<IconMessages> = {
-  read: none("絵は箱と区画の行の属性で、行の頭の語を持たない。箱と区画の行を読む処理が readIcon を呼ぶ"),
-  print: none("絵は箱と区画の行の属性で、箱と区画の宣言を書き戻す処理が icon の鍵を書く"),
+  read: none("絵は箱と区画の行の設定で、行の先頭の語を持たない。箱と区画の行を読む処理が readIcon を呼ぶ"),
+  print: none("絵は箱と区画の行の設定で、箱と区画の宣言を書き戻す処理が icon の鍵を書く"),
   messages: ICON_MESSAGES,
 };

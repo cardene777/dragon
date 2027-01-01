@@ -111,7 +111,7 @@ function deletesTopicJson(): Json {
   return {
     version: 1,
     kind: "git",
-    title: "枝を消す",
+    title: "ブランチを消す",
     boxes: [],
     git: { branches: [{ id: "main" }, { id: "topic" }, { id: "fix" }] },
     steps: [
@@ -247,7 +247,7 @@ describe("見本と書き方の文書 (#3632)", () => {
     // 種類ごとの書き方は README から記法の手引きへ移した (#3881)
     for (const [path, heading, form] of [
       ["packages/dragon/examples/quick-start.en.md", "### Git branch diagram", "`delete <branch>`"],
-      ["packages/dragon/examples/quick-start.md", "### Gitのブランチ図", "`delete <枝>`"],
+      ["packages/dragon/examples/quick-start.md", "### Gitのブランチ図", "`delete <ブランチ>`"],
     ] as const) {
       const guide = repoText(path);
       const start = guide.indexOf(`\n${heading}\n`);

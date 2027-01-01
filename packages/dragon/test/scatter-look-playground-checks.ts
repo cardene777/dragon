@@ -246,7 +246,7 @@ describe("点数で点を打つ見た目の書き方の文書 (#3637)", () => {
     const paragraphs = readdirSync(blocks).map((name) => repoText(`packages/dragon/src/blocks/${name}/gallery/docs.ts`));
     const page = [content, ...sections, ...paragraphs].join("\n");
     for (const [what, pattern] of [
-      ["matrix <題> [shape: scatter]", head],
+      ["matrix <タイトル> [shape: scatter]", head],
       ["項目の点数", scores],
       ["reverse: yes", reverse],
       ["line: <項目>", plotLine],

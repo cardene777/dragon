@@ -68,7 +68,7 @@ export const PIPE_TEXT: Record<NotationLang, PipeWords> = {
     io: { in: "入力", out: "出力" },
     // 2人をキーに持つ値は、使う側が持つ券として書く (Tracelyth #221)。額は「持ち主のUSDCを引き出せる」、真偽は「持ち主のGameItemsを動かせる」
     ticket: { amount: (unit) => `の${unit}を引き出せる`, flag: (box) => `の${box}を動かせる`, left: "残り", yes: "できる", no: "できない" },
-    fold: (steps, parties) => `内側の${steps}段と${parties}人`,
+    fold: (steps, parties) => `内側の${steps}ステップと${parties}人`,
     open: "押すと開く",
     foldTitle: (name) => `${name}の内側をまとめて進む`,
     join: (titles) => `${titles.join("。")}。`,

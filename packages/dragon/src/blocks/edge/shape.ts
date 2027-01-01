@@ -38,7 +38,7 @@ export const shape: BlockShape = {
         main: { description: "構成図で線と両端の箱の縁を強調する", const: true },
         op: {
           description:
-            "線を起こした記録の操作の番号 (Tracelyth #93)。描いた部品が data-op で持ち、外の画面がコードの行と結ぶ",
+            "線を起こした記録の操作の番号。描いた部品が data-op で持ち、外の画面がコードの行と結ぶ",
           type: "integer",
           minimum: 0,
         },
@@ -47,11 +47,11 @@ export const shape: BlockShape = {
           enum: ["above", "below", "left", "right"],
         },
         at: {
-          description: "時間軸の図の拡大の帯で、線を引く列の目盛り",
+          description: "タイムラインの拡大の帯で、線を引く列の目盛り",
           $ref: "#/definitions/unit",
         },
         into: {
-          description: "時間軸の図の拡大の帯で、受ける箱を選ぶ列の目盛り。書かなければ at の列",
+          description: "タイムラインの拡大の帯で、受ける箱を選ぶ列の目盛り。書かなければ at の列",
           $ref: "#/definitions/unit",
         },
         block: {

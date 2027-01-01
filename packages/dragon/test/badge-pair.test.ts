@@ -69,7 +69,7 @@ describe("短い線の段の番号を線の始まりに置く (#3189)", () => {
 
   it("badge-shared-side-no-overlaps", () => {
     for (const file of ["shared-side.dragon", "crowd-side.dragon"]) {
-      expect(report(renderDiagram(fixture(file)).overlaps), `${file} で字が重なる`).toEqual([]);
+      expect(report(renderDiagram(fixture(file)).overlaps), `${file} で文字が重なる`).toEqual([]);
     }
   });
 

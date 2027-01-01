@@ -17,5 +17,5 @@ export const reading: BlockReading = {
       pick: (e) => `${e.type} ${e.box}`,
     },
   },
-  messages: none("列を名指す行の形の誤りの文は、封のブロックが持つ"),
+  messages: none("列を名指す行の形のエラーの文は、封のブロックが持つ"),
 };

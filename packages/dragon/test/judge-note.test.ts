@@ -509,7 +509,7 @@ describe("判定の表の説明の札 (#3890)", () => {
       expect(line, `${file} に規則の行が無い`).not.toBe("");
       return line;
     };
-    const ja = ruleLine("packages/dragon/examples/quick-start.md", "- `rule <名札> as <名前>");
+    const ja = ruleLine("packages/dragon/examples/quick-start.md", "- `rule <ID> as <名前>");
     const en = ruleLine("packages/dragon/examples/quick-start.en.md", "- `rule <id> as <name>");
     expect(ja, "手引き (日本語) の規則の行").toContain("表の下");
     expect(ja, "手引き (日本語) の規則の行が値の下に出すと書く").not.toContain("値の下");

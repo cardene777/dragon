@@ -8,7 +8,7 @@ import type { BlockShape } from "../block";
 
 export const shape: BlockShape = {
   field: {
-    description: "試す図の、同じ行に左から並べる部品の名札の組 (side の行、#3429)。1 つの組は 2 つ以上の部品を持つ",
+    description: "シミュレーション図の、同じ行に左から並べる部品のIDの組 (side の行)。1つの組は2つ以上の部品を持つ",
     type: "array",
     minItems: 1,
     items: { type: "array", minItems: 2, items: { $ref: "#/definitions/id" } },

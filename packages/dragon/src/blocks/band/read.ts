@@ -105,20 +105,20 @@ export const reading: BlockReading<BandMessages> = {
       if (into !== undefined && total > into + Math.max(into, 1) * 1e-9) throw fail(f.source, f.at, state.m.sankeyOver(f.from, num(total), num(into)));
     }
   },
-  read: none("量の帯の行は無い。出どころと行き先は box の行で、線は線のブロックが読み、ここは決まりだけを確かめる"),
+  read: none("量の帯の行はない。出どころと行き先は box の行で、線は線のブロックが読み、ここは決まりだけを確かめる"),
   print: none("量の帯は箱と線から並べるので、箱と線のブロックが書く"),
   messages: {
     ja: {
-      sankeyNoAmount: "量の行き先の図の線は、: の後ろに 40% や 1,200円 のように量を書く",
-      sankeyBadAmount: "量の行き先の図の線の名前は、40% や 1,200円 のように量の数で始める",
-      sankeyBack: (from, to) => `${from} から ${to} へは線を引けない。量の行き先の図の線は、出どころから右の列の行き先へ流し、前の列の箱へ戻さない`,
-      sankeyTwice: (from, to) => `${from} から ${to} への線は 1 本だけ書ける。量は 1 本の線の名前にまとめて書く`,
+      sankeyNoAmount: "サンキー図の線は、: の後ろに 40% や 1,200円 のように量を書く",
+      sankeyBadAmount: "サンキー図の線の名前は、40% や 1,200円 のように量の数で始める",
+      sankeyBack: (from, to) => `${from} から ${to} へは線を引けない。サンキー図の線は、出どころから右の列の行き先へ流し、前の列の箱へ戻さない`,
+      sankeyTwice: (from, to) => `${from} から ${to} への線は1本だけ書ける。量は1本の線の名前にまとめて書く`,
       sankeyOver: (box, out, inflow) => `${box} から出る量の和 ${out} が、${box} に入る量の和 ${inflow} より大きい。出る量は入る量の内に収める`,
-      sankeyNoChip: "量の行き先の図の線は、札と置く側 (tag、carry、side) を書けない。量の札は線の名前を出す",
-      sankeyNoLine: (word) => `sankey (量の行き先の図) には ${word} の行を書けない`,
+      sankeyNoChip: "サンキー図の線は、ラベルと置く側 (tag、carry、side) を書けない。量のラベルには線の名前が出る",
+      sankeyNoLine: (word) => `sankey (サンキー図) には ${word} の行を書けない`,
       sankeyNoBoxAttr: (key) =>
-        `量の行き先の図の箱には ${key} を書けない。箱には名前、色、絵を書ける`,
-      sankeyBadShape: `sankey (量の行き先の図) の shape には ${SANKEY_SHAPES.join("、")} のどれかを書く`,
+        `サンキー図の箱には ${key} を書けない。箱には名前、色、絵を書ける`,
+      sankeyBadShape: `sankey (サンキー図) の shape には ${SANKEY_SHAPES.join("、")} のどれかを書く`,
     },
     en: {
       sankeyNoAmount: "A line in a sankey diagram takes its amount after the :, like 40% or 1,200",

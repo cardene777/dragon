@@ -183,22 +183,22 @@ export const reading: BlockReading<ChartItemMessages> = {
       },
     };
   },
-  read: none("量の図の item の行は、列の図のチップの語なので行の形 (take) で読む"),
+  read: none("グラフの item の行は、担当表のカードの語なので行の形 (take) で読む"),
   print: {
     // 図の種類の行の直ぐ後ろ、最初の step より前に、宣言した順に 1 行ずつ書く
     declare: (diagram) => (diagram.chart ? [diagram.chart.items.map(itemLine).join("\n")] : []),
   },
   messages: {
     ja: {
-      chartNoItems: "item の行で項目を 1 つ以上宣言する",
-      chartTooManyItems: (most) => `chart (量の図) の項目は ${most} 個までにする`,
-      chartInNeedsDonut: "項目の in (内訳を足す先) は [shape: donut] の量の図にだけ書ける",
+      chartNoItems: "item の行で項目を1つ以上宣言する",
+      chartTooManyItems: (most) => `chart (グラフ) の項目は ${most} 個までにする`,
+      chartInNeedsDonut: "項目の in (内訳を足す先) は [shape: donut] のグラフにだけ書ける",
       chartInParent: (id) =>
         `in には、先に item の行で宣言した大きな項目を書く。${id} は宣言していないか、それ自身が内訳の項目`,
       chartNoLine: (word) =>
-        `chart (量の図) には ${word} の行を書けない。項目は item の行で、値は段の中の set の行で書く`,
-      chartNoEdge: "chart (量の図) には線の行を書けない。値は段の中の set の行で書く",
-      chartNoneId: "none は項目の名札にできない。none はどの項目にも入らない数を set none: <値> で書く語",
+        `chart (グラフ) には ${word} の行を書けない。項目は item の行で、値はステップの中の set の行で書く`,
+      chartNoEdge: "chart (グラフ) には線の行を書けない。値はステップの中の set の行で書く",
+      chartNoneId: "none は項目のIDにできない。none はどの項目にも入らない数を set none: <値> で書く時の名前",
     },
     en: {
       chartNoItems: "Declare at least one item with an item line",

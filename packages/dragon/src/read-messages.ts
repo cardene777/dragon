@@ -17,9 +17,9 @@ export interface ReadMessages {
 
 export const READ_MESSAGES: Record<NotationLang, ReadMessages> = {
   ja: {
-    newer: (version, tool) => `版 ${version} の図は、この道具 (版 ${tool}) より新しいので読めない。道具を新しくする`,
-    upgraded: (version, tool) => `版 ${version} の図を版 ${tool} の形に移して読んだ。file を書き換えるには migrateFile を使う`,
-    validatorNotLoaded: "原本の形の検査 (schema check) を読んでいない。原本の JSON を読む前に、loadFor にその原本を渡して待つ",
+    newer: (version, tool) => `バージョン${version}の図は、このツール (バージョン${tool}) より新しいので読めない。ツールを新しくする`,
+    upgraded: (version, tool) => `バージョン ${version} の図をバージョン ${tool} の形に移して読んだ。file を書き換えるには migrateFile を使う`,
+    validatorNotLoaded: "JSONの形の検査 (schema check) を読んでいない。JSON を読む前に、loadFor にそのJSONを渡して待つ",
   },
   en: {
     newer: (version, tool) => `Version ${version} diagrams are newer than this tool (version ${tool}) and cannot be read. Update the tool`,

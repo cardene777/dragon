@@ -79,14 +79,14 @@ export function carryAttrs(
 }
 
 export const reading = {
-  read: none("運ぶ物は線の行の属性で、行の頭の語を持たない。線の行を読む処理が readCarry を呼ぶ"),
-  print: none("運ぶ物は線の行の属性で、線の行を書き戻す処理が carryAttrs を呼んで書く"),
+  read: none("運ぶ物は線の行の設定で、行の先頭の語を持たない。線の行を読む処理が readCarry を呼ぶ"),
+  print: none("運ぶ物は線の行の設定で、線の行を書き戻す処理が carryAttrs を呼んで書く"),
   messages: {
     ja: {
-      badCarry: `carry は絵の名前か ${list(CARRIES)}。札は tag: <値> で書く`,
-      carryTwice: "運ぶ物は 1 本の線に 1 つまで。carry と tag は一緒に書かない",
+      badCarry: `carry は絵の名前か ${list(CARRIES)}。文字のラベルは tag: <値> で書く`,
+      carryTwice: "運ぶものは1本の線に1つまで。carry と tag は一緒に書かない",
       carryHeader: "この種類の図の先頭には carry を書けない",
-      carrySourceIcon: (from) => `carry: from の出発箱 ${from} に icon が無い`,
+      carrySourceIcon: (from) => `carry: from の出発箱 ${from} に icon がない`,
     },
     en: {
       badCarry: `Use an icon name or one of ${list(CARRIES)} for carry. Write a tag as tag: <value>`,

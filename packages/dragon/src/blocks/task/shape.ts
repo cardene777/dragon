@@ -10,7 +10,7 @@ export const shape: BlockShape = {
   field: { type: "array", minItems: 1, items: { $ref: "#/definitions/task" } },
   definitions: {
     task: {
-      description: "作業。from から to の目盛りの上に続いた棒を引き、行の左に name を書く。after は直前に宣言した印の列の名札",
+      description: "作業。from から to の目盛りの上に続いた棒を引き、行の左に name を書く。after は直前に宣言した印の列のID",
       type: "object",
       additionalProperties: false,
       required: ["id", "name", "from", "to"],

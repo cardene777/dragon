@@ -401,7 +401,7 @@ describe("考えを広げる地図の並べ方と動き (#3619)", () => {
         expect(b.level, `${name} の枝 ${b.id} の段`).toBe(1);
         // 題から枝への線は曲線で描く
         const link = motion.doc.querySelector(`[data-mind-link="${centre.id}>${b.id}"]`);
-        expect(link?.getAttribute("d") ?? "", `${name} の題から枝 ${b.id} への線が曲線 (C) でない`).toMatch(/C/u);
+        expect(link?.getAttribute("d") ?? "", `${name} のタイトルから枝 ${b.id} への線が曲線 (C) でない`).toMatch(/C/u);
         const outward = Math.sign(b.cx - c.cx);
         const leaves = all.filter((i) => i.parent === b.id).map((i) => ideaOf(layout, i.id));
         for (const leaf of leaves) {
@@ -443,7 +443,7 @@ describe("考えを広げる地図の並べ方と動き (#3619)", () => {
     for (const b of branches) {
       const box = motion.doc.querySelector(`[data-mind-idea="${b.id}"]`);
       expect(colorOf(box), `枝 ${b.id} の枠の色`).toBe(b.color);
-      expect(colorOf(motion.doc.querySelector(`[data-mind-link="app>${b.id}"]`)), `題から枝 ${b.id} への線の色`).toBe(b.color);
+      expect(colorOf(motion.doc.querySelector(`[data-mind-link="app>${b.id}"]`)), `タイトルから枝 ${b.id} への線の色`).toBe(b.color);
       for (const leaf of all.filter((i) => i.parent === b.id)) {
         expect(ideaOf(layout, leaf.id).color, `枝 ${b.id} の葉 ${leaf.id} の色`).toBe(b.color);
         expect(colorOf(motion.doc.querySelector(`[data-mind-idea="${leaf.id}"]`)), `枝 ${b.id} の葉 ${leaf.id} の枠の色`).toBe(b.color);

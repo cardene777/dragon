@@ -129,7 +129,7 @@ describe("描く部品が出す字の言葉", () => {
         labels: { prev: "Previous step", pause: "Pause", play: "Play", next: "Next step", steps: `Steps of ${title()}` },
       },
       ja: {
-        refusal: "図を描けない: /blocks/box/0/colour colour という欄は書けない",
+        refusal: "図を描けない: /blocks/box/0/colour colour という項目は書けない",
         overview: "全体図",
         // 段の一覧の名前は題と「のステップ」の間に空白を置かない (#3517)
         labels: { prev: "前のステップ", pause: "止める", play: "動かす", next: "次のステップ", steps: `${title()}のステップ` },

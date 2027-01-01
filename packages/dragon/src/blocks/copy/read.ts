@@ -7,5 +7,5 @@ import { type BlockReading, none } from "../block";
 export const reading: BlockReading = {
   read: none("copy の語は commit の行の中に書くので、commit のブロックが commit の行と一緒に読む"),
   print: none("copy の語は commit の行の中に書くので、commit のブロックが commit の行と一緒に書く"),
-  messages: none("当て直しの元を確かめる誤りの文 (まだ積んでいない commit) は、commit のブロックが持つ"),
+  messages: none("当て直しの元を確かめるエラーの文 (まだ積んでいない commit) は、commit のブロックが持つ"),
 };

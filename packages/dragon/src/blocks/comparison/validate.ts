@@ -20,7 +20,7 @@ export const gridValidation =
       if (seen.has(col.id))
         errors.push({
           pointer: `/blocks/comparison/${i}/id`,
-          message: lang === "en" ? "Column IDs must be unique" : "同じ列の名札が2つ在る",
+          message: lang === "en" ? "Column IDs must be unique" : "同じ列のIDが2つある",
         });
       seen.add(col.id);
     });

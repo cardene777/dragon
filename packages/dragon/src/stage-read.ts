@@ -80,34 +80,34 @@ const list = (items: readonly string[], sep: string): string => items.join(sep);
 
 const MESSAGES: Record<NotationLang, StageMessages> = {
   ja: {
-    badHead: (word) => `舞台の図の行を ${word} で始められない。choose、press、wait、group、box、end、name、step、answer、say、row、note、inspect、test か <名札> -> <名札> で始める`,
+    badHead: (word) => `舞台の図の行を ${word} で始められない。choose、press、wait、group、box、end、name、step、answer、say、row、note、inspect、test か <ID> -> <ID> で始める`,
     needs: (word) => `舞台の図に ${word} の行を書く`,
     shape: (form) => `${form} の形で書く`,
     boxOutside: "box の行は group と end の間に書く",
     groupUnclosed: (name) => `group ${name} を end で閉じる`,
     endOutside: "end の前に group の行を書く",
-    emptyGroup: (name) => `group ${name} に box の行を 1 つ以上書く`,
+    emptyGroup: (name) => `group ${name} に box の行を1つ以上書く`,
     sayOutside: "say の行は step か answer の下に書く",
     lineOutside: "線と row と note の行は step の下に書く",
     badAttr: (key, allowed) => (allowed.length === 0 ? `この行に ${key} を書けない` : `この行に ${key} を書けない。${list(allowed, "、")} を書く`),
-    attrShape: (raw) => `${raw} を読めない。属性は [<鍵>: <値>] の形で書く`,
-    attrTwice: (key) => `${key} を 1 行に 2 度書けない`,
-    badCond: (raw) => `${raw} を読めない。条件は <欄> = <値> | <値> か <欄> != <値> の形で書く`,
-    badColor: (value) => `色 ${value} は無い。${list(COLORS, "、")} を書く`,
+    attrShape: (raw) => `${raw} を読めない。設定は [<鍵>: <値>] の形で書く`,
+    attrTwice: (key) => `${key} を1行に2度書けない`,
+    badCond: (raw) => `${raw} を読めない。条件は <項目> = <値> | <値> か <項目> != <値> の形で書く`,
+    badColor: (value) => `色 ${value} はない。${list(COLORS, "、")} を書く`,
     badTone: (value) => `tone に ${value} を書けない。warn を書く`,
-    badRows: (value) => `rows に ${value} を書けない。1 以上の整数を書く`,
+    badRows: (value) => `rows に ${value} を書けない。1以上の整数を書く`,
     twice: (word, name) => `${word} ${name} は既に書いた`,
-    unknownField: (field, fields) => `${field} は選ぶ欄に無い。欄は ${list(fields, "、")}`,
-    unknownValue: (value, field, values) => `${value} は ${field} の値に無い。値は ${list(values, "、")}`,
-    unknownBox: (ref) => `${ref} は箱の名札でも {欄} でも {ほか} でもない`,
-    unknownFor: (value) => `for の ${value} はどの選ぶ欄の値にも無い`,
-    inspectTwice: "inspect の行は 1 つの図に 1 つだけ書ける",
+    unknownField: (field, fields) => `${field} は選ぶ項目にない。項目は ${list(fields, "、")}`,
+    unknownValue: (value, field, values) => `${value} は ${field} の値にない。値は ${list(values, "、")}`,
+    unknownBox: (ref) => `${ref} は箱のIDでも {項目} でも {ほか} でもない`,
+    unknownFor: (value) => `for の ${value} はどの選ぶ項目の値にもない`,
+    inspectTwice: "inspect の行は1つの図に1つだけ書ける",
     inspectUnclosed: (at) => `inspect ${at} を end で閉じる`,
-    emptyInspect: (at) => `inspect ${at} に test の行を 1 つ以上書く`,
+    emptyInspect: (at) => `inspect ${at} に test の行を1つ以上書く`,
     testOutside: "test の行は inspect と end の間に書く",
     inspectMix: (word) => `inspect の行を持つ図に ${word} の行を書けない`,
     badLook: (value) => `look に ${value} を書けない。${STAGE_LOOKS.join("、")} を書く`,
-    missingBox: (ref) => `${ref} は box の行に無い`,
+    missingBox: (ref) => `${ref} は box の行にない`,
   },
   en: {
     badHead: (word) => `A stage line cannot start with ${word}. Start it with choose, press, wait, group, box, end, name, step, answer, say, row, note, inspect, test or <id> -> <id>`,
@@ -226,7 +226,7 @@ export function parseStage(lines: readonly SourceLine[], lang: NotationLang): Di
   const body = lines.filter((source) => !isBlankOrComment(source));
   const head = body[0] as SourceLine;
   const title = head.text.slice("try".length).trim();
-  if (title === "") throw fail(head, 0, m.shape("try <題>"));
+  if (title === "") throw fail(head, 0, m.shape("try <タイトル>"));
   const picks: StagePick[] = [];
   let press: StagePress | undefined;
   let wait: string | undefined;
@@ -303,7 +303,7 @@ export function parseStage(lines: readonly SourceLine[], lang: NotationLang): Di
       const colon = s.main.indexOf(":");
       const field = colon < 0 ? "" : s.main.slice(0, colon).trim();
       const values = colon < 0 ? [] : s.main.slice(colon + 1).split(",").map((raw) => raw.trim());
-      if (field === "" || values.length === 0 || values.some((v) => v === "")) throw fail(source, 0, m.shape("choose <欄>: <値> as <見せる字>, <値>"));
+      if (field === "" || values.length === 0 || values.some((v) => v === "")) throw fail(source, 0, m.shape("choose <項目>: <値> as <見せる文字>, <値>"));
       if (picks.some((p) => p.field === field)) throw fail(source, rest + 1, m.twice("choose", field));
       const pick: StagePick = {
         field,
@@ -325,7 +325,7 @@ export function parseStage(lines: readonly SourceLine[], lang: NotationLang): Di
     } else if (word === "press") {
       const s = split(source, rest, m);
       allow(source, s, [], ["keep"], m);
-      if (s.main === "") throw fail(source, 0, m.shape("press <ボタンの字>"));
+      if (s.main === "") throw fail(source, 0, m.shape("press <ボタンの文字>"));
       if (press) throw fail(source, 0, m.twice("press", press.text));
       press = { text: s.main, ...(s.flags.has("keep") ? { keep: true as const } : {}) };
     } else if (word === "wait") {
@@ -334,7 +334,7 @@ export function parseStage(lines: readonly SourceLine[], lang: NotationLang): Di
       wait = said;
     } else if (word === "group") {
       const name = text.slice(rest).trim();
-      if (name === "") throw fail(source, 0, m.shape("group <帯の名前>"));
+      if (name === "") throw fail(source, 0, m.shape("group <グループの名前>"));
       const made: StageGroup = { name, boxes: [] };
       groups.push(made);
       group = { group: made, source };
@@ -349,7 +349,7 @@ export function parseStage(lines: readonly SourceLine[], lang: NotationLang): Di
       const s = split(source, rest, m);
       allow(source, s, ["over", "note", "for", "rows"], [], m);
       const named = /^(\S+)(?:\s+as\s+(.+))?$/u.exec(s.main);
-      if (!named || /[[\]「」=:,]/u.test(named[1] as string)) throw fail(source, 0, m.shape("box <名札> as <名前>"));
+      if (!named || /[[\]「」=:,]/u.test(named[1] as string)) throw fail(source, 0, m.shape("box <ID> as <名前>"));
       const id = named[1] as string;
       if (allIds().includes(id)) throw fail(source, rest + 1, m.twice("box", id));
       const box: StageBox = { id };
@@ -376,8 +376,8 @@ export function parseStage(lines: readonly SourceLine[], lang: NotationLang): Di
       const s = split(source, rest, m);
       allow(source, s, ["from", "to", "key", "ok", "ng", "look"], [], m);
       if (inspect) throw fail(source, 0, m.inspectTwice);
-      const { refs, text: item } = refsAndText(source, s.main, "inspect <名札>: <物>", m);
-      if (refs.length !== 1) throw fail(source, 0, m.shape("inspect <名札>: <物>"));
+      const { refs, text: item } = refsAndText(source, s.main, "inspect <ID>: <もの>", m);
+      if (refs.length !== 1) throw fail(source, 0, m.shape("inspect <ID>: <もの>"));
       const made: StageInspect = { at: refs[0] as string, item, tests: [] };
       for (const key of ["from", "to", "key", "ok", "ng"] as const) {
         const attr = s.attrs.get(key);
@@ -418,8 +418,8 @@ export function parseStage(lines: readonly SourceLine[], lang: NotationLang): Di
     } else if (word === "name") {
       const s = split(source, rest, m);
       allow(source, s, ["when"], [], m);
-      const { refs, text: name } = refsAndText(source, s.main, "name <名札>: <名前>", m);
-      if (refs.length !== 1) throw fail(source, 0, m.shape("name <名札>: <名前>"));
+      const { refs, text: name } = refsAndText(source, s.main, "name <ID>: <名前>", m);
+      if (refs.length !== 1) throw fail(source, 0, m.shape("name <ID>: <名前>"));
       const made: StageName = { box: refs[0] as string, name, ...whenOf(source, s, m) };
       names.push(made);
       checks.push(() => {
@@ -429,7 +429,7 @@ export function parseStage(lines: readonly SourceLine[], lang: NotationLang): Di
       checkWhen(source, made.when);
     } else if (word === "step") {
       const said = text.slice(rest).trim();
-      if (said === "") throw fail(source, 0, m.shape("step <段の題>"));
+      if (said === "") throw fail(source, 0, m.shape("step <ステップのタイトル>"));
       const scene: StageScene = { title: said, lines: [] };
       script.push(scene);
       current = { kind: "scene", scene };
@@ -458,19 +458,19 @@ export function parseStage(lines: readonly SourceLine[], lang: NotationLang): Di
       if (word === "->") {
         allow(source, s, ["when"], [], m);
         const from = (edge as RegExpExecArray)[1] as string;
-        const { refs, text: label } = refsAndText(source, s.main.slice(s.main.indexOf("->") + 2), "<名札> -> <名札>, <名札>: <札の字>", m);
+        const { refs, text: label } = refsAndText(source, s.main.slice(s.main.indexOf("->") + 2), "<ID> -> <ID>, <ID>: <ラベルの文字>", m);
         line = { type: "pass", from, to: refs, label, ...whenOf(source, s, m) };
         checkRefs(source, [from, ...refs]);
         checkText(source, label);
       } else if (word === "row") {
         allow(source, s, ["when"], [], m);
-        const { refs, text: said } = refsAndText(source, s.main, "row <名札>, <名札>: <台帳の行>", m);
+        const { refs, text: said } = refsAndText(source, s.main, "row <ID>, <ID>: <台帳の行>", m);
         line = { type: "ledger", at: refs, text: said, ...whenOf(source, s, m) };
         checkRefs(source, refs);
         checkText(source, said);
       } else {
         allow(source, s, ["color", "when"], [], m);
-        const { refs, text: said } = refsAndText(source, s.main, "note <名札>, <名札>: <状態の字>", m);
+        const { refs, text: said } = refsAndText(source, s.main, "note <ID>, <ID>: <状態の文字>", m);
         const color = s.attrs.get("color");
         if (color && !(COLORS as readonly string[]).includes(color.value)) throw fail(source, color.at, m.badColor(color.value));
         line = { type: "status", at: refs, text: said, ...(color ? { color: color.value as StageColor } : {}), ...whenOf(source, s, m) };

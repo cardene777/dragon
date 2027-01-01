@@ -81,11 +81,11 @@ export const reading: BlockReading<GroupMessages> = {
   messages: {
     ja: {
       nestedGroup: "group の中に group は書けない。先に end で閉じる",
-      strayEnd: "end の前に、閉じる group が無い",
+      strayEnd: "end の前に、閉じる group がない",
       endTakesNothing: "end の後ろには何も書かない",
       unclosedGroup: (id) => `group ${id} を end で閉じていない`,
-      regionReopened: (id) => `group ${id} は宣言済み。もう一度開く時は group ${id} だけを書き、名前と属性は最初の宣言に書く`,
-      gitNoGroup: "git (枝分かれの図) には group を書けない。枝は branch の行で宣言する",
+      regionReopened: (id) => `group ${id} は宣言済み。もう一度開く時は group ${id} だけを書き、名前と設定は最初の宣言に書く`,
+      gitNoGroup: "git (Gitのブランチ図) には group を書けない。ブランチは branch の行で宣言する",
       treeNoGroup: "tree (木の図) には group を書けない。木の箱は leaf と node の行で書く",
     },
     en: {

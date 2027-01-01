@@ -44,18 +44,18 @@ export const reading: BlockReading<SceneMessages> = {
       step.stop = reason;
     },
   },
-  print: none("場面は書き戻す処理が、場面の段と一緒に scene と stop と end の行で書き戻す"),
+  print: none("場面は書き戻す処理が、場面のステップと一緒に scene と stop と end の行で書き戻す"),
   messages: {
     ja: {
-      sceneMost: (most) => `1 つの図に scene は ${most} つまで`,
+      sceneMost: (most) => `1つの図に scene は ${most} つまで`,
       emptyScene: "scene の後ろに場面の名前を書く",
       sceneTwice: (name) => `scene ${name} は既に書いた場面。場面ごとに違う名前を付ける`,
       sceneInScene: "scene の中に scene は書けない。先に end で閉じる",
       unclosedScene: (name) => `scene ${name} を end で閉じていない`,
-      stepAfterScenes: "全ての場面に共通の段は、最初の scene より前に書く。scene の後ろには scene だけを書ける",
-      stopOutsideScene: "stop は scene の中の段にだけ書ける。場面が止まる段に書く",
+      stepAfterScenes: "全ての場面に共通のステップは、最初の scene より前に書く。scene の後ろには scene だけを書ける",
+      stopOutsideScene: "stop は scene の中のステップにだけ書ける。場面が止まるステップに書く",
       emptyStop: "stop の後ろに場面が止まる理由を書く",
-      afterStop: "stop は 1 つの場面に 1 つまで、場面の最後の段に書く",
+      afterStop: "stop は1つの場面に1つまで、場面の最後のステップに書く",
     },
     en: {
       sceneMost: (most) => `A diagram takes at most ${most} scenes`,

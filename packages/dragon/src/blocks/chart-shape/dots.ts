@@ -20,12 +20,12 @@ export interface DotsText {
 
 export const DOTS_TEXT: Readonly<Record<NotationLang, DotsText>> = {
   ja: {
-    tooMany: (count, unit) => `点が ${count} 個になる段がある。1 つの段の点は ${DOTS.most} 個までにし、最初の行の [shape: dots, unit: <数>] で 1 点の件数を ${unit} より大きくする`,
-    unitNeedsDots: "unit は [shape: dots] の図にだけ書ける。unit は 1 点が表す件数",
+    tooMany: (count, unit) => `点が ${count} 個になるステップがある。1つのステップの点は ${DOTS.most} 個までにし、最初の行の [shape: dots, unit: <数>] で1点の件数を ${unit} より大きくする`,
+    unitNeedsDots: "unit は [shape: dots] の図にだけ書ける。unit は1点が表す件数",
     unitAmount: (value) =>
-      `${value} は unit に書けない。1 点の件数は 0 より大きい数で書く。表示する単位は unit-label に書く`,
+      `${value} は unit に書けない。1点の件数は0より大きい数で書く。表示する単位は unit-label に書く`,
     vennShape: (shapes) =>
-      `venn (集合の重なりの図) の shape には ${list(shapes)} だけを書ける。書かなければ円を重ねて描く`,
+      `venn (ベン図) の shape には ${list(shapes)} だけを書ける。書かなければ円を重ねて描く`,
   },
   en: {
     tooMany: (count, unit) =>

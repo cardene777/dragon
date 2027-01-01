@@ -29,13 +29,13 @@ export const reading: BlockReading<SidePathMessages> = {
     state.figure.paths.push(readPath(source, edge, state));
     return true;
   },
-  read: none("道の行は線の行と同じ形で行の頭の語を持たない。parser が最初の step より前の線の行を見分けて readPath を呼ぶ"),
+  read: none("道の行は線の行と同じ形で行の先頭の語を持たない。parser が最初の step より前の線の行を見分けて readPath を呼ぶ"),
   print: {
     // 道は中身の帯の宣言の後ろ、最初の `step` より前に、原本の並びのまま書く
     figure: (diagram) => (diagram.state ? [diagram.state.paths.map((p) => line(p.from, p.to, p.label)).join("\n")] : []),
   },
   messages: {
-    ja: { pathNoAttrs: "最初の step より前の線は今回は通らない道なので、属性 (carry と tag と side) を書けない" },
+    ja: { pathNoAttrs: "最初の step より前の線は今回は通らない道なので、設定 (carry と tag と side) を書けない" },
     en: { pathNoAttrs: "A line before the first step is a path not taken, so it takes no attributes (carry, tag, side)" },
   },
 };

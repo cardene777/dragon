@@ -123,11 +123,11 @@ export const reading: BlockReading<NodeMessages> = {
   messages: {
     ja: {
       mixedTree: "同じ木に親を指す in と子を指す of は混ぜられない",
-      nodeShape: "node は node <名札> of <子>, <子> [hash: <hash>] の形で書く",
-      noTreeChild: (id) => `${id} という葉か親はまだ書いていない。子は前に leaf か node で書いた名札にする`,
-      notTreeBox: (id) => `${id} は box の行で置いた箱で、木の箱でない。子は leaf か node で書いた名札にする`,
-      twoParents: (id) => `${id} はもう別の親の子になっている。木の箱の親は 1 つだけ`,
-      manyRoots: (id, root) => `${id} が親を持たないまま残る。木の根は 1 つだけで、${id} も ${root} も最後に 1 つの根へ組む`,
+      nodeShape: "node は node <ID> of <子>, <子> [hash: <hash>] の形で書く",
+      noTreeChild: (id) => `${id} という葉か親はまだ書いていない。子は前に leaf か node で書いたIDにする`,
+      notTreeBox: (id) => `${id} は box の行で置いた箱で、木の箱でない。子は leaf か node で書いたIDにする`,
+      twoParents: (id) => `${id} はもう別の親の子になっている。木の箱の親は1つだけ`,
+      manyRoots: (id, root) => `${id} が親を持たないまま残る。木の根は1つだけで、${id} も ${root} も最後に1つの根へ組む`,
     },
     en: {
       mixedTree: "Do not mix in for parents with of for children in the same tree",

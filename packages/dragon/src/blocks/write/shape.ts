@@ -9,7 +9,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   events: {
     write: {
-      description: "box が値 name を value に書き替える。書き替わる札の持ち主は開いている呼び出しから決まる。配管の図だけが書ける",
+      description: "box が値 name を value に書き換える。書き替わるラベルの持ち主は開いている呼び出しから決まる。お金の流れ図だけが書ける",
       type: "object",
       additionalProperties: false,
       required: ["type", "box", "name", "value"],

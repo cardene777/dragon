@@ -1,6 +1,6 @@
 {
-  "title": "dragon の図の原本 (版2)",
-  "description": "図の宣言を blocks のブロックの名前ごとの欄に置き、段ごとに起きることを steps に置く。座標は持たない。ブロックの欄の形はブロックの置き場が持ち、build の時に scripts/build-validator.mjs がこの骨組みに束ねて diagram.schema.json を書き出す。箱は枝分かれの図と時間軸の図と木の図だけが持たなくてよく、試す図は持たない。列の図の箱は列になり、並べられる札の数の上限 (limit) を 1 から 12 まで持てて、見た目を根の lineup の欄に持てる。層の見た目 (layers) の列の図は箱を 8 つまで持ち、順番の無い置き場と上限と役と、封と開けると選ぶと札の出来事を持たない。流れの線の見た目 (stations) の列の図は封と開けると選ぶと札の出来事を持たない。階段の見た目 (stairs) の列の図は層の見た目と同じ決まりを持ち、層の時間 (time) を全ての箱に持つかどの箱にも持たない。ほかの列の図の箱は time を持たない。配管の図の箱は関係者になり、始めの値 (hold) は配管の図と、根の sequence の欄に見た目を書いたシーケンス図が持ち、置き方 (layout) は配管の図だけが持つ。シーケンス図は見た目を根の sequence の欄に持てる。量の図は箱を持たず、見た目と項目を根の chart の欄に持つ。表どうしの関係の図は箱を持たず、表を blocks.table に持つ。2つの軸で置く図は箱をちょうど 4 つ持ち、書いた順に左上、右上、左下、右下の区画にし、軸と課題を根の matrix の欄に持つ。集合の重なりの図は箱を持たず、集まりを blocks.circle に、見た目を根の venn の欄に持つ。判定の表は箱を持たず、規則と例を根の judge の欄に持ち、段を規則の列ごとに 1 つと判定の 1 つで持つ。物の集まりの図は箱を持たず、入れ物と物と出来事と規則と順番の帯と表を根の stock の欄に持ち、段の中で起きることを stock- で始まる出来事で持つ。部品の対応の図は箱を持たず、2 つの列と部品を根の pairs の欄に持ち、段の中で起きることを pairs- で始まる出来事で持つ。",
+  "title": "dragon の図のJSON (バージョン2)",
+  "description": "図の宣言を blocks のブロックの名前ごとの項目に置き、ステップごとに起きることを steps に置く。座標は持たない。ブロックの項目の形はブロックの置き場が持ち、build の時に scripts/build-validator.mjs がこの骨組みに束ねて diagram.schema.json を書き出す。箱はGitのブランチ図とタイムラインとツリー図だけが持たなくてよく、シミュレーション図は持たない。担当表の箱は列になり、並べられるラベルの数の上限 (limit) を1から12まで持てて、見た目を根の lineup の項目に持てる。層の見た目 (layers) の担当表は箱を8つまで持ち、順番のない置き場と上限と役と、封と開けると選ぶとラベルの出来事を持たない。流れの線の見た目 (stations) の担当表は封と開けると選ぶとラベルの出来事を持たない。階段の見た目 (stairs) の担当表は層の見た目と同じ決まりを持ち、層の時間 (time) を全ての箱に持つかどの箱にも持たない。ほかの担当表の箱は time を持たない。お金の流れ図の箱は関係者になり、始めの値 (hold) はお金の流れ図と、根の sequence の項目に見た目を書いたシーケンス図が持ち、置き方 (layout) はお金の流れ図だけが持つ。シーケンス図は見た目を根の sequence の項目に持てる。グラフは箱を持たず、見た目と項目を根の chart の項目に持つ。ER図は箱を持たず、表を blocks.table に持つ。4象限マトリクスは箱をちょうど4つ持ち、書いた順に左上、右上、左下、右下のマスにし、軸と課題を根の matrix の項目に持つ。ベン図は箱を持たず、集まりを blocks.circle に、見た目を根の venn の項目に持つ。判定表は箱を持たず、規則と例を根の judge の項目に持ち、ステップを規則の列ごとに1つと判定の1つで持つ。割り当て図は箱を持たず、入れ物と物と出来事と規則と順番の帯と表を根の stock の項目に持ち、ステップの中で起きることを stock- で始まる出来事で持つ。対比図は箱を持たず、2つの列と部品を根の pairs の項目に持ち、ステップの中で起きることを pairs- で始まる出来事で持つ。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -81,7 +81,7 @@
       "$ref": "#/definitions/carryPreference"
     },
     "version": {
-      "description": "形式の版",
+      "description": "形式のバージョン",
       "type": "integer",
       "minimum": 1
     },
@@ -129,20 +129,20 @@
       "$ref": "#/definitions/text"
     },
     "view": {
-      "description": "見せ方。書かなければ字の大きさで選ぶ。fixed は全体を止めて中だけ動かし、follow は寄って動かし全体図で今どこかを示す",
+      "description": "見せ方。書かなければ文字の大きさで選ぶ。fixed は全体を止めて中だけ動かし、follow は寄って動かし全体図で今どこかを示す",
       "enum": [
         "fixed",
         "follow"
       ]
     },
     "note": {
-      "description": "箱の説明の見せ方 (#3877)。pop は箱の sub を名前の下に描かず、i の印の付いた箱を押すと箱のすぐ下に出る札で見せ、箱の example を札の下の例の帯にする。箱の札を描く図の種類 (時系列図、構成図、状態遷移図、枝分かれの図、時間軸の図、木の図、手順の図) と、規則の見出しと例の名前を押すと札を開く判定の表 (#3890) と、箱とチップの説明を札に移さず目盛りの内訳の札 (#4040) だけを持つ列の図が持てる。書かない図は名前の下の字で見せ、箱は example を持てない",
+      "description": "箱の説明の見せ方。pop は箱の sub を名前の下に描かず、i の印の付いた箱を押すと箱のすぐ下に出るラベルで見せ、箱の example をラベルの下の例の帯にする。箱のラベルを描く図の種類 (シーケンス図、構成図、状態遷移図、Gitのブランチ図、タイムライン、ツリー図、フロー図) と、規則の見出しと例の名前を押すとラベルを開く判定表と、箱とカードの説明をラベルに移さず目盛りの内訳のラベルだけを持つ担当表が持てる。書かない図は名前の下の文字で見せ、箱は example を持てない",
       "enum": [
         "pop"
       ]
     },
     "layout": {
-      "description": "パイプ図の置き方。down は縦、across は横に帯と箱を並べる。 (Tracelyth #165、#166、#168)。パイプ図だけが持てる。top は箱を人の列の上、bottom は下に集め、ledger と mesh と bus は槽をトークンごとの行に並べ、auto は top と bottom と箱の並びから点数の低い組を選ぶ。書いた図は呼び方を替えても箱と槽の置き場所を変えない",
+      "description": "お金の流れ図の置き方。down は縦、across は横に帯と箱を並べる。お金の流れ図だけが持てる。top は箱を人の列の上、bottom は下に集め、ledger と mesh と bus はタンクをトークンごとの行に並べ、auto は top と bottom と箱の並びから点数の低い組を選ぶ。書いた図は呼び方を替えても箱とタンクの置き場所を変えない",
       "enum": [
         "down",
         "across",
@@ -217,16 +217,16 @@
         },
         "plus": {
           "$ref": "#/definitions/paintColor",
-          "description": "増加の札の色。"
+          "description": "増加のラベルの色。"
         },
         "minus": {
           "$ref": "#/definitions/paintColor",
-          "description": "減少の札の色。"
+          "description": "減少のラベルの色。"
         }
       }
     },
     "routes": {
-      "description": "パイプ図の置き方が通り道を空ける、人から箱への呼び出しの組 (#3721)。パイプ図だけが持てる。書いた組の分だけ通り道を空けて置き場所を決めるので、段を減らしても箱と槽の置き場所を変えない。書かない図は段に出る人からの呼び出しの組だけを空ける",
+      "description": "お金の流れ図の置き方が通り道を空ける、人から箱への呼び出しの組。お金の流れ図だけが持てる。書いた組の分だけ通り道を空けて置き場所を決めるので、ステップを減らしても箱とタンクの置き場所を変えない。書かない図はステップに出る人からの呼び出しの組だけを空ける",
       "type": "array",
       "items": {
         "type": "object",
@@ -250,23 +250,23 @@
       "$ref": "#/definitions/define"
     },
     "chart": {
-      "description": "量の図の見た目と項目。量の図だけが書け、ブロックの宣言の欄 (blocks) を使わない",
+      "description": "グラフの見た目と項目。グラフだけが書け、ブロックの宣言の項目 (blocks) を使わない",
       "$ref": "#/definitions/chart"
     },
     "matrix": {
-      "description": "2つの軸で置く図の軸と課題。2つの軸で置く図だけが書け、区画は blocks の box に書く",
+      "description": "4象限マトリクスの軸と課題。4象限マトリクスだけが書け、マスは blocks の box に書く",
       "$ref": "#/definitions/matrix"
     },
     "lineup": {
-      "description": "列の図の見た目。列の図だけが書け、箱とチップと役は blocks に書く",
+      "description": "担当表の見た目。担当表だけが書け、箱とカードと役は blocks に書く",
       "$ref": "#/definitions/lineupLook"
     },
     "venn": {
-      "description": "集合の重なりの図の見た目。集合の重なりの図だけが書け、集まりは blocks.circle に書く",
+      "description": "ベン図の見た目。ベン図だけが書け、集まりは blocks.circle に書く",
       "$ref": "#/definitions/vennLook"
     },
     "cycle": {
-      "description": "回り続ける図の見た目。回り続ける図だけが書け、手順の長さは blocks の box の time に書く。clock は全ての箱に、band は全ての箱かどの箱にも書かない",
+      "description": "循環図の見た目。循環図だけが書け、手順の長さは blocks の box の time に書く。clock は全ての箱に、band は全ての箱かどの箱にも書かない",
       "$ref": "#/definitions/cycleLook"
     },
     "architecture": {
@@ -298,11 +298,11 @@
       }
     },
     "sankey": {
-      "description": "量の行き先の図の見た目。量の行き先の図だけが書け、出どころと行き先は blocks の box に、量は段の中の線の名前に書く",
+      "description": "サンキー図の見た目。サンキー図だけが書け、出どころと行き先は blocks の box に、量はステップの中の線の名前に書く",
       "$ref": "#/definitions/sankeyLook"
     },
     "sequence": {
-      "description": "時系列図の見た目。時系列図だけが書け、pipe はパイプ図の部品で並べて描く。書いた図だけが始めの値 (blocks.hold) を持てる",
+      "description": "シーケンス図の見た目。シーケンス図だけが書け、pipe はお金の流れ図の部品で並べて描く。書いた図だけが始めの値 (blocks.hold) を持てる",
       "$ref": "#/definitions/sequenceLook"
     },
     "try": {
@@ -310,7 +310,7 @@
       "$ref": "#/definitions/tryLook"
     },
     "blocks": {
-      "description": "図の宣言。ブロックの名前ごとの欄に、そのブロックの宣言を置く",
+      "description": "図の宣言。ブロックの名前ごとの項目に、そのブロックの宣言を置く",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -372,7 +372,7 @@
         "item": {
           "type": "array",
           "minItems": 1,
-          "description": "チップ。列の図と試す図だけが書け、形は図の種類の決まりが持つ"
+          "description": "カード。担当表とシミュレーション図だけが書け、形は図の種類の決まりが持つ"
         },
         "role": {
           "type": "array",
@@ -382,7 +382,7 @@
           }
         },
         "side": {
-          "description": "試す図の、同じ行に左から並べる部品の名札の組 (side の行、#3429)。1 つの組は 2 つ以上の部品を持つ",
+          "description": "シミュレーション図の、同じ行に左から並べる部品のIDの組 (side の行)。1つの組は2つ以上の部品を持つ",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -394,7 +394,7 @@
           }
         },
         "hold": {
-          "description": "配管の図の始めの値。残高と、残高でない値を宣言した順に並べる",
+          "description": "お金の流れ図の始めの値。残高と、残高でない値を宣言した順に並べる",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -402,7 +402,7 @@
           }
         },
         "check": {
-          "description": "試す図の網の節の関門 (#3476)。最初の step より前の check の行を書いた順に持ち、送ったチップは網の道で着いた節の関門を書いた順に確かめる。試す図だけが書ける",
+          "description": "シミュレーション図のネットワークのノードのチェック。最初の step より前の check の行を書いた順に持ち、送ったカードはネットワークの道で着いたノードのチェックを書いた順に確かめる。シミュレーション図だけが書ける",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -417,7 +417,7 @@
           }
         },
         "table": {
-          "description": "表どうしの関係の図の表。書いた順に左から右へ横 1 列に並べる",
+          "description": "ER図の表。書いた順に左から右へ横1列に並べる",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -425,7 +425,7 @@
           }
         },
         "circle": {
-          "description": "集合の重なりの図の集まり。宣言した順に円を置く。2 つの集まりは左右に、3 つの集まりは左上と右上と下に置く",
+          "description": "ベン図の集まり。宣言した順に円を置く。2つの集まりは左右に、3つの集まりは左上と右上と下に置く",
           "type": "array",
           "minItems": 2,
           "maxItems": 3,
@@ -488,7 +488,7 @@
           }
         },
         "card": {
-          "description": "持ち主ごとのカードの図の、最初の段より前から在るカード。in に書いた全ての列に写しが載り、列の中は書いた順に上から積む",
+          "description": "受け渡し図の、最初のステップより前からあるカード。in に書いた全ての列に写しが載り、列の中は書いた順に上から積む",
           "type": "array",
           "items": {
             "$ref": "#/definitions/card"
@@ -535,7 +535,7 @@
           "$ref": "#/definitions/period"
         },
         "part": {
-          "description": "試す図の部品。書いた順に図の上から積む",
+          "description": "シミュレーション図の部品。書いた順に図の上から積む",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -543,7 +543,7 @@
           }
         },
         "stage": {
-          "description": "試す図の舞台。読み手が選ぶ欄と押すボタンと、帯に並べた箱と、選んだ値で成り立つ行を持つ段と、答えの一文を持つ。部品 (part) と一緒に書けない",
+          "description": "シミュレーション図の舞台。読み手が選ぶ項目と押すボタンと、帯に並べた箱と、選んだ値で成り立つ行を持つステップと、答えの一文を持つ。部品 (part) と一緒に書けない",
           "$ref": "#/definitions/stage"
         },
         "purchase-party": {
@@ -622,7 +622,7 @@
       }
     },
     "scenes": {
-      "description": "1 つの図の場面 (#3878)。手順の図と列の図だけが持て、steps は全ての場面に共通の段になる。場面は分かれる所から先のその場面だけの段を持ち、stop を持つ場面は最後の段で止まってその理由の文を出す。show は見せ方で、stack は場面を縦に並べて同じ段の送りで同時に動かし、pick は場面の名前のボタンで選んだ 1 つの場面を追う。場面は 3 つまでで、名前は場面ごとに違う",
+      "description": "1つの図の場面。フロー図と担当表だけが持て、steps は全ての場面に共通のステップになる。場面は分かれる所から先のその場面だけのステップを持ち、stop を持つ場面は最後のステップで止まってその理由の文を出す。show は見せ方で、stack は場面を縦に並べて同じステップの送りで同時に動かし、pick は場面の名前のボタンで選んだ1つの場面を追う。場面は3つまでで、名前は場面ごとに違う",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -697,15 +697,15 @@
       }
     },
     "judge": {
-      "description": "判定の表の規則と例と判定の語 (#3879)。判定の表だけが書け、ブロックの宣言の欄 (blocks) を使わない",
+      "description": "判定表の規則と例と判定の言葉。判定表だけが書け、ブロックの宣言の項目 (blocks) を使わない",
       "$ref": "#/definitions/judge"
     },
     "stock": {
-      "description": "物の集まりの図 (#4178) の入れ物と物と出来事と規則と順番の帯と表。物の集まりの図だけが書け、ブロックの宣言の欄 (blocks) を使わない",
+      "description": "割り当て図の入れ物と物と出来事と規則と順番の帯と表。割り当て図だけが書け、ブロックの宣言の項目 (blocks) を使わない",
       "$ref": "#/definitions/stock"
     },
     "pairs": {
-      "description": "部品の対応の図 (#4178) の 2 つの列と部品。部品の対応の図だけが書け、ブロックの宣言の欄 (blocks) を使わない",
+      "description": "対比図の2つの列と部品。対比図だけが書け、ブロックの宣言の項目 (blocks) を使わない",
       "$ref": "#/definitions/pairs"
     }
   },
@@ -1731,11 +1731,11 @@
       "minLength": 1
     },
     "absent": {
-      "description": "この図の種類では書けない欄",
+      "description": "この図の種類では書けない項目",
       "not": {}
     },
     "plainSteps": {
-      "description": "枝分かれの図でも時間軸の図でも木の図でも列の図でもない図の段。枝分かれの図だけの出来事 (commit と branch) と、時間軸の図だけの出来事 (now と mark と span) と欄 (at と into と color) と、木の図だけの出来事 (leaf と node) と、列の図だけの出来事 (line と seal と open と pick と stamp と role) と、試す図だけの出来事 (ask と press と item) と、配管の図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、配管の図だけの段の要点 (gist) と、量の図だけの出来事 (set) と、考えを広げる地図だけの出来事 (idea) を書けない",
+      "description": "Gitのブランチ図でもタイムラインでもツリー図でも担当表でもない図のステップ。Gitのブランチ図だけの出来事 (commit と branch) と、タイムラインだけの出来事 (now と mark と span) と項目 (at と into と color) と、ツリー図だけの出来事 (leaf と node) と、担当表だけの出来事 (line と seal と open と pick と stamp と role) と、シミュレーション図だけの出来事 (ask と press と item) と、お金の流れ図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、お金の流れ図だけのステップの要点 (gist) と、グラフだけの出来事 (set) と、マインドマップだけの出来事 (idea) を書けない",
       "items": {
         "properties": {
           "gist": {
@@ -1794,7 +1794,7 @@
       }
     },
     "gitSteps": {
-      "description": "枝分かれの図の段。時間軸の図だけの出来事 (now と mark と span) と欄 (at と into と color) と、木の図だけの出来事 (leaf と node) と、列の図だけの出来事 (line と seal と open と pick と stamp と role) と、試す図だけの出来事 (ask と press と item) と、配管の図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、配管の図だけの段の要点 (gist) と、量の図だけの出来事 (set) と、考えを広げる地図だけの出来事 (idea) を書けない",
+      "description": "Gitのブランチ図のステップ。タイムラインだけの出来事 (now と mark と span) と項目 (at と into と color) と、ツリー図だけの出来事 (leaf と node) と、担当表だけの出来事 (line と seal と open と pick と stamp と role) と、シミュレーション図だけの出来事 (ask と press と item) と、お金の流れ図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、お金の流れ図だけのステップの要点 (gist) と、グラフだけの出来事 (set) と、マインドマップだけの出来事 (idea) を書けない",
       "items": {
         "properties": {
           "gist": {
@@ -1844,7 +1844,7 @@
       }
     },
     "timeSteps": {
-      "description": "時間軸の図の段。枝分かれの図だけの出来事 (commit と branch) と、木の図だけの出来事 (leaf と node) と、列の図だけの出来事 (line と seal と open と pick と stamp と role) と、試す図だけの出来事 (ask と press と item) と、配管の図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、配管の図だけの段の要点 (gist) と、量の図だけの出来事 (set) と、考えを広げる地図だけの出来事 (idea) を書けない",
+      "description": "タイムラインのステップ。Gitのブランチ図だけの出来事 (commit と branch) と、ツリー図だけの出来事 (leaf と node) と、担当表だけの出来事 (line と seal と open と pick と stamp と role) と、シミュレーション図だけの出来事 (ask と press と item) と、お金の流れ図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、お金の流れ図だけのステップの要点 (gist) と、グラフだけの出来事 (set) と、マインドマップだけの出来事 (idea) を書けない",
       "items": {
         "properties": {
           "gist": {
@@ -1891,7 +1891,7 @@
       }
     },
     "treeSteps": {
-      "description": "木の図の段。枝分かれの図だけの出来事 (commit と branch) と、時間軸の図だけの出来事 (now と mark と span) と欄 (at と into)、節目の丸の色を変える note の color、列の図だけの出来事 (line と seal と open と pick と stamp と role)、試す図だけの出来事 (ask と press と item)、配管の図だけの出来事 (call と return と revert と move と write と check と emit と calc) と段の要点 (gist)、量の図だけの出来事 (set)、考えを広げる地図だけの出来事 (idea) は書けない",
+      "description": "ツリー図のステップ。Gitのブランチ図だけの出来事 (commit と branch) と、タイムラインだけの出来事 (now と mark と span) と項目 (at と into)、節目の丸の色を変える note の color、担当表だけの出来事 (line と seal と open と pick と stamp と role)、シミュレーション図だけの出来事 (ask と press と item)、お金の流れ図だけの出来事 (call と return と revert と move と write と check と emit と calc) とステップの要点 (gist)、グラフだけの出来事 (set)、マインドマップだけの出来事 (idea) は書けない",
       "items": {
         "properties": {
           "gist": {
@@ -1959,7 +1959,7 @@
       }
     },
     "lineupSteps": {
-      "description": "列の図の段。線と処理と、枝分かれの図だけの出来事 (commit と branch) と、時間軸の図だけの出来事 (now と mark と span) と欄 (color) と、木の図だけの出来事 (leaf と node) と、試す図だけの出来事 (ask と press と item) と、配管の図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、配管の図だけの段の要点 (gist) と、量の図だけの出来事 (set) と、考えを広げる地図だけの出来事 (idea) を書けない",
+      "description": "担当表のステップ。線と処理と、Gitのブランチ図だけの出来事 (commit と branch) と、タイムラインだけの出来事 (now と mark と span) と項目 (color) と、ツリー図だけの出来事 (leaf と node) と、シミュレーション図だけの出来事 (ask と press と item) と、お金の流れ図だけの出来事 (call と return と revert と move と write と check と emit と calc) と、お金の流れ図だけのステップの要点 (gist) と、グラフだけの出来事 (set) と、マインドマップだけの出来事 (idea) を書けない",
       "items": {
         "properties": {
           "gist": {
@@ -2030,7 +2030,7 @@
       }
     },
     "treeEvent": {
-      "description": "木の図だけが書ける出来事",
+      "description": "ツリー図だけが書ける出来事",
       "required": [
         "type"
       ],
@@ -2044,7 +2044,7 @@
       }
     },
     "notLineupEvent": {
-      "description": "列の図だけが書ける出来事を書けない",
+      "description": "担当表だけが書ける出来事を書けない",
       "not": {
         "required": [
           "type"
@@ -2080,7 +2080,7 @@
       }
     },
     "timeEvent": {
-      "description": "時間軸の図だけが書ける出来事",
+      "description": "タイムラインだけが書ける出来事",
       "required": [
         "type"
       ],
@@ -2099,7 +2099,7 @@
       "pattern": "^[^\\s\\[\\]「」=:]+$"
     },
     "event": {
-      "description": "段の中で起きること。起きる順に並べる",
+      "description": "ステップの中で起きること。起きる順に並べる",
       "type": "object",
       "required": [
         "type"
@@ -2109,7 +2109,7 @@
       },
       "oneOf": [
         {
-          "description": "枝を切る。枝分かれの図だけが書ける。枝の札を from の commit へ置き、HEAD をその枝へ移す",
+          "description": "ブランチを切る。Gitのブランチ図だけが書ける。ブランチのラベルを from の commit へ置き、HEAD をそのブランチへ移す",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2130,7 +2130,7 @@
           }
         },
         {
-          "description": "commit を積む。枝分かれの図だけが書ける。積んだ枝の札と、その枝を指す HEAD が進む。当て直し (copy) は枝の札を動かさず、merge commit (merge) は取り込む枝の先端も親に持つ",
+          "description": "commit を積む。Gitのブランチ図だけが書ける。積んだブランチのラベルと、そのブランチを指す HEAD が進む。当て直し (copy) はブランチのラベルを動かさず、merge commit (merge) は取り込むブランチの先端も親に持つ",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2166,7 +2166,7 @@
           }
         },
         {
-          "description": "枝を消す。枝分かれの図だけが書ける。消した段から後は枝の札を描かず、どの札からも辿れなくなった commit を点線の丸にする",
+          "description": "ブランチを消す。Gitのブランチ図だけが書ける。消したステップから後はブランチのラベルを描かず、どのラベルからもたどれなくなった commit を点線の丸にする",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2183,7 +2183,7 @@
           }
         },
         {
-          "description": "中身の帯の欄の値と札",
+          "description": "値の一覧の項目の値とラベル",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2218,7 +2218,7 @@
           }
         },
         {
-          "description": "目盛り gauge の値を value にする。hold を持たない時は値がその段の総量で、持つ時は value が確定した量、hold が予約した量で、総量は 2 つの合計。書かない段は前の段の値を保つ",
+          "description": "目盛り gauge の値を value にする。hold を持たない時は値がそのステップの総量で、持つ時は value が確定した量、hold が予約した量で、総量は2つの合計。書かないステップは前のステップの値を保つ",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2234,12 +2234,12 @@
               "$ref": "#/definitions/id"
             },
             "value": {
-              "description": "その段の総量。hold を持つ時は確定した量。0 以上の数",
+              "description": "そのステップの総量。hold を持つ時は確定した量。0以上の数",
               "type": "number",
               "minimum": 0
             },
             "hold": {
-              "description": "その段の予約した量。確定した量に続けて淡い色で塗る。0 以上の数",
+              "description": "そのステップの予約した量。確定した量に続けて淡い色で塗る。0以上の数",
               "type": "number",
               "minimum": 0
             }
@@ -2267,7 +2267,7 @@
           }
         },
         {
-          "description": "箱の下の小さな字の書き換え",
+          "description": "箱の下の小さな文字の書き換え",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2286,7 +2286,7 @@
               "$ref": "#/definitions/text"
             },
             "color": {
-              "description": "時間軸の図の節目の丸の色",
+              "description": "タイムラインの節目の丸の色",
               "$ref": "#/definitions/color"
             }
           }
@@ -2372,7 +2372,7 @@
               "const": true
             },
             "op": {
-              "description": "線を起こした記録の操作の番号 (Tracelyth #93)。描いた部品が data-op で持ち、外の画面がコードの行と結ぶ",
+              "description": "線を起こした記録の操作の番号。描いた部品が data-op で持ち、外の画面がコードの行と結ぶ",
               "type": "integer",
               "minimum": 0
             },
@@ -2386,11 +2386,11 @@
               ]
             },
             "at": {
-              "description": "時間軸の図の拡大の帯で、線を引く列の目盛り",
+              "description": "タイムラインの拡大の帯で、線を引く列の目盛り",
               "$ref": "#/definitions/unit"
             },
             "into": {
-              "description": "時間軸の図の拡大の帯で、受ける箱を選ぶ列の目盛り。書かなければ at の列",
+              "description": "タイムラインの拡大の帯で、受ける箱を選ぶ列の目盛り。書かなければ at の列",
               "$ref": "#/definitions/unit"
             },
             "block": {
@@ -2400,7 +2400,7 @@
           }
         },
         {
-          "description": "時間軸の図の今の時刻の針を、to の目盛りの終わりまで進める",
+          "description": "タイムラインの今の時刻の針を、to の目盛りの終わりまで進める",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2417,7 +2417,7 @@
           }
         },
         {
-          "description": "時間軸の図の from から to の目盛りに、括弧と字を出す。shape が box なら印の列を囲み、字を縁の札にする",
+          "description": "タイムラインの from から to の目盛りに、括弧と文字を出す。shape が box なら印の列を囲み、文字を縁のラベルにする",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2450,7 +2450,7 @@
           }
         },
         {
-          "description": "時間軸の図の印の列 row の、from から to の目盛りの印の色を変える",
+          "description": "タイムラインの印の列 row の、from から to の目盛りの印の色を変える",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2479,7 +2479,7 @@
           }
         },
         {
-          "description": "葉を出す。木の図だけが書ける。書いた段で葉の箱が現れる。hash を書くと箱に値を出し、名札を葉の下の札に出す",
+          "description": "葉を出す。ツリー図だけが書ける。書いたステップで葉の箱が現れる。hash を書くと箱に値を出し、IDを葉の下のラベルに出す",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2514,7 +2514,7 @@
           }
         },
         {
-          "description": "1 つ以上の子から親を組む。木の図だけが書ける。書いた段で親の箱と、子から親への木の線が現れる",
+          "description": "1つ以上の子から親を組む。ツリー図だけが書ける。書いたステップで親の箱と、子から親への木の線が現れる",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2565,7 +2565,7 @@
           }
         },
         {
-          "description": "列の図では列 box の並びを items に書き換える。チップは前に居た列から滑り、どの列にも居なかったチップは弾んで現れ、列から外れたチップは消える。items を空にした列の図の line は列を空にする。試す図では、待ち行列 part の中身を items の並びにするか、機械の列 part に items を入れた新しいブロックを足し、items を 1 つ以上書く。列の図と試す図だけが書ける",
+          "description": "担当表では列 box の並びを items に書き換える。カードは前にいた列から滑り、どの列にも居なかったカードは弾んで現れ、列から外れたカードは消える。items を空にした担当表の line は列を空にする。シミュレーション図では、待ち行列 part の中身を items の並びにするか、ブロックの列 part に items を入れた新しいブロックを足し、items を1つ以上書く。担当表とシミュレーション図だけが書ける",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2638,7 +2638,7 @@
           }
         },
         {
-          "description": "列 box を選ぶ。列の図だけが書ける。列の縁に色が付き、ほかの列が薄くなる",
+          "description": "列 box を選ぶ。担当表だけが書ける。列の縁に色が付き、ほかの列が薄くなる",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2655,7 +2655,7 @@
           }
         },
         {
-          "description": "列 box の右に text の札を押す。列の図だけが書ける",
+          "description": "列 box の右に text のラベルを押す。担当表だけが書ける",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2676,7 +2676,7 @@
           }
         },
         {
-          "description": "この段で役 role が動く。列の図だけが書ける。役の札の縁が光る",
+          "description": "このステップで役 role が動く。担当表だけが書ける。役のラベルの縁が光る",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2693,7 +2693,7 @@
           }
         },
         {
-          "description": "入力の帯の欄の値 values (欄の順) でチップを作って送る。試す図だけが書ける。書き手の例として読み手の送る操作を書く",
+          "description": "入力欄の項目の値 values (項目の順) でカードを作って送る。シミュレーション図だけが書ける。書き手の例として読み手の送る操作を書く",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2714,7 +2714,7 @@
           }
         },
         {
-          "description": "チップ item の欄の値を values に書き換える。試す図だけが書ける。読み手の書き換えと同じ",
+          "description": "カード item の項目の値を values に書き換える。シミュレーション図だけが書ける。読み手の書き換えと同じ",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2735,7 +2735,7 @@
           }
         },
         {
-          "description": "ボタン press を押す。試す図だけが書ける。ボタンの待ち行列の上からチップを取り出し、機械の列の新しいブロックへ移す",
+          "description": "ボタン press を押す。シミュレーション図だけが書ける。ボタンの待ち行列の上からカードを取り出し、ブロックの列の新しいブロックへ移す",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2752,7 +2752,7 @@
           }
         },
         {
-          "description": "トークンの Contract box が、送り手 from の残高から受け手 to へ量 amount を移す。from を省くと受け手の残高だけを増やす発行 (mint)、to を省くと送り手の残高だけを減らして焼く (burn) で、どちらか片方は必ず書く。tokenId は NFT と ERC-1155 のトークンの番号。配管の図だけが書ける",
+          "description": "トークンの Contract box が、送り手 from の残高から受け手 to へ量 amount を移す。from を省くと受け手の残高だけを増やす発行 (mint)、to を省くと送り手の残高だけを減らして焼く (burn) で、どちらか片方は必ず書く。tokenId は NFT と ERC-1155のトークンの番号。お金の流れ図だけが書ける",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2794,7 +2794,7 @@
           }
         },
         {
-          "description": "box が値 name を value に書き替える。書き替わる札の持ち主は開いている呼び出しから決まる。配管の図だけが書ける",
+          "description": "box が値 name を value に書き換える。書き替わるラベルの持ち主は開いている呼び出しから決まる。お金の流れ図だけが書ける",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2819,7 +2819,7 @@
           }
         },
         {
-          "description": "from が to を呼ぶ。value は添えて送る ETH の量、call は呼び出しの種類 (delegate は処理を借り、static は書き込めない)、fold は内側の段を 1 つの箱に畳む印。配管の図だけが書ける",
+          "description": "from が to を呼ぶ。value は添えて送る ETH の量、call は呼び出しの種類 (delegate は処理を借り、static は書き込めない)、fold は内側のステップを1つの箱に畳む印。お金の流れ図だけが書ける",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2855,7 +2855,7 @@
           }
         },
         {
-          "description": "いちばん内側で開いている呼び出しの呼ばれた者 box が value を返して戻る。一番外の呼び出しが戻ると暫定の変更が全て確定する。配管の図だけが書ける",
+          "description": "いちばん内側で開いている呼び出しの呼ばれた者 box が value を返して戻る。一番外の呼び出しが戻ると暫定の変更が全て確定する。お金の流れ図だけが書ける",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2875,7 +2875,7 @@
           }
         },
         {
-          "description": "box が left と right を op で比べる。両側が数なら dragon が比べ、数でない確認は fail を書いた時だけ落ちる。配管の図だけが書ける",
+          "description": "box が left と right を op で比べる。両側が数なら dragon が比べ、数でない確認は fail を書いた時だけ落ちる。お金の流れ図だけが書ける",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2914,7 +2914,7 @@
           }
         },
         {
-          "description": "box がイベント name を出す。args は出した段だけ札に出す引数。配管の図だけが書ける",
+          "description": "box がイベント name を出す。args は出したステップだけラベルに出す引数。お金の流れ図だけが書ける",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2943,7 +2943,7 @@
           }
         },
         {
-          "description": "box が入る値 in を出る値 out に換算する。両側は数と単位で書き、比率は out を in で割った数。配管の図だけが書ける",
+          "description": "box が入る値 in を出る値 out に換算する。両側は数と単位で書き、比率は out を in で割った数。お金の流れ図だけが書ける",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2968,7 +2968,7 @@
           }
         },
         {
-          "description": "いちばん内側で開いている呼び出しの呼ばれた者 box が reason で落ち、その呼び出しの内側の変更が元へ戻る。配管の図だけが書ける",
+          "description": "いちばん内側で開いている呼び出しの呼ばれた者 box が reason で落ち、その呼び出しの内側の変更が元へ戻る。お金の流れ図だけが書ける",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2988,7 +2988,7 @@
           }
         },
         {
-          "description": "量の図の項目 item の値を value にする。量の図だけが書け、値は 0 以上の数",
+          "description": "グラフの項目 item の値を value にする。グラフだけが書け、値は0以上の数",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3010,7 +3010,7 @@
           }
         },
         {
-          "description": "考えを出す。考えを広げる地図だけが書ける。書いた段で考えが現れ、親 (parent) から考えへの枝の線が引かれる。parent の無い考えが真ん中の題で、color は枝の線と葉の枠に引き継ぐ色",
+          "description": "考えを出す。マインドマップだけが書ける。書いたステップで考えが現れ、親 (parent) から考えへの枝の線が引かれる。parent のない考えが真ん中のタイトルで、color は枝の線と葉の枠に引き継ぐ色",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3040,7 +3040,7 @@
           }
         },
         {
-          "description": "表どうしの関係の図で、項目 field の行と、その表の枠を光らせる",
+          "description": "ER図で、項目 field の行と、その表の枠を光らせる",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3057,7 +3057,7 @@
           }
         },
         {
-          "description": "表どうしの関係の図で、項目 field の値を value に書き換える。書き換えた値は後の段にも残る",
+          "description": "ER図で、項目 field の値を value に書き換える。書き換えた値は後のステップにも残る",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3078,7 +3078,7 @@
           }
         },
         {
-          "description": "表どうしの関係の図で、項目 field に式の札 text をその段から添える。札は後の段も残る",
+          "description": "ER図で、項目 field に式のラベル text をそのステップから添える。ラベルは後のステップも残る",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3099,7 +3099,7 @@
           }
         },
         {
-          "description": "集合の重なりの図で、集まりか重なりの数を value にする。sets が 1 つなら集まりの数で、その段で円が現れる。2 つ以上なら重なりの数で、その段で重なりの区画が光る",
+          "description": "ベン図で、集まりか重なりの数を value にする。sets が1つなら集まりの数で、そのステップで円が現れる。2つ以上なら重なりの数で、そのステップで重なりの部分が光る",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3112,7 +3112,7 @@
               "const": "count"
             },
             "sets": {
-              "description": "数を書く集まりの名札。同じ名札を 2 度書かない (記法を読む時に止める)",
+              "description": "数を書く集まりのID。同じIDを2度書かない (記法を読む時に止める)",
               "type": "array",
               "minItems": 1,
               "maxItems": 3,
@@ -3122,14 +3122,14 @@
               }
             },
             "value": {
-              "description": "数。単位を持たない 0 以上の数",
+              "description": "数。単位を持たない0以上の数",
               "type": "number",
               "minimum": 0
             }
           }
         },
         {
-          "description": "集合の重なりの図で、どれにも入らない数を value にする。その段で円の外の枠に出す",
+          "description": "ベン図で、どれにも入らない数を value にする。そのステップで円の外の枠に出す",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3141,7 +3141,7 @@
               "const": "none"
             },
             "value": {
-              "description": "数。単位を持たない 0 以上の数",
+              "description": "数。単位を持たない0以上の数",
               "type": "number",
               "minimum": 0
             }
@@ -3244,7 +3244,7 @@
           }
         },
         {
-          "description": "持ち主ごとのカードの図で、その段でカードを作る。作ったカードは in の列の下に足し、その段だけ作った印を出す",
+          "description": "受け渡し図で、そのステップでカードを作る。作ったカードは in の列の下に足し、そのステップだけ作った印を出す",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3267,7 +3267,7 @@
               "$ref": "#/definitions/iconField"
             },
             "in": {
-              "description": "写しが載る列 (箱) の名札。書いた順",
+              "description": "写しが載る列 (箱) のID。書いた順",
               "type": "array",
               "minItems": 1,
               "items": {
@@ -3286,7 +3286,7 @@
               ]
             },
             "mark": {
-              "description": "印を出す列の名札。この列に載る写しにだけ、その列の mark の語の札を出す。選ぶ列は mark の語を持つ",
+              "description": "印を出す列のID。この列に載る写しにだけ、その列の mark の言葉のラベルを出す。選ぶ列は mark の言葉を持つ",
               "type": "array",
               "minItems": 1,
               "items": {
@@ -3296,7 +3296,7 @@
           }
         },
         {
-          "description": "持ち主ごとのカードの図で、在るカード card を in の列へ動かす。前の列の写しは消える",
+          "description": "受け渡し図で、あるカード card を in の列へ動かす。前の列の写しは消える",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3312,7 +3312,7 @@
               "$ref": "#/definitions/id"
             },
             "in": {
-              "description": "写しが載る列 (箱) の名札。書いた順",
+              "description": "写しが載る列 (箱) のID。書いた順",
               "type": "array",
               "minItems": 1,
               "items": {
@@ -3322,7 +3322,7 @@
           }
         },
         {
-          "description": "持ち主ごとのカードの図で、カード card を消す。消したカードは消し線で残り、列の合計から外れる",
+          "description": "受け渡し図で、カード card を消す。消したカードは消し線で残り、列の合計から外れる",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3339,7 +3339,7 @@
           }
         },
         {
-          "description": "持ち主ごとのカードの図で、カードか列 target が断られる。カードは変わらず、断られた札と理由 reason の札を出す",
+          "description": "受け渡し図で、カードか列 target が断られる。カードは変わらず、断られたラベルと理由 reason のラベルを出す",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3463,7 +3463,7 @@
           }
         },
         {
-          "description": "舞台の札が箱から箱へ走る",
+          "description": "舞台のラベルが箱から箱へ走る",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3517,7 +3517,7 @@
           }
         },
         {
-          "description": "舞台の箱の状態の字と色を替える",
+          "description": "舞台の箱の状態の文字と色を替える",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3665,7 +3665,7 @@
           }
         },
         {
-          "description": "物の集まりの図の入力。出来事の中に現れ、指す物へ参照の線を伸ばす",
+          "description": "割り当て図の入力。出来事の中に現れ、指す物へ参照の線を伸ばす",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3693,7 +3693,7 @@
           }
         },
         {
-          "description": "物の集まりの図の出来事から物への参照の線",
+          "description": "割り当て図の出来事から物への参照の線",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3718,7 +3718,7 @@
           }
         },
         {
-          "description": "物の集まりの図の入力の証明が、指す物の使える条件を満たす",
+          "description": "割り当て図の入力の証明が、指す物の使える条件を満たす",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3735,7 +3735,7 @@
           }
         },
         {
-          "description": "物の集まりの図の出来事が物を使い切る",
+          "description": "割り当て図の出来事が物を使い切る",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3760,7 +3760,7 @@
           }
         },
         {
-          "description": "物の集まりの図の出来事が新しい物を作る",
+          "description": "割り当て図の出来事が新しい物を作る",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3791,7 +3791,7 @@
           }
         },
         {
-          "description": "物の集まりの図の出来事を規則で確かめる",
+          "description": "割り当て図の出来事を規則で確かめる",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3808,7 +3808,7 @@
           }
         },
         {
-          "description": "物の集まりの図の規則が外れる。stop の後の規則は確かめない",
+          "description": "割り当て図の規則が外れる。stop の後の規則は確かめない",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3831,7 +3831,7 @@
           }
         },
         {
-          "description": "物の集まりの図の出来事を断る",
+          "description": "割り当て図の出来事を受け付けない",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3852,7 +3852,7 @@
           }
         },
         {
-          "description": "物の集まりの図の順番の帯の出来事を並べ直す",
+          "description": "割り当て図の順番の帯の出来事を並べ直す",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3877,7 +3877,7 @@
           }
         },
         {
-          "description": "物の集まりの図の物か表の行に印を付ける。unused は今使われていない全ての物、sum は合計の札の名前",
+          "description": "割り当て図の物か表の行に印を付ける。unused は今使われていない全ての物、sum は合計のラベルの名前",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3903,7 +3903,7 @@
           }
         },
         {
-          "description": "物の集まりの図の、入力が指す物と作った物の金額の差の札",
+          "description": "割り当て図の、入力が指す物と作った物の金額の差のラベル",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3924,7 +3924,7 @@
           }
         },
         {
-          "description": "物の集まりの図の表の行の値を書き換える",
+          "description": "割り当て図の表の行の値を書き換える",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3948,7 +3948,7 @@
           }
         },
         {
-          "description": "物の集まりの図の入れ物か表の説明を書き換える",
+          "description": "割り当て図の入れ物か表の説明を書き換える",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3969,7 +3969,7 @@
           }
         },
         {
-          "description": "部品の対応の図の 2 つの部品を対で結ぶ",
+          "description": "対比図の2つの部品を対で結ぶ",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -3994,7 +3994,7 @@
           }
         },
         {
-          "description": "部品の対応の図の部品の横に例の札の組を出す",
+          "description": "対比図の部品の横に例のラベルの組を出す",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -4019,7 +4019,7 @@
           }
         },
         {
-          "description": "部品の対応の図の違う所の帯を出す。of は関わる対の左の部品",
+          "description": "対比図の違う所の帯を出す。of は関わる対の左の部品",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -4049,17 +4049,17 @@
       ]
     },
     "hash": {
-      "description": "commit と木の箱の hash。16 進の字で 4 から 40 字",
+      "description": "commit と木の箱の hash。16進の文字で4から40文字",
       "type": "string",
       "pattern": "^[0-9a-f]{4,40}$"
     },
     "unit": {
-      "description": "目盛りの位置。0 から数える",
+      "description": "目盛りの位置。0から数える",
       "type": "integer",
       "minimum": 0
     },
     "notTryEvent": {
-      "description": "試す図だけが書ける出来事を書けない",
+      "description": "シミュレーション図だけが書ける出来事を書けない",
       "not": {
         "required": [
           "type"
@@ -4087,7 +4087,7 @@
       }
     },
     "trySteps": {
-      "description": "試す図の段。line と ask と press と item と、舞台の round と rename と pass と ledger と status と answer と、検査の場面の look と deliver と unseal と probe と verdict だけを書け、line は列 (box) でなく部品 (part) を名指す。配管の図だけの段の要点 (gist) を書けない",
+      "description": "シミュレーション図のステップ。line と ask と press と item と、舞台の round と rename と pass と ledger と status と answer と、検査の場面の look と deliver と unseal と probe と verdict だけを書け、line は列 (box) でなく部品 (part) を指定する。お金の流れ図だけのステップの要点 (gist) を書けない",
       "items": {
         "properties": {
           "gist": {
@@ -4140,7 +4140,7 @@
       }
     },
     "part": {
-      "description": "試す図の部品。網 (route)、待ち行列 (queue)、機械の列 (chain)、入力の帯 (ask)、ボタン (press)",
+      "description": "シミュレーション図の部品。ネットワーク (route)、待ち行列 (queue)、ブロックの列 (chain)、入力欄 (ask)、ボタン (press)",
       "type": "object",
       "required": [
         "type"
@@ -4150,7 +4150,7 @@
       },
       "oneOf": [
         {
-          "description": "網。paths は - でつないだ節の並びで、from の節から to の節へ最短の道でチップを運ぶ",
+          "description": "ネットワーク。paths は - でつないだノードの並びで、from のノードから to のノードへ最短の道でカードを運ぶ",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -4187,7 +4187,7 @@
           }
         },
         {
-          "description": "待ち行列。order の欄の値の高い順 (同じ値は入った順) にチップを上から並べる。order を書かなければ入った順。accept を書くと、その名前のチップだけを入れる (#3453)",
+          "description": "待ち行列。order の項目の値の高い順 (同じ値は入った順) にカードを上から並べる。order を書かなければ入った順。accept を書くと、その名前のカードだけを入れる",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -4205,7 +4205,7 @@
               "$ref": "#/definitions/id"
             },
             "accept": {
-              "description": "入れてよいチップの名前 (入力の帯の最初の欄の値、#3453)。書いていない名前のチップは送れない",
+              "description": "入れてよいカードの名前 (入力欄の最初の項目の値)。書いていない名前のカードは送れない",
               "type": "array",
               "minItems": 1,
               "items": {
@@ -4215,7 +4215,7 @@
           }
         },
         {
-          "description": "機械の列 (ブロックの鎖)。edit を書いた時だけ、読み手がブロックの中のチップのその欄を書き換えられる",
+          "description": "ブロックの列 (ブロックの鎖)。edit を書いた時だけ、読み手がブロックの中のカードのその項目を書き換えられる",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -4235,7 +4235,7 @@
           }
         },
         {
-          "description": "記録の列 (#3441)。ボタンが取り出したチップを番号の付いた記録にまとめ、機械の列と違って prev と hash を持たない。all を書くと、記録の中のチップの all.field の欄が全て all.value なら all.yes、1 つでも違えば all.no の印を記録に出す",
+          "description": "記録の列。ボタンが取り出したカードを番号の付いた記録にまとめ、ブロックの列と違って prev と hash を持たない。all を書くと、記録の中のカードの all.field の項目が全て all.value なら all.yes、1つでも違えば all.no の印を記録に出す",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -4276,7 +4276,7 @@
           }
         },
         {
-          "description": "入力の帯。図に 1 つまでで、id は常に ask。最初の欄の値がチップの名前になる。into の待ち行列へ、via の網を通って送る。into に欄を書くと、その欄の値と同じ名札の待ち行列へ送る (#3441)",
+          "description": "入力欄。図に1つまでで、id は常に ask。最初の項目の値がカードの名前になる。into の待ち行列へ、via のネットワークを通って送る。into に項目を書くと、その項目の値と同じIDの待ち行列へ送る",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -4306,7 +4306,7 @@
               "$ref": "#/definitions/id"
             },
             "choices": {
-              "description": "欄ごとに読み手に選ばせる値 (choose の行、#3422)。鍵は fields の欄で、値は選ばせる値を並べる順に 2 つ以上持つ",
+              "description": "項目ごとに読み手に選ばせる値 (choose の行)。鍵は fields の項目で、値は選ばせる値を並べる順に2つ以上持つ",
               "type": "object",
               "additionalProperties": {
                 "type": "array",
@@ -4319,7 +4319,7 @@
           }
         },
         {
-          "description": "ボタン。from の待ち行列の上から take 件を、into の機械の列の新しいブロックか記録の列の新しい記録へ移す。at はボタンを置く部品 (書かなければ入力の帯)。from に 2 つ以上の待ち行列を並べると、書いた順にそれぞれの上から take 件ずつを 1 つにまとめ、どれかが take 件に満たない間は押せない (#3453)。take に from と同じ順の件数の配列を書くと、それぞれの待ち行列からその件数を取り出し、どれかがその件数に満たない間は押せない (#4052)",
+          "description": "ボタン。from の待ち行列の上から take 件を、into のブロックの列の新しいブロックか記録の列の新しい記録へ移す。at はボタンを置く部品 (書かなければ入力欄)。from に2つ以上の待ち行列を並べると、書いた順にそれぞれの上から take 件ずつを1つにまとめ、どれかが take 件に満たない間は押せない。take に from と同じ順の件数の配列を書くと、それぞれの待ち行列からその件数を取り出し、どれかがその件数に満たない間は押せない",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -4337,7 +4337,7 @@
               "$ref": "#/definitions/id"
             },
             "from": {
-              "description": "取り出す待ち行列。1 つなら名札の字で、2 つ以上なら名札の配列 (#3453)",
+              "description": "取り出す待ち行列。1つならIDの文字で、2つ以上ならIDの配列",
               "anyOf": [
                 {
                   "$ref": "#/definitions/id"
@@ -4355,7 +4355,7 @@
               "$ref": "#/definitions/id"
             },
             "take": {
-              "description": "取り出す件数。全ての待ち行列で同じなら 1 つの数で、待ち行列ごとに違うなら from と同じ順の数の配列 (#4052)",
+              "description": "取り出す件数。全ての待ち行列で同じなら1つの数で、待ち行列ごとに違うなら from と同じ順の数の配列",
               "anyOf": [
                 {
                   "type": "integer",
@@ -4379,7 +4379,7 @@
       ]
     },
     "tryItem": {
-      "description": "試す図のチップ。名札がチップの名前 (入力の帯の最初の欄の値) になり、values の鍵は入力の帯の残りの欄",
+      "description": "シミュレーション図のカード。IDがカードの名前 (入力欄の最初の項目の値) になり、values の鍵は入力欄の残りの項目",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -4396,14 +4396,14 @@
       }
     },
     "tryValues": {
-      "description": "チップの欄の値。鍵は入力の帯の欄で、値は字",
+      "description": "カードの項目の値。鍵は入力欄の項目で、値は文字",
       "type": "object",
       "additionalProperties": {
         "$ref": "#/definitions/text"
       }
     },
     "notPipeEvent": {
-      "description": "配管の図だけが書ける出来事を書けない",
+      "description": "お金の流れ図だけが書ける出来事を書けない",
       "not": {
         "required": [
           "type"
@@ -4425,7 +4425,7 @@
       }
     },
     "pipeSteps": {
-      "description": "配管の図の段。呼び出し (call) と、return と revert と move と write と check と emit と calc だけを書け、段の要点 (gist) も書ける",
+      "description": "お金の流れ図のステップ。呼び出し (call) と、return と revert と move と write と check と emit と calc だけを書け、ステップの要点 (gist) も書ける",
       "items": {
         "properties": {
           "events": {
@@ -4450,7 +4450,7 @@
       }
     },
     "notChartEvent": {
-      "description": "量の図だけが書ける出来事を書けない",
+      "description": "グラフだけが書ける出来事を書けない",
       "not": {
         "required": [
           "type"
@@ -4465,7 +4465,7 @@
       }
     },
     "chartSteps": {
-      "description": "量の図の段。項目の値を変える出来事 (set) だけを書け、配管の図だけの段の要点 (gist) を書けない",
+      "description": "グラフのステップ。項目の値を変える出来事 (set) だけを書け、お金の流れ図だけのステップの要点 (gist) を書けない",
       "items": {
         "properties": {
           "gist": {
@@ -4486,7 +4486,7 @@
       }
     },
     "notMindEvent": {
-      "description": "考えを広げる地図だけが書ける出来事を書けない",
+      "description": "マインドマップだけが書ける出来事を書けない",
       "not": {
         "required": [
           "type"
@@ -4501,7 +4501,7 @@
       }
     },
     "mindSteps": {
-      "description": "考えを広げる地図の段。考えを出す出来事 (idea) だけを書け、配管の図だけの段の要点 (gist) を書けない",
+      "description": "マインドマップのステップ。考えを出す出来事 (idea) だけを書け、お金の流れ図だけのステップの要点 (gist) を書けない",
       "items": {
         "properties": {
           "gist": {
@@ -4522,7 +4522,7 @@
       }
     },
     "matrixSteps": {
-      "description": "2つの軸で置く図の段。区画へ課題を置く出来事 (line) だけを書け、line は部品 (part) でなく区画 (box) を名指すか、区画を書かずに点数を持つ課題を打つ (#3637)。配管の図だけの段の要点 (gist) を書けない",
+      "description": "4象限マトリクスのステップ。マスへ課題を置く出来事 (line) だけを書け、line は部品 (part) でなくマス (box) を指定するか、マスを書かずに点数を持つ課題を打つ。お金の流れ図だけのステップの要点 (gist) を書けない",
       "items": {
         "properties": {
           "gist": {
@@ -4551,7 +4551,7 @@
       "pattern": "^\\+[a-z][a-z0-9-]*$"
     },
     "define": {
-      "description": "使う人が足すブロックの定義の並び。format は定義の形の版",
+      "description": "使う人が足すブロックの定義の並び。format は定義の形のバージョン",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -4572,7 +4572,7 @@
       }
     },
     "paintColor": {
-      "description": "箱の塗りや枠、増減の札に指定する色。",
+      "description": "箱の塗りや枠、増減のラベルに指定する色。",
       "enum": [
         "amber",
         "green",
@@ -4583,7 +4583,7 @@
       ]
     },
     "boxFill": {
-      "description": "箱を塗る範囲。枠だけ、名前の段、または箱全体。",
+      "description": "箱を塗る範囲。枠だけ、名前のステップ、または箱全体。",
       "enum": [
         "none",
         "head",
@@ -4661,7 +4661,7 @@
       ]
     },
     "userBlock": {
-      "description": "使う人が足すブロック 1 つ。元のブロック (box / edge / icon) の形と色の役を替える。box を元にしたブロックは箱の絵柄 (icon) も持てる。icon を元にしたブロックは、1 色の path の代わりに色付きの形 (paints) と元の表示の枠 (view) を持てる",
+      "description": "使う人が足すブロック1つ。元のブロック (box / edge / icon) の形と色の役を替える。box を元にしたブロックは箱のアイコン (icon) も持てる。icon を元にしたブロックは、1色の path の代わりに色付きの形 (paints) と元の表示の枠 (view) を持てる",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -4715,7 +4715,7 @@
           ]
         },
         "path": {
-          "description": "SVG の path の文法の字だけ",
+          "description": "SVG の path の文法の文字だけ",
           "type": "string",
           "maxLength": 2000,
           "pattern": "^\\s*[Mm][MmLlHhVvCcSsQqTtAaZz0-9eE.,+\\-\\s]*$"
@@ -4736,7 +4736,7 @@
           "$ref": "#/definitions/boxBorder"
         },
         "view": {
-          "description": "色付きの絵柄の、元の SVG の表示の枠 (viewBox) の左上の x と y と幅と高さ。icon を元にしたブロックが paints と一緒に持つ",
+          "description": "色付きのアイコンの、元の SVG の表示の枠 (viewBox) の左上の x と y と幅と高さ。icon を元にしたブロックが paints と一緒に持つ",
           "type": "array",
           "minItems": 4,
           "maxItems": 4,
@@ -4745,7 +4745,7 @@
           }
         },
         "paints": {
-          "description": "色付きの絵柄の形の並び。書いた順に重ねて描く。色は # と 16 進の 3 桁か 6 桁、path は SVG の path の文法の字だけ",
+          "description": "色付きのアイコンの形の並び。書いた順に重ねて描く。色は # と16進の3桁か6桁、path は SVG の path の文法の文字だけ",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -4774,7 +4774,7 @@
       }
     },
     "stageRef": {
-      "description": "舞台の行が名指す箱。箱の名札か、選んだ値を for に持つ箱を表す {欄} か、選ばれなかった値を for に持つ箱を表す {ほか} ({others})",
+      "description": "舞台の行が指定する箱。箱のIDか、選んだ値を for に持つ箱を表す {項目} か、選ばれなかった値を for に持つ箱を表す {ほか} ({others})",
       "type": "string",
       "pattern": "^[^\\s\\[\\]「」=:,]+$"
     },
@@ -4811,7 +4811,7 @@
       }
     },
     "stage": {
-      "description": "試す図の舞台 (#3593)",
+      "description": "シミュレーション図の舞台",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -4823,7 +4823,7 @@
       ],
       "properties": {
         "picks": {
-          "description": "選ぶ欄。not の欄と同じ値は選べず、start は初めに選んでおく値",
+          "description": "選ぶ項目。not の項目と同じ値は選べず、start は初めに選んでおく値",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -5090,7 +5090,7 @@
           }
         },
         "inspect": {
-          "description": "舞台の検査の場面 (#3597)。箱 at が届いた item を開け、tests を書いた順に走らせ、fail の条件が成り立つ検査で落ちる。全て通れば ok の字を、1 つでも落ちれば ng の字を to の箱へ返す。look は回路と信号 (circuit)、書類と判 (paper)、立体の検査場 (iso) のどれかの見た目",
+          "description": "舞台の検査の場面。箱 at が届いた item を開け、tests を書いた順に走らせ、fail の条件が成り立つ検査で落ちる。全て通れば ok の文字を、1つでも落ちれば ng の文字を to の箱へ返す。look は回路と信号 (circuit)、書類と判 (paper)、立体の検査場 (iso) のどれかの見た目",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -5186,7 +5186,7 @@
       }
     },
     "notErEvent": {
-      "description": "表どうしの関係の図だけが書ける出来事を書けない",
+      "description": "ER図だけが書ける出来事を書けない",
       "not": {
         "required": [
           "type"
@@ -5203,7 +5203,7 @@
       }
     },
     "erSteps": {
-      "description": "表どうしの関係の図の段。結んだ項目どうしの線 (edge) と、行を選ぶ出来事 (lookup) と値を書き換える出来事 (cell) と式の札 (formula) だけを書け、線の名前と名前の向き (label と labelSide) と時間軸の図だけの欄 (at と into と color) と、配管の図だけの段の要点 (gist) を書けない",
+      "description": "ER図のステップ。結んだ項目どうしの線 (edge) と、行を選ぶ出来事 (lookup) と値を書き換える出来事 (cell) と式のラベル (formula) だけを書け、線の名前と名前の向き (label と labelSide) とタイムラインだけの項目 (at と into と color) と、お金の流れ図だけのステップの要点 (gist) を書けない",
       "items": {
         "properties": {
           "gist": {
@@ -5242,7 +5242,7 @@
       }
     },
     "notVennEvent": {
-      "description": "集合の重なりの図だけが書ける出来事を書けない",
+      "description": "ベン図だけが書ける出来事を書けない",
       "not": {
         "required": [
           "type"
@@ -5258,7 +5258,7 @@
       }
     },
     "notCardsEvent": {
-      "description": "持ち主ごとのカードの図だけが書ける出来事を書けない",
+      "description": "受け渡し図だけが書ける出来事を書けない",
       "not": {
         "required": [
           "type"
@@ -5276,7 +5276,7 @@
       }
     },
     "vennSteps": {
-      "description": "集合の重なりの図の段。集まりか重なりの数を書く出来事 (count) と、どれにも入らない数を書く出来事 (none) だけを書け、配管の図だけの段の要点 (gist) を書けない",
+      "description": "ベン図のステップ。集まりか重なりの数を書く出来事 (count) と、どれにも入らない数を書く出来事 (none) だけを書け、お金の流れ図だけのステップの要点 (gist) を書けない",
       "items": {
         "properties": {
           "gist": {
@@ -5330,7 +5330,7 @@
       }
     },
     "judge": {
-      "description": "判定の表の規則と例。例に書いた外れる規則 (fails) だけを✕にし、書かない規則を✓にする。dragon は値を比べない",
+      "description": "判定表の規則と例。例に書いた外れる規則 (fails) だけを✕にし、書かない規則を✓にする。dragon は値を比べない",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -5339,11 +5339,11 @@
       ],
       "properties": {
         "pass": {
-          "description": "外れる規則を持たない例の判定の語。書かない時はページの言葉の既定の語 (通す、pass)",
+          "description": "外れる規則を持たない例の判定の言葉。書かない時はページの言葉の既定の言葉 (通す、pass)",
           "$ref": "#/definitions/text"
         },
         "block": {
-          "description": "外れる規則を持つ例の判定の語。書かない時はページの言葉の既定の語 (止める、block)",
+          "description": "外れる規則を持つ例の判定の言葉。書かない時はページの言葉の既定の言葉 (止める、block)",
           "$ref": "#/definitions/text"
         },
         "caseLabel": {
@@ -5379,7 +5379,7 @@
       ],
       "properties": {
         "id": {
-          "description": "外れる規則 (fails の rule) が名指す名札",
+          "description": "外れる規則 (fails の rule) が指定するID",
           "$ref": "#/definitions/id"
         },
         "name": {
@@ -5391,11 +5391,11 @@
           "$ref": "#/definitions/text"
         },
         "note": {
-          "description": "規則の説明 (#3890)。札で見せる表 (note: pop) では見出しを押すと出る札の本文にし、札で見せない表では、ページでも書き出す絵でも表の下に番号と名前と一緒に並べる (#4008)",
+          "description": "規則の説明。ラベルで見せる表 (note: pop) では見出しを押すと出るラベルの本文にし、ラベルで見せない表では、ページでも書き出す絵でも表の下に番号と名前と一緒に並べる",
           "$ref": "#/definitions/text"
         },
         "example": {
-          "description": "札の下の灰色の例の帯 (#3890)。札で見せる表の note を持つ規則だけが持てる",
+          "description": "ラベルの下の灰色の例の帯。ラベルで見せる表の note を持つ規則だけが持てる",
           "$ref": "#/definitions/text"
         }
       }
@@ -5412,15 +5412,15 @@
           "$ref": "#/definitions/text"
         },
         "note": {
-          "description": "例の名前の下に出す添え書き。札で見せる表 (note: pop、#3890) では名前の下に描かず、名前を押すと出る札の本文にする",
+          "description": "例の名前の下に出す説明。ラベルで見せる表 (note: pop) では名前の下に描かず、名前を押すと出るラベルの本文にする",
           "$ref": "#/definitions/text"
         },
         "example": {
-          "description": "札の下の灰色の例の帯 (#3890)。札で見せる表の note を持つ例だけが持てる",
+          "description": "ラベルの下の灰色の例の帯。ラベルで見せる表の note を持つ例だけが持てる",
           "$ref": "#/definitions/text"
         },
         "scene": {
-          "description": "説明のページの同じ問い (###) の節の場面の図の場面の名前 (#3892)。例の行を押すと、場面の図がその場面を止まる段まで追う",
+          "description": "説明のページの同じ問い (###) のノードの場面の図の場面の名前。例の行を押すと、場面の図がその場面を止まるステップまで追う",
           "$ref": "#/definitions/text"
         },
         "fails": {
@@ -5441,7 +5441,7 @@
       ],
       "properties": {
         "rule": {
-          "description": "外れる規則の名札",
+          "description": "外れる規則のID",
           "$ref": "#/definitions/id"
         },
         "value": {
@@ -5455,7 +5455,7 @@
       }
     },
     "stock": {
-      "description": "物の集まりの図の宣言。look の zones は 2 つの区画の見え方、shape の chain は出来事の連なり",
+      "description": "割り当て図の宣言。look の zones は2つのグループの見え方、shape の chain は出来事の連なり",
       "type": "object",
       "additionalProperties": false,
       "required": [],
@@ -5489,7 +5489,7 @@
           }
         },
         "table": {
-          "description": "その場で書き換える 2 列の表",
+          "description": "その場で書き換える2列の表",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -5541,7 +5541,7 @@
         "rules": {
           "type": "array",
           "items": {
-            "description": "規則。書いた順に 1 から番号を付ける",
+            "description": "規則。書いた順に1から番号を付ける",
             "type": "object",
             "additionalProperties": false,
             "required": [
@@ -5561,7 +5561,7 @@
         "items": {
           "type": "array",
           "items": {
-            "description": "物。in は入れ物の名札で、入れ物の外の物は持たない",
+            "description": "物。in は入れ物のIDで、入れ物の外の物は持たない",
             "type": "object",
             "additionalProperties": false,
             "required": [
@@ -5640,7 +5640,7 @@
       }
     },
     "pairs": {
-      "description": "部品の対応の図の宣言。sides はちょうど 2 つで 1 つ目が左、look の middle は対の中身を真ん中の列に置く見え方",
+      "description": "対比図の宣言。sides はちょうど2つで1つ目が左、look の middle は対の中身を真ん中の列に置く見え方",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -5678,7 +5678,7 @@
         "parts": {
           "type": "array",
           "items": {
-            "description": "部品。side は列の名札",
+            "description": "部品。side は列のID",
             "type": "object",
             "additionalProperties": false,
             "required": [
@@ -5708,7 +5708,7 @@
       }
     },
     "notStockEvent": {
-      "description": "物の集まりの図だけが書ける出来事を書けない",
+      "description": "割り当て図だけが書ける出来事を書けない",
       "not": {
         "required": [
           "type"
@@ -5735,7 +5735,7 @@
       }
     },
     "notPairsEvent": {
-      "description": "部品の対応の図だけが書ける出来事を書けない",
+      "description": "対比図だけが書ける出来事を書けない",
       "not": {
         "required": [
           "type"
@@ -5752,7 +5752,7 @@
       }
     },
     "branch": {
-      "description": "枝。帯の左に名札と添え書きを置く",
+      "description": "ブランチ。帯の左にIDと説明を置く",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -5836,7 +5836,7 @@
           "$ref": "#/definitions/text"
         },
         "example": {
-          "description": "札で見せる図 (根の note が pop) の札の下に、灰色の帯で出す例 (#3877)。sub を持つ箱だけが持てる",
+          "description": "ラベルで見せる図 (根の note が pop) のラベルの下に、灰色の帯で出す例。sub を持つ箱だけが持てる",
           "$ref": "#/definitions/text"
         },
         "color": {
@@ -5858,7 +5858,7 @@
           "$ref": "#/definitions/id"
         },
         "link": {
-          "description": "飛び先。描いた図ではこの箱がここへの link になる",
+          "description": "リンク先。描いた図ではこの箱がここへの link になる",
           "$ref": "#/definitions/url"
         },
         "block": {
@@ -5866,7 +5866,7 @@
           "$ref": "#/definitions/userBlockName"
         },
         "order": {
-          "description": "列の図の箱の並べ方。none は順番の無い置き場で、チップを格子に並べる。書かない箱は上から実行する札で、チップを line に書いた順に積む",
+          "description": "担当表の箱の並べ方。none は順番のない置き場で、カードを格子に並べる。書かない箱は上から実行するラベルで、カードを line に書いた順に積む",
           "enum": [
             "none"
           ]
@@ -5878,17 +5878,17 @@
           "maximum": 12
         },
         "time": {
-          "description": "回り続ける図の時計の文字盤の見た目 (shape: clock) と輪を開いた帯の見た目 (shape: band) の手順の長さと、列の図の階段の見た目 (shape: stairs) の層の時間",
+          "description": "循環図の時計の文字盤の見た目 (shape: clock) と輪を開いた帯の見た目 (shape: band) の手順の長さと、担当表の階段の見た目 (shape: stairs) の層の時間",
           "$ref": "#/definitions/boxTime"
         },
         "mark": {
-          "description": "持ち主ごとのカードの図の列で出す印の語。カードの mark でこの列を選ぶと、この列に載るそのカードの写しにこの語の札を出す",
+          "description": "受け渡し図の列で出す印の言葉。カードの mark でこの列を選ぶと、この列に載るそのカードの写しにこの言葉のラベルを出す",
           "$ref": "#/definitions/text"
         }
       }
     },
     "sequenceLook": {
-      "description": "時系列図の見た目。pipe は生存線を管で描くパイプ図の部品で並べて描き、列の頭の下に値の持ち分 (hold) の器と札を置く。書かない図は今の見た目で描く",
+      "description": "シーケンス図の見た目。pipe は生存線を管で描くお金の流れ図の部品で並べて描き、列の頭の下に値の持ち分 (hold) の器とラベルを置く。書かない図は今の見た目で描く",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -5896,7 +5896,7 @@
       ],
       "properties": {
         "shape": {
-          "description": "時系列図の見た目の名前",
+          "description": "シーケンス図の見た目の名前",
           "enum": [
             "pipe"
           ]
@@ -5904,7 +5904,7 @@
       }
     },
     "plainStrip": {
-      "description": "時間軸の図でない図の中身の帯。物差しを書けない",
+      "description": "タイムラインでない図の値の一覧。物差しを書けない",
       "properties": {
         "meters": {
           "$ref": "#/definitions/absent"
@@ -5930,7 +5930,7 @@
           }
         },
         "meters": {
-          "description": "物差しにする欄。時間軸の図だけが書ける",
+          "description": "物差しにする項目。タイムラインだけが書ける",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -5940,7 +5940,7 @@
       }
     },
     "meter": {
-      "description": "物差しの欄。line の割合の所に線を引き、set の値まで針と一緒に満ちる",
+      "description": "物差しの項目。line の割合の所に線を引き、set の値まで針と一緒に満ちる",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -5977,7 +5977,7 @@
           "$ref": "#/definitions/text"
         },
         "on": {
-          "description": "目盛りを置く箱の名札",
+          "description": "目盛りを置く箱のID",
           "$ref": "#/definitions/id"
         },
         "limit": {
@@ -5990,7 +5990,7 @@
           "$ref": "#/definitions/text"
         },
         "over": {
-          "description": "上限を超えた段に目盛りの下に出す札の字。limit を書いた目盛りだけが持てる",
+          "description": "上限を超えたステップに目盛りの下に出すラベルの文字。limit を書いた目盛りだけが持てる",
           "$ref": "#/definitions/text"
         }
       },
@@ -6006,7 +6006,7 @@
       }
     },
     "path": {
-      "description": "移れる道。送る側に始まりの印 start、受ける側に終わりの印 finish を書ける。どの段にも出ない道は点線で描き、運ぶ物を走らせない",
+      "description": "移れる道。送る側に始まりの印 start、受ける側に終わりの印 finish を書ける。どのステップにも出ない道は点線で描き、運ぶ物を走らせない",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -6044,7 +6044,7 @@
           "$ref": "#/definitions/text"
         },
         "sources": {
-          "description": "段の出典。読み上げの段の一覧に、名前を URL への link にして書いた順に出す",
+          "description": "ステップの出典。読み上げのステップの一覧に、名前を URL への link にして書いた順に出す",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -6098,7 +6098,7 @@
       ]
     },
     "carry": {
-      "description": "線の上を走る物。封筒 (メッセージや要求)、札 (名前のある値)、硬貨 (価値)、無し",
+      "description": "線の上を走る物。手紙 (メッセージや要求)、ラベル (名前のある値)、コイン (価値)、無し",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -6183,7 +6183,7 @@
       ]
     },
     "icon": {
-      "description": "箱と区画のアイコン名。描く部品のアイコンの表 (ICONS) に在る名前だけ",
+      "description": "箱とグループのアイコン名。描く部品のアイコンの表 (ICONS) にある名前だけ",
       "enum": [
         "mail",
         "shopping-basket",
@@ -6285,7 +6285,7 @@
       ]
     },
     "iconField": {
-      "description": "箱と区画の icon の欄。アイコンの表 (ICONS) に在る名前か、使う人が足した印のブロックの名前 (+ で始まる) か、絵柄集の絵柄 (tabler: で始まる)",
+      "description": "箱とグループの icon の項目。アイコンの表 (ICONS) にある名前か、使う人が足した印のブロックの名前 (+ で始まる) か、アイコン集のアイコン (tabler: で始まる)",
       "type": "string",
       "if": {
         "pattern": "^\\+"
@@ -6306,12 +6306,12 @@
       }
     },
     "setIcon": {
-      "description": "絵柄集 Tabler の線の絵柄の名前 (tabler:<名前>)",
+      "description": "アイコン集 Tabler の線のアイコンの名前 (tabler:<名前>)",
       "type": "string",
       "pattern": "^tabler:[a-z0-9]+(?:-[a-z0-9]+)*$"
     },
     "blockIcon": {
-      "description": "箱を元にしたブロックの箱の絵柄。アイコンの表 (ICONS) に在る名前か、絵柄集の絵柄 (tabler: で始まる)",
+      "description": "箱を元にしたブロックの箱のアイコン。アイコンの表 (ICONS) にある名前か、アイコン集のアイコン (tabler: で始まる)",
       "type": "string",
       "if": {
         "pattern": "^tabler:"
@@ -6386,7 +6386,7 @@
       }
     },
     "row": {
-      "description": "印の列。目盛りごとに印を 1 つ置き、empty の目盛りは空きの印にする",
+      "description": "印の列。目盛りごとに印を1つ置き、empty の目盛りは空きの印にする",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -6412,7 +6412,7 @@
       }
     },
     "task": {
-      "description": "作業。from から to の目盛りの上に続いた棒を引き、行の左に name を書く。after は直前に宣言した印の列の名札",
+      "description": "作業。from から to の目盛りの上に続いた棒を引き、行の左に name を書く。after は直前に宣言した印の列のID",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -6443,7 +6443,7 @@
       }
     },
     "point": {
-      "description": "節目。at の目盛りの印の下に旗の丸と名札を置く",
+      "description": "節目。at の目盛りの印の下に旗の丸とIDを置く",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -6483,7 +6483,7 @@
       }
     },
     "item": {
-      "description": "チップ。color を書かないチップは薄い色で、label を書かないチップは名前を出す。note を書いたチップは図の下の凡例にその説明を出す",
+      "description": "カード。color を書かないカードは薄い色で、label を書かないカードは名前を出す。note を書いたカードは図の下の凡例にその説明を出す",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -6497,19 +6497,19 @@
           "$ref": "#/definitions/color"
         },
         "label": {
-          "description": "チップに載せる字",
+          "description": "カードに載せる文字",
           "type": "string",
           "minLength": 1,
           "maxLength": 4
         },
         "note": {
-          "description": "図の下の凡例に出す、チップの説明",
+          "description": "図の下の凡例に出す、カードの説明",
           "$ref": "#/definitions/text"
         }
       }
     },
     "lineupLook": {
-      "description": "列の図の見た目。layers は箱を書いた順に上から横の帯に重ね、札が段ごとに帯を下りて、帯ごとの note を印に残す。stations は箱を書いた順に 1 本の流れの線の上の駅にし、札を駅の下に積んで、札が線の上を次の駅へ走る。stairs は layers の帯を下の層ほど右へずらした階段にし、箱の time を層の時間にして経った時間の目盛りと針を添える",
+      "description": "担当表の見た目。layers は箱を書いた順に上から横の帯に重ね、カードがステップごとに帯を下りて、帯ごとの note を印に残す。stations は箱を書いた順に1本の流れの線の上の駅にし、カードを駅の下に積んで、カードが線の上を次の駅へ走る。stairs は layers の帯を下の層ほど右へずらした階段にし、箱の time を層の時間にして経った時間の目盛りと針を添える",
       "type": "object",
       "additionalProperties": false,
       "anyOf": [
@@ -6526,7 +6526,7 @@
       ],
       "properties": {
         "shape": {
-          "description": "列の図の見た目の名前",
+          "description": "担当表の見た目の名前",
           "enum": [
             "layers",
             "stations",
@@ -6540,7 +6540,7 @@
       }
     },
     "layersBoxes": {
-      "description": "層の見た目と階段の見た目の列の図の箱。8 つまでで、順番の無い置き場にできず、上限 (limit) を持たない",
+      "description": "層の見た目と階段の見た目の担当表の箱。8つまでで、順番のない置き場にできず、上限 (limit) を持たない",
       "maxItems": 8,
       "items": {
         "properties": {
@@ -6554,7 +6554,7 @@
       }
     },
     "notLayersEvent": {
-      "description": "列の図の層の見た目と階段の見た目で描かない出来事 (封、開ける、選ぶ、札、役) を書けない",
+      "description": "担当表の層の見た目と階段の見た目で描かない出来事 (封、開ける、選ぶ、ラベル、役) を書けない",
       "not": {
         "required": [
           "type"
@@ -6573,7 +6573,7 @@
       }
     },
     "notStationsEvent": {
-      "description": "列の図の流れの線の見た目で描かない出来事 (封、開ける、選ぶ、札) を書けない",
+      "description": "担当表の流れの線の見た目で描かない出来事 (封、開ける、選ぶ、ラベル) を書けない",
       "not": {
         "required": [
           "type"
@@ -6591,7 +6591,7 @@
       }
     },
     "role": {
-      "description": "役。チップを持たずに動く者で、箱の上に札として並び、段の中の role の出来事で光る",
+      "description": "役。カードを持たずに動く者で、箱の上にラベルとして並び、ステップの中の role の出来事で光る",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -6602,13 +6602,13 @@
           "$ref": "#/definitions/id"
         },
         "note": {
-          "description": "役の札の名前の下の一言",
+          "description": "役のラベルの名前の下の一言",
           "$ref": "#/definitions/text"
         }
       }
     },
     "tryLook": {
-      "description": "選べる図の見た目。scenes は場面を選ぶとやり取りの順が替わる図で、物を網の 1 本の道の節に、やり取りと答えを blocks.item に書く。書かない図は網と待ち行列で描く",
+      "description": "選べる図の見た目。scenes は場面を選ぶとやり取りの順が替わる図で、物をネットワークの1本の道のノードに、やり取りと答えを blocks.item に書く。書かない図はネットワークと待ち行列で描く",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -6625,12 +6625,12 @@
       }
     },
     "amount": {
-      "description": "量。0 以上の十進の数を書いた字のまま持つ",
+      "description": "量。0以上の十進の数を書いた文字のまま持つ",
       "type": "string",
       "pattern": "^[0-9]+(\\.[0-9]+)?$"
     },
     "tokenId": {
-      "description": "NFT と ERC-1155 のトークンの番号。数字を書いた字のまま持ち、番号ごとに槽を持つ (#3722)",
+      "description": "NFT と ERC-1155のトークンの番号。数字を書いた文字のまま持ち、番号ごとにタンクを持つ",
       "type": "string",
       "pattern": "^[0-9]+$"
     },
@@ -6688,7 +6688,7 @@
       ]
     },
     "holdLink": {
-      "description": "値の持ち分の線 (Tracelyth #107、#133)。2人をキーに持つ値は別の2人の from と to を持ち、2人を結ぶ点線と札で描く。1人をキーに持つ値は on を持ち、その人の列の下に札を置く。どちらも線の札に出す単位 unit を足せる。tank は数を残高と同じ槽で描く値 (Tracelyth #207) で、ほかの欄を持たない",
+      "description": "値の持ち分の線。2人をキーに持つ値は別の2人の from と to を持ち、2人を結ぶ点線とラベルで描く。1人をキーに持つ値は on を持ち、その人の列の下にラベルを置く。どちらも線のラベルに出す単位 unit を足せる。tank は数を残高と同じタンクで描く値で、ほかの項目を持たない",
       "oneOf": [
         {
           "type": "object",
@@ -6741,7 +6741,7 @@
       ]
     },
     "tryCheck": {
-      "description": "関門。入力の帯の欄 field の値を op で value と比べて成り立てば通り、成り立たなければ節 node で止まり、記録の列 into にエラーの名前 no を持つ記録が増える。value が数なら欄の値も数として比べる。retry は再試行できる拒否の印",
+      "description": "チェック。入力欄の項目 field の値を op で value と比べて成り立てば通り、成り立たなければノード node で止まり、記録の列 into にエラーの名前 no を持つ記録が増える。value が数なら項目の値も数として比べる。retry は再試行できる拒否の印",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -6789,12 +6789,12 @@
       "pattern": "^[0-9]+(\\.[0-9]+)?( +[^\\s]+)?$"
     },
     "gist": {
-      "description": "段の要点。配管の図だけが書け、図の下の段の矢印の後ろの要点の札と、読み上げの段の一覧に出す",
+      "description": "ステップの要点。お金の流れ図だけが書け、図の下のステップの矢印の後ろの要点のラベルと、読み上げのステップの一覧に出す",
       "type": "string",
       "minLength": 1
     },
     "choice": {
-      "description": "手順の図の判断。ひし形の中に問いを置き、出る線は 2 本まで",
+      "description": "フロー図の判断。ひし形の中に問いを置き、出る線は2本まで",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -6817,7 +6817,7 @@
       }
     },
     "chartShape": {
-      "description": "量の図の見た目。donut は項目ごとの割合をドーナツの弧で、bar と column は項目ごとの量を横棒の長さと縦棒の高さで、funnel は段ごとに減る項目の量を漏斗の横棒で、dots は項目ごとの件数を点の数で、line は時間につれた項目ごとの量の変わりを折れ線で描く",
+      "description": "グラフの見た目。donut は項目ごとの割合をドーナツの弧で、bar と column は項目ごとの量を横棒の長さと縦棒の高さで、funnel はステップごとに減る項目の量をファネル図の横棒で、dots は項目ごとの件数を点の数で、line は時間につれた項目ごとの量の変わりを折れ線で描く",
       "enum": [
         "donut",
         "bar",
@@ -6829,12 +6829,12 @@
       ]
     },
     "dotUnit": {
-      "description": "点で数える見た目 (dots) の 1 点の件数。0 より大きい数で、書かなければ全体が最も大きい段で点が 100 個に近くなる 1 か 2 か 5 に 10 の累乗を掛けた数を選ぶ",
+      "description": "点で数える見た目 (dots) の1点の件数。0より大きい数で、書かなければ全体が最も大きいステップで点が100個に近くなる1か2か5に10の累乗を掛けた数を選ぶ",
       "type": "number",
       "exclusiveMinimum": 0
     },
     "vennLook": {
-      "description": "集合の重なりの図の見た目。dots は区画ごとの件数を点の数で数え、全体の箱から区画の群れへ点を寄せる",
+      "description": "ベン図の見た目。dots は部分ごとの件数を点の数で数え、全体の箱から部分の群れへ点を寄せる",
       "type": "object",
       "additionalProperties": false,
       "anyOf": [
@@ -6856,7 +6856,7 @@
       },
       "properties": {
         "shape": {
-          "description": "集合の重なりの図の見た目の名前",
+          "description": "ベン図の見た目の名前",
           "enum": [
             "dots"
           ]
@@ -7125,14 +7125,14 @@
           ]
         },
         "back": {
-          "description": "折れ線の図の地。strips は段ごとの帯、sheet は1枚の紙",
+          "description": "折れ線の図の背景。strips はステップごとの帯、sheet は1枚の紙",
           "enum": [
             "strips",
             "sheet"
           ]
         },
         "align": {
-          "description": "漏斗の図の棒のそろえ方。center は真ん中、left は左にそろえる",
+          "description": "ファネル図の棒のそろえ方。center は真ん中、left は左にそろえる",
           "enum": [
             "center",
             "left"
@@ -7165,7 +7165,7 @@
           ]
         },
         "items": {
-          "description": "比べる項目。宣言した順に、ドーナツは 12 時の向きから時計回りに、横棒は上から並べる",
+          "description": "比べる項目。宣言した順に、ドーナツは12時の向きから時計回りに、横棒は上から並べる",
           "type": "array",
           "minItems": 1,
           "maxItems": 72,
@@ -7186,7 +7186,7 @@
       ]
     },
     "chartItem": {
-      "description": "量の図の項目。name は凡例と棒の左に出す名前で、color を書かない項目は宣言した順に色の役を配る",
+      "description": "グラフの項目。name は凡例と棒の左に出す名前で、color を書かない項目は宣言した順に色の役を配る",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -7225,7 +7225,7 @@
           ]
         },
         "mark": {
-          "description": "折れ線の図での点の形。circle は数を書いた丸、box は数を書いた札、text は点と数、dot は小さい点、none は点なし",
+          "description": "折れ線の図での点の形。circle は数を書いた丸、box は数を書いたラベル、text は点と数、dot は小さい点、none は点なし",
           "enum": [
             "circle",
             "box",
@@ -7237,12 +7237,12 @@
       }
     },
     "cycleLook": {
-      "description": "回り続ける図の見た目。clock は手順を 12 時から書いた順に、長さを 1 周の長さ (長さの合計) で割った角度の弧で置く時計の文字盤。band は手順を左から右へ等しい幅の山形で並べ、回ごとに帯を積む輪を開いた帯",
+      "description": "循環図の見た目。clock は手順を12時から書いた順に、長さを1周の長さ (長さの合計) で割った角度の弧で置く時計の文字盤。band は手順を左から右へ等しい幅の山形で並べ、回ごとに帯を積む輪を開いた帯",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "shape": {
-          "description": "回り続ける図の見た目の名前",
+          "description": "循環図の見た目の名前",
           "enum": [
             "clock",
             "band",
@@ -7289,7 +7289,7 @@
       "pattern": "^[0-9]+(\\.[0-9]+)?(ms|s|min|h|d)$"
     },
     "erTable": {
-      "description": "表。id は項目を <表>.<項目> で名指すので . を持たない。color を書かない表は宣言した順に色の役を配る",
+      "description": "表。id は項目を <表>.<項目> で指定するので . を持たない。color を書かない表は宣言した順に色の役を配る",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -7327,7 +7327,7 @@
       }
     },
     "erField": {
-      "description": "表の項目。key は鍵の印、ref は結びの先の <表>.<項目> で、結びを書いた項目が多い側、指した項目が 1 件の側になる",
+      "description": "表の項目。key は鍵の印、ref は結びの先の <表>.<項目> で、結びを書いた項目が多い側、指した項目が1件の側になる",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -7351,7 +7351,7 @@
       }
     },
     "erFieldRef": {
-      "description": "表の項目を名指す <表>.<項目>",
+      "description": "表の項目を指定する <表>.<項目>",
       "type": "string",
       "pattern": "^[^\\s\\[\\]「」=:.]+\\.[^\\s\\[\\]「」=:.,\"]+$"
     },
@@ -7405,7 +7405,7 @@
       }
     },
     "sankeyLook": {
-      "description": "量の行き先の図の見た目。cards は箱と割合の棒、squares は箱とマス、bands は細い柱と帯。rows は段ごとに図の幅いっぱいの帯を1行ずつ上から積み、treemap は全量を段ごとに量の面積に割る",
+      "description": "サンキー図の見た目。cards は箱と割合の棒、squares は箱とマス、bands は細い柱と帯。rows はステップごとに図の幅いっぱいの帯を1行ずつ上から積み、treemap は全量をステップごとに量の面積に割る",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -7413,7 +7413,7 @@
       ],
       "properties": {
         "shape": {
-          "description": "量の行き先の図の見た目の名前",
+          "description": "サンキー図の見た目の名前",
           "enum": [
             "cards",
             "squares",
@@ -7447,7 +7447,7 @@
       },
       "properties": {
         "shape": {
-          "description": "見た目。scatter は課題を点数どおりの点で打つ (#3637)。書かない図は札を区画へ置く",
+          "description": "見た目。scatter は課題を点数どおりの点で打つ。書かない図はラベルをマスへ置く",
           "enum": [
             "scatter"
           ]
@@ -7459,7 +7459,7 @@
           ]
         },
         "axes": {
-          "description": "横の軸と縦の軸の順の 2 つの軸",
+          "description": "横の軸と縦の軸の順の2つの軸",
           "type": "array",
           "minItems": 2,
           "maxItems": 2,
@@ -7468,7 +7468,7 @@
           }
         },
         "items": {
-          "description": "課題。書いた順に置く前の一覧へ上から並べ、段の中の line の出来事で区画へ置く",
+          "description": "課題。書いた順に置く前の一覧へ上から並べ、ステップの中の line の出来事でマスへ置く",
           "type": "array",
           "items": {
             "$ref": "#/definitions/matrixItem"
@@ -7477,7 +7477,7 @@
       }
     },
     "matrixAxis": {
-      "description": "2つの軸で置く図の軸。from は軸の始まりの小さい側の字、to は矢印の先の大きい側の字。reverse の軸は大きい値の側を左か下にする",
+      "description": "4象限マトリクスの軸。from は軸の始まりの小さい側の文字、to は矢印の先の大きい側の文字。reverse の軸は大きい値の側を左か下にする",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -7499,7 +7499,7 @@
       }
     },
     "matrixItem": {
-      "description": "2つの軸で置く図の課題。name は札に書く名前。x と y は横と縦の軸の 0 から 10 の点数で、2 つを揃えて書く (#3637)",
+      "description": "4象限マトリクスの課題。name はラベルに書く名前。x と y は横と縦の軸の0から10の点数で、2つを揃えて書く",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -7574,7 +7574,7 @@
           "$ref": "#/definitions/iconField"
         },
         "in": {
-          "description": "写しが載る列 (箱) の名札。書いた順",
+          "description": "写しが載る列 (箱) のID。書いた順",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -7593,7 +7593,7 @@
           ]
         },
         "mark": {
-          "description": "印を出す列の名札。この列に載る写しにだけ、その列の mark の語の札を出す。選ぶ列は mark の語を持つ",
+          "description": "印を出す列のID。この列に載る写しにだけ、その列の mark の言葉のラベルを出す。選ぶ列は mark の言葉を持つ",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -7726,7 +7726,7 @@
                 "items": {
                   "properties": {
                     "id": {
-                      "description": "始まりと終わりの印の名前は箱の名札に使えない",
+                      "description": "始まりと終わりの印の名前は箱のIDに使えない",
                       "not": {
                         "enum": [
                           "start",
@@ -7811,7 +7811,7 @@
                   "items": {
                     "properties": {
                       "id": {
-                        "description": "始まりと終わりの印の名前は箱と判断の名札に使えない",
+                        "description": "始まりと終わりの印の名前は箱と判断のIDに使えない",
                         "not": {
                           "enum": [
                             "start",
@@ -7829,7 +7829,7 @@
                   "items": {
                     "properties": {
                       "id": {
-                        "description": "始まりと終わりの印の名前は箱と判断の名札に使えない",
+                        "description": "始まりと終わりの印の名前は箱と判断のIDに使えない",
                         "not": {
                           "enum": [
                             "start",
@@ -7911,7 +7911,7 @@
                 ],
                 "properties": {
                   "box": {
-                    "description": "輪または段ごとの囲みに置く手順",
+                    "description": "輪またはステップごとの囲みに置く手順",
                     "items": {
                       "properties": {
                         "region": {
@@ -8996,7 +8996,7 @@
                                         ],
                                         "properties": {
                                           "box": {
-                                            "description": "量の出どころと行き先。2 つ以上書く。名前、色、絵を持てる",
+                                            "description": "量の出どころと行き先。2つ以上書く。名前、色、絵を持てる",
                                             "minItems": 2,
                                             "items": {
                                               "properties": {
@@ -9095,7 +9095,7 @@
                                           ],
                                           "properties": {
                                             "box": {
-                                              "description": "持ち主の列。1 つ以上で、書いた順に左から並べ、カードを列の中に上から積む。名前の脇の添え書きと印の語のほかを持たない",
+                                              "description": "持ち主の列。1つ以上で、書いた順に左から並べ、カードを列の中に上から積む。名前の脇の説明と印の言葉のほかを持たない",
                                               "minItems": 1,
                                               "items": {
                                                 "properties": {
@@ -9204,14 +9204,14 @@
                                         ],
                                         "properties": {
                                           "blocks": {
-                                            "description": "判定の表はブロックの宣言を持たず、規則と例を根の judge の欄に持つ",
+                                            "description": "判定表はブロックの宣言を持たず、規則と例を根の judge の項目に持つ",
                                             "additionalProperties": false
                                           },
                                           "steps": {
                                             "items": {
                                               "properties": {
                                                 "events": {
-                                                  "description": "判定の表の段は規則の列ごとに 1 つと判定の 1 つで、段の中で起きることを持たない",
+                                                  "description": "判定表のステップは規則の列ごとに1つと判定の1つで、ステップの中で起きることを持たない",
                                                   "maxItems": 0
                                                 }
                                               }
@@ -9236,7 +9236,7 @@
                                           ],
                                           "properties": {
                                             "blocks": {
-                                              "description": "物の集まりの図はブロックの宣言を持たず、入れ物と物と出来事を根の stock の欄に持つ",
+                                              "description": "割り当て図はブロックの宣言を持たず、入れ物と物と出来事を根の stock の項目に持つ",
                                               "additionalProperties": false
                                             }
                                           }
@@ -9258,7 +9258,7 @@
                                             ],
                                             "properties": {
                                               "blocks": {
-                                                "description": "部品の対応の図はブロックの宣言を持たず、列と部品を根の pairs の欄に持つ",
+                                                "description": "対比図はブロックの宣言を持たず、列と部品を根の pairs の項目に持つ",
                                                 "additionalProperties": false
                                               }
                                             }

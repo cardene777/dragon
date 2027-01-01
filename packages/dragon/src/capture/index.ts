@@ -82,10 +82,10 @@ export async function captureFrames(options: {
 /** 断りの文 */
 const TEXT: Record<NotationLang, { noCycle: string; noMp4: string; noSteps: string; notFigure: string }> = {
   ja: {
-    noCycle: "図の 1 周の長さ (`--T`) を SVG から読めない。timeline に 1 周の秒を渡す",
-    noMp4: "このブラウザは mp4 を作れない (WebCodecs の H.264 が無い)",
-    noSteps: "HTML で描く図の動画には、timeline の 1 周の秒 (total) と段の始まりの時刻 (steps) が要る。renderDiagram が返す timeline を渡す",
-    notFigure: "SVG か、HTML で描く図 (判定の表) の根の要素を渡す",
+    noCycle: "図の1周の長さ (`--T`) を SVG から読めない。timeline に1周の秒を渡す",
+    noMp4: "このブラウザは mp4 を作れない (WebCodecs の H.264 がない)",
+    noSteps: "HTML で描く図の動画には、timeline の1周の秒 (total) とステップの始まりの時刻 (steps) が要る。renderDiagram が返す timeline を渡す",
+    notFigure: "SVG か、HTML で描く図 (判定表) の根の要素を渡す",
   },
   en: {
     noCycle: "Cannot read the cycle length (`--T`) from the SVG. Pass the seconds of one cycle in timeline",

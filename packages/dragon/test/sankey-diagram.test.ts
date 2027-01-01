@@ -422,7 +422,7 @@ describe("量の行き先の図の並べ方と動き (#3626)", () => {
     const { layout } = render(parsed(linesText(["a", "b", "c", "d"], ["a -> b: 1,200円", "a -> c: 800円", "b -> d: 2.5億"])));
     const amounts = Object.fromEntries((layout.bands ?? []).map((b) => [`${b.from}>${b.to}`, b.amount]));
     expect(amounts, "線の名前から読んだ量").toEqual({ "a>b": 1200, "a>c": 800, "b>d": 2.5 });
-    expect(nodeOf(layout, "a").amount, "出どころの無い箱の量は出る量の和").toBe(2000);
+    expect(nodeOf(layout, "a").amount, "出どころのない箱の量は出る量の和").toBe(2000);
     expect(nodeOf(layout, "b").amount, "行き先の量は入る量の和").toBe(1200);
     const width = (from: string, to: string): number => {
       const band = (layout.bands ?? []).find((b) => b.from === from && b.to === to);

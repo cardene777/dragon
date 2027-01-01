@@ -14,11 +14,11 @@ export const shape: BlockShape = {
   definitions: {
     cycleLook: {
       description:
-        "回り続ける図の見た目。clock は手順を 12 時から書いた順に、長さを 1 周の長さ (長さの合計) で割った角度の弧で置く時計の文字盤。band は手順を左から右へ等しい幅の山形で並べ、回ごとに帯を積む輪を開いた帯",
+        "循環図の見た目。clock は手順を12時から書いた順に、長さを1周の長さ (長さの合計) で割った角度の弧で置く時計の文字盤。band は手順を左から右へ等しい幅の山形で並べ、回ごとに帯を積む輪を開いた帯",
       type: "object",
       additionalProperties: false,
       properties: {
-        shape: { description: "回り続ける図の見た目の名前", enum: [...CYCLE_SHAPES] },
+        shape: { description: "循環図の見た目の名前", enum: [...CYCLE_SHAPES] },
         turn: { description: "文字盤の回る向き。left は左回りにし、書かない図は右回りにする", enum: [...CYCLE_TURNS] },
       },
       // 回る向きは時計の文字盤の見た目だけが持つ

@@ -109,7 +109,7 @@ export const reading: BlockReading<MatrixItemMessages> = {
     else state.inStep(source).events.push(readPlace(source, state));
     return true;
   },
-  read: none("2つの軸で置く図の item と line の行は、列の図のチップと並びの語なので行の形 (take) で読む"),
+  read: none("4象限マトリクスの item と line の行は、担当表のカードと並びの語なので行の形 (take) で読む"),
   print: {
     // 区画の箱の後ろ、最初の step より前に、宣言した順に 1 行ずつ書く
     declare: (diagram) => (diagram.matrix && diagram.matrix.items.length > 0 ? [diagram.matrix.items.map(itemLine).join("\n")] : []),
@@ -118,13 +118,13 @@ export const reading: BlockReading<MatrixItemMessages> = {
   },
   messages: {
     ja: {
-      matrixLineShape: "2つの軸で置く図の line は段の中に line <区画>: <課題>, <課題> か line: <課題> の形で書く",
+      matrixLineShape: "4象限マトリクスの line はステップの中に line <マス>: <課題>, <課題> か line: <課題> の形で書く",
       matrixNoSuchItem: (id) => `${id} という課題は宣言していない。最初の step より前に item ${id} の行で宣言する`,
-      matrixItemTwice: (id) => `${id} はこの行に 2 度書いている。1 つの行に同じ課題は 1 度だけ書く`,
-      matrixScoreRange: (id, value) => `${id} の点数 ${value} は書けない。点数は 0 から 10 の数を小数 1 桁までで書く`,
-      matrixScorePair: (id) => `${id} の点数は [x: <横>, y: <縦>] の形で 2 つ揃えて書く`,
-      matrixNoScore: (id) => `${id} は点数を持たないので区画を決められない。item の行に [x: <横>, y: <縦>] を書くか、line <区画>: ${id} と区画を書く`,
-      matrixAreaScores: (area, id, x, y, want) => `${id} の点数 (横 ${x}、縦 ${y}) は ${want} の区画に入り、書いた ${area} と違う。区画を書かずに line: ${id} と書くか、点数を直す`,
+      matrixItemTwice: (id) => `${id} はこの行に2度書いている。1つの行に同じ課題は1度だけ書く`,
+      matrixScoreRange: (id, value) => `${id} の点数 ${value} は書けない。点数は0から10の数を小数1桁までで書く`,
+      matrixScorePair: (id) => `${id} の点数は [x: <横>, y: <縦>] の形で2つ揃えて書く`,
+      matrixNoScore: (id) => `${id} は点数を持たないのでマスを決められない。item の行に [x: <横>, y: <縦>] を書くか、line <マス>: ${id} とマスを書く`,
+      matrixAreaScores: (area, id, x, y, want) => `${id} の点数 (横 ${x}、縦 ${y}) は ${want} のマスに入り、書いた ${area} と違う。マスを書かずに line: ${id} と書くか、点数を直す`,
     },
     en: {
       matrixLineShape: "Write a two-axis matrix line inside a step as line <area>: <task>, <task> or line: <task>",

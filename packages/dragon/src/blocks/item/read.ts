@@ -85,9 +85,9 @@ export const reading: BlockReading<ItemMessages> = {
   },
   messages: {
     ja: {
-      noItems: "item の行でチップを 1 つ以上宣言する",
-      itemShape: "item は item <名札>, <名札> [color: <色>, label: <字>, note: <説明>] の形で書く",
-      labelTooLong: (limit) => `label は ${limit} 字までにする`,
+      noItems: "item の行でカードを1つ以上宣言する",
+      itemShape: "item は item <ID>, <ID> [color: <色>, label: <文字>, note: <説明>] の形で書く",
+      labelTooLong: (limit) => `label は ${limit} 文字までにする`,
       ...LAYERS_MESSAGES.ja,
     },
     en: {

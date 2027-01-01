@@ -52,8 +52,8 @@ export const reading: BlockReading<SideMessages> = {
   messages: {
     ja: {
       sideShape: "side は side <部品>, <部品> の形で書く",
-      sideFew: "side の行には同じ行に置く部品を , で区切って 2 つ以上書く",
-      sideTwice: (id) => `${id} はもう side の行に書いた。部品は 1 つの行にだけ置ける`,
+      sideFew: "side の行には同じ行に置く部品を , で区切って2つ以上書く",
+      sideTwice: (id) => `${id} はもう side の行に書いた。部品は1つの行にだけ置ける`,
     },
     en: {
       sideShape: "Write side as side <part>, <part>",

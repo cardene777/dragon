@@ -199,7 +199,7 @@ export const reading: BlockReading<TableMessages> = {
     const side = (edge as { labelSide?: string }).labelSide;
     if (edge.label !== undefined || side !== undefined) throw fail(source, toAt, m.erNamed);
   },
-  read: none("表どうしの関係の図の table と field と、段の中の pick と set と note の行は、行の形 (take) で読む"),
+  read: none("ER図の table と field と、ステップの中の pick と set と note の行は、行の形 (take) で読む"),
   print: {
     // 図の種類の行の直ぐ後ろ、最初の step より前に、宣言した順に表を 1 つずつ塊にして書く
     declare: (diagram) => tablesOf(diagram).map(tableChunk),
@@ -211,21 +211,21 @@ export const reading: BlockReading<TableMessages> = {
   },
   messages: {
     ja: {
-      erNoLine: (word) => `er (表どうしの関係の図) には ${word} の行を書けない。表は table の行、項目は field の行、段の中は pick と set と note と線の行で書く`,
-      erTables: (least) => `er (表どうしの関係の図) に table の行を ${least} つ以上書く`,
+      erNoLine: (word) => `er (ER図) には ${word} の行を書けない。表は table の行、項目は field の行、ステップの中は pick と set と note と線の行で書く`,
+      erTables: (least) => `er (ER図) に table の行を ${least} つ以上書く`,
       erFieldBeforeTable: "field の行は table の行の下に書く。項目は直ぐ上の table の行の表に入る",
       erFieldShape: "項目は field <名前>: <値> [key, ref: <表>.<項目>] の形で書く",
       erFieldName: (name) => `${name} は項目の名前に使えない。項目は <表>.<項目> で名指すので、名前に . と空白と [ ] と : を入れない`,
-      erFieldTwice: (name, table) => `${table} の表に ${name} の項目が 2 つある。1 つの表の項目の名前は重ねない`,
-      erEmptyTable: (table) => `${table} の表に項目が無い。table の行の下に field の行を 1 つ以上書く`,
-      erTableId: (id) => `${id} は表の名札に使えない。項目は <表>.<項目> で名指すので、表の名札に . を入れない`,
+      erFieldTwice: (name, table) => `${table} の表に ${name} の項目が2つある。1つの表の項目の名前は重ねない`,
+      erEmptyTable: (table) => `${table} の表に項目がない。table の行の下に field の行を1つ以上書く`,
+      erTableId: (id) => `${id} は表のIDに使えない。項目は <表>.<項目> で名指すので、表のIDに . を入れない`,
       erRefShape: (ref) => `結びの先 ${ref} は ref: <表>.<項目> の形で書く`,
       erNoTable: (ref, table) => `結びの先 ${ref} の ${table} という表は宣言していない。table ${table} の行で宣言する`,
-      erNoField: (ref) => `${ref} という項目は無い。<表>.<項目> は宣言した表の field の行の名前で書く`,
+      erNoField: (ref) => `${ref} という項目はない。<表>.<項目> は宣言した表の field の行の名前で書く`,
       erRefSame: (ref) => `結びの先 ${ref} は同じ表の項目なので結べない。結びは別の表の項目を指す`,
       erUnlinked: (from, to) => `${from} と ${to} は結んでいないので線を引けない。線は ref で結んだ項目どうしに引く`,
-      erNamed: "er (表どうしの関係の図) の線には名前を書けない。走る値は [tag: <値>] で書く",
-      erStepShape: (word) => (word === "pick" ? "行を選ぶ段の行は pick <表>.<項目> の形で書く" : `段の中の ${word} の行は ${word} <表>.<項目>: <${word === "set" ? "値" : "文"}> の形で書く`),
+      erNamed: "er (ER図) の線には名前を書けない。走る値は [tag: <値>] で書く",
+      erStepShape: (word) => (word === "pick" ? "行を選ぶステップの行は pick <表>.<項目> の形で書く" : `ステップの中の ${word} の行は ${word} <表>.<項目>: <${word === "set" ? "値" : "文"}> の形で書く`),
     },
     en: {
       erNoLine: (word) => `A table relation diagram (er) takes no ${word} lines. Write tables with table lines, fields with field lines, and pick, set, note and edge lines inside steps`,

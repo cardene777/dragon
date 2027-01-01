@@ -25,7 +25,7 @@ export const UNKNOWN_OPTIONS = [
 
 /** 値の無い設定と、1 行目に出す文と、続く使い方の頭。言葉なしは既定の英語で出す (#3338) */
 export const MISSING_VALUES = [
-  [["--out", "--lang", "ja"], "設定に値が無い: --out", /^使い方: dragon export /u],
+  [["--out", "--lang", "ja"], "設定に値がない: --out", /^使い方: dragon export /u],
   [["--out"], "Option needs a value: --out", /^Usage: dragon export /u],
   [["--out", "--lang", "en"], "Option needs a value: --out", /^Usage: dragon export /u],
 ] as const;

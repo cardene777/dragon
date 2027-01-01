@@ -105,7 +105,7 @@ export const FIGURE_TEXT: Record<NotationLang, FigureText> = {
     kindNotLoaded: (kind) => `${kind} の図の部品を読んでいない。描く前に loadKind を待つ`,
     penNotLoaded: '手描きの線 (line: "pen") の部品を読んでいない。描く前に loadLine を待つ',
     sequenceLookNotLoaded: "時系列図の配管の見た目を読んでいない。描く前に loadLook を待つ",
-    unknownColor: (name) => `colors の ${name} は色味に無い色の名前`,
+    unknownColor: (name) => `colors の ${name} は色味にない色の名前`,
     unreadableColor: (name) => `colors の ${name} の値を色として読めない`,
     overview: "全体図",
     restart: "最初から",

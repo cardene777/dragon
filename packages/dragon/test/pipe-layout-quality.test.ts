@@ -911,7 +911,7 @@ describe("再生の部品", () => {
       const phone = frame < ZOOM.fit;
       // 600px以上の枠は人の名前の字、狭い枠は字の表の一番小さい大きさを見る
       const [what, floor, size] = phone
-        ? ["一番小さい字", PIPE_FIRST.narrowPx, PIPE_SMALLEST_TEXT_SIZE]
+        ? ["一番小さい文字", PIPE_FIRST.narrowPx, PIPE_SMALLEST_TEXT_SIZE]
         : ["名前の字", FILL_NAME_PX, Math.min(...layout.parties.map((p) => p.label.h))];
       // 全体を枠に収めると字が下限を下回る図
       expect((size * Math.min(frame, layout.width)) / layout.width, `全体を収めても${what}が下限に届く図`).toBeLessThan(floor);

@@ -10,7 +10,7 @@ export function validateScale(d:Diagram,lang:NotationLang):FieldError[] {
   for(const [i,band] of range.bands.entries()) {
     if(band.from<range.min||band.to>range.max||band.to<=band.from||
       range.bands.slice(0,i).some(earlier=>earlier.from<band.to&&earlier.to>band.from))
-      errors.push({pointer:`/blocks/value-scale/bands/${i}`,message:lang==="ja"?"範囲の中に重ならない帯を書く":"Write a non-overlapping band within the range."});
+      errors.push({pointer:`/blocks/value-scale/bands/${i}`,message:lang==="ja"?"範囲の中に、重ならない区間を書く":"Write a non-overlapping band within the range."});
   }
   const steps=(items:Diagram["steps"],prefix:string)=>items.forEach((step,i)=>step.events.forEach((e,j)=>{
     if(e.type==="scale-reading"&&(e.value<range.min||e.value>range.max))errors.push({

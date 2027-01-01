@@ -119,7 +119,7 @@ export const reading: BlockReading<TaskMessages> = {
     },
   },
   messages: {
-    ja: { taskShape: "task は task <名札> as <名前> <範囲> [color: <色>] の形で書く" },
+    ja: { taskShape: "task は task <ID> as <名前> <範囲> [color: <色>] の形で書く" },
     en: { taskShape: "Write a task as task <id> as <name> <range> [color: <color>]" },
   },
 };

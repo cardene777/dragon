@@ -1797,7 +1797,7 @@ describe("同梱した字を読まない頁の字 (#3847)", () => {
     expect(readme, "README.md が字の幅の違いを書かない").toContain("a few pixels wider");
     expect(setup, "setup.md が字の幅の違いを書かない").toContain("a few pixels wider");
     expect(content, "使い方の頁の英語が字の幅の違いを書かない").toContain("a few pixels wider");
-    expect(readmeJa, "README.ja.md が字の幅の違いを書かない").toContain("数px広くなることがある");
+    expect(readmeJa, "README.ja.md が字の幅の違いを書かない").toContain("数px広くなることがあります");
     expect(content, "使い方の頁の日本語が字の幅の違いを書かない").toContain("数px広くなることがあります");
     for (const [where, body] of [
       ["README.md", readme],

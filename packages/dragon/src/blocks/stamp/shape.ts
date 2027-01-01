@@ -9,7 +9,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   events: {
     stamp: {
-      description: "列 box の右に text の札を押す。列の図だけが書ける",
+      description: "列 box の右に text のラベルを押す。担当表だけが書ける",
       type: "object",
       additionalProperties: false,
       required: ["type", "box", "text"],

@@ -252,7 +252,7 @@ describe("回り続ける図の記法 (#3623)", () => {
     const at = (line: string, token: string, from = 0): number => line.indexOf(token, from);
     // 先へ飛ぶ線と自分への線は、受ける側の名札を指して止める
     const cases: [string, string][] = [
-      ["1 つ飛ばす線", "  a -> c [tag: x]"],
+      ["1つ飛ばす線", "  a -> c [tag: x]"],
       ["2 つ飛ばす線", "  a -> d [tag: x]"],
       ["途中の箱から先へ飛ばす線", "  b -> d [tag: x]"],
       ["札を書かず先へ飛ばす線", "  a -> d"],

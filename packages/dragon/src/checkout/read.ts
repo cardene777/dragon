@@ -45,10 +45,10 @@ export function parseCheckout(text: string): ReadCheckout {
   const m = messagesFor("ja");
   const check = (condition: unknown, source: SourceLine, message: string): void => { if (!condition) throw fail(source, 0, message); };
   try {
-    check(head.text.startsWith("checkout "), head, "checkout <id> as <題> [version: 1] で始めます");
+    check(head.text.startsWith("checkout "), head, "checkout <id> as <タイトル> [version: 1] で始めます");
     const title = readDeclared(head, "checkout", CHECKOUT_HEADING_ATTRS, m);
-    check(title.attrs.get("version")?.value === "1", head, "checkout の version は 1 を指定します");
-    check(Boolean(title.name), head, "checkout の題を as の後に書きます");
+    check(title.attrs.get("version")?.value === "1", head, "checkout の version は1を指定します");
+    check(Boolean(title.name), head, "checkout のタイトルを as の後に書きます");
     const shape = title.attrs.get("shape");
     check(!shape || shape.value === "legacy", head, "checkout の shape は legacy を指定できます");
     const blocks: CheckoutBlock[] = [];
@@ -93,7 +93,7 @@ export function parseCheckout(text: string): ReadCheckout {
     };
     const product = one("product"), delivery = one("delivery"), budget = one("budget");
     check(Number(product.options.price) > 0, sourceOf(product), "単価は1以上です");
-    check(Number(product.options.min) >= 1 && Number(product.options.min) <= Number(product.options.initial) && Number(product.options.initial) <= Number(product.options.max) && Number(product.options.max) <= 12, sourceOf(product), "数量は 1 ≤ min ≤ initial ≤ max ≤ 12 にします");
+    check(Number(product.options.min) >= 1 && Number(product.options.min) <= Number(product.options.initial) && Number(product.options.initial) <= Number(product.options.max) && Number(product.options.max) <= 12, sourceOf(product), "数量は 1 ≤ min ≤ initial ≤ max ≤ 12にします");
     check(Number(budget.options.min) <= Number(budget.options.initial) && Number(budget.options.initial) <= Number(budget.options.max) && Number(budget.options.min) < Number(budget.options.max), sourceOf(budget), "予算は min ≤ initial ≤ max で、min < max にします");
     const stride = Number(budget.options.step);
     check(stride > 0 && (Number(budget.options.max) - Number(budget.options.min)) % stride === 0 && (Number(budget.options.initial) - Number(budget.options.min)) % stride === 0, sourceOf(budget), "予算の初期値と最大値を step の刻みに揃えます");

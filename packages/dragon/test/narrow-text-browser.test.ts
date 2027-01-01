@@ -180,7 +180,7 @@ describe("狭い頁の全見本の文字サイズ (#4141)", () => {
       .filter((row) => !Number.isFinite(row.min) || row.min < 10.5)
       .map(
         (row) =>
-          `幅${row.width}px、見本${row.file}、一番小さい字${row.min}px、「${row.text}」、見せ方${row.mode}`,
+          `幅${row.width}px、見本${row.file}、一番小さい文字${row.min}px、「${row.text}」、見せ方${row.mode}`,
       );
     expect(failures, failures.join("\n")).toEqual([]);
   });

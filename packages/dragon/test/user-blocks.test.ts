@@ -147,7 +147,7 @@ function errorsAt(result: Parsed | ReadBlocks, line: number, where: string): Lin
 
 /** 誤りの理由ごとに、その行を指す誤りの文が持つ語。日英それぞれ */
 const REASONS = {
-  version: { ja: /版/u, en: /version/iu },
+  version: { ja: /バージョン/u, en: /version/iu },
   path: { ja: /path/u, en: /path/iu },
   key: { ja: /鍵|書けない/u, en: /key|cannot/iu },
   color: { ja: /色/u, en: /colou?r/iu },
@@ -292,7 +292,7 @@ describe("使う人が足すブロック (#3399)", () => {
     const noVersion = TEXT.replace("blocks 1\n", "");
     bothLangs(noVersion, lineOf(noVersion, "block +bridge"), "版の無い定義", "version");
     const unknown = TEXT.replace("blocks 1", "blocks 2");
-    bothLangs(unknown, lineOf(unknown, "blocks 2"), "知らない版の定義", "version");
+    bothLangs(unknown, lineOf(unknown, "blocks 2"), "知らないバージョンの定義", "version");
     expect(readBlocks({ ...JSON_DEFS, format: 2 }).ok, "知らない版の JSON の定義を読めてしまう").toBe(false);
     expect(readBlocks({ blocks: JSON_DEFS.blocks }).ok, "版の無い JSON の定義を読めてしまう").toBe(false);
   });

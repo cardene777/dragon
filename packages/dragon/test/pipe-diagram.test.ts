@@ -680,7 +680,7 @@ describe("大きな Trace の縮め方 (#3389)", () => {
     ).toEqual([[1, 2, 3, 4]]);
     expect(callAt(layout, 1).to, "畳んだ呼び出しの呼ばれた者").toBe("agg");
     const text = layout.folds[0]?.text.text ?? "";
-    expect(text, "畳んだ箱の字が内側の段の数を出さない").toContain("3段");
+    expect(text, "畳んだ箱の字が内側の段の数を出さない").toContain("3ステップ");
     expect(text, "畳んだ箱の字が内側の関係者の数を出さない").toContain("4人");
     const english = render(source, "en").layout.folds[0]?.text.text ?? "";
     expect(english, "英語の畳んだ箱の字が内側の段の数と関係者の数を出さない").toMatch(/3[^\d]+4|4[^\d]+3/u);

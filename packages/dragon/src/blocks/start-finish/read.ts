@@ -23,11 +23,11 @@ export const reading: BlockReading<StartFinishMessages> = {
   reserved: (source, id, at, state) => {
     if (isOneOf(STATE_ENDS, id)) throw fail(source, at, state.m.reservedId(id));
   },
-  read: none("印の行は無い。線の端の名札を、図の種類ごとの端の決まりを知る parser が確かめる"),
-  print: none("印は線の端の名札なので、線のブロックが線の行と一緒に書く"),
+  read: none("印の行はない。線の端のIDを、図の種類ごとの端の決まりを知る parser が確かめる"),
+  print: none("印は線の端のIDなので、線のブロックが線の行と一緒に書く"),
   messages: {
     ja: {
-      reservedId: (id) => `${id} は状態遷移図の始まりと終わりの印の名前で、箱の名札に使えない`,
+      reservedId: (id) => `${id} は状態遷移図の始まりと終わりの印の名前で、箱のIDに使えない`,
       intoStart: "start へ入る線は書けない。start は始まりの印で、線は start から出る",
       outOfFinish: "finish から出る線は書けない。finish は終わりの印で、線は finish へ入る",
     },

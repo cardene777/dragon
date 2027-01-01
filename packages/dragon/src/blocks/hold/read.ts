@@ -408,24 +408,24 @@ export const reading: BlockReading<HoldMessages> = {
       mintShape: "mint は mint <トークンの Contract>: <量> -> <受け手> の形で書く",
       burnShape: "burn は burn <トークンの Contract>: <量> <持ち主> の形で書く",
       badAmount: (text) => `${text} は量として読めない。量は 0.05 のような数で書く`,
-      noTokenId: "# の後にトークンの番号を書く。番号は 1 のような数で書く",
-      noToken: (token) => `${token} という名前の関係者が無い。トークンは box <名札> as ${token} で宣言した名前か ETH で書く`,
-      holdTwice: (owner, what) => `${owner} の ${what} は 2 度宣言している`,
+      noTokenId: "# の後にトークンの番号を書く。番号は1のような数で書く",
+      noToken: (token) => `${token} という名前の関係者がない。トークンは box <ID> as ${token} で宣言した名前か ETH で書く`,
+      holdTwice: (owner, what) => `${owner} の ${what} は2度宣言している`,
       moveEth: "ETH は move で動かせない。呼び出しの行に [value: <量> ETH] を付けて送る",
       layoutTwice: "layout の行は1つの図に1行だけ書ける",
       layoutBad: (shape) =>
         shape === ""
           ? `layout の後に形の名前 (${PIPE_LAYOUTS.join("、")} のどれか) を書く`
           : `layout の形「${shape}」は書けない。${PIPE_LAYOUTS.join("、")} のどれかを書く`,
-      routeLineShape: "route は route <呼ぶ人> -> <呼ばれる箱> の形で 1 組 1 行に書く",
+      routeLineShape: "route は route <呼ぶ人> -> <呼ばれる箱> の形で1組1行に書く",
       routeLineUnknown: (id) =>
-        `route の ${id} という名札の箱が無い。box ${id} で宣言した名札を書く`,
+        `route の ${id} というIDの箱がない。box ${id} で宣言したIDを書く`,
       routeLineTwice: (from, to) =>
         from === to
           ? `route の呼ぶ人と呼ばれる箱に同じ ${from} を書いている`
-          : `route ${from} -> ${to} を 2 度書いている`,
+          : `route ${from} -> ${to} を2度書いている`,
       noteOnlyToken:
-        "noteは配管の図ではトークンの箱にだけ書ける。トークンの箱は、holdの行で量の単位に名前を書いた箱",
+        "noteはお金の流れ図ではトークンの箱にだけ書ける。トークンの箱は、holdの行で量の単位に名前を書いた箱",
     },
     en: {
       holdShape: "Write hold as hold <owner>: <amount> <token>, <amount> <token> or hold <contract>: <name> <value>",

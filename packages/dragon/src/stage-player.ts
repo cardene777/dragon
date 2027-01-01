@@ -62,7 +62,7 @@ export function mountStageControls(
   ensureTryCss(doc, styles);
   ensureStageCss(doc, styles);
   const spec = model.try?.stage;
-  if (spec === undefined) throw new Error("mountStageControls は舞台を持つ試す図にだけ置く");
+  if (spec === undefined) throw new Error("mountStageControls は舞台を持つシミュレーション図にだけ置く");
   const words = TRY_TEXT[lang];
   let picks: Picks = startPicks(spec);
   /** 読み手が選んだ見た目。選ぶまでは書き手が決めた見た目で描く */

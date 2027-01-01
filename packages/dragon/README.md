@@ -226,9 +226,9 @@ A diagram with steps prints the still of every step in order, each with its step
 To make a file that works offline, run `dragon embed` on the page.
 It replaces the script line with the bundled script, which contains every diagram kind, and writes `page.offline.html` next to the page (`--out <file>` sets the file).
 The file fetches nothing from the network.
-It does not embed the bundled fonts, so it uses the device's sans-serif fonts, which come after the bundled fonts in the font list.
+It embeds the handwritten font. The rest of the page uses the device's sans-serif fonts, which come after the bundled fonts in the font list.
 The Export menu on a `data-header` block's bar saves the same seven formats as the jsDelivr page (PNG, SVG, HTML, GIF, MP4, notation, and JSON) without fetching anything.
-The HTML it saves also uses the device's sans-serif fonts, like the embedded page.
+The HTML it saves uses the same fonts as the embedded page.
 
 ```sh
 dragon embed page.html

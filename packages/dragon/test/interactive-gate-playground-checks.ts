@@ -23,7 +23,7 @@ describe("書き方の文書 (#3476)", () => {
       return text.slice(start, next < 0 ? undefined : next);
     };
     const forms = {
-      ja: "check <節>: <欄> <比べ方> <値> [no: <エラーの名前>, retry, into: <記録の列>]",
+      ja: "check <ノード>: <項目> <比べ方> <値> [no: <エラーの名前>, retry, into: <記録の列>]",
       en: "check <node>: <field> <op> <value> [no: <error>, retry, into: <log>]",
     } as const;
     for (const [path, heading, form] of [

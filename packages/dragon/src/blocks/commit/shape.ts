@@ -9,7 +9,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   events: {
     commit: {
-      description: "commit を積む。枝分かれの図だけが書ける。積んだ枝の札と、その枝を指す HEAD が進む。当て直し (copy) は枝の札を動かさず、merge commit (merge) は取り込む枝の先端も親に持つ",
+      description: "commit を積む。Gitのブランチ図だけが書ける。積んだブランチのラベルと、そのブランチを指す HEAD が進む。当て直し (copy) はブランチのラベルを動かさず、merge commit (merge) は取り込むブランチの先端も親に持つ",
       type: "object",
       additionalProperties: false,
       required: ["type", "id", "branch"],

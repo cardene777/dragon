@@ -1291,7 +1291,7 @@ describe("狭い枠で配管の図を一番小さい字が読める大きさか�
 
   it("player-pipe-readable-zoom-smallest-text", () => {
     const { frame, drawn, smallestPx } = place(() => PHONE, READABLE);
-    expect(smallestPx(), `幅 ${PHONE} の枠に置いた ${SOURCE} の一番小さい字`).toBeGreaterThanOrEqual(READABLE_PX);
+    expect(smallestPx(), `幅 ${PHONE} の枠に置いた ${SOURCE} の一番小さい文字`).toBeGreaterThanOrEqual(READABLE_PX);
     // 倍率は一番小さい字から求め、読める大きさを拡大の釦 1 回分より大きく超えない
     expect(smallestPx(), `幅 ${PHONE} の枠に置いた ${SOURCE} の一番小さい字が大きすぎる`).toBeLessThan(READABLE_PX * 1.25);
     expect(frame().dataset.dragon, "寄せた図を横に送る枠にしていない").toBe("pan");
@@ -1314,7 +1314,7 @@ describe("狭い枠で配管の図を一番小さい字が読める大きさか�
     expect(thumb, "全体のどこを見ているかを示す線が無い").not.toBeNull();
     const layout = laid(WIDE);
     const k = shown() / layout.width;
-    expect(layout.focus.length, `${SOURCE} の段に関わる関係者の所`).toBeGreaterThan(0);
+    expect(layout.focus.length, `${SOURCE} のステップに関わる関係者の所`).toBeGreaterThan(0);
     const lefts = new Set<number>();
     let apart = 0;
     for (const focus of layout.focus) {

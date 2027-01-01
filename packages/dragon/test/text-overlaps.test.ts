@@ -222,7 +222,7 @@ describe("字の重なりをエンジンが見つける (#3175)", () => {
   it("overlaps-lists-carrier-over-icon", () => {
     // 運ぶ物は絵柄の横の置き場に留まるので、描いた結果に運ぶ物と絵柄の重なりは無い (#3176)
     const rendered = renderDiagram(carrying(), { design: "classic" });
-    expect(pairs(rendered.overlaps).filter((p) => p.includes("の絵柄")), "置き場に留まる運ぶ物を絵柄との重なりに数えた").toEqual([]);
+    expect(pairs(rendered.overlaps).filter((p) => p.includes("のアイコン")), "置き場に留まる運ぶ物を絵柄との重なりに数えた").toEqual([]);
 
     // 2 段目の札を決済の絵柄の上に留めると、札と絵柄の重なりを、その段の番号で数える
     const layout = structuredClone(rendered.layout);
@@ -232,6 +232,6 @@ describe("字の重なりをエンジンが見つける (#3175)", () => {
     if (!pay || !tag) return;
     const iconX = (pay as { iconX?: number }).iconX ?? pay.cx;
     tag.settle = [iconX, pay.cy + LOOK.box.iconY];
-    expect(pairs(renderLayout(rendered.diagram, layout, rendered.timeline, { design: "classic" }).overlaps)).toContain("1:#42|決済 の絵柄");
+    expect(pairs(renderLayout(rendered.diagram, layout, rendered.timeline, { design: "classic" }).overlaps)).toContain("1:#42|決済 のアイコン");
   });
 });

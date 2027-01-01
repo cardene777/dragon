@@ -32,7 +32,7 @@ export const LINEUP_WORDS: Record<NotationLang, LineupWords> = {
     lineupAhead: "この先",
     lineupAt: (name, n) => `${name}は${n}番目`,
     lineupAdded: (names) => `${names.join("、")}を足した`,
-    lineupMissing: (name) => `${name}が無い`,
+    lineupMissing: (name) => `${name}がない`,
     lineupBack: "差し戻し",
     lineupNew: "足した",
     lineupGone: "外れた",

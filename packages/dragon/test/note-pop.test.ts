@@ -176,7 +176,7 @@ describe("箱の説明の札 (#3877)", () => {
     expect(openCards(host), "店の箱を押した後に開いている札").toEqual(["shop"]);
     // 札は箱の名前と note の全文を持つ
     expect(card?.querySelector('[data-dragon="note-name"]')?.textContent, "札の箱の名前").toBe("店");
-    expect(card?.querySelector('[data-dragon="note-text"]')?.textContent, "札の本文").toBe(LONG);
+    expect(card?.querySelector('[data-dragon="note-text"]')?.textContent, "ラベルの本文").toBe(LONG);
     // 札は箱のすぐ下に、箱と真ん中を揃えて出る。位置は図の枠の左上から測る
     const top = Number.parseFloat(card?.style.top ?? "");
     const left = Number.parseFloat(card?.style.left ?? "");

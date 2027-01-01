@@ -29,9 +29,9 @@ const WORDS: Record<NotationLang, { missing(name: string): string; twice(name: s
   {
     ja: {
       missing: (name) =>
-        `場面「${name}」が、同じ問いの節の場面の図に無い。同じ ### の節に、この名前の scene を持つ場面の図を置く`,
+        `場面「${name}」が、同じ問いの項目の場面の図にない。同じ ### の項目に、この名前の scene を持つ場面の図を置く`,
       twice: (name) =>
-        `場面「${name}」が、同じ問いの節の2つ以上の場面の図に在る。この名前の scene は1つの図にだけ置く`,
+        `場面「${name}」が、同じ問いの項目の2つ以上の場面の図にある。この名前の scene は1つの図にだけ置く`,
     },
     en: {
       missing: (name) =>

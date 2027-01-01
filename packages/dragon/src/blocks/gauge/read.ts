@@ -145,15 +145,15 @@ export const reading: BlockReading<GaugeMessages> = {
   messages: {
     ja: {
       gaugeInStep: "gauge は最初の step より前に書く",
-      gaugeNoBox: (box) => `${box} という箱は無い。gauge の on には宣言した箱の名札を書く`,
-      gaugeLimit: "gauge の limit は 0 より大きい数で書く",
+      gaugeNoBox: (box) => `${box} という箱はない。gauge の on には宣言した箱のIDを書く`,
+      gaugeLimit: "gauge の limit は0より大きい数で書く",
       gaugeOverWithoutLimit: "gauge の over は limit を書いた目盛りにだけ書ける",
-      gaugeClash: (id) => `${id} は strip の欄と同じ名前なので、gauge の名札に使えない`,
-      gaugeLayers: "gauge は層の見た目 (layers) と階段の見た目 (stairs) の列の図に書けない",
-      noSuchGauge: (id) => `${id} という目盛りは無い。set の前に gauge ${id} as <名前> で宣言する`,
-      gaugeValue: (id) => `${id} の値は 0 以上の数で書く`,
+      gaugeClash: (id) => `${id} は strip の項目と同じ名前なので、gauge のIDに使えない`,
+      gaugeLayers: "gauge は層の見た目 (layers) と階段の見た目 (stairs) の担当表に書けない",
+      noSuchGauge: (id) => `${id} という目盛りはない。set の前に gauge ${id} as <名前> で宣言する`,
+      gaugeValue: (id) => `${id} の値は0以上の数で書く`,
       gaugeSetShape: "目盛りの set は set <目盛り>: <総量> か set <目盛り>: <確定> [hold: <予約>] の形で書く",
-      gaugeHold: (id) => `${id} の hold は 0 以上の数で書く`,
+      gaugeHold: (id) => `${id} の hold は0以上の数で書く`,
       gaugeHoldWithoutLimit: "gauge の hold は limit を書いた目盛りにだけ書ける",
     },
     en: {

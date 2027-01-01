@@ -42,8 +42,8 @@ export interface TablerMessages {
 
 export const TABLER_MESSAGES: { ja: TablerMessages; en: TablerMessages } = {
   ja: {
-    tablerNotLoaded: (value) => `${value} は Tabler の絵柄。先に loadFor を待つ`,
-    unknownTabler: (value, near) => `${value} という icon は Tabler に無い${near ? `。近い名前は ${near}` : ""}`,
+    tablerNotLoaded: (value) => `${value} は Tabler のアイコン。先に loadFor を待つ`,
+    unknownTabler: (value, near) => `${value} という icon は Tabler にない${near ? `。近い名前は ${near}` : ""}`,
   },
   en: {
     tablerNotLoaded: (value) => `${value} is a Tabler icon. Await loadFor first`,

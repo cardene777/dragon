@@ -22,7 +22,7 @@ describe("書き方の文書 (#3441)", () => {
       return text.slice(start, next < 0 ? undefined : next);
     };
     for (const [path, heading, intoField] of [
-      ["packages/dragon/examples/quick-start.md", "### シミュレーション図", "`into` に欄"],
+      ["packages/dragon/examples/quick-start.md", "### シミュレーション図", "`into` に項目"],
       ["packages/dragon/examples/quick-start.en.md", "### Simulation", "`into` names a field"],
     ] as const) {
       const section = sectionOf(readRepo(path), heading);

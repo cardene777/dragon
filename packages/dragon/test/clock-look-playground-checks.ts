@@ -264,7 +264,7 @@ describe("時計の文字盤の見た目の書き方の文書 (#3638)", () => {
     const paragraphs = readdirSync(blocks).map((name) => repoText(`packages/dragon/src/blocks/${name}/gallery/docs.ts`));
     const page = [content, ...sections, ...paragraphs].join("\n");
     for (const [what, pattern] of [
-      ["cycle <題> [shape: clock]", head],
+      ["cycle <タイトル> [shape: clock]", head],
       ["手順の長さ [time: <長さ>]", time],
       ["turn: left", turn],
     ] as const) {

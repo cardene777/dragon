@@ -96,7 +96,7 @@ export const reading: BlockReading<PointMessages> = {
   },
   messages: {
     ja: {
-      pointShape: "point は point <名札> at <目盛り> の形で書く",
+      pointShape: "point は point <ID> at <目盛り> の形で書く",
       undeclaredNote: (id) => `${id} という箱か節目は宣言していない`,
       noteColorPointOnly: "note の color は節目の丸の色で、節目の note にだけ書ける",
     },

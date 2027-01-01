@@ -71,7 +71,7 @@ export const block: Block<ChoiceFieldMessages> = {
   // 手順の図の線の端と、名札に使えない名前と、読み終えた時の線の確かめを持つ
   always: true,
   fieldMessages: {
-    ja: { flowReserved: (names) => `${names.join(" と ")} は手順の図の始まりと終わりの印の名前で、箱と判断の名札に使えない` },
+    ja: { flowReserved: (names) => `${names.join(" と ")} はフロー図の始まりと終わりの印の名前で、箱と判断のIDに使えない` },
     en: { flowReserved: (names) => `${names.join(" and ")} name the start and end marks of a flow diagram and cannot be box or choice ids` },
   },
 };

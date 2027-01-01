@@ -10,7 +10,7 @@ export const shape: BlockShape = {
   events: {
     call: {
       description:
-        "from が to を呼ぶ。value は添えて送る ETH の量、call は呼び出しの種類 (delegate は処理を借り、static は書き込めない)、fold は内側の段を 1 つの箱に畳む印。配管の図だけが書ける",
+        "from が to を呼ぶ。value は添えて送る ETH の量、call は呼び出しの種類 (delegate は処理を借り、static は書き込めない)、fold は内側のステップを1つの箱に畳む印。お金の流れ図だけが書ける",
       type: "object",
       additionalProperties: false,
       required: ["type", "from", "to"],
@@ -25,7 +25,7 @@ export const shape: BlockShape = {
       },
     },
     return: {
-      description: "いちばん内側で開いている呼び出しの呼ばれた者 box が value を返して戻る。一番外の呼び出しが戻ると暫定の変更が全て確定する。配管の図だけが書ける",
+      description: "いちばん内側で開いている呼び出しの呼ばれた者 box が value を返して戻る。一番外の呼び出しが戻ると暫定の変更が全て確定する。お金の流れ図だけが書ける",
       type: "object",
       additionalProperties: false,
       required: ["type", "box"],

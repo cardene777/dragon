@@ -101,10 +101,10 @@ export const reading: BlockReading<CommitMessages> = {
   },
   messages: {
     ja: {
-      commitShape: "commit は commit <名札> on <枝> [hash: <hash>, note: <一言>] の形で書く。当て直しは copy <commit> を、取り込みは merge <枝> を on <枝> の後ろに書く",
+      commitShape: "commit は commit <ID> on <ブランチ> [hash: <hash>, note: <一言>] の形で書く。積み直しは copy <commit> を、マージは merge <ブランチ> を on <ブランチ> の後ろに書く",
       noCommit: (id) => `${id} という commit はまだ積んでいない`,
-      undeclaredRef: (id) => `${id} という枝は宣言していない。札を動かす線は枝の名札か HEAD から引く`,
-      headReserved: (name) => `${name} は枝分かれの図で今いる場所の札の名前で、名札に使えない`,
+      undeclaredRef: (id) => `${id} というブランチは宣言していない。ラベルを動かす線はブランチのIDか HEAD から引く`,
+      headReserved: (name) => `${name} はGitのブランチ図で今いる場所を示すラベルの名前で、IDに使えない`,
     },
     en: {
       commitShape:

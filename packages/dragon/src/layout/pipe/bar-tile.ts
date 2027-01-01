@@ -42,7 +42,7 @@ export function barTile(
   const move = start - (rect.x + px(look.padding));
   const tileArt: PicturePart = {
       ...tile!,
-      wordInk: paint.role,
+      wordInk: paint.ink,
       glyph: tile!.glyph && { ...tile!.glyph, x: tile!.glyph.x + move },
       words: tile!.words?.map((word) => ({ ...word, x: word.x + move })),
     };
@@ -94,7 +94,7 @@ export function pillarTile(
   const [tile] = operationTile(box, rect, { focus: true, role: paint.role });
   const tileArt: PicturePart = {
       ...tile!,
-      wordInk: paint.role,
+      wordInk: paint.ink,
       glyph: tile!.glyph && { ...tile!.glyph, x: cx, y: start + px(look.icon / 2) },
       words: [{ text: box.name, x: cx, cy: start + icon + px(10), style: "name", align: "middle" }],
     };

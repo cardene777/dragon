@@ -9,7 +9,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   events: {
     set: {
-      description: "量の図の項目 item の値を value にする。量の図だけが書け、値は 0 以上の数",
+      description: "グラフの項目 item の値を value にする。グラフだけが書け、値は0以上の数",
       type: "object",
       additionalProperties: false,
       required: ["type", "item", "value"],

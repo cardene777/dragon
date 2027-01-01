@@ -360,7 +360,7 @@ describe("記法から JSON へ", () => {
   };
   /** package の README 2 つ。記法の節の見出しと、行の頭の語を並べる文を言葉ごとに持つ (#3317) */
   const PACKAGE_READMES = [
-    { path: "packages/dragon/README.ja.md", lang: "ja", notation: "dragon記法", words: /^行の頭の語は (.+) で/mu },
+    { path: "packages/dragon/README.ja.md", lang: "ja", notation: "dragon記法", words: /^行の先頭の単語は (.+) で/mu },
     { path: "packages/dragon/README.md", lang: "en", notation: "Notation", words: /^The words that start a line are (.+), and/mu },
   ] as const;
   const readRepo = (path: string): string => readFileSync(join(process.cwd(), path), "utf8");

@@ -39,7 +39,7 @@ export const reading: BlockReading<EmitMessages> = {
     },
   },
   messages: {
-    ja: { emitShape: "emit は emit <出す者>: <名前>(<引数>, <引数>) の形で書く。引数が無ければ <名前>() と書く" },
+    ja: { emitShape: "emit は emit <出す者>: <名前>(<引数>, <引数>) の形で書く。引数がなければ <名前>() と書く" },
     en: { emitShape: "Write emit as emit <emitter>: <name>(<arg>, <arg>). Without arguments, write <name>()" },
   },
 };

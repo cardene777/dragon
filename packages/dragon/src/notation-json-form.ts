@@ -433,7 +433,7 @@ export function readForm(root: FormObject, lang: "ja" | "en") {
           pointer: at + "/text",
           message:
             lang === "ja"
-              ? `${text} が ${root.code} の中に無い`
+              ? `${text} が ${root.code} の中にない`
               : `“${text}” is not in “${root.code}” after the previous part`,
         });
         return rest;

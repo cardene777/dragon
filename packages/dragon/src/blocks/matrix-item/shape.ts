@@ -11,7 +11,7 @@ import { SCORE_MAX } from "./spot";
 export const shape: BlockShape = {
   definitions: {
     matrixItem: {
-      description: "2つの軸で置く図の課題。name は札に書く名前。x と y は横と縦の軸の 0 から 10 の点数で、2 つを揃えて書く (#3637)",
+      description: "4象限マトリクスの課題。name はラベルに書く名前。x と y は横と縦の軸の0から10の点数で、2つを揃えて書く",
       type: "object",
       additionalProperties: false,
       required: ["id", "name"],

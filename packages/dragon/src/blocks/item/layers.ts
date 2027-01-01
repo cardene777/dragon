@@ -95,14 +95,14 @@ const UNITS = Object.keys(TIME_UNITS).join(" / ");
 
 export const LAYERS_MESSAGES: { ja: LayersMessages; en: LayersMessages } = {
   ja: {
-    lineupNoGroup: "lineup (列の図) には group を書けない。列は box の行で宣言する",
-    lineupNoAct: "lineup (列の図) には act の行を書けない。列の値の札は note の行で書き換える",
-    lineupBadShape: (shapes) => `lineup (列の図) の shape には ${list(shapes)} を書く`,
+    lineupNoGroup: "lineup (担当表) には group を書けない。列は box の行で宣言する",
+    lineupNoAct: "lineup (担当表) には act の行を書けない。列の値は note の行で書き換える",
+    lineupBadShape: (shapes) => `lineup (担当表) の shape には ${list(shapes)} を書く`,
     layersTooMany: (most, shape) => `${LOOKS.ja[shape]} (shape: ${shape}) の層は ${most} つまでにする`,
-    layersNoLine: (word, shape) => `${LOOKS.ja[shape]} (shape: ${shape}) では ${word} を書けない。札の居る層は line の行で、層の印は note の行で書く`,
-    stationsNoLine: (word) => `流れの線の見た目 (shape: stations) では ${word} を書けない。${word} は shape を書かないボードの列の図なら書ける`,
-    stairsTimeOnly: "time は階段の見た目 (shape: stairs) の列の図の box にだけ書ける",
-    stairsBadTime: (value) => `${value} は層の時間 (time) に書けない。時間は 0 以上の数と単位 (${UNITS}) の組で書く (40s など)`,
+    layersNoLine: (word, shape) => `${LOOKS.ja[shape]} (shape: ${shape}) では ${word} を書けない。カードのある層は line の行で、層の説明は note の行で書く`,
+    stationsNoLine: (word) => `流れの線の見た目 (shape: stations) では ${word} を書けない。${word} は shape を書かないボードの担当表なら書ける`,
+    stairsTimeOnly: "time は階段の見た目 (shape: stairs) の担当表の box にだけ書ける",
+    stairsBadTime: (value) => `${value} は層の時間 (time) に書けない。時間は0以上の数と単位 (${UNITS}) の組で書く (40s など)`,
     stairsTime: (id) => `${id} に time を書く。階段の見た目 (shape: stairs) では、time を全ての box に書くか、どの box にも書かない`,
   },
   en: {

@@ -146,14 +146,14 @@ describe("ボードの帯 (#3624)", () => {
     expect(roles.map((r) => r.id), "役の札の並び").toEqual(["開発者", "確認係"]);
     expect((roles[1]?.x ?? 0) > (roles[0]?.x ?? 0), "役の札が宣言した順に左から並ばない").toBe(true);
     const laneTop = Math.min(...layout.lanes.map((l) => l.y));
-    for (const role of roles) expect(role.y + role.h + 10, `役の札 ${role.id} が帯より 10px 上に無い`).toBeLessThanOrEqual(laneTop);
+    for (const role of roles) expect(role.y + role.h + 10, `役のラベル ${role.id} が帯より 10px 上に無い`).toBeLessThanOrEqual(laneTop);
     // どの段でも役の札と帯と見出しの字が 10px 以上離れる
     const texts: [string, Rect][] = layout.lanes.flatMap((l): [string, Rect][] => [[`${l.id} の名前`, l.title], ...(l.hint ? [[`${l.id} の順番なし`, l.hint] as [string, Rect]] : [])]);
     for (const role of roles) {
       for (const [name, r] of [...texts, ...layout.lanes.map((l): [string, Rect] => [l.id, l])]) {
         const gapY = Math.max(r.y - (role.y + role.h), role.y - (r.y + r.h));
         const gapX = Math.max(r.x - (role.x + role.w), role.x - (r.x + r.w));
-        expect(Math.max(gapX, gapY), `役の札 ${role.id} と ${name} が 10px 離れない`).toBeGreaterThanOrEqual(10 - 1e-6);
+        expect(Math.max(gapX, gapY), `役のラベル ${role.id} と ${name} が 10px 離れない`).toBeGreaterThanOrEqual(10 - 1e-6);
       }
     }
   });

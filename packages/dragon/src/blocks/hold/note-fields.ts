@@ -12,7 +12,7 @@ import type { NotationLang } from "../../words";
 const ETH = "ETH";
 
 const MESSAGES: Record<NotationLang, string> = {
-  ja: "配管の図の箱のsubは、トークンの箱にだけ書ける。トークンの箱は、holdの残高の単位に名前を書いた箱",
+  ja: "お金の流れ図の箱のsubは、トークンの箱にだけ書ける。トークンの箱は、holdの残高の単位に名前を書いた箱",
   en: "In a pipe diagram, sub can be written only on a token box, a box whose name is the unit of a balance in hold",
 };
 

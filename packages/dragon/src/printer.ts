@@ -109,7 +109,7 @@ const partPrinters = cachedByReadings(
 /** 書き戻す処理を持つはずのブロック `owner` の読み方を読んでいない時の誤り。読んでいれば、書き戻す処理が無いことを示す */
 function missingPrinter(what: string, owner: string | undefined): Error {
   if (owner !== undefined && !readingLoaded(owner)) return new Error(messagesFor(DEFAULT_LANG).blockNotLoaded(owner));
-  return new Error(`${what} を書き戻す処理が無い`);
+  return new Error(`${what} を書き戻す処理がない`);
 }
 
 /**

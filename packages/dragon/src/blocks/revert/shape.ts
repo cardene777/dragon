@@ -9,7 +9,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   events: {
     revert: {
-      description: "いちばん内側で開いている呼び出しの呼ばれた者 box が reason で落ち、その呼び出しの内側の変更が元へ戻る。配管の図だけが書ける",
+      description: "いちばん内側で開いている呼び出しの呼ばれた者 box が reason で落ち、その呼び出しの内側の変更が元へ戻る。お金の流れ図だけが書ける",
       type: "object",
       additionalProperties: false,
       required: ["type", "box"],
