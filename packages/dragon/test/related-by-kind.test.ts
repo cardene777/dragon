@@ -131,7 +131,7 @@ it("related-runtime-skips-dist-in-urls", () => {
   expect(
     rules.some((rule) =>
       rule.test(
-        'const script = "https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js";',
+        'const script = "https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.97/dist/cdn/dragon.js";',
       ),
     ),
   ).toBe(false);

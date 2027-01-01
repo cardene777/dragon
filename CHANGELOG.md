@@ -6,25 +6,28 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ## [Unreleased]
 
+## [0.97.0] - 2027-01-01
+
 ### Breaking changes
 
-- Handwritten is the default look. To keep the classic look, pass `--design classic` or set `design: "classic"`. Run `dragon redraw page.html` to update older exported HTML.
-- Short JSON uses fields such as `boxes`, `lines`, and `steps`, depending on the kind. Use `dragon schema <kind>` to check the names and migrate inputs that use older short-form keys. Versioned canonical JSON remains supported.
+- Handwritten is the default look. To keep the classic look, pass `--design classic` or set `design: "classic"`. Run `dragon redraw page.html` to update older exported HTML (#4194)
+- Short JSON uses fields such as `boxes`, `lines`, and `steps`, depending on the kind. Use `dragon schema <kind>` to check the names and migrate inputs that use older short-form keys. Versioned canonical JSON remains supported (#4194)
 
 ### Changed
 
-- Display names match the site and documentation. Existing notation keywords still work.
-- Scene-based simulations show one diagram with a shared control strip and put the answer between the diagram and the controls.
-- The standalone script loads the font stylesheet next to it, including when opened through `file:`.
+- Display names match the site and documentation. Existing notation keywords still work (#4194)
+- Scene-based simulations show one diagram with a shared control strip and put the answer between the diagram and the controls (#4194)
+- The standalone script loads the font stylesheet next to it, including when opened through `file:` (#4194)
 
 ### Added
 
-- `dragon redraw` regenerates exported diagrams from their embedded JSON and updates CDN scripts to the installed version range.
-- Layer, mapping, network, step, Gantt, formula, gauge, heat map, key figure, before-and-after, comparison, nesting and breakdown diagrams.
-- Layout controls, details that open on press, and short JSON input. Recognized technologies have logos in layers and details.
-- Tree diagrams can show an organization chart.
-- Line charts choose a tighter axis for close positive values. Set `axis: zero` to start the axis at zero.
-- Diagrams that do not need a narrated sequence, such as layer diagrams, networks, and Gantt charts, can omit explicit steps.
+- Allocation diagrams (`stock`) show items being used up to make new ones, and contrast diagrams (`pairs`) line up the parts of two systems (#4178)
+- `dragon redraw` regenerates exported diagrams from their embedded JSON and updates CDN scripts to the installed version range (#4194)
+- Layer, mapping, network, step, Gantt, formula, gauge, heat map, key figure, before-and-after, comparison, nesting and breakdown diagrams (#4194)
+- Layout controls, details that open on press, and short JSON input. Recognized technologies have logos in layers and details (#4194)
+- Tree diagrams can show an organization chart (#4194)
+- Line charts choose a tighter axis for close positive values. Set `axis: zero` to start the axis at zero (#4194)
+- Diagrams that do not need a narrated sequence, such as layer diagrams, networks, and Gantt charts, can omit explicit steps (#4194)
 
 ### Fixed
 

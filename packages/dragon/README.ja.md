@@ -194,7 +194,7 @@ HTML のページに script の 1 行と、記法を書いた `<pre class="drago
 ```html
 <script
   type="module"
-  src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js"
+  src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.97/dist/cdn/dragon.js"
 ></script>
 
 <pre class="dragon">
@@ -559,7 +559,7 @@ HTMLは`<dg-box/>`を閉じないので、全ての要素を終わりのタグ�
 ```html
 <script
   type="module"
-  src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js"
+  src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.97/dist/cdn/dragon.js"
 ></script>
 
 <dg-sequence title="注文を受ける">
@@ -708,7 +708,7 @@ JSONとして読めない塊と、知らないボタンの名前を書いた塊�
 ```html
 <script
   type="module"
-  src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js"
+  src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.97/dist/cdn/dragon.js"
 ></script>
 
 <pre class="dragon" data-header>

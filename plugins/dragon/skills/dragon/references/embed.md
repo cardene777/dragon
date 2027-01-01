@@ -20,7 +20,7 @@ Add `data-header` to the `<pre class="dragon">` block. Blocks without it stay pl
 ```html
 <script
   type="module"
-  src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js"
+  src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.97/dist/cdn/dragon.js"
 ></script>
 
 <pre class="dragon" data-header>
@@ -93,7 +93,7 @@ Close every element with its end tag. HTML does not close `<dg-box/>`.
 ```html
 <script
   type="module"
-  src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js"
+  src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.97/dist/cdn/dragon.js"
 ></script>
 
 <dg-sequence title="Take an order">
