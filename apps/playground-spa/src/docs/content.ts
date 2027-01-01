@@ -115,7 +115,7 @@ export const COMMANDS: Partial<Record<SectionId, readonly (string | null)[]>> = 
     [
       "<script",
       '  type="module"',
-      '  src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.96/dist/cdn/dragon.js"',
+      '  src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.97/dist/cdn/dragon.js"',
       "></script>",
       "",
       '<pre class="dragon" data-header>',
