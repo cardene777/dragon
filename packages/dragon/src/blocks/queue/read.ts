@@ -130,7 +130,7 @@ export const reading: BlockReading<QueueMessages> = {
   messages: {
     ja: {
       queueShape: "queue は queue <ID> [order: <項目>, accept: <名前>] の形で書き、accept の名前を2つ以上書く時は accept: \"<名前>, <名前>\" と囲む",
-      tryLineShape: "line は line <待ち行列か機械の列>: <カード>, <カード> の形で書く",
+      tryLineShape: "line は line <待ち行列かブロックの列>: <カード>, <カード> の形で書く",
       chipElsewhere: (id, part) => `${id} はもう ${part} にある。カードは1か所にだけ置ける`,
       queueFull: (part, most) => `${part} は満杯で、カードは ${most} 枚までしか入らない`,
       blockFull: (part, most) => `${part} の1つのブロックに入れられるカードは ${most} 枚まで`,

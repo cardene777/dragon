@@ -11,7 +11,7 @@ export const shape: BlockShape = {
   events: {
     line: {
       description:
-        "列の図では列 box の並びを items に書き換える。チップは前に居た列から滑り、どの列にも居なかったチップは弾んで現れ、列から外れたチップは消える。items を空にした列の図の line は列を空にする。試す図では、待ち行列 part の中身を items の並びにするか、機械の列 part に items を入れた新しいブロックを足し、items を 1 つ以上書く。列の図と試す図だけが書ける",
+        "担当表では列 box の並びを items に書き換える。カードは前にいた列から滑り、どの列にも居なかったカードは弾んで現れ、列から外れたカードは消える。items を空にした担当表の line は列を空にする。シミュレーション図では、待ち行列 part の中身を items の並びにするか、ブロックの列 part に items を入れた新しいブロックを足し、items を1つ以上書く。担当表とシミュレーション図だけが書ける",
       type: "object",
       additionalProperties: false,
       required: ["type", "items"],

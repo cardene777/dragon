@@ -9,7 +9,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   events: {
     leaf: {
-      description: "葉を出す。木の図だけが書ける。書いた段で葉の箱が現れる。hash を書くと箱に値を出し、名札を葉の下の札に出す",
+      description: "葉を出す。ツリー図だけが書ける。書いたステップで葉の箱が現れる。hash を書くと箱に値を出し、IDを葉の下のラベルに出す",
       type: "object",
       additionalProperties: false,
       required: ["type", "id"],

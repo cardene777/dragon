@@ -15,7 +15,7 @@ export const shape: BlockShape = {
       ],
     },
     carry: {
-      description: "線の上を走る物。封筒 (メッセージや要求)、札 (名前のある値)、硬貨 (価値)、無し",
+      description: "線の上を走る物。手紙 (メッセージや要求)、ラベル (名前のある値)、コイン (価値)、無し",
       type: "object",
       additionalProperties: false,
       required: ["kind"],

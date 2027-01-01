@@ -245,7 +245,7 @@ describe("段の番号は枠線を避ける (#3525)", () => {
         const shown = shownAt(layout, step);
         expect(shown.length, `${file} の段 ${step} に見えている番号が無い`).toBeGreaterThan(0);
         return shown.flatMap((b) =>
-          frames.filter((f) => Math.abs(outlineDistance([b.x, b.y], f.rect)) < R + 0.5).map((f) => `${file} の段 ${step}: 段の番号 ${b.step + 1} が ${f.name} の枠線に乗る`),
+          frames.filter((f) => Math.abs(outlineDistance([b.x, b.y], f.rect)) < R + 0.5).map((f) => `${file} の段 ${step}: ステップの番号 ${b.step + 1} が ${f.name} の枠線に乗る`),
         );
       }),
     );

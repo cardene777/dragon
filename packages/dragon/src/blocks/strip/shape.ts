@@ -9,7 +9,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   field: { $ref: "#/definitions/strip" },
   definitions: {
-    plainStrip: { description: "時間軸の図でない図の中身の帯。物差しを書けない", properties: { meters: { $ref: "#/definitions/absent" } } },
+    plainStrip: { description: "タイムラインでない図の値の一覧。物差しを書けない", properties: { meters: { $ref: "#/definitions/absent" } } },
     strip: {
       type: "object",
       additionalProperties: false,
@@ -17,11 +17,11 @@ export const shape: BlockShape = {
       properties: {
         title: { $ref: "#/definitions/text" },
         fields: { type: "array", minItems: 1, items: { $ref: "#/definitions/text" } },
-        meters: { description: "物差しにする欄。時間軸の図だけが書ける", type: "array", minItems: 1, items: { $ref: "#/definitions/meter" } },
+        meters: { description: "物差しにする項目。タイムラインだけが書ける", type: "array", minItems: 1, items: { $ref: "#/definitions/meter" } },
       },
     },
     meter: {
-      description: "物差しの欄。line の割合の所に線を引き、set の値まで針と一緒に満ちる",
+      description: "物差しの項目。line の割合の所に線を引き、set の値まで針と一緒に満ちる",
       type: "object",
       additionalProperties: false,
       required: ["field", "line"],
@@ -31,7 +31,7 @@ export const shape: BlockShape = {
   },
   events: {
     strip: {
-      description: "中身の帯の欄の値と札",
+      description: "値の一覧の項目の値とラベル",
       type: "object",
       additionalProperties: false,
       required: ["type", "field"],

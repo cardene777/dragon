@@ -12,7 +12,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   definitions: {
     tryLook: {
-      description: "選べる図の見た目。scenes は場面を選ぶとやり取りの順が替わる図で、物を網の 1 本の道の節に、やり取りと答えを blocks.item に書く。書かない図は網と待ち行列で描く",
+      description: "選べる図の見た目。scenes は場面を選ぶとやり取りの順が替わる図で、物をネットワークの1本の道のノードに、やり取りと答えを blocks.item に書く。書かない図はネットワークと待ち行列で描く",
       type: "object",
       additionalProperties: false,
       properties: {

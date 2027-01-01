@@ -9,7 +9,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   events: {
     idea: {
-      description: "考えを出す。考えを広げる地図だけが書ける。書いた段で考えが現れ、親 (parent) から考えへの枝の線が引かれる。parent の無い考えが真ん中の題で、color は枝の線と葉の枠に引き継ぐ色",
+      description: "考えを出す。マインドマップだけが書ける。書いたステップで考えが現れ、親 (parent) から考えへの枝の線が引かれる。parent のない考えが真ん中のタイトルで、color は枝の線と葉の枠に引き継ぐ色",
       type: "object",
       additionalProperties: false,
       required: ["type", "id", "name"],

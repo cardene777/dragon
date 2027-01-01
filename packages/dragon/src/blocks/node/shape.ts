@@ -9,7 +9,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   events: {
     node: {
-      description: "1 つ以上の子から親を組む。木の図だけが書ける。書いた段で親の箱と、子から親への木の線が現れる",
+      description: "1つ以上の子から親を組む。ツリー図だけが書ける。書いたステップで親の箱と、子から親への木の線が現れる",
       type: "object",
       additionalProperties: false,
       required: ["type", "id"],

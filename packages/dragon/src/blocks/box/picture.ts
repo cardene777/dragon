@@ -732,9 +732,9 @@ export function drawnLayout(layout: PartLayout, diagram: DiagramModel, ctx: Ctx)
     ...(layout.picture.some((p) => p.badge)
       ? [
           ".dg-picture-number circle{fill:var(--bg);stroke:var(--receipt-key,var(--ink))}",
-          ".dg-picture-number text{fill:var(--ink)}",
+          ".dg-picture-number text{fill:var(--ink);font-family:var(--sans)}",
           ".dg-picture-number-main circle{fill:var(--receipt-key,var(--ink));stroke:var(--receipt-key,var(--ink))}",
-          ".dg-picture-number-main text{fill:var(--on-c,var(--bg))}",
+          ".dg-picture-number-main text{fill:var(--on-c,var(--bg));font-family:var(--sans)}",
         ]
       : []),
     ...(layout.picture.some((p) => p.selectionOutline)

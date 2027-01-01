@@ -9,7 +9,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   definitions: {
     path: {
-      description: "移れる道。送る側に始まりの印 start、受ける側に終わりの印 finish を書ける。どの段にも出ない道は点線で描き、運ぶ物を走らせない",
+      description: "移れる道。送る側に始まりの印 start、受ける側に終わりの印 finish を書ける。どのステップにも出ない道は点線で描き、運ぶ物を走らせない",
       type: "object",
       additionalProperties: false,
       required: ["from", "to"],

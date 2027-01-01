@@ -275,7 +275,7 @@ describe("dragon check --layout が配管の図の重なりを知らせる (#352
     expect(run([alice, router, call, lever, chip(150, 0)]).filter((b) => b.kind === "chip-over-part"), "部品から離れた札を知らせる").toEqual([]);
     // 知らせる文は札と弁を名指す
     const onValve = chips.find((b) => b.parts[1]?.kind === "valve");
-    expect(said(onValve, "ja"), "札が弁に重なる文").toMatch(new RegExp(`${LONG_TEXT}.*Alice.*弁`, "u"));
+    expect(said(onValve, "ja"), "札が弁に重なる文").toMatch(new RegExp(`${LONG_TEXT}.*Alice.*開閉の印`, "u"));
     expect(said(onValve, "en"), "札が弁に重なる英語の文").toMatch(/valve/u);
   });
 
@@ -306,7 +306,7 @@ describe("dragon check --layout が配管の図の重なりを知らせる (#352
     const mergedBreak = merged.find((b) => b.kind === "pipes-merged");
     expect(said(mergedBreak, "ja"), "2 本の管がまとまる文").toMatch(/Router → Pool1.*Router → Pool2/u);
     const nearBreak = near.find((b) => b.kind === "valve-near-pipe");
-    expect(said(nearBreak, "ja"), "弁が管に近すぎる文").toMatch(/Pool1 → USDC.*弁.*Pool1 → WETH/u);
+    expect(said(nearBreak, "ja"), "弁が管に近すぎる文").toMatch(/Pool1 → USDC.*開閉の印.*Pool1 → WETH/u);
     expect(said(nearBreak, "en"), "弁が管に近すぎる英語の文").toMatch(/valve.*Pool1 → USDC.*Pool1 → WETH/u);
   });
 });

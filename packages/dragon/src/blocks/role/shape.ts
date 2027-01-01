@@ -10,19 +10,19 @@ export const shape: BlockShape = {
   field: { type: "array", minItems: 1, items: { $ref: "#/definitions/role" } },
   definitions: {
     role: {
-      description: "役。チップを持たずに動く者で、箱の上に札として並び、段の中の role の出来事で光る",
+      description: "役。カードを持たずに動く者で、箱の上にラベルとして並び、ステップの中の role の出来事で光る",
       type: "object",
       additionalProperties: false,
       required: ["id"],
       properties: {
         id: { $ref: "#/definitions/id" },
-        note: { description: "役の札の名前の下の一言", $ref: "#/definitions/text" },
+        note: { description: "役のラベルの名前の下の一言", $ref: "#/definitions/text" },
       },
     },
   },
   events: {
     role: {
-      description: "この段で役 role が動く。列の図だけが書ける。役の札の縁が光る",
+      description: "このステップで役 role が動く。担当表だけが書ける。役のラベルの縁が光る",
       type: "object",
       additionalProperties: false,
       required: ["type", "role"],

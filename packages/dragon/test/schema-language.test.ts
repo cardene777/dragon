@@ -89,8 +89,8 @@ describe("原本の JSON の誤りの文の言葉", () => {
   it("json-errors-default-english", () => {
     // 言葉を渡さない時は英語の文で出す (#3338)。ja を渡した時は今の日本語の文のまま
     const expected: [string, string, Record<NotationLang, string>][] = [
-      ["書けない欄", "/blocks/box/0/colour", { en: "The colour field is not allowed", ja: "colour という欄は書けない" }],
-      ["要る欄", "/blocks/box/0/name", { en: "The name field is required", ja: "name の欄が要る" }],
+      ["書けない欄", "/blocks/box/0/colour", { en: "The colour field is not allowed", ja: "colour という項目は書けない" }],
+      ["要る欄", "/blocks/box/0/name", { en: "The name field is required", ja: "name の項目が要る" }],
       [
         "決まった値",
         "/blocks/box/0/color",
@@ -99,7 +99,7 @@ describe("原本の JSON の誤りの文の言葉", () => {
       [
         "道具より新しい版",
         "/version",
-        { en: "Version 9 diagrams are newer than this tool (version 2) and cannot be read. Update the tool", ja: "版 9 の図は、この道具 (版 2) より新しいので読めない。道具を新しくする" },
+        { en: "Version 9 diagrams are newer than this tool (version 2) and cannot be read. Update the tool", ja: "バージョン9の図は、このツール (バージョン2) より新しいので読めない。ツールを新しくする" },
       ],
     ];
     for (const [label, pointer, messages] of expected) {
@@ -215,7 +215,7 @@ describe("原本の JSON の誤りの文の言葉", () => {
 
   it("reports-object-constraints-in-both-languages", () => {
     for (const [lang, placement, missing] of [
-      ["ja", "欄を1つ以上書く", "unitを書く時はshapeの欄が要る"],
+      ["ja", "項目を1つ以上書く", "unitを書く時はshapeの項目が要る"],
       ["en", "Write at least 1 field", "The shape field is required when unit is present"],
     ] as const) {
       expect(errorsOf({ ...oauth(), placement: {} }, lang)).toContainEqual({

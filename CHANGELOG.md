@@ -17,6 +17,7 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 - Display names match the site and documentation. Existing notation keywords still work (#4194)
 - Scene-based simulations show one diagram with a shared control strip and put the answer between the diagram and the controls (#4194)
+- Japanese error messages, command usage, `dragon schema` descriptions, the notation guide, and the README use the same words as the website, and the editor lists its samples by kind (#4205, #4207, #4209)
 - The standalone script loads the font stylesheet next to it, including when opened through `file:` (#4194)
 
 ### Added

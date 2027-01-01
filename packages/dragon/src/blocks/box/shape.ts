@@ -24,7 +24,7 @@ export const shape: BlockShape = {
         amount: { $ref:"#/definitions/text" },
         sub: { $ref: "#/definitions/text" },
         example: {
-          description: "札で見せる図 (根の note が pop) の札の下に、灰色の帯で出す例 (#3877)。sub を持つ箱だけが持てる",
+          description: "ラベルで見せる図 (根の note が pop) のラベルの下に、灰色の帯で出す例。sub を持つ箱だけが持てる",
           $ref: "#/definitions/text",
         },
         color: { $ref: "#/definitions/color" },
@@ -33,10 +33,10 @@ export const shape: BlockShape = {
         border: { $ref: "#/definitions/boxBorder" },
         icon: { $ref: "#/definitions/iconField" },
         region: { $ref: "#/definitions/id" },
-        link: { description: "飛び先。描いた図ではこの箱がここへの link になる", $ref: "#/definitions/url" },
+        link: { description: "リンク先。描いた図ではこの箱がここへの link になる", $ref: "#/definitions/url" },
         block: { description: "使う人が足した、箱を元にしたブロックの名前。形と色はその定義から読む", $ref: "#/definitions/userBlockName" },
         order: {
-          description: "列の図の箱の並べ方。none は順番の無い置き場で、チップを格子に並べる。書かない箱は上から実行する札で、チップを line に書いた順に積む",
+          description: "担当表の箱の並べ方。none は順番のない置き場で、カードを格子に並べる。書かない箱は上から実行するラベルで、カードを line に書いた順に積む",
           enum: ["none"],
         },
         limit: {
@@ -46,11 +46,11 @@ export const shape: BlockShape = {
           maximum: LANE_MOST,
         },
         time: {
-          description: "回り続ける図の時計の文字盤の見た目 (shape: clock) と輪を開いた帯の見た目 (shape: band) の手順の長さと、列の図の階段の見た目 (shape: stairs) の層の時間",
+          description: "循環図の時計の文字盤の見た目 (shape: clock) と輪を開いた帯の見た目 (shape: band) の手順の長さと、担当表の階段の見た目 (shape: stairs) の層の時間",
           $ref: "#/definitions/boxTime",
         },
         mark: {
-          description: "持ち主ごとのカードの図の列で出す印の語。カードの mark でこの列を選ぶと、この列に載るそのカードの写しにこの語の札を出す",
+          description: "受け渡し図の列で出す印の言葉。カードの mark でこの列を選ぶと、この列に載るそのカードの写しにこの言葉のラベルを出す",
           $ref: "#/definitions/text",
         },
       },

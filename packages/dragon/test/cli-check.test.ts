@@ -108,7 +108,7 @@ const SIMILAR_CHECKED = await atLoad("似た名前の箱を持つ図を確かめ
   return { file, ran: await runCli(["check", file]) };
 });
 
-const JSON_PRINTED = await atLoad("誤りと知らせを JSON で出す", async () => {
+const JSON_PRINTED = await atLoad("エラーと知らせを JSON で出す", async () => {
   const brokenFile = place("broken.dragon", BROKEN);
   const similarFile = place("similar.dragon", SIMILAR);
   return {
@@ -274,7 +274,7 @@ const LINEUP_CHECKED = await atLoad("列の図の先の無い線の行と、先�
  * 線の行の正しい形の文を、矢印の後ろで名札が入る位置に返す。
  */
 describe("矢印の先を書き忘れた線の行 (#3468)", () => {
-  const EDGE_SHAPE = { en: "Write a line as <id> -> <id>: <label> [<attributes>]", ja: "線は <名札> -> <名札>: <線の名前> [<属性>] の形で書く" };
+  const EDGE_SHAPE = { en: "Write a line as <id> -> <id>: <label> [<attributes>]", ja: "線は <ID> -> <ID>: <線の名前> [<設定>] の形で書く" };
   const HEAD_REFUSAL = "cannot start with";
 
   /** 行の中で `marker` が始まる桁 (1 から数える) */

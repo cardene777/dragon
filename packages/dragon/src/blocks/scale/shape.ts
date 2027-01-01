@@ -41,7 +41,7 @@ export const shape: BlockShape = {
   },
   events: {
     now: {
-      description: "時間軸の図の今の時刻の針を、to の目盛りの終わりまで進める",
+      description: "タイムラインの今の時刻の針を、to の目盛りの終わりまで進める",
       type: "object",
       additionalProperties: false,
       required: ["type", "to"],
@@ -51,7 +51,7 @@ export const shape: BlockShape = {
       },
     },
     span: {
-      description: "時間軸の図の from から to の目盛りに、括弧と字を出す。shape が box なら印の列を囲み、字を縁の札にする",
+      description: "タイムラインの from から to の目盛りに、括弧と文字を出す。shape が box なら印の列を囲み、文字を縁のラベルにする",
       type: "object",
       additionalProperties: false,
       required: ["type", "from", "to", "text"],

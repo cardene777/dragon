@@ -10,7 +10,7 @@ export const shape: BlockShape = {
   field: { type: "array", minItems: 1, items: { $ref: "#/definitions/row" } },
   definitions: {
     row: {
-      description: "印の列。目盛りごとに印を 1 つ置き、empty の目盛りは空きの印にする",
+      description: "印の列。目盛りごとに印を1つ置き、empty の目盛りは空きの印にする",
       type: "object",
       additionalProperties: false,
       required: ["id", "name"],
@@ -24,7 +24,7 @@ export const shape: BlockShape = {
   },
   events: {
     mark: {
-      description: "時間軸の図の印の列 row の、from から to の目盛りの印の色を変える",
+      description: "タイムラインの印の列 row の、from から to の目盛りの印の色を変える",
       type: "object",
       additionalProperties: false,
       required: ["type", "row", "from", "to", "color"],

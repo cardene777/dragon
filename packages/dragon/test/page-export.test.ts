@@ -154,7 +154,7 @@ describe("mdから頁を書き出す (#3755)", () => {
     const image = pay?.querySelector("img");
     expect(
       { src: image?.getAttribute("src"), alt: image?.getAttribute("alt") },
-      "画像の file",
+      "画像のファイル",
     ).toEqual({ src: "parts/pic.png", alt: "絵" });
   });
 

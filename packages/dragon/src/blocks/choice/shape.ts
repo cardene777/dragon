@@ -10,7 +10,7 @@ export const shape: BlockShape = {
   field: { type: "array", minItems: 1, items: { $ref: "#/definitions/choice" } },
   definitions: {
     choice: {
-      description: "手順の図の判断。ひし形の中に問いを置き、出る線は 2 本まで",
+      description: "フロー図の判断。ひし形の中に問いを置き、出る線は2本まで",
       type: "object",
       additionalProperties: false,
       required: ["id", "name"],

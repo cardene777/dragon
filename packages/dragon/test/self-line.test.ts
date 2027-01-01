@@ -86,7 +86,7 @@ const SEQUENCE = ["sequence 自分で確かめる", "", "box 画面", "box API",
 describe("構成図で同じ箱へ戻る線を箱の下の輪で描く (#3186)", () => {
   it("architecture-self-line-no-overlaps", () => {
     for (const file of ["arch-self-loop.dragon", "self-line.dragon", "arch-self-below.dragon", "arch-self-region.dragon", "arch-self-side.dragon", "arch-self-wide.dragon"]) {
-      expect(report(renderDiagram(fixture(file)).overlaps), `${file} で字が重なる`).toEqual([]);
+      expect(report(renderDiagram(fixture(file)).overlaps), `${file} で文字が重なる`).toEqual([]);
     }
   });
 

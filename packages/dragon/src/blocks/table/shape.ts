@@ -11,14 +11,14 @@ import { ER_TABLES } from "./limits";
 
 export const shape: BlockShape = {
   field: {
-    description: "表どうしの関係の図の表。書いた順に左から右へ横 1 列に並べる",
+    description: "ER図の表。書いた順に左から右へ横1列に並べる",
     type: "array",
     minItems: ER_TABLES.least,
     items: { $ref: "#/definitions/erTable" },
   },
   definitions: {
     erTable: {
-      description: "表。id は項目を <表>.<項目> で名指すので . を持たない。color を書かない表は宣言した順に色の役を配る",
+      description: "表。id は項目を <表>.<項目> で指定するので . を持たない。color を書かない表は宣言した順に色の役を配る",
       type: "object",
       additionalProperties: false,
       required: ["id", "name", "fields"],
@@ -33,7 +33,7 @@ export const shape: BlockShape = {
       },
     },
     erField: {
-      description: "表の項目。key は鍵の印、ref は結びの先の <表>.<項目> で、結びを書いた項目が多い側、指した項目が 1 件の側になる",
+      description: "表の項目。key は鍵の印、ref は結びの先の <表>.<項目> で、結びを書いた項目が多い側、指した項目が1件の側になる",
       type: "object",
       additionalProperties: false,
       required: ["name", "value"],
@@ -45,28 +45,28 @@ export const shape: BlockShape = {
       },
     },
     erFieldRef: {
-      description: "表の項目を名指す <表>.<項目>",
+      description: "表の項目を指定する <表>.<項目>",
       type: "string",
       pattern: "^[^\\s\\[\\]「」=:.]+\\.[^\\s\\[\\]「」=:.,\"]+$",
     },
   },
   events: {
     lookup: {
-      description: "表どうしの関係の図で、項目 field の行と、その表の枠を光らせる",
+      description: "ER図で、項目 field の行と、その表の枠を光らせる",
       type: "object",
       additionalProperties: false,
       required: ["type", "field"],
       properties: { type: { const: "lookup" }, field: { $ref: "#/definitions/erFieldRef" } },
     },
     cell: {
-      description: "表どうしの関係の図で、項目 field の値を value に書き換える。書き換えた値は後の段にも残る",
+      description: "ER図で、項目 field の値を value に書き換える。書き換えた値は後のステップにも残る",
       type: "object",
       additionalProperties: false,
       required: ["type", "field", "value"],
       properties: { type: { const: "cell" }, field: { $ref: "#/definitions/erFieldRef" }, value: { $ref: "#/definitions/text" } },
     },
     formula: {
-      description: "表どうしの関係の図で、項目 field に式の札 text をその段から添える。札は後の段も残る",
+      description: "ER図で、項目 field に式のラベル text をそのステップから添える。ラベルは後のステップも残る",
       type: "object",
       additionalProperties: false,
       required: ["type", "field", "text"],

@@ -12,7 +12,7 @@ export const shape: BlockShape = {
   },
   events: {
     calc: {
-      description: "box が入る値 in を出る値 out に換算する。両側は数と単位で書き、比率は out を in で割った数。配管の図だけが書ける",
+      description: "box が入る値 in を出る値 out に換算する。両側は数と単位で書き、比率は out を in で割った数。お金の流れ図だけが書ける",
       type: "object",
       additionalProperties: false,
       required: ["type", "box", "in", "out"],

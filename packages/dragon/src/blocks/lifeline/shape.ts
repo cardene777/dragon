@@ -12,12 +12,12 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   definitions: {
     sequenceLook: {
-      description: "時系列図の見た目。pipe は生存線を管で描くパイプ図の部品で並べて描き、列の頭の下に値の持ち分 (hold) の器と札を置く。書かない図は今の見た目で描く",
+      description: "シーケンス図の見た目。pipe は生存線を管で描くお金の流れ図の部品で並べて描き、列の頭の下に値の持ち分 (hold) の器とラベルを置く。書かない図は今の見た目で描く",
       type: "object",
       additionalProperties: false,
       required: ["shape"],
       properties: {
-        shape: { description: "時系列図の見た目の名前", enum: [...SEQUENCE_SHAPES] },
+        shape: { description: "シーケンス図の見た目の名前", enum: [...SEQUENCE_SHAPES] },
       },
     },
   },

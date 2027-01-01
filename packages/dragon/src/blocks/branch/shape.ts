@@ -10,7 +10,7 @@ export const shape: BlockShape = {
   field: { type: "array", minItems: 1, items: { $ref: "#/definitions/branch" } },
   definitions: {
     branch: {
-      description: "枝。帯の左に名札と添え書きを置く",
+      description: "ブランチ。帯の左にIDと説明を置く",
       type: "object",
       additionalProperties: false,
       required: ["id"],
@@ -22,7 +22,7 @@ export const shape: BlockShape = {
   },
   events: {
     branch: {
-      description: "枝を切る。枝分かれの図だけが書ける。枝の札を from の commit へ置き、HEAD をその枝へ移す",
+      description: "ブランチを切る。Gitのブランチ図だけが書ける。ブランチのラベルを from の commit へ置き、HEAD をそのブランチへ移す",
       type: "object",
       additionalProperties: false,
       required: ["type", "branch", "from"],

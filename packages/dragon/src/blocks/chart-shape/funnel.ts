@@ -20,8 +20,8 @@ export interface FunnelText {
 export const FUNNEL_TEXT: Readonly<Record<NotationLang, FunnelText>> = {
   ja: {
     rises: (item, value, before, beforeValue) =>
-      `漏斗の見た目 (shape: funnel) では、${item} の値 ${value} を前の項目 ${before} の値 ${beforeValue} より大きくできない。項目は減っていく順に宣言する`,
-    unset: (item) => `ファネルの見た目 (shape: funnel) では、${item} の値をどれかのステップの set の行で書く。値のない項目は図に出ない`,
+      `ファネル図 (shape: funnel) では、${item} の値 ${value} を前の項目 ${before} の値 ${beforeValue} より大きくできない。項目は減っていく順に宣言する`,
+    unset: (item) => `ファネル図 (shape: funnel) では、${item} の値をどれかのステップの set の行で書く。値のない項目は図に出ない`,
   },
   en: {
     rises: (item, value, before, beforeValue) =>

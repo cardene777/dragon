@@ -1774,7 +1774,7 @@ describe("列の図を卓の形で並べる (#3351)", () => {
         ["裏1、裏2を足した", "blue"],
         ["自分は4番目", "amber"],
       ],
-      ビルダーC: [["自分が無い", "amber"]],
+      ビルダーC: [["自分がない", "amber"]],
     };
     // 一言は図の言葉で書くので、日本語の見本は日本語で描く
     const rendered = render(exampleJson("auction.json"), "ja");

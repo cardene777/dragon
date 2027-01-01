@@ -73,7 +73,7 @@ describe("原本の版2 (#3346)", () => {
       expect(diagram.version, `${kind}: 版2へ移していない`).toBe(2);
       expect(Object.keys(diagram).filter((key) => !ROOT_FIELDS.includes(key)), `${kind}: 版2の根に無い欄`).toEqual([]);
       expect(diagram.blocks, `${kind}: blocks の欄`).toEqual(expectedBlocks(source));
-      expect(diagram.steps, `${kind}: 段`).toEqual(source.steps);
+      expect(diagram.steps, `${kind}: ステップ`).toEqual(source.steps);
       expect(result.warnings.length, `${kind}: 版1を移した警告の数`).toBe(1);
       expect(result.warnings[0], `${kind}: 警告が移した版を示さない`).toMatch(/1.*2/u);
     }

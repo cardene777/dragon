@@ -9,7 +9,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   events: {
     swap: {
-      description: "箱の下の小さな字の書き換え",
+      description: "箱の下の小さな文字の書き換え",
       type: "object",
       additionalProperties: false,
       required: ["type", "box", "text"],
@@ -17,7 +17,7 @@ export const shape: BlockShape = {
         type: { const: "swap" },
         box: { $ref: "#/definitions/id" },
         text: { $ref: "#/definitions/text" },
-        color: { description: "時間軸の図の節目の丸の色", $ref: "#/definitions/color" },
+        color: { description: "タイムラインの節目の丸の色", $ref: "#/definitions/color" },
       },
     },
   },

@@ -9,7 +9,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   events: {
     delete: {
-      description: "枝を消す。枝分かれの図だけが書ける。消した段から後は枝の札を描かず、どの札からも辿れなくなった commit を点線の丸にする",
+      description: "ブランチを消す。Gitのブランチ図だけが書ける。消したステップから後はブランチのラベルを描かず、どのラベルからもたどれなくなった commit を点線の丸にする",
       type: "object",
       additionalProperties: false,
       required: ["type", "branch"],

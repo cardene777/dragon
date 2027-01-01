@@ -9,7 +9,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   events: {
     pick: {
-      description: "列 box を選ぶ。列の図だけが書ける。列の縁に色が付き、ほかの列が薄くなる",
+      description: "列 box を選ぶ。担当表だけが書ける。列の縁に色が付き、ほかの列が薄くなる",
       type: "object",
       additionalProperties: false,
       required: ["type", "box"],

@@ -167,7 +167,7 @@ describe("寄って追う窓を読める大きさまで引く (#3871)", () => {
         for (let s = 0; s < p.steps; s++) {
           const px = p.scaleAt(s) * SMALLEST_TEXT_SIZE;
           if (px < READABLE_PX - 0.01)
-            small.push(`${name} (幅 ${width}) の段 ${s + 1} の一番小さい字 ${round(px)}px`);
+            small.push(`${name} (幅 ${width}) の段 ${s + 1} の一番小さい文字 ${round(px)}px`);
         }
         releasePlaced();
       }

@@ -98,11 +98,11 @@ export const shape: BlockShape = {
           enum: [...LINE_TAGS],
         },
         back: {
-          description: "折れ線の図の地。strips は段ごとの帯、sheet は1枚の紙",
+          description: "折れ線の図の背景。strips はステップごとの帯、sheet は1枚の紙",
           enum: [...LINE_BACKS],
         },
         align: {
-          description: "漏斗の図の棒のそろえ方。center は真ん中、left は左にそろえる",
+          description: "ファネル図の棒のそろえ方。center は真ん中、left は左にそろえる",
           enum: [...FUNNEL_ALIGNS],
         },
         pattern: { $ref: "#/definitions/fillPattern" },
@@ -113,7 +113,7 @@ export const shape: BlockShape = {
         mark: { description: "点で数える図の点の形", enum: [...DOT_MARKS] },
         form: { description: "ウォーターフォール図の増減の見せ方", enum: [...WATERFALL_FORMS] },
         items: {
-          description: "比べる項目。宣言した順に、ドーナツは 12 時の向きから時計回りに、横棒は上から並べる",
+          description: "比べる項目。宣言した順に、ドーナツは12時の向きから時計回りに、横棒は上から並べる",
           type: "array",
           minItems: 1,
           maxItems: CHART_ITEMS_MOST * (CHART_ITEMS_MOST + 1),
@@ -127,7 +127,7 @@ export const shape: BlockShape = {
       enum: [...FILL_PATTERNS],
     },
     chartItem: {
-      description: "量の図の項目。name は凡例と棒の左に出す名前で、color を書かない項目は宣言した順に色の役を配る",
+      description: "グラフの項目。name は凡例と棒の左に出す名前で、color を書かない項目は宣言した順に色の役を配る",
       type: "object",
       additionalProperties: false,
       required: ["id", "name"],
@@ -146,7 +146,7 @@ export const shape: BlockShape = {
         },
         mark: {
           description:
-            "折れ線の図での点の形。circle は数を書いた丸、box は数を書いた札、text は点と数、dot は小さい点、none は点なし",
+            "折れ線の図での点の形。circle は数を書いた丸、box は数を書いたラベル、text は点と数、dot は小さい点、none は点なし",
           enum: [...ITEM_MARKS],
         },
       },

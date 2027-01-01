@@ -333,7 +333,7 @@ describe("試す図の記録の列を横に並べる (#3506)", () => {
     expect(en, "quick-start.en.md に side の行の説明が無い").not.toBe("");
     expect(ja, "quick-start.md に side の行の説明が無い").not.toBe("");
     expect(en, "quick-start.en.md の side の行の説明が、待ち列の残りの幅を記録の列 (log) にも渡すと書かない").toMatch(/rest goes to the route, chain, and log/u);
-    expect(ja, "quick-start.md の side の行の説明が、待ち列の残りの幅を記録の列にも渡すと書かない").toContain("残りの幅を網と機械の列と記録の列に渡す");
+    expect(ja, "quick-start.md の side の行の説明が、待ち列の残りの幅を記録の列にも渡すと書かない").toContain("残りの幅をネットワークとブロックの列と記録の列に渡し");
   });
 });
 

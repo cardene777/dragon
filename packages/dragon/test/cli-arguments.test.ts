@@ -94,7 +94,7 @@ describe("図の file の数 (#3007)", () => {
     const tried = EXTRA_FILES.get();
     // 言葉なしは既定の英語で断る (#3338)。日本語の文は ja を渡して確かめる
     for (const [extra, head, usage] of [
-      [["--lang", "ja"], "図の file は 1 つだけ渡す。余分な引数: b.json", /^使い方: dragon export /u],
+      [["--lang", "ja"], "図のファイルは1つだけ渡す。余分な引数: b.json", /^使い方: dragon export /u],
       [[], "Pass only one diagram file. Extra arguments: b.json", /^Usage: dragon export /u],
       [["--lang", "en"], "Pass only one diagram file. Extra arguments: b.json", /^Usage: dragon export /u],
     ] as const) {
@@ -109,7 +109,7 @@ describe("図の file の数 (#3007)", () => {
   it("cli-lists-every-extra-file", () => {
     const ran = EVERY_EXTRA_FILE.get();
     expect(ran.code).toBe(2);
-    expect(ran.first).toBe("図の file は 1 つだけ渡す。余分な引数: out more.json");
+    expect(ran.first).toBe("図のファイルは1つだけ渡す。余分な引数: out more.json");
     expect(ran.written).toEqual([]);
   });
 });
@@ -138,10 +138,10 @@ describe("設定の値 (#3011)", () => {
     for (const [options, first] of [
       [["--theme", "blue"], "使えない値: --theme blue (light か dark)"],
       [["--palette", "blue"], `使えない値: --palette blue (${palettes})`],
-      [["--width", "abc"], "使えない値: --width abc (0 より大きい数)"],
-      [["--width", "0"], "使えない値: --width 0 (0 より大きい数)"],
-      [["--fps", "abc"], "使えない値: --fps abc (0 より大きい数)"],
-      [["--gif-fps", "0"], "使えない値: --gif-fps 0 (0 より大きい数)"],
+      [["--width", "abc"], "使えない値: --width abc (0より大きい数)"],
+      [["--width", "0"], "使えない値: --width 0 (0より大きい数)"],
+      [["--fps", "abc"], "使えない値: --fps abc (0より大きい数)"],
+      [["--gif-fps", "0"], "使えない値: --gif-fps 0 (0より大きい数)"],
     ] as const) {
       expectRejected(tried, [...options, "--lang", "ja"], first, JA_USAGE);
     }

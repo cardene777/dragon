@@ -366,7 +366,7 @@ describe("場面の図を頁で送る (#3873)", () => {
       ).toEqual(SAMPLE_ROWS[scene]);
       const firstTop = got.rows[0]?.box.top ?? 0;
       for (const lane of got.lanes)
-        expect(lane.box.bottom, `物の札 ${lane.name} がやり取りの札の下に在る`).toBeLessThanOrEqual(
+        expect(lane.box.bottom, `物のラベル ${lane.name} がやり取りの札の下に在る`).toBeLessThanOrEqual(
           firstTop + 1,
         );
       for (const row of got.rows) {

@@ -18,24 +18,24 @@ export const shape: BlockShape = {
       if: { not: { required: ["shape"] } },
       then: { properties: { table: { $ref: "#/definitions/absent" } } },
       properties: {
-        shape: { description: "見た目。scatter は課題を点数どおりの点で打つ (#3637)。書かない図は札を区画へ置く", enum: ["scatter"] },
+        shape: { description: "見た目。scatter は課題を点数どおりの点で打つ。書かない図はラベルをマスへ置く", enum: ["scatter"] },
         table: { description: "none は点数で点を打つ見た目の置く前の課題の表を出さない", enum: ["none"] },
         axes: {
-          description: "横の軸と縦の軸の順の 2 つの軸",
+          description: "横の軸と縦の軸の順の2つの軸",
           type: "array",
           minItems: MATRIX_AXES,
           maxItems: MATRIX_AXES,
           items: { $ref: "#/definitions/matrixAxis" },
         },
         items: {
-          description: "課題。書いた順に置く前の一覧へ上から並べ、段の中の line の出来事で区画へ置く",
+          description: "課題。書いた順に置く前の一覧へ上から並べ、ステップの中の line の出来事でマスへ置く",
           type: "array",
           items: { $ref: "#/definitions/matrixItem" },
         },
       },
     },
     matrixAxis: {
-      description: "2つの軸で置く図の軸。from は軸の始まりの小さい側の字、to は矢印の先の大きい側の字。reverse の軸は大きい値の側を左か下にする",
+      description: "4象限マトリクスの軸。from は軸の始まりの小さい側の文字、to は矢印の先の大きい側の文字。reverse の軸は大きい値の側を左か下にする",
       type: "object",
       additionalProperties: false,
       required: ["name"],

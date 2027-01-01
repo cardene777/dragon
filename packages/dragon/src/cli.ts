@@ -193,12 +193,12 @@ const CLI_TEXT: Record<NotationLang, CliText> = {
     redrawUsage: [
       "使い方: dragon redraw <HTMLのfile> [HTMLのfile…] [設定]",
       "  書き出したHTMLを今の見た目で描き直す。CDNを読むページはURLのバージョンを替える",
-      "  --out <dir>        元のfileを保ち、指定したdirへ同じ名前で書く",
+      "  --out <dir>        元のファイルを保ち、指定したフォルダへ同じ名前で書く",
       `  --design <名前>    見た目 (${DESIGN_NAMES})`,
       `  --palette <名前>   色味 (${PALETTE_NAMES})`,
       `  --line <名前>      線の描き方 (${LINE_NAMES})`,
-      "  --theme <明暗>     lightかdark",
-      "  --lang <言葉>      jaかen",
+      "  --theme <明暗>     light か dark",
+      "  --lang <言葉>      ja か en",
     ].join("\n"),
     redraw: {
       unsupported: "書き出した図もdragonのCDNを読むscriptも見つからない",
@@ -239,8 +239,8 @@ const CLI_TEXT: Record<NotationLang, CliText> = {
     convertUsage: [
       "使い方: dragon convert <file (.dragonか.mdか.html)> [設定]",
       "  .dragonの記法はHTMLの形の図に、.mdのページは<dragon-page>のHTMLのページに、.htmlは記法かmdのページに変える",
-      "  --out <file>       書き出すfile (既定は標準出力)",
-      "  --lang <言葉>      エラーの文の言葉 (jaかen)。既定はen",
+      "  --out <file>       書き出すファイル (既定は標準出力)",
+      "  --lang <言葉>      エラーの文の言葉 (ja か en)。既定は en",
     ].join("\n"),
     cannotConvert: (path) => `変えられないfile: ${path} (.dragonか.mdか.htmlのfileを渡す)`,
     iconUsage: [

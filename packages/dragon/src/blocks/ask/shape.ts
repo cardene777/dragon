@@ -9,7 +9,7 @@ import type { BlockShape } from "../block";
 export const shape: BlockShape = {
   events: {
     ask: {
-      description: "入力の帯の欄の値 values (欄の順) でチップを作って送る。試す図だけが書ける。書き手の例として読み手の送る操作を書く",
+      description: "入力欄の項目の値 values (項目の順) でカードを作って送る。シミュレーション図だけが書ける。書き手の例として読み手の送る操作を書く",
       type: "object",
       additionalProperties: false,
       required: ["type", "values"],
@@ -19,7 +19,7 @@ export const shape: BlockShape = {
       },
     },
     item: {
-      description: "チップ item の欄の値を values に書き換える。試す図だけが書ける。読み手の書き換えと同じ",
+      description: "カード item の項目の値を values に書き換える。シミュレーション図だけが書ける。読み手の書き換えと同じ",
       type: "object",
       additionalProperties: false,
       required: ["type", "item", "values"],

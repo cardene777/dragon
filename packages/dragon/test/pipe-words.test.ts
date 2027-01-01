@@ -121,11 +121,11 @@ describe("配管の図の語を呼ぶ側が渡す (#3584)", () => {
   it("pipe-words-fold-replaced", () => {
     const source = notation("aggregator.dragon");
     const before = render(source);
-    const after = render(source, { fold: "内側の{steps}ステップと{parties}人", open: "押して開く", foldTitle: "{name}の内側のステップ" });
-    const folded = /内側の(\d+)段と(\d+)人/u.exec(before.svg);
+    const after = render(source, { fold: "中の{steps}回と{parties}人", open: "押して開く", foldTitle: "{name}の内側のステップ" });
+    const folded = /内側の(\d+)ステップと(\d+)人/u.exec(before.svg);
     expect(folded, "見本の集約の図にまとめた枠の文が無い (走査の空振り)").not.toBeNull();
-    expect(after.svg, "まとめた枠の文に数を差し込んで描かない").toContain(`内側の${folded?.[1]}ステップと${folded?.[2]}人`);
-    expect(after.svg, "まとめた枠の今の文が残る").not.toMatch(/内側の\d+段と\d+人/u);
+    expect(after.svg, "まとめた枠の文に数を差し込んで描かない").toContain(`中の${folded?.[1]}回と${folded?.[2]}人`);
+    expect(after.svg, "まとめた枠の今の文が残る").not.toMatch(/内側の\d+ステップと\d+人/u);
     expect(count(after.svg, "押して開く"), "押すと開くの語を渡した語で描かない").toBe(count(before.svg, "押すと開く"));
     expect(count(after.svg, "押すと開く"), "押すと開くの今の語が残る").toBe(0);
     const titles = after.diagram.steps.map((step) => step.title);

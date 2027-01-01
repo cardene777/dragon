@@ -4,6 +4,7 @@ import { pipeReader } from "../src/layout/pipe/reader-layout";
 import { withDesign, withReaderParts } from "../src/look/design";
 import { READER_LOOK } from "../src/look/typography";
 import { toModel } from "../src/model";
+import { drawDiagram } from "../src/render/draw";
 import { parseNotation } from "../src/parser";
 import "../src/kind-use/pipe";
 import "../src/core";
@@ -104,5 +105,14 @@ describe("pipe boxes and amount labels", () => {
       { step: 1, text: "30", atEnd: true },
       { step: 2, text: "50", atEnd: true },
     ]);
+  });
+
+  it("draws the step numbers in the diagram's own font", () => {
+    const parsed = parseNotation(source, { lang: "en" });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+    const { svg } = drawDiagram(parsed.diagram, { lang: "en" });
+    expect(svg).toContain("data-picture-number");
+    for (const name of ["dg-picture-number", "dg-picture-number-main"])
+      expect(svg).toMatch(new RegExp(`\\.${name} text\\{[^}]*font-family:var\\(--sans\\)`, "u"));
   });
 });

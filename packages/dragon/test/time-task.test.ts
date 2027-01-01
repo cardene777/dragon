@@ -2,7 +2,7 @@
 /**
  * タイムラインの作業の棒 (#3562)。
  *
- * タイムラインの最初の `step` より前に `task <名札> as <名前> <範囲> [color: <色>]` の行を書くと、作業が 1 つずつ自分の行を持ち、
+ * タイムラインの最初の `step` より前に `task <ID> as <名前> <範囲> [color: <色>]` の行を書くと、作業が 1 つずつ自分の行を持ち、
  * 範囲の目盛りの上に続いた太い棒で描かれる。行の左に作業の名前、棒の中に期間の字が出て、針が通った分の棒が濃く塗られる。
  * 範囲は `mark` と `span` と同じく 0 から数える目盛りで、`0-2` か `13` と書く。原本は作業を種類の欄 `time` の `tasks` (版2では `blocks.task`) に持つ。
  * 作業を持つ図は印の列 (`row`) を持たなくても描け、印の列と作業の行は宣言した順に上から並ぶ。
@@ -661,7 +661,7 @@ describe("工程表の見本 (#3562)", () => {
     // 書き方の文書と、task の行の書き方
     // 種類ごとの書き方は README から記法の手引きへ移した (#3881)
     const forms: [string, string][] = [
-      ["packages/dragon/examples/quick-start.md", "`task <名札> as <名前> <範囲>"],
+      ["packages/dragon/examples/quick-start.md", "`task <ID> as <名前> <範囲>"],
       ["packages/dragon/examples/quick-start.en.md", "`task <id> as <name> <range>"],
       ["plugins/dragon/skills/dragon/references/kinds/time.md", "`task <id> as <name> <range>"],
     ];

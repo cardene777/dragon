@@ -17,7 +17,7 @@ export const shape: BlockShape = {
         body: { $ref: "#/definitions/text" },
         code: { $ref: "#/definitions/text" },
         sources: {
-          description: "段の出典。読み上げの段の一覧に、名前を URL への link にして書いた順に出す",
+          description: "ステップの出典。読み上げのステップの一覧に、名前を URL への link にして書いた順に出す",
           type: "array",
           minItems: 1,
           items: { $ref: "#/definitions/source" },
