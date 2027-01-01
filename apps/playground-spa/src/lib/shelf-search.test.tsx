@@ -22,7 +22,7 @@ it("finds every sample of a kind by its name and by the other names people know 
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, query);
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    return [...host.querySelectorAll(".pg-group-title")].map((title) => title.textContent!);
+    return [...host.querySelectorAll(".pg-group-title")].map((title) => title.textContent);
   };
   const samples = (): number => host.querySelectorAll('[data-playground^="sample-"]').length;
   const all = groupsFor("").length;

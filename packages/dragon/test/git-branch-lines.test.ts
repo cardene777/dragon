@@ -135,7 +135,7 @@ function laid(text: string, lang: "ja" | "en" = "ja"): GitLaid {
  */
 function problems(file: string, text: string, lang: "ja" | "en"): string[] {
   const head = (step: number, said: string): string =>
-    lang === "ja" ? `段 ${step}: ${said}` : `Step ${step}: ${said}`;
+    lang === "ja" ? `ステップ${step}: ${said}` : `Step ${step}: ${said}`;
   return checkText(file, text, "notation", lang, { layout: head }).map(problemLine);
 }
 
