@@ -36,7 +36,7 @@ export function createDiagramActions(document, host, source, diagram, notify, lo
 
   /** 書き出す部品を読む。読む処理を渡さない置き方では、形式`format`を作れないと断る */
   const captureFor = (format) => {
-    if (!loadCapture) throw new Error(`この頁は${format}を作る書き出す部品を読めません`);
+    if (!loadCapture) throw new Error(`このページは${format}を作る書き出す部品を読めません`);
     return loadCapture();
   };
   /**
@@ -150,7 +150,7 @@ export function createDiagramActions(document, host, source, diagram, notify, lo
     if (!FORMATS.includes(format))
       throw new RangeError(`format must be one of ${FORMATS.join(", ")}, got ${String(format)}`);
     if (!loadCapture && CAPTURE_FORMATS.includes(format))
-      throw new Error(`この頁は${format}を作る書き出す部品を読めません`);
+      throw new Error(`このページは${format}を作る書き出す部品を読めません`);
     if (disposed) throw new Error("取り除いた図はエクスポートできません");
     if (busy) throw new Error("エクスポートの途中です");
     busy = true;

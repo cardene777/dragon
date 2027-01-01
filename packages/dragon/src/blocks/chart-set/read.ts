@@ -191,14 +191,14 @@ export const reading: BlockReading<ChartSetMessages> = {
     const count = tooManyDots(dots.totals, unit);
     if (count !== undefined) throw fail(head, given?.at ?? 0, state.m.chartDotsTooMany(count, unit));
   },
-  read: none("量の図の set の行は、中身の帯の欄の値の語なので行の形 (take) で読む"),
+  read: none("グラフの set の行は、値の一覧の項目の値の語なので行の形 (take) で読む"),
   print: { events: { set: (e) => `set ${e.item}: ${e.value}` } },
   messages: {
     ja: {
-      chartSetShape: "量の図の値は段の中に set <項目>: <値> の形で書く",
+      chartSetShape: "グラフの値はステップの中に set <項目>: <値> の形で書く",
       chartUndeclaredItem: (id) => `${id} という項目は宣言していない。最初の step より前に item ${id} の行で宣言する`,
       chartSetWhole: (id) => `${id} の値は内訳の値を足した数になる。set は内訳の項目にだけ書く`,
-      chartSetAmount: (value) => `${value} は量の図の値に書けない。値は 0 以上の数で、単位を付けずに書く`,
+      chartSetAmount: (value) => `${value} はグラフの値に書けない。値は0以上の数で、単位を付けずに書く`,
       chartFunnelRises: FUNNEL_TEXT.ja.rises,
       chartFunnelUnset: FUNNEL_TEXT.ja.unset,
       chartDotsTooMany: DOTS_TEXT.ja.tooMany,

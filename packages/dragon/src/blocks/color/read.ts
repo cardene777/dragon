@@ -27,8 +27,8 @@ export function readLook(source: SourceLine, attrs: Map<string, Attr>, m: Messag
 }
 
 export const reading: BlockReading<ColorMessages> = {
-  read: none("色は箱と区画の行の属性で、行の頭の語を持たない。箱と区画の行を読む処理が readLook を呼ぶ"),
-  print: none("色は箱と区画の行の属性で、箱と区画の宣言を書き戻す処理が color の鍵を書く"),
+  read: none("色は箱と区画の行の設定で、行の先頭の語を持たない。箱と区画の行を読む処理が readLook を呼ぶ"),
+  print: none("色は箱と区画の行の設定で、箱と区画の宣言を書き戻す処理が color の鍵を書く"),
   messages: {
     ja: { badColor: `color は ${list(COLORS)} のどれか` },
     en: { badColor: `color is one of ${list(COLORS)}` },

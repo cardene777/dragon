@@ -24,8 +24,8 @@ export interface LineText {
 
 export const LINE_TEXT: Readonly<Record<NotationLang, LineText>> = {
   ja: {
-    fewSteps: `折れ線の見た目 (shape: line) は段を ${LINE_STEPS_LEAST} つ以上書く。段の 1 つが時間の軸の点の 1 つになり、点が 2 つあって線を引ける`,
-    unset: (item) => `折れ線の見た目 (shape: line) では、${item} の値をどれかの段の set の行で書く。値の無い項目は線を引けない`,
+    fewSteps: `折れ線の見た目 (shape: line) はステップを ${LINE_STEPS_LEAST} つ以上書く。ステップの1つが時間の軸の点の1つになり、点が2つあって線を引ける`,
+    unset: (item) => `折れ線の見た目 (shape: line) では、${item} の値をどれかのステップの set の行で書く。値のない項目は線を引けない`,
     none: "折れ線の見た目 (shape: line) には none の値を書けない。none はどの項目にも入らない数で、時間の軸の上に置けない",
   },
   en: {

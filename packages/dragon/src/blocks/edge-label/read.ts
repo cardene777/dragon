@@ -29,8 +29,8 @@ export function readSide(source: SourceLine, attrs: Map<string, Attr>, m: Messag
 }
 
 export const reading: BlockReading<EdgeLabelMessages> = {
-  read: none("線の名前と置く側は線の行の一部で、行の頭の語を持たない。線の行を読む処理が readLabel と readSide を呼ぶ"),
-  print: none("線の名前と置く側は線の行の一部で、線の行を書き戻す処理が : <線の名前> と side の属性を書く"),
+  read: none("線の名前と置く側は線の行の一部で、行の先頭の語を持たない。線の行を読む処理が readLabel と readSide を呼ぶ"),
+  print: none("線の名前と置く側は線の行の一部で、線の行を書き戻す処理が : <線の名前> と side の設定を書く"),
   messages: {
     ja: { emptyLabel: "線の : の後ろに線の名前を書く。名前を書かない時は : も書かない", badSide: `side は ${list(SIDES)} のどれか` },
     en: { emptyLabel: "Write the label after the : of a line, or leave out the : as well", badSide: `side is one of ${list(SIDES)}` },

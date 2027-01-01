@@ -121,11 +121,11 @@ export const reading: BlockReading<IdeaMessages> = {
   },
   messages: {
     ja: {
-      ideaShape: "idea は idea <名札> as <名前> of <親> [color: <色>] の形で書く",
-      noParentIdea: (id) => `${id} という考えはまだ書いていない。親は前に idea の行で書いた名札にする`,
-      twoCentres: (id, centre) => `${id} は 2 つ目の真ん中の題になる。of の無い idea は ${centre} の 1 つだけにし、${id} には of <親> を書く`,
-      noCentre: "of の無い idea の行で、真ん中の題を 1 つ書く",
-      tooDeep: (id, levels) => `${id} は真ん中の題から数えて ${levels + 1} 段目になる。考えは題、枝、葉の ${levels} 段まで書ける`,
+      ideaShape: "idea は idea <ID> as <名前> of <親> [color: <色>] の形で書く",
+      noParentIdea: (id) => `${id} という考えはまだ書いていない。親は前に idea の行で書いたIDにする`,
+      twoCentres: (id, centre) => `${id} は2つ目の真ん中のタイトルになる。of のない idea は ${centre} の1つだけにし、${id} には of <親> を書く`,
+      noCentre: "of のない idea の行で、真ん中のタイトルを1つ書く",
+      tooDeep: (id, levels) => `${id} は真ん中のタイトルから数えて ${levels + 1} 階層目になる。考えはタイトル、枝、葉の ${levels} 階層まで書ける`,
     },
     en: {
       ideaShape: "Write an idea as idea <id> as <name> of <parent> [color: <color>]",

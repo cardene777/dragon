@@ -91,32 +91,32 @@ const plural = (count: number, word: string): string => `${count} ${word}${count
 
 const ja: CoreFieldMessages = {
   ...READ_MESSAGES.ja,
-  additionalProperties: (key) => `${key} という欄は書けない`,
-  required: (key) => `${key} の欄が要る`,
+  additionalProperties: (key) => `${key} という項目は書けない`,
+  required: (key) => `${key} の項目が要る`,
   enum: (values) => `${values.join(" / ")} のどれかにする`,
   type: (type) => TYPES_JA[type] ?? `${type} にする`,
-  minLength: (limit) => `${limit} 字以上書く`,
-  maxLength: (limit) => `${limit} 字までにする`,
+  minLength: (limit) => `${limit} 文字以上書く`,
+  maxLength: (limit) => `${limit} 文字までにする`,
   pattern: (forbidden) =>
-    forbidden ? `${forbidden.space ? "空白と " : ""}${forbidden.chars.join(" ")} は使えない` : "使えない字が入っている",
+    forbidden ? `${forbidden.space ? "空白と " : ""}${forbidden.chars.join(" ")} は使えない` : "使えない文字が入っている",
   minItems: (limit) => `${limit} つ以上書く`,
   maxItems: (limit) => `${limit} つまでにする`,
-  minProperties: (limit) => `欄を${limit}つ以上書く`,
-  dependencies: (field, required) => `${field}を書く時は${required}の欄が要る`,
+  minProperties: (limit) => `項目を${limit}つ以上書く`,
+  dependencies: (field, required) => `${field}を書く時は${required}の項目が要る`,
   minimum: (limit) => `${limit} 以上にする`,
   exclusiveMinimum: (limit) => `${limit} より大きい数にする`,
   maximum: (limit) => `${limit} 以下にする`,
   const: (value) => `${value} にする`,
   not: (allowed) =>
     allowed
-      ? `${allowed.field} の欄は kind が ${allowed.kind} の時だけ書ける`
-      : "この欄の組み合わせは書けない",
+      ? `${allowed.field} の項目は kind が ${allowed.kind} の時だけ書ける`
+      : "この項目の組み合わせは書けない",
   kindOnly: (types, kind) => `${types.join(" と ")} の出来事は kind が ${kind} の時だけ書ける`,
-  hex: (min, max) => `0 から 9 と a から f の字で ${min} から ${max} 字にする`,
+  hex: (min, max) => `0から9と a から f の文字で ${min} から ${max} 文字にする`,
   ratio: "分数 (2/3) か百分率 (97%) で書く",
   anyOf: (fields) =>
-    fields.length > 0 ? `${fields.join(" か ")} の${fields.length === 2 ? "どちらか" : "どれか"}の欄が要る` : "書ける形のどれにも合わない",
-  oneOf: "書ける形のどれか 1 つだけに合わせる",
+    fields.length > 0 ? `${fields.join(" か ")} の${fields.length === 2 ? "どちらか" : "どれか"}の項目が要る` : "書ける形のどれにも合わない",
+  oneOf: "書ける形のどれか1つだけに合わせる",
   discriminator: (tag, values) => `${tag} は ${values.join(" / ")} のどれかにする`,
 };
 

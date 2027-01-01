@@ -44,7 +44,7 @@ const LAUNCH_TEXT: Record<NotationLang, { missing: string; cannotLaunch: string;
 
 /** 撮る頁が字の file を読めない時の断りの文。読めない file を `"<字の名前>" <字の範囲>` で並べて名指す (#3212) */
 const FONT_TEXT: Record<NotationLang, (faces: string[]) => string> = {
-  ja: (faces) => `書き出しに埋める字の file を Chromium が読めない (${faces.join("、")})`,
+  ja: (faces) => `書き出しに埋め込むフォントのファイルを Chromium が読めない (${faces.join("、")})`,
   en: (faces) => `Chromium cannot read the font files embedded in the export (${faces.join("; ")})`,
 };
 

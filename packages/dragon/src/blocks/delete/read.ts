@@ -48,9 +48,9 @@ export const reading: BlockReading<DeleteMessages> = {
   },
   messages: {
     ja: {
-      deleteShape: "枝を消す行は delete <枝> の形で書く",
-      deleteHead: (id) => `${id} は HEAD が指している枝なので消せない。先に HEAD を別の枝か commit へ移す`,
-      deletedBranch: (id) => `${id} の枝は消したので、もう使えない`,
+      deleteShape: "ブランチを消す行は delete <ブランチ> の形で書く",
+      deleteHead: (id) => `${id} は HEAD が指しているブランチなので消せない。先に HEAD を別のブランチか commit へ移す`,
+      deletedBranch: (id) => `${id} のブランチは消したので、もう使えない`,
     },
     en: {
       deleteShape: "Write a branch deletion as delete <branch>",

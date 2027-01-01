@@ -67,11 +67,11 @@ export const reading: BlockReading<LineMessages> = {
   },
   messages: {
     ja: {
-      lineShape: "line は line <列>: <チップ>, <チップ> の形で書く",
-      noSuchItem: (id) => `${id} というチップは宣言していない`,
-      itemTwice: (id) => `${id} はこの行に 2 度書いている。同じ列に同じチップは 1 枚だけ`,
-      laneFull: (lane, limit) => `${lane} の列に並べられるチップは ${limit} 枚まで`,
-      overLimit: (lane, limit) => `${lane} の列は limit: ${limit} なので、並べられるチップは ${limit} 枚まで。上限を超える分は別の列に並べる`,
+      lineShape: "line は line <列>: <カード>, <カード> の形で書く",
+      noSuchItem: (id) => `${id} というカードは宣言していない`,
+      itemTwice: (id) => `${id} はこの行に2度書いている。同じ列に同じカードは1枚だけ`,
+      laneFull: (lane, limit) => `${lane} の列に並べられるカードは ${limit} 枚まで`,
+      overLimit: (lane, limit) => `${lane} の列は limit: ${limit} なので、並べられるカードは ${limit} 枚まで。上限を超える分は別の列に並べる`,
       lineOnSealed: (lane) => `${lane} の列は封をしているので並びを書けない。先に open で開ける`,
     },
     en: {

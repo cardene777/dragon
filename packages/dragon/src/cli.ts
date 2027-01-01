@@ -169,30 +169,30 @@ interface CliText {
 const CLI_TEXT: Record<NotationLang, CliText> = {
   ja: {
     usage: [
-      "使い方: dragon export <図の file (.json か .dragon)> [設定]",
-      "  --out <dir>        書き出す先 (既定は今の dir)",
+      "使い方: dragon export <図のファイル (.json か .dragon)> [設定]",
+      "  --out <dir>        書き出す先 (既定は今のフォルダ)",
       "  --width <px>       枠の幅。見せ方を選び、寄って見せる窓の幅になる",
       `  --palette <名前>   色味 (${PALETTE_NAMES})`,
       `  --design <名前>    見た目 (${DESIGN_NAMES})。既定は handwritten`,
       `  --line <名前>      線の描き方 (${LINE_NAMES})。既定は手描き風の pen。まっすぐな線は ruler`,
       "  --theme <明暗>     light か dark",
-      "  --lang <言葉>      図の中の字と命令の文の言葉 (ja か en)。無ければ図の中の字は題と say の言葉、命令の文は en",
-      "  --fps <数>         mp4 の 1 秒のコマの数 (既定 30)",
-      "  --gif-fps <数>     GIF の 1 秒のコマの数 (既定 10)",
+      "  --lang <言葉>      図の中の文字とコマンドの文の言葉 (ja か en)。書かなければ図の中の文字はタイトルと say の言葉、コマンドの文は en",
+      "  --fps <数>         mp4 の1秒のコマの数 (既定 30)",
+      "  --gif-fps <数>     GIF の1秒のコマの数 (既定 10)",
       "  --format <形>      書き出す形 (mp4,gif,html,png,svg) を , で区切る (既定 mp4,gif,html,png)",
-      "  --step <段>        png に撮る段 (1 から数える。既定は最後の段)",
-      "  --blocks <file>    足したブロックの定義の file を読み、その定義で図を描いて書き出す",
+      "  --step <番号>      png に撮るステップ (1から数える。既定は最後のステップ)",
+      "  --blocks <file>    足したブロックの定義のファイルを読み、その定義で図を描いて書き出す",
     ].join("\n"),
     pageUsage: [
-      "使い方: dragon export <md の file (.md)> [もう一方の言葉の md の file (.md)] [設定]",
-      "  見出しをページとタブに分けた HTML のページを 1 つ書く (#は題、##は段、###は項目、####と#####はタブ)",
-      "  日本語と英語の説明のページ (layout: guide) の md を 2 つ渡すと、言葉を替えて読めるページを 1 つ書く。ページの名前は先に渡した md から付ける",
-      "  --out <dir>        書き出す先 (既定は md の在る dir)",
-      "  --lang <言葉>      ページに足す字と誤りの文の言葉 (ja か en)。既定は md の本文に仮名か漢字があれば ja、無ければ en",
+      "使い方: dragon export <md のファイル (.md)> [もう一方の言葉の md のファイル (.md)] [設定]",
+      "  見出しをページとタブに分けた HTML のページを1つ書く (#はタイトル、##はステップ、###は項目、####と#####はタブ)",
+      "  日本語と英語の説明のページ (layout: guide) の md を2つ渡すと、言葉を切り替えて読めるページを1つ書く。ページの名前は先に渡した md から付ける",
+      "  --out <dir>        書き出す先 (既定は md のあるフォルダ)",
+      "  --lang <言葉>      ページに足す文字とエラーの文の言葉 (ja か en)。既定は md の本文に仮名か漢字があれば ja、なければ en",
     ].join("\n"),
     redrawUsage: [
       "使い方: dragon redraw <HTMLのfile> [HTMLのfile…] [設定]",
-      "  書き出したHTMLを今の見た目で描き直す。CDNを読むページはURLの版を替える",
+      "  書き出したHTMLを今の見た目で描き直す。CDNを読むページはURLのバージョンを替える",
       "  --out <dir>        元のfileを保ち、指定したdirへ同じ名前で書く",
       `  --design <名前>    見た目 (${DESIGN_NAMES})`,
       `  --palette <名前>   色味 (${PALETTE_NAMES})`,
@@ -203,85 +203,85 @@ const CLI_TEXT: Record<NotationLang, CliText> = {
     redraw: {
       unsupported: "書き出した図もdragonのCDNを読むscriptも見つからない",
       edited: "書き出したHTMLの形と異なり、書き足した内容が失われる可能性がある",
-      integrity: "scriptにintegrityがあるため、版を替えられない",
+      integrity: "scriptにintegrityがあるため、バージョンを替えられない",
       offline: "元のHTMLにdragon embedを実行し直す",
       json: "中のJSONを読めない",
       "same-file": "--outが元のfileと同じ場所を指している",
       changed: "描き直している間に元のfileが変わった",
       missing: "HTMLのfileが見つからない",
       encoding: "HTMLをUTF-8として読めない",
-      unchanged: "変わる所が無い",
+      unchanged: "変わる所がない",
       "duplicate-output": "同じ名前のfileをすでに書き出した",
     },
     embedUsage: [
       "使い方: dragon embed <HTML の file> [設定]",
-      "  --out <file>       書き出す file (既定は元の file の隣の <名前>.offline.html)",
-      "  --lang <言葉>      命令の文の言葉 (ja か en)。既定は en",
+      "  --out <file>       書き出すファイル (既定は元のファイルの隣の <名前>.offline.html)",
+      "  --lang <言葉>      コマンドの文の言葉 (ja か en)。既定は en",
     ].join("\n"),
     embed: {
-      extraFiles: (extra) => `HTML の file は 1 つだけ渡す。余分な引数: ${extra.join(" ")}`,
-      noFile: (path) => `HTML の file が無い: ${path}`,
-      unreadable: (path, detail) => `HTML の file を読めない: ${path} (${detail})`,
-      noEntry: (path) => `入口の1行 (src が dist/cdn/dragon.js で終わる script) が無い: ${path}`,
+      extraFiles: (extra) => `HTML のファイルは1つだけ渡す。余分な引数: ${extra.join(" ")}`,
+      noFile: (path) => `HTML のファイルがない: ${path}`,
+      unreadable: (path, detail) => `HTML のファイルを読めない: ${path} (${detail})`,
+      noEntry: (path) => `入口の1行 (src が dist/cdn/dragon.js で終わる script) がない: ${path}`,
     },
     checkUsage: [
-      "使い方: dragon check <記法の file (.dragon か .md か .html) か -> [設定]",
-      "  --json             誤りと知らせを JSON で出す",
-      "  --layout           図を描き、崩れ (丸や線の詰まり、字を横切る線、字どうしの重なり、箱の形や図の枠からのはみ出し) も段ごとに知らせる",
+      "使い方: dragon check <記法のファイル (.dragon か .md か .html) か -> [設定]",
+      "  --json             エラーと知らせを JSON で出す",
+      "  --layout           図を描き、崩れ (番号や線の詰まり、文字を横切る線、文字どうしの重なり、箱の形や図の枠からのはみ出し) もステップごとに知らせる",
       `  --design <名前>    --layout で確かめる見た目 (${DESIGN_NAMES})`,
-      "  --blocks <file>    足したブロックの定義の file を読み、その定義を図に渡して確かめる",
-      "  --lang <言葉>      命令の文と、--layout で描く図の中の字の言葉 (ja か en)。無ければ命令の文は en、図の中の字は書き出しと同じく file から決める",
+      "  --blocks <file>    足したブロックの定義のファイルを読み、その定義を図に渡して確かめる",
+      "  --lang <言葉>      コマンドの文と、--layout で描く図の中の文字の言葉 (ja か en)。書かなければコマンドの文は en、図の中の文字は書き出しと同じくファイルから決める",
     ].join("\n"),
-    cannotCheck: (path) => `確かめられない file: ${path} (.dragon か .md か .html の file か、標準入力の - を渡す)`,
-    noBlocksFile: (path) => `足したブロックの定義の file が無い: ${path}`,
-    notBlocksFile: (path) => `足したブロックの定義の file でない: ${path} (注釈の後の最初の行を blocks 1 にする)`,
-    versionUsage: "使い方: dragon --version (版を出す)",
+    cannotCheck: (path) => `確かめられないファイル: ${path} (.dragon か .md か .html のファイルか、標準入力の - を渡す)`,
+    noBlocksFile: (path) => `足したブロックの定義のファイルがない: ${path}`,
+    notBlocksFile: (path) => `足したブロックの定義のファイルでない: ${path} (注釈の後の最初の行を blocks 1 にする)`,
+    versionUsage: "使い方: dragon --version (バージョンを出す)",
     convertUsage: [
       "使い方: dragon convert <file (.dragonか.mdか.html)> [設定]",
       "  .dragonの記法はHTMLの形の図に、.mdのページは<dragon-page>のHTMLのページに、.htmlは記法かmdのページに変える",
       "  --out <file>       書き出すfile (既定は標準出力)",
-      "  --lang <言葉>      誤りの文の言葉 (jaかen)。既定はen",
+      "  --lang <言葉>      エラーの文の言葉 (jaかen)。既定はen",
     ].join("\n"),
     cannotConvert: (path) => `変えられないfile: ${path} (.dragonか.mdか.htmlのfileを渡す)`,
     iconUsage: [
       "使い方: dragon icon <SVG の file> [設定]",
-      "  書き手が持つ色付きの SVG を、色付きの絵柄の印のブロックの定義の行 (blocks 1 から end まで) にして出す",
-      "  --name <+名前>     定義の名前。既定は file の名前から作る",
-      "  --lang <言葉>      命令の文の言葉 (ja か en)。既定は en",
+      "  手元の色付きの SVG を、色付きのアイコンのブロックの定義 (blocks 1 から end まで) にして出す",
+      "  --name <+名前>     定義の名前。既定はファイルの名前から作る",
+      "  --lang <言葉>      コマンドの文の言葉 (ja か en)。既定は en",
     ].join("\n"),
     icon: {
-      noFile: (path) => `SVG の file を読めない: ${path}`,
+      noFile: (path) => `SVG のファイルを読めない: ${path}`,
       badName: (name) => `定義の名前 ${name} は + で始め、英小文字で始まり、英小文字と数字と - で書く (+lambda など)`,
       refused: (path, r) => {
         const why =
           r.reason === "not-svg"
-            ? "svg の要素が無い"
+            ? "svg の要素がない"
             : r.reason === "no-view"
-              ? "svg の要素に表示の枠 (viewBox) か幅と高さが無い"
+              ? "svg の要素に表示の枠 (viewBox) か幅と高さがない"
               : r.reason === "empty"
-                ? "1 色で塗った形が 1 つも無い"
+                ? "1色で塗った形が1つもない"
                 : r.reason === "unsupported"
-                  ? `${r.element} の要素は 1 色で塗った形でない (グラデーションと模様と画像と切り抜きと字は変えられない)`
+                  ? `${r.element} の要素は1色で塗った形でない (グラデーション、模様、画像、切り抜き、文字は変えられない)`
                   : r.reason === "transform"
                     ? `${r.element} の要素が変形 (transform) を持つ。変形を形の座標に直した SVG を渡す`
                     : r.reason === "stroke"
                       ? `${r.element} の要素を線 (stroke) で描いている。線を塗った形に直した SVG を渡す`
                       : r.reason === "color"
-                        ? `${r.element} の要素の塗りの色 ${r.value} を 16 進の色に直せない`
-                        : `${r.element} の要素の形が path の文法の字だけで書けていないか、長すぎる`;
-        return `色付きの絵柄に変えられない: ${path} (${why})`;
+                        ? `${r.element} の要素の塗りの色 ${r.value} を16進の色に直せない`
+                        : `${r.element} の要素の形が path の文法の文字だけで書けていないか、長すぎる`;
+        return `色付きのアイコンに変えられない: ${path} (${why})`;
       },
     },
     unknownOption: (name) => `知らない設定: ${name}`,
-    missingValue: (name) => `設定に値が無い: ${name}`,
-    extraFiles: (extra) => `図の file は 1 つだけ渡す。余分な引数: ${extra.join(" ")}`,
-    extraPages: (extra) => `md の file は 1 つか、言葉の違う 2 つを渡す。余分な引数: ${extra.join(" ")}`,
-    noFile: (path) => `図の file が無い: ${path}`,
-    unreadable: (path, detail) => `図の file を読めない: ${path} (${detail})`,
+    missingValue: (name) => `設定に値がない: ${name}`,
+    extraFiles: (extra) => `図のファイルは1つだけ渡す。余分な引数: ${extra.join(" ")}`,
+    extraPages: (extra) => `md のファイルは1つか、言葉の違う2つを渡す。余分な引数: ${extra.join(" ")}`,
+    noFile: (path) => `図のファイルがない: ${path}`,
+    unreadable: (path, detail) => `図のファイルを読めない: ${path} (${detail})`,
     badJson: (path, detail) => `JSON として読めない: ${path} (${detail})`,
     cannotWrite: (path, detail) => `書き出せない: ${path} (${detail})`,
     badValue: (option, value, allowed) => `使えない値: ${option} ${value} (${allowed})`,
-    allowed: { lang: "ja か en", theme: "light か dark", positive: "0 より大きい数", format: `${FORMATS.join(" / ")} を , で区切る`, step: "1 以上の整数", steps: (count) => `図の段は 1 から ${count}` },
+    allowed: { lang: "ja か en", theme: "light か dark", positive: "0より大きい数", format: `${FORMATS.join(" / ")} を , で区切る`, step: "1以上の整数", steps: (count) => `図のステップは1から ${count}` },
     overlap: (step, text) => `ステップ${step}: ${text}`,
     pageOptions: (names) => `md の書き出しは --out と --lang だけを受ける。使えない設定: ${names.join(" ")}`,
   },
@@ -768,7 +768,7 @@ function convert(args: string[], text: CliText): number {
             line: 1,
             message:
               options.lang === "ja"
-                ? "--to は json、notation、html。--format-version 2 は --to json と使う"
+                ? "--to は json、notation、html。--format-version 2は --to json と使う"
                 : "Use --to json, notation, or html. Use --format-version 2 with --to json.",
           },
         ],

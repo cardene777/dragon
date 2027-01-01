@@ -5,7 +5,7 @@ import type { About, Info } from "./block";
 
 const words = {
   ja: {
-    shape: "about <名札>: <文> の形で書いてください。",
+    shape: "about <ID>: <文> の形で書いてください。",
     kind: "この図には about を書けません。",
     unknown: (id: string) => `about の対象「${id}」がありません。`,
     repeated: (id: string) => `about の対象「${id}」はすでに書かれています。`,
@@ -34,7 +34,7 @@ export function readInfo(line: SourceLine, lang: NotationLang): Info {
       line,
       0,
       lang === "ja"
-        ? "info <名札> <項目の名前>: <中身> の形で書いてください。"
+        ? "info <ID> <項目の名前>: <中身> の形で書いてください。"
         : "Write info <id> <heading>: <content>.",
     );
   return { id: match[1]!, title: match[2]!.trim(), text: match[3]!.trim() };

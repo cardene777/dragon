@@ -64,20 +64,20 @@ export const reading: BlockReading<ChartShapeMessages> = {
       }
     }
   },
-  read: none("見た目は図の種類の行の属性で、行の頭の語を持たない"),
+  read: none("見た目は図の種類の行の設定で、行の先頭の語を持たない"),
   print: none("図の種類の行の shape は、図の種類の行を書く所 (printer.ts) が書く"),
   messages: {
     ja: {
       chartNeedsShape:
-        "chart (量の図) の最初の行に [shape: donut] か [shape: bar] か [shape: column] か [shape: funnel] か [shape: dots] か [shape: line] を書く",
+        "chart (グラフ) の最初の行に [shape: donut] か [shape: bar] か [shape: column] か [shape: funnel] か [shape: dots] か [shape: line] を書く",
       chartBadShape: (shapes) => `shape には ${list(shapes)} のどれかを書く`,
-      chartScatter: (shapes) => `[shape: scatter] は matrix (2つの軸で置く図) にだけ書ける。chart (量の図) の shape には ${list(shapes)} のどれかを書く`,
+      chartScatter: (shapes) => `[shape: scatter] は matrix (4象限マトリクス) にだけ書ける。chart (グラフ) の shape には ${list(shapes)} のどれかを書く`,
       chartUnitNeedsDots: DOTS_TEXT.ja.unitNeedsDots,
       chartUnitAmount: DOTS_TEXT.ja.unitAmount,
       chartPatternScope:
-        "pattern は [shape: donut]、[shape: bar]、[shape: column]、[shape: line]、[shape: funnel]、[shape: waterfall] の量の図にだけ書ける",
-      chartItemIconScope: "icon は [shape: line] と [shape: waterfall] の量の図の項目にだけ書ける",
-      chartWordNeeds: (key, shape) => `${key} は [shape: ${shape}] の量の図にだけ書ける`,
+        "pattern は [shape: donut]、[shape: bar]、[shape: column]、[shape: line]、[shape: funnel]、[shape: waterfall] のグラフにだけ書ける",
+      chartItemIconScope: "icon は [shape: line] と [shape: waterfall] のグラフの項目にだけ書ける",
+      chartWordNeeds: (key, shape) => `${key} は [shape: ${shape}] のグラフにだけ書ける`,
     },
     en: {
       chartNeedsShape:

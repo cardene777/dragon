@@ -31,7 +31,7 @@ export const reading: BlockReading<ChainMessages> = {
   },
   messages: {
     ja: {
-      chainShape: "chain は chain <名札> [edit: <欄>] の形で書く",
+      chainShape: "chain は chain <ID> [edit: <項目>] の形で書く",
     },
     en: {
       chainShape: "Write a chain as chain <id> [edit: <field>]",

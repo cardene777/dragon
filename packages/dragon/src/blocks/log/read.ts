@@ -55,8 +55,8 @@ export const reading: BlockReading<LogMessages> = {
   },
   messages: {
     ja: {
-      logShape: "log は log <名札> [all: <欄> = <値>, yes: <印>, no: <印>] の形で書く",
-      allShape: "all は all: <欄> = <値> の形で書く",
+      logShape: "log は log <ID> [all: <項目> = <値>, yes: <印>, no: <印>] の形で書く",
+      allShape: "all は all: <項目> = <値> の形で書く",
     },
     en: {
       logShape: "Write a log as log <id> [all: <field> = <value>, yes: <mark>, no: <mark>]",

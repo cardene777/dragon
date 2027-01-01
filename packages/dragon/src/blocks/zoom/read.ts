@@ -84,10 +84,10 @@ export const reading: BlockReading<ZoomMessages> = {
   messages: {
     ja: {
       zoomShape: "zoom は zoom <目盛り>-<目盛り> の形で書く",
-      outOfZoom: (from, to) => `拡大の帯の列は ${from} から ${to} の目盛りから選ぶ`,
-      noZoom: "at と into は、zoom で拡大の帯を宣言した図の箱どうしの線にだけ書ける",
-      boxNeedsZoom: "時間軸の図の箱は拡大の帯に置く。zoom <目盛り>-<目盛り> で拡大の範囲を書く",
-      boxLineNeedsAt: "拡大の帯の箱どうしの線には [at: <目盛り>] で列を書く",
+      outOfZoom: (from, to) => `拡大した部分の列は ${from} から ${to} の目盛りから選ぶ`,
+      noZoom: "at と into は、zoom で拡大する範囲を宣言した図の、箱どうしの線にだけ書ける",
+      boxNeedsZoom: "タイムラインの箱は、拡大した部分に置く。zoom <目盛り>-<目盛り> で拡大する範囲を書く",
+      boxLineNeedsAt: "拡大した部分の箱どうしの線には [at: <目盛り>] で列を書く",
       pointLineNoAt: "節目どうしの線は軸の上に引くので、at と into を書けない",
       mixedLine: "線は箱どうしか、節目どうしで引く",
     },

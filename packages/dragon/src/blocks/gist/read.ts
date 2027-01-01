@@ -28,8 +28,8 @@ export const reading: BlockReading<GistMessages> = {
   print: { step: (step) => (step.gist === undefined ? [] : [`gist ${step.gist}`]) },
   messages: {
     ja: {
-      gistTwice: "1 つの段に gist は 1 行まで",
-      emptyGist: "gist の後ろにその段の要点を書く",
+      gistTwice: "1つのステップに gist は1行まで",
+      emptyGist: "gist の後ろにそのステップの要点を書く",
     },
     en: {
       gistTwice: "A step takes at most one gist line",

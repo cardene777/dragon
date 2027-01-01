@@ -54,7 +54,7 @@ export const reading: BlockReading<RoleMessages> = {
   },
   messages: {
     ja: {
-      roleShape: "role は、最初の step より前なら role <名札> [note: <一言>]、step の中なら role <名札> の形で書く",
+      roleShape: "role は、最初の step より前なら role <ID> [note: <一言>]、step の中なら role <ID> の形で書く",
       unknownRole: (id) => `${id} という役は宣言していない。最初の step より前に role ${id} と書く`,
     },
     en: {

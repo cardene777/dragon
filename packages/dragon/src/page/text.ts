@@ -109,7 +109,7 @@ export type PairPart = "topics" | "sections" | "heads" | "terms" | "quizzes" | "
 
 /** 数を突き合わせる物の名前 */
 const PAIR_PARTS: Readonly<Record<PageLang, Readonly<Record<PairPart, string>>>> = {
-  ja: { topics: "話題", sections: "問いの節", heads: "#### の見出し", terms: "用語", quizzes: "確かめる問い", glossaries: "用語の file" },
+  ja: { topics: "話題", sections: "問いの項目", heads: "#### の見出し", terms: "用語", quizzes: "確かめる問い", glossaries: "用語のファイル" },
   en: { topics: "topics", sections: "question sections", heads: "#### headings", terms: "terms", quizzes: "check questions", glossaries: "glossary files" },
 };
 
@@ -170,28 +170,28 @@ export const WORDS: Readonly<Record<PageLang, PageWords>> = {
 export const MESSAGES: Readonly<Record<PageLang, PageMessages>> = {
   ja: {
     badLayout: (value, allowed) => `layout の値 ${value} は使えない (${allowed} から選ぶ)`,
-    badNote: (value, allowed) => `note の値 ${value} は使えない (${allowed} から選ぶ。pop はページの全ての図の箱の説明を押すと出る札で見せる)`,
-    badHeaderButton: (name, allowed) => `header-buttonsの${name}は帯に無いボタン。${allowed}から選ぶ`,
+    badNote: (value, allowed) => `note の値 ${value} は使えない (${allowed} から選ぶ。pop はページの全ての図で、箱を押した時に説明を開く)`,
+    badHeaderButton: (name, allowed) => `header-buttonsの${name}はツールバーにないボタン。${allowed}から選ぶ`,
     repeatedHeaderButton: (name) => `header-buttonsに${name}を2度書いた`,
     badHeaderColor: (key, value) => `${key}の値「${value}」は色として使えない。空にせず、「;」「<」「>」「{」「}」「"」「\\」を書かない`,
-    unknownHeaderLine: (key, allowed) => `${key}は書けない頭の行。帯の設定は${allowed}で書く`,
-    extraTitle: "ページの題の # は 1 つだけ書く。段は ##、項目は ### で書く",
-    itemBeforeGroup: "### の項目は ## の段の下に書く",
-    tabBeforeItem: "段の中の #### のタブは ### の項目の下に書く",
+    unknownHeaderLine: (key, allowed) => `${key}は先頭の設定に書けない行。ツールバーの設定は${allowed}で書く`,
+    extraTitle: "ページのタイトルの # は1つだけ書く。ステップは ##、項目は ### で書く",
+    itemBeforeGroup: "### の項目は ## のステップの下に書く",
+    tabBeforeItem: "ステップの中の #### のタブは ### の項目の下に書く",
     subTabOutsideTab: "##### のタブは #### のタブの下に書く",
-    sectionBeforeTopic: "### の節は ## の話題の下に書く",
-    emptyMenuName: "[menu: ] に目次に出す短い名前が無い。名前を書くか、[menu: ] を消して問いの全文を目次に出す",
+    sectionBeforeTopic: "### の項目は ## の話題の下に書く",
+    emptyMenuName: "[menu: ] に目次に出す短い名前がない。名前を書くか、[menu: ] を消して問いの全文を目次に出す",
     termTwice: (name, first) => `用語 ${name} を2度書いた (最初は ${first})。1つの用語の説明は1か所にだけ書く`,
     pairNotGuide: "言葉を替えて読むページは説明のページ (layout: guide) だけを組める。頭の --- の間に layout: guide を書く",
     pairSameLang: (other, lang) => `${other} と同じ言葉 (${lang}) で書いてある。日本語と英語の md を1つずつ渡す`,
     pairCount: (what, here, other, there) => `${PAIR_PARTS.ja[what]}の数が ${other} と違う (ここは ${here}、${other} は ${there})。2つの md の${PAIR_PARTS.ja[what]}を同じ数にする`,
-    tooManyPages: (extra) => `md は1つか、言葉の違う2つを渡す。余分な file: ${extra}`,
-    missingTerm: (name, glossary) => `用語の file ${glossary} に用語 ${name} が無い。### の見出しで用語を書く`,
-    noFile: (target) => `載せる file が無い: ${target}`,
-    outside: (target) => `載せる file ${target} は md の在るフォルダの外にある。md の在るフォルダとその下の file だけを載せる`,
-    notText: (target) => `載せる file ${target} は文字の file でない。画像は .png などの拡張子の file にする`,
+    tooManyPages: (extra) => `md は1つか、言葉の違う2つを渡す。余分なファイル: ${extra}`,
+    missingTerm: (name, glossary) => `用語のファイル ${glossary} に用語 ${name} がない。### の見出しで用語を書く`,
+    noFile: (target) => `載せるファイルがない: ${target}`,
+    outside: (target) => `載せるファイル ${target} は md のあるフォルダの外にある。md のあるフォルダとその下のファイルだけを載せる`,
+    notText: (target) => `載せるファイル ${target} は文字のファイルでない。画像は .png などの拡張子のファイルにする`,
     loop: (target) => `載せる md ${target} が自分を載せ直す`,
-    missingPlace: (target) => `飛び先 ${target} の項目がページに無い。### の見出しから作った場所の名前を # の後ろに書く`,
+    missingPlace: (target) => `リンク先 ${target} の項目がページにない。### の見出しから作った場所の名前を # の後ろに書く`,
     unreadable: (detail) => `md を読めない (${detail})`,
   },
   en: {

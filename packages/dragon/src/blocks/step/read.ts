@@ -97,13 +97,13 @@ export const reading: BlockReading<StepMessages> = {
   },
   messages: {
     ja: {
-      noBody: (title) => `段「${title}」に本文 (say の行) が要る`,
-      emptyStepTitle: "step の後ろに段の題を書く",
-      noSteps: "段 (step の行) を 1 つ以上書く",
-      emptySay: "say の後ろか、その下に字下げした行に段の本文を書く",
-      sayTwice: "1 つの段に say は 1 つまで。長い本文は say の下に字下げして続ける",
-      codeTwice: "1 つの段に code は 1 行まで",
-      emptyCode: "code の後ろに命令を書く",
+      noBody: (title) => `ステップ「${title}」に本文 (say の行) が要る`,
+      emptyStepTitle: "step の後ろにステップのタイトルを書く",
+      noSteps: "ステップ (step の行) を1つ以上書く",
+      emptySay: "say の後ろか、その下に字下げした行にステップの本文を書く",
+      sayTwice: "1つのステップに say は1つまで。長い本文は say の下に字下げして続ける",
+      codeTwice: "1つのステップに code は1行まで",
+      emptyCode: "code の後ろにコマンドを書く",
       badView: `view は ${list(VIEWS)} のどれか`,
     },
     en: {

@@ -142,14 +142,14 @@ export const reading: BlockReading<ChoiceMessages> = {
   },
   messages: {
     ja: {
-      flowReservedId: (id) => `${id} は手順の図の始まりと終わりの印の名前で、箱と判断の名札に使えない`,
+      flowReservedId: (id) => `${id} はフロー図の始まりと終わりの印の名前で、箱と判断のIDに使えない`,
       flowIntoStart: "start へ入る線は書けない。start は始まりの印で、線は start から出る",
       flowOutOfFinish: "finish から出る線は書けない。finish は終わりの印で、線は finish へ入る",
-      flowNoGroup: "flow (手順の図) には group を書けない。手順は box と choice の行で宣言する",
-      flowEmpty: "flow (手順の図) には box か choice を 1 つ以上宣言する",
-      flowPathNoAttrs: "最初の step より前の線は今回は通らない道なので、属性 (carry と tag と side) を書けない",
+      flowNoGroup: "flow (フロー図) には group を書けない。手順は box と choice の行で宣言する",
+      flowEmpty: "flow (フロー図) には box か choice を1つ以上宣言する",
+      flowPathNoAttrs: "最初の step より前の線は今回は通らない道なので、設定 (carry と tag と side) を書けない",
       choiceUnnamed: (id) => `判断 ${id} から出る線には、はいやいいえのような名前を書く`,
-      choiceWays: (id, most) => `判断 ${id} から出せる線の行き先は ${most} つまで。3 つ以上に分かれる時は判断を重ねる`,
+      choiceWays: (id, most) => `判断 ${id} から出せる線の行き先は ${most} つまで。3つ以上に分かれる時は判断を重ねる`,
       flowBack: (from, to) => `${to} は本筋で ${from} より前に置くので、${from} から戻る線は書けない。戻る道は state (状態遷移図) で描く`,
     },
     en: {

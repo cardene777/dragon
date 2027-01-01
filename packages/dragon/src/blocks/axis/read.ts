@@ -118,12 +118,12 @@ export const reading: BlockReading<AxisMessages> = {
   messages: {
     ja: {
       matrixAxisShape: "axis は axis <名前> [from: <小さい側>, to: <大きい側>] の形で書く",
-      matrixAxes: (most) => `matrix (2つの軸で置く図) の axis の行は、横の軸と縦の軸の順に ${most} 行だけ書く`,
-      matrixAreas: (most) => `matrix (2つの軸で置く図) の区画は box の行でちょうど ${most} つ書く。書いた順に左上、右上、左下、右下に置く`,
-      matrixNoLine: (word) => `matrix (2つの軸で置く図) には ${word} の行を書けない。軸は axis、区画は box、課題は item の行で書き、段の中の line の行で区画へ置く`,
-      matrixNoEdge: "matrix (2つの軸で置く図) には線の行を書けない。課題は段の中の line <区画>: <課題> の行で区画へ置く",
-      matrixBadShape: (shapes) => `matrix (2つの軸で置く図) の shape には ${shapes.join(" か ")} を書く`,
-      matrixTableNeedsScatter: "table は [shape: scatter] の matrix (2つの軸で置く図) にだけ書ける",
+      matrixAxes: (most) => `matrix (4象限マトリクス) の axis の行は、横の軸と縦の軸の順に ${most} 行だけ書く`,
+      matrixAreas: (most) => `matrix (4象限マトリクス) のマスは box の行でちょうど ${most} つ書く。書いた順に左上、右上、左下、右下に置く`,
+      matrixNoLine: (word) => `matrix (4象限マトリクス) には ${word} の行を書けない。軸は axis、マスは box、課題は item の行で書き、ステップの中の line の行でマスへ置く`,
+      matrixNoEdge: "matrix (4象限マトリクス) には線の行を書けない。課題はステップの中の line <マス>: <課題> の行でマスへ置く",
+      matrixBadShape: (shapes) => `matrix (4象限マトリクス) の shape には ${shapes.join(" か ")} を書く`,
+      matrixTableNeedsScatter: "table は [shape: scatter] の matrix (4象限マトリクス) にだけ書ける",
       matrixBadTable: "table には none を書く。置く前の課題の表を出さない",
       matrixReverseYes: "reverse には yes を書く。大きい値の側を左か下にする",
     },

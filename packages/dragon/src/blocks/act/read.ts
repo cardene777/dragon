@@ -20,7 +20,7 @@ export const reading: BlockReading<ActMessages> = {
   print: { events: { action: (e) => `act ${e.box}: ${e.label}` } },
   messages: {
     ja: {
-      actShape: "act は act <名札>: <処理の名前> の形で書く",
+      actShape: "act は act <ID>: <処理の名前> の形で書く",
     },
     en: {
       actShape: "Write act as act <id>: <action>",

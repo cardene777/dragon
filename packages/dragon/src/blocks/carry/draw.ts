@@ -69,7 +69,7 @@ export function carrier(e: SceneEdge, time: CarrierTime, ctx: Ctx): string {
   const [dx, dy] = track?.shift ?? (tagOnPaper ? tagShift(ctx, e, half) : [0, 0]);
   // 運ぶ物は、走り出しを待つ間と着いて留まる間を記録する。走っている途中は数えない (#3175, #3176)
   const [hx, hy] = half;
-  const name = e.carry.kind === "tag" ? e.carry.text : e.carry.kind === "coin" ? "硬貨" : "封筒";
+  const name = e.carry.kind === "tag" ? e.carry.text : e.carry.kind === "coin" ? "コイン" : "手紙";
   // 札は書き手の字なので部品の種類を持たず、硬貨と封筒は知らせる文の言葉で呼ぶ (#3184)
   const part: Pick<Ink, "part"> =
     e.carry.kind === "tag" ? {} : { part: { kind: e.carry.kind === "coin" ? "coin" : "envelope" } };

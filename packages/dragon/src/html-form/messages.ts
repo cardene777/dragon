@@ -31,16 +31,16 @@ export interface FormMessages {
 export const FORM_MESSAGES: Record<NotationLang, FormMessages> = {
   ja: {
     unknownElement: (name, parent, allowed) => `<${name}> は <${parent}> の中に書けない。書ける要素: ${allowed}`,
-    unknownAttribute: (name, element, allowed) => `<${element}> は属性 ${name} を持てない。持てる属性: ${allowed}`,
+    unknownAttribute: (name, element, allowed) => `<${element}> は設定 ${name} を持てない。持てる設定: ${allowed}`,
     badValue: (name, element, value, expected) => `<${element}> の ${name} の値 ${value} は${expected}で書く`,
-    noText: (element) => `<${element}> は字を持てない。字は子の要素か属性に書く`,
+    noText: (element) => `<${element}> は文字を持てない。文字は子の要素か設定に書く`,
     selfClosed: (element) => `<${element}/> は閉じない。</${element}> で閉じる`,
-    noKey: (element) => `<${element}> は属性keyに鍵を書く`,
+    noKey: (element) => `<${element}> は設定keyに鍵を書く`,
     twice: (element) => `<${element}> は1つだけ書ける`,
-    noFigure: "<dg-<図の種類>> の図が無い",
-    noPage: "<dragon-page> のページが無い",
+    noFigure: "<dg-<図の種類>> の図がない",
+    noPage: "<dragon-page> のページがない",
     cannotPrint: (detail) => `記法に書き戻せない: ${detail}`,
-    kinds: { s: "字", i: "整数", n: "数", b: "trueかfalse", or: "か" },
+    kinds: { s: "文字", i: "整数", n: "数", b: "trueかfalse", or: "か" },
   },
   en: {
     unknownElement: (name, parent, allowed) => `<${name}> cannot go inside <${parent}>. Elements allowed here: ${allowed}`,

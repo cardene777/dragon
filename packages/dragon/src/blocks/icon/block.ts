@@ -23,7 +23,7 @@ export const block: Block<IconFieldMessages> = {
   attach: { how: "attach-to-box", except: ["lineup"] },
   words: { attrs: { group: ["icon"], box: ["icon"] } },
   fieldMessages: {
-    ja: { ...TABLER_MESSAGES.ja, unknownIcon: (value, near) => `${value} という icon は無い。近い名前は ${near}` },
+    ja: { ...TABLER_MESSAGES.ja, unknownIcon: (value, near) => `${value} という icon はない。近い名前は ${near}` },
     en: { ...TABLER_MESSAGES.en, unknownIcon: (value, near) => `There is no icon named ${value}. The closest is ${near}` },
   },
 };

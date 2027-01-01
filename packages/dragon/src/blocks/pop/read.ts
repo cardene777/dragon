@@ -22,12 +22,12 @@ export function noteModeOf(head: SourceLine, attr: Attr | undefined, m: Messages
 }
 
 export const reading: BlockReading<PopMessages> = {
-  read: none("札の印は図の種類の行と箱の行の属性で、記法を読む処理と箱のブロックが行と一緒に読む"),
-  print: none("札の印は、図の種類の行と箱の宣言を書き戻す処理がその行の属性として書き戻す"),
+  read: none("札の印は図の種類の行と箱の行の設定で、記法を読む処理と箱のブロックが行と一緒に読む"),
+  print: none("札の印は、図の種類の行と箱の宣言を書き戻す処理がその行の設定として書き戻す"),
   messages: {
     ja: {
-      badNoteMode: `1 行目の note は ${list(NOTE_MODES)} のどれか。pop は箱の説明を押すと出る札で、under は名前の下の字で見せる`,
-      exampleWithoutPop: "example は 1 行目に [note: pop] を書いた図の、note を持つ箱にだけ書ける。札の下の例の帯になる",
+      badNoteMode: `1行目の note は ${list(NOTE_MODES)} のどれか。pop は箱を押した時に説明を開き、under は名前の下に説明を出す`,
+      exampleWithoutPop: "example は1行目に [note: pop] を書いた図の、note を持つ箱にだけ書ける。説明の下に例として出る",
     },
     en: {
       badNoteMode: `note on the first line is one of ${list(NOTE_MODES)}. pop shows a box's note on a card that opens on a click, and under shows it under the name`,

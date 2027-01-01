@@ -36,7 +36,7 @@ export interface HtmlOptions {
 const TEXT: Record<NotationLang, { notation: (errors: string[]) => string; page: string }> = {
   ja: {
     notation: (errors) => `記法を読めない (${errors.join("、")})`,
-    page: "字を読み込んだページが無い。captureHtml はブラウザのページで呼ぶ",
+    page: "フォントを読み込んだページがない。captureHtml はブラウザのページで呼ぶ",
   },
   en: {
     notation: (errors) => `Cannot read the notation (${errors.join("; ")})`,

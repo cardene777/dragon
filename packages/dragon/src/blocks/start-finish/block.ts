@@ -25,7 +25,7 @@ export const block: Block<StartFinishFieldMessages> = {
   // 状態遷移図の線の端と、始まりと終わりの印の名前を名札に使えない決まりを持つ
   always: true,
   fieldMessages: {
-    ja: { reserved: (names) => `${names.join(" と ")} は状態遷移図の始まりと終わりの印の名前で、箱の名札に使えない` },
+    ja: { reserved: (names) => `${names.join(" と ")} は状態遷移図の始まりと終わりの印の名前で、箱のIDに使えない` },
     en: { reserved: (names) => `${names.join(" and ")} name the start and end marks of a state diagram and cannot be box ids` },
   },
 };

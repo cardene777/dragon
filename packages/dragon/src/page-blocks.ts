@@ -89,11 +89,11 @@ const HEADER_TEXT: Record<
   }
 > = {
   ja: {
-    json: (detail) => `#dragon-header: 帯の設定をJSONとして読めない。${detail}`,
-    shape: "#dragon-header: 帯の設定は「buttons」と「look」の欄を持つ物で書く",
-    field: (key) => `#dragon-header: 帯の設定に「${key}」は書けない。書けるのは「buttons」と「look」`,
+    json: (detail) => `#dragon-header: ツールバーの設定をJSONとして読めない。${detail}`,
+    shape: "#dragon-header: ツールバーの設定は「buttons」と「look」の項目を持つオブジェクトで書く",
+    field: (key) => `#dragon-header: ツールバーの設定に「${key}」は書けない。書けるのは「buttons」と「look」`,
     buttons: "#dragon-header: 「buttons」はボタンの名前の並びで書く",
-    look: "#dragon-header: 「look」は欄を持つ物で書く",
+    look: "#dragon-header: 「look」は項目を持つオブジェクトで書く",
   },
   en: {
     json: (detail) => `#dragon-header: cannot read the header settings as JSON. ${detail}`,
@@ -109,7 +109,7 @@ const STEP_ATTR = "data-step";
 
 /** `data-step` に 1 以上の整数でない値を書いた時の誤りの文 */
 const STEP_TEXT: Record<NotationLang, (value: string) => string> = {
-  ja: (value) => `data-step: 止めて置く段は、帯の番号と同じく1から数えた整数で書く (書いた値は「${value}」)`,
+  ja: (value) => `data-step: 止めて表示するステップは、1から数えた整数で書く (書いた値は「${value}」)`,
   en: (value) => `data-step: write the step to pause on as a whole number counting from 1, as in the step bar (got "${value}")`,
 };
 

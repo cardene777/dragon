@@ -213,7 +213,7 @@ export const reading: BlockReading<CircleMessages> = {
     const count = tooManyDots(totals, unit);
     if (count !== undefined) throw fail(head, given?.at ?? 0, state.m.vennDotsTooMany(count, unit));
   },
-  read: none("集合の重なりの図の item と set の行は、列の図のチップと中身の帯の語なので行の形 (take) で読む"),
+  read: none("ベン図の item と set の行は、担当表のカードと値の一覧の語なので行の形 (take) で読む"),
   print: {
     // 図の種類の行の直ぐ後ろ、最初の step より前に、宣言した順に 1 行ずつ書く
     declare: (diagram) => (diagram.venn ? [diagram.venn.sets.map(itemLine).join("\n")] : []),
@@ -224,18 +224,18 @@ export const reading: BlockReading<CircleMessages> = {
   },
   messages: {
     ja: {
-      vennSetCount: (least, most, count) => `venn (集合の重なりの図) の集まり (item の行) は ${least} 行か ${most} 行書く。今は ${count} 行`,
-      vennAmpId: (id) => `${id} は集まりの名札にできない。& は重なりを書く時に名札どうしを繋ぐ字なので、名札に入れない`,
-      vennNoneId: "none は集まりの名札にできない。none はどれにも入らない数を set none: <数> で書く語",
-      vennNoLine: (word) => `venn (集合の重なりの図) には ${word} の行を書けない。集まりは item の行で、数は段の中の set の行で書く`,
-      vennNoEdge: "venn (集合の重なりの図) には線の行を書けない。数は段の中の set の行で書く",
-      vennSetShape: "集合の重なりの図の数は段の中に set <名札>: <数>、重なりは set <名札> & <名札>: <数>、どれにも入らない数は set none: <数> の形で書く",
+      vennSetCount: (least, most, count) => `venn (ベン図) の集まり (item の行) は ${least} 行か ${most} 行書く。今は ${count} 行`,
+      vennAmpId: (id) => `${id} は集まりのIDにできない。& は重なりを書く時にIDどうしをつなぐ文字なので、IDに入れない`,
+      vennNoneId: "none は集まりのIDにできない。none はどれにも入らない数を set none: <数> で書く時の名前",
+      vennNoLine: (word) => `venn (ベン図) には ${word} の行を書けない。集まりは item の行で、数はステップの中の set の行で書く`,
+      vennNoEdge: "venn (ベン図) には線の行を書けない。数はステップの中の set の行で書く",
+      vennSetShape: "ベン図の数はステップの中に set <ID>: <数>、重なりは set <ID> & <ID>: <数>、どれにも入らない数は set none: <数> の形で書く",
       vennUndeclared: (id) => `${id} という集まりは宣言していない。最初の step より前に item ${id} の行で宣言する`,
-      vennAmount: (value) => `${value} は集合の重なりの図の数に書けない。数は 0 以上の数で、単位を付けずに書く`,
-      vennRepeat: (id) => `重なりに ${id} を 2 度書いている。重なりは違う集まりを & で繋ぐ`,
-      vennNoneAlone: "none は & で繋げない。どれにも入らない数は set none: <数> の 1 行で書く",
+      vennAmount: (value) => `${value} はベン図の数に書けない。数は0以上の数で、単位を付けずに書く`,
+      vennRepeat: (id) => `重なりに ${id} を2度書いている。重なりは違う集まりを & で繋ぐ`,
+      vennNoneAlone: "none は & で繋げない。どれにも入らない数は set none: <数> の1行で書く",
       vennOverlapTooLarge: (overlap, value, of, most) => `${overlap} の数 ${value} が ${of} の数 ${most} より大きい。重なりの数は、重なる集まりの数より大きくできない`,
-      vennRegionNegative: (region, value) => `${region} だけの区画の数が ${value} になる。重なりの数を足すと、重なる集まりの数より大きい`,
+      vennRegionNegative: (region, value) => `${region} だけの部分の数が ${value} になる。重なりの数を足すと、重なる集まりの数より大きい`,
       vennBadShape: DOTS_TEXT.ja.vennShape,
       vennUnitNeedsDots: DOTS_TEXT.ja.unitNeedsDots,
       vennUnitAmount: DOTS_TEXT.ja.unitAmount,

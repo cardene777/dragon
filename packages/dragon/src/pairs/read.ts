@@ -41,25 +41,25 @@ interface PairsMessages {
 
 const MESSAGES: Record<NotationLang, PairsMessages> = {
   ja: {
-    head: "部品の対応の図は 1 行目を pairs <題> で始める",
+    head: "対比図は1行目を pairs <タイトル> で始める",
     badLine: (word) =>
-      `部品の対応の図に ${word} の行は書けない。宣言は side / part、段の中は pair / example / differ の行を書く`,
+      `対比図に ${word} の行は書けない。宣言は side / part、ステップの中は pair / example / differ の行を書く`,
     declAfterStep: (word) =>
-      `${word} の行が最初の step より後に在る。宣言の行は最初の step より前に書く`,
+      `${word} の行が最初の step より後にある。宣言の行は最初の step より前に書く`,
     actBeforeStep: (word) =>
-      `${word} の行が最初の step より前に在る。段の中の行は step の行の下に書く`,
+      `${word} の行が最初の step より前にある。ステップの中の行は step の行の下に書く`,
     sides: (count) =>
-      `部品の対応の図の side の行が ${count} つ在る。side の行は左の列と右の列のちょうど 2 つを書く`,
-    partNeedsSide: (id) => `部品 ${id} に列が無い。part <名札> as <名前> in <列> と書く`,
+      `対比図の side の行が ${count} つある。side の行は左の列と右の列のちょうど2つを書く`,
+    partNeedsSide: (id) => `部品 ${id} に列がない。part <ID> as <名前> in <列> と書く`,
     unknownSide: (id) => `列 ${id} を宣言していない。side の行で宣言する`,
     unknownPart: (id) => `部品 ${id} を宣言していない。part の行で宣言する`,
-    idTwice: (id) => `名札 ${id} を 2 度使った。名札は図の中で 1 つにする`,
+    idTwice: (id) => `ID ${id} を2度使った。IDは図の中で1つにする`,
     shape: (form) => `行の形が違う。${form} の形で書く`,
     badValue: (key, given, allowed) => `${key} に ${given} は書けない。書けるのは ${allowed}`,
     differNeeds: "differ の行は [left: <左の文>, right: <右の文>] を書く",
-    sayTwice: "1 つの段に say の行は 1 つまで",
-    emptyStep: "step の後に段の題を書く",
-    noSteps: "部品の対応の図に step の行が無い。段を 1 つ以上書く",
+    sayTwice: "1つのステップに say の行は1つまで",
+    emptyStep: "step の後にステップのタイトルを書く",
+    noSteps: "対比図に step の行がない。ステップを1つ以上書く",
   },
   en: {
     head: "A pairs diagram starts its first line with pairs <title>",

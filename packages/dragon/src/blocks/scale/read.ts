@@ -203,17 +203,17 @@ export const reading: BlockReading<ScaleMessages> = {
   messages: {
     ja: {
       calendarRange:"scale に開始日と終了日を年月日で書く",calendarDate:"目盛りの範囲内の実在する日付を書く",
-      timeTwice: (word) => `${word} は 1 つだけ宣言する`,
+      timeTwice: (word) => `${word} は1つだけ宣言する`,
       noScale: "scale の行で目盛りを宣言する",
       scaleShape: "scale は scale <単位> <長さ> <数> [from: <番号>] の形で書く",
       periodShape: "period は period <名前> <目盛りの数> [from: <番号>] の形で書く",
       nowShape: "針を進める行は now -> <目盛り> の形で書く",
-      spanShape: `span は span <目盛り>-<目盛り>: <字> [shape: ${list(SPAN_SHAPES)}, color: <色>] の形で書く`,
+      spanShape: `span は span <目盛り>-<目盛り>: <文字> [shape: ${list(SPAN_SHAPES)}, color: <色>] の形で書く`,
       badLength: `長さは数と単位 (${list(DURATION_UNITS)}) の組で書く (12s など)`,
-      badCount: (word) => `${word} の目盛りの数は 1 以上の整数にする`,
-      badUnit: (text, count) => `${text} は目盛りの位置にできない。0 から ${count - 1} の数か、その範囲 (0-3 など) を書く`,
+      badCount: (word) => `${word} の目盛りの数は1以上の整数にする`,
+      badUnit: (text, count) => `${text} は目盛りの位置にできない。0から ${count - 1} の数か、その範囲 (0-3など) を書く`,
       nowBack: (text, at) => `now -> ${text} は針を進めない。前の now (${at}) より後の目盛りを書く`,
-      nowReserved: (name) => `${name} は時間軸の図で針を進める行の語で、名札に使えない`,
+      nowReserved: (name) => `${name} はタイムラインで針を進める行の名前で、IDに使えない`,
       badShape: `shape は ${list(SPAN_SHAPES)} だけ書ける。括弧は shape を書かない`,
     },
     en: {

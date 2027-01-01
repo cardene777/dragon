@@ -40,7 +40,7 @@ export const reading: BlockReading<StampMessages> = {
     },
   },
   messages: {
-    ja: { stampShape: "stamp は stamp <列>: <字> の形で書く" },
+    ja: { stampShape: "stamp は stamp <列>: <文字> の形で書く" },
     en: { stampShape: "Write a stamp as stamp <lane>: <text>" },
   },
 };

@@ -89,8 +89,8 @@ export const reading: BlockReading<LeafMessages> = {
   },
   messages: {
     ja: {
-      noLeaves: "leaf の行で葉を 1 つ以上書く",
-      leafShape: "leaf は leaf <名札> [hash: <hash>] の形で書く",
+      noLeaves: "leaf の行で葉を1つ以上書く",
+      leafShape: "leaf は leaf <ID> [hash: <hash>] の形で書く",
     },
     en: {
       noLeaves: "Write at least one leaf with a leaf line",

@@ -135,7 +135,7 @@ export function notationJsonInput(root: Obj, lang: NotationLang) {
     if (["box", "group", "choice", "table"].includes(key)) {
       if (typeof entry.id === "string") {
         if (ids.has(entry.id))
-          report(at + "/id", ja ? `名札 ${entry.id} が重複している` : `Duplicate id ${entry.id}`);
+          report(at + "/id", ja ? `ID ${entry.id} が重複している` : `Duplicate id ${entry.id}`);
         ids.add(entry.id);
         if (key !== "group") declared.add(entry.id);
         entry.name ??= entry.id;
@@ -430,7 +430,7 @@ export function notationJsonInput(root: Obj, lang: NotationLang) {
       add("box", { id }, at);
       declared.add(id);
     } else if (declared.size && (placement || spec?.short) && kind !== "git")
-      report(at, ja ? `名札 ${id} が無い` : `Unknown id ${id}`, nearestUnique(id, [...declared]));
+      report(at, ja ? `ID ${id} がない` : `Unknown id ${id}`, nearestUnique(id, [...declared]));
   }
   if (!blocked && placement && Array.isArray(root.rows)) {
     const names = [...declared, ...(placement.endpoints ?? [])];
@@ -444,7 +444,7 @@ export function notationJsonInput(root: Obj, lang: NotationLang) {
           ja
             ? fix
               ? `${id} は ${fix} のことか`
-              : `名札 ${id} が無い`
+              : `ID ${id} がない`
             : fix
               ? `Unknown id ${id}. Did you mean ${fix}?`
               : `Unknown id ${id}`,

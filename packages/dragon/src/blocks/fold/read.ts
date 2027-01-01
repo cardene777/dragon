@@ -5,7 +5,7 @@
 import { type BlockReading, none } from "../block";
 
 export const reading: BlockReading = {
-  read: none("fold の印は呼び出しの行の属性で、呼び出しの管のブロックが呼び出しの行と一緒に読む"),
-  print: none("fold の印は呼び出しの管のブロックが呼び出しの行の属性として書き戻す"),
-  messages: none("fold の印の誤りの文は、配管の図なら必ず読む呼び出しの管のブロックが持つ"),
+  read: none("fold の印は呼び出しの行の設定で、呼び出しの管のブロックが呼び出しの行と一緒に読む"),
+  print: none("fold の印は呼び出しの管のブロックが呼び出しの行の設定として書き戻す"),
+  messages: none("fold の印のエラーの文は、お金の流れ図なら必ず読む呼び出しの管のブロックが持つ"),
 };

@@ -5,7 +5,7 @@
 import { type BlockReading, none } from "../block";
 
 export const reading: BlockReading = {
-  read: none("order は箱の行の鍵で、行の頭の語を持たない。箱の行を読む処理が order の鍵を読む"),
+  read: none("order は箱の行の鍵で、行の先頭の語を持たない。箱の行を読む処理が order の鍵を読む"),
   print: none("order は箱の行の鍵で、箱の宣言を書き戻す処理が order の鍵を書く"),
-  messages: none("order の誤りの文は、箱の行を読む処理が出すので箱のブロックが持つ"),
+  messages: none("order のエラーの文は、箱の行を読む処理が出すので箱のブロックが持つ"),
 };

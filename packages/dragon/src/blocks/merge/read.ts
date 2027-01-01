@@ -26,8 +26,8 @@ export const reading: BlockReading<MergeMessages> = {
   print: none("merge の語は commit の行の中に書くので、commit のブロックが commit の行と一緒に書く"),
   messages: {
     ja: {
-      emptyBranch: (id) => `${id} の枝はまだどの commit も指していないので取り込めない`,
-      mergeSelf: (id) => `${id} は積む枝なので、取り込む枝にできない`,
+      emptyBranch: (id) => `${id} のブランチはまだどの commit も指していないので、マージできない`,
+      mergeSelf: (id) => `${id} は commit を積むブランチなので、マージするブランチにできない`,
     },
     en: {
       emptyBranch: (id) => `Branch ${id} does not point at any commit yet, so it cannot be merged`,

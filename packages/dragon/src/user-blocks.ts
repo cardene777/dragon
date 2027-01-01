@@ -88,10 +88,10 @@ export interface UserBlockUseMessages {
 
 const USE_MESSAGES: Readonly<Record<NotationLang, UserBlockUseMessages>> = {
   ja: {
-    versionMissing: "ブロックの定義の前に、定義の形の版の行 (blocks 1) を書く",
+    versionMissing: "ブロックの定義の前に、定義の形のバージョンの行 (blocks 1) を書く",
     undefinedBlock: (name) => `${name} のブロックは定義されていない。図の頭の blocks 1 の後か、ページの link か、引数 blocks で定義する`,
     wrongBase: (name, base, want) => `${name} は ${base} を元にしたブロックで、${want} の所には書けない`,
-    badPath: `path に書けるのは path の文法の字 (命令の字と数と区切り) だけで、${PATH_MAX} 字まで`,
+    badPath: `path に書けるのは path の文法の文字 (コマンドの文字と数と区切り) だけで、${PATH_MAX} 文字まで`,
   },
   en: {
     versionMissing: "Write the version line of the block definitions (blocks 1) before them",

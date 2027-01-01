@@ -103,7 +103,7 @@ export const line = (from: string, to: string, label: string | undefined, block?
   `${from} ${block ?? "->"} ${to}${label === undefined ? "" : `: ${name(label)}`}`;
 
 export const reading: BlockReading<EdgeMessages> = {
-  read: none("線の行は行の頭の語を持たない。名札の次に -> が来る行を parser が見分けて readEdgeLine を呼ぶ"),
+  read: none("線の行は行の先頭の語を持たない。IDの次に -> が来る行を parser が見分けて readEdgeLine を呼ぶ"),
   print: {
     events: {
       // 枝分かれの図の線は、送る側の名前の札を書かない時の運ぶ物にする
@@ -113,9 +113,9 @@ export const reading: BlockReading<EdgeMessages> = {
   },
   messages: {
     ja: {
-      edgeShape: "線は <名札> -> <名札>: <線の名前> [<属性>] の形で書く",
-      lineupNoEdge: "lineup (列の図) には線の行を書けない。チップは line の行で列の並びを書くと動く",
-      opBad: "op は sequence (時系列図) の線にだけ、0 以上の整数で書ける",
+      edgeShape: "線は <ID> -> <ID>: <線の名前> [<設定>] の形で書く",
+      lineupNoEdge: "lineup (担当表) には線の行を書けない。カードは line の行で列の並びを書くと動く",
+      opBad: "op は sequence (時系列図) の線にだけ、0以上の整数で書ける",
     },
     en: {
       edgeShape: "Write a line as <id> -> <id>: <label> [<attributes>]",

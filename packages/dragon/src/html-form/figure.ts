@@ -269,7 +269,7 @@ function writeElement(lines: string[], tag: string, value: Obj, index: number, d
 
 /** 欄の値を書く子の要素を、書く処理の並びで返す */
 function writeKids(choices: { name: string; kid: Kid }[] | undefined, field: unknown, depth: number, where: string): ((into: string[]) => void)[] {
-  if (!choices || choices.length === 0) throw new Error(`HTMLの形に書けない欄: ${where}`);
+  if (!choices || choices.length === 0) throw new Error(`HTMLの形に書けない項目: ${where}`);
   const first = choices[0] as { name: string; kid: Kid };
   const pick = (item: unknown): { name: string; kid: Kid } => {
     if (first.kid.v === undefined) return first;
@@ -279,7 +279,7 @@ function writeKids(choices: { name: string; kid: Kid }[] | undefined, field: unk
     return found;
   };
   if (first.kid.h === "item") {
-    if (!Array.isArray(field)) throw new Error(`HTMLの形に書けない欄: ${where} が並びでない`);
+    if (!Array.isArray(field)) throw new Error(`HTMLの形に書けない項目: ${where} が並びでない`);
     return field.map((item) => (into: string[]) => {
       const chosen = pick(item);
       // 段は前の要素から1行空けて、記法の段の区切りと同じく見分けやすくする

@@ -158,7 +158,7 @@ export function checkText(
         severity: "error",
         path: authoredPath(pointer) || "$",
         message,
-        fix: fix ?? (lang === "ja" ? "この欄の書き方を確かめる" : "Check the value at this path"),
+        fix: fix ?? (lang === "ja" ? "この項目の書き方を確かめる" : "Check the value at this path"),
       }));
     const { layout, blocks } = options;
     if (!layout) return [];

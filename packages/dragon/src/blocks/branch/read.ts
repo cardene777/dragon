@@ -87,10 +87,10 @@ export const reading: BlockReading<BranchMessages> = {
   },
   messages: {
     ja: {
-      noBranches: "branch の行で枝を 1 つ以上宣言する",
-      branchShape: "branch は branch <名札> [note: <添え書き>] の形で書く",
-      fromShape: "枝を切る行は <枝> from <commit> の形で書く",
-      undeclaredBranch: (id) => `${id} という枝は宣言していない`,
+      noBranches: "branch の行でブランチを1つ以上宣言する",
+      branchShape: "branch は branch <ID> [note: <説明>] の形で書く",
+      fromShape: "ブランチを作る行は <ブランチ> from <commit> の形で書く",
+      undeclaredBranch: (id) => `${id} というブランチは宣言していない`,
     },
     en: {
       noBranches: "Declare at least one branch with a branch line",
