@@ -20,6 +20,8 @@ function ready(): Artwork {
 }
 
 export const imageNumbers: Artwork["imageNumbers"] = (...args) => ready().imageNumbers(...args);
+export const unnumberedCaptions: Artwork["unnumberedCaptions"] = (...args) =>
+  ready().unnumberedCaptions(...args);
 export const placeEdgeNumbers: Artwork["placeEdgeNumbers"] = (...args) =>
   ready().placeEdgeNumbers(...args);
 export const drawReceipt: Artwork["drawReceipt"] = (...args) => ready().drawReceipt(...args);

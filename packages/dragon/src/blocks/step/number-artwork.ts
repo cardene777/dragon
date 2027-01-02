@@ -8,6 +8,8 @@ import type { DiagramModel } from "../../schema";
 
 export type ImageNumbering = "edge-step" | "ordered-box";
 
+export const hasStepNumbers = (diagram: DiagramModel): boolean => diagram.steps.length > 1;
+
 export interface ImageNumber {
   value: number;
   at: Point;

@@ -138,6 +138,27 @@ function separatePorts(
   return points;
 }
 
+function moveEntry(points: Point[], lane: 0 | 1, position: number): Point[] {
+  const last = points.at(-1)!;
+  const moved: Point = [...last];
+  moved[lane] = position;
+  let end = points.length - 1;
+  while (end >= 0 && points[end]![lane] === last[lane]) end--;
+  if (end >= 0)
+    return points.map((point, i): Point => {
+      const next: Point = [...point];
+      if (i > end) next[lane] = position;
+      return next;
+    });
+  const start = points[0]!;
+  const normal = lane === 0 ? 1 : 0;
+  const bend: Point = [...start];
+  bend[normal] = (start[normal] + last[normal]) / 2;
+  const approach: Point = [...bend];
+  approach[lane] = position;
+  return [start, bend, approach, moved];
+}
+
 function oldCaptionNumber(caption: SceneLabel, unit: number): Point {
   const style = caption.family === "sans" ? TYPE.labelJa : TYPE.label;
   const w = Math.max(
@@ -523,6 +544,58 @@ function layoutPlacedScene(
     rerouted.set(key(edge), next);
     return next;
   });
+  const shiftedEntries = new Set<string>();
+  if (diagram.kind === "architecture" && currentDesign().composition) {
+    const gap = Math.max(APART.line, GRID_PLACEMENT.port.pairedHeadingGap / unit);
+    for (const [i, edge] of edges.entries()) {
+      if (edge.from === edge.to) continue;
+      const [from, to] = endpoints(edge);
+      const box = rects.get(to);
+      const end = edge.points.at(-1);
+      const before = edge.points.at(-2);
+      if (!box || !end || !before) continue;
+      const lane = end[0] === before[0] ? 0 : 1;
+      const normal = lane === 0 ? 1 : 0;
+      const outward = Math.sign(before[normal] - end[normal]);
+      const peers = edges.filter((other) =>
+        other.from === edge.to &&
+        other.to !== other.from &&
+        (asked(edge)?.in !== undefined || asked(other)?.out !== undefined) &&
+        other.points[0]?.[normal] === end[normal] &&
+        other.points[0]?.[lane] === other.points[1]?.[lane] &&
+        Math.sign((other.points[1]?.[normal] ?? end[normal]) - end[normal]) === outward,
+      );
+      if (!peers.some((other) => Math.abs(other.points[0]![lane] - end[lane]) < APART.line - 0.01))
+        continue;
+      const min = lane === 0 ? box.x : box.y;
+      const max = min + (lane === 0 ? box.w : box.h);
+      const avoid = [
+        ...[...rects].filter(([id]) => id !== from && id !== to).map(([, rect]) => rect),
+        ...[...drawnRegions.values()].map((region) => region.header),
+      ];
+      const positions = peers.flatMap(({ points: [point] }) =>
+        [point![lane] + gap, point![lane] - gap],
+      ).sort((a, b) => Math.abs(end[lane] - a) - Math.abs(end[lane] - b));
+      for (const position of positions) {
+        if (position <= min + gap / 2 || position >= max - gap / 2) continue;
+        if (peers.some((peer) => Math.abs(peer.points[0]![lane] - position) < gap - 0.01))
+          continue;
+        if (edges.some((other) => {
+          const arrival = other.points.at(-1);
+          const lead = other.points.at(-2);
+          return other !== edge && other.to === edge.to && arrival?.[normal] === end[normal] &&
+            lead?.[lane] === arrival[lane] && Math.abs(arrival[lane] - position) < gap - 0.01;
+        })) continue;
+        const points = moveEntry(edge.points, lane, position);
+        if (avoid.some((rect) => crossesRect(points, rect))) continue;
+        const next = { ...edge, points };
+        edges[i] = next;
+        rerouted.set(key(edge), next);
+        shiftedEntries.add(key(edge));
+        break;
+      }
+    }
+  }
   const movedLabels = new Map<string, SceneLabel>();
   const movedNumbers = new Map<string, ImageNumber>();
   const keptLabels: SceneLabel[] = [];
@@ -579,7 +652,11 @@ function layoutPlacedScene(
   const labels = layout.labels.map((label) => {
     const ref = edgeOf(diagram, label.step, label.event);
     const edge = rerouted.get(key(label)) ?? edges.find((e) => key(e) === key(label));
-    if (!edge || (!ref?.labelSide && ref?.along === undefined && !routeChanged(edge))) return label;
+    if (
+      !edge ||
+      (!ref?.labelSide && ref?.along === undefined && !routeChanged(edge) && !shiftedEntries.has(key(edge)))
+    )
+      return label;
     const { wrappedText, ...base } = label;
     const minWidth =
       textWidth(label.text, label.family === "sans" ? TYPE.labelJa : TYPE.label) +

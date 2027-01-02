@@ -92,6 +92,7 @@ export type LayoutBreakKind =
   | "title-outside-ring"
   | "parts-overlap"
   | "caption-room"
+  | "parallel-label-room"
   | "line-over-text"
   | "empty-band"
   | "texts-overlap"

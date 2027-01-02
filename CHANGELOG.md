@@ -6,6 +6,10 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- Handwritten diagrams omit step numbers on single-step architecture diagrams, keep numbers on unlabeled lines, separate parallel lines and their labels, draw numbered sequence self-messages as solid arrows with room for their labels, and separate shared entry and exit ports while ordering parallel arrowheads to avoid crossings (#4222)
+
 ## [0.97.0] - 2027-01-01
 
 ### Breaking changes

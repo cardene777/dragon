@@ -147,9 +147,10 @@ export function layoutSequence(
       const b = column.get(event.to) ?? 0;
       const w = labelWidth(event.label) + L.padX * 2;
       if (a === b) {
-        // 自分へ戻る線は名前を右に置くので、右の生存線までに輪と名前が収まる幅を取る
+        // 自分へ戻る線の右に、番号と名前が収まる幅を取る。
+        const caption = reader ? numberRoom() + messageWidth(event.label) + L.padX * 2 : w;
         if (a < spacing.length)
-          needs.push({ from: a, to: a + 1, need: Q.selfW + L.side + w + Q.labelRoom });
+          needs.push({ from: a, to: a + 1, need: Q.selfW + L.side + caption + Q.labelRoom });
       } else if (reader) {
         // 番号と名前の組を、矢印の中央に書く
         const need =
@@ -288,10 +289,11 @@ export function layoutSequence(
         }
         const back = event.to + "->" + event.from;
         const forth = event.from + "->" + event.to;
-        const waiting = pending.get(back) ?? 0;
-        const response = event.reply || (!event.send && waiting > 0);
+        const self = Boolean(design.composition) && event.from === event.to;
+        const waiting = self ? 0 : (pending.get(back) ?? 0);
+        const response = !self && (event.reply || (!event.send && waiting > 0));
         if (response && waiting) pending.set(back, waiting - 1);
-        if (!response) pending.set(forth, (pending.get(forth) ?? 0) + 1);
+        if (!self && !response) pending.set(forth, (pending.get(forth) ?? 0) + 1);
         edges.push({
           step: s,
           event: e,
@@ -300,7 +302,7 @@ export function layoutSequence(
           points,
           color,
           carry: event.carry,
-          ...(event.reply || (!event.send && (reader ? waiting > 0 : simple && dir < 0))
+          ...(!self && (event.reply || (!event.send && (reader ? waiting > 0 : simple && dir < 0)))
             ? { dashed: true }
             : {}),
           ...(event.op !== undefined ? { op: event.op } : {}),
@@ -373,7 +375,15 @@ export function layoutSequence(
     const soft = [...labels.filter((l) => l.step === request.step), ...actions];
     const label = placeLabel(request, { hard: boxes, soft, touch: seen });
     const edge = edges.find((e) => e.step === request.step && e.event === request.event);
-    if (reader && edge && edge.from !== edge.to) {
+    if (reader && edge && edge.from === edge.to) {
+      const width = messageWidth(label.text) + LOOK.label.padX * 2;
+      if (request.side === "right") label.x += numberRoom();
+      else if (request.side === "left") label.x += label.w - width;
+      else label.x += (label.w - width + numberRoom()) / 2;
+      label.w = width;
+      label.size = readerUnit(READER_LOOK.parts.wire.type);
+      label.numbered = true;
+    } else if (reader && edge) {
       const middle = (edge.points[0]![0] + edge.points.at(-1)![0]) / 2;
       label.size = readerUnit(READER_LOOK.parts.wire.type);
       label.numbered = true;

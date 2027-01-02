@@ -31,7 +31,12 @@ import { NOTE_CSS, noteMark, placeNotes, takeNotes } from "../blocks/pop/draw";
 import { ghostCard, path, side } from "../blocks/side-path/draw";
 import { endMark } from "../blocks/start-finish/draw";
 import { fieldChanges, strip } from "../blocks/strip/draw";
-import { drawImageNumber, numberLook, serialNumbers } from "../blocks/step/number-artwork";
+import {
+  drawImageNumber,
+  hasStepNumbers,
+  numberLook,
+  serialNumbers,
+} from "../blocks/step/number-artwork";
 import {
   drawReceipt,
   fitExportReceipts,
@@ -39,6 +44,7 @@ import {
   playbackReceipts,
   placeEdgeNumbers,
   receiptLook,
+  unnumberedCaptions,
   withImageReceipts,
 } from "./figure-extras";
 import { FIGURE_TEXT } from "../figure-text";
@@ -803,7 +809,7 @@ export function drawSvg(
         drawReceipt(
           receipt,
           ctx,
-          designKind?.imageNumbering === "edge-step"
+          designKind?.imageNumbering === "edge-step" && hasStepNumbers(diagram)
             ? drawImageNumber({
                 value: receipt.step + 1,
                 at: [receipt.x + inset, receipt.y + receiptLook().pad + receiptLook().line / 2],
@@ -2224,6 +2230,8 @@ function paintLayout(
       ? placeEdgeNumbers(diagram, placed, true)
       : undefined;
   if (numbered) placed = { ...placed, ...numbered };
+  if (numbering === "edge-step" && !hasStepNumbers(diagram))
+    placed = { ...placed, labels: unnumberedCaptions(placed) };
   const markers = numbering ? imageNumbers(diagram, placed, numbering) : undefined;
   const paper =
     numbering === "ordered-box" &&
