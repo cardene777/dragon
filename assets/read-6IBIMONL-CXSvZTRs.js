@@ -1,0 +1,1 @@
+import{n as u}from"./index-BxMMu595.js";var E={read:u("value の印は呼び出しの行の設定で、呼び出しの管のブロックが呼び出しの行と一緒に読む"),print:u("value の印は呼び出しの管のブロックが呼び出しの行の設定として書き戻す"),messages:u("value の印のエラーの文は、お金の流れ図なら必ず読む呼び出しの管のブロックが持つ")};export{E as reading};

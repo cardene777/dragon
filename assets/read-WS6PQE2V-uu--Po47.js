@@ -1,0 +1,1 @@
+import{laneAt as e}from"./read-IWUXA7DT-jPG0TsBV.js";import{n as t}from"./index-BxMMu595.js";import"./printer-EBXIT5DJ-iU5czJyg.js";var s={read:{pick:(u,p)=>{p.inStep(u).events.push({type:"pick",box:e(u,"pick",p).box})}},print:{events:{pick:u=>`${u.type} ${u.box}`}},messages:t("列を名指す行の形のエラーの文は、封のブロックが持つ")};export{s as reading};

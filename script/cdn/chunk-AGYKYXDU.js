@@ -1,0 +1,2 @@
+var t,r;var s=()=>t;function m(){return t?Promise.resolve(t):r??=import("./detail-menu-VEPZUQN4.js").then(({mountDetail:e})=>t=e,e=>{throw r=void 0,e})}var o,i;function c(e){i=e}function x(e){if(o){e(o);return}i?.().then(n=>{o=n,e(n)},()=>{})}export{s as a,m as b,c,x as d};
+//# sourceMappingURL=chunk-AGYKYXDU.js.map

@@ -1,2 +1,0 @@
-import{h as e}from"./chunk-CPX5G2DD.js";import{e as n}from"./chunk-7SWV3BUZ.js";import{C as o,E as h}from"./chunk-DP7CNXM7.js";function b(m,s,d){let t=h.state.ghost,i=d===void 0?0:n().icon+t.gap,a=Math.max(e(m,o.boxName),e(s??"",o.boxSub)),r=Math.max(t.pad,n().padX);return{lead:i,text:a,pad:r,width:i+a+r*2,height:Math.max(t.h,d===void 0?0:n().icon+t.pad*2)}}export{b as a};
-//# sourceMappingURL=chunk-ZQPYSKUU.js.map

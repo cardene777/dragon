@@ -1,2 +1,0 @@
-import{h as m}from"./chunk-CPX5G2DD.js";import{C as n,c as o}from"./chunk-DP7CNXM7.js";var e=r=>r/o.type.unit,i=o.parts.box;function s(r,t,a=i.minWidth){return{w:Math.max(e(a),Math.max(m(r,n.boxName),m(t??"",n.boxSub))+e(i.padding*2)),h:e(t?i.noteHeight:i.height)}}function g(r){let t=o.parts.wire;return r?r+e(t.labelRoom):e(t.gap)}export{e as a,s as b,g as c};
-//# sourceMappingURL=chunk-ZB6ISHK5.js.map
