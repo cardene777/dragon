@@ -93,9 +93,9 @@ Open the kind's page in `../dragon/references/kinds/` and follow its lines. Thes
 | A line that ends on a frame                   | A line to the box inside it that the source means. A line cannot end on a `group`, so a frame whose contents have no names becomes one `box` |
 | An arrow with a head on both ends             | Two lines, `a -> b` and `b -> a`                                             |
 | Two lines from one box to the same box        | Two lines, each with its own label                                           |
-| `->>` and `-->>` in a sequence                | The same `->`. dragon draws a reply dashed by itself. Add `[send]` to a line it dashed but the source draws solid, and `[reply]` for the other way |
+| `->>` and `-->>` in a sequence                | The same `->`, with `[send]` on every `->>` and `[reply]` on every `-->>`. Without them dragon picks the stroke from the order of the lines, so marking one line can change another |
 | A caption under a box, a `Note` that always holds | `[note: text]` on the box                                                |
-| `Note over A,B: text` at one moment           | The title of the `step` that starts there                                    |
+| `Note over A,B: text` at one moment           | The title of the `step` that starts there. A picture does not show step titles, so when the user wants a picture, put the words in the `[note: …]` of the box they are about too |
 | `<br/>` inside a label                        | A space or a comma                                                           |
 | `classDef`, a fill color that means something | `[color: green]` and the other color roles                                   |
 | `alt … else` in a sequence                    | Two diagrams, one for each case, or a `flow` with the question as a `choice` |
@@ -104,7 +104,10 @@ Open the kind's page in `../dragon/references/kinds/` and follow its lines. Thes
 - Keep the words of the source. Keep ids short and in ASCII, and put the shown text in the name.
 - Add what the source leaves out: group the connections into `step`s in the order they happen, and write a `say` only from what the source tells. Do not invent a reason. When nothing in the source gives an order, such as a map of dependencies, write every connection in one `step`.
 - When the source has no title, name what it shows and tell the user you added it.
-- Drop colors, fonts, and positions that carry no meaning.
+- When the source has a subtitle the reader needs, put its words in the title. In a diagram with one `step`, name the step after the title.
+- Drop colors and fonts that carry no meaning. Drop drawings without words inside a named frame too: give the box an `icon` and tell the user.
+- From a picture of an `architecture` diagram, place the boxes as the picture does with `row`, as in [Placing boxes](../dragon/references/notation.md#placing-boxes). Write the sides of a line with `[out: …, in: …]` only when it crosses a line it does not cross in the picture, and use the sides the picture uses.
+- When a label sits between two lines, give it to the nearer one and tell the user.
 
 This Mermaid source
 
@@ -143,7 +146,7 @@ dragon check order.dragon
 dragon check --layout order.dragon
 ```
 
-Fix every error, and fix layout breaks with [layout](../dragon/references/layout.md).
+Fix every error, and fix layout breaks with [layout](../dragon/references/layout.md). `--layout` also names two lines between the same two boxes that run close together. Keep them when the PNG shows two separate lines.
 
 ### 5. Compare it with the source
 
