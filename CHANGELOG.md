@@ -6,6 +6,8 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ## [Unreleased]
 
+## [0.97.1] - 2027-01-02
+
 ### Changed
 
 - The `convert` skill tells which HTML opens by itself and how to carry over two-way arrows, parallel lines, notes, and diagrams with no order (#4223)
@@ -13,6 +15,7 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ### Fixed
 
+- Claude Code installs that already had 0.97.0 now get the plugin's `convert` and `html` skills (#4225)
 - Architecture diagrams with one step no longer number their lines. With two or more steps, each number sits on a free part of its own line (#4222)
 - Arrows back to the same participant in sequence diagrams stay solid when written in a row, and the gap between the number and the label is the same for one and two digits (#4222)
 - Two or more lines between the same two boxes all show, with their labels. When there is no room, `dragon check --layout` names the line (#4222)
