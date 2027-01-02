@@ -48,6 +48,16 @@ describe("プラグインのスキルを3つに揃える", () => {
     }
   });
 
+  it("convert-tells-which-html-opens-by-itself", () => {
+    // `dragon convert`のHTMLは頁に入れる要素で、単体では図が出ない。開けるfileを頼まれた人がこれを渡していた (#4223)
+    const text = read(join(SKILLS, "convert/SKILL.md"));
+    expect(text).toMatch(/Opened by itself, it shows no diagram/u);
+    const last = text.slice(text.indexOf("## Write the result in HTML"));
+    expect(last, "HTMLを頼まれた時の節が、開けるfileの命令を先に書かない").toMatch(
+      /dragon export order\.dragon --format html[\s\S]*dragon convert order\.dragon --out order\.html/u,
+    );
+  });
+
   it("new-skills-links-resolve", () => {
     for (const path of NEW.flatMap(files)) {
       const links = [...read(path).matchAll(/\]\((?!https?:|#)([^)#]+)[^)]*\)/gu)].map(

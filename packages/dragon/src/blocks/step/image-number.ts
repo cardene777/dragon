@@ -618,11 +618,30 @@ function reseatWireNumbers(layout: Layout, numbers: ImageNumber[]): ImageNumber[
     ...(layout.receipts ?? []),
     ...fixed.map(numberBounds),
   ];
+  const clear = (bounds: Rect) => stops.every((stop) => gapBetween(stop, bounds) >= 2 - 0.001);
   const moved = new Map<ImageNumber, ImageNumber>();
+  const wireOf = ({ edge: at }: ImageNumber) =>
+    at && layout.edges.find((edge) => edge.step === at.step && edge.event === at.event);
+  // 既に自分の線の上に在り、何にも触れていない番号は動かさない
   for (const number of numbers) {
-    if (!number.onWire || !number.edge) continue;
-    const { step, event } = number.edge;
-    const edge = layout.edges.find((edge) => edge.step === step && edge.event === event);
+    const edge = number.onWire ? wireOf(number) : undefined;
+    if (!edge || !clear(numberBounds(number))) continue;
+    const seated = segments(edge.points).some(([a, b]) => {
+      const axis = a[0] === b[0] ? 1 : 0;
+      return (
+        Math.abs(number.at[1 - axis]! - a[1 - axis]!) < 0.01 &&
+        Math.abs(number.at[1 - axis]! - b[1 - axis]!) < 0.01 &&
+        number.at[axis]! >= Math.min(a[axis], b[axis]) + clearance &&
+        number.at[axis]! <= Math.max(a[axis], b[axis]) - clearance
+      );
+    });
+    if (!seated) continue;
+    moved.set(number, number);
+    stops.push(numberBounds(number));
+  }
+  for (const number of numbers) {
+    if (!number.onWire || !number.edge || moved.has(number)) continue;
+    const edge = wireOf(number);
     if (!edge) continue;
     const legs = segments(edge.points).sort((a, b) => length(b) - length(a));
     for (const leg of legs) {
@@ -641,10 +660,7 @@ function reseatWireNumbers(layout: Layout, numbers: ImageNumber[]): ImageNumber[
       const at = positions
         .filter((position) => position >= low && position <= high)
         .map((position) => lerp(leg, (position - a[axis]) / (b[axis] - a[axis])))
-        .find((at) => {
-          const bounds = numberBounds({ ...number, at });
-          return stops.every((stop) => gapBetween(stop, bounds) >= 2 - 0.001);
-        });
+        .find((at) => clear(numberBounds({ ...number, at })));
       if (!at) continue;
       const placed = { ...number, at, edge: { ...number.edge, leg } };
       moved.set(number, placed);
