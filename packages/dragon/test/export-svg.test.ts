@@ -19,7 +19,8 @@ import "../src/kind-use/sequence";
 import * as built from "../dist/index.js";
 import { LOOK } from "../src/look/values";
 import { READER_LOOK } from "../src/look/typography";
-import { crossing } from "../src/layout/architecture/ports";
+import { collinearOverlap, crossing } from "../src/layout/architecture/ports";
+import { lineGap, type Point } from "../src/layout/scene";
 import { atLoad } from "./at-load";
 import { smallSequence } from "./diagram-data";
 import { exporter, type Format, formatOf, runCli } from "./export-support";
@@ -315,8 +316,8 @@ const crampedParallel = await atLoad("同じ向きの線の場所不足を命令
     writeFileSync(
       file,
       `architecture Locked ports
-box a as Sender
-box b as Recipient
+box a as Sender [size: 24x16]
+box b as Recipient [size: 24x16]
 row a, b
 step Deliver
   a -> b: Supply the signed request [out: right, in: left]
@@ -334,6 +335,9 @@ it("同じ向きの線を分けられないときは線と名前を警告に出�
   expect(result.stderr).toBe("");
   const messages = JSON.parse(result.stdout) as { severity?: string; message?: string }[];
   const warnings = messages.filter(({ severity }) => severity === "warning");
+  expect(warnings.some(({ message }) =>
+    message?.includes("Supply the signed request") && message.includes("Verify the signed request"),
+  )).toBe(true);
   for (const word of ["Supply the signed request", "Verify the signed request"]) {
     expect(
       warnings.some(
@@ -458,6 +462,117 @@ it("同じ箱から来る矢印を隣に揃え、入口を等間隔にして交�
           b.points.slice(1).some((q, k) => crossing([a.points[j]!, p], [b.points[k]!, q])),
         );
       expect(crosses).toBe(false);
+    }
+  }
+});
+
+it("一段の構成図の紙を、描かない番号の分まで広げない", () => {
+  const { layout } = built.drawOverview(builtDiagram(`architecture Rerouted
+box agent as Agent
+box shop as Shop
+box approve as Approval
+box pay as Payment
+box seller as Seller
+box sync as Sync
+row agent, -, -, -
+row shop, approve, pay, seller
+row -, -, sync, -
+step Connect
+  agent -> shop
+  shop -> approve
+  approve -> pay
+  pay -> seller
+  seller -> pay
+  sync -> shop [out: left, in: bottom]
+  sync -> pay
+  pay -> sync`));
+  const last = Math.max(
+    ...layout.boxes.map(({ y, h }) => y + h),
+    ...layout.edges.flatMap(({ points }) => points.map(([, y]) => y)),
+  );
+  expect(layout.height - last, "一番下の箱か線の下の余白").toBeLessThan(30);
+});
+
+it("指定した辺を保ち、往復と同じ向きの線を全ての辺で分ける", async () => {
+  const overlaps = (a: Point[], b: Point[]) =>
+    a.slice(1).some((end, i) =>
+      b.slice(1).some((last, j) => collinearOverlap([a[i]!, end], [b[j]!, last])),
+    );
+  const actual = built.drawOverview(builtDiagram(`architecture Authored return
+box pay as Payment
+box sync as Sync
+row -, pay
+row sync, -
+gap across 120, down 120
+step Connect
+  pay -> sync: Query [out: bottom, in: top]
+  sync -> pay [out: top, in: bottom]`)).layout;
+  const query = actual.edges.find(({ from }) => from === "pay")!;
+  const reply = actual.edges.find(({ from }) => from === "sync")!;
+  const label = actual.labels.find(({ text }) => text === "Query")!;
+  expect(overlaps(query.points, reply.points), "斜めの箱の往復").toBe(false);
+  const crosses = query.points.slice(1).some((end, i) =>
+    reply.points.slice(1).some((last, j) =>
+      crossing([query.points[i]!, end], [reply.points[j]!, last]),
+    ),
+  );
+  expect(crosses, "斜めの箱の往復が交わる").toBe(false);
+  const text = { ...label, x: label.x + LOOK.label.padX, w: label.w - 2 * LOOK.label.padX };
+  expect(lineGap(query.points, text)).toBeLessThan(lineGap(reply.points, text));
+  const sides = ["top", "right", "bottom", "left"];
+  const rows = ["row a, b", "row a\nrow b", "row a, -\nrow -, b"];
+  const crowded = [];
+  for (const [i, row] of rows.entries()) {
+    for (const out of sides) {
+      for (const into of sides) {
+        for (const reverse of [true, false]) {
+          const first = `First-${i}-${out}-${into}-${reverse}`;
+          const second = `Second-${i}-${out}-${into}-${reverse}`;
+          const source = `architecture Ports
+box a as Sender
+box b as Receiver
+${row}
+gap across 160, down 160
+step Routes
+  a -> b: ${first} [out: ${out}, in: ${into}]
+  ${reverse ? "b -> a" : "a -> b"}: ${second} [out: ${reverse ? into : out}, in: ${reverse ? out : into}]`;
+          const { edges, boxes } = built.drawOverview(builtDiagram(source)).layout;
+          expect(edges, first).toHaveLength(2);
+          const boundary = (id: string, side: string, [x, y]: Point) => {
+            const box = boxes.find((box) => box.id === id)!;
+            return side === "top" ? y - box.y :
+              side === "bottom" ? y - box.y - box.h :
+              side === "left" ? x - box.x : x - box.x - box.w;
+          };
+          for (const [index, edge] of edges.entries()) {
+            expect(boundary(edge.from, reverse && index ? into : out, edge.points[0]!), first).toBeCloseTo(0);
+            expect(boundary(edge.to, reverse && index ? out : into, edge.points.at(-1)!), second).toBeCloseTo(0);
+          }
+          if (overlaps(edges[0]!.points, edges[1]!.points))
+            crowded.push({ source, first, second });
+        }
+      }
+    }
+  }
+  if (crowded.length) {
+    const dir = mkdtempSync(join(tmpdir(), "dragon-authored-wires-"));
+    try {
+      const paths = crowded.map(({ source }, i) => {
+        const path = join(dir, `ports-${i}.dragon`);
+        writeFileSync(path, source);
+        return path;
+      });
+      const result = await runCli(["check", ...paths, "--layout", "--json", "--lang", "en"]);
+      expect(result.code, result.stderr).toBe(0);
+      const records = JSON.parse(result.stdout) as { file: string; severity?: string; message?: string }[];
+      for (const [i, { first, second }] of crowded.entries()) {
+        expect(records.some(({ file, severity, message }) =>
+          file === paths[i] && severity === "warning" &&
+          message?.includes(first) && message.includes(second),
+        ), `${first} / ${second}`).toBe(true);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   }
 });

@@ -15,7 +15,8 @@ import { diamondPoints, edgesOf, labelText, type Point } from "../layout/scene";
 import { WRAP } from "../look/values";
 import { userBlockReader } from "../user-blocks";
 import { captionObstructions } from "../layout/caption-room";
-import { collinearOverlap, parallelConnections } from "../layout/architecture/ports";
+import { parallelConnections, sameWireEnds, sharesWirePath } from "../layout/architecture/ports";
+import { edgeOf } from "../layout/placement-options";
 import { numberBounds } from "../blocks/step/image-number";
 import {
   type BreakFinder,
@@ -129,15 +130,7 @@ export function overviewBreaks(drawn: Rendered, handwritten = true, authored = f
           other !== route &&
           other.from === route.from &&
           other.to === route.to &&
-          other.points
-            .slice(1)
-            .some((end, i) =>
-              route.points
-                .slice(1)
-                .some((last, j) =>
-                  collinearOverlap([other.points[i]!, end], [route.points[j]!, last]),
-                ),
-            ),
+          sharesWirePath(route.points, other.points),
       );
     if (caption && route && !shared && !hits.some(({ label }) => label === caption)) continue;
     const name = (id: string) => layout.boxes.find((box) => box.id === id)?.name ?? id;
@@ -150,6 +143,32 @@ export function overviewBreaks(drawn: Rendered, handwritten = true, authored = f
         { kind: "line", from: name(edge.from), to: name(edge.to), step: step + 1 },
       ],
     });
+  }
+  if (handwritten && diagram.kind === "architecture") {
+    const specified = layout.edges.flatMap((route) => {
+      const edge = edgeOf(diagram, route.step, route.event);
+      return edge && route.from !== route.to && (edge.out || edge.in) ? [{ route, edge }] : [];
+    });
+    const name = (id: string) => layout.boxes.find((box) => box.id === id)?.name ?? id;
+    for (const [i, first] of specified.entries()) {
+      for (const second of specified.slice(i + 1)) {
+        if (!sameWireEnds(first.route, second.route) ||
+          !sharesWirePath(first.route.points, second.route.points)) continue;
+        const part = ({ route, edge }: typeof first): LayoutPart => ({
+          kind: "line",
+          from: name(route.from),
+          to: name(route.to),
+          step: route.step + 1,
+          ...(edge.label ? { label: labelText(edge.label) } : {}),
+        });
+        crowded.push({
+          kind: "lines-close",
+          step: second.route.step + 1,
+          event: second.route.event,
+          parts: [part(first), part(second)],
+        });
+      }
+    }
   }
   if (authored) return crowded;
   const captions: LayoutBreak[] = hits
@@ -377,7 +396,7 @@ export function describeBreak(b: LayoutBreak, lang: NotationLang = DEFAULT_LANG)
       case "text":
         return t.quoted(part.text);
       case "line":
-        return t.lineOf(part.from, part.to, part.step);
+        return t.lineOf(part.from, part.to, part.step) + (part.label ? ` ${t.quoted(part.label)}` : "");
       case "icon":
         return t.iconOf(part.box);
       case "coin":

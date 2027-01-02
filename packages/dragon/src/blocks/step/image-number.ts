@@ -631,8 +631,8 @@ function reseatWireNumbers(layout: Layout, numbers: ImageNumber[]): ImageNumber[
       return (
         Math.abs(number.at[1 - axis]! - a[1 - axis]!) < 0.01 &&
         Math.abs(number.at[1 - axis]! - b[1 - axis]!) < 0.01 &&
-        number.at[axis]! >= Math.min(a[axis], b[axis]) + clearance &&
-        number.at[axis]! <= Math.max(a[axis], b[axis]) - clearance
+        number.at[axis] >= Math.min(a[axis], b[axis]) + clearance &&
+        number.at[axis] <= Math.max(a[axis], b[axis]) - clearance
       );
     });
     if (!seated) continue;

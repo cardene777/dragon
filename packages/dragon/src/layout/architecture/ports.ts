@@ -118,6 +118,19 @@ export function collinearOverlap(a: Segment, b: Segment): boolean {
   return span > 0.01 && distance < 0.01;
 }
 
+export function sharesWirePath(points: readonly Point[], other: readonly Point[]): boolean {
+  return points.slice(1).some((end, i) =>
+    other.slice(1).some((last, j) => collinearOverlap([points[i]!, end], [other[j]!, last])),
+  );
+}
+
+export function sameWireEnds(
+  a: { from: string; to: string },
+  b: { from: string; to: string },
+): boolean {
+  return (a.from === b.from && a.to === b.to) || (a.from === b.to && a.to === b.from);
+}
+
 function contains(rect: Rect, [x, y]: Point): boolean {
   return x >= rect.x && y >= rect.y && x <= rect.x + rect.w && y <= rect.y + rect.h;
 }
