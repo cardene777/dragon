@@ -308,6 +308,17 @@ describe("版の記録 (#3151)", () => {
     }
   });
 
+  it("changelog-0-97-1-lists-every-merged-issue", () => {
+    for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const released = section(text.replace(/^## \[0\.97\.1\] - \d{4}-\d{2}-\d{2}$/mu, "## 0.97.1"), "0.97.1");
+      for (const issue of ["(#4222)", "(#4223)"]) {
+        expect(released, `${file} の日付付きの 0.97.1 の節に ${issue} の項が無い`).toContain(issue);
+        expect(section(text, "[Unreleased]"), `${file} の Unreleased に出した項 ${issue} が残る`).not.toContain(issue);
+      }
+    }
+  });
+
   it("changelog-released-sections-drop-later-issues", () => {
     // 出した版に入っていない課題の項を、その版の節に置かない (#4168)。#3597 は 0.70.0 (2026-11-10) の後に、#4124 は npm の 0.95.0 の公開 (2026-12-01 22:28) の後に既定の枝へ入った
     for (const file of ["CHANGELOG.md", "CHANGELOG.ja.md"]) {
