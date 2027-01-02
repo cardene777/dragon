@@ -16,6 +16,7 @@ Pick `architecture` instead when the point is where the parts live, and `state` 
 | `box <id> as <name> [note: ..., color: ..., icon: ...]` | A party. Boxes appear left to right in the order declared |
 | `<from> -> <to>: <label>` | A message. Several lines in one step run in the order written |
 | `<id> -> <id>: <label>` | The same id on both ends draws a line back to the same party |
+| `<from> -> <to>: <label> [reply]` or `[send]` | Draws the message dashed as a reply, or solid. Without either, dragon dashes a message that answers an earlier one |
 | `act <id>: <action>` | Work done inside a party, with no message |
 | `note <id>: <text>` | Rewrites the caption under a party from this step on |
 | `code <command>` | The request or call shown for the step |

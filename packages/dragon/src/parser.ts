@@ -516,6 +516,7 @@ function parseLines(
    */
   const boxAt = (source: SourceLine, id: string, at: number): string => {
     if (boxes.some((box) => box.id === id)) return id;
+    if (regions.some((region) => region.id === id)) throw fail(source, at, m.groupForBox(id));
     if (!short || (boxes.length > 0 && !inferred)) throw fail(source, at, m.undeclaredBox(id));
     notReserved(source, id, at);
     const like = boxes.find((box) => similarNames(id, box.id));

@@ -6,6 +6,11 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 
 ## [Unreleased]
 
+### Changed
+
+- The `convert` skill tells which HTML opens by itself and how to carry over two-way arrows, parallel lines, notes, and diagrams with no order (#4223)
+- A line that ends on a `group` says that it is a group and asks for a box inside it (#4223)
+
 ## [0.97.0] - 2027-01-01
 
 ### Breaking changes

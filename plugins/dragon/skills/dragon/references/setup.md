@@ -103,9 +103,10 @@ Source: [login.dragon](docs/diagrams/login.dragon)
 
 | Option | Meaning |
 |---|---|
-| `--format <list>` | Formats separated by `,`: `mp4`, `gif`, `html`, `png` (default all four) |
+| `--format <list>` | Formats separated by `,`: `mp4`, `gif`, `html`, `png`, `svg` (default all but `svg`) |
 | `--out <dir>` | Where to write (default the current directory) |
-| `--palette <name>` | `clear`, `paper`, `night`, `arcade`, `sea` (default `paper`, `sea` for pipe) |
+| `--design <name>` | `handwritten` (default) or `classic`, the look before 0.97 |
+| `--palette <name>` | Colors: `handwritten` (default with the handwritten design), `paper` (default with `classic`, `sea` for pipe), `clear`, `night`, `arcade` |
 | `--theme <mode>` | `light` or `dark` |
 | `--width <px>` | Frame width. It also picks the view |
 | `--lang <lang>` | `ja` or `en` for the text dragon adds and the command messages. Without it, the text dragon adds is `ja` when the title or a `say` line has kana or kanji and `en` otherwise, and the messages are `en` |

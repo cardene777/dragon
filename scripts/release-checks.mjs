@@ -7,7 +7,7 @@
  *
  * | 欄 | 命令 | 落とす時 |
  * |---|---|---|
- * | 配る先との整合 | `node scripts/release-checks.mjs target` | 包む版が npm の版の一覧か GitHub の印に既に在る。前の版の印から先の機能の項が変更の一覧の版の節に無いか、Unreleased に項が残る (#3932) |
+ * | 配る先との整合 | `node scripts/release-checks.mjs target` | 包む版が npm の版の一覧か GitHub の印に既に在る。前の版の印から先の機能の項が変更の一覧の版の節に無いか、Unreleased に項が残る (#3932)。プラグインの版を上げた後に、プラグインの中身が変わっている (#4223) |
  * | 配る前のセキュリティ | `node scripts/release-checks.mjs security` | 依存の脆弱性、前の版からの差分の秘密の値 (`gitleaks`)、包む物の `.env` や `.npmrc` や鍵 |
  * | 戻す確かめ | `node scripts/release-checks.mjs rollback` | 前の版が npm に無いか取り下げられている |
  * | 配った後の確かめ | `node scripts/release-checks.mjs after` | npm の最新、npm から入れた `dragon --version`、GitHub Pages の頁の応答のどれかが違う |
@@ -72,6 +72,25 @@ export function judgeTarget({ version, published, tagged }) {
       `GitHub に印 v${version} が既に在る。印が取り込んだ commit を指すかを git ls-remote で確かめる`,
     );
   return problems;
+}
+
+/** プラグインの中身と、その版を書いた file */
+export const PLUGIN_DIR = "plugins/dragon/";
+const PLUGIN_MANIFEST = `${PLUGIN_DIR}.claude-plugin/plugin.json`;
+
+/**
+ * プラグインの版を上げた後に、プラグインの中身を変えていないか (#4223)。
+ * Claude Code は版の番号が同じプラグインを新しくしない。版を上げてから足した物は、先にその版を受け取った人へ届かないまま残る。
+ *
+ * @param {{ version: string, changedAfter: string[] }} input changedAfter は版を上げた commit から後に変わった file
+ * @returns {string[]} 落とした理由
+ */
+export function judgePlugin({ version, changedAfter }) {
+  const changed = changedAfter.filter((file) => file.startsWith(PLUGIN_DIR));
+  if (changed.length === 0) return [];
+  return [
+    `プラグインの版を ${version} に上げた後に中身が ${changed.length} 件変わった (${changed.slice(0, 3).join("、")})。先に ${version} を受け取った人の Claude Code に届かないので、版をもう1つ上げる`,
+  ];
 }
 
 /** 変更の一覧に項が要る、配る物の file の頭。npm の package の src と、dragon のプラグインと、見本帳の頁の src (#3932) */
@@ -274,6 +293,16 @@ function featuresSince(version) {
     });
 }
 
+/** プラグインの版の行を最後に変えた commit から HEAD までに変わった、プラグインの file (#4223) */
+function pluginChangesAfterBump() {
+  const bump = run("git", ["log", "-1", "--format=%H", "-G", '"version"', "--", PLUGIN_MANIFEST]);
+  const commit = bump.stdout.trim();
+  if (bump.status !== 0 || commit === "") throw new Unchecked(`${PLUGIN_MANIFEST} の版を上げた commit が見つからない`);
+  const diff = run("git", ["diff", "--name-only", `${commit}..HEAD`, "--", PLUGIN_DIR]);
+  if (diff.status !== 0) throw new Unchecked(`git diff が終わり方 ${diff.status} で終わった`);
+  return diff.stdout.split("\n").filter(Boolean);
+}
+
 const MODES = {
   target() {
     const version = packageVersion();
@@ -284,7 +313,11 @@ const MODES = {
     const features = featuresSince(version);
     console.log(`変更の一覧 前の版の印から先の取り込み ${features.length} 件`);
     const changelogs = ["CHANGELOG.md", "CHANGELOG.ja.md"].map((file) => ({ file, text: readFileSync(join(ROOT, file), "utf8") }));
-    return [...judgeTarget({ version, published, tagged: tag.stdout.trim() !== "" }), ...judgeChangelog({ features, changelogs })];
+    return [
+      ...judgeTarget({ version, published, tagged: tag.stdout.trim() !== "" }),
+      ...judgePlugin({ version, changedAfter: pluginChangesAfterBump() }),
+      ...judgeChangelog({ features, changelogs }),
+    ];
   },
 
   security() {
