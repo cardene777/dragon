@@ -1,0 +1,2 @@
+function r(n){return n!==null&&typeof n=="object"&&!Array.isArray(n)&&!Object.hasOwn(n,"version")&&(Object.hasOwn(n,"kind")||Object.hasOwn(n,"title"))}export{r as a};
+//# sourceMappingURL=chunk-LA7VTCPQ.js.map

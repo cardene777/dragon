@@ -1,0 +1,2 @@
+function d(o,l,f,h,b){let a=o.map((t,n)=>n).sort((t,n)=>o[t]-o[n]||t-n),m=a.map(t=>l[t]/2),r=a.map(t=>o[t]),e=r.length-1,c=t=>m[t-1]+f+m[t];for(let t=0;t<40;t++){for(let n=1;n<=e;n++){let s=c(n)-(r[n]-r[n-1]);s<=0||(r[n-1]-=s/2,r[n]+=s/2)}r[0]=Math.max(h+m[0],r[0]);for(let n=1;n<=e;n++)r[n]=Math.max(r[n],r[n-1]+c(n));r[e]=Math.min(b-m[e],r[e]);for(let n=e;n>0;n--)r[n-1]=Math.min(r[n-1],r[n]-c(n))}let u=[];return a.forEach((t,n)=>u[t]=r[n]),u}export{d as a};
+//# sourceMappingURL=chunk-ODJBVOQS.js.map

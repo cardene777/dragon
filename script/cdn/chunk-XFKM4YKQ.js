@@ -1,0 +1,2 @@
+var d={ja:{done:"\u5B8C\u4E86",doing:"\u9032\u884C\u4E2D",next:"\u4E88\u5B9A"},en:{done:"Done",doing:"In progress",next:"Coming up"}};function i(e,n){if(n!==void 0)return e.to<n?"done":e.from>n?"next":"doing"}export{d as a,i as b};
+//# sourceMappingURL=chunk-XFKM4YKQ.js.map

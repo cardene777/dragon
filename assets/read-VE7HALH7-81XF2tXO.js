@@ -1,0 +1,1 @@
+import{n as u}from"./index-CHubTc3U.js";var A={read:u("limit は箱の行の鍵で、行の先頭の語を持たない。箱の行を読む処理が limit の鍵を読む"),print:u("limit は箱の行の鍵で、箱の宣言を書き戻す処理が limit の鍵を書く"),messages:u("limit のエラーの文は、箱の行を読む処理と line の行を読む処理が出すので、箱のブロックと列の並びのブロックが持つ")};export{A as reading};

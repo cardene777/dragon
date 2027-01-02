@@ -1,0 +1,2 @@
+var t=/^([+−-]?)([$€£¥₩₿]?)(\d[\d,.]*)(.*)$/u;function c(u){let[,e="",i="",n,r=""]=t.exec(u)??[];return n===void 0?void 0:{value:Number(n.replaceAll(",",""))*(e===""||e==="+"?1:-1),symbol:i,unit:r,group:n.includes(",")}}export{c as a};
+//# sourceMappingURL=chunk-PAFO7VWM.js.map

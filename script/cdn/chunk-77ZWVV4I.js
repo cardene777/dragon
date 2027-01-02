@@ -1,0 +1,2 @@
+function o(e,i,r){let n=e.indexOf(i),t=e.indexOf(r);return n<0||t<0||n===t?"invalid":(n+1)%e.length===t?"next":t<n?"return":"invalid"}function f(e){let i=e.boxes.map(({id:r})=>r);return e.steps.some(r=>r.events.some(n=>n.type==="edge"&&o(i,n.from,n.to)==="return"))}export{o as a,f as b};
+//# sourceMappingURL=chunk-77ZWVV4I.js.map

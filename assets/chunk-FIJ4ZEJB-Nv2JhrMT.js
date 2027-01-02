@@ -1,0 +1,1 @@
+var o=/^([+−-]?)([$€£¥₩₿]?)(\d[\d,.]*)(.*)$/u;function d(u){const[,r="",n="",e,i=""]=o.exec(u)??[];return e===void 0?void 0:{value:Number(e.replaceAll(",",""))*(r===""||r==="+"?1:-1),symbol:n,unit:i,group:e.includes(",")}}export{d as r};

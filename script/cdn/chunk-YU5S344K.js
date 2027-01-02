@@ -1,0 +1,2 @@
+function i(t,e){return t.label??`${e(t.from)} \u2192 ${e(t.to)}`}function s(t,e){let n=t.flatMap(r=>r.type==="edge"?[i(r,e)]:[]);return n.length>0?n:void 0}export{i as a,s as b};
+//# sourceMappingURL=chunk-YU5S344K.js.map

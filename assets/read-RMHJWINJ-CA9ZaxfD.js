@@ -1,0 +1,1 @@
+import{n as u}from"./index-CHubTc3U.js";var A={read:u("凡例の説明はカードの行の鍵で、行の先頭の語を持たない。カードの行を読む処理が note の鍵を読む"),print:u("凡例の説明はカードの行の鍵で、カードの宣言を書き戻す処理が note の鍵を書く"),messages:u("凡例の説明は字を自由に書けるので、エラーの文を持たない")};export{A as reading};

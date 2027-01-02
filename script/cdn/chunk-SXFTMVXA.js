@@ -1,0 +1,2 @@
+var t=/(^|[;{])(\s*(?:fill|background(?:-color)?)\s*:\s*)color-mix\(in srgb,\s*var\(--(c(?:-[a-z]+)?|coin|pp-t|surf|ink|mute)\)[^;{}]*?\)(?=\s*(?:;|\}|!important|$))/gu;function u(r){return r==="c"?"var(--face,var(--sunk))":r==="pp-t"||r==="coin"?"var(--face-amber,var(--sunk))":r==="surf"?"var(--surf)":r==="ink"||r==="mute"?"var(--sunk)":`var(--face-${r.replace(/^c-/u,"")},var(--sunk))`}function p(r){return r.replace(t,(i,n,a,e)=>n+a+u(e))}export{u as a,p as b};
+//# sourceMappingURL=chunk-SXFTMVXA.js.map

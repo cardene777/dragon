@@ -1,0 +1,2 @@
+var n=e=>[{label:e==="ja"?"\u4ECA\u56DE\u901A\u308B\u9053":"Taken this time"},{label:e==="ja"?"\u901A\u3089\u306A\u3044\u9053":"Not taken",dashed:!0}];export{n as a};
+//# sourceMappingURL=chunk-GINPQ4LE.js.map

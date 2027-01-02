@@ -1,0 +1,2 @@
+import{a as o}from"./chunk-EBYAOXFA.js";function M(t){let p=t.matrix?.axes??[],m=new Map((t.matrix?.items??[]).map(n=>[n.id,n]));return t.steps.flatMap((n,f)=>n.events.flatMap((e,c)=>e.type!=="line"||"part"in e?[]:e.items.flatMap(r=>{let i=m.get(r),a=i?o(i,p):void 0,s="box"in e?e.box:a===void 0?void 0:t.boxes[a]?.id;return s===void 0?[]:[{step:f,event:c,area:s,item:r}]})))}export{M as a};
+//# sourceMappingURL=chunk-HXX6EM52.js.map

@@ -1,0 +1,2 @@
+var d=(t,n=t.boxes)=>!!t.placement||n.some(e=>e.size||e.move)||!!t.regions?.some(e=>e.move||e.pad!==void 0||e.parent),a=(t,n,e)=>{let o=t.steps[n]?.events[e];return o?.type==="edge"?o:void 0};function i(t){return t.steps.some(n=>n.events.some(e=>e.type==="edge"&&e.labelSide))?{...t,steps:t.steps.map(n=>({...n,events:n.events.map(e=>{if(e.type!=="edge"||!e.labelSide)return e;let{labelSide:o,...s}=e;return s})}))}:t}export{d as a,a as b,i as c};
+//# sourceMappingURL=chunk-Q54WJ2QX.js.map

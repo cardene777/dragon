@@ -1,0 +1,2 @@
+import"./chunk-AQPBCXBX.js";var d=e=>{let o=globalThis;typeof o.requestIdleCallback=="function"?o.requestIdleCallback(()=>e()):setTimeout(e,0)};function f(e,o,n,l=d){if(e.kind!=="pipe"||e.blocks.box?.some(t=>t.block!==void 0))return;let a=o.open??[];l(()=>{for(let{call:t}of n(e,o,!0)?.folds??[])a.includes(t)||l(()=>{n(e,{...o,open:[...a,t]},!1)})})}export{f as composeAhead};
+//# sourceMappingURL=pipe-ahead-6AUTG2K6.js.map

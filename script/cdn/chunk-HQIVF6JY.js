@@ -1,0 +1,2 @@
+var e;function c(n){e=n}var a=()=>e!==void 0,l=(...n)=>{if(!e)throw new Error("Load placement support with loadFor before drawing");return e(...n)};export{c as a,a as b,l as c};
+//# sourceMappingURL=chunk-HQIVF6JY.js.map

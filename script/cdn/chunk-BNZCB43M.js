@@ -1,0 +1,2 @@
+var n=/[\p{Script=Han}々〆]/u,o=/[\p{Script=Katakana}ー]/u,e=/\p{Script=Hiragana}/u,a=/[A-Za-z0-9Ａ-Ｚａ-ｚ０-９]/u,u=/[、。，．）」』！？!?,.)]/u,c=/[（「『(]/u,A=/[。、，．！？・]/u;function H(t,s){return u.test(s)||c.test(t)?!1:/\s/u.test(t)||A.test(t)||e.test(t)&&(n.test(s)||o.test(s)||a.test(s))||n.test(t)&&o.test(s)||o.test(t)&&n.test(s)}export{n as a,H as b};
+//# sourceMappingURL=chunk-BNZCB43M.js.map

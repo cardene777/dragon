@@ -1,0 +1,2 @@
+import{a as n}from"./chunk-WKYXIRT2.js";import{a as t}from"./chunk-3FD7EMMY.js";import"./chunk-JED45SQ6.js";import"./chunk-AQPBCXBX.js";var a={read:{pick:(e,p)=>{p.inStep(e).events.push({type:"pick",box:n(e,"pick",p).box})}},print:{events:{pick:e=>`${e.type} ${e.box}`}},messages:t("\u5217\u3092\u540D\u6307\u3059\u884C\u306E\u5F62\u306E\u30A8\u30E9\u30FC\u306E\u6587\u306F\u3001\u5C01\u306E\u30D6\u30ED\u30C3\u30AF\u304C\u6301\u3064")};export{a as reading};
+//# sourceMappingURL=read-L7WI2TJT.js.map
