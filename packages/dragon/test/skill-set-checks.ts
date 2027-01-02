@@ -2,6 +2,7 @@
  * 変換のスキル (`convert`) とHTMLだけで作るスキル (`html`) (#4210)。
  *
  * 図を描くスキル (`dragon`) の検査は `notation-skill.test.ts` が持つ。ここは、ほかの2つが書く例と命令が今のdragonで通ることを縛る。
+ * 全ての図の種類を読むfileを増やさないよう、全ての種類を既に読んでいる `notation-skill.test.ts` が読む (#4217)。
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";

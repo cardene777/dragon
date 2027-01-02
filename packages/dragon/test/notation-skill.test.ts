@@ -14,6 +14,8 @@ import { api } from "./diagram-support";
 import * as dragon from "../src/core";
 // 参照文書の例を、全種類の読み方で読む。
 import "./all-kinds";
+// 変換のスキルとHTMLだけで作るスキルの検査
+import "./skill-set-checks";
 import { KIND_FOLDERS } from "../src/kinds/index";
 
 /*

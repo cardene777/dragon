@@ -90,8 +90,8 @@ it("round-trips funnel alignment and both levels of fill patterns", () => {
 
 it.each([
   ["shape: funnel, align: right", "", 1, "align は center、left のどれか"],
-  ["shape: bar, align: left", "", 1, "align は [shape: funnel] の量の図にだけ書ける"],
-  ["shape: bar, curve: smooth", "", 1, "curve は [shape: line] の量の図にだけ書ける"],
+  ["shape: bar, align: left", "", 1, "align は [shape: funnel] のグラフにだけ書ける"],
+  ["shape: bar, curve: smooth", "", 1, "curve は [shape: line] のグラフにだけ書ける"],
   ["shape: dots, pattern: grid", "", 1, "pattern は [shape: donut]"],
   ["shape: dots", " [pattern: grid]", 2, "pattern は [shape: donut]"],
 ])("rejects out-of-scope chart appearance %s %s", (attrs, itemAttrs, line, message) => {
