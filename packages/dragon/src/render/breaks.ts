@@ -51,7 +51,7 @@ export type LayoutPart =
   | { kind: "group"; name: string }
   | { kind: "slot"; box: string }
   | { kind: "text"; text: string; box?: string }
-  | { kind: "line"; from: string; to: string; step: number }
+  | { kind: "line"; from: string; to: string; step: number; label?: string }
   | InkPart
   | { kind: "frame"; side: FrameSide }
   | { kind: "needle" }
@@ -92,6 +92,7 @@ export type LayoutBreakKind =
   | "title-outside-ring"
   | "parts-overlap"
   | "caption-room"
+  | "parallel-label-room"
   | "line-over-text"
   | "empty-band"
   | "texts-overlap"

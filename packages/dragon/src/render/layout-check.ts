@@ -11,10 +11,12 @@ import type { Diagram } from "../schema";
 import { tokenize } from "../tokenize";
 import type { UserBlocks } from "../user-blocks";
 import { DEFAULT_LANG, type NotationLang } from "../words";
-import { diamondPoints, type Point } from "../layout/scene";
+import { diamondPoints, edgesOf, labelText, type Point } from "../layout/scene";
 import { WRAP } from "../look/values";
 import { userBlockReader } from "../user-blocks";
 import { captionObstructions } from "../layout/caption-room";
+import { parallelConnections, sameWireEnds, sharesWirePath } from "../layout/architecture/ports";
+import { edgeOf } from "../layout/placement-options";
 import { numberBounds } from "../blocks/step/image-number";
 import {
   type BreakFinder,
@@ -109,9 +111,72 @@ function textOverlapBreaks(overlaps: readonly Overlap[]): LayoutBreak[] {
   });
 }
 
-export function overviewBreaks(drawn: Rendered): LayoutBreak[] {
-  const captions: LayoutBreak[] = captionObstructions(drawn.layout).map(
-    ({ label, obstacle, fix }) => ({
+export function overviewBreaks(drawn: Rendered, handwritten = true, authored = false): LayoutBreak[] {
+  const { diagram, layout } = drawn;
+  const hits = captionObstructions(layout);
+  const parallel =
+    handwritten && diagram.kind === "architecture"
+      ? parallelConnections(edgesOf(diagram), ({ edge }) => edge)
+      : [];
+  const crowded: LayoutBreak[] = [];
+  for (const { edge, step, event } of parallel) {
+    if (edge.label === undefined) continue;
+    const route = layout.edges.find((line) => line.step === step && line.event === event);
+    const caption = layout.labels.find((label) => label.step === step && label.event === event);
+    const shared =
+      route &&
+      layout.edges.some(
+        (other) =>
+          other !== route &&
+          other.from === route.from &&
+          other.to === route.to &&
+          sharesWirePath(route.points, other.points),
+      );
+    if (caption && route && !shared && !hits.some(({ label }) => label === caption)) continue;
+    const name = (id: string) => layout.boxes.find((box) => box.id === id)?.name ?? id;
+    crowded.push({
+      kind: "parallel-label-room",
+      step: step + 1,
+      event,
+      parts: [
+        { kind: "text", text: labelText(edge.label) },
+        { kind: "line", from: name(edge.from), to: name(edge.to), step: step + 1 },
+      ],
+    });
+  }
+  if (handwritten && diagram.kind === "architecture") {
+    const specified = layout.edges.flatMap((route) => {
+      const edge = edgeOf(diagram, route.step, route.event);
+      return edge && route.from !== route.to && (edge.out || edge.in) ? [{ route, edge }] : [];
+    });
+    const name = (id: string) => layout.boxes.find((box) => box.id === id)?.name ?? id;
+    for (const [i, first] of specified.entries()) {
+      for (const second of specified.slice(i + 1)) {
+        if (!sameWireEnds(first.route, second.route) ||
+          !sharesWirePath(first.route.points, second.route.points)) continue;
+        const part = ({ route, edge }: typeof first): LayoutPart => ({
+          kind: "line",
+          from: name(route.from),
+          to: name(route.to),
+          step: route.step + 1,
+          ...(edge.label ? { label: labelText(edge.label) } : {}),
+        });
+        crowded.push({
+          kind: "lines-close",
+          step: second.route.step + 1,
+          event: second.route.event,
+          parts: [part(first), part(second)],
+        });
+      }
+    }
+  }
+  if (authored) return crowded;
+  const captions: LayoutBreak[] = hits
+    .filter(
+      ({ label }) =>
+        !crowded.some(({ step, event }) => step === label.step + 1 && event === label.event),
+    )
+    .map(({ label, obstacle, fix }) => ({
       kind: "caption-room",
       step: label.step + 1,
       event: label.event,
@@ -120,9 +185,8 @@ export function overviewBreaks(drawn: Rendered): LayoutBreak[] {
         { kind: "text", text: obstacle },
       ],
       placementHint: fix,
-    }),
-  );
-  return [...(drawn.breaks ?? []), ...textOverlapBreaks(drawn.overlaps), ...captions];
+    }));
+  return [...(drawn.breaks ?? []), ...textOverlapBreaks(drawn.overlaps), ...captions, ...crowded];
 }
 
 /** 読めた図 `diagram` の崩れ。描けない図は描く処理の断りを投げる */
@@ -332,7 +396,7 @@ export function describeBreak(b: LayoutBreak, lang: NotationLang = DEFAULT_LANG)
       case "text":
         return t.quoted(part.text);
       case "line":
-        return t.lineOf(part.from, part.to, part.step);
+        return t.lineOf(part.from, part.to, part.step) + (part.label ? ` ${t.quoted(part.label)}` : "");
       case "icon":
         return t.iconOf(part.box);
       case "coin":
@@ -370,6 +434,10 @@ export function describeBreak(b: LayoutBreak, lang: NotationLang = DEFAULT_LANG)
     }
   };
   const [a, b2] = b.parts;
+  if (b.kind === "parallel-label-room")
+    return lang === "ja"
+      ? `${name(b2)}と名前${name(a)}をほかの線と分けて描く場所が足りない。`
+      : `There is not enough room to separate ${name(b2)} and its label ${name(a)} from the other lines.`;
   if (b.kind === "caption-room")
     return lang === "ja"
       ? `${w.overlaps(name(a), name(b2))}。 ${b.placementHint}で調整する`

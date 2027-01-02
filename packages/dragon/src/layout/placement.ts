@@ -251,7 +251,7 @@ export function placedWire(
   unit: number,
   via: Rect | undefined,
   obstacles: readonly Rect[] = [],
-  endpoints?: { start: Point; end: Point },
+  endpoints?: { start: Point; end: Point; separate?: { gap: number; outset: number; accepts: (points: Point[]) => boolean } },
 ): Point[] {
   const [ax, ay] = center(a),
     [bx, by] = center(b);
@@ -274,8 +274,10 @@ export function placedWire(
   const aligned = Math.abs((q[0] - p[0]) * dy - (q[1] - p[1]) * dx) < 0.001;
   const forward = (q[0] - p[0]) * dx + (q[1] - p[1]) * dy;
   const opposed = dx === -vectors[right][0] && dy === -vectors[right][1];
+  const separate = endpoints?.separate;
   if (
     !via &&
+    (!separate || separate.accepts([p, q])) &&
     opposed &&
     aligned &&
     forward > 0 &&
@@ -294,9 +296,9 @@ export function placedWire(
   )
     return [p, q];
   const clear =
-    opposed && forward > 0
+    (opposed && forward > 0
       ? Math.min(FREE_PLACEMENT.wireClearance / unit, forward / 3)
-      : FREE_PLACEMENT.wireClearance / unit;
+      : FREE_PLACEMENT.wireClearance / unit) + (separate?.outset ?? 0);
   const stub = ([x, y]: Point, side: Port): Point => [
     x + vectors[side][0] * clear,
     y + vectors[side][1] * clear,
@@ -352,6 +354,13 @@ export function placedWire(
       .flatMap((r) => [r.y - clear, r.y + r.h + clear])
       .map((y): Point[] => [s, [s[0], y], [t[0], y], t]),
   ];
+  if (separate) {
+    for (const shift of [separate.gap, -separate.gap, 2 * separate.gap, -2 * separate.gap]) {
+      const x = midX + shift;
+      const y = midY + shift;
+      paths.push([s, [x, s[1]], [x, t[1]], t], [s, [s[0], y], [t[0], y], t]);
+    }
+  }
   const cost = (path: Point[]) =>
     path.slice(1).reduce((sum, v, i) => {
       const u = path[i]!;
@@ -383,7 +392,8 @@ export function placedWire(
   const candidates = paths.map((path) => {
     const points = fresh([p, ...path, q]);
     const acrossBelow = returnAcross && points.some(([, y]) => y > p[1] + clear);
-    return { points, cost: cost(points) + (acrossBelow ? 6 * clear : 0) };
+    return { points, cost: cost(points) + (acrossBelow ? 6 * clear : 0) +
+      (separate && !separate.accepts(points) ? 1000000 : 0) };
   });
   const points = candidates.reduce((best, next) =>
     next.cost < best.cost - 0.001 ? next : best,

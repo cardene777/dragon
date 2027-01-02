@@ -182,13 +182,14 @@ export function checkText(
       message: layout(step, message),
     });
     try {
+      const placementWarnings: Problem[] = [];
       let breaks: LayoutBreak[];
       if (options.layoutCoordinates) {
         const overview = drawForCheck(read.diagram, drawnLang, options);
         const inspected = placementCheck(read.diagram, drawnLang, blocks, overview.layout);
         options.layoutCoordinates({ file, line: 1, coordinates: inspected.coordinates });
         if (inspected.authored)
-          return inspected.issues.map(({ step, message, fix, target }) => {
+          placementWarnings.push(...inspected.issues.map(({ step, message, fix, target }) => {
             const event =
               target &&
               read.diagram.steps[step - 1]?.events.findIndex(
@@ -199,8 +200,8 @@ export function checkText(
               ...warning(step, message, event !== undefined && event >= 0 ? event : undefined),
               ...(fix ? { fix } : {}),
             };
-          });
-        breaks = overviewBreaks(overview);
+          }));
+        breaks = overviewBreaks(overview, checksOverview(options), inspected.authored);
       } else
         breaks = diagramBreaks(
           read.diagram,
@@ -210,10 +211,10 @@ export function checkText(
           checksOverview(options),
           options,
         );
-      return breaks.map((b) => ({
+      return [...placementWarnings, ...breaks.map((b) => ({
         ...warning(b.step, describeBreak(b, lang), b.event),
         layout: b,
-      }));
+      }))];
     } catch (error) {
       return [
         {
@@ -284,18 +285,15 @@ function notationProblems(file: string, pieces: readonly { source: string; line:
         const inspected = placementCheck(parsed.diagram, lang, blocks, overview.layout);
         options.layoutCoordinates?.({ file, line, coordinates: inspected.coordinates });
         if (inspected.authored)
-          return [
-            ...problems,
-            ...inspected.issues.map((issue): Problem => ({
+          problems.push(...inspected.issues.map((issue): Problem => ({
               file,
               line: line + placementIssueLine(source, steps, issue.step, issue.target) - 1,
               column: 1,
               severity: "warning",
               message: layout(issue.step, issue.message),
               ...(issue.fix ? { fix: issue.fix } : {}),
-            })),
-          ];
-        breaks = overviewBreaks(overview);
+            })));
+        breaks = overviewBreaks(overview, checksOverview(options), inspected.authored);
       } else
         breaks = diagramBreaks(
           parsed.diagram,
@@ -404,9 +402,7 @@ function checkHtml(file: string, text: string, lang: NotationLang, options: Chec
           coordinates: inspected.coordinates,
         });
         if (inspected.authored)
-          return [
-            ...problems,
-            ...inspected.issues.map((issue): Problem => {
+          problems.push(...inspected.issues.map((issue): Problem => {
               const step = read.steps[issue.step - 1] ?? read.root;
               return {
                 ...formProblem(
@@ -421,9 +417,8 @@ function checkHtml(file: string, text: string, lang: NotationLang, options: Chec
                 ),
                 ...(issue.fix ? { fix: issue.fix } : {}),
               };
-            }),
-          ];
-        breaks = overviewBreaks(overview);
+            }));
+        breaks = overviewBreaks(overview, checksOverview(options), inspected.authored);
       } else
         breaks = diagramBreaks(
           read.diagram,

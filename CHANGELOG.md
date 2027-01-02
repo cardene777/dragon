@@ -11,6 +11,13 @@ The same record in Japanese is in [`CHANGELOG.ja.md`](CHANGELOG.ja.md).
 - The `convert` skill tells which HTML opens by itself and how to carry over two-way arrows, parallel lines, notes, and diagrams with no order (#4223)
 - A line that ends on a `group` says that it is a group and asks for a box inside it (#4223)
 
+### Fixed
+
+- Architecture diagrams with one step no longer number their lines. With two or more steps, each number sits on a free part of its own line (#4222)
+- Arrows back to the same participant in sequence diagrams stay solid when written in a row, and the gap between the number and the label is the same for one and two digits (#4222)
+- Two or more lines between the same two boxes all show, with their labels. When there is no room, `dragon check --layout` names the line (#4222)
+- Lines that leave and enter the same side of a box no longer overlap, and arrows side by side arrive evenly spaced without avoidable crossings (#4222)
+
 ## [0.97.0] - 2027-01-01
 
 ### Breaking changes

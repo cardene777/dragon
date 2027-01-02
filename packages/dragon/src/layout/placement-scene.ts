@@ -1,12 +1,12 @@
 import type { DiagramModel, DiagramEvent, Region } from "../schema";
 import type { Layout, Point, Rect, SceneBox, SceneEdge, SceneLabel, SceneRegion } from "./scene";
-import { crossesRect, gapBetween } from "./scene";
+import { crossesRect, gapBetween, lineGap } from "./scene";
 import { currentDesign } from "../look/design";
 import { FREE_PLACEMENT, GRID_PLACEMENT } from "../look/grid-placement";
 import { APART, LOOK, TYPE } from "../look/values";
 import { captionRoom } from "./caption-room";
 import { textWidth } from "./measure";
-import { collinearOverlap } from "./architecture/ports";
+import { crossing, sameWireEnds, sharesWirePath } from "./architecture/ports";
 import { edgeOf, geometryAsked } from "./placement-options";
 import { SIDES } from "../blocks/edge-label/block";
 import {
@@ -16,6 +16,7 @@ import {
   numberedCaptionWidth,
   type ImageNumber,
 } from "../blocks/step/image-number";
+import { hasStepNumbers } from "../blocks/step/number-artwork";
 import {
   center,
   intersects,
@@ -25,6 +26,7 @@ import {
   placedRects,
   placedWire,
   port,
+  type Port,
   type TrackGaps,
 } from "./placement";
 
@@ -32,13 +34,7 @@ type Edge = Extract<DiagramEvent, { type: "edge" }>;
 const routeAsked = (edge?: Edge) => !!(edge?.out || edge?.in || edge?.via);
 
 function sharesWire(points: Point[], wires: readonly Point[][]): boolean {
-  return points
-    .slice(1)
-    .some((end, i) =>
-      wires.some((other) =>
-        other.slice(1).some((last, j) => collinearOverlap([points[i]!, end], [other[j]!, last])),
-      ),
-    );
+  return wires.some((wire) => sharesWirePath(points, wire));
 }
 
 function closeRun(a: Point, b: Point, c: Point, d: Point, axis: 0 | 1, gap: number): boolean {
@@ -57,8 +53,9 @@ function separateBends(
   wires: readonly Point[][],
   walls: readonly Rect[],
   avoid: readonly Rect[],
+  toward: 1 | -1 = 1,
 ): Point[] {
-  const gap = APART.line;
+  const gap = APART.line * toward;
   const wallsAlong = walls.flatMap(({ x, y, w, h }): Point[][] => [
     [
       [x, y],
@@ -75,7 +72,7 @@ function separateBends(
     if (axis === undefined) continue;
     const conflicts = (first: Point, last: Point) =>
       [...wires, ...wallsAlong].some((wire) =>
-        wire.slice(1).some((end, j) => closeRun(first, last, wire[j]!, end, axis, gap)),
+        wire.slice(1).some((end, j) => closeRun(first, last, wire[j]!, end, axis, APART.line)),
       );
     if (!conflicts(a, b)) continue;
     for (const shift of [gap, -gap, 2 * gap, -2 * gap]) {
@@ -136,6 +133,27 @@ function separatePorts(
     }
   }
   return points;
+}
+
+function moveEntry(points: Point[], lane: 0 | 1, position: number): Point[] {
+  const last = points.at(-1)!;
+  const moved: Point = [...last];
+  moved[lane] = position;
+  let end = points.length - 1;
+  while (end >= 0 && points[end]![lane] === last[lane]) end--;
+  if (end >= 0)
+    return points.map((point, i): Point => {
+      const next: Point = [...point];
+      if (i > end) next[lane] = position;
+      return next;
+    });
+  const start = points[0]!;
+  const normal = lane === 0 ? 1 : 0;
+  const bend: Point = [...start];
+  bend[normal] = (start[normal] + last[normal]) / 2;
+  const approach: Point = [...bend];
+  approach[lane] = position;
+  return [start, bend, approach, moved];
 }
 
 function oldCaptionNumber(caption: SceneLabel, unit: number): Point {
@@ -523,6 +541,158 @@ function layoutPlacedScene(
     rerouted.set(key(edge), next);
     return next;
   });
+  const shiftedEntries = new Set<string>();
+  if (diagram.kind === "architecture" && currentDesign().composition) {
+    const gap = Math.max(APART.line, GRID_PLACEMENT.port.pairedHeadingGap / unit);
+    for (const [i, edge] of edges.entries()) {
+      if (edge.from === edge.to) continue;
+      const [from, to] = endpoints(edge);
+      const box = rects.get(to);
+      const end = edge.points.at(-1);
+      const before = edge.points.at(-2);
+      if (!box || !end || !before) continue;
+      const lane = end[0] === before[0] ? 0 : 1;
+      const normal = lane === 0 ? 1 : 0;
+      const outward = Math.sign(before[normal] - end[normal]);
+      const peers = edges.filter((other) =>
+        other.from === edge.to &&
+        other.to !== other.from &&
+        (asked(edge)?.in !== undefined || asked(other)?.out !== undefined) &&
+        other.points[0]?.[normal] === end[normal] &&
+        other.points[0]?.[lane] === other.points[1]?.[lane] &&
+        Math.sign((other.points[1]?.[normal] ?? end[normal]) - end[normal]) === outward,
+      );
+      if (!peers.some((other) => Math.abs(other.points[0]![lane] - end[lane]) < APART.line - 0.01))
+        continue;
+      const min = lane === 0 ? box.x : box.y;
+      const max = min + (lane === 0 ? box.w : box.h);
+      const avoid = [
+        ...[...rects].filter(([id]) => id !== from && id !== to).map(([, rect]) => rect),
+        ...[...drawnRegions.values()].map((region) => region.header),
+      ];
+      const positions = peers.flatMap(({ points: [point] }) =>
+        [point![lane] + gap, point![lane] - gap],
+      ).sort((a, b) => Math.abs(end[lane] - a) - Math.abs(end[lane] - b));
+      for (const position of positions) {
+        if (position <= min + gap / 2 || position >= max - gap / 2) continue;
+        if (peers.some((peer) => Math.abs(peer.points[0]![lane] - position) < gap - 0.01))
+          continue;
+        if (edges.some((other) => {
+          const arrival = other.points.at(-1);
+          const lead = other.points.at(-2);
+          return other !== edge && other.to === edge.to && arrival?.[normal] === end[normal] &&
+            lead?.[lane] === arrival[lane] && Math.abs(arrival[lane] - position) < gap - 0.01;
+        })) continue;
+        const points = moveEntry(edge.points, lane, position);
+        if (avoid.some((rect) => crossesRect(points, rect))) continue;
+        const next = { ...edge, points };
+        edges[i] = next;
+        rerouted.set(key(edge), next);
+        shiftedEntries.add(key(edge));
+        break;
+      }
+    }
+  }
+  const separatedPeers = new Map<string, SceneEdge[]>();
+  if (diagram.kind === "architecture" && currentDesign().composition) {
+    const gap = Math.max(APART.line, GRID_PLACEMENT.port.pairedHeadingGap / unit);
+    for (const [i, edge] of edges.entries()) {
+      const ref = asked(edge);
+      if (edge.from === edge.to || (!ref?.out && !ref?.in)) continue;
+      const peers = edges.slice(0, i).filter((other) => {
+        const source = asked(other);
+        return (source?.out || source?.in) && sameWireEnds(edge, other);
+      });
+      const wires = peers.map(({ points }) => points);
+      if (!sharesWire(edge.points, wires)) continue;
+      const [from, to] = endpoints(edge);
+      const a = rects.get(from);
+      const b = rects.get(to);
+      if (!a || !b) continue;
+      const avoid = [
+        ...[...rects].filter(([id]) => id !== from && id !== to).map(([, rect]) => rect),
+        ...[...drawnRegions.values()].map((region) => region.header),
+      ];
+      const bodies = [...avoid, a, b];
+      const accepts = (points: Point[]) =>
+        !sharesWire(points, wires) && !bodies.some((box) => crossesRect(points, box, 0.01));
+      const crossings = (points: Point[]) =>
+        points
+          .slice(1)
+          .flatMap((end, i) =>
+            wires.flatMap((wire) =>
+              wire.slice(1).filter((last, j) => crossing([points[i]!, end], [wire[j]!, last])),
+            ),
+          ).length;
+      // 曲がり角をずらす向きは、対の線と交わらない方を選ぶ
+      const bent = (points: Point[]) =>
+        ([1, -1] as const)
+          .map((toward) => separateBends(points, wires, [...drawnRegions.values()], avoid, toward))
+          .filter(accepts)
+          .sort((a, b) => crossings(a) - crossings(b))[0];
+      let points = bent(edge.points);
+      if (points && crossings(points) > 0) {
+        // 出口と入口の左右の並びが食い違うと必ず交わるので、入口を対の線の反対側へ移す
+        const end = edge.points.at(-1)!;
+        const lane = end[0] === edge.points.at(-2)![0] ? 0 : 1;
+        const normal = lane === 0 ? 1 : 0;
+        const min = lane === 0 ? b.x : b.y;
+        const max = min + (lane === 0 ? b.w : b.h);
+        const ends = edges
+          .filter((other) => other !== edge)
+          .flatMap((other) => [other.points[0]!, other.points.at(-1)!])
+          .filter((at) => Math.abs(at[normal] - end[normal]) < 0.01);
+        for (const seat of ends.filter((at) => at[lane] > min && at[lane] < max)) {
+          const position = 2 * seat[lane] - end[lane];
+          if (position <= min + gap / 2 || position >= max - gap / 2) continue;
+          if (ends.some((at) => Math.abs(at[lane] - position) < gap - 0.01)) continue;
+          const next = bent(moveEntry(edge.points, lane, position));
+          if (next && crossings(next) < crossings(points)) points = next;
+        }
+      }
+      if (!points) {
+        const out = ref.out ?? facing(a, b);
+        const into = ref.in ?? facing(b, a);
+        const seats = (box: Rect, side: Port, at: Point): Point[] => {
+          const lane = side === "top" || side === "bottom" ? 0 : 1;
+          const min = lane === 0 ? box.x : box.y;
+          const max = min + (lane === 0 ? box.w : box.h);
+          return [0, gap, -gap, 2 * gap, -2 * gap].flatMap((shift): Point[] => {
+            const seat: Point = [...at];
+            seat[lane] += shift;
+            return seat[lane] > min + gap / 2 && seat[lane] < max - gap / 2 ? [seat] : [];
+          });
+        };
+        const via = ref.via && (drawnRegions.get(ref.via.box) ?? rects.get(ref.via.box));
+        const starts = seats(a, out, edge.points[0]!);
+        const arrivals = seats(b, into, edge.points.at(-1)!);
+        // 出入口が離れても折れ線の曲がる高さが揃う時は、箱から出る区間を延ばす。
+        search: for (const outset of [0, gap, 2 * gap]) {
+          for (const start of starts) {
+            for (const end of arrivals) {
+              const candidate = placedWire(a, b, { ...ref, out, in: into }, unit, via, avoid, {
+                start,
+                end,
+                separate: { gap, outset, accepts },
+              });
+              if (!accepts(candidate)) continue;
+              points = candidate;
+              break search;
+            }
+          }
+        }
+      }
+      if (!points) continue;
+      const next = { ...edge, points };
+      edges[i] = next;
+      rerouted.set(key(edge), next);
+      shiftedEntries.add(key(edge));
+      for (const peer of peers) shiftedEntries.add(key(peer));
+      separatedPeers.set(key(edge), peers);
+      for (const peer of peers)
+        separatedPeers.set(key(peer), [...(separatedPeers.get(key(peer)) ?? []), next]);
+    }
+  }
   const movedLabels = new Map<string, SceneLabel>();
   const movedNumbers = new Map<string, ImageNumber>();
   const keptLabels: SceneLabel[] = [];
@@ -579,7 +749,11 @@ function layoutPlacedScene(
   const labels = layout.labels.map((label) => {
     const ref = edgeOf(diagram, label.step, label.event);
     const edge = rerouted.get(key(label)) ?? edges.find((e) => key(e) === key(label));
-    if (!edge || (!ref?.labelSide && ref?.along === undefined && !routeChanged(edge))) return label;
+    if (
+      !edge ||
+      (!ref?.labelSide && ref?.along === undefined && !routeChanged(edge) && !shiftedEntries.has(key(edge)))
+    )
+      return label;
     const { wrappedText, ...base } = label;
     const minWidth =
       textWidth(label.text, label.family === "sans" ? TYPE.labelJa : TYPE.label) +
@@ -640,6 +814,10 @@ function layoutPlacedScene(
       anchors.set(candidate, anchor);
       return candidate;
     };
+    const tooNearPeer = (rect: Rect) =>
+      separatedPeers.get(key(edge))?.some((peer) =>
+        lineGap(peer.points, rect) <= lineGap(edge.points, rect) + 0.01,
+      );
     const legacyLabel = () => {
       const preferred = locate(ref?.labelSide, ref?.along, initialDimensions, oldBadge);
       if (ref?.labelSide || (ref?.along !== undefined && !roomForCaption)) return preferred;
@@ -663,7 +841,8 @@ function layoutPlacedScene(
           ).length *
             48 +
           keptLabels.filter((other) => intersects(at, other)).length * 48 +
-          edges.filter((other) => crossesRect(other.points, at, 0)).length * 24
+          edges.filter((other) => crossesRect(other.points, at, 0)).length * 24 +
+          (tooNearPeer(at) ? 96 : 0)
         );
       };
       let next = preferred;
@@ -748,7 +927,7 @@ function layoutPlacedScene(
             .map(({ id }) => id),
           ...boundaries.filter((region) => intersects(shape, region.header)).map(({ id }) => id),
           ...keptLabels.filter((other) => intersects(shape, other)).map(({ text }) => text),
-          ...(nearOwnWire ? [`${edge.from} → ${edge.to}`] : []),
+          ...(nearOwnWire || tooNearPeer(shape) ? [`${edge.from} → ${edge.to}`] : []),
           ...edges
             .filter((line) => line !== edge && crossesRect(line.points, shape, 0))
             .map(({ from, to }) => `${from} → ${to}`),
@@ -870,6 +1049,13 @@ function layoutPlacedScene(
   const points = [...edges, ...paths].flatMap((line) => line.points);
   const pad = FREE_PLACEMENT.pad / unit;
   const fittedGrid = fitGrid && !!(diagram.placement?.rows?.length || diagram.placement?.gap);
+  // 描かない番号と、線を引き直す前の所に残る番号の分まで紙を広げない
+  const drawnNumbers = (imageNumbers ?? []).filter((number) => {
+    if (!number.onWire) return true;
+    if (!hasStepNumbers(diagram)) return false;
+    const wire = edges.find((edge) => key(edge) === (number.edge && key(number.edge)));
+    return !wire || number.at[1] <= Math.max(...wire.points.map(([, y]) => y)) + 0.01;
+  });
   const bottom = Math.max(
     ...shapes.map((r) => r.y + r.h),
     ...points.map(([, y]) => y),
@@ -877,7 +1063,7 @@ function layoutPlacedScene(
       ? [
           ...(layout.strip ? [layout.strip.y + layout.strip.h] : []),
           ...(layout.receipts ?? []).map((r) => r.y + r.h),
-          ...(imageNumbers ?? []).map((n) => n.at[1] + numberLook().radius),
+          ...drawnNumbers.map((n) => n.at[1] + numberLook().radius),
         ]
       : []),
   );
