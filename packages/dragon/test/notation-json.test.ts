@@ -229,6 +229,23 @@ it("reports writer paths and suggestions for independent errors", () => {
   );
 });
 
+it("json-line-to-a-group-says-it-is-a-group", () => {
+  const input = {
+    kind: "architecture",
+    title: "Shop",
+    groups: [{ id: "zone", boxes: [{ id: "a" }] }],
+    boxes: [{ id: "b" }],
+    steps: [{ title: "Call", lines: [{ from: "b", to: "zone" }] }],
+  };
+  const messages = (lang: "ja" | "en"): string =>
+    checkText("group.json", JSON.stringify(input), "json", lang)
+      .map((error) => error.message)
+      .join("\n");
+  expect(messages("en")).toMatch(/zone is a group.*box inside zone/u);
+  expect(messages("en")).not.toContain("Unknown id");
+  expect(messages("ja")).toMatch(/zone はグループ.*中の箱/u);
+});
+
 const authored = {
   kind: "architecture",
   title: "Order",

@@ -429,8 +429,17 @@ export function notationJsonInput(root: Obj, lang: NotationLang) {
     if (implicit) {
       add("box", { id }, at);
       declared.add(id);
-    } else if (declared.size && (placement || spec?.short) && kind !== "git")
-      report(at, ja ? `ID ${id} がない` : `Unknown id ${id}`, nearestUnique(id, [...declared]));
+    } else if (declared.size && (placement || spec?.short) && kind !== "git") {
+      // グループは宣言済みの名札だが線の端にならない。無い名札と言うと、綴りを直す読み手が迷う (#4223)
+      if (ids.has(id))
+        report(
+          at,
+          ja
+            ? `${id} はグループで、線は箱にだけつながる。${id} の中の箱のIDを書く`
+            : `${id} is a group, and lines join boxes only. Use the id of a box inside ${id}`,
+        );
+      else report(at, ja ? `ID ${id} がない` : `Unknown id ${id}`, nearestUnique(id, [...declared]));
+    }
   }
   if (!blocked && placement && Array.isArray(root.rows)) {
     const names = [...declared, ...(placement.endpoints ?? [])];

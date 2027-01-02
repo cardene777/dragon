@@ -25,6 +25,7 @@ describe("誤りの文の言葉", () => {
   /** 誤りの形ごとの記法。どの形も 1 つ目の誤りで止まる */
   const cases: Record<string, string> = {
     宣言していない箱: replace(5, "  app -> nowhere: lost"),
+    グループへの線: ["architecture Errors", "group zone as Zone", "  box app as App", "end", "box api as API", "step Call", "  api -> zone: call"].join("\n"),
     知らない行の頭: replace(5, "  app => api"),
     本文の無い段: [...base, "step Again"].join("\n"),
     色の値: replace(1, "box app as App [color: pink]"),
@@ -65,6 +66,11 @@ describe("誤りの文の言葉", () => {
     }
     expect(firstError(parse(cases.宣言していない箱 ?? ""))).toMatchObject({ line: 6, column: 10 });
     expect(firstError(parse(cases.宣言していない箱 ?? ""))?.message).toContain("nowhere");
+    // 宣言したグループを「無い」と言うと、綴りを直す読み手が迷う。グループであることと、代わりに書く物を言う (#4223)
+    const toGroup = cases.グループへの線 ?? "";
+    expect(firstError(parse(toGroup))).toMatchObject({ line: 7, column: 10 });
+    expect(firstError(parse(toGroup))?.message).toMatch(/zone is a group.*box inside zone/u);
+    expect(firstError(parse(toGroup, { lang: "ja" }))?.message).toMatch(/zone はグループ.*中の箱/u);
   });
 
   it("names the opening line and id of an unclosed sequence group", () => {

@@ -30,6 +30,7 @@ dragon convert guide.html                   # HTML page to Markdown page
 ```
 
 - Each command prints the result. Add `--out <file>` to write a file instead.
+- The HTML is the `<dg-…>` element to put in a page that loads dragon. Opened by itself, it shows no diagram. For a file that opens by itself, use `dragon export --format html` below.
 - HTML and JSON keep everything the notation says. Comments (`//`) and blank lines are not kept, so keep the original file when they matter.
 - `dragon convert page.html` reads the first `<dg-…>` diagram on the page, or the whole page when it is a `<dragon-page>`.
 
@@ -41,7 +42,7 @@ dragon export order.dragon --format gif,mp4,html --out out
 dragon export order.dragon --format png --step 2 --out out
 ```
 
-`png` and `svg` show the last step. `--step` picks another step for the PNG. `html` is one file that plays without a network.
+`png` and `svg` show the last step. `--step` picks another step for the PNG. Step titles and `say` text are not in the picture, so put what the picture must say in a name, a label, or a `note`. `html` is one file that opens in a browser and plays without a network.
 
 ## From another form
 
@@ -49,9 +50,9 @@ The source has shapes and text but not their meaning, so do not translate it lin
 
 ### 1. List what the source says
 
-Write down every node, every connection with its direction and label, every group, and every note. Count each. For a picture, zoom in until every word is readable, and mark a word you cannot read instead of guessing it.
+Write down every node, every connection with its direction and label, every group, and every note. Count each. For a picture, crop it into parts and enlarge each part until every word is readable, follow every line from end to end, and mark a word you cannot read instead of guessing it.
 
-For ordinary HTML, read the structure and the text, not the styling. Boxes are usually repeated elements with a heading, and lines are often SVG paths, borders, or arrow characters between them.
+For ordinary HTML, read the structure and the text, not the styling. Boxes are usually repeated elements with a heading, and lines are often SVG paths, borders, or arrow characters between them. When a table on the page repeats the connections, use it to check your list and leave it out of the diagram.
 
 ### 2. Pick the kind by what the reader asks
 
@@ -60,6 +61,7 @@ For ordinary HTML, read the structure and the text, not the styling. Boxes are u
 | Mermaid `flowchart` or `graph` with questions                                                                                   | `flow`         |
 | Mermaid `flowchart` or `graph` of system parts, `architecture-beta`, `C4Context`, a PlantUML component diagram, a cloud diagram | `architecture` |
 | `sequenceDiagram`, a PlantUML sequence                                                                                          | `sequence`     |
+| An HTML, SVG, or picture graph of named parts that use or depend on each other                                                 | `architecture` |
 | `stateDiagram-v2`, a PlantUML state diagram                                                                                     | `state`        |
 | `erDiagram`, `classDiagram` of database tables                                                                                  | `er`           |
 | `gitGraph`                                                                                                                      | `git`          |
@@ -88,13 +90,20 @@ Open the kind's page in `../dragon/references/kinds/` and follow its lines. Thes
 | `A{Paid?}`                                    | `choice a as Paid?`                                                          |
 | `A->>B: text`, `A -->\|text\| B`              | `a -> b: text`                                                               |
 | `subgraph X … end`, a frame around boxes      | `group x as X` … `end`                                                       |
-| `Note over A: text`, a caption under a box    | `[note: text]` on the box                                                    |
+| A line that ends on a frame                   | A line to the box inside it that the source means. A line cannot end on a `group`, so a frame whose contents have no names becomes one `box` |
+| An arrow with a head on both ends             | Two lines, `a -> b` and `b -> a`                                             |
+| Two lines from one box to the same box        | Two lines, each with its own label                                           |
+| `->>` and `-->>` in a sequence                | The same `->`. dragon draws a reply dashed by itself. Add `[send]` to a line it dashed but the source draws solid, and `[reply]` for the other way |
+| A caption under a box, a `Note` that always holds | `[note: text]` on the box                                                |
+| `Note over A,B: text` at one moment           | The title of the `step` that starts there                                    |
+| `<br/>` inside a label                        | A space or a comma                                                           |
 | `classDef`, a fill color that means something | `[color: green]` and the other color roles                                   |
 | `alt … else` in a sequence                    | Two diagrams, one for each case, or a `flow` with the question as a `choice` |
 | `loop`                                        | One step whose `say` tells how often it repeats                              |
 
 - Keep the words of the source. Keep ids short and in ASCII, and put the shown text in the name.
-- Add what the source leaves out: group the connections into `step`s in the order they happen, and write a `say` only from what the source tells. Do not invent a reason.
+- Add what the source leaves out: group the connections into `step`s in the order they happen, and write a `say` only from what the source tells. Do not invent a reason. When nothing in the source gives an order, such as a map of dependencies, write every connection in one `step`.
+- When the source has no title, name what it shows and tell the user you added it.
 - Drop colors, fonts, and positions that carry no meaning.
 
 This Mermaid source
@@ -139,10 +148,10 @@ Fix every error, and fix layout breaks with [layout](../dragon/references/layout
 ### 5. Compare it with the source
 
 1. Compare the counts of step 1 with the result: nodes, connections, groups, and notes.
-2. Read each connection of the source and find it in the result with the same direction and label.
-3. Export a PNG and look at it beside the source when the source is a picture or a page.
+2. Read each connection of the source and find it in the result with the same direction, label, and solid or dashed stroke.
+3. Export a PNG and look at it beside the source. Check that every label is there, that each label is next to its own line, and that no text or line overlaps another.
 4. Tell the user what you left out, what you could not read, and what you added, one line each. When nothing differs, say so.
 
 ## Write the result in HTML
 
-When the user wants HTML instead of notation, finish the notation first, then run `dragon convert order.dragon --out order.html`. To write in HTML from the start, use the [html skill](../html/SKILL.md).
+When the user wants HTML instead of notation, finish the notation first. For a file to open or send, run `dragon export order.dragon --format html --out out`. For the element to paste into a page that loads dragon, run `dragon convert order.dragon --out order.html`. Say which one you made. To write in HTML from the start, use the [html skill](../html/SKILL.md).

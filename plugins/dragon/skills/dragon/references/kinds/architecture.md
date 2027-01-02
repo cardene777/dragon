@@ -25,6 +25,7 @@ Pick `sequence` instead when the order of messages between a few parties is the 
 | `strip <title>: <field>, ...` and `set <field>: <value>` | Fields of the message or state that change over the steps |
 
 Boxes inside a `group` can be placed with `row`. The enclosure grows around its boxes.
+A line joins two boxes and cannot end on a `group`. Draw it to the box inside the group that takes part. For traffic both ways, write one line in each direction.
 
 ## How to write it well
 

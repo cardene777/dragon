@@ -19,6 +19,7 @@ interface ReleaseChecks {
   previousVersion: (tags: string[], version: string) => string | undefined;
   judgeTarget: (input: { version: string; published: string[]; tagged: boolean }) => string[];
   judgeChangelog: (input: { features: { subject: string; files: string[] }[]; changelogs: { file: string; text: string }[] }) => string[];
+  judgePlugin: (input: { version: string; changedAfter: string[] }) => string[];
   secretFiles: (files: string[]) => string[];
   judgeSecurity: (input: { vulnerabilityExit: number; leakExit: number; packedFiles: string[] }) => string[];
   judgeRollback: (input: { previous: string | undefined; info: { version?: string; tarball?: string; deprecated?: string } | undefined }) => string[];
@@ -106,6 +107,17 @@ describe("版を出す前と出した後の確かめ (#3589)", () => {
       // 番号の頭が同じ別の課題の項を、その課題の項と数えない
       expect(judgeChangelog({ features: [html], changelogs: both(log(["- Other (#39081)"])) }), "#39081 を #3908 の項と数えた").toHaveLength(2);
     });
+  });
+
+  it("release-target-refuses-plugin-changed-after-bump", async () => {
+    const judgePlugin = await pick("judgePlugin");
+    // 0.97.0 に上げた後でスキルを2つ足し、先に 0.97.0 を受け取った人へ届かなかった (#4223)
+    const added = ["plugins/dragon/skills/convert/SKILL.md", "plugins/dragon/skills/html/SKILL.md"];
+    const late = judgePlugin({ version: "0.97.0", changedAfter: added });
+    expect(late, "版を上げた後に変わったプラグインを落とさない").toHaveLength(1);
+    expect(late[0], "落とした理由が版と file を名指さない").toMatch(/0\.97\.0.*convert\/SKILL\.md/u);
+    expect(judgePlugin({ version: "0.97.1", changedAfter: [] }), "版を上げた時のままのプラグインを落とした").toEqual([]);
+    expect(judgePlugin({ version: "0.97.1", changedAfter: ["packages/dragon/src/index.ts"] }), "プラグインでない file を数えた").toEqual([]);
   });
 
   it("release-security-refuses-secret-files", async () => {

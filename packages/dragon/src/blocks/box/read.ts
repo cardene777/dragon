@@ -42,6 +42,8 @@ export interface BoxMessages {
   nestOnly: string;
   nestCycle: string;
   undeclaredBox: (id: string) => string;
+  /** 線の端などの箱を書く所に、グループの名札を書いた (#4223) */
+  groupForBox: (id: string) => string;
   /** 箱を宣言しない図で、線に出た名前 `id` が前に出た名前 `like` と 1 字だけ違う (#3438)。誤りでなく知らせの文 */
   similarBox: (id: string, like: string) => string;
   noBoxes: string;
@@ -282,6 +284,7 @@ export const reading: BlockReading<BoxMessages> = {
       nestOnly: "in と amount は範囲の図の箱に書く",
       nestCycle: "範囲を自分の内側に置けない",
       undeclaredBox: (id) => `${id} という箱は宣言していない`,
+      groupForBox: (id) => `${id} はグループで、線は箱にだけつながる。${id} の中の箱を書くか、${id} を box で宣言する`,
       similarBox: (id, like) => `${id} は ${like} と1文字だけ違う別の箱になる。同じ箱なら名前を揃える`,
       noBoxes: "箱を1つ以上宣言する",
       lineupOnlyAttr: (key) => `${key} は lineup (担当表) の box にだけ書ける`,
@@ -296,6 +299,7 @@ export const reading: BlockReading<BoxMessages> = {
       nestOnly: "in and amount are only available on a nest box",
       nestCycle: "A scope cannot contain itself",
       undeclaredBox: (id) => `No box named ${id} is declared`,
+      groupForBox: (id) => `${id} is a group, and lines join boxes only. Name a box inside ${id}, or declare ${id} with box`,
       similarBox: (id, like) => `${id} differs from ${like} by one character and becomes another box. Use one name if they are the same box`,
       noBoxes: "Declare at least one box",
       lineupOnlyAttr: (key) => `${key} can be written only on box lines of lineup diagrams`,

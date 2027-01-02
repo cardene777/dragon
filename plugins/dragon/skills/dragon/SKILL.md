@@ -86,7 +86,7 @@ Mermaid syntax (`graph TD`, `participant`, `-->|text|`) is not dragon notation. 
 - Keep a diagram to about 3 to 12 steps. Split a longer story into two diagrams.
 - Declare every box: `box <id> as <name> [note: <caption>]`. Keep ids short ASCII words and put the shown text in the name.
 - Write `about <id>: <text>` before the first step for the explanation that opens when a reader presses that item.
-- Use `row`, `gap`, `size`, `via` and the other [placement options](references/layout.md) when automatic placement needs adjustment.
+- Use `row`, `gap`, `size`, `via` and the other [placement options](references/notation.md) when automatic placement needs adjustment.
 
 ```dragon
 sequence Fetch the order list
