@@ -95,7 +95,7 @@ Open the kind's page in `../dragon/references/kinds/` and follow its lines. Thes
 | Two lines from one box to the same box        | Two lines, each with its own label                                           |
 | `->>` and `-->>` in a sequence                | The same `->`, with `[send]` on every `->>` and `[reply]` on every `-->>`. Without them dragon picks the stroke from the order of the lines, so marking one line can change another |
 | A caption under a box, a `Note` that always holds | `[note: text]` on the box                                                |
-| `Note over A,B: text` at one moment           | The title of the `step` that starts there. A picture does not show step titles, so when the user wants a picture, put the words in the `[note: …]` of the box they are about too |
+| `Note over A,B: text` at one moment           | The title of the `step` that starts there. Name a step before the first `Note` after its first message. Step titles show in the HTML and not in a picture, so tell the user that when they want a picture |
 | `<br/>` inside a label                        | A space or a comma                                                           |
 | `classDef`, a fill color that means something | `[color: green]` and the other color roles                                   |
 | `alt … else` in a sequence                    | Two diagrams, one for each case, or a `flow` with the question as a `choice` |
@@ -106,8 +106,8 @@ Open the kind's page in `../dragon/references/kinds/` and follow its lines. Thes
 - When the source has no title, name what it shows and tell the user you added it.
 - When the source has a subtitle the reader needs, put its words in the title. In a diagram with one `step`, name the step after the title.
 - Drop colors and fonts that carry no meaning. Drop drawings without words inside a named frame too: give the box an `icon` and tell the user.
-- From a picture of an `architecture` diagram, place the boxes as the picture does with `row`, as in [Placing boxes](../dragon/references/notation.md#placing-boxes). Write the sides of a line with `[out: …, in: …]` only when it crosses a line it does not cross in the picture, and use the sides the picture uses.
-- When a label sits between two lines, give it to the nearer one and tell the user.
+- From a picture of an `architecture` diagram, place the boxes as the picture does with `row`, as in [Placing boxes](../dragon/references/notation.md#placing-boxes). When the PNG has a crossing that the picture does not have, write the sides the picture uses with `[out: …, in: …]` on that line and on every line that leaves the same side. When the crossing stays, move one box to a free place in `row` and tell the user.
+- When a label sits between two lines, give it to the nearer one and tell the user. When an arrow with two heads has a label, write the label on one of its two lines.
 
 This Mermaid source
 
@@ -152,7 +152,7 @@ Fix every error, and fix layout breaks with [layout](../dragon/references/layout
 
 1. Compare the counts of step 1 with the result: nodes, connections, groups, and notes.
 2. Read each connection of the source and find it in the result with the same direction, label, and solid or dashed stroke.
-3. Export a PNG and look at it beside the source. Check that every label is there, that each label is next to its own line, and that no text or line overlaps another.
+3. Export a PNG and look at it beside the source. Check that every label is there, that each label is next to its own line, that no text or line overlaps another, and that no lines cross where the source has no crossing.
 4. Tell the user what you left out, what you could not read, and what you added, one line each. When nothing differs, say so.
 
 ## Write the result in HTML
