@@ -40,6 +40,24 @@ export type Metrics = {
 };
 type Side = 0 | 1 | 2 | 3;
 type Segment = [Point, Point];
+const directed = ({ from, to }: { from: string; to: string }) => JSON.stringify([from, to]);
+
+export function parallelConnections<T>(
+  items: readonly T[],
+  ends: (item: T) => { from: string; to: string },
+): Set<T> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const edge = ends(item);
+    if (edge.from === edge.to) continue;
+    const key = directed(edge);
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
+  return new Set([...groups.values()].flatMap((group) => (group.length > 1 ? group : [])));
+}
+
 type Wire = { points: Point[]; label?: SceneLabel };
 type Routed = { link: Connection; pair: number; edge: SceneEdge; wire: Wire };
 const sides = [0, 1, 2, 3] as const;
@@ -100,6 +118,19 @@ export function collinearOverlap(a: Segment, b: Segment): boolean {
   return span > 0.01 && distance < 0.01;
 }
 
+export function sharesWirePath(points: readonly Point[], other: readonly Point[]): boolean {
+  return points.slice(1).some((end, i) =>
+    other.slice(1).some((last, j) => collinearOverlap([points[i]!, end], [other[j]!, last])),
+  );
+}
+
+export function sameWireEnds(
+  a: { from: string; to: string },
+  b: { from: string; to: string },
+): boolean {
+  return (a.from === b.from && a.to === b.to) || (a.from === b.to && a.to === b.from);
+}
+
 function contains(rect: Rect, [x, y]: Point): boolean {
   return x >= rect.x && y >= rect.y && x <= rect.x + rect.w && y <= rect.y + rect.h;
 }
@@ -110,6 +141,7 @@ function captions(
   metrics: Metrics,
   pair = 0,
   leg?: number,
+  allowShort = false,
 ): SceneLabel[] {
   const { edge, step, event } = link;
   if (edge.label === undefined) return [];
@@ -143,7 +175,7 @@ function captions(
     const gap = vertical ? metrics.verticalGap : metrics.labelGap;
     const span = Math.abs(vertical ? a[1] - b[1] : a[0] - b[0]);
     const length = vertical ? h : w;
-    if (span < length + gap && !metrics.preferred) continue;
+    if (!span || (span < length + gap && !metrics.preferred && !allowShort)) continue;
     const requested = edge.labelSide;
     const side = vertical
       ? requested === "left" || requested === "right"
@@ -164,6 +196,7 @@ function captions(
         i < points.length - 2 && leg === undefined ? Math.min(metrics.bend, span / 4) : 0;
       if (
         !metrics.preferred &&
+        !allowShort &&
         (span * t < length / 2 + lead || span * (1 - t) < length / 2 + tail)
       )
         continue;
@@ -779,6 +812,111 @@ function bridgeWire(
   return { points, label: captions(link, points, metrics, payment && outbound ? -1 : 0, leg)[0] };
 }
 
+function orderParallelEntries(
+  routed: Routed[],
+  boxes: Map<string, SceneBox>,
+  regions: SceneRegion[],
+  labels: SceneLabel[],
+  metrics: Metrics,
+  parallel: ReadonlySet<Connection>,
+): void {
+  const groups = new Map<string, { target: SceneBox; side: Side; items: Routed[] }>();
+  for (const item of routed) {
+    const { edge } = item;
+    if (edge.from === edge.to) continue;
+    const target = boxes.get(edge.to)!;
+    const end = edge.points.at(-1)!;
+    const near = edge.points.at(-2)!;
+    const side = sides.find((side) => {
+      const normal = axis(side);
+      return Math.abs(port(target, side)[normal] - end[normal]) < 0.01 &&
+        end[normal] !== near[normal] && end[1 - normal] === near[1 - normal];
+    });
+    if (side === undefined) continue;
+    const key = JSON.stringify([edge.to, side]);
+    const group = groups.get(key);
+    if (group) group.items.push(item);
+    else groups.set(key, { target, side, items: [item] });
+  }
+  for (const { target, side, items } of groups.values()) {
+    if (!items.some(({ link }) => parallel.has(link))) continue;
+    if (new Set(items.map(({ edge }) => edge.from)).size < 2) continue;
+    const normal = axis(side);
+    const lane = normal === 0 ? 1 : 0;
+    const middle = port(target, side)[lane];
+    const gap = metrics.port;
+    const half = (lane === 0 ? target.w : target.h) / 2 - metrics.bend;
+    const span = (items.length - 1) * gap;
+    if (span > 2 * half) continue;
+    const current = items.map(({ edge }) => edge.points.at(-1)![lane]);
+    const centered = current.reduce((sum, value) => sum + value, 0) / current.length - span / 2;
+    const first = Math.min(middle + half - span, Math.max(middle - half, centered));
+    const sourceAt = (item: Routed) => {
+      const { cx, cy } = boxes.get(item.edge.from)!;
+      return lane === 0 ? cx : cy;
+    };
+    const sourceDistance = (item: Routed) => {
+      const { cx, cy } = boxes.get(item.edge.from)!;
+      return Math.abs((normal === 0 ? cx : cy) - port(target, side)[normal]);
+    };
+    const approach = (item: Routed) => Math.abs(
+      item.edge.points.at(-2)![normal] - item.edge.points.at(-1)![normal],
+    );
+    // 遠い箱の経路を外へ回し、近い箱の折れ線を横切らない順に入口を並べる。
+    items.sort((a, b) =>
+      sourceAt(a) - sourceAt(b) ||
+      (sourceAt(a) < middle ? 1 : -1) *
+        (a.edge.from === b.edge.from ? approach(a) - approach(b) : sourceDistance(a) - sourceDistance(b)) ||
+      (a.edge.from === b.edge.from ? 0 : a.edge.from < b.edge.from ? -1 : 1) ||
+      a.link.step - b.link.step || a.link.event - b.link.event,
+    );
+    const changed = items.flatMap((item, i) => {
+      const { edge } = item;
+      const source = boxes.get(edge.from)!;
+      const laneAt = first + i * gap;
+      const straight = edge.points.length === 2;
+      const points = edge.points.map((point, j): Point => {
+        const next: Point = [...point];
+        if (j >= edge.points.length - 2) next[lane] = laneAt;
+        return next;
+      });
+      const start = points[0]![lane];
+      const startAt = lane === 0 ? source.x : source.y;
+      const startSpan = lane === 0 ? source.w : source.h;
+      if (straight && (start < startAt + metrics.bend || start > startAt + startSpan - metrics.bend))
+        return [];
+      if (!insideRails(points, metrics.paperRails) ||
+        [...boxes.values()].some((box) =>
+          box !== source && box !== target && crossesRect(points, box),
+        ) || regions.some(({ header }) => crossesRect(points, header)))
+        return [];
+      return [{ item, points }];
+    });
+    if (changed.length !== items.length) continue;
+    const intersections = (routes: Point[][]) =>
+      routes.reduce((sum, points, i) =>
+        sum + routes.slice(i + 1).reduce((count, other) =>
+          count + segments(points).filter((leg) =>
+            segments(other).some((peer) => crossing(leg, peer) || collinearOverlap(leg, peer)),
+          ).length,
+        0),
+      0);
+    if (intersections(changed.map(({ points }) => points)) >
+        intersections(items.map(({ edge }) => edge.points))) continue;
+    for (const { item, points } of changed) {
+      item.edge.points = points;
+      const i = labels.findIndex(({ step, event }) => step === item.link.step && event === item.link.event);
+      const label = labels[i];
+      if (!label || !crossesRect(points, label, 1)) continue;
+      const next = captions(item.link, points, metrics, item.pair, undefined, true).find((caption) =>
+        !crossesRect(points, caption, 1) &&
+        !labels.some((other) => other !== label && gapBetween(other, caption) < metrics.clearance),
+      );
+      if (next) labels[i] = next;
+    }
+  }
+}
+
 export function routeArchitecture(
   links: Connection[],
   boxes: SceneBox[],
@@ -798,12 +936,14 @@ export function routeArchitecture(
   const labels: SceneLabel[] = [];
   const routes: Wire[] = [];
   const taken = new Set<Connection>();
+  const parallel = parallelConnections(links, ({ edge }) => edge);
   for (const merge of [true, false]) {
     const batches = new Map<string, Connection[]>();
     for (const link of links) {
       const { edge } = link;
       if (
         taken.has(link) ||
+        parallel.has(link) ||
         edge.from === edge.to ||
         (merge ? !edge.label : edge.label !== undefined) ||
         edge.block
@@ -904,7 +1044,8 @@ export function routeArchitecture(
             ? bridgeWire(link, a, b, metrics, hub, service, queue)
             : findWire(link, a, b, boxes, regions, body, routes, metrics, pair)));
     if (!wire) return;
-    if (link.edge.label && !wire.label) wire.label = captions(link, wire.points, metrics, pair)[0];
+    if (link.edge.label !== undefined && !wire.label)
+      wire.label = captions(link, wire.points, metrics, pair, undefined, parallel.has(link))[0];
     record(link, wire, edges, labels, metrics.main);
     reroutable.push({ link, pair, edge: edges.at(-1)!, wire });
     routes.push(wire);
@@ -941,6 +1082,7 @@ export function routeArchitecture(
     if (next.label) labels.push(next.label);
   }
   splitCrowdedRails(reroutable, boxes, regions, labels, metrics);
+  if (parallel.size) orderParallelEntries(reroutable, byId, regions, labels, metrics, parallel);
   const order = (a: { step: number; event: number }, b: { step: number; event: number }) =>
     a.step - b.step || a.event - b.event;
   return { edges: edges.sort(order), labels: labels.sort(order) };

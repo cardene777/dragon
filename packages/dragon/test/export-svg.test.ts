@@ -16,6 +16,11 @@ import { describe, expect, it } from "vitest";
 import { drawOverview, parseNotation, renderDiagram } from "../src/core";
 import "../src/kind-use/lineup";
 import "../src/kind-use/sequence";
+import * as built from "../dist/index.js";
+import { LOOK } from "../src/look/values";
+import { READER_LOOK } from "../src/look/typography";
+import { collinearOverlap, crossing } from "../src/layout/architecture/ports";
+import { lineGap, type Point } from "../src/layout/scene";
 import { atLoad } from "./at-load";
 import { smallSequence } from "./diagram-data";
 import { exporter, type Format, formatOf, runCli } from "./export-support";
@@ -231,4 +236,343 @@ describe("場面を持つ列の図は止めた形で書き出す (#4018)", () =>
       ["列の図の場面と目盛り (pick)", "", ["html", "svg"], "fixed"],
     ]);
   });
+});
+
+function builtDiagram(source: string) {
+  const parsed = built.parseNotation(source);
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+  return parsed.diagram;
+}
+
+it("一段の構成図では静止画と再生の線に番号を出さない", () => {
+  const diagram = builtDiagram(`architecture Connection
+box a as Sender
+box b as Receiver
+step Connect
+  a -> b`);
+  const { overview, playback } = built.drawExportPlayback(diagram)!;
+  expect(overview.svg).not.toContain('data-dragon="image-number"');
+  expect(playback.svg).not.toContain('data-dragon="image-number"');
+  expect(built.drawOverview(diagram).layout.imageNumbers ?? []).toHaveLength(0);
+});
+
+it("複数段の構成図では名前の無い線の長い区間に番号を置く", () => {
+  const diagram = builtDiagram(`architecture Connection
+box a as Sender
+box b as Middle
+box c as Receiver
+row a, b, c
+gap across 180, down 150
+step First
+  a -> c [out: bottom, in: bottom]
+step Second
+  b -> c: Deliver`);
+  const { layout } = built.drawOverview(diagram);
+  const edge = layout.edges.find(({ step }) => step === 0)!;
+  const mark = layout.imageNumbers!.find(({ value }) => value === 1)!;
+  const { a, b } = edge.points
+    .slice(1)
+    .map((point, i) => [edge.points[i]!, point] as const)
+    .map(([a, b]) => ({ a, b, length: Math.hypot(b[0] - a[0], b[1] - a[1]) }))
+    .sort((a, b) => b.length - a.length)[0]!;
+  expect(mark.at[0]).toBeCloseTo((a[0] + b[0]) / 2);
+  expect(mark.at[1]).toBeCloseTo((a[1] + b[1]) / 2);
+  expect(mark.onWire).toBe(true);
+});
+
+it.each([1, 5])("同じ向きの線を別々に描き、両方の名前を出す (%i組)", (count) => {
+  const boxes = Array.from({ length: count }, (_, i) => `box skill${i} as Skill ${i}`);
+  const lines = boxes.flatMap((_, i) => [
+    `  skill${i} -> doc: design ^1.0.0`,
+    `  skill${i} -> doc: verify ^1.0.0`,
+  ]);
+  const diagram = builtDiagram(
+    [
+      "architecture Dependencies",
+      ...boxes,
+      "box doc as Design documentation",
+      "step Followed contents",
+      ...lines,
+    ].join("\n"),
+  );
+  const { overview, playback } = built.drawExportPlayback(diagram)!;
+  for (const rendered of [overview, playback]) {
+    expect(rendered.layout.labels.map(({ text }) => text).sort()).toEqual([
+      ...Array(count).fill("design ^1.0.0"),
+      ...Array(count).fill("verify ^1.0.0"),
+    ]);
+    for (let i = 0; i < count; i++) {
+      const pair = rendered.layout.edges.filter(({ from }) => from === `skill${i}`);
+      expect(pair).toHaveLength(2);
+      expect(pair[0]?.points).not.toEqual(pair[1]?.points);
+    }
+  }
+});
+
+const crampedParallel = await atLoad("同じ向きの線の場所不足を命令で確かめる", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "dragon-parallel-"));
+  try {
+    const file = join(dir, "parallel.dragon");
+    writeFileSync(
+      file,
+      `architecture Locked ports
+box a as Sender [size: 24x16]
+box b as Recipient [size: 24x16]
+row a, b
+step Deliver
+  a -> b: Supply the signed request [out: right, in: left]
+  a -> b: Verify the signed request [out: right, in: left]
+`,
+    );
+    return await runCli(["check", file, "--layout", "--json", "--lang", "en"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it("同じ向きの線を分けられないときは線と名前を警告に出す", () => {
+  const result = crampedParallel.get();
+  expect(result.stderr).toBe("");
+  const messages = JSON.parse(result.stdout) as { severity?: string; message?: string }[];
+  const warnings = messages.filter(({ severity }) => severity === "warning");
+  expect(warnings.some(({ message }) =>
+    message?.includes("Supply the signed request") && message.includes("Verify the signed request"),
+  )).toBe(true);
+  for (const word of ["Supply the signed request", "Verify the signed request"]) {
+    expect(
+      warnings.some(
+        ({ message }) =>
+          message?.includes("Sender") && message.includes("Recipient") && message.includes(word),
+      ),
+    ).toBe(true);
+  }
+});
+
+it("自分宛ての線の丸と字を一桁でも二桁でも同じだけ離す", () => {
+  const messages = Array.from({ length: 10 }, () => "  worker -> worker: Record transaction");
+  const parsed = built.parseNotation(
+    ["sequence Work", "box worker as Worker", "step Work", ...messages].join("\n"),
+  );
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+  const { overview } = built.drawExportPlayback(parsed.diagram)!;
+  const { labels } = overview.layout;
+  const { diameter, gap } = READER_LOOK.parts.number;
+  const unit = READER_LOOK.type.unit;
+  const marks = [
+    ...overview.svg.matchAll(/data-serial-number="0\/(\d+)"[^>]*translate\(([\d.]+)/gu),
+  ];
+  for (const i of [0, 9]) {
+    expect(labels[i]?.numbered).toBe(true);
+    const x = Number(marks.find((mark) => Number(mark[1]) === i)?.[2]);
+    const space = labels[i]!.x + LOOK.label.padX - x - diameter / (2 * unit);
+    expect(space).toBeCloseTo(gap / unit, 0);
+  }
+});
+
+it("連続する自分宛ての線を実線にし、返事の凡例を出さない", () => {
+  const parsed = built.parseNotation(`sequence Work
+box a as Worker
+step Work
+  a -> a: Prepare
+  a -> a: Process
+  a -> a: Finish [reply]`);
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+  const { overview, playback } = built.drawExportPlayback(parsed.diagram)!;
+  expect(overview.layout.edges.map((edge) => !!edge.dashed)).toEqual([false, false, false]);
+  expect(overview.layout.wireLegend).toBeUndefined();
+  expect(playback.layout.wireLegend).toBeUndefined();
+  expect(overview.svg.match(/data-serial-number=/gu)).toHaveLength(3);
+});
+
+it("指定した辺で出入口を離し、出ていく線の根元は共有する", () => {
+  const diagram = builtDiagram(`architecture Ports
+box user as User
+box agent as Agent [size: 320x170]
+box catalog as Catalog
+box buy as Purchase
+box approve as Approve
+box pay as Payment [size: 320x170]
+box seller as Seller
+box sync as Sync [size: 260x170]
+row user, agent, catalog, -
+row buy, approve, pay, seller
+row -, sync, -, -
+gap across 180, down 150
+step Connections
+  user -> agent
+  agent -> user
+  agent -> catalog
+  catalog -> agent
+  agent -> buy [out: bottom, in: top]
+  agent -> approve
+  agent -> pay [out: bottom, in: top]
+  buy -> approve
+  approve -> pay
+  pay -> seller
+  seller -> pay
+  sync -> buy [out: left, in: bottom]
+  sync -> pay: Query [out: right, in: bottom]
+  pay -> sync [out: bottom, in: top]
+  sync -> pay`);
+  const { layout } = built.drawOverview(diagram);
+  const edge = (from: string, to: string) =>
+    layout.edges.find((edge) => edge.from === from && edge.to === to)!.points;
+  const exit = edge("pay", "sync")[0]!;
+  const entry = edge("sync", "pay").at(-1)!;
+  const reverseGap = Math.abs(edge("user", "agent").at(-1)![1] - edge("agent", "user")[0]![1]);
+  expect(entry[1]).toBeCloseTo(exit[1]);
+  expect(Math.abs(entry[0] - exit[0])).toBeGreaterThanOrEqual(reverseGap);
+  expect(edge("agent", "buy")[0]).toEqual(edge("agent", "pay")[0]);
+});
+
+it("同じ箱から来る矢印を隣に揃え、入口を等間隔にして交差を避ける", () => {
+  const boxes = [
+    "contract-design",
+    "dapp-architecture",
+    "financial-standards",
+    "multichain-design",
+    "wallet-design",
+  ];
+  const diagram = builtDiagram(
+    [
+      "architecture Skill dependencies",
+      ...boxes.map((name, i) => `box skill${i} as ${name} [note: follows only]`),
+      'box doc as design-doc [note: "provides design 1.0.0, verify 1.0.0"]',
+      "step Followed contents",
+      ...boxes.flatMap((_, i) => [
+        `  skill${i} -> doc: design ^1.0.0`,
+        `  skill${i} -> doc: verify ^1.0.0`,
+      ]),
+    ].join("\n"),
+  );
+  const { layout } = built.drawOverview(diagram, { lang: "en" });
+  const target = layout.boxes.find(({ id }) => id === "doc")!;
+  const top = layout.edges
+    .filter(({ to, points }) => to === "doc" && Math.abs(points.at(-1)![1] - target.y) < 0.01)
+    .sort((a, b) => a.points.at(-1)![0] - b.points.at(-1)![0]);
+  expect(top.map(({ from }) => from)).toEqual(["skill1", "skill1", "skill0", "skill0"]);
+  const gaps = top.slice(1).map((edge, i) => edge.points.at(-1)![0] - top[i]!.points.at(-1)![0]);
+  expect(gaps[0]).toBeGreaterThanOrEqual(20 - 0.01);
+  for (const gap of gaps) expect(gap).toBeCloseTo(gaps[0]!);
+  for (const [i, a] of top.entries()) {
+    for (const b of top.slice(i + 1)) {
+      const crosses = a.points
+        .slice(1)
+        .some((p, j) =>
+          b.points.slice(1).some((q, k) => crossing([a.points[j]!, p], [b.points[k]!, q])),
+        );
+      expect(crosses).toBe(false);
+    }
+  }
+});
+
+it("一段の構成図の紙を、描かない番号の分まで広げない", () => {
+  const { layout } = built.drawOverview(builtDiagram(`architecture Rerouted
+box agent as Agent
+box shop as Shop
+box approve as Approval
+box pay as Payment
+box seller as Seller
+box sync as Sync
+row agent, -, -, -
+row shop, approve, pay, seller
+row -, -, sync, -
+step Connect
+  agent -> shop
+  shop -> approve
+  approve -> pay
+  pay -> seller
+  seller -> pay
+  sync -> shop [out: left, in: bottom]
+  sync -> pay
+  pay -> sync`));
+  const last = Math.max(
+    ...layout.boxes.map(({ y, h }) => y + h),
+    ...layout.edges.flatMap(({ points }) => points.map(([, y]) => y)),
+  );
+  expect(layout.height - last, "一番下の箱か線の下の余白").toBeLessThan(30);
+});
+
+it("指定した辺を保ち、往復と同じ向きの線を全ての辺で分ける", async () => {
+  const overlaps = (a: Point[], b: Point[]) =>
+    a.slice(1).some((end, i) =>
+      b.slice(1).some((last, j) => collinearOverlap([a[i]!, end], [b[j]!, last])),
+    );
+  const actual = built.drawOverview(builtDiagram(`architecture Authored return
+box pay as Payment
+box sync as Sync
+row -, pay
+row sync, -
+gap across 120, down 120
+step Connect
+  pay -> sync: Query [out: bottom, in: top]
+  sync -> pay [out: top, in: bottom]`)).layout;
+  const query = actual.edges.find(({ from }) => from === "pay")!;
+  const reply = actual.edges.find(({ from }) => from === "sync")!;
+  const label = actual.labels.find(({ text }) => text === "Query")!;
+  expect(overlaps(query.points, reply.points), "斜めの箱の往復").toBe(false);
+  const crosses = query.points.slice(1).some((end, i) =>
+    reply.points.slice(1).some((last, j) =>
+      crossing([query.points[i]!, end], [reply.points[j]!, last]),
+    ),
+  );
+  expect(crosses, "斜めの箱の往復が交わる").toBe(false);
+  const text = { ...label, x: label.x + LOOK.label.padX, w: label.w - 2 * LOOK.label.padX };
+  expect(lineGap(query.points, text)).toBeLessThan(lineGap(reply.points, text));
+  const sides = ["top", "right", "bottom", "left"];
+  const rows = ["row a, b", "row a\nrow b", "row a, -\nrow -, b"];
+  const crowded = [];
+  for (const [i, row] of rows.entries()) {
+    for (const out of sides) {
+      for (const into of sides) {
+        for (const reverse of [true, false]) {
+          const first = `First-${i}-${out}-${into}-${reverse}`;
+          const second = `Second-${i}-${out}-${into}-${reverse}`;
+          const source = `architecture Ports
+box a as Sender
+box b as Receiver
+${row}
+gap across 160, down 160
+step Routes
+  a -> b: ${first} [out: ${out}, in: ${into}]
+  ${reverse ? "b -> a" : "a -> b"}: ${second} [out: ${reverse ? into : out}, in: ${reverse ? out : into}]`;
+          const { edges, boxes } = built.drawOverview(builtDiagram(source)).layout;
+          expect(edges, first).toHaveLength(2);
+          const boundary = (id: string, side: string, [x, y]: Point) => {
+            const box = boxes.find((box) => box.id === id)!;
+            return side === "top" ? y - box.y :
+              side === "bottom" ? y - box.y - box.h :
+              side === "left" ? x - box.x : x - box.x - box.w;
+          };
+          for (const [index, edge] of edges.entries()) {
+            expect(boundary(edge.from, reverse && index ? into : out, edge.points[0]!), first).toBeCloseTo(0);
+            expect(boundary(edge.to, reverse && index ? out : into, edge.points.at(-1)!), second).toBeCloseTo(0);
+          }
+          if (overlaps(edges[0]!.points, edges[1]!.points))
+            crowded.push({ source, first, second });
+        }
+      }
+    }
+  }
+  if (crowded.length) {
+    const dir = mkdtempSync(join(tmpdir(), "dragon-authored-wires-"));
+    try {
+      const paths = crowded.map(({ source }, i) => {
+        const path = join(dir, `ports-${i}.dragon`);
+        writeFileSync(path, source);
+        return path;
+      });
+      const result = await runCli(["check", ...paths, "--layout", "--json", "--lang", "en"]);
+      expect(result.code, result.stderr).toBe(0);
+      const records = JSON.parse(result.stdout) as { file: string; severity?: string; message?: string }[];
+      for (const [i, { first, second }] of crowded.entries()) {
+        expect(records.some(({ file, severity, message }) =>
+          file === paths[i] && severity === "warning" &&
+          message?.includes(first) && message.includes(second),
+        ), `${first} / ${second}`).toBe(true);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
 });
