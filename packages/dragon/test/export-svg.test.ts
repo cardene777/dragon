@@ -23,7 +23,7 @@ import { collinearOverlap, crossing } from "../src/layout/architecture/ports";
 import { lineGap, type Point } from "../src/layout/scene";
 import { atLoad } from "./at-load";
 import { smallSequence } from "./diagram-data";
-import { exporter, type Format, formatOf, runCli } from "./export-support";
+import { exporter, type Format, formatOf, runCli, runCliInProcess } from "./export-support";
 
 /** repo の根。vitest を回す場所 */
 const REPO = process.cwd();
@@ -562,7 +562,7 @@ step Routes
         writeFileSync(path, source);
         return path;
       });
-      const result = await runCli(["check", ...paths, "--layout", "--json", "--lang", "en"]);
+      const result = await runCliInProcess(["check", ...paths, "--layout", "--json", "--lang", "en"]);
       expect(result.code, result.stderr).toBe(0);
       const records = JSON.parse(result.stdout) as { file: string; severity?: string; message?: string }[];
       for (const [i, { first, second }] of crowded.entries()) {
